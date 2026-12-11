@@ -415,7 +415,8 @@ def test_workspace_and_campaign_lists_keep_card_and_run_summaries_separate(tmp_p
     def dashboard(_home, route):
         if route == "/boards":
             return 200, {"boards": [{"slug": "default", "name": "Default"}]}
-        assert route == "/board?board=default"
+        # Both lists read the compact board, so a busy board stays under the dashboard read limit.
+        assert route == "/board?board=default&compact=true"
         return 200, {"columns": [{"tasks": tasks}]}
 
     monkeypatch.setattr(workspace, "read_kanban_dashboard", dashboard)

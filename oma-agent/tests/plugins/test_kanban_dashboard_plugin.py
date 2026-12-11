@@ -252,6 +252,38 @@ async def test_workspace_reads_comment_heavy_task_within_dashboard_budget(client
     assert detail["commentsOmitted"] + len(detail["comments"]) == len(full.json()["comments"])
     assert detail["commentsOmitted"] > 0
 
+
+@pytest.mark.asyncio
+async def test_workspace_reads_a_busy_board_within_dashboard_budget(client, kanban_home, monkeypatch):
+    # A directory campaign queues hundreds of listing tasks whose bodies carry the whole brief.
+    brief = "Listing brief: " + "x" * 6000
+    with kbc.connect_closing() as conn:
+        ids = [kb.create_task(conn, title=f"List the product on directory {n}", body=brief, assignee="listings__publisher")
+               for n in range(420)]
+        assert kb.block_task(conn, ids[7], reason="Which category fits the product?")
+    budget = 2 * 1024 * 1024
+    assert budget < len(client.get("/api/plugins/kanban/board").content)
+    compact = client.get("/api/plugins/kanban/board?compact=true").json()
+    cards = [card for column in compact["columns"] for card in column["tasks"]]
+    assert len(cards) == 420 and all("body" not in card for card in cards)
+
+    (kanban_home / ".oma-dashboard-token").write_text("fixture-token", encoding="utf-8")
+    server = uvicorn.Server(uvicorn.Config(client.app, lifespan="off", log_level="error", ws="none"))
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        monkeypatch.setenv("HERMES_DASHBOARD_PORT", str(listener.getsockname()[1]))
+        serving = asyncio.create_task(server.serve(sockets=[listener]))
+        try:
+            await async_wait_until(lambda: server.started, timeout=5)
+            boards = (await asyncio.to_thread(workspace.workspace_tasks, kanban_home))["boards"]
+        finally:
+            server.should_exit = True
+            await asyncio.wait_for(serving, 5)
+    [board] = [board for board in boards if board["slug"] == "default"]
+    assert board["unavailable"] is False
+    assert len(board["tasks"]) == 420
+    [blocked] = [task for task in board["tasks"] if task["status"] == "blocked"]
+    assert blocked["id"] == ids[7] and blocked["title"] == "List the product on directory 7"
 # ---------------------------------------------------------------------------
 # PATCH /tasks/:id — status transitions
 # ---------------------------------------------------------------------------

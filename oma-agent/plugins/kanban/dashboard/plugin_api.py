@@ -286,14 +286,30 @@ def _link_tasks(conn: sqlite3.Connection, links: dict[str, list[str]]) -> list[d
 
 # --- GET /board -------------------------------------------------------------
 
+# A compact card's fields: about 1 KiB at most, so a board of 2,000 cards stays under 2 MiB.
+_COMPACT_CARD_TEXT = {"title": 240, "assignee": 100, "status": 40, "latest_summary": _CARD_SUMMARY_PREVIEW_CHARS,
+                      "user_summary": _CARD_SUMMARY_PREVIEW_CHARS, "last_failure_error": 300}
+_COMPACT_CARD_VALUES = ("id", "created_at", "started_at", "completed_at", "current_run_started_at", "comment_count")
+
+
+def _compact_card(card: dict[str, Any]) -> dict[str, Any]:
+    compact = {name: card.get(name) for name in _COMPACT_CARD_VALUES}
+    compact.update({name: _compact_text(card.get(name), limit) for name, limit in _COMPACT_CARD_TEXT.items()})
+    return compact
+
+
 def get_board(
     tenant: Optional[str] = Query(None, description="Filter to a single tenant"),
     include_archived: bool = Query(False),
     board: Optional[str] = _BOARD_Q,
     workflow_template_id: Optional[str] = Query(None, description="Restrict to tasks using this workflow template id"),
-    current_step_key: Optional[str] = Query(None, description="Restrict to tasks at this workflow step key")):
+    current_step_key: Optional[str] = Query(None, description="Restrict to tasks at this workflow step key"),
+    compact: bool = Query(False, description="Only each card's identity, times and short summaries")):
     """Full board grouped by status column; omitting ``board`` uses the active board
-    (``HERMES_KANBAN_BOARD`` env → on-disk ``current`` pointer → ``default``)."""
+    (``HERMES_KANBAN_BOARD`` env → on-disk ``current`` pointer → ``default``).
+
+    ``compact`` keeps a busy board under Workspace's 2 MiB read limit: task bodies alone
+    pass it after a few hundred cards."""
     with _board_conn(board) as (board, conn):
         tasks = kanban_db.list_tasks(
             conn, tenant=tenant, include_archived=include_archived,
@@ -334,6 +350,8 @@ def get_board(
             d["comment_count"] = comment_counts.get(t.id, 0)
             d["progress"] = progress.get(t.id)  # None when the task has no children
             _attach_diagnostics(d, diagnostics_per_task.get(t.id))
+            if compact:
+                d = _compact_card(d)
             columns[t.status if t.status in columns else "todo"].append(d)
 
         # Queue lanes keep the list_tasks dispatch order; the done column is
@@ -366,6 +384,7 @@ async def get_board_endpoint(
     board: Optional[str] = _BOARD_Q,
     workflow_template_id: Optional[str] = Query(None, description="Restrict to tasks using this workflow template id"),
     current_step_key: Optional[str] = Query(None, description="Restrict to tasks at this workflow step key"),
+    compact: bool = Query(False, description="Only each card's identity, times and short summaries"),
 ):
     # Resolve selection before keying so a board switch cannot join an older read.
     return await _read_board(
@@ -374,6 +393,7 @@ async def get_board_endpoint(
         board=board or kanban_db.get_current_board(),
         workflow_template_id=workflow_template_id,
         current_step_key=current_step_key,
+        compact=compact,
     )
 
 

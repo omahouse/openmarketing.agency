@@ -2251,7 +2251,7 @@ def workspace_tasks(home):
         slug = board["slug"]
         name = progress_content(board.get("name"), 160) or slug
         try:
-            status, data = read_kanban_dashboard(home, "/board?" + urlencode({"board": slug}))
+            status, data = read_kanban_dashboard(home, "/board?" + urlencode({"board": slug, "compact": "true"}))
             if status != 200:
                 raise WorkspaceError(503, "Board unavailable.")
             tasks = [
@@ -2276,7 +2276,7 @@ def campaign_progress(root, campaign_id):
         if not slug:
             board = {"state": state}
         else:
-            result = read_campaign_board(root.parent, slug, "/board")
+            result = read_campaign_board(root.parent, slug, "/board", compact=True)
             if result is None:
                 board = {"state": "missing"}
             else:
