@@ -478,7 +478,7 @@ def project(collection, source, directory, record_id=None, *, home):
         return {
             **record, "configuration": campaign_configuration(source), "playbookId": string(data.get("playbook")), "version": string(data.get("version")),
             "orchestrator": string(data.get("orchestrator")), "agentIds": strings(data.get("agents")),
-            "goals": strings(data.get("goals")), "plans": _campaign_plan_steps(data), **plan_flow.projection(data),
+            "goals": strings(data.get("goals")), "plans": _campaign_plan_steps(data), **plan_flow.projection(data, directory),
             **campaign_integrations(data),
             "board": string(data.get("kanban_board_name")) or string(data.get("kanban_board")),
             "installationState": installation, "model": model_name(data.get("model")),
@@ -518,7 +518,8 @@ def records(root):
                             try:
                                 with open_directory(record_id, directory) as record:
                                     source, _ = read_file(record)
-                                result[collection].append(project(collection, source, record, record_id, home=root.parent))
+                                    # Inside the block: the projection reads the record's other files through it.
+                                    result[collection].append(project(collection, source, record, record_id, home=root.parent))
                             except (OSError, WorkspaceError):
                                 skipped += 1
                 except FileNotFoundError:
@@ -2815,9 +2816,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             default_tools.PATH: lambda: default_tools.serve(self),
             provider_auth.PATH: lambda: reply_with(self, lambda: provider_auth.update(
                 self.server.root.parent, self.read_update(1024))),
-            **{path: lambda area=area: reply_with(self, lambda: uploads.save(
-                self.server.root.parent, self.read_update(uploads.MAX_REQUEST), area))
-               for path, area in ((uploads.CHAT_PATH, "chat"), (uploads.ONBOARDING_PATH, "onboarding"))},
+            **uploads.post_routes(self),
             "/workspace/analytics": self.post_analytics,
             "/workspace/documents/layout": self.post_document_layout,
             "/workspace/onboarding/start": self.post_onboarding,
@@ -3000,6 +2999,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
     def do_PUT(self):
         if self.path == "/workspace/channels":
             return self.put_channels()
+        if self.path.startswith(uploads.CHUNKED_PATH + "/"):
+            return uploads.serve_chunk(self)
         path = re.fullmatch(r"/workspace/([^/]+)/([^/]+)(/knowledge|/config|/plan|/lifecycle|/mode)?", self.path)
         selection = self.path == "/workspace/tool-selections"
         if not selection and (not path or (path[3] == "/knowledge" and path[1] != "brands") or (

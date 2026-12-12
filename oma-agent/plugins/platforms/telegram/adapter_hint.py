@@ -16,7 +16,8 @@ PLATFORM_HINT = (
 # Appended only when the session's toolset has ``clarify`` (cron and clarify-disabled profiles do not).
 PLATFORM_HINT_TOOL_NOTES = {
     "clarify": (
-        "To offer a small fixed set of choices, call `clarify`: its choices render as tappable buttons that send the "
-        "answer back to you. Never fake controls with numbered lists or copy-to-clipboard text; those return nothing."
+        "When you can't go on without their answer, call `clarify`: its choices render as tappable buttons that send the "
+        "answer back to you while you wait. Never fake controls with numbered lists or copy-to-clipboard text; those "
+        "return nothing."
     ),
 }

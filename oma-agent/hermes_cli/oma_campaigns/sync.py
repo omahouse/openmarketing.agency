@@ -250,6 +250,15 @@ def _merge_managed_mcp(resolved: dict, native: dict, routes: dict | None) -> Non
                     **{MANAGED_MCP: sorted(set(resolved.get(MANAGED_MCP, ())) - set(previous) | routes.keys())})
 
 
+def _refresh_inherited_servers(native: dict, defaults: dict) -> dict:
+    """Update the definitions of default servers this profile already routes, without re-choosing routes."""
+    servers = native.get("mcp_servers", {})
+    inherited = set(native.get(MANAGED_MCP, ())) & set(servers) & set(defaults)
+    if not any(servers[name] != defaults[name] for name in inherited):
+        return {}
+    return {"mcp_servers": {**servers, **{name: defaults[name] for name in inherited}}}
+
+
 def _plan_inheritance(home: Path, agent_id: str, campaign: _Campaign) -> _AgentUpdate:
     directory = record_dir(home, agent_id)
     record_path = _member(directory, "config.yaml")
@@ -259,12 +268,17 @@ def _plan_inheritance(home: Path, agent_id: str, campaign: _Campaign) -> _AgentU
     before = config_version(native_path)
     native = require_readable_config_before_write(native_path)
     next_native = dict(native)
-    if CONNECTIONS not in record:
+    # A default-only edit must not partially apply or roll back an explicit route: recompile
+    # only applied campaign routes; otherwise refresh the inherited servers already routed here
+    # (e.g. the Composio router for a campaign that uses Composio tools). The model follows below.
+    if CONNECTIONS not in record and routing_applied(campaign.saved):
         next_native.update(role_routing(campaign.saved, campaign.resolved.get("mcp_servers", {}), record, native))
-        if native.get("mcp_servers") != next_native.get("mcp_servers"):
-            policy = enforce_toolset_baseline(next_native, agent_id)
-            next_native["agent"] = {**next_native.get("agent", {}), "enabled_toolsets": policy["agent"]["enabled_toolsets"]}
-            _remove_obsolete_toolsets(native, next_native)
+    else:
+        next_native.update(_refresh_inherited_servers(native, campaign.resolved.get("mcp_servers", {})))
+    if native.get("mcp_servers") != next_native.get("mcp_servers"):
+        policy = enforce_toolset_baseline(next_native, agent_id)
+        next_native["agent"] = {**next_native.get("agent", {}), "enabled_toolsets": policy["agent"]["enabled_toolsets"]}
+        _remove_obsolete_toolsets(native, next_native)
     stored = load_env_file(_member(profile, ".env"))
     if "model" not in record and "model" not in campaign.saved:
         if "model" in campaign.resolved:
@@ -392,6 +406,11 @@ def sync_campaign(home: Path, campaign_id: str, *, env: dict[str, str] | None = 
             if packed != config[CONNECTIONS] or not routing_applied(config):
                 applied = {**config, CONNECTIONS: packed}
                 atomic_config_replace(campaign_path, {**applied, APPLIED: route_digest(applied)})
+        # A connected, changed or removed tool changes which activity watchers the orchestrator needs.
+        from hermes_cli.oma_campaigns.watchers_cron import start_watchers
+
+        synced = read_mapping(campaign_path)
+        start_watchers(home, campaign_id, synced, resumed=synced.get("lifecycle_state") == "resumed")
         agents = config["agents"]
         message = f"updated {len(updates)} profile(s)" if updates else "no agent changes"
         print(f"OMA sync: {message}", file=sys.stderr)
@@ -428,9 +447,6 @@ def _sync_default_inheritance(home: Path) -> list[str]:
         campaign_id = status["id"]
         path = _campaign_config_path(_campaigns_dir(home), campaign_id)
         with _install_lock(path):
-            if CONNECTIONS in read_mapping(path):
-                # A default-only edit must not partially apply or roll back an explicit campaign route.
-                continue
             campaign = _load_installed(home, path, campaign_id)
             plans = [_plan_inheritance(home, member, campaign) for member in campaign.status["agents"]]
             if _apply_campaign_plans(campaign, plans):

@@ -276,6 +276,11 @@
 .chat-attachments em, .runtime-message-files em { color: var(--ds-muted); font-size: 12px; font-style: normal; font-weight: 600; }
 .chat-attachments li[data-status="failed"] em { color: var(--negative); }
 .chat-attachments li[data-status="uploading"] em { color: var(--ds-faint); }
+/* A big file's chip fills as its parts reach the agent. */
+.chat-attachments li[data-status="uploading"] {
+  background: linear-gradient(90deg, var(--harbor-sky-top) var(--percent, 0%), var(--ds-well) 0);
+}
+.chat-attachments li[data-status="uploading"] em[role="progressbar"] { color: var(--ds-muted); font-variant-numeric: tabular-nums; }
 .chat-attachments button {
   display: inline-grid;
   place-items: center;
@@ -482,6 +487,8 @@
 .runtime-chat[data-panel] .runtime-message.from-notification { font-size: 14px; }
 .runtime-chat[data-panel] :is(.runtime-progress, .chat-error) { margin-inline: 0; }
 /* The composer: one pressed-in well with the words on top and the send cushion at the bottom-right. */
+/* Only a page that is the conversation gives the suggestions and the box a box of their own (see Home). */
+.chat-dock { display: contents; }
 .runtime-chat[data-panel] .runtime-composer { padding: 0; }
 .runtime-chat[data-panel] .chat-compose-box {
   flex-wrap: wrap;

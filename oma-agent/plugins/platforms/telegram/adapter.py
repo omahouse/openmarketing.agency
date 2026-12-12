@@ -409,6 +409,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
     supports_code_blocks = True  # MarkdownV2 renders fenced code blocks
     allow_from_covers_groups = True  # allow_from is global (DMs + groups); group_allow_from adds group-only users
     splits_long_messages = True  # send() chunks via truncate_message(MAX_MESSAGE_LENGTH)
+    sends_draft_pictures = True  # albums of photos
     RICH_MESSAGE_MAX_CHARS = 32768  # Bot API 10.1 rich cap; above it use legacy chunking
     _SPLIT_THRESHOLD = 4000  # chunk near this length ⇒ a client-side split continuation is almost certain
     MEDIA_GROUP_WAIT_SECONDS = 1.5  # default album debounce; extra.media_group_wait_seconds overrides
@@ -3792,6 +3793,42 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
         """2-per-row layout keeps labels readable on mobile (a 4-button row truncates)."""
         return [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
 
+    async def attach_reply_buttons(self, chat_id: str, result: SendResult, labels: list[str],
+                                   metadata: Optional[dict[str, Any]] = None) -> None:
+        """Show ``labels`` as buttons under the last message of a sent reply (see ``gateway.reply_buttons``);
+        *metadata* is the reply's (its thread)."""
+        raw = result.raw_response if isinstance(result.raw_response, dict) else {}
+        message_id = (raw.get("message_ids") or [result.message_id])[-1]
+        if not message_id or not self._bot:
+            raise RuntimeError("no sent message to put the reply buttons under")
+        buttons = [InlineKeyboardButton(label, callback_data=f"rb:{index}") for index, label in enumerate(labels)]
+        await _await_with_thread_deadline(
+            self._bot.edit_message_reply_markup(
+                chat_id=normalize_telegram_chat_id(chat_id), message_id=int(message_id),
+                reply_markup=InlineKeyboardMarkup(self._rows_of_two(buttons))),
+            timeout=_TEXT_SEND_DEADLINE, label="telegram-send", dump_on_blocked_loop=False)
+
+    async def _handle_reply_button_callback(self, query, data: str, cb: dict[str, Any]) -> None:
+        """``rb:<n>``: a reply button under the agent's message. Its label becomes the tapper's next message, and
+        the message keeps its text with the label below in place of its buttons."""
+        message = query.message
+        label = next((button.text for row in getattr(getattr(message, "reply_markup", None), "inline_keyboard", ())
+                      for button in row if button.callback_data == data), None)
+        if message is None or cb["chat_id"] is None or not label:
+            return await answer_callback(query)
+        if not await self._callback_authorized(query, cb, _unauthorized()):
+            return
+        await answer_callback(query)
+        await edit_keeping_prompt(self, query, label)
+        await self.handle_message(self._reply_button_event(message, query.from_user, label))
+
+    def _reply_button_event(self, message, user, label: str) -> MessageEvent:
+        """What the tapper sent: ``label``, as a reply to the tapped message, now."""
+        event = self._build_message_event(message, MessageType.TEXT)
+        source = dataclasses.replace(event.source, user_id=str(user.id), user_name=user.full_name, is_bot=False)
+        return self.reply_button_event(source, label, tapped_message_id=str(message.message_id),
+                                       tapped_text=message.text or message.caption, like=event)
+
     async def send_oma_alert(self, chat_id: str, alert: Any, metadata: Optional[dict[str, Any]] = None) -> SendResult:
         """OMA alert with inline buttons (``oma:<action>:<code>``, see ``gateway.oma_alert_actions``)."""
         def build():
@@ -3801,9 +3838,13 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
             "send_oma_alert", chat_id, metadata, build, parse_mode=ParseMode.HTML,
             thread_id=self._metadata_thread_id(metadata))
 
+    async def close_oma_alert(self, chat_id: str, message_id: str, text: str, outcome: str) -> None:
+        """Show how an OMA alert was answered in place of its buttons (see ``gateway.oma_alert_actions``)."""
+        await self._edit_text(chat_id, message_id, f"{_html.escape(text)}\n\n— {_html.escape(outcome)}", ParseMode.HTML)
+
     async def _handle_oma_alert_callback(self, query, data: str, cb: dict[str, Any]) -> None:
         """``oma:<action>:<code>``: anyone in a configured alert chat may act (checked by the gateway)."""
-        from gateway.oma_alert_actions import act, comment_prompt, parse_callback, remember_message
+        from gateway.oma_alert_actions import act, comment_prompt, note_tap, parse_callback, remember_message
         parsed = parse_callback(data)
         if parsed is None or cb["chat_id"] is None:
             return await answer_callback(query)
@@ -3812,7 +3853,10 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
         if action == "comment":
             prompt = await comment_prompt("telegram", chat_id, code, thread_id=thread_id)
             if not prompt.ok:
-                return await answer_callback(query, prompt.message[:_TOAST_LIMIT], show_alert=True)
+                await answer_callback(query, prompt.message[:_TOAST_LIMIT], show_alert=True)
+                if prompt.final:  # already answered elsewhere: show how, in place of the button
+                    await edit_keeping_prompt(self, query, prompt.message)
+                return
             from telegram import ForceReply
             try:
                 msg = await self._send_control_message(
@@ -3823,10 +3867,13 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
                 logger.warning("[%s] OMA comment prompt failed: %s", self.name, _redact_telegram_error_text(exc))
             return await answer_callback(query)
         user = getattr(query.from_user, "first_name", None) or getattr(query.from_user, "username", None) or ""
+        tapped = time.time()
         result = await act("telegram", chat_id, str(user), action, code, thread_id=thread_id)
         await answer_callback(query, result.message[:_TOAST_LIMIT], show_alert=not result.ok)
         if result.ok or result.final:
             await edit_keeping_prompt(self, query, result.message)
+            if cb["chat_type"] == "private":
+                await note_tap("telegram", chat_id, action, result.message, at=tapped)
 
     async def send_update_prompt(
         self, chat_id: str, prompt: str, default: str = "", session_key: str = "", metadata: Optional[dict[str, Any]] = None) -> SendResult:
@@ -4363,7 +4410,7 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
                 return
         for prefix, handler in (
             ("gt:", self._handle_gmail_triage_callback), ("ea:", self._handle_exec_approval_callback),
-            ("oma:", self._handle_oma_alert_callback),
+            ("oma:", self._handle_oma_alert_callback), ("rb:", self._handle_reply_button_callback),
             ("sc:", self._handle_slash_confirm_callback), ("cl:", self._handle_clarify_callback),
             ("update_prompt:", self._handle_update_prompt_callback)):
             if data.startswith(prefix):
@@ -6662,6 +6709,7 @@ def register(ctx) -> None:
     from .dashboard_card import DASHBOARD_CARD
     from .standalone import standalone_send
     from . import gateway_env  # env -> GatewayConfig bridge (gateway.config_env)
+    from gateway.platform_registry import reply_capabilities
     ctx.register_platform(
         name="telegram", label="Telegram", adapter_factory=_build_adapter, check_fn=telegram_deps_present,
         **DASHBOARD_CARD,
@@ -6669,7 +6717,7 @@ def register(ctx) -> None:
         install_hint=t("platform.telegram.install_hint"), setup_fn=interactive_setup, apply_yaml_config_fn=_apply_yaml_config, cron_deliver_env_var="TELEGRAM_HOME_CHANNEL",
         standalone_sender_fn=standalone_send, max_message_length=4096, emoji="✈️", allow_update_command=True,
         platform_hint=PLATFORM_HINT, platform_hint_tool_notes=PLATFORM_HINT_TOOL_NOTES,
-        display_tier="high",
+        **reply_capabilities(TelegramAdapter), display_tier="high",
         # Mobile inbox: quiet tool_progress / busy-ack, but keep interim commentary and heartbeats.
         display_overrides={"tool_progress": "off", "busy_ack_detail": False},
         target_ref_syntax_fn=parse_send_target,
