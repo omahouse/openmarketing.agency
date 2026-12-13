@@ -4,7 +4,7 @@
 One video a day that someone in the audience would send to a friend: a real question answered in under 40 seconds, with the product doing the useful part on screen, captions for silent viewing, and one clear next step.
 
 ## Rhythm
-1. Weekly: seven ideas, seven scripts, approved as a batch.
+1. Every review: one idea and one script for the Short that goes live in the next 24 hours, each approved on its own, never a week's batch ([how far ahead the team works](../../references/review-signals.md#how-far-ahead-the-team-works)).
 2. Daily: one finished video, approved, scheduled and uploaded.
 3. Check new comments and questions hourly; review retention by format and actions from the link weekly.
 

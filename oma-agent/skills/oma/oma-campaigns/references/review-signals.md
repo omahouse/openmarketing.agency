@@ -41,6 +41,17 @@ The orchestrator's `campaign-review` keeps the board on the plan's pace, so its 
 
 This applies only to the orchestrator's `campaign-review`. Activity checks keep their own cadence (hourly for social and community), and weekly performance reviews stay weekly.
 
+## How far ahead the team works
+
+The team lead reviews at least daily, so production only needs to cover the next day. Each post can then use what the last review learned, approvals arrive a day at a time, and nothing saved goes stale when the plan changes:
+
+- Save publications, and queue the writing and design cards for them, only for slots that go live in the next 24 hours, early enough to leave time for approval. Every review fills the open slots in that window from what it just learned.
+- Weekly figures in a plan ("3 Instagram posts a week") are a pace, not a batch: each slot is made when it comes into the 24-hour window.
+- The plan may keep a rolling outline of upcoming topics, one line each. Nothing beyond 24 hours is drafted, designed or saved as a publication.
+- Exception: work with real lead time (a long article that needs research and review, a newsletter issue, a launch, an ad change awaiting approval, a cohort of review requests) starts as early as its lead time needs. Only the next item of that kind is in progress, never a week's worth.
+
+Weekly performance comparisons stay weekly; only production keeps to the 24-hour horizon.
+
 ## Prompts drafted from a play
 
 `scripts/plays.py jobs <campaign-id> --play <play-id> --agent <role> --sources "LinkedIn page Acme; X @acme"` drafts prompts for one role from an explicitly selected reference. Review the verified sources and specific checks before saving. For active social channels, check new activity hourly and compare broad performance weekly. Check the drafted `campaign-review` schedule against [how often the team lead reviews](#how-often-the-team-lead-reviews) before saving it.
