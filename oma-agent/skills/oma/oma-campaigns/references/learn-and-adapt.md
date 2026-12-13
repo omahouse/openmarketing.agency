@@ -2,14 +2,20 @@
 
 The team lead owns the campaign's goals and plan and keeps them true to what the campaign finds out. There is no
 review schedule: every card OMA queues for the orchestrator (a teammate's finished work, a blocked card, changed
-tools, new results) ends by asking for this step, so the campaign learns whenever something happens.
+tools) and every scheduled orchestrator run ends by asking for this step, so the campaign learns whenever something
+happens. Saving results queues no card of its own; the next run picks them up here.
 
 ## 1. Read what you already know
 
 Run `hermes --run-module hermes_cli.oma_campaigns plan-tools <campaign_id>` in `terminal`. It returns the goals,
 the plan, the flow, `learnings` (the campaign's `learnings.md`), its `learnings_path`, the latest
-`recent_changes`, `tools_digest` and `plans_revision`. Read results with
-`hermes --run-module hermes_cli.oma_campaigns analytics-read <campaign_id>` when the card is about them.
+`recent_changes`, `tools_digest`, `plans_revision`, `results_through` (the latest day with saved results) and
+`results_learned_through` (the latest day already learned from).
+
+**New results:** only when `results_through` is set and `results_learned_through` is empty or earlier, read them
+with `hermes --run-module hermes_cli.oma_campaigns analytics-read <campaign_id>` (narrow with `--source`,
+`--metric`, `--start` and `--end`; start the day after `results_learned_through`) and compare equivalent periods,
+not a partial day with a full one. Otherwise skip `analytics-read`: nothing new was saved since the last read.
 
 ## 2. Write down what this run taught you
 
@@ -59,6 +65,9 @@ hermes --run-module hermes_cli.oma_campaigns plan-save <campaign_id> \
 don't change. Changed goals or plans need `--reason` with the finding and its evidence: the Console shows it to
 the person, with a way to restore what it replaced. Rewrite the flow in the same save ([plan flow](plan-flow.md));
 changes without a flow clear the old one. If `plan-save` says the plan or tools changed, run `plan-tools` again.
+
+If you read new results in step 1, add `--results-through <results_through>` so the next run doesn't read them
+again. When they changed nothing, save `{}` with just that flag (no `--reason` needed).
 
 ## 5. Bring the board in line
 
