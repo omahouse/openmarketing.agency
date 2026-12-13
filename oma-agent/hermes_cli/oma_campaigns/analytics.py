@@ -6,7 +6,6 @@ from pathlib import Path
 import sqlite3
 
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir
-from hermes_cli.oma_campaigns.learning import note_new_results
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
 
 _SCHEMA = """
@@ -118,8 +117,6 @@ def save_observations(home: Path, campaign_id: str, rows: list[dict], *, refresh
             conn.execute(_REFRESH_SCHEMA)
             conn.execute("INSERT OR REPLACE INTO analytics_refresh VALUES (1, ?)", (collected,))
         saved = _store_observations(conn, rows, collected)
-    if rows:
-        note_new_results(home, campaign_id, directory, rows)
     return saved
 
 

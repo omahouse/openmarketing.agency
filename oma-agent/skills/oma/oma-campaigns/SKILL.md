@@ -40,8 +40,8 @@ From the default OMA profile, run campaign commands in `terminal` with the prefi
 | `install <id>` | Provision a legacy saved definition as a paused campaign. |
 | `configure <id>` | Fill missing routing on a verified installation; does not change its roster. |
 | `lifecycle <id> resumed` | Resume an installed campaign using its saved model. Does not verify connection access. If the tools changed since the plan was last reviewed, OMA queues one plan-review card for the orchestrator. |
-| `plan-tools <id>` | Read the campaign's tools, what changed since its plan was last reviewed, the goals, plan and flow, its `learnings`, recent changes, `tools_digest` and `plans_revision`. |
-| `plan-save <id> --reviewed <tools_digest> --revision <plans_revision> [--reason "..."]` | Save `{"goals": [...], "plans": [...], "flow": {...}}` (leave out what didn't change, or `{}` if everything fits) from stdin and mark the plan reviewed for the current tools. Changed goals or plans need `--reason`; OMA keeps what they replaced for the Console. Changes without a flow clear the old flow. Refuses if the tools, goals or plan changed since `plan-tools`. |
+| `plan-tools <id>` | Read the campaign's tools, what changed since its plan was last reviewed, the goals, plan and flow, its `learnings`, recent changes, `tools_digest`, `plans_revision`, `results_through` and `results_learned_through`. |
+| `plan-save <id> --reviewed <tools_digest> --revision <plans_revision> [--reason "..."] [--results-through <date>]` | Save `{"goals": [...], "plans": [...], "flow": {...}}` (leave out what didn't change, or `{}` if everything fits) from stdin and mark the plan reviewed for the current tools. Changed goals or plans need `--reason`; OMA keeps what they replaced for the Console. Changes without a flow clear the old flow. `--results-through` records the results day learned from. Refuses if the tools, goals or plan changed since `plan-tools`. |
 
 | `scripts/plays.py` arguments | Purpose |
 | --- | --- |
@@ -96,7 +96,7 @@ When another campaign member completes a task, OMA creates a linked follow-up fo
 
 ## Learn and Adapt
 
-The orchestrator owns the campaign's goals and plan and revises them from evidence, with no review schedule. Every card OMA queues for it (completed work, blocked cards, changed tools, and the "Learn from new results" card OMA queues when the analyst saves results for a newer day) ends by asking it to follow [Learn and adapt](references/learn-and-adapt.md): record findings in the campaign's `learnings.md` and save revised goals or plans with `plan-save --reason`.
+The orchestrator owns the campaign's goals and plan and revises them from evidence, with no review schedule. Every card OMA queues for it (completed work, blocked cards, changed tools) and every scheduled orchestrator run ends by asking it to follow [Learn and adapt](references/learn-and-adapt.md): read results saved since it last learned from them, record findings in the campaign's `learnings.md` and save revised goals or plans with `plan-save --reason`. Saving results queues no card.
 
 ## Activate a Campaign
 

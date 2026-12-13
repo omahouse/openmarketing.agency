@@ -1,7 +1,7 @@
 """The team lead learns from what happens and revises the campaign's goals and plan itself, with no schedule.
 
 Covers ``plan-save`` revising goals with a stated reason and keeping what it replaced, the learnings it reads back,
-the workspace projection the Console shows, and the "Learn from new results" card new measurements queue.
+the workspace projection the Console shows, and how a run finds results saved since it last learned from them.
 """
 
 import io
@@ -15,7 +15,7 @@ from hermes_cli.config import atomic_config_write
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.analytics import save_observations
 from hermes_cli.oma_campaigns.block_triage import queue_block_triage
-from hermes_cli.oma_campaigns.learning import LEARN_STEP, RESULTS_AUTHOR
+from hermes_cli.oma_campaigns.learning import LEARN_STEP
 from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_workspace import server
 from tests import oma_campaign_fixtures
@@ -120,30 +120,40 @@ def test_an_unreadable_history_or_learnings_file_does_not_stop_the_team_lead(cam
     assert read["plans"] == ["Post two Reels a week"] and [c["reason"] for c in read["recent_changes"]] == [reason]
 
 
-def test_new_results_wake_the_team_lead_once_per_newer_day(campaign, capsys):
+def test_saved_results_queue_no_card_and_each_run_reads_only_newer_ones(campaign, capsys, monkeypatch):
     home, path, main = campaign
-    save_observations(home, "demo", [observation("2026-12-01")])
-    assert orchestrator_cards(RESULTS_AUTHOR) == []  # a paused campaign isn't woken
-
     assert main(["lifecycle", "demo", "resumed"]) == 0
-    save_observations(home, "demo", [observation("2026-12-01", value=12)])
-    [card] = orchestrator_cards(RESULTS_AUTHOR)
-    assert card.title == "Learn from new results" and "2026-12-02" in card.body and LEARN_STEP in card.body
+    capsys.readouterr()
+    code, read = run(main, capsys, "plan-tools", "demo")
+    assert read["results_through"] is None and read["results_learned_through"] is None
 
-    # The same day again, or only OMA's own publication counts, is nothing new.
-    save_observations(home, "demo", [observation("2026-12-01", value=13)])
+    # Saving results wakes nobody, and OMA's own publication counts are not results.
+    save_observations(home, "demo", [observation("2026-12-01")])
     save_observations(home, "demo", [observation("2026-12-05", source="oma-publications")])
-    assert len(orchestrator_cards(RESULTS_AUTHOR)) == 1
+    assert orchestrator_cards("oma-new-results") == []
+    code, read = run(main, capsys, "plan-tools", "demo")
+    assert read["results_through"] == "2026-12-02" and read["results_learned_through"] is None
 
-    # A newer day joins the card that hasn't started instead of queuing another.
+    args = ("plan-save", "demo", "--reviewed", read["tools_digest"], "--revision", read["plans_revision"])
+    # Nothing can be learned from a day no results cover, and a refused save changes nothing.
+    code, error = run(main, capsys, *args, "--results-through", "2026-12-03", stdin="{}", monkeypatch=monkeypatch)
+    assert code == 1 and "results_through" in error
+    code, error = run(main, capsys, *args, "--results-through", "soon", stdin="{}", monkeypatch=monkeypatch)
+    assert code == 1 and "YYYY-MM-DD" in error
+    code, saved = run(main, capsys, *args, "--results-through", "2026-12-02", stdin="{}", monkeypatch=monkeypatch)
+    assert code == 0 and saved["results_learned_through"] == "2026-12-02"
+    assert not (path.parent / "plan_changes.json").exists()
+
+    # Read up to date: the next run skips analytics-read until a newer day is saved; the mark never moves back.
+    code, read = run(main, capsys, "plan-tools", "demo")
+    assert read["results_through"] == read["results_learned_through"] == "2026-12-02"
     save_observations(home, "demo", [observation("2026-12-02")])
-    [card] = orchestrator_cards(RESULTS_AUTHOR)
-    with connect_closing(board="campaign-demo") as conn:
-        assert any("2026-12-03" in comment.body for comment in kanban_db.list_comments(conn, card.id))
-        kanban_db.complete_task(conn, card.id, result="Learned nothing new.")
-
-    save_observations(home, "demo", [observation("2026-12-03")])
-    assert len(orchestrator_cards(RESULTS_AUTHOR)) == 2
+    code, read = run(main, capsys, "plan-tools", "demo")
+    assert read["results_through"] == "2026-12-03" and read["results_learned_through"] == "2026-12-02"
+    args = ("plan-save", "demo", "--reviewed", read["tools_digest"], "--revision", read["plans_revision"])
+    code, saved = run(main, capsys, *args, "--results-through", "2026-12-01", stdin="{}", monkeypatch=monkeypatch)
+    assert code == 0 and saved["results_learned_through"] == "2026-12-02"
+    assert orchestrator_cards("oma-new-results") == []
 
 
 def test_every_card_oma_queues_for_the_team_lead_asks_it_to_learn(campaign, capsys):

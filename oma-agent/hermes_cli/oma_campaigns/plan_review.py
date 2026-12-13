@@ -18,7 +18,10 @@ from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.connection_state import PLAN_TOOLS, PLAN_TOOLS_AT, effective_sources, plan_review_fields
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock
 from hermes_cli.oma_campaigns.integrations import integration_catalog
-from hermes_cli.oma_campaigns.learning import LEARN_STEP, LEARNINGS_FILE, learnings, plan_changes, record_plan_change
+from hermes_cli.oma_campaigns.learning import (
+    LEARN_STEP, LEARNINGS_FILE, checked_results_day, learnings, mark_results_learned, plan_changes, record_plan_change,
+    results_state,
+)
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
 from hermes_cli.oma_campaigns.schema import retired_flow, retired_flow_field, validate_record
 from hermes_cli.oma_campaigns.source import read_mapping
@@ -130,6 +133,7 @@ def plan_tools(home: Path, campaign_id: str) -> dict:
         "learnings": learnings(path.parent),
         "recent_changes": [{"at": change.get("at"), "reason": change.get("reason")}
                            for change in plan_changes(path.parent)[:_SHOWN_CHANGES]],
+        **results_state(path.parent),
     }
 
 
@@ -159,11 +163,12 @@ def _revised(payload: object) -> tuple[list[str] | None, list[str] | None, dict 
 
 
 def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payload: object,
-              reason: str | None = None) -> dict:
+              reason: str | None = None, results_through: str | None = None) -> dict:
     """Save the revised goals, plan and flow, and mark the plan reviewed against the tools read by ``plan-tools``.
 
     Changed goals or plan steps need a reason; the change log keeps it with what they replaced. Goals or steps that
-    change without a new flow lose the old flow, which no longer summarises them.
+    change without a new flow lose the old flow, which no longer summarises them. *results_through* records the
+    results day the team lead learned from, so later runs read only newer results.
     """
     goals, plans, flow = _revised(payload)
     reason = (reason or "").strip()
@@ -176,6 +181,8 @@ def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payloa
             raise ValueError("The campaign's tools changed since plan-tools. Run plan-tools again and redo the review.")
         if _revision(config) != revision:
             raise ValueError("The plan changed since plan-tools. Run plan-tools again and redo the review.")
+        if results_through is not None:
+            checked_results_day(path.parent, results_through)
         changed = {key: value for key, value in (("goals", goals), ("plans", plans))
                    if value is not None and value != config.get(key, [])}
         if changed and not reason:
@@ -189,9 +196,12 @@ def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payloa
         atomic_config_replace(path, updated)
         if changed:
             record_plan_change(path.parent, reason, config)
+        if results_through is not None:
+            mark_results_learned(path.parent, results_through)
     board = updated.get("kanban_board")
     if "flow" in config and "flow" not in updated and updated.get("installation_state") == "installed" and board:
         ask_for_flow(home, updated, board)
     return {"campaign_id": campaign_id, "goals_saved": "goals" in changed, "plans_saved": plans is not None,
             "flow_saved": flow is not None, "flow_cleared": "flow" in config and "flow" not in updated,
-            "reviewed_at": updated[PLAN_TOOLS_AT]}
+            "reviewed_at": updated[PLAN_TOOLS_AT],
+            "results_learned_through": results_state(path.parent)["results_learned_through"]}

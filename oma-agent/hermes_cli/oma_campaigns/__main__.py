@@ -237,6 +237,8 @@ def main(argv=None) -> int:
     plan_save.add_argument("--reviewed", required=True, help="tools_digest from plan-tools")
     plan_save.add_argument("--revision", required=True, help="plans_revision from plan-tools")
     plan_save.add_argument("--reason", help="What changed in the goals or plan, and the evidence for it")
+    plan_save.add_argument("--results-through", help="results_through from plan-tools, once you learned from the "
+                           "results up to it")
     replies = commands.add_parser("replies", help="In approve mode, approve each reply (default) or send replies "
                                   "automatically once saved")
     replies.add_argument("id")
@@ -424,7 +426,8 @@ def main(argv=None) -> int:
                     payload = json.loads(sys.stdin.read(128 * 1024))
                 except ValueError:
                     raise ValueError('Supply {"goals": [...], "plans": [...], "flow": {...}} or {} as JSON on stdin.') from None
-                result = save_plan(home, campaign_id, args.reviewed, args.revision, payload, args.reason)
+                result = save_plan(home, campaign_id, args.reviewed, args.revision, payload, args.reason,
+                                   args.results_through)
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
         if args.command.startswith("activity-"):
