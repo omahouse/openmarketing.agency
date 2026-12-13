@@ -39,6 +39,9 @@ _MAX_DRAFT_BYTES = 96 * 1024
 PULL_REQUEST_KIND = "pull-request"
 # Once a pull request is open, this card asks the person to merge it or to let OMA merge it.
 MERGE_AUTHOR = "oma-pull-requests"
+# The answers a merge card offers the person; the pick reaches the publisher as `Chose: "<label>"`.
+MERGE_FOR_ME = "Merge it for me"
+MERGED_ON_GITHUB = "I merged it on GitHub"
 MAX_DELIVERY_WAITS = 3
 _MAX_WAIT = timedelta(days=7)
 _SCHEDULE_GRACE = timedelta(minutes=15)
@@ -889,15 +892,17 @@ def _merge_body(number: str, repository: str, url: str) -> str:
     return (f"Pull request {number} on {repository} ({url}) is open and waits for the person. This card runs only "
             "after they unblock it. Read its comments with `kanban_show`, then check the pull request with the "
             "campaign's connected GitHub tools. If it is already merged, complete this card saying so. If it was "
-            "closed without merging, complete it saying so. If it is open and the person's latest comment asks OMA "
-            "to merge it (for example \"merge it\" or \"merge it yourself\"), merge it with the GitHub merge action "
+            "closed without merging, complete it saying so. If it is open and the person chose "
+            f"\"{MERGE_FOR_ME}\" or their latest comment asks OMA to merge it (for example \"merge it\" or \"merge "
+            "it yourself\"), merge it with the GitHub merge action "
             "and the repository's default merge method, read it back as merged, and complete this card with the "
             "merge link. If GitHub refuses (failing checks, conflicts, a required review, no permission), never force "
             "or bypass it: block this card with `kanban_block`, kind `needs_input`, saying exactly why. If the person "
             "asked for changes, do not touch the pull request: complete this card with their request so the "
             "orchestrator saves a new revision for approval. If it is open with no instruction, block this card "
-            f"again with kind `needs_input`: \"Pull request #{number.lstrip('#')} is open. Merge it on GitHub, or "
-            "reply 'merge it' and unblock this task.\" When you block, refer to the pull request by its number, never "
+            f"again with kind `needs_input`, options [\"{MERGE_FOR_ME}\", \"{MERGED_ON_GITHUB}\"], and reason: "
+            f"\"Pull request #{number.lstrip('#')} is open. Merge it on GitHub and pick '{MERGED_ON_GITHUB}', or "
+            f"pick '{MERGE_FOR_ME}'.\" When you block, refer to the pull request by its number, never "
             "by its link: a link in this card's comments stops OMA from running it again. Never merge without the "
             "person's instruction on this card, and never merge any other pull request.")
 
@@ -910,7 +915,8 @@ def _ask_to_merge(home: Path, config: dict, view: dict) -> None:
         return
     publisher, board = _publisher(home, config)
     number, repository = result["provider_id"], view["account"]["id"]
-    reason = f"Pull request open: {url}. Merge it on GitHub, or reply 'merge it' and unblock this task for OMA to merge it."
+    reason = (f"Pull request open: {url}. Merge it on GitHub and pick \"{MERGED_ON_GITHUB}\", or pick "
+              f"\"{MERGE_FOR_ME}\" for OMA to merge it.")
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
         task_id = kanban_db.create_task(
             conn, board=board, assignee=publisher, created_by=MERGE_AUTHOR,
@@ -920,7 +926,8 @@ def _ask_to_merge(home: Path, config: dict, view: dict) -> None:
         )
         # Give the parked card its question, so the blocker alert and the Overview show the link. Not as a comment:
         # a pull request link in a comment holds the card back from the publisher (the dispatcher's active_pr guard).
-        kanban_db.block_task(conn, task_id, kind="needs_input", reason=reason)
+        kanban_db.block_task(conn, task_id, kind="needs_input", reason=reason,
+                             options=[MERGE_FOR_ME, MERGED_ON_GITHUB])
 
 
 def _try_ask_to_merge(home: Path, config: dict, view: dict) -> None:

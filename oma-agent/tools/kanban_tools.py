@@ -1196,6 +1196,17 @@ def _handle_create(args: dict, **kw) -> str:
     model_override, provider_override = args.get("model"), args.get("provider")
     _check(model_override or not provider_override, "'provider' requires 'model' to be set as well")
     parents = _coerce_str_list(args.get("parents") or [], "parents", "task ids")
+    initial_status = str(args.get("initial_status") or "running")
+    raw_reason = args.get("block_reason")
+    _check(raw_reason is None or isinstance(raw_reason, str), "block_reason must be a string")
+    block_reason = _redact(raw_reason.strip()) if raw_reason and raw_reason.strip() else None
+    if initial_status == "blocked":
+        _check(block_reason, "block_reason is required with initial_status='blocked': the question or step the "
+                             "person sees on the card")
+    else:
+        _check(block_reason is None and args.get("options") is None,
+               "block_reason and options are only for initial_status='blocked'")
+    options = _block_options(args.get("options"), "needs_input")
     from hermes_cli.oma_maintenance_slot import operator_board
     board = operator_board(assignee, args.get("board"))
     with _board(board) as (kb, conn):
@@ -1231,8 +1242,11 @@ def _handle_create(args: dict, **kw) -> str:
             model_override=model_override, provider_override=provider_override,
             goal_mode=goal_mode, goal_max_turns=_opt_int(args.get("goal_max_turns")),
             completion_contract=args.get("completion_contract"),
-            initial_status=str(args.get("initial_status") or "running"),
+            initial_status=initial_status,
             created_by=_persisted_identity(), session_id=session_id)
+        if block_reason:
+            # The person's question, and any one-click answers, ride on the blocker like kanban_block's.
+            kb.block_task(conn, new_tid, kind="needs_input", reason=block_reason, options=options)
         landed = _fields(kb.get_task(conn, new_tid), _CREATED_FIELDS)
         wait = [e for e in kb.list_events(conn, new_tid) if e.kind == "dependency_wait"]
         gate = {"gated": True, "gated_by": wait[-1].payload["parent"]} if wait else {"gated": False}
