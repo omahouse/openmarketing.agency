@@ -3123,10 +3123,10 @@ def block_task(
     ``options`` (answers a human may pick) on its ``blocked`` event.
 
     An already-``blocked`` card that the failure breaker parked UNTYPED
-    (``block_kind IS NULL``, no live run) is classified in place when *kind*
+    (``block_kind IS NULL``, no live run) -- or one created ``blocked`` -- is classified in place when *kind*
     is supplied: ``block_kind``/``block_recurrences`` are set and a ``blocked``
-    audit event is appended, while status, failure evidence and the terminal
-    runs stay as the breaker left them. A typed block, a card with a live run,
+    audit event (with a ``needs_input`` block's ``options``) is appended, while status, failure evidence and the
+    terminal runs stay as the breaker left them. A typed block, a card with a live run,
     or a kind-less call on a blocked card are still refused.
     """
     if kind is not None and kind not in VALID_BLOCK_KINDS:
@@ -3157,6 +3157,7 @@ def block_task(
                 return False
             _append_event(conn, task_id, "blocked", {
                 "kind": kind, "reason": reason, "classified_in_place": True,
+                **({"options": list(options)} if options and kind == "needs_input" else {}),
             })
             if comment_author and reason:
                 add_comment(conn, task_id, comment_author, reason, user_summary=user_summary)

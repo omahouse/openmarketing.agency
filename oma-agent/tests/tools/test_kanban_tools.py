@@ -785,6 +785,31 @@ def test_create_happy_path(worker_env):
         conn.close()
 
 
+def test_create_blocked_asks_the_person_with_one_click_answers(worker_env):
+    """A card created blocked carries the person's question and its one-click answers, like kanban_block, so
+    the console shows them; a blocked card without a question is refused."""
+    from hermes_cli import kanban_db as kb
+    from hermes_cli import kanban_db_connect as kbc
+    from tools import kanban_tools as kt
+
+    base = {"title": "Request indexing", "user_summary": "Request indexing.", "assignee": "peer"}
+    created = json.loads(kt._handle_create({
+        **base, "initial_status": "blocked", "block_reason": "Request indexing for /shop in Search Console.",
+        "options": ["I requested it"]}))
+    refused = [json.loads(kt._handle_create({**base, **extra})) for extra in (
+        {"initial_status": "blocked"}, {"block_reason": "Why?"}, {"options": ["Yes"]})]
+
+    assert created["ok"] is True and created["status"] == "blocked"
+    with kbc.connect_closing() as conn:
+        task = kb.get_task(conn, created["task_id"])
+        event = kb.latest_block_event(conn, created["task_id"])
+    assert task is not None and task.block_kind == "needs_input" and event is not None
+    payload = json.loads(event["payload"])
+    assert payload["reason"] == "Request indexing for /shop in Search Console."
+    assert payload["options"] == ["I requested it"]
+    assert all("error" in result for result in refused), refused
+
+
 @pytest.mark.parametrize("explicit", [{"workspace_kind": "scratch"}, {"project": ""}])
 @pytest.mark.parametrize("target_scoped", [False, True])
 def test_create_explicit_scratch_ignores_ambient_board_project(
