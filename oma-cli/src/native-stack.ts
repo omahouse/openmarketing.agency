@@ -338,7 +338,8 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         const timeout = AbortSignal.timeout(1_000);
         const response = await loopbackRequest(`http://127.0.0.1:${camofox}/health`, { signal: signal ? AbortSignal.any([timeout, signal]) : timeout });
         const health = await response.json();
-        if (response.ok && health.ok === true && health.browserConnected === true && health.browserRunning === true) return;
+        // As the container health check: a browser closed after idle time opens again for the next tab.
+        if (response.ok && health.ok === true) return;
       } catch { /* A local VM's port forward may take a moment to appear. */ }
       await Bun.sleep(200);
     } while (performance.now() < deadline);
