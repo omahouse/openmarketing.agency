@@ -4,23 +4,27 @@
   collectors instead of a model turn; until there are any, the analyst's managed turn collects by hand.
 - The activity watchers job (orchestrator profile): runs the tested activity watchers and never reaches a model.
 - The orchestrator's own scheduled jobs: each fire ends with the learning step its cards carry, so its scheduled
-  reviews also record what they taught and revise the goals or plan. Added per fire, so stored jobs and authored
-  prompts never change.
+  reviews also record what they taught and revise the goals or plan; the campaign review (at least daily) also
+  re-checks blocked cards whose blocker may have gone. Added per fire, so stored jobs and authored prompts never
+  change.
 """
 
 from pathlib import Path
 from typing import Optional
 
 _RunResult = tuple[bool, str, str, Optional[str]]
+_REVIEW_JOB = "campaign-review"
 
 
 def _with_learning(job: dict, home: Path, extra_prompt: Optional[str]) -> Optional[str]:
+    from hermes_cli.oma_campaigns.block_triage import RECHECK_STEP
     from hermes_cli.oma_campaigns.learning import LEARN_STEP
     from hermes_cli.oma_campaigns.watchers_cron import orchestrator_profile
 
     if not job.get("oma_job_id") or not orchestrator_profile(home):
         return extra_prompt
-    return f"{extra_prompt}\n\n{LEARN_STEP}" if extra_prompt else LEARN_STEP
+    steps = f"{RECHECK_STEP}\n\n{LEARN_STEP}" if job["oma_job_id"] == _REVIEW_JOB else LEARN_STEP
+    return f"{extra_prompt}\n\n{steps}" if extra_prompt else steps
 
 
 def managed_job_result(job: dict, job_id: str, job_name: str, extra_prompt: Optional[str], cancel_event, home: Path,

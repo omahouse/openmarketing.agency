@@ -451,9 +451,10 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "## Reviewing blocked work\n\n"
         "When a teammate blocks a card, OMA queues one \"Check why ... is blocked\" card for you. Follow it: "
         "resolve the blocker with your existing authority and `kanban_unblock` the card, or leave it blocked "
-        "with the one specific step a person must take. Each blocked card is checked once, at the time it is "
-        "blocked. Board reviews and follow-ups don't re-check blocked cards with `kanban_list` or unblock them "
-        "to retry unchanged conditions; a card left blocked waits for the person.\n\n"
+        "with the one specific step a person must take. Each blocked card is triaged once, when it is blocked. "
+        "After that, your scheduled campaign review re-checks a few blocked cards whose blocker your tools can verify "
+        "and unblocks those whose reason no longer holds; follow-ups don't re-check blocked cards, and nothing "
+        "unblocks a card to retry an unchanged condition. A card left blocked otherwise waits for the person.\n\n"
         if agent_id == orchestrator else ""
     )
     analyst_guidance = (

@@ -2,7 +2,8 @@
 
 A block queues one orchestrator card instead of every board review re-reading every blocked card. The
 triage either clears the blocker and unblocks the card, or leaves it blocked with the one step a person
-must take; nothing re-checks it after that. Each covered card carries a ``block_triage_queued`` event
+must take. After that, only the orchestrator's scheduled campaign review looks again (``RECHECK_STEP``), and only at
+blockers its tools can verify. Each covered card carries a ``block_triage_queued`` event
 naming its triage card, which is also what lets that card's dispatched run unblock it.
 """
 
@@ -15,6 +16,16 @@ from hermes_cli.oma_campaigns.learning import LEARN_STEP
 
 TRIAGE_AUTHOR = "oma-block-triage"
 QUEUED_EVENT = "block_triage_queued"
+# Every scheduled campaign review ends with this, so a card whose blocker has since gone (a pull request merged,
+# a tool connected, the person's step done) doesn't wait for someone to notice. Bounded, and never a retry.
+RECHECK_STEP = (
+    "Re-check blocked cards: list this board's blocked cards with `kanban_list` (status `blocked`). Take at most "
+    "five, oldest first, whose block reason names something your connected tools can verify now: a pull request "
+    "merged or closed, a tool or account now connected, a page now live, or a step the person has visibly done. "
+    "Check it. If the reason no longer holds, say what you found with `kanban_comment` on the card and "
+    "`kanban_unblock` it. Leave a card blocked when it waits on a person's decision or a secret, or on something "
+    "you can't verify, and never unblock one to retry an unchanged condition."
+)
 
 
 def queue_block_triage(conn: sqlite3.Connection, task_id: str) -> None:
@@ -88,7 +99,8 @@ def _create_triage(conn: sqlite3.Connection, task_id: str, assignee: str, orches
               "outcome, have the publisher reconcile it before any retry.\n"
               "2. Otherwise leave it blocked. Make sure the card states the one specific access or decision a "
               "person must give, as a to-do with the finished content, adding a `kanban_comment` if it doesn't. "
-              "Never ask for secrets. It then waits for the person; nobody re-checks it.\n\n"
+              "Never ask for secrets. It then waits for the person; scheduled reviews re-check it only when its "
+              "reason can be verified with the team's tools.\n\n"
               "Never unblock just to retry unchanged conditions, and don't block this card for a card's "
               "blocker. Complete this card with one line per checked card: what you did and why. " + LEARN_STEP),
         assignee=orchestrator, created_by=TRIAGE_AUTHOR, workspace_kind="scratch",
