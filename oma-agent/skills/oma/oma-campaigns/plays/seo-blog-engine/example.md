@@ -35,7 +35,7 @@ plans:
 ## Team
 | Agent | Per run | Toolsets | Skills |
 |---|---|---|---|
-| search__orchestrator | Next week's two topics and any refresh, queued as tasks, plus a five-line review note | file, web, skills, memory, session_search, kanban, integrations | content-strategy, seo-cluster |
+| search__orchestrator | The next topic or refresh, queued as a task once the one before it is saved for approval, plus a five-line review note | file, web, skills, memory, session_search, kanban, integrations | content-strategy, seo-cluster |
 | search__researcher | One brief per task: query, intent, what the top five miss, outline, sources, links, call to action | file, web, browser, skills, memory, kanban, integrations | seo-cluster, seo-sxo, seo-content-brief, competitors |
 | search__writer | One finished draft: a 1,500 to 2,500 word article, a comparison page or a marked-up refresh | file, web, skills, memory, kanban | copywriting, copy-editing, seo-content, competitors, writing-style-and-tone, humanizer |
 | search__publisher | Each approved article with a verified live URL and discovery check, or an assisted delivery package | file, web, skills, memory, kanban, integrations | schema, seo-page |

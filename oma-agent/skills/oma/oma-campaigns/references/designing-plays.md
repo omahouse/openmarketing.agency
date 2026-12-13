@@ -66,7 +66,7 @@ Use `skills_search` and `skill_view` to read the bundled skills before you rely 
 `rules.md` is what the agents read while working, so make it practical:
 
 - What good looks like, in concrete terms.
-- The rhythm: weekly routine or phases.
+- The rhythm: weekly routine or phases, with production kept to the next 24 hours ([how far ahead the team works](review-signals.md#how-far-ahead-the-team-works)).
 - Definition of done for each deliverable.
 - Non-negotiables: the legal and craft limits for this kind of work, plus a line pointing to its `channels/<channel>.md` rules. For a new channel, look up the platform's current official rules and save them to `oma/plays/channels/<channel>.md` with links and the date checked. If the exact action is not permitted or its support cannot be verified, leave it unpublished or hand it off where permitted.
 - How to measure, and when it is too early to judge.

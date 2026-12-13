@@ -34,7 +34,7 @@ write_policies:
 approvals:
   none: Internal artifact. No approval needed.
   per_item: Each item is approved before it leaves OMA.
-  batch: A set of items, for example next week's posts, is approved together.
+  batch: A set of items, for example the next day's posts, is approved together.
 
 toolsets:
   file: Read and write files in the agent's workspace.

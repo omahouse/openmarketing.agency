@@ -120,7 +120,7 @@ plays:
     api_posts_only: []
     path: plays/comment-to-dm/play.yaml
   - id: daily-shorts
-    version: 1
+    version: 2
     name: Daily Shorts
     summary: Publish one short vertical video a day that answers a real question from the audience, shows the product doing something useful, and points to one next step.
     product_types:
