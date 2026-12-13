@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { nativeComposeSpec, nativeDeploymentSettings, resolveNativeSettings } from '../src/native-compose';
+import { camofoxHealthProbe, nativeComposeSpec, nativeDeploymentSettings, resolveNativeSettings } from '../src/native-compose';
 
 const consoleImage = 'ghcr.io/openmarketing-agency/oma-console@sha256:' + '1'.repeat(64);
 const camofox = 'ghcr.io/jo-inc/camofox-browser@sha256:' + '2'.repeat(64);
@@ -120,6 +120,20 @@ test('both native runtimes keep the opt-in browser loopback-published and isolat
     expect(JSON.stringify(services.camofox)).not.toContain('external-mcp-admin');
   }
 }));
+
+test('the Camofox health check accepts a browser closed after idle time and fails one that stopped otherwise', async () => {
+  const { services } = JSON.parse(nativeComposeSpec({ consoleImage, camofox, uid: 1000, gid: 1000, settings: resolveNativeSettings({}) }));
+  expect(services.camofox.healthcheck.test).toEqual(['CMD', 'node', '-e', camofoxHealthProbe]);
+  const probe = async (answer: () => Promise<Response>) => {
+    let code: number | undefined;
+    await new Function('fetch', 'process', `return ${camofoxHealthProbe}`)(answer, { exit: (value: number) => { code = value; } });
+    return code;
+  };
+  expect(await probe(async () => Response.json({ ok: true, browserConnected: true, browserRunning: true }))).toBeUndefined();
+  expect(await probe(async () => Response.json({ ok: true, browserConnected: false, browserRunning: false }))).toBeUndefined();
+  expect(await probe(async () => Response.json({ ok: false, browserRunning: false, reason: 'crashed' }, { status: 503 }))).toBe(1);
+  expect(await probe(async () => { throw new TypeError('fetch failed'); })).toBe(1);
+});
 
 test('installed macOS Compose keeps production mode and publishes only the Console port on loopback', () => fixture(() => {
   const settings = resolveNativeSettings({ ports: { console: 13000 } });
