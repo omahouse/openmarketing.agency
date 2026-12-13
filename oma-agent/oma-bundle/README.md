@@ -9,7 +9,7 @@
 
 - [`skills/video/cinetic/`](skills/video/cinetic/) is the cinetic launch-film skill from [Leonxlnx's cinetic at `v2.0.0` (`95252313`)](https://github.com/Leonxlnx/cinetic/tree/95252313ff821e8c450455e13bdf013acb557369/skills/cinetic), including its references and Remotion kit, under the upstream [MIT license](skills/video/cinetic/LICENSE.txt). Rendering needs Node 22+, ffmpeg 6+ and Chromium, and uses [Remotion](https://www.remotion.dev/license), which has its own license: free for individuals and companies of up to three people, a company license above that. Bundling the skill does not install Node, ffmpeg or Remotion.
 
-The shared coordination skill is `campaign-orchestration` in OMA Agent. The [Humanizer package](skills/writing/humanizer/README.md) supplies the editorial pass for campaign writers.
+The shared coordination skill is `campaign-orchestration` in OMA Agent. [`campaign-team-lead`](skills/orchestration/campaign-team-lead/SKILL.md) holds the orchestrator's learn step and plan flow guides, which OMA's cards ask every campaign orchestrator to load; setup adds it to existing bundles when missing. The [Humanizer package](skills/writing/humanizer/README.md) supplies the editorial pass for campaign writers.
 
 [`skills/analytics/`](skills/analytics/) contains the Analyst guides for GA4, Search Console, social media, and Composio. [`analytics-dataset`](skills/analytics/analytics-dataset/SKILL.md) documents the common observation format and save/read workflow. Setup adds missing packages to existing bundles without replacing local copies. The skills do not ship provider collectors.
 
