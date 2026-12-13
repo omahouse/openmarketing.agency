@@ -1078,6 +1078,42 @@ def test_worker_unblock_rejects_foreign_task_id(worker_env):
         conn.close()
 
 
+@pytest.mark.parametrize("toolsets, routes", [(["file", "kanban"], True), (["file"], False)])
+def test_card_run_gets_the_board_tools_its_profile_enables(monkeypatch, worker_env, toolsets, routes):
+    """A card run gets what its profile allows: a profile that enables the kanban toolset (an OMA
+    campaign orchestrator) sees kanban_list and kanban_unblock on any card and can unblock another
+    card; a teammate's profile without it keeps only its own card's tools."""
+    from hermes_cli import kanban_db as kb
+    from hermes_cli import kanban_db_connect as kbc
+    from hermes_cli.config import save_config
+    from model_tools import get_tool_definitions
+    from tools import kanban_tools as kt
+    from tools.registry import invalidate_check_fn_cache
+
+    save_config({"agent": {"enabled_toolsets": toolsets}})
+    invalidate_check_fn_cache()
+    conn = kbc.connect()
+    try:
+        other = kb.create_task(conn, title="Merge pull request #2", assignee="publisher")
+        kb.block_task(conn, other, kind="needs_input", reason="Pull request open.")
+    finally:
+        conn.close()
+
+    offered = {row["function"]["name"] for row in get_tool_definitions(
+        [*toolsets], quiet_mode=True, skip_tool_search_assembly=True)}
+    result = json.loads(kt._handle_unblock({"task_id": other}))
+
+    conn = kbc.connect()
+    try:
+        status = kb.get_task(conn, other).status
+    finally:
+        conn.close()
+    assert ({"kanban_list", "kanban_unblock"} <= offered) is routes, offered
+    assert "kanban_complete" in offered
+    assert (status != "blocked") is routes, result
+    assert ("error" in result) is not routes, result
+
+
 def test_orchestrator_complete_any_task_allowed(monkeypatch, tmp_path):
     """Orchestrator profiles (no HERMES_KANBAN_TASK) can still complete
     any task via explicit task_id. The check only applies to workers."""
