@@ -27,7 +27,7 @@ _BODY = "\n".join([
     "The campaign's Plan tab animates what the campaign does, so a person understands it at a glance without "
     "reading the long plan text. This campaign has no flow in the current format for its plan yet.",
     "",
-    "1. Load `references/plan-flow.md` with `skill_view` in `campaign-team-lead` and follow it.",
+    "1. Load `references/plan-flow.md` with `skill_view` in `oma-campaigns` and follow it.",
     f"2. Run `{CLI} plan-tools` to read the goals, the plan, its flow, the tools and the revision values. If it "
     "already shows a flow for this plan, close this card.",
     "3. Write what the campaign does as its main loop, not the plan in detail: usually four to six cards in the "
