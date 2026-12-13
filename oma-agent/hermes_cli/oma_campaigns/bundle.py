@@ -20,6 +20,8 @@ _HUMANIZER_PACKAGE = Path("writing") / HUMANIZER_SKILL
 SHARED_PACKAGES = (
     _HUMANIZER_PACKAGE, Path("video") / CINETIC_SKILL,
     *(Path("video") / name for name in OPENSCREEN_SKILLS),
+    # The orchestrator's learn step and plan flow guides; oma-campaigns is reserved for the default profile.
+    Path("orchestration") / "campaign-team-lead",
 )
 
 

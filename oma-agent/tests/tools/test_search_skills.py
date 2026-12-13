@@ -2,12 +2,15 @@
 
 import json
 from pathlib import Path
+import re
 
 import pytest
 
 from agent.prompt_builder import build_skills_system_prompt
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli.oma_campaigns.bundle import seed_bundle
+from hermes_cli.oma_campaigns.learning import LEARN_STEP
+from hermes_cli.oma_campaigns.plan_flow_card import _BODY as FLOW_CARD
 from tools import skills_tool
 from tools.registry import registry
 
@@ -183,6 +186,27 @@ def test_bundle_upgrade_adds_missing_seo_skills_and_preserves_custom_packages(tm
     assert (shared / "seo" / "LICENSE").read_text(encoding="utf-8") == (
         source / "skills" / "seo" / "LICENSE"
     ).read_text(encoding="utf-8")
+
+
+def test_campaign_orchestrator_can_load_the_guides_its_cards_name(tmp_path, monkeypatch):
+    """The learn step and plan flow cards name a skill file every campaign profile can load, also on an upgraded
+    bundle that predates it; oma-campaigns stays reserved for the default profile."""
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    _skill(tmp_path / "oma-bundle" / "skills", "writing", "humanizer", "An older bundle.")
+    seed_bundle(Path(__file__).resolve().parents[2] / "oma-bundle", tmp_path)
+    profile = tmp_path / "profiles" / "demo__orchestrator"
+    profile.mkdir(parents=True)
+    (profile / "config.yaml").write_text("model: provider/test-model\n", encoding="utf-8")
+
+    named = [pair for text in (LEARN_STEP, FLOW_CARD)
+             for pair in re.findall(r"load `([^`]+)` with `skill_view` in `([^`]+)`", text, re.IGNORECASE)]
+    assert len(named) == 2
+    with bind_profile_scope(profile, hydrate_secrets=False):
+        for file_path, name in named:
+            guide = json.loads(skills_tool.skill_view(name, file_path, preprocess=False))
+            assert guide["success"], guide
+        refused = json.loads(skills_tool.skill_view("oma-campaigns", preprocess=False))
+    assert not refused["success"]
 
 
 @pytest.mark.platforms("posix")
