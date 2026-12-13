@@ -32,7 +32,7 @@ _MAX_LEARNINGS = 64 * 1024
 _WATERMARK = "CREATE TABLE IF NOT EXISTS analytics_learning (id INTEGER PRIMARY KEY CHECK (id = 1), through TEXT NOT NULL)"
 
 LEARN_STEP = (
-    "Before you finish, load `references/learn-and-adapt.md` with `skill_view` in `campaign-team-lead` and follow it: "
+    "Before you finish, load `references/learn-and-adapt.md` with `skill_view` in `oma-campaigns` and follow it: "
     "write down what this taught you about the campaign, and when the evidence says the goals or the plan should "
     "change, change them with `plan-save`."
 )
