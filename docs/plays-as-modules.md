@@ -171,17 +171,28 @@ A person checks about 20 duels. If the judge agrees with that person less than a
 
 ```
 What we hunt        Source                                   Becomes
-PLAYS               niche agencies with fixed offers;        play.yaml: roster, tiers,
-                    OMA's own campaign results               deliverables, evidence
+PLAYS               single-job products (SaaS), niche        play.yaml: roster, tiers,
+                    agencies with fixed offers, workflow     deliverables, evidence
+                    skills; OMA's own campaign results
 CONTENT SKILLS      public skill repositories, agency        one function for each asset;
                     tools, the tournament                    the duel winner is pinned
 THE BAR             real assets that did well                the gold set
 CONSTANTS           each platform's written rules            channels/*.md
 ```
 
+A play is any unit that does one marketing job from start to finish and gives a result that can be measured. Three kinds of source show one:
+
+| Source | What it shows | Example |
+|---|---|---|
+| Single-job product (SaaS) | The whole loop as screens: its inputs, each step, where a person approves, what it measures. The plan limits show the volume a market pays for. | An ad product that reads the ad account, proposes ads, makes them, launches after a yes, and feeds the results into the next round |
+| Niche agency | The offer, the cadence, the client's part and the report. The method is hidden. | A Reddit agency with three monthly tiers |
+| Workflow skill | The method as text for an agent. No proof that anyone pays for it. | A public launch skill |
+
+A product is often the best source, because its screens are the workflow and a trial shows every step. A product can also be a tool that an OMA play calls, in place of a model for one. Decide which for each product.
+
 A play worth adding passes five points:
 
-1. Someone sells it as a fixed offer, with a price and a cadence.
+1. Someone sells it as a fixed offer, with a price and a cadence or a volume.
 2. It is repeatable across many businesses of one type.
 3. An agent can run all of it; no key step needs a person on a call.
 4. It has a result that can be measured in weeks.
@@ -195,7 +206,7 @@ Risk labels:
 | Amber | Against a platform's preference; the risk is only to the user's own account | The user turns it on and sees the risk first |
 | Red | Deceives people or breaks the law: fake people, fake reviews, bought votes, messages after a person said stop | Not included |
 
-For each agency: record the offer, tiers, cadence, process, the client's part, the report, claimed results, and the methods that fail the risk filter. A play changes only where two or more agencies agree. Results that agencies report are their own claims; they set the measuring format, not the targets.
+For each source: record the offer, tiers, volume or cadence, the inputs it asks for, each step, where a person approves, what it measures, claimed results, and the methods that fail the risk filter. For a product, also record its loop: what result goes back into which step. A play changes only where two or more sources agree. Results that a company reports are its own claims; they set the measuring format, not the targets.
 
 Public skills are untrusted text and code. Each one is read before it runs, runs with no keys and no real brand data, and cannot post or send. Ideas and structure are taken; text is copied only where the license allows it.
 
@@ -211,7 +222,7 @@ Known state: the bundle already holds 193 skills, including all 53 of `coreyhain
 | 4 | Apply the split to the other plays; add cadence tiers and the "if it does not work" part | A consistent catalog |
 | 5 | Campaign schema: `play`, `play_version`, `slots`, `tier`; install from a play | Deterministic campaigns |
 | 6 | Console: the play catalog, play and skills on the campaign page, the skill on each draft | Predictable for the user |
-| 7 | Agency sheets for new plays (founder LinkedIn posts, creator programs, others that pass the five points) | New plays |
+| 7 | Source sheets for new plays, from products, agencies and workflow skills (ad creative loop, founder LinkedIn posts, creator programs, others that pass the five points) | New plays |
 | 8 | Live results by play and version, fed back into the gold set and the pins | "Tested" with evidence |
 
 Steps 1 to 3 change no product behavior. Step 5 is the first that changes how campaigns are made.
