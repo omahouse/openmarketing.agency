@@ -87,14 +87,13 @@ def _create_follow_up(conn: sqlite3.Connection, task_id: str, orchestrator: str)
               "three, even where an older plan names only carousels or stills. Write every "
               "person step as a to-do with the finished content on the card (each field's exact text, the files, where "
               "to click) and at most one plain line on why OMA can't do it, not an error report. Don't re-check "
-              "cards that are already blocked: each one was triaged when it was blocked. Queue the "
+              "cards that are already blocked: each one was triaged when it was blocked, and scheduled reviews "
+              "re-check them. Queue the "
               "independent next steps now and never make other cards depend on a blocked one. "
               "Publishers clear CAPTCHAs and bot checks themselves in Camofox (wait and look again, click the checkbox, "
               "solve the puzzle with browser vision, a fresh tab, then one more round "
               "30-60 minutes later); a CAPTCHA is never a reason to skip a directory or board, and a person clears "
               "one only after both rounds failed, even where an older plan says never to solve a CAPTCHA. "
-              "A blocked \"Merge pull request\" card waits for the person; never unblock it on a timer, but when the "
-              "GitHub tools show its pull request merged or closed, unblock it so the publisher records it. "
               "If nothing is due or existing work covers it, say why. Do not approve or send a publication here; "
               "use the normal OMA publication workflow. " + LEARN_STEP),
         assignee=orchestrator, created_by=_FOLLOW_UP_AUTHOR, workspace_kind="scratch",

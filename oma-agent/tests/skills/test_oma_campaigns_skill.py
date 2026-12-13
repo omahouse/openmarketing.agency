@@ -587,7 +587,7 @@ def test_campaign_blocker_guidance_scopes_block_triage_to_orchestrator_and_syncs
         assert "Complete the assigned task with what you have" in after
         assert "Mark only the affected task as Blocked" in after
         assert ("Check why ... is blocked" in after) == (role == "orchestrator")
-        assert ("Each blocked card is checked once" in after) == (role == "orchestrator")
+        assert ("Each blocked card is triaged once" in after) == (role == "orchestrator")
         assert ("`kanban_unblock`" in after) == (role == "orchestrator")
         assert "review every blocked card" not in after
         path.write_text(before, encoding="utf-8")

@@ -41,6 +41,8 @@ The orchestrator's `campaign-review` keeps the board on the plan's pace, so its 
 
 This applies only to the orchestrator's `campaign-review`. Activity checks keep their own cadence (hourly for social and community), and weekly performance reviews stay weekly.
 
+Each `campaign-review` also re-checks a few of the oldest blocked cards whose blocker its connected tools can verify now, such as a pull request merged or a tool connected, and unblocks those whose reason no longer holds, with the evidence in a comment. Cards waiting on a person's decision or a secret stay blocked, and nothing else re-checks a blocked card after its first triage.
+
 ## How far ahead the team works
 
 The team lead reviews at least daily, so production only needs to cover the next day. Each post can then use what the last review learned, approvals arrive a day at a time, and nothing saved goes stale when the plan changes:
