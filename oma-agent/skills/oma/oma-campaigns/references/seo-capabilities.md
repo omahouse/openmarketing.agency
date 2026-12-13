@@ -92,7 +92,7 @@ Campaigns stay independent (`depends_on_campaigns: []`). The authorized way to p
 | Authority | Verified prospects, pitches sent, reply rate | Relevant referring domains to target pages, live mentions, reviews and rating |
 | Local | Profile completeness, consistent listings | Map visibility from fixed points, calls and direction requests |
 
-- **Cadence.** Run the campaign review weekly. On a linked completion follow-up, act on due work immediately rather than waiting for the review; use the [completion follow-up instructions](../../oma-agents/SKILL.md#completion-follow-ups). No SEO check runs more often than daily; hourly checks are for social and community activity.
+- **Cadence.** Schedule the campaign review on the plan's pace: at least daily, and `2n` times a day when the plan ships `n` items a day ([how often the team lead reviews](review-signals.md#how-often-the-team-lead-reviews)). On a linked completion follow-up, act on due work immediately rather than waiting for the review; use the [completion follow-up instructions](../../oma-agents/SKILL.md#completion-follow-ups). Compare search performance over 28-day windows. No SEO check runs more often than daily; the campaign review is the team lead's, not an SEO check, and hourly checks are for social and community activity.
 
 ## Choose connectors: free first
 
