@@ -1,8 +1,8 @@
 """A campaign plan's short flow and the team lead's revisions, as the workspace serves and edits them.
 
-The team lead writes the flow next to the plan (format: `references/plan-flow.md` in the `campaign-team-lead` bundle
-skill, checked by the campaign schema); the Console draws it on the Plan tab, with what the team lead learned and the
-goals and plans each of its revisions replaced (``oma_campaigns.learning``).
+The team lead writes the flow next to the plan (format: the oma-campaigns skill's `references/plan-flow.md`, checked
+by the campaign schema); the Console draws it on the Plan tab, with what the team lead learned and the goals and
+plans each of its revisions replaced (``oma_campaigns.learning``).
 """
 
 import json

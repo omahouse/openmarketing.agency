@@ -24,6 +24,10 @@ OMA_ANALYST_SKILLS = frozenset({
 })
 OMA_SKILL_INVENTORY = ".oma-managed.json"
 DEFAULT_ONLY_BUNDLED_SKILLS = frozenset({"open-webui"})
+# Folders of a default-only skill every campaign profile may still read with skill_view: OMA's cards, personas and
+# bundle skills point all roles at oma-campaigns' channel rules, references and plays. The skill itself (SKILL.md,
+# scripts) stays the default profile's.
+OMA_SHARED_GUIDANCE = {"oma-campaigns": frozenset({"channels", "references", "plays"})}
 
 
 @lru_cache(maxsize=16)

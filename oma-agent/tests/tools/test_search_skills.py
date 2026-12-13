@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import re
+import shutil
 
 import pytest
 
@@ -188,27 +189,6 @@ def test_bundle_upgrade_adds_missing_seo_skills_and_preserves_custom_packages(tm
     ).read_text(encoding="utf-8")
 
 
-def test_campaign_orchestrator_can_load_the_guides_its_cards_name(tmp_path, monkeypatch):
-    """The learn step and plan flow cards name a skill file every campaign profile can load, also on an upgraded
-    bundle that predates it; oma-campaigns stays reserved for the default profile."""
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    _skill(tmp_path / "oma-bundle" / "skills", "writing", "humanizer", "An older bundle.")
-    seed_bundle(Path(__file__).resolve().parents[2] / "oma-bundle", tmp_path)
-    profile = tmp_path / "profiles" / "demo__orchestrator"
-    profile.mkdir(parents=True)
-    (profile / "config.yaml").write_text("model: provider/test-model\n", encoding="utf-8")
-
-    named = [pair for text in (LEARN_STEP, FLOW_CARD)
-             for pair in re.findall(r"load `([^`]+)` with `skill_view` in `([^`]+)`", text, re.IGNORECASE)]
-    assert len(named) == 2
-    with bind_profile_scope(profile, hydrate_secrets=False):
-        for file_path, name in named:
-            guide = json.loads(skills_tool.skill_view(name, file_path, preprocess=False))
-            assert guide["success"], guide
-        refused = json.loads(skills_tool.skill_view("oma-campaigns", preprocess=False))
-    assert not refused["success"]
-
-
 @pytest.mark.platforms("posix")
 def test_bundle_upgrade_refuses_a_symlinked_seo_collection(tmp_path):
     shared = tmp_path / "oma-bundle" / "skills"
@@ -250,3 +230,30 @@ def test_brand_can_load_qualified_bundle_skill_with_profile_namesake(tmp_path, m
     assert qualified["success"], qualified
     assert Path(bare["skill_dir"]) == profile_skill
     assert Path(qualified["skill_dir"]) == bundle_skill
+
+
+def test_campaign_profile_reads_oma_campaigns_guidance_but_not_the_skill(tmp_path, monkeypatch):
+    """Cards, personas and bundle skills point every campaign role at oma-campaigns' guidance files. A campaign
+    profile can load those, from the default profile's current copy rather than the bundle's seeded one, but not
+    the skill itself or its scripts."""
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    current = tmp_path / "skills" / "oma" / "oma-campaigns"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "skills" / "oma" / "oma-campaigns", current)
+    stale = _skill(tmp_path / "oma-bundle" / "skills", "oma", "oma-campaigns", "Seeded at setup.")
+    (stale / "channels").mkdir()
+    (stale / "channels" / "github.md").write_text("Old GitHub rules.\n", encoding="utf-8")
+    profile = tmp_path / "profiles" / "demo__publisher"
+    profile.mkdir(parents=True)
+    (profile / "config.yaml").write_text("model: provider/test-model\n", encoding="utf-8")
+    named = [pair for text in (LEARN_STEP, FLOW_CARD)
+             for pair in re.findall(r"load `([^`]+)` with `skill_view` in `([^`]+)`", text, re.IGNORECASE)]
+    assert len(named) == 2
+
+    with bind_profile_scope(profile, hydrate_secrets=False):
+        for file_path, name in [*named, ("channels/github.md", "oma-campaigns")]:
+            guide = json.loads(skills_tool.skill_view(name, file_path, preprocess=False))
+            assert guide["success"], guide
+            assert guide["content"] == (current / file_path).read_text(encoding="utf-8")
+        refused = [json.loads(skills_tool.skill_view("oma-campaigns", path, preprocess=False))
+                   for path in (None, "SKILL.md", "scripts/campaign.py", "channels/../SKILL.md")]
+    assert not any(result["success"] for result in refused), refused

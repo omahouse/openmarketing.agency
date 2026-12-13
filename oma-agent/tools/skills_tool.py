@@ -13,11 +13,12 @@ from contextlib import contextmanager, suppress
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Dict, List, Optional, Tuple
 
-from hermes_constants import get_hermes_home
+from hermes_constants import get_default_hermes_root, get_hermes_home
 from tools.registry import registry, tool_error
 from hermes_cli.config import cfg_get
 from hermes_cli.oma_campaigns.bundle import shared_skill_dir
-from agent.skill_selection import get_enabled_skill_names, is_enabled_entry, profile_excluded_skills, skill_is_selected
+from agent.skill_selection import (
+    OMA_SHARED_GUIDANCE, get_enabled_skill_names, is_enabled_entry, profile_excluded_skills, skill_is_selected)
 from agent.skill_utils import (
     EXCLUDED_SKILL_DIRS as _EXCLUDED_SKILL_DIRS, TIER_EXTERNAL, TIER_LOCAL,
     is_skill_support_path as _is_skill_support_path)
@@ -678,6 +679,29 @@ def _log_security_warnings(name: str, skill_md: Path, content: str, all_dirs, ac
         logger.warning("Skill security warning for '%s': %s", name, "; ".join(warnings))
 
 
+def _shared_guidance_file(resolved_name: str, file_path: str | None, label: str, skill_dir: Path | None) -> str | None:
+    """Serve a guidance file of a default-only skill to a campaign profile (``OMA_SHARED_GUIDANCE``), or None.
+
+    Only the listed folders qualify, never SKILL.md or scripts. The file comes from the default profile's own copy,
+    which updates keep current; the bundle's copy, seeded once at setup, is the fallback.
+    """
+    folders = OMA_SHARED_GUIDANCE.get(resolved_name)
+    if not folders or not file_path:
+        return None
+    parts = PurePosixPath(file_path.replace("\\", "/")).parts
+    if not parts or parts[0] not in folders:
+        return None
+    current = get_default_hermes_root(home=get_hermes_home()) / "skills"
+    if current.is_dir():
+        error, current_dir, _md = locate_skill(resolved_name, None, [(TIER_LOCAL, current)])
+        if error is None:
+            skill_dir = current_dir
+    if skill_dir is None:
+        return None
+    return _serve_skill_file(skill_dir, file_path, label, list_available=True, mark_read=True,
+                             hint="Use a relative path within the skill directory")
+
+
 def _skill_selection_error(resolved_name, skill_dir, skill_md, all_dirs) -> str | None:
     """Resolve policy on the selected file, not whichever alias reached it."""
     if resolved_name in profile_excluded_skills():
@@ -731,6 +755,9 @@ def skill_view(
         if not skill_matches_platform(frontmatter):
             return _fail(f"Skill '{name}' is not supported on this platform.", readiness_status=SkillReadinessStatus.UNSUPPORTED.value)
         resolved_name = frontmatter.get("name", skill_md.parent.name)
+        if resolved_name in profile_excluded_skills() and (
+                guidance := _shared_guidance_file(resolved_name, file_path, name, skill_dir)):
+            return guidance
         if selection_error := _skill_selection_error(resolved_name, skill_dir, skill_md, all_dirs):
             return selection_error
         if file_path and skill_dir:
