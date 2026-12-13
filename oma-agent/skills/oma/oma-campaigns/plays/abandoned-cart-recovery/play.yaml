@@ -26,7 +26,7 @@ requires:
 
 roster:
   - role: orchestrator
-    does: Owns the flows, decides which test to run next from flow data, and runs the weekly review.
+    does: Owns the flows, decides which test to run next from flow data, and runs the campaign review.
     per_run: The next flow test picked with its hypothesis, queued as tasks, plus a review note on recovery rate and revenue per flow.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [storefront, email, analytics]

@@ -28,7 +28,7 @@ plans:
 ## Team
 | Agent | Per run | Toolsets | Skills |
 |---|---|---|---|
-| newsletter__orchestrator | Next issue planned and queued, plus a weekly review note | file, web, skills, memory, session_search, kanban, integrations | email-and-newsletter, emails, analytics |
+| newsletter__orchestrator | Next issue planned and queued, plus a review note | file, web, skills, memory, session_search, kanban, integrations | email-and-newsletter, emails, analytics |
 | newsletter__designer | One template with a preview and the sections the writer fills | file, web, skills, memory, kanban | design-and-templates, brand-profile, emails |
 | newsletter__writer | One issue with three subject lines, preview text and the body | file, web, skills, memory, kanban | email-and-newsletter, emails, copywriting, humanizer |
 | newsletter__publisher | Approved templates and issues in Listmonk, test sends checked, sends scheduled | file, web, skills, memory, kanban, integrations | emails |

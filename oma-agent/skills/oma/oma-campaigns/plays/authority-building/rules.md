@@ -7,7 +7,7 @@ Every placement points at an owned page that needs it, comes from a venue whose 
 1. Weeks 0 to 2: the baseline, the link targets, and the first verified prospects.
 2. Weeks 2 to 6: approved pitches and listings go out in small batches; replies get one follow-up at most.
 3. Monthly: recheck live placements and mentions; refresh the link gap.
-4. When a task finishes, the orchestrator queues the next step at once; the weekly review reads replies and the handoff folder.
+4. When a task finishes, the orchestrator queues the next step at once; the campaign review reads replies and the handoff folder.
 
 ## Craft
 - Pick the target page first, then the venue. Commercial and comparison pages usually need links most.

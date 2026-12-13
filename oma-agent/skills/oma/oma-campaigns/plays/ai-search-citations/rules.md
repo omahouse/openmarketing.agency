@@ -7,7 +7,7 @@ The same set of buyer questions is asked the same way every two weeks, and the t
 1. Weeks 0 to 2: fix the question set and record the baseline, or the public eligibility and source audit when sampling is unavailable.
 2. Weeks 2 to 6: one source-gap or brand-fact audit, then the first answer asset and the handoff briefs it implies.
 3. Twice a month: resample the same set under the same settings.
-4. When a task finishes, the orchestrator queues the next roadmap step at once; the weekly review reads the latest sample and the handoff folder.
+4. When a task finishes, the orchestrator queues the next roadmap step at once; the campaign review reads the latest sample and the handoff folder.
 
 ## Craft
 - Keep the question set fixed. Add a question only by replacing one, and record the change.

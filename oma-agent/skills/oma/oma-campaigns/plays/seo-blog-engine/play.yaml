@@ -26,7 +26,7 @@ requires:
 
 roster:
   - role: orchestrator
-    does: Owns the keyword map and the publishing calendar. Picks what to write, refresh or compare each week from search data, approves briefs, and runs the weekly review.
+    does: Owns the keyword map and the publishing calendar. Picks what to write, refresh or compare each week from search data, approves briefs, and runs the campaign review.
     per_run: Next week's two article topics and any refresh picked from the keyword map and Search Console, queued as briefed tasks, plus a five-line review note.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [search_console, analytics]

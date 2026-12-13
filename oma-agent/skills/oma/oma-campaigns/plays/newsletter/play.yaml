@@ -26,7 +26,7 @@ requires:
 
 roster:
   - role: orchestrator
-    does: Owns the newsletter, plans each issue from what is new, and runs the weekly review.
+    does: Owns the newsletter, plans each issue from what is new, and runs the campaign review.
     per_run: The next issue's plan queued as tasks (theme, sections, sources, send date), plus a review note on clicks, replies, unsubscribes and list growth.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [newsletter, blog, analytics]

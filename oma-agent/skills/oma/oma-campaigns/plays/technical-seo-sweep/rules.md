@@ -7,7 +7,7 @@ Search engines and AI crawlers reach every page that should rank, see the same c
 1. Weeks 0 to 2, technical-auditor: fix the URL sample from the search foundation, record the page-speed baseline, and write the architecture and property decision.
 2. Weeks 2 to 6: one audit section a week (crawl and index, rendering, structured data), each ending in ranked fix briefs; the publisher delivers the top fixes.
 3. After week 6: work down the backlog, and re-run the sample every week and after each release.
-4. When a task finishes, the orchestrator queues the next roadmap step at once; the weekly review re-ranks the backlog and reads the handoff folder.
+4. When a task finishes, the orchestrator queues the next roadmap step at once; the campaign review re-ranks the backlog and reads the handoff folder.
 
 ## Craft
 - Measure before fixing. Keep URL, device, test source, settings, time and result with every observation, and compare like with like.
