@@ -173,30 +173,6 @@ const sidebars: SidebarsConfig = {
                     'user-guide/skills/bundled/autonomous-ai-agents/autonomous-ai-agents-hermes-agent',
                   ],
                 },
-                {
-                  type: 'category',
-                  label: 'integrations',
-                  key: 'skills-bundled-integrations',
-                  collapsed: true,
-                  items: [
-                    'user-guide/skills/bundled/integrations/integrations-open-webui',
-                  ],
-                },
-                {
-                  type: 'category',
-                  label: 'oma',
-                  key: 'skills-bundled-oma',
-                  collapsed: true,
-                  items: [
-                    'user-guide/skills/bundled/oma/oma-oma-agents',
-                    'user-guide/skills/bundled/oma/oma-oma-brand',
-                    'user-guide/skills/bundled/oma/oma-oma-campaigns',
-                    'user-guide/skills/bundled/oma/oma-oma-competitors',
-                    'user-guide/skills/bundled/oma/oma-oma-creatives',
-                    'user-guide/skills/bundled/oma/oma-oma-onboarding',
-                    'user-guide/skills/bundled/oma/oma-oma-playbook',
-                  ],
-                },
               ],
             },
             {

@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from PIL import Image
 import pytest
 
-from tools.skills_sync import sync_skills
+from tests.oma_starters import install_oma_starters
 from tools.skills_tool import skill_view
 
 NOW = dt.datetime(2026, 11, 26, 12, 0, tzinfo=dt.UTC)
@@ -27,7 +27,7 @@ NOW = dt.datetime(2026, 11, 26, 12, 0, tzinfo=dt.UTC)
 @pytest.fixture
 def oc(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    sync_skills(quiet=True)
+    install_oma_starters(tmp_path)
     skill = json.loads(skill_view("oma/oma-creatives"))
     assert skill["success"], skill
     scripts = Path(skill["skill_dir"]) / "scripts"

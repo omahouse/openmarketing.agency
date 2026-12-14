@@ -234,12 +234,12 @@ def test_brand_can_load_qualified_bundle_skill_with_profile_namesake(tmp_path, m
 
 def test_campaign_profile_reads_oma_campaigns_guidance_but_not_the_skill(tmp_path, monkeypatch):
     """Cards, personas and bundle skills point every campaign role at oma-campaigns' guidance files. A campaign
-    profile can load those, from the default profile's current copy rather than the bundle's seeded one, but not
-    the skill itself or its scripts."""
+    profile can load those from the shared bundle, which setup keeps current, but not the skill itself or its
+    scripts."""
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    current = tmp_path / "skills" / "oma" / "oma-campaigns"
-    shutil.copytree(Path(__file__).resolve().parents[2] / "skills" / "oma" / "oma-campaigns", current)
-    stale = _skill(tmp_path / "oma-bundle" / "skills", "oma", "oma-campaigns", "Seeded at setup.")
+    current = tmp_path / "oma-bundle" / "skills" / "oma" / "oma-campaigns"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "oma" / "oma-campaigns", current)
+    stale = _skill(tmp_path / "skills", "oma", "oma-campaigns", "Default profile copy.")
     (stale / "channels").mkdir()
     (stale / "channels" / "github.md").write_text("Old GitHub rules.\n", encoding="utf-8")
     profile = tmp_path / "profiles" / "demo__publisher"

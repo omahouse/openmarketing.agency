@@ -1,4 +1,4 @@
-"""Materialize and prune standalone profiles' optional OMA skill packages."""
+"""Materialize and prune standalone profiles' OMA skill packages."""
 
 from contextlib import contextmanager
 import json
@@ -10,7 +10,7 @@ from agent.skill_selection import (
     OMA_DEFAULT_STARTER_SKILLS, OMA_MAINTENANCE_ONLY_SKILLS,
     OMA_SKILL_INVENTORY, profile_excluded_skills,
 )
-from hermes_cli.oma_campaigns.bundle import bundle_dir
+from hermes_cli.oma_campaigns.bundle import OMA_SKILL_CATEGORY, bundle_dir, same_package
 from hermes_cli.oma_campaigns.source import _member, _skill_index, resolve_skills
 from hermes_constants import PROFILE_ID_RE
 from utils import atomic_write_text
@@ -44,23 +44,8 @@ def _destination(root: Path, relative: str) -> Path:
     return current
 
 
-def _same_package(source: Path, target: Path) -> bool:
-    if not target.is_dir():
-        return False
-    files = {item.relative_to(source) for item in source.rglob("*")}
-    if files != {item.relative_to(target) for item in target.rglob("*")}:
-        return False
-    for relative in files:
-        a, b = source / relative, target / relative
-        if a.is_symlink() or b.is_symlink() or (a.is_dir() and not b.is_dir()):
-            return False
-        if a.is_file() and (not b.is_file() or a.read_bytes() != b.read_bytes()):
-            return False
-    return True
-
-
-def _plan(home: Path, profile: Path, root: Path, names: list[str], owned: dict[str, str]) -> tuple[dict, dict]:
-    bundled = _skill_index(_member(bundle_dir(home), "skills")) if names else {}
+def _plan(home: Path, profile: Path, root: Path, names: list[str], owned: dict[str, str],
+          bundled: dict[str, list[Path]]) -> tuple[dict, dict]:
     selected = resolve_skills(names, profile.name, bundled,
                               excluded=profile_excluded_skills(profile, include_pruned=False))
     local = _skill_index(root) if selected or owned else {}
@@ -70,7 +55,9 @@ def _plan(home: Path, profile: Path, root: Path, names: list[str], owned: dict[s
         copies = local.get(name, [])
         if len(copies) > 1:
             raise ValueError(f"Ambiguous local skill: {name}")
-        relative = owned.get(name, copies[0].relative_to(root).as_posix() if copies else name)
+        # The default profile's OMA skills keep their category folder; helpers and Workspace find them there.
+        fresh = f"{OMA_SKILL_CATEGORY}/{name}" if name in OMA_DEFAULT_STARTER_SKILLS else name
+        relative = owned.get(name, copies[0].relative_to(root).as_posix() if copies else fresh)
         # Validate adopted paths before saving them as removal targets.
         if not all(PROFILE_ID_RE.fullmatch(part) for part in relative.split("/")):
             raise ValueError(f"Unsupported local skill path: {name}")
@@ -78,7 +65,7 @@ def _plan(home: Path, profile: Path, root: Path, names: list[str], owned: dict[s
         if target.exists() and target not in copies:
             raise ValueError(f"OMA skill destination conflicts with local files: {name}")
         next_owned[name] = relative
-        if not _same_package(package, target):
+        if not same_package(package, target):
             installs[target] = package
     removals = {}
     for name in owned.keys() - selected.keys():
@@ -97,19 +84,34 @@ def write_skill_inventory(root: Path, owned: dict[str, str]) -> None:
     atomic_write_text(root / OMA_SKILL_INVENTORY, json.dumps({"owned": owned, "pruned": []}, sort_keys=True), mode=0o600)
 
 
+def _bundled(home: Path) -> dict[str, list[Path]]:
+    return _skill_index(_member(bundle_dir(home), "skills"))
+
+
+def default_skills(home: Path, profile: Path, bundled: dict[str, list[Path]] | None = None) -> list[str]:
+    """The OMA skills the default profile always gets: every starter the bundle ships."""
+    if profile != home:
+        return []
+    bundled = _bundled(home) if bundled is None else bundled
+    return sorted(OMA_DEFAULT_STARTER_SKILLS & bundled.keys())
+
+
 def plan_role_skills(home: Path, profile: Path, names: list[str] | None):
     if names is None:
         return None
     root = _member(profile, "skills")
     inventory = _member(root, OMA_SKILL_INVENTORY)
     owned, pruned = _read_inventory(inventory)
-    starters = (OMA_DEFAULT_STARTER_SKILLS if profile == home else
-                OMA_MAINTENANCE_ONLY_SKILLS | {"omactl"} if profile.name == "maintenance" else frozenset())
-    # Accept legacy record lists and release old claims without touching starter copies.
-    names = [name for name in names if name not in starters]
-    extras_owned = {name: path for name, path in owned.items() if name not in starters}
-    next_owned, changes = _plan(home, profile, root, names, extras_owned)
-    next_pruned = (pruned | extras_owned.keys()) - next_owned.keys() - starters
+    bundled = _bundled(home)
+    pinned = default_skills(home, profile, bundled)
+    # Maintenance gets these from its profile template, not from the bundle.
+    template = OMA_MAINTENANCE_ONLY_SKILLS | {"omactl"} if profile.name == "maintenance" else frozenset()
+    names = [*pinned, *(name for name in names if name not in pinned and name not in template)]
+    # Starter claims are re-derived from disk, so a legacy inventory entry can't move or hide them.
+    unmanaged = template | (OMA_DEFAULT_STARTER_SKILLS if profile == home else frozenset())
+    extras_owned = {name: path for name, path in owned.items() if name not in unmanaged}
+    next_owned, changes = _plan(home, profile, root, names, extras_owned, bundled)
+    next_pruned = (pruned | extras_owned.keys()) - next_owned.keys() - unmanaged
     if not changes and owned == next_owned and pruned == next_pruned:
         return None
     return root, inventory, changes, {"owned": next_owned, "pruned": sorted(next_pruned)}
@@ -119,15 +121,52 @@ def plan_initial_role_skill(home: Path, profile: Path, name: str) -> tuple[bool,
     """Seed a new record only when it would not claim or prune existing local state."""
     root = _member(profile, "skills")
     owned, pruned = _read_inventory(_member(root, OMA_SKILL_INVENTORY))
+    starters = set(default_skills(home, profile))
+    owned = {skill: path for skill, path in owned.items() if skill not in starters}
     if owned or pruned:
         # A setup interrupted after publishing the inventory can still finish the record.
         return owned == {name: name} and not pruned, None
     target = root / name
     if target.exists() or target.is_symlink() or name in _skill_index(root):
         return False, None
-    if name not in _skill_index(_member(bundle_dir(home), "skills")):
+    if name not in _bundled(home):
         return False, None
     return True, plan_role_skills(home, profile, [name])
+
+
+def plan_default_skills(home: Path, profile: Path):
+    """Bring only the default starters up to the bundle; leave every other managed skill to sync."""
+    bundled = _bundled(home)
+    starters = default_skills(home, profile, bundled)
+    if not starters:
+        return None
+    root = _member(profile, "skills")
+    inventory = _member(root, OMA_SKILL_INVENTORY)
+    owned, pruned = _read_inventory(inventory)
+    claimed, changes = _plan(home, profile, root, starters, {}, bundled)
+    next_owned = {**{name: path for name, path in owned.items() if name not in OMA_DEFAULT_STARTER_SKILLS}, **claimed}
+    next_pruned = pruned - OMA_DEFAULT_STARTER_SKILLS
+    if not changes and owned == next_owned and pruned == next_pruned:
+        return None
+    return root, inventory, changes, {"owned": next_owned, "pruned": sorted(next_pruned)}
+
+
+def initial_role_skills(home: Path, profile: Path, extra: str) -> tuple[list[str], tuple | None]:
+    """A new standalone record's ``oma_skills`` and the plan that installs them."""
+    selected, plan = plan_initial_role_skill(home, profile, extra)
+    starters = default_skills(home, profile)
+    if not starters:
+        return ([extra] if selected else []), plan
+    names = with_default_skills(home, profile, [extra] if selected else None)
+    return names, plan_role_skills(home, profile, names)
+
+
+def with_default_skills(home: Path, profile: Path, names: list[str] | None) -> list[str]:
+    """*names* with the default starters first; ``None`` keeps the extras the profile inventory owns."""
+    if names is None:
+        owned, _ = _read_inventory(_member(_member(profile, "skills"), OMA_SKILL_INVENTORY))
+        names = [name for name in owned if name not in OMA_DEFAULT_STARTER_SKILLS]
+    return list(dict.fromkeys([*default_skills(home, profile), *names]))
 
 
 @contextmanager
@@ -154,6 +193,7 @@ def apply_role_skills(plan):
                     target.rename(backup)
                 touched.append((target, backup, replacement))
                 if replacement.exists():
+                    target.parent.mkdir(mode=0o700, exist_ok=True)
                     replacement.rename(target)
             yield True
         except BaseException:

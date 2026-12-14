@@ -90,17 +90,20 @@ skills, approvals, Kanban routing, the config version, and plugin selection and
 installation metadata when present. The Camofox installer runs separately: its
 installation marker is absent from the snapshot if installation hasn't finished
 when the record is created. The `default` profile gets `oma-agents`, `oma-brand`,
-`oma-campaigns`, `oma-onboarding`, and `oma-playbook`; `maintenance` gets `oma-operations`.
+`oma-campaigns`, `oma-competitors`, `oma-creatives`, `oma-onboarding`, and `oma-playbook`;
+`maintenance` gets `oma-operations`.
 Setup makes the replacement skill available to existing maintenance profiles without
 deleting old `omactl` files or overwriting saved personas. If a saved persona
 still names `omactl`, update it to reference `oma-operations`.
-These starter skills don't need `oma_skills` entries. Their source packages are
-placed under `oma-bundle/skills/oma/`. New `default` and `maintenance` records
+The default profile's OMA skills ship in `oma-bundle/skills/oma/` and reach the
+profile through its record's `oma_skills`, like any other agent's packages. Setup
+and every upgrade replace the bundle's `skills/oma/` packages with the installed
+version, add any missing ones to the default record, and install them in the
+profile under `skills/oma/`. Sync always keeps them, even if the record drops one.
+Other bundle packages are only added when missing. New `default` and `maintenance` records
 also select `humanizer` in `oma_skills` when setup can install it without
 replacing an existing local copy or changing a managed selection. Humanizer
-loads on demand, and setup does not add it to existing records. The general `open-webui`
-integration is bundled separately under `skills/integrations/` and synced only
-to `default`.
+loads on demand, and setup does not add it to existing records.
 
 Use [Agent Sync](#sync-saved-oma-settings) to apply edits to one standalone or campaign agent.
 

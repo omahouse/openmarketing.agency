@@ -12,12 +12,16 @@ ONBOARDING_COMPANIONS = {"oma-agents", "oma-brand", "oma-campaigns", "oma-playbo
 OMA_RESEARCH_SKILLS = {"oma-competitors", "oma-creatives"}
 OMA_SKILLS = ONBOARDING_COMPANIONS | OMA_RESEARCH_SKILLS | {"oma-onboarding"}
 OLD_SKILLS = {"oma-brands", "oma-playbooks"}
+ROOT = Path(__file__).resolve().parents[2]
+SHIPPED = ROOT / "oma-bundle" / "skills" / "oma"
 
 
 def test_oma_onboarding_loads_with_its_workflow_skills(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    from hermes_cli.oma_campaigns.standalone import seed_standalone_agents
 
-    assert OMA_SKILLS <= set(sync_skills(quiet=True)["copied"])
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    (tmp_path / "config.yaml").write_text("model: provider/test-model\n", encoding="utf-8")
+    seed_standalone_agents(tmp_path, install_dir=ROOT)
     onboarding = json.loads(skill_view("oma-onboarding"))
     assert onboarding["success"], onboarding
     assert set(onboarding["related_skills"]) == ONBOARDING_COMPANIONS | OMA_RESEARCH_SKILLS
@@ -29,7 +33,6 @@ def test_oma_onboarding_loads_with_its_workflow_skills(tmp_path, monkeypatch):
         assert Path(loaded["skill_dir"]).resolve() == oma_dir / name
     assert (oma_dir / "oma-campaigns" / "scripts" / "campaign.py").is_file()
     assert (oma_dir / "oma-onboarding" / "scripts" / "board.py").is_file()
-    assert not (tmp_path / "oma").exists()
 
 
 def test_named_profile_sync_excludes_oma_and_hides_retained_copies(tmp_path, monkeypatch):
@@ -38,7 +41,7 @@ def test_named_profile_sync_excludes_oma_and_hides_retained_copies(tmp_path, mon
     root = tmp_path / "docker-home"
     home = root / "profiles" / "worker"
     monkeypatch.setenv("HERMES_HOME", str(root))
-    assert OMA_SKILLS <= set(sync_skills(quiet=True)["copied"])
+    assert OMA_SKILLS.isdisjoint(sync_skills(quiet=True)["copied"])
 
     token = set_hermes_home_override(home)
     try:
@@ -48,7 +51,7 @@ def test_named_profile_sync_excludes_oma_and_hides_retained_copies(tmp_path, mon
         assert not (home / "skills" / "oma").exists()
 
         # An older install or an explicit clone can retain the files on disk.
-        shutil.copytree(root / "skills" / "oma", home / "skills" / "oma")
+        shutil.copytree(SHIPPED, home / "skills" / "oma")
         assert OMA_SKILLS.isdisjoint(row["name"] for row in find_all_skills())
         for name in OMA_SKILLS:
             assert not json.loads(skill_view(name))["success"]
@@ -57,8 +60,6 @@ def test_named_profile_sync_excludes_oma_and_hides_retained_copies(tmp_path, mon
         assert (home / "skills" / "oma" / "oma-campaigns" / "SKILL.md").is_file()
     finally:
         reset_hermes_home_override(token)
-
-    assert OMA_SKILLS <= {row["name"] for row in find_all_skills()}
 
 
 def test_default_sync_retires_plural_skills_without_removing_old_data(tmp_path, monkeypatch):
@@ -72,7 +73,7 @@ def test_default_sync_retires_plural_skills_without_removing_old_data(tmp_path, 
         record.parent.mkdir(parents=True)
         record.write_text("id: example\n")
 
-    assert {"oma-brand", "oma-playbook"} <= set(sync_skills(quiet=True)["copied"])
+    assert OMA_SKILLS.isdisjoint(sync_skills(quiet=True)["copied"])
     assert OLD_SKILLS.isdisjoint(row["name"] for row in find_all_skills())
     for name in OLD_SKILLS:
         assert not json.loads(skill_view(name))["success"]

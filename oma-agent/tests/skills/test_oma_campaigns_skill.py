@@ -1542,7 +1542,7 @@ def test_campaign_helper_uses_installed_runtime(bundle, run_campaign_script):
     from hermes_cli._startup_fast import project_root_str
 
     _, source, _ = bundle
-    helper = Path(project_root_str()) / "skills/oma/oma-campaigns/scripts/campaign.py"
+    helper = Path(project_root_str()) / "oma-bundle/skills/oma/oma-campaigns/scripts/campaign.py"
     result = run_campaign_script(helper, "status", "demo")
     assert result.returncode == 1, result.stderr
     assert "not installed; run install demo" in result.stderr
@@ -1559,7 +1559,7 @@ def test_social_play_drafts_hourly_jobs_without_installing(bundle, run_campaign_
 
     home, source, _ = bundle
     root = Path(project_root_str())
-    skill = root / "skills/oma/oma-campaigns"
+    skill = root / "oma-bundle/skills/oma/oma-campaigns"
     campaign = source / "campaigns/demo/config.yaml"
     atomic_config_write(campaign, {**read_mapping(campaign), "integrations": ["instagram"]})
     before = campaign.read_bytes()
@@ -1597,7 +1597,7 @@ def test_team_lead_review_runs_at_least_daily(bundle, run_campaign_script, play,
 
     home, _, _ = bundle
     root = Path(project_root_str())
-    result = run_campaign_script(root / "skills/oma/oma-campaigns/scripts/plays.py", "jobs", "demo", "--home",
+    result = run_campaign_script(root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py", "jobs", "demo", "--home",
                                  str(home), "--json", "--play", play, "--agent", "orchestrator",
                                  "--sources", "Verified sources", PYTHONPATH=str(root))
     assert result.returncode == 0, result.stdout + result.stderr
@@ -1616,7 +1616,7 @@ def test_play_accepts_connector_writes_without_a_channel_allowlist(bundle, run_c
 
     home, _, _ = bundle
     root = Path(__file__).resolve().parents[2]
-    script = root / "skills/oma/oma-campaigns/scripts/plays.py"
+    script = root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py"
 
     def run(*args):
         return run_campaign_script(script, *args, "--home", str(home), "--json", PYTHONPATH=str(root))
@@ -1638,7 +1638,7 @@ def test_bundled_plays_show_valid_existing_campaign_records():
     from hermes_cli.oma_campaigns.integrations import canonical_integration_id, integration_catalog
     from hermes_cli.oma_campaigns.schema import validate_record
 
-    skill = Path(__file__).resolve().parents[2] / "skills/oma/oma-campaigns"
+    skill = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns"
     examples = sorted((skill / "plays").glob("*/example.md"))
     assert examples
     resource = files("hermes_cli.oma_campaigns").joinpath("schemas", "composio-categories.json")

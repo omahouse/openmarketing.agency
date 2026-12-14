@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 import pytest
 from ruamel.yaml import YAML
 
-from tools.skills_sync import sync_skills
+from tests.oma_starters import install_oma_starters
 from tools.skills_tool import skill_view
 
 FAKE_HERMES = r'''#!PYTHON
@@ -76,7 +76,7 @@ elif verb == "show":
 @pytest.fixture
 def board(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    sync_skills(quiet=True)
+    install_oma_starters(tmp_path)
     skill = Path(json.loads(skill_view("oma/oma-onboarding"))["skill_dir"])
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -302,7 +302,7 @@ def test_workspace_starts_a_real_board_and_confirms_only_after_research(tmp_path
     from hermes_cli.oma_workspace import onboarding
 
     monkeypatch.setattr(onboarding, "project_python", lambda _root: Path(sys.executable))
-    sync_skills(quiet=True)
+    install_oma_starters(tmp_path)
     script = Path(json.loads(skill_view("oma/oma-onboarding"))["skill_dir"]) / "scripts/board.py"
     checkout = Path(__file__).resolve().parents[2]
     launcher = tmp_path / "hermes"
