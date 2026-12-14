@@ -312,12 +312,13 @@ def test_the_publisher_uploads_preview_media_through_the_composio_sandbox(bundle
     import httpx2
 
     from hermes_cli.oma_campaigns import media as publication_media
+    from hermes_cli.oma_workspace import composio_files
 
     home = _campaign(bundle)
     item = {"asset_id": "hero", "kind": "image", "alt_text": "A lime clog.", "preview": _published_preview(home)}
     saved = publications.save_publication(home, "demo", AUTHOR, {**_post("instagram", media=[item]),
                                                                   "account": {"id": "1"}})
-    monkeypatch.setattr(publication_media, "_CHUNK", 8)
+    monkeypatch.setattr(composio_files, "CHUNK", 8)
     cells = []
 
     def run_cells(_home, batch):
@@ -350,6 +351,9 @@ def test_the_publisher_uploads_preview_media_through_the_composio_sandbox(bundle
     with pytest.raises(publications.PublicationError, match="didn't store media hero: quota"):
         publication_media.upload(home, "demo", PUBLISHER, saved["id"], 1, run_cells=lambda _home, batch: [
             'OMA_UPLOAD {"s3key": null, "s3_url": null, "error": "quota"}'])
+    with pytest.raises(publications.PublicationError, match="Composio isn't connected") as unconnected:
+        publication_media.upload(home, "demo", PUBLISHER, saved["id"], 1)
+    assert unconnected.value.status == 409
 
 
 def test_approved_preview_media_goes_out_from_the_consoles_public_files(bundle, clock, monkeypatch, tmp_path):

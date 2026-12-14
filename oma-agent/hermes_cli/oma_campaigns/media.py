@@ -9,30 +9,24 @@ image sources):
 - When the Console has a public HTTPS address, the approved file is copied into the Console's public files
   (``hermes_cli.oma_workspace.public_files``) and ``url`` is its permanent ``/static/...`` link. Its ID is derived
   from the publication, revision and asset, so a retry reuses the same link.
-- Otherwise, through the workspace's Composio router (any key type), the file is written into the Composio sandbox
-  in base64 cells, checked against its MD5, and stored with the sandbox's ``upload_local_file``. The item then also
-  has ``file`` (``{name, mimetype, s3key}``, for Instagram ``image_file`` / ``video_file`` and Facebook ``photo`` /
+- Otherwise Composio hosts it (``hermes_cli.oma_workspace.composio_files``, any key type). The item then also has
+  ``file`` (``{name, mimetype, s3key}``, for Instagram ``image_file`` / ``video_file`` and Facebook ``photo`` /
   ``video``), and ``url`` is a direct signed link valid for about an hour.
 """
 
 import argparse
-from base64 import b64encode
-from hashlib import md5, sha256
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
 import sys
-from urllib.parse import urlsplit
 
-from hermes_cli.oma_workspace import public_files
+from hermes_cli.oma_workspace import composio_files, public_files
 from hermes_cli.oma_workspace.previews import PreviewError, read_preview_file
 
 from .publications import PublicationError, _agent_campaign, _campaign, _publisher, get_publication
 
-_WORKBENCH = "COMPOSIO_REMOTE_WORKBENCH"
 _KINDS = {"image": "image/", "video": "video/"}
-_CHUNK = 384 * 1024  # Raw bytes per sandbox cell; about 512 KB once base64-encoded.
-_MARK = "OMA_UPLOAD "
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -136,89 +130,6 @@ def _check_media_is_new(home: Path, campaign_id: str, draft: dict, publication_i
                     "another, even for the same idea on another platform."))
 
 
-def _cells(path: str, content: bytes) -> list[str]:
-    """Sandbox cells that rebuild the file at ``path``, check it, and store it with ``upload_local_file``."""
-    cells = []
-    for start in range(0, max(len(content), 1), _CHUNK):
-        mode = "wb" if start == 0 else "ab"
-        chunk = b64encode(content[start:start + _CHUNK]).decode("ascii")
-        cells.append(f"import base64, os\nos.makedirs(os.path.dirname({path!r}), exist_ok=True)\n"
-                     f"open({path!r}, {mode!r}).write(base64.b64decode({chunk!r}))\nprint('OMA_OK')")
-    cells.append(
-        "import hashlib, json\n"
-        f"data = open({path!r}, 'rb').read()\n"
-        f"if hashlib.md5(data).hexdigest() != {md5(content, usedforsecurity=False).hexdigest()!r}:\n"
-        "    print('OMA_MISMATCH')\n"
-        "else:\n"
-        f"    result, error = upload_local_file({path!r})\n"
-        f"    print({_MARK!r} + json.dumps({{'s3key': (result or {{}}).get('s3key'), "
-        "'s3_url': (result or {}).get('s3_url'), 'error': error}))")
-    return cells
-
-
-def _run_cells(home: Path, cells: list[str]) -> list[str]:
-    """Run sandbox cells in order through the workspace's Composio router and return each cell's stdout."""
-    import anyio
-    import httpx2
-    from mcp import ClientSession
-    from mcp.client.streamable_http import streamable_http_client
-
-    from hermes_cli.oma_workspace.server import composio_credentials
-    from tools.mcp_tool_errors import _make_mcp_body_cap_transport
-
-    router, key = composio_credentials(home / "oma")
-    if not isinstance(router, dict) or not router.get("url") or not key:
-        raise PublicationError(409, "Composio isn't connected for this workspace, so preview media can't be uploaded. "
-                                    "Give the media a public https url instead.")
-
-    async def request():
-        transport = _make_mcp_body_cap_transport(httpx2, httpx2.AsyncHTTPTransport(), 1024 * 1024)
-        async with httpx2.AsyncClient(timeout=200, follow_redirects=False, trust_env=False, transport=transport,
-                                      headers={router["header"]: key, "Accept-Encoding": "identity"}) as client:
-            async with streamable_http_client(router["url"], http_client=client) as streams:
-                async with ClientSession(*streams[:2]) as session:
-                    await session.initialize()
-                    outputs = []
-                    for cell in cells:
-                        result = await session.call_tool(_WORKBENCH, {
-                            "code_to_execute": cell, "thought": "Upload approved campaign media for publishing",
-                            "current_step": "UPLOADING_MEDIA"})
-                        text = "".join(getattr(part, "text", "") for part in result.content)
-                        try:
-                            data = json.loads(text).get("data") or {}
-                        except (ValueError, AttributeError):
-                            data = {}
-                        outputs.append(str(data.get("stdout") or ""))
-                        if data.get("error") or data.get("stderr"):
-                            break
-                    return outputs
-
-    try:
-        return anyio.run(request)
-    except PublicationError:
-        raise
-    except Exception:
-        # Router errors can echo request details; keep the key and file bytes out of the message.
-        raise PublicationError(502, "The Composio sandbox upload failed. Try again with `publications retry`.") from None
-
-
-def _signed_url(short_url: object, *, transport=None) -> str | None:
-    """Resolve Composio's redirecting file link to the direct signed link a platform can fetch."""
-    import httpx2
-
-    parts = urlsplit(short_url) if isinstance(short_url, str) else None
-    if not isinstance(short_url, str) or not parts or parts.scheme != "https" \
-            or not (parts.hostname or "").endswith("composio.dev"):
-        return None
-    try:
-        with httpx2.Client(timeout=30, follow_redirects=False, trust_env=False, transport=transport) as client:
-            response = client.head(short_url)
-    except httpx2.HTTPError:
-        return None
-    target = response.headers.get("location") if response.status_code in (301, 302, 303, 307, 308) else None
-    return target if isinstance(target, str) and urlsplit(target).scheme == "https" else None
-
-
 def _public_url(publication_id: str, revision: int, asset_id: str, name: str, content: bytes) -> str | None:
     """The approved file's permanent public link on the Console, or None when the Console can't serve one."""
     base = public_files.public_base()
@@ -243,7 +154,6 @@ def upload(home: Path, campaign_id: str, agent_id: str, publication_id: str, rev
         raise PublicationError(409, "This revision is not the current one.")
     if record.get("status") in ("draft", "pending_approval"):
         raise PublicationError(409, "This publication isn't approved yet, so its media stays private.")
-    run_cells = run_cells or _run_cells
     uploaded = []
     for item in preview_media(record):
         content, media_type = _read(home, campaign_id, item)
@@ -252,18 +162,16 @@ def upload(home: Path, campaign_id: str, agent_id: str, publication_id: str, rev
             uploaded.append({"asset_id": item["asset_id"], "kind": item["kind"], "url": url})
             continue
         path = f"/mnt/files/oma/{publication_id}-{revision}/{_SAFE_NAME.sub('-', item['asset_id'])}-{name}"
-        outputs = run_cells(home, _cells(path, content))
-        last = outputs[-1] if outputs else ""
-        line = next((line for line in last.splitlines() if line.startswith(_MARK)), None)
-        if "OMA_MISMATCH" in last:
-            raise PublicationError(502, f"Media {item['asset_id']} arrived incomplete in the Composio sandbox. Retry.")
-        result = json.loads(line[len(_MARK):]) if line else {}
-        if not isinstance(result.get("s3key"), str) or not result["s3key"]:
-            raise PublicationError(502, f"Composio didn't store media {item['asset_id']}"
-                                        f"{': ' + str(result['error'])[:200] if result.get('error') else ''}. Retry.")
-        uploaded.append({"asset_id": item["asset_id"], "kind": item["kind"],
-                         "file": {"name": name, "mimetype": media_type, "s3key": result["s3key"]},
-                         "url": _signed_url(result.get("s3_url"), transport=transport)})
+        try:
+            hosted = composio_files.upload(home, path, content, media_type, name=name,
+                                           label=f"Media {item['asset_id']}", run=run_cells, transport=transport)
+        except composio_files.ComposioFileError as error:
+            if error.status == 409:
+                raise PublicationError(409, "Composio isn't connected for this workspace, so preview media can't be "
+                                            "uploaded. Give the media a public https url instead.") from None
+            raise PublicationError(error.status, f"{error} Try again with `publications retry`.") from None
+        uploaded.append({"asset_id": item["asset_id"], "kind": item["kind"], "file": hosted["file"],
+                         "url": hosted["url"]})
     return uploaded
 
 

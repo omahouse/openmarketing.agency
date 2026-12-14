@@ -3,10 +3,16 @@
 Use these for anything that must be reachable without a Console session, such as an image a social network or an
 email fetches by URL. For something the user should review, publish a preview instead (``previews.py``).
 
-OMA installs share ``.oma/static`` between the Agent, which writes it, and the Console, which serves it read-only at
-``/static/<id>/<file>``. The supervisor passes its path as ``OMA_STATIC_DIR``. Each publish copies into a new
-directory under a random ID, so a link never changes what it shows and cannot be guessed from another one. Files are
-world-readable on purpose: they are public, and the Console may run as a different user than the Agent.
+Where a publish goes depends on whether the internet can reach the Console:
+
+- **The Console has a public HTTPS address.** OMA installs share ``.oma/static`` between the Agent, which writes it,
+  and the Console, which serves it read-only at ``/static/<id>/<file>``. The supervisor passes its path as
+  ``OMA_STATIC_DIR``. Each publish copies into a new directory under a random ID, so a link never changes what it
+  shows and cannot be guessed from another one. Files are world-readable on purpose: they are public, and the
+  Console may run as a different user than the Agent. These links last until ``delete`` takes them offline.
+- **It doesn't** (a local install on ``http://localhost``, or no public files directory). Composio hosts each file
+  through the workspace's Composio connection (``composio_files``), and each link works for about an hour. Composio
+  deletes the files after 24 hours; they can't be taken offline sooner.
 
 Agents publish with ``hermes --run-module hermes_cli.oma_workspace.public_files publish <file or folder>``.
 """
@@ -15,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import mimetypes
 import os
 from pathlib import Path
 import re
@@ -27,8 +34,20 @@ from urllib.parse import quote
 MAX_FILES = 500
 MAX_FILE_SIZE = 200 * 1024 * 1024
 MAX_TOTAL_SIZE = 500 * 1024 * 1024
+# Each Composio-hosted file is uploaded through Composio tool calls (about one per 384 KB), so keep those publishes
+# to what a post or a form needs.
+COMPOSIO_MAX_FILES = 20
+COMPOSIO_MAX_TOTAL = 200 * 1024 * 1024
+COMPOSIO_NOTE = (
+    "Composio hosts these files because the Console has no public HTTPS address. Each link works for about an hour "
+    "(until `expires_at`), so use it only where it is fetched right away, such as a post or upload going out now, "
+    "and publish again for a fresh link. Don't put it in an email, page or listing people open later. Composio "
+    "deletes the files after 24 hours; they can't be taken offline sooner.")
+NO_HOST = ("The Console has no public HTTPS address and Composio isn't connected, so OMA can't put files online. "
+           "Give the Console an HTTPS address, or connect Composio in Settings.")
 _ID = re.compile(r"[a-f0-9]{32}")
 _PART = re.compile(r"[^\\/:#?%\x00-\x1f\x7f]+")
+_SANDBOX_PART = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 class PublicFileError(ValueError):
@@ -142,6 +161,54 @@ def public_base() -> str:
     return base if base.startswith("https://") else ""
 
 
+def put_online(source: Path, home: Path | None = None, *, run=None, transport=None) -> dict:
+    """Put a file, or a folder's files, at public links, and say who hosts them.
+
+    With a public HTTPS Console and a public files directory, the Console serves them for good (``host`` "console",
+    with the ``id`` ``delete`` takes). Otherwise Composio hosts each one for about an hour (``host`` "composio", with
+    each file's ``file`` reference, ``expires_at`` and a ``note`` on how to use the links).
+    """
+    entries = _collect(source.expanduser())
+    if base := public_base():
+        try:
+            root = static_root()
+        except PublicFileError:
+            root = None  # No public files directory on this install: Composio hosts instead.
+        if root is not None:
+            result = publish(source, root)
+            urls = [base + path for path in result["files"]]
+            return {"host": "console", "id": result["id"], "url": urls[0], "urls": urls}
+    return _composio(entries, home, run=run, transport=transport)
+
+
+def _composio(entries: list[tuple[str, Path]], home: Path | None, *, run=None, transport=None) -> dict:
+    from hermes_cli.oma_workspace import composio_files
+    from hermes_constants import get_default_hermes_root, get_hermes_home
+
+    if len(entries) > COMPOSIO_MAX_FILES or sum(path.lstat().st_size for _, path in entries) > COMPOSIO_MAX_TOTAL:
+        raise PublicFileError(f"Without a public HTTPS Console, one publish holds at most {COMPOSIO_MAX_FILES} files "
+                              f"and {COMPOSIO_MAX_TOTAL // 1024 // 1024} MB.")
+    home = home or get_default_hermes_root(home=get_hermes_home())
+    folder = f"/mnt/files/oma/public/{token_hex(8)}"
+    files = []
+    for relative, path in entries:
+        sandbox = "/".join(_SANDBOX_PART.sub("-", part).strip("-") or "file" for part in relative.split("/"))
+        mimetype = mimetypes.guess_type(relative)[0] or "application/octet-stream"
+        try:
+            hosted = composio_files.upload(home, f"{folder}/{sandbox}", path.read_bytes(), mimetype, label=relative,
+                                           run=run, transport=transport)
+        except composio_files.ComposioFileError as error:
+            raise PublicFileError(NO_HOST if error.status == 409 else f"{error} Publish again.") from None
+        url = hosted["url"] or hosted["short_url"]
+        if not url:
+            raise PublicFileError(f"Composio stored {relative} but returned no link. Publish again.")
+        files.append({"path": relative, "url": url, "file": hosted["file"],
+                      "expires_at": composio_files.expires_at(hosted["url"])})
+    expiries = [item["expires_at"] for item in files if item["expires_at"]]
+    return {"host": "composio", "url": files[0]["url"], "urls": [item["url"] for item in files], "files": files,
+            "expires_at": min(expiries) if expiries else None, "note": COMPOSIO_NOTE}
+
+
 def delete(file_id: str, root: Path | None = None) -> None:
     """Remove everything one publish put online."""
     root = root or static_root()
@@ -154,24 +221,17 @@ def delete(file_id: str, root: Path | None = None) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from hermes_cli.oma_workspace.links import console_base
-
-    parser = argparse.ArgumentParser(description="Publish files at public URLs served by the OMA Console.")
+    parser = argparse.ArgumentParser(description="Publish files at public URLs: the OMA Console's when it has a "
+                                                 "public HTTPS address, otherwise Composio's for about an hour.")
     commands = parser.add_subparsers(dest="command", required=True)
     publish_cmd = commands.add_parser("publish", help="Publish a file, or every file in a folder, at a new public URL.")
     publish_cmd.add_argument("source")
-    delete_cmd = commands.add_parser("delete", help="Take one publish's files offline.")
+    delete_cmd = commands.add_parser("delete", help="Take one Console publish's files offline.")
     delete_cmd.add_argument("id")
     args = parser.parse_args(argv)
     try:
         if args.command == "publish":
-            result = publish(Path(args.source))
-            base = console_base()
-            urls = [base + path for path in result["files"]]
-            output = {"id": result["id"], "url": urls[0], "urls": urls}
-            if not base:
-                output["warning"] = "The Console's public address is unknown, so these URLs are relative to it."
-            print(json.dumps(output))
+            print(json.dumps(put_online(Path(args.source))))
         else:
             delete(args.id)
             print(json.dumps({"deleted": args.id}))

@@ -382,10 +382,12 @@ CONSOLE_LINK_GUIDANCE = (
     "again after a change and send the new link.\n\n"
     "When a file must be reachable by anyone with the link, such as an image an email or a listing loads by URL, "
     "publish it with `hermes --run-module hermes_cli.oma_workspace.public_files publish <file or folder>` and use the "
-    "`url` (or, for a folder, the matching entry in `urls`) it returns. It is public at once, so give a publication's "
+    "`url` (or, for a folder, the matching entry in `urls`) it returns. Its `host` says who serves it: `console` "
+    "links last until `public_files delete <id>` takes them offline; `composio` links (the Console isn't reachable "
+    "from the internet) work for about an hour (`expires_at`), so use them only for something fetched right away and "
+    "never in an email, page or listing people open later. A publish is public at once, so give a publication's "
     "media as a preview instead: nobody outside OMA sees it before approval, and at delivery the publisher's "
-    "`media upload` puts it in the public files for the platform to fetch. Never publish anything private this way; "
-    "`public_files delete <id>` takes a publish offline.\n\n"
+    "`media upload` puts it online for the platform to fetch. Never publish anything private this way.\n\n"
 )
 
 
