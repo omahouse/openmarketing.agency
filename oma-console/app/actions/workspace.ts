@@ -208,6 +208,7 @@ export async function saveStandaloneModelAction(
     revision: form.get("revision"), provider: form.get("provider"), modelId: form.get("modelId"), baseUrl: form.get("baseUrl"),
     modelKey: form.get("modelKey"),
     reasoningEffort: form.get("reasoningEffort"),
+    speed: form.get("speed") ?? undefined,
     composioUrl: form.get("composioUrl") ?? "", composioKey: form.get("composioKey") ?? "",
   }, { requireKey: setup || needsAgentSetup(user.id) });
   if (result.models && !result.error) {

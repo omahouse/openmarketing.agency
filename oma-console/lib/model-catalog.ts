@@ -15,11 +15,17 @@ export const modelCatalog = z.object({
     models: z.array(z.string()),
     needsBaseUrl: z.boolean(),
     baseUrl: z.string(),
+    /** The faster speeds each model supports; a model it doesn't list runs at Standard only. Older agents omit it. */
+    speeds: z.record(z.string(), z.array(z.string())).optional(),
   })),
 });
 
 export type ModelCatalog = z.infer<typeof modelCatalog>;
 export type ModelCatalogProvider = ModelCatalog["providers"][number];
+
+/** Agent speeds, saved as Hermes `agent.service_tier`; "" is Standard. Auto and Cold use the fast tier only part of the time. */
+export const speeds = ["", "fast", "ultrafast", "auto", "cold"] as const;
+export type Speed = (typeof speeds)[number];
 
 /** A saved model selection, as both the agent settings and campaign overrides store it. */
 export interface SavedModel {
@@ -36,6 +42,12 @@ export function catalogRowFor(catalog: ModelCatalog, saved: SavedModel) {
       ?? rows.find((row) => row.id === "custom");
   }
   return rows.find((row) => row.id === saved.provider);
+}
+
+/** The speeds a selection can run at, in picker order; Standard is always one of them. */
+export function speedsFor(catalog: ModelCatalog | undefined, saved: SavedModel): Speed[] {
+  const offered = (catalog && catalogRowFor(catalog, saved)?.speeds?.[saved.modelId]) ?? [];
+  return speeds.filter((speed) => !speed || offered.includes(speed));
 }
 
 /** Check a save against the catalog; an error is the owner's input to fix. */

@@ -74,6 +74,52 @@ def test_named_provider_may_omit_its_base_url_but_custom_may_not(root):
         update_standalone_model(root, _request(root, provider="custom", setModelKey=True))
 
 
+def _save_and_sync(root, **fields):
+    """Console's flow: save both records, then sync each agent so its profile reads back the change."""
+    from hermes_cli.oma_campaigns.standalone import sync_standalone_agent
+
+    update_standalone_model(root, _request(root, **fields))
+    for agent_id in ("default", "maintenance"):
+        sync_standalone_agent(root.parent, agent_id)
+
+
+def test_speed_saves_to_both_agents_and_reads_back(root, signed_in):
+    _save_and_sync(root, speed="auto")
+    for agent_id in ("default", "maintenance"):
+        assert read_user_config_raw(root / "agents" / agent_id / "config.yaml")["agent"]["service_tier"] == "auto"
+    assert load_standalone_models(root)["default"]["speed"] == "auto"
+    # Standard is saved explicitly, so campaigns that copied a faster speed follow it back.
+    _save_and_sync(root, speed="")
+    assert read_user_config_raw(root / "agents" / "default" / "config.yaml")["agent"]["service_tier"] == ""
+    assert load_standalone_models(root)["maintenance"]["speed"] == ""
+    with pytest.raises(WorkspaceError, match="speed"):
+        update_standalone_model(root, _request(root, speed="turbo"))
+
+
+def test_catalog_lists_the_speeds_each_model_supports(tmp_path, monkeypatch):
+    rows = [{"slug": "openai", "name": "OpenAI", "models": ["gpt-6", "gpt-6-mini", "gpt-4o"], "capabilities": {
+        "gpt-6": {"fast": True, "ultrafast": True, "reasoning": True},
+        "gpt-6-mini": {"fast": True, "reasoning": True}, "gpt-4o": {"fast": False, "reasoning": False}}}]
+    monkeypatch.setattr(model_catalog, "_cards", lambda home: {})
+    monkeypatch.setattr(model_catalog, "_rows", lambda home, path, timeout: rows)
+    [openai, _custom] = model_catalog.catalog(tmp_path)["providers"]
+    assert openai["speeds"] == {"gpt-6": ["fast", "ultrafast", "auto", "cold"], "gpt-6-mini": ["fast", "auto", "cold"]}
+
+
+def test_campaigns_inherit_the_default_agents_speed_unless_they_set_one(tmp_path):
+    from hermes_cli.oma_campaigns.defaults import snapshot
+    from hermes_cli.oma_campaigns.settings import apply_profile_settings
+
+    atomic_config_replace(tmp_path / "config.yaml", {"agent": {"reasoning_effort": "high", "service_tier": "fast"}})
+    campaign, _ = snapshot(tmp_path, {"id": "demo"})
+    assert campaign["agent"] == {"reasoning_effort": "high", "service_tier": "fast"}
+    assert snapshot(tmp_path, {"id": "demo", "agent": {"service_tier": "cold"}})[0]["agent"]["service_tier"] == "cold"
+    native, changed = apply_profile_settings({"agent": {"enabled_toolsets": BASE_TOOLSETS}}, {}, campaign, "demo__writer")
+    assert native["agent"]["service_tier"] == "fast" and "agent.service_tier" in changed
+    with pytest.raises(ValueError, match="service_tier"):
+        apply_profile_settings({}, {"agent": {"service_tier": "turbo"}}, {}, "demo__writer")
+
+
 def _campaign(bundle_home):
     record = bundle_home / "oma" / "campaigns" / "demo" / "config.yaml"
     return record, sha256(record.read_bytes()).hexdigest()
