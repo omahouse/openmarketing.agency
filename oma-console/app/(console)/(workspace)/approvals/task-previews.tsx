@@ -31,12 +31,13 @@ function Picture({ file, label, wide }: { file: PreviewFile; label: string; wide
   </figure>;
 }
 
-function KitCard({ item }: { item: KitPlatform }) {
+function KitCard({ item, profile }: { item: KitPlatform; profile: boolean }) {
   const name = platformName(item.platform);
-  return <section className="kit-card" aria-label={`${name} profile`}>
+  return <section className="kit-card" aria-label={profile ? `${name} profile` : [name, item.account].filter(Boolean).join(" · ")}>
     <header>
       <PlatformMark platform={item.platform} size={20} />
       <strong>{name}</strong>{item.account && <span>{item.account}</span>}
+      {item.url && <a className="kit-open" href={item.url} target="_blank" rel="noopener noreferrer">Open on {name} <ArrowUpRight size={13} aria-hidden="true" /></a>}
     </header>
     {item.where && <p className="kit-where">{item.where}</p>}
     {(item.avatar || item.banner) && <div className="kit-pics">
@@ -53,18 +54,20 @@ function KitCard({ item }: { item: KitPlatform }) {
 }
 
 export function TaskPreviews({ previews }: { previews: TaskPreview[] }) {
-  return <>{previews.map((preview) => <div key={`${preview.campaign}/${preview.name}`} className="kit"
-    aria-label={preview.kit ? "Profile kit" : preview.title}>
-    <div className="kit-head">
-      <strong>{preview.kit ? "Profile kit" : preview.title}</strong>
-      <a href={preview.open} target="_blank" rel="noopener noreferrer">Open v{preview.version} <ArrowUpRight size={13} aria-hidden="true" /></a>
-    </div>
-    {preview.kit?.map((item) => <KitCard key={item.platform + item.account} item={item} />)}
-    {preview.pictures.length > 0 && <div className="kit-pics">
-      {preview.pictures.map((file) => <Picture key={file.url} file={file} label={file.name} />)}
-    </div>}
-    {preview.files.length > 0 && <ul className="kit-files">
-      {preview.files.map((file) => <li key={file.url}><a href={file.url} download={file.name}><Download size={13} aria-hidden="true" />{file.name}</a></li>)}
-    </ul>}
-  </div>)}</>;
+  return <>{previews.map((preview) => {
+    const heading = preview.kit ? preview.kitTitle ?? "Profile kit" : preview.title;
+    return <div key={`${preview.campaign}/${preview.name}`} className="kit" aria-label={heading}>
+      <div className="kit-head">
+        <strong>{heading}</strong>
+        <a href={preview.open} target="_blank" rel="noopener noreferrer">Open v{preview.version} <ArrowUpRight size={13} aria-hidden="true" /></a>
+      </div>
+      {preview.kit?.map((item, index) => <KitCard key={`${index}-${item.platform}-${item.account}`} item={item} profile={!preview.kitTitle} />)}
+      {preview.pictures.length > 0 && <div className="kit-pics">
+        {preview.pictures.map((file) => <Picture key={file.url} file={file} label={file.name} />)}
+      </div>}
+      {preview.files.length > 0 && <ul className="kit-files">
+        {preview.files.map((file) => <li key={file.url}><a href={file.url} download={file.name}><Download size={13} aria-hidden="true" />{file.name}</a></li>)}
+      </ul>}
+    </div>;
+  })}</>;
 }

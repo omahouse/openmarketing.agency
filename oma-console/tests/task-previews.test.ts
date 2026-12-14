@@ -1,4 +1,4 @@
-/** A blocked task's linked previews: which links count, and a profile kit read per platform with signed files. */
+/** A blocked task's linked previews: which links count, and a kit (profile kit, reply notes) read per item with signed files. */
 
 import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
@@ -92,4 +92,63 @@ test("draws a profile kit per platform with each field to copy and the pictures 
   assert.match(html, /<img src="\/preview-files\/t\/instagram-avatar\.png" alt="Profile picture"\/>/);
   assert.match(html, /<a href="\/preview-files\/t\/instagram-avatar\.png" download="instagram-avatar\.png">/);
   assert.match(html, /download="brand-sheet\.pdf">.*brand-sheet\.pdf<\/a>/);
+});
+
+test("reads a kit that names itself, such as reply notes, with each item's link and a bad link left out", async (t) => {
+  const require = createRequire(import.meta.url);
+  const workspace = require.resolve("../lib/server/agent-workspace");
+  const real = require(workspace);
+  const kit = { title: "Reply notes", platforms: [
+    { platform: "product-hunt", account: "Dana Ortiz", where: "Reply under Dana's comment, in your own words",
+      url: "https://www.producthunt.com/products/tidewell/launches/tidewell?comment=4821",
+      fields: { Comment: "Does it work with Teams?", "Points to answer": "Zoom and Google Meet today; Teams is not supported." } },
+    { platform: "product-hunt", account: "Sam Lee", url: "javascript:alert(1)", fields: { Comment: "Love the summaries." } },
+  ] };
+  const files = ["index.html", "kit.json"];
+  stub(t, workspace, {
+    ...real,
+    workspaceRequest: async (path: string) => {
+      const url = new URL(path, "http://agent");
+      if (url.pathname === "/workspace/previews") {
+        return { previews: [{ campaign: "launch", name: "ph-reply-notes", title: "Reply notes", versions: [
+          { version: 4, title: "Reply notes", entry: "index.html", createdAt: "2035-01-01", files: files.length }] }] };
+      }
+      if (url.pathname === "/workspace/previews/launch/ph-reply-notes/4") {
+        return { campaign: "launch", name: "ph-reply-notes", version: 4, title: "Reply notes", entry: "index.html", createdAt: "",
+          editedBy: "", files: files.map((path) => ({ path, size: 10, editable: false })) };
+      }
+      if (url.pathname === "/workspace/previews/launch/ph-reply-notes/4/files/kit.json") {
+        return { mediaType: "application/json", content: Buffer.from(JSON.stringify(kit)).toString("base64") };
+      }
+      throw new real.WorkspaceRequestError(404, "Not found.");
+    },
+  });
+  for (const file of ["../lib/server/previews", "../lib/server/task-previews"]) delete require.cache[require.resolve(file)];
+  const { readTaskPreviews } = require("../lib/server/task-previews") as typeof import("../lib/server/task-previews");
+
+  const [preview] = await readTaskPreviews(["Reply to 2 new Product Hunt comments: /previews/launch/ph-reply-notes?version=4"]);
+  assert.equal(preview.kitTitle, "Reply notes");
+  const [dana, sam] = preview.kit ?? [];
+  assert.equal(dana.url, "https://www.producthunt.com/products/tidewell/launches/tidewell?comment=4821");
+  assert.deepEqual(dana.fields.map(({ label }) => label), ["Comment", "Points to answer"]);
+  assert.equal(sam.url, undefined, "only an https link is kept, and a bad one doesn't drop the item");
+  assert.equal(sam.account, "Sam Lee");
+});
+
+test("draws a titled kit under its own heading, with a link to each item's place", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { TaskPreviews } = await import("../app/(console)/(workspace)/approvals/task-previews");
+  const html = renderToStaticMarkup(createElement(TaskPreviews, { previews: [{
+    campaign: "launch", name: "ph-reply-notes", title: "Reply notes", version: 4, open: "/previews/launch/ph-reply-notes?version=4",
+    pictures: [], files: [], kitTitle: "Reply notes",
+    kit: [{ platform: "product-hunt", account: "Dana Ortiz", where: "Reply under Dana's comment, in your own words",
+      url: "https://www.producthunt.com/products/tidewell/launches/tidewell?comment=4821",
+      fields: [{ label: "Comment", value: "Does it work with Teams?" }] }],
+  }] }));
+  assert.match(html, /<strong>Reply notes<\/strong>/);
+  assert.doesNotMatch(html, /Profile kit/);
+  assert.match(html, /aria-label="Product Hunt · Dana Ortiz"/);
+  assert.match(html, /<a class="kit-open" href="https:\/\/www\.producthunt\.com\/products\/tidewell\/launches\/tidewell\?comment=4821" target="_blank" rel="noopener noreferrer">Open on Product Hunt/);
+  assert.match(html, /<p class="kit-where">Reply under Dana&#x27;s comment, in your own words<\/p>/);
 });

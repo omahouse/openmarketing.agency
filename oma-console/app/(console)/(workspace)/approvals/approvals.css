@@ -227,6 +227,9 @@
 .kit-card header { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .kit-card header strong { color: var(--ds-ink); font-size: 15px; font-weight: 800; }
 .kit-card header span { overflow: hidden; color: var(--ds-muted); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.kit-card header .kit-open { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-left: auto; color: var(--ds-link);
+  font-size: 13px; font-weight: 700; text-decoration: none; }
+.kit-card header .kit-open:hover { text-decoration: underline; }
 .kit-where { margin: -6px 0 0; color: var(--ds-muted); font-size: 13px; }
 .kit-pics { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .kit-pic { display: flex; flex-direction: column; gap: 6px; margin: 0; }
