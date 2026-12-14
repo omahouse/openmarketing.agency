@@ -162,13 +162,28 @@ def _revised(payload: object) -> tuple[list[str] | None, list[str] | None, dict 
     return goals, plans, flow
 
 
+def _head(item: str) -> str:
+    """An item's name: the text before its em dash, or its opening words."""
+    head = item.split(" — ", 1)[0].strip()
+    return head if len(head) <= 80 else head[:79].rstrip() + "…"
+
+
+def _item_changes(before: list[str], after: list[str]) -> dict:
+    """The items a save edited, added and removed, matched by name; an item copied verbatim is unchanged."""
+    gone = [_head(item) for item in before if item not in after]
+    new = [_head(item) for item in after if item not in before]
+    return {"edited": [head for head in new if head in gone], "added": [head for head in new if head not in gone],
+            "removed": [head for head in gone if head not in new]}
+
+
 def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payload: object,
               reason: str | None = None, results_through: str | None = None) -> dict:
     """Save the revised goals, plan and flow, and mark the plan reviewed against the tools read by ``plan-tools``.
 
     Changed goals or plan steps need a reason; the change log keeps it with what they replaced. Goals or steps that
     change without a new flow lose the old flow, which no longer summarises them. *results_through* records the
-    results day the team lead learned from, so later runs read only newer results.
+    results day the team lead learned from, so later runs read only newer results. ``changed_items`` names the
+    items the save edited or removed, so the team lead can check it touched only what its reason covers.
     """
     goals, plans, flow = _revised(payload)
     reason = (reason or "").strip()
@@ -202,6 +217,7 @@ def save_plan(home: Path, campaign_id: str, reviewed: str, revision: str, payloa
     if "flow" in config and "flow" not in updated and updated.get("installation_state") == "installed" and board:
         ask_for_flow(home, updated, board)
     return {"campaign_id": campaign_id, "goals_saved": "goals" in changed, "plans_saved": plans is not None,
+            "changed_items": {key: _item_changes(config.get(key, []), value) for key, value in changed.items()},
             "flow_saved": flow is not None, "flow_cleared": "flow" in config and "flow" not in updated,
             "reviewed_at": updated[PLAN_TOOLS_AT],
             "results_learned_through": results_state(path.parent)["results_learned_through"]}
