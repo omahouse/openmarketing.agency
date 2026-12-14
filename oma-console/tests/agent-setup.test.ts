@@ -68,8 +68,8 @@ test("agent setup leaves submission available for browser validation before hydr
   // Setup and Settings both pair the two Composio fields in a desktop row.
   const settings = renderToStaticMarkup(createElement(StandaloneModelSettings, { models }));
   for (const rendered of [html, settings]) {
-    assert.match(rendered, /Camofox browser \(optional\)/);
-    assert.match(rendered, /Improve research coverage/);
+    assert.match(rendered, /Camofox, your agents’ browser \(recommended\)/);
+    assert.match(rendered, /Camofox is the browser your campaign agents use when it’s on\./);
   }
   for (const rendered of [html, settings]) {
     assert.match(rendered, /<div class="ds-two"><div class="ds-field"><label for="composio-key">[^]*?<div class="ds-field"><label for="composio-url">/);

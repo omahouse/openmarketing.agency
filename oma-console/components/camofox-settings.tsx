@@ -114,15 +114,15 @@ export function CamofoxSettings({ blocked, onBusy, onSettled }: {
   const state = status?.enabled ? (status.healthy ? "Enabled" : status.running ? "Enabled · not ready" : "Enabled · stopped") : "Disabled";
   return (
     <fieldset className="ds-panel ds-section" disabled={blocked && !operationId}>
-      <legend className="sr-only">Camofox browser (optional)</legend>
+      <legend className="sr-only">Camofox, your agents’ browser (recommended)</legend>
       <div className="ds-section-title">
-        <h3 aria-hidden="true">Research browser <small>optional</small></h3>
+        <h3 aria-hidden="true">Agent browser <small>recommended</small></h3>
         {status && !plan && !operationId && <span className="ds-status" data-tone={status.enabled ? (status.healthy ? "good" : "warn") : undefined}>
           <i aria-hidden="true" />{state}
         </span>}
       </div>
       <p className="ds-lead">
-        A private Camofox browser that lets agents load JavaScript and read public pages that block plain requests. Improve research coverage this way; some sites still restrict automated access.
+        Camofox is the browser your campaign agents use when it’s on. They sign in, publish, submit listings and get past most bot checks there, and you can watch the tab in Approvals. When it’s off, they use a plain headless browser that more sites block.
       </p>
       {unavailable ? <p className="ds-note" role="status">{CAMOFOX_MANAGEMENT_GUIDANCE}</p> : statusError ? <div className="ds-row">
         <p className="ds-problem" role="alert">{statusError}</p>

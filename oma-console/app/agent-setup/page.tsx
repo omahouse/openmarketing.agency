@@ -41,7 +41,7 @@ export default function AgentSetupPage() {
         <header className="ds-page-head">
           <div>
             <h1>Set up your agents</h1>
-            <p>Choose a shared model before setting up your project. Composio and the Camofox research browser are optional and can be configured here or later in Settings.</p>
+            <p>Choose a shared model before setting up your project. Composio and the Camofox browser your campaign agents use can be set up here or later in Settings.</p>
           </div>
         </header>
         <Suspense fallback={<p className="ds-note" role="status">Loading agent settings…</p>}>
