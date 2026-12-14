@@ -215,10 +215,21 @@ def steer_plan_revision(author: str, text: str) -> dict:
     return {"steered": True}
 
 
-def confirm_onboarding(home: Path) -> dict:
-    _plan_cards(home)
+def confirm_onboarding(home: Path, leave_out: object = ()) -> dict:
+    """Confirm the plan, leaving out the campaigns the user unticked; the rest are set up paused."""
+    progress = _plan_cards(home)
+    plan = progress["campaignIds"]
+    if not isinstance(leave_out, (list, tuple)) or not all(isinstance(cid, str) for cid in leave_out):
+        raise WorkspaceError(422, "Leave out only campaigns that are in the plan.")
+    if progress["confirmed"]:
+        leave_out = ()  # A retry: the unticked campaigns already left the plan.
+    if len(set(leave_out)) != len(leave_out) or not all(cid in plan for cid in leave_out):
+        raise WorkspaceError(422, "Leave out only campaigns that are in the plan.")
+    if plan and len(leave_out) == len(plan):
+        raise WorkspaceError(422, "Keep at least one campaign in the plan.")
+    args = [arg for cid in leave_out for arg in ("--leave-out", cid)]
     # An older copy of board.py must not interpret confirmation as permission to start.
-    return {**_run(home, "confirm", "--keep-paused"), "startCampaigns": False}
+    return {**_run(home, "confirm", "--keep-paused", *args), "startCampaigns": False}
 
 
 # Live activity: what the research workers are doing, as short public lines.

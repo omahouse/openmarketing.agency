@@ -14,6 +14,8 @@ The board owns card creation and dependencies. Workers load the stage skills nam
 
 ## After Confirmation (`confirm`)
 
+The user can untick draft campaigns on the plan screen. Nothing changes until they confirm: `confirm --leave-out <id>` then takes each unticked campaign out of the plan and deletes its draft before the stage below is added, so no card is created for it.
+
 | Card | Waits for |
 | --- | --- |
 | Screenshots and visual assets | Brand core |

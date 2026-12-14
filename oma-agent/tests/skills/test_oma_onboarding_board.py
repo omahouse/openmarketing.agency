@@ -347,6 +347,8 @@ def test_workspace_starts_a_real_board_and_confirms_only_after_research(tmp_path
 
     plan = tmp_path / "campaigns.yaml"
     _write(plan, {"campaigns": [{"id": "search", "name": "Search", "description": "Capture search intent.",
+                                 "agents": ["orchestrator", "publisher"]},
+                                {"id": "community", "name": "Community", "description": "Grow the community.",
                                  "agents": ["orchestrator", "publisher"]}]})
     run(*board, "campaigns", home, str(plan))
     subprocess.run(
@@ -356,7 +358,7 @@ def test_workspace_starts_a_real_board_and_confirms_only_after_research(tmp_path
     )
     assert run(*board, "status", home)["awaiting_confirmation"]
     reviewed = request()
-    assert reviewed["campaignIds"] == ["search"] and not reviewed["confirmed"]
+    assert reviewed["campaignIds"] == ["search", "community"] and not reviewed["confirmed"]
     assert request("/changes", {"text": " "}, status=400)["message"]
     assert request("/changes", {"text": "Lead with email.", "author": "x"}, status=422)["message"]
     revised = request("/changes", {"text": "Lead with email."})
@@ -370,15 +372,24 @@ def test_workspace_starts_a_real_board_and_confirms_only_after_research(tmp_path
     )
     assert request("/confirm", {"startCampaigns": True}, status=422)["message"]
     assert request()["confirmed"] is False
-    confirmed = request("/confirm", {})
+    # Unticked campaigns leave the plan only on confirmation, and only campaigns in the plan can leave it.
+    assert "in the plan" in request("/confirm", {"leaveOut": ["ghost"]}, status=422)["message"]
+    assert "at least one" in request("/confirm", {"leaveOut": ["search", "community"]}, status=422)["message"]
+    assert request("/confirm", {"leaveOut": "community"}, status=422)["message"]
+    assert (tmp_path / "oma/campaigns/community/config.yaml").is_file()
+    confirmed = request("/confirm", {"startCampaigns": False, "leaveOut": ["community"]})
     assert confirmed["confirmed"] and not confirmed["provisioningComplete"]
-    assert confirmed["startCampaigns"] is False
+    assert confirmed["startCampaigns"] is False and confirmed["campaignIds"] == ["search"]
+    assert not (tmp_path / "oma/campaigns/community").exists()
+    assert (tmp_path / "oma/campaigns/search/config.yaml").is_file()
     assert {"visuals", "design-system", "playbook-refresh", "campaign-1"} <= {
         card["key"] for card in confirmed["cards"]
     }
     saved = run(str(launcher), "kanban", "--board", "oma-onboarding", "list", "--json")
     assert all(task.get("user_summary") and task["user_summary"] != task["body"] for task in saved)
     assert {task["id"] for task in saved} >= {card["id"] for card in cards.values()}
+    # A retry, with or without the same campaigns left out, confirms the same plan.
+    assert request("/confirm", {"startCampaigns": False, "leaveOut": ["community"]}) == confirmed
     assert request("/confirm", {"startCampaigns": False}) == confirmed
     assert run(*board, "provision", home, "--when-ready")["waiting"]
 

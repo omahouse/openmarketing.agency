@@ -2976,10 +2976,10 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                     raise WorkspaceError(422, "Describe how the revision should change.")
                 result = steer_plan_revision("the console user", text)
             else:
-                if (not isinstance(request, dict) or request.keys() - {"startCampaigns"}
+                if (not isinstance(request, dict) or request.keys() - {"startCampaigns", "leaveOut"}
                         or request.get("startCampaigns", False) is not False):
                     raise WorkspaceError(422, "Onboarding confirmation only sets up paused campaigns.")
-                result = confirm_onboarding(home)
+                result = confirm_onboarding(home, request.get("leaveOut", []))
         except (ValueError, RecursionError):
             self.reply(400, {"message": "Invalid onboarding request."})
         except WorkspaceError as error:

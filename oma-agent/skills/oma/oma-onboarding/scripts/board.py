@@ -3,7 +3,7 @@
 
 Usage (with the Hermes environment's Python):
   board.py start <home> [--url URL | --description-file F] [--file PATH ...] [--synthesis-model MODEL]
-  board.py confirm <home>                  add the deferred stage; campaigns will stay paused
+  board.py confirm <home> [--leave-out ID ...]  drop unticked campaigns, then add the deferred stage; campaigns stay paused
   board.py competitors <home>            the user asked for competitor research: add that stage
   board.py ads <home>                    the user asked for ads: the brand's, and the researched competitors'
   board.py revise <home> --request-file F  before confirming, the user asked for changes: add a plan revision card
@@ -458,8 +458,36 @@ def _recover_review(graph: Graph) -> dict:
     return {"url": url, "campaigns": ids}
 
 
-def confirm(graph: Graph) -> dict:
-    """On the user's confirmation: the deferred stage joins the board, and provisioning is scheduled."""
+def _leave_out(graph: Graph, state: dict, ids: list[str]) -> dict:
+    """Take the campaigns the user unticked out of the plan, and delete their drafts, before setup starts."""
+    plan = list(state.get("campaigns") or [])
+    left = [cid for cid in plan if cid in set(ids)]
+    if not left:
+        return state  # Nothing asked, or a retry after they were already taken out.
+    if state.get("confirmed_at"):
+        raise SystemExit("ERROR: the plan is already confirmed; remove campaigns in OMA")
+    kept = [cid for cid in plan if cid not in left]
+    if not kept:
+        raise SystemExit("ERROR: keep at least one campaign in the plan")
+    for cid in left:
+        record = graph.home / "oma" / "campaigns" / cid / "config.yaml"
+        draft = _load(record)
+        if draft.get("installation_state") or "kanban_board" in draft:
+            raise SystemExit(f"ERROR: `{cid}` is already set up; remove it in OMA instead")
+        record.unlink(missing_ok=True)
+        try:
+            record.parent.rmdir()
+        except OSError:
+            pass  # Something else lives beside the draft; leave the folder.
+    execution = {cid: scope for cid, scope in (state.get("campaign_execution") or {}).items() if cid not in left}
+    state = {**state, "campaigns": kept, "campaign_execution": execution}
+    _dump(graph.state_path, state)
+    return state
+
+
+def confirm(graph: Graph, leave_out: list[str] | None = None) -> dict:
+    """On the user's confirmation: the campaigns they unticked leave the plan, the deferred stage joins the board,
+    and provisioning is scheduled."""
     existing = _ours(graph)
     if not _first_done(existing):
         raise SystemExit("ERROR: wait for all first stage cards to finish before confirming")
@@ -470,6 +498,7 @@ def confirm(graph: Graph) -> dict:
         raise SystemExit("ERROR: wait for the plan revision to finish before confirming")
     if not state.get("campaigns"):
         raise SystemExit("ERROR: the playbook card has not saved the campaign plan")
+    state = _leave_out(graph, state, leave_out or [])
     cards = _extend(graph, state, existing, "confirmed_at")
     return {"board": BOARD, "cards": cards, "provisioning_job": _schedule_provisioning(graph),
             "next": "Campaigns are installed paused. Connect any needed tools before manually resuming them."}
@@ -1011,8 +1040,9 @@ COMMANDS = {
     "start": ((("--url", {}), ("--description-file", {"type": Path}), ("--file", {"action": "append", "default": []}),
                ("--synthesis-model", {})),
               lambda graph, args: start(graph, args.url, _read_description(args.description_file), args.file)),
-    "confirm": ((("--keep-paused", {"action": "store_true", "help": "Require paused setup (also the default)"}),),
-                lambda graph, args: confirm(graph)),
+    "confirm": ((("--keep-paused", {"action": "store_true", "help": "Require paused setup (also the default)"}),
+                 ("--leave-out", {"action": "append", "default": [], "help": "A campaign ID the user unticked"})),
+                lambda graph, args: confirm(graph, args.leave_out)),
     "competitors": ((), lambda graph, args: competitors(graph)),
     "ads": ((), lambda graph, args: ads(graph)),
     "revise": ((("--request-file", {"type": Path, "required": True}),),
