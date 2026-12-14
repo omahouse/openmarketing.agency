@@ -108,7 +108,7 @@ Only when requested. Read back `status <id>` and verify the installation, board,
 - The examples are not installable templates. A play's role list, cadence, and prerequisites are drafting inputs, not new campaign fields.
 - Editing goals or plans does not authorize running work or changing the installed roster or schedules.
 - After adding or removing an installed campaign's tools, revise the plan steps and goals that depend on them with `plan-tools` and `plan-save` in the same turn, with a rewritten `flow`.
-- Neither a saved integration declaration nor successful read-only access proves write capability. Missing analytics limits what you can measure, not what you can write from verified facts.
+- A saved integration declaration is not a connection. Once an account is connected in **Campaign → Tools**, the campaign publishes to it under its mode; read-only access is enough to plan and save that work. Missing analytics limits what you can measure, not what you can write from verified facts.
 - Swipe-library copies are research evidence. Use cleared assets, obtain a cleared original independently, or make a new asset instead.
 
 ## Verification
