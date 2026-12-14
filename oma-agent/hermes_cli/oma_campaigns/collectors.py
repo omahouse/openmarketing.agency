@@ -5,6 +5,7 @@ folder. It defines `collect(ctx)` and returns observation rows in the fixed sche
 source, account, metric, period_start, period_end, value, unit and dimensions, with the measure's own
 source, metric and unit. A collector reaches providers only through `ctx.tool(server, tool, arguments)`,
 which calls the analyst profile's own MCP routes; it has no network, files or imports beyond a short list.
+A measure of the campaign's own publications reads them, without their content, from `ctx.publications()`.
 
 The analyst saves a collector (checked before it is stored), then tests it (run and its rows validated).
 Only a collector whose tested code is unchanged runs on a refresh. A failure is recorded and handed back
@@ -26,7 +27,8 @@ from tempfile import TemporaryDirectory
 
 from hermes_cli._startup_fast import project_root_str
 from hermes_cli.oma_campaigns.analytics import AnalyticsError, _prepare, campaign_dir, save_observations
-from hermes_cli.oma_campaigns.monitoring import read_plan
+from hermes_cli.oma_campaigns.monitoring import PUBLICATIONS, collected_by_oma, read_plan
+from hermes_cli.oma_campaigns.publications import metric_records
 from hermes_cli.oma_campaigns.source import _member, read_mapping
 from utils import atomic_write_text
 
@@ -180,8 +182,11 @@ def _child_pythonpath() -> str:
     return os.pathsep.join(parts)
 
 
-def _execute(profile: Path, campaign_id: str, measure: dict, code: str) -> list[dict]:
-    payload = json.dumps({"code": code, "measure": measure, "campaign_id": campaign_id, "servers": _servers(profile)})
+def _execute(home: Path, profile: Path, campaign_id: str, measure: dict, code: str) -> list[dict]:
+    # A publications measure counts the campaign's own record; nothing else reads it.
+    records = metric_records(campaign_dir(home, campaign_id)) if measure["source"] == PUBLICATIONS else None
+    payload = json.dumps({"code": code, "measure": measure, "campaign_id": campaign_id, "servers": _servers(profile),
+                          "publications": records})
     with TemporaryDirectory(prefix="oma-collector-") as scratch:
         env = {"PATH": os.environ.get("PATH", ""), "HOME": scratch, "TMPDIR": scratch, "PYTHONDONTWRITEBYTECODE": "1",
                "PYTHONPATH": _child_pythonpath()}
@@ -204,7 +209,7 @@ def _execute(profile: Path, campaign_id: str, measure: dict, code: str) -> list[
 def try_collector(home: Path, profile: Path, campaign_id: str, measure_id: str) -> dict:
     measure, code = _measure(home, campaign_id, measure_id), _code(home, campaign_id, measure_id)
     try:
-        rows = _execute(profile, campaign_id, measure, code)
+        rows = _execute(home, profile, campaign_id, measure, code)
     except CollectorError as error:
         _record(home, campaign_id, measure_id, code=_digest(code), tested=False, error=str(error), tested_at=_now())
         return {"measure": measure_id, "passed": False, "error": str(error)}
@@ -221,14 +226,14 @@ def collector_status(home: Path, campaign_id: str) -> dict:
     status = _status(home, campaign_id)
     return {"campaign_id": campaign_id, "missing": missing(home, campaign_id), "collectors": [
         {"measure": measure["id"], "source": measure["source"], **status.get(measure["id"], {"saved_at": None})}
-        for measure in plan.get("measures", []) if measure.get("source") != "oma-publications"]}
+        for measure in plan.get("measures", []) if not collected_by_oma(measure)]}
 
 
 def missing(home: Path, campaign_id: str) -> list[str]:
     """Planned measures OMA doesn't collect itself and no passing collector covers."""
     covered = {measure["id"] for measure, _ in ready(home, campaign_id)}
     return [measure["id"] for measure in (read_plan(home, campaign_id) or {}).get("measures", [])
-            if measure.get("source") != "oma-publications" and measure.get("id") not in covered]
+            if not collected_by_oma(measure) and measure.get("id") not in covered]
 
 
 def ready(home: Path, campaign_id: str) -> list[tuple[dict, str]]:
@@ -255,7 +260,7 @@ def run_collectors(home: Path, profile: Path, campaign_id: str) -> dict | None:
 
     def fetch(item):
         try:
-            return _execute(profile, campaign_id, *item)
+            return _execute(home, profile, campaign_id, *item)
         except CollectorError as error:
             return error
 
