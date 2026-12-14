@@ -682,21 +682,14 @@ def _log_security_warnings(name: str, skill_md: Path, content: str, all_dirs, ac
 def _shared_guidance_file(resolved_name: str, file_path: str | None, label: str, skill_dir: Path | None) -> str | None:
     """Serve a guidance file of a default-only skill to a campaign profile (``OMA_SHARED_GUIDANCE``), or None.
 
-    Only the listed folders qualify, never SKILL.md or scripts. The file comes from the default profile's own copy,
-    which updates keep current; the bundle's copy, seeded once at setup, is the fallback.
+    Only the listed folders qualify, never SKILL.md or scripts. The file comes from the copy *skill_dir*
+    resolved to: for a campaign profile, the shared bundle's, which setup keeps current.
     """
     folders = OMA_SHARED_GUIDANCE.get(resolved_name)
-    if not folders or not file_path:
+    if not folders or not file_path or skill_dir is None:
         return None
     parts = PurePosixPath(file_path.replace("\\", "/")).parts
     if not parts or parts[0] not in folders:
-        return None
-    current = get_default_hermes_root(home=get_hermes_home()) / "skills"
-    if current.is_dir():
-        error, current_dir, _md = locate_skill(resolved_name, None, [(TIER_LOCAL, current)])
-        if error is None:
-            skill_dir = current_dir
-    if skill_dir is None:
         return None
     return _serve_skill_file(skill_dir, file_path, label, list_available=True, mark_read=True,
                              hint="Use a relative path within the skill directory")

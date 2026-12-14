@@ -60,15 +60,6 @@ Some skills in the shared OMA skills repository (the OMA bundle) are not listed 
   autonomous-ai-agents:
     - computer-use: Drive the desktop background-first; escalate on signal.
     - hermes-agent: Use, configure, theme, extend, and orchestrate Hermes Agent.
-  - open-webui: Use Open WebUI models, chat, and knowledge via API.
-  oma:
-    - oma-agents: Save and inspect agent records, personas, and notes without changing live profiles.
-    - oma-brand: Research, save, and refresh a brand's identity, assets, and knowledge base.
-    - oma-campaigns: Plan campaigns, provision paused teams, or activate a verified installation on request.
-    - oma-competitors: Research and rank competitors, compare their go-to-market strategies, and identify adaptable patterns.
-    - oma-creatives: Collect and label public posts and ads for a brand, competitor, or reference swipe library.
-    - oma-onboarding: Set up a brand and paused campaign teams from a URL, a short description or files, with a review step.
-    - oma-playbook: Draft, inspect, or revise the brand's marketing strategy and campaign priorities.
 </available_skills>
 
 Only proceed without loading a skill if genuinely none are relevant to the task.

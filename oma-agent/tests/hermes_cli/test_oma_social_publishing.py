@@ -20,7 +20,7 @@ bundle = oma_campaign_fixtures.bundle
 
 AUTHOR = "demo__worker"
 PUBLISHER = "demo__publisher"
-CHANNELS = Path(__file__).resolve().parents[2] / "skills/oma/oma-campaigns/channels"
+CHANNELS = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns/channels"
 IMAGE = {"asset_id": "hero", "kind": "image", "url": "https://cdn.example/hero.jpg", "alt_text": "A lime clog."}
 ACCOUNTS = [{"id": "1784", "name": "Shiva", "handle": "shiva.r"},
             {"id": "1785", "name": "Sneaker Lab", "handle": "sneakerlab"}]

@@ -7,7 +7,7 @@ import tempfile
 from contextlib import suppress
 from pathlib import Path
 
-from agent.skill_selection import OMA_ANALYST_SKILLS, OMA_DEFAULT_STARTER_SKILLS, OMA_MAINTENANCE_ONLY_SKILLS
+from agent.skill_selection import OMA_ANALYST_SKILLS
 from hermes_cli._startup_fast import project_root_str
 from hermes_constants import get_default_hermes_root, get_hermes_home
 from tools.skill_usage import read_skill_name, skill_file_lock
@@ -15,6 +15,8 @@ from tools.skill_usage import read_skill_name, skill_file_lock
 HUMANIZER_SKILL = "humanizer"
 CINETIC_SKILL = "cinetic"
 OPENSCREEN_SKILLS = ("openscreen-demo", "openscreen-capture")
+# Bundle category of the default profile's OMA skills; also their folder in that profile.
+OMA_SKILL_CATEGORY = "oma"
 _HUMANIZER_PACKAGE = Path("writing") / HUMANIZER_SKILL
 # Packages added to existing bundles on upgrade, by path under skills/.
 SHARED_PACKAGES = (
@@ -102,6 +104,7 @@ def seed_bundle(source: Path, home: Path) -> None:
         _seed_shared_packages(source, destination)
         seed_analytics_skills(source, home)
         seed_seo_skills(source, home)
+        refresh_oma_skills(home, shipped_oma_skills(source))
         return
     # Stage on the home filesystem so a failed copy never leaves a partial bundle.
     with tempfile.TemporaryDirectory(prefix=".oma-bundle-", dir=home) as staging:
@@ -116,6 +119,7 @@ def seed_bundle(source: Path, home: Path) -> None:
             _seed_shared_packages(source, destination)
             seed_analytics_skills(source, home)
             seed_seo_skills(source, home)
+            refresh_oma_skills(home, shipped_oma_skills(source))
 
 
 def seed_analytics_skills(source: Path, home: Path) -> None:
@@ -165,16 +169,46 @@ def seed_seo_skills(source: Path, home: Path) -> None:
                     os.link(staged, target)
 
 
-def seed_role_skills(install_dir: Path, home: Path) -> None:
-    """Publish missing role-only packages from their canonical shipped sources."""
-    roots = {
-        install_dir / "skills" / "oma": OMA_DEFAULT_STARTER_SKILLS,
-        install_dir / "hermes_cli" / "data" / "profiles" / "maintenance" / "skills": OMA_MAINTENANCE_ONLY_SKILLS,
-    }
-    destination = bundle_dir(home) / "skills" / "oma"
+def same_package(source: Path, target: Path) -> bool:
+    """True when *target* holds exactly *source*'s files and bytes (no symlinks)."""
+    if not target.is_dir():
+        return False
+    files = {item.relative_to(source) for item in source.rglob("*")}
+    if files != {item.relative_to(target) for item in target.rglob("*")}:
+        return False
+    for relative in files:
+        a, b = source / relative, target / relative
+        if a.is_symlink() or b.is_symlink() or (a.is_dir() and not b.is_dir()):
+            return False
+        if a.is_file() and (not b.is_file() or a.read_bytes() != b.read_bytes()):
+            return False
+    return True
+
+
+def shipped_oma_skills(source: Path) -> list[Path]:
+    """The OMA-owned packages a bundle source ships under ``skills/oma/``."""
+    shipped = source / "skills" / OMA_SKILL_CATEGORY
+    return sorted(p for p in shipped.iterdir() if (p / "SKILL.md").is_file()) if shipped.is_dir() else []
+
+
+def refresh_oma_skills(home: Path, packages: list[Path]) -> None:
+    """Make the bundle's OMA-owned packages match this install: they change with every release."""
+    if not packages:
+        return
+    destination = bundle_dir(home) / "skills" / OMA_SKILL_CATEGORY
     if destination.is_symlink() or destination.parent.is_symlink():
         raise ValueError("Refusing a symlinked OMA skill destination")
-    destination.mkdir(parents=True, exist_ok=True)
-    for root, names in roots.items():
-        for name in sorted(names):
-            _seed_package(root / name, destination / name)
+    destination.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for package in packages:
+        target = destination / package.name
+        if target.is_symlink() or (target.exists() and not target.is_dir()):
+            raise ValueError(f"Refusing to replace a non-package OMA skill path: {target}")
+        if same_package(package, target):
+            continue
+        # Stage beside the target, then swap, so a failed copy never leaves half a package.
+        with tempfile.TemporaryDirectory(prefix=".oma-skill-", dir=destination) as staging:
+            staged, retired = Path(staging) / "next", Path(staging) / "previous"
+            _copy_skill_state(package, staged)
+            if target.exists():
+                target.rename(retired)
+            staged.rename(target)

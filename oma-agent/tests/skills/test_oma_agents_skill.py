@@ -3,14 +3,14 @@
 import json
 
 from hermes_yaml import safe_load
-from tools.skills_sync import sync_skills
+from tests.oma_starters import install_oma_starters
 from tools.skills_tool import skill_view
 
 
 def test_oma_agents_loads_on_demand_without_creating_agent_records(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
 
-    assert "oma-agents" in sync_skills(quiet=True)["copied"]
+    assert (install_oma_starters(tmp_path) / "oma-agents").is_dir()
     loaded = json.loads(skill_view("oma-agents"))
     assert loaded["success"], loaded
     assert loaded["name"] == "oma-agents"
@@ -19,7 +19,7 @@ def test_oma_agents_loads_on_demand_without_creating_agent_records(tmp_path, mon
 
 def test_only_campaign_orchestrator_templates_grant_standing_kanban_access(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    sync_skills(quiet=True)
+    install_oma_starters(tmp_path)
     skill = json.loads(skill_view("oma-agents"))
     assert skill["success"], skill
     for path in skill["linked_files"]["references"]:

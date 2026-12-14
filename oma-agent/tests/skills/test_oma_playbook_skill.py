@@ -5,15 +5,15 @@ import json
 import hermes_yaml as yaml
 
 from hermes_cli.oma_campaigns.schema import validate_record
-from tools.skills_sync import sync_skills
+from tests.oma_starters import install_oma_starters
 from tools.skills_tool import skill_view
 
 
 def test_oma_playbook_loads_alongside_campaign_management(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
 
-    result = sync_skills(quiet=True)
-    assert {"oma-playbook", "oma-campaigns"} <= set(result["copied"])
+    installed = install_oma_starters(tmp_path)
+    assert (installed / "oma-playbook").is_dir() and (installed / "oma-campaigns").is_dir()
     for name in ("oma-playbook", "oma-campaigns"):
         loaded = json.loads(skill_view(name))
         assert loaded["success"], loaded
@@ -24,7 +24,7 @@ def test_oma_playbook_loads_alongside_campaign_management(tmp_path, monkeypatch)
 
 def test_bundled_playbook_example_uses_existing_inline_strategy(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    sync_skills(quiet=True)
+    install_oma_starters(tmp_path)
     loaded = json.loads(skill_view("oma-playbook", file_path="references/examples.md"))
     assert loaded["success"], loaded
     raw = loaded["content"].split("```yaml\n", 1)[1].split("```", 1)[0]

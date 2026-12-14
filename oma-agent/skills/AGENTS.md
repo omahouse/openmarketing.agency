@@ -5,7 +5,7 @@ user docs: `website/docs/user-guide/features/skills.md`, `curator.md`.
 
 ## Two surfaces
 
-- **`skills/`** — bundled agent skills under `skills/autonomous-ai-agents/`, general integrations under `skills/integrations/`, and OMA management skills under `skills/oma/`.
+- **`skills/`** — bundled agent skills under `skills/autonomous-ai-agents/`. OMA's default-profile skills live in `oma-bundle/skills/oma/` and install through the default record's `oma_skills`, not this tree.
 - **`optional-skills/`** — heavier/niche skills shipped but NOT active; installed via
   `hermes skills install official/<category>/<skill>` (adapter `tools/skills_hub_official.py`
   `OptionalSkillSource`). Categories: `autonomous-ai-agents, blockchain, communication, creative,

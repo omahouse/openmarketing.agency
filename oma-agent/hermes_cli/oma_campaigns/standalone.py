@@ -10,15 +10,18 @@ import sys
 from tempfile import TemporaryDirectory
 
 from agent.runtime_scope import bind_profile_scope
+from agent.skill_selection import OMA_MAINTENANCE_ONLY_SKILLS
 from hermes_cli.active_sessions import _FileLock
 from hermes_cli.config import atomic_config_replace, cfg_get, require_readable_config_before_write
 from hermes_cli.config_backend import config_version, supports_file_tooling
-from hermes_cli.oma_campaigns.bundle import HUMANIZER_SKILL, seed_bundle, seed_role_skills
+from hermes_cli.oma_campaigns.bundle import HUMANIZER_SKILL, refresh_oma_skills, seed_bundle
 from hermes_cli.oma_campaigns.credentials import read_sync_env
 from hermes_cli.oma_campaigns.install import default_home
-from hermes_cli.oma_campaigns.role_skills import apply_role_skills, plan_initial_role_skill
+from hermes_cli.oma_campaigns.role_skills import (
+    apply_role_skills, initial_role_skills, plan_default_skills, with_default_skills,
+)
 from hermes_cli.oma_campaigns.settings import ENV_REFERENCE
-from hermes_cli.oma_campaigns.source import _member
+from hermes_cli.oma_campaigns.source import _member, read_mapping
 from hermes_cli.oma_campaigns.sync import StaleRecord, profile_dir, record_dir, sync_agent
 
 _AGENTS = {
@@ -118,9 +121,9 @@ def _seed_record(home: Path, agent_id: str) -> bool:
                     os.link(staging / persona.name, persona)
                     seeded = True
         if not target.exists():  # config-reader: ok — authored OMA record, not native config
-            selected, plan = plan_initial_role_skill(home, profile, HUMANIZER_SKILL)
-            if selected:
-                record["oma_skills"] = [HUMANIZER_SKILL]
+            names, plan = initial_role_skills(home, profile, HUMANIZER_SKILL)
+            if names:
+                record["oma_skills"] = names
             atomic_config_replace(staging / target.name, record)
             # Publish the config last, rolling back skill writes if an editor won the race
             # or publication failed. Setup can then retry without applying an authored record.
@@ -130,6 +133,25 @@ def _seed_record(home: Path, agent_id: str) -> bool:
     return seeded
 
 
+def _refresh_default_skills(home: Path) -> bool:
+    """Bring the default profile's OMA starters up to the bundle and list them in its record.
+
+    Seed runs on every native start and source update, so an upgrade reaches the profile without a
+    Console save. Other managed skills and the rest of the record still wait for sync.
+    """
+    directory = record_dir(home, "default")
+    target = _member(directory, "config.yaml")
+    if not target.exists():  # config-reader: ok — authored OMA record, not native config
+        return False
+    with _FileLock(_member(directory, ".sync.lock"), timeout=10), bind_profile_scope(home, hydrate_secrets=False):
+        record = read_mapping(target)
+        names = with_default_skills(home, home, record.get("oma_skills"))
+        with apply_role_skills(plan_default_skills(home, home)) as changed:
+            if names != record.get("oma_skills"):
+                atomic_config_replace(target, {**record, "oma_skills": names})
+        return changed
+
+
 def seed_standalone_agents(home: Path, *, install_dir: Path | None = None) -> dict:
     if not supports_file_tooling():
         return {"seeded": []}
@@ -137,11 +159,16 @@ def seed_standalone_agents(home: Path, *, install_dir: Path | None = None) -> di
     records.mkdir(mode=0o700, parents=True, exist_ok=True)
     if install_dir is not None:
         seed_bundle(install_dir / "oma-bundle", home)
-        seed_role_skills(install_dir, home)
+        # Existing maintenance profiles keep the template copy they started with; the bundle's stays current.
+        maintenance = install_dir / "hermes_cli" / "data" / "profiles" / "maintenance" / "skills"
+        refresh_oma_skills(home, [maintenance / name for name in sorted(OMA_MAINTENANCE_ONLY_SKILLS)
+                                  if (maintenance / name / "SKILL.md").is_file()])
     seeded = []
     for agent_id in _AGENTS:
         if _seed_record(home, agent_id):
             seeded.append(agent_id)
+    if install_dir is not None:
+        _refresh_default_skills(home)
     return {"seeded": seeded}
 
 

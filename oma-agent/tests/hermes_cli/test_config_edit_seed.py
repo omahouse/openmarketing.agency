@@ -116,7 +116,7 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
     import hermes_yaml as yaml
     from agent.runtime_scope import bind_profile_scope
     from agent.skill_selection import (
-        DEFAULT_ONLY_BUNDLED_SKILLS, OMA_ANALYST_SKILLS, OMA_DEFAULT_ONLY_SKILLS,
+        OMA_ANALYST_SKILLS, OMA_DEFAULT_ONLY_SKILLS,
         OMA_MAINTENANCE_ONLY_SKILLS, OMA_RETIRED_SKILLS,
     )
     from agent.skill_utils import get_disabled_skill_names
@@ -251,7 +251,7 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
     direct_names = {tool["function"]["name"] for tool in disclosed.tool_defs}
     assert "clarify" not in direct_names
     assert not any(name.startswith("kanban_") for name in direct_names)
-    expected = OMA_RETIRED_SKILLS if entry == "install" else OMA_DEFAULT_ONLY_SKILLS | DEFAULT_ONLY_BUNDLED_SKILLS
+    expected = OMA_RETIRED_SKILLS if entry == "install" else OMA_DEFAULT_ONLY_SKILLS
     assert get_disabled_skill_names() == expected | OMA_MAINTENANCE_ONLY_SKILLS | OMA_ANALYST_SKILLS
     assert approval_context._get_approval_mode() == "off"
     assert approval_context._get_approval_timeout() == 300

@@ -7,13 +7,13 @@ import sys
 
 from ruamel.yaml import YAML
 
-from tools.skills_sync import sync_skills
+from tests.oma_starters import install_oma_starters
 from tools.skills_tool import skill_view
 
 
 def test_validator_reports_index_errors_instead_of_a_missing_parser(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    sync_skills(quiet=True)
+    install_oma_starters(tmp_path)
     skill = json.loads(skill_view("oma/oma-competitors"))
     assert skill["success"], skill
     brand = tmp_path / "oma" / "brand"
@@ -31,7 +31,7 @@ def test_validator_reports_index_errors_instead_of_a_missing_parser(tmp_path, mo
 def test_a_summary_only_creatives_file_fails_competitor_validation(tmp_path, monkeypatch):
     """A placeholder creatives.md once passed because only its existence was checked."""
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    sync_skills(quiet=True)
+    install_oma_starters(tmp_path)
     skill = Path(json.loads(skill_view("oma/oma-competitors"))["skill_dir"])
     brand = tmp_path / "oma" / "brand"
     index_path = brand / "research" / "competitors" / "index.yaml"
@@ -54,7 +54,7 @@ def test_a_summary_only_creatives_file_fails_competitor_validation(tmp_path, mon
 
 def test_depth_caps_keep_all_but_the_top_competitors_index_only(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    sync_skills(quiet=True)
+    install_oma_starters(tmp_path)
     skill = Path(json.loads(skill_view("oma/oma-competitors"))["skill_dir"])
     brand = tmp_path / "oma" / "brand"
     index_path = brand / "research" / "competitors" / "index.yaml"
