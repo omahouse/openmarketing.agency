@@ -1,11 +1,13 @@
 """Collectors the analyst writes run without a model, reach out only through ctx.tool, and return the dashboard's rows."""
 
+import json
 from pathlib import Path
 
 import pytest
 
 from hermes_cli.oma_campaigns import collectors, monitoring
 from hermes_cli.oma_campaigns.analytics import list_analytics
+from hermes_cli.oma_campaigns.storage import connect_campaign_data
 from hermes_yaml import safe_dump
 
 from tests.hermes_cli.test_campaign_monitoring import CONFIG, PLAN
@@ -110,6 +112,49 @@ def test_analyst_cards_write_then_test(home):
     assert "def collect(ctx):" in body and "analytics-collector-save news" in body and "`issues-sent`" not in body
     assert "analytics-collector-test news" in test and "analytics-collect news" in test
     assert "this campaign's own audience" in body and "`missing` list must be empty" in test
+
+
+CADENCE = '''
+from collections import Counter
+from datetime import date, timedelta
+
+def collect(ctx):
+    days = Counter(item["published_at"][:10] for item in ctx.publications() if item["status"] == "published")
+    return [{"source": "oma-publications", "account": ctx.campaign_id, "metric": "published_per_day", "unit": "count",
+             "dimensions": {}, "period_start": day, "value": total,
+             "period_end": (date.fromisoformat(day) + timedelta(days=1)).isoformat()} for day, total in sorted(days.items())]
+'''
+
+
+def test_publication_measures_beyond_omas_counts_get_a_collector(home):
+    """A collector reads the campaign's publications through ctx.publications(), without their content."""
+    cadence = {**PLAN["measures"][3], "id": "cadence", "metric": "published_per_day", "window": "daily"}
+    monitoring.save_plan(home, "news", {**PLAN, "measures": [*PLAN["measures"], cadence]}, "abc")
+    with connect_campaign_data(home / "oma/campaigns/news", write=True) as conn:
+        for key, status, day in (("a", "published", "2026-12-01"), ("b", "published", "2026-12-01"),
+                                 ("c", "published", "2026-12-02"), ("d", "draft", None)):
+            result = json.dumps({"published_at": f"{day}T09:00:00+00:00", "url": f"https://x.test/{key}"}) if day else None
+            conn.execute("INSERT INTO publications (id, revision, status, created_at, updated_at, result) "
+                         "VALUES (?, 1, ?, '2026-11-30T00:00:00+00:00', '2026-11-30T00:00:00+00:00', ?)",
+                         (key, status, result))
+            conn.execute("INSERT INTO publication_revisions VALUES (?, 1, ?)",
+                         (key, json.dumps({"kind": "post", "platform": "linkedin", "content": {"text": "secret"}})))
+    profile = home / "profiles/news__analyst"
+    assert "cadence" in collectors.missing(home, "news") and "issues-sent" not in collectors.missing(home, "news")
+
+    collectors.save_collector(home, "news", "cadence", CADENCE)
+    passed = collectors.try_collector(home, profile, "news", "cadence")
+    assert passed["passed"], passed
+    assert [(row["period_start"], row["value"]) for row in passed["rows"]] == [("2026-12-01", 2), ("2026-12-02", 1)]
+    assert "cadence" not in collectors.missing(home, "news")
+
+    collectors.save_collector(home, "news", "cadence", "def collect(ctx):\n    raise ValueError(str(ctx.publications()))")
+    leaked = collectors.try_collector(home, profile, "news", "cadence")
+    assert "secret" not in leaked["error"] and "linkedin" in leaked["error"]
+
+    collectors.save_collector(home, "news", "open-rate", "def collect(ctx):\n    return ctx.publications()")
+    other = collectors.try_collector(home, profile, "news", "open-rate")
+    assert not other["passed"] and "oma-publications" in other["error"]
 
 
 def test_sync_can_read_the_app_inventory_but_not_provision(home, monkeypatch, tmp_path_factory):
