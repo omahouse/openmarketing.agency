@@ -60,6 +60,9 @@ _MAX_ANSWER = 1000
 # The publication schema's own limits, checked first so a reviewer reads what to change.
 _MAX_EDIT_TEXT = 16000
 _MAX_EDIT_TITLE = 256
+_NO_DESTINATION = ("Name where this goes: its platform, one of the campaign's connected accounts as account, and the "
+                   "target for a reply. If no connected account fits, block the card and ask the operator to connect "
+                   "one in Campaign → Tools.")
 # One wait for a person's step, inside the terminal tool's default 180-second limit; the publisher repeats it.
 PERSON_WAIT_SECONDS = 150
 _SELECT = """SELECT p.*, r.draft FROM publications p JOIN publication_revisions r
@@ -482,6 +485,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
     payload, ready, warnings = _prepare_draft(draft)
+    if not ready:
+        # Saved work always enters approval or delivery; an unrouted copy would wait where no one acts on it.
+        raise PublicationError(422, _NO_DESTINATION)
     from .media import check_draft_media  # media imports this module, so it is resolved at call time
     check_draft_media(home, campaign_id, draft, publication_id=publication_id)
     if publication_id is None and draft["kind"] == "directory-listing":
@@ -512,8 +518,8 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
             _check_revision(row, revision)
             if row["status"] not in ("draft", "pending_approval"):
                 raise PublicationError(409, "Only drafts and publications awaiting approval can be edited.")
-        automatic = ready and automatic_approval(config, draft)
-        status = ("approved" if automatic else "pending_approval") if ready else "draft"
+        automatic = automatic_approval(config, draft)
+        status = "approved" if automatic else "pending_approval"
         if automatic:
             _publisher(home, config)
         if row is None:
@@ -1553,7 +1559,7 @@ def main(argv=None) -> int:
         epilog="scheduled_at is required: the exact time the publication should go live, as an ISO-8601 timestamp with "
                "an explicit UTC offset; the current time for a reply or anything urgent. It is shown on the campaign "
                "calendar and OMA holds delivery until then. "
-               "Choose one connected destination as account per save. Without an account, OMA saves a draft. "
+               "Choose one connected destination as account per save; OMA refuses a save without one. "
                "To publish to more than one account, submit a separate publication for each. Replies also require a target. "
                "A pull request is kind pull-request on platform github: account {id: owner/repo}, target {id: base "
                "branch, url: the repository page}, content.title the pull request title and content.text its "

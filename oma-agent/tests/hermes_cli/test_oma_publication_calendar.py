@@ -13,14 +13,15 @@ from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
 from hermes_cli.oma_workspace.calendar import publication_calendar
 from hermes_cli.oma_workspace.errors import WorkspaceError
-from tests.oma_campaign_fixtures import bundle
+from tests.oma_campaign_fixtures import bundle, legacy_draft
 
 AUTHOR = "demo__worker"
 PUBLISHER = "demo__publisher"
 NOW = "2035-01-01T00:00:00Z"
 POST = {"kind": "post", "platform": "x", "account": {"id": "fixture", "name": "Demo"}, "content": {"text": "Exact copy"},
         "scheduled_at": NOW}
-UNROUTED = {"kind": "post", "content": {"text": "No destination"}, "scheduled_at": "2035-01-03T08:00:00Z"}
+UNROUTED = {"kind": "post", "content": {"text": "No destination"}}
+UNROUTED_AT = "2035-01-03T08:00:00+00:00"
 JANUARY = ("2035-01-01T00:00:00Z", "2035-02-01T00:00:00Z")
 
 
@@ -46,7 +47,7 @@ def by_id(calendar):
 def test_calendar_places_scheduled_published_and_legacy_unscheduled_publications(home):
     scheduled = save(home, scheduled_at="2035-01-10T09:30:00+05:45")
     later = save(home, scheduled_at="2035-03-01T00:00:00Z")
-    draft = publications.save_publication(home, "demo", AUTHOR, UNROUTED)
+    draft = legacy_draft(home, UNROUTED, scheduled_at=UNROUTED_AT)
     legacy = save(home)
     directory, _ = publications._campaign(home, "demo")
     with connect_campaign_data(directory, write=True) as conn:  # saved before release times were required
@@ -66,7 +67,7 @@ def test_calendar_places_scheduled_published_and_legacy_unscheduled_publications
     assert items[scheduled["id"]]["calendar_at"] == "2035-01-10T03:45:00+00:00"
     assert items[scheduled["id"]]["schedule_editable"] and items[scheduled["id"]]["campaign_id"] == "demo"
     assert items[sent["id"]]["calendar_basis"] == "published" and items[sent["id"]]["url"].startswith("https://x.com/")
-    assert items[draft["id"]]["status"] == "draft" and items[draft["id"]]["calendar_at"] == "2035-01-03T08:00:00+00:00"
+    assert items[draft]["status"] == "draft" and items[draft]["calendar_at"] == UNROUTED_AT
     assert items[legacy["id"]]["calendar_basis"] == "unscheduled" and items[legacy["id"]]["calendar_at"] is None
     assert items[legacy["id"]]["account"] == {"id": "fixture", "name": "Demo"}
     assert later["id"] in by_id(publications.calendar_publications(home, "2035-02-15T00:00:00Z", "2035-03-15T00:00:00Z"))
@@ -86,28 +87,27 @@ def test_agents_read_their_campaign_calendar_from_now(home, monkeypatch, capsys)
     assert far["id"] in by_id(json.loads(capsys.readouterr().out))
 
 
-def test_a_draft_and_a_held_release_can_be_moved_from_the_calendar(home):
-    draft = publications.save_publication(home, "demo", AUTHOR, UNROUTED)
-    moved = publications.change_publication_schedule(home, "demo", draft["id"], 1, draft["schedule_version"], "draft",
-                                                     "2035-01-20T10:00:00Z")
+def test_a_legacy_draft_and_a_held_release_can_be_moved_from_the_calendar(home):
+    draft = legacy_draft(home, UNROUTED, scheduled_at=UNROUTED_AT)
+    moved = publications.change_publication_schedule(home, "demo", draft, 1, 1, "draft", "2035-01-20T10:00:00Z")
     assert moved["status"] == "draft" and moved["scheduled_at"] == "2035-01-20T10:00:00+00:00"
     with pytest.raises(publications.PublicationError, match="future"):
-        publications.change_publication_schedule(home, "demo", draft["id"], 1, moved["schedule_version"], "draft",
+        publications.change_publication_schedule(home, "demo", draft, 1, moved["schedule_version"], "draft",
                                                  "2034-12-01T00:00:00Z")
 
     held = save(home, scheduled_at="2035-01-05T00:00:00Z")
     held = publications.approve_publication(home, "demo", held["id"], 1, "operator", schedule_version=held["schedule_version"])
     items = by_id(publications.calendar_publications(home, *JANUARY))
-    assert items[draft["id"]]["calendar_at"] == "2035-01-20T10:00:00+00:00"
+    assert items[draft]["calendar_at"] == "2035-01-20T10:00:00+00:00"
     assert items[held["id"]]["status"] == "approved" and items[held["id"]]["schedule_editable"]
 
 
-def test_workspace_calendar_leaves_out_drafts_that_agents_still_see(home):
-    draft = publications.save_publication(home, "demo", AUTHOR, UNROUTED)
+def test_workspace_calendar_leaves_out_legacy_drafts_that_agents_still_see(home):
+    draft = legacy_draft(home, UNROUTED, scheduled_at=UNROUTED_AT)
     ready = save(home, scheduled_at="2035-01-02T00:00:00Z")
     query = "start=2035-01-01T00%3A00%3A00Z&end=2035-02-01T00%3A00%3A00Z"
     assert list(by_id(publication_calendar(home / "oma", query))) == [ready["id"]]
-    assert draft["id"] in by_id(publications.calendar_publications(home, *JANUARY, campaign_id="demo"))
+    assert draft in by_id(publications.calendar_publications(home, *JANUARY, campaign_id="demo"))
 
 
 def test_workspace_calendar_validates_its_range_and_campaign(home):

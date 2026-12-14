@@ -14,7 +14,7 @@ from hermes_cli.kanban_db_dispatch import dispatch_once
 from hermes_cli.oma_campaigns import publications
 from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_workspace.publication_recovery import recover_publication_handoffs
-from tests.oma_campaign_fixtures import bundle
+from tests.oma_campaign_fixtures import bundle, legacy_draft
 
 AUTHOR = "demo__worker"
 PUBLISHER = "demo__publisher"
@@ -172,11 +172,11 @@ def test_recovery_relinks_a_held_card_after_commit_before_link(bundle, clock, mo
 
 def test_post_now_cannot_approve_an_incomplete_draft(bundle, clock):
     home = setup_campaign(bundle, "control")
-    draft = publications.save_publication(home, "demo", AUTHOR, {"kind": "post", "content": {"text": "No destination"},
-                                                                 "scheduled_at": POST["scheduled_at"]})
+    item = legacy_draft(home, {"kind": "post", "content": {"text": "No destination"}},
+                        scheduled_at="2035-01-01T00:00:00+00:00", author=AUTHOR)
     assert not publications.list_publications(home, "demo")["publications"]
     with pytest.raises(publications.PublicationError, match="exact destination"):
-        publications.post_publication_now(home, "demo", draft["id"], 1, 0, "pending_approval", "operator")
+        publications.post_publication_now(home, "demo", item, 1, 0, "pending_approval", "operator")
     with connect_closing(board="campaign-demo") as conn:
         assert not kanban_db.list_tasks(conn)
 
