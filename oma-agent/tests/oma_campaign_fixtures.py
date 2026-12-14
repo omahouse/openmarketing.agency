@@ -51,3 +51,21 @@ def bundle(tmp_path, monkeypatch):
                                        encoding="utf-8")
         (skill / "support.txt").write_text("Support file.", encoding="utf-8")
     return home, source, cli.main
+
+
+def legacy_draft(home, draft, *, campaign_id="demo", scheduled_at=None, author="demo__worker"):
+    """Store an unrouted draft the way releases before required destinations saved it; returns its ID."""
+    import json
+    from uuid import uuid4
+
+    from hermes_cli.oma_campaigns import publications
+    from hermes_cli.oma_campaigns.storage import connect_campaign_data
+
+    directory, _config = publications._campaign(home, campaign_id)
+    item, at = uuid4().hex, publications._now()
+    with connect_campaign_data(directory, write=True) as conn:
+        conn.execute("INSERT INTO publications (id, revision, status, created_at, updated_at, scheduled_at, "
+                     "schedule_version, author) VALUES (?, 1, 'draft', ?, ?, ?, 1, ?)",
+                     (item, at, at, scheduled_at, author))
+        conn.execute("INSERT INTO publication_revisions VALUES (?, 1, ?)", (item, json.dumps(draft, sort_keys=True)))
+    return item
