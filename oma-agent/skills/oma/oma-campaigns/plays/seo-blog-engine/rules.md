@@ -4,7 +4,7 @@
 Two useful articles go live every week, each answering one search intent better than what ranks today, with something only this business can add. Pages that slip get rewritten before they fall off page one.
 
 ## Rhythm
-1. Monday, orchestrator: pick next week's topics from the keyword map and Search Console, and queue them.
+1. Each review, orchestrator: once the article in progress is saved for approval, pick the next topic from the keyword map and Search Console and queue it, with a go-live date that leaves time for research and review. Only the next article is in progress, never a week's worth ([how far ahead the team works](../../references/review-signals.md#how-far-ahead-the-team-works)).
 2. Researcher: a brief per topic within a day.
 3. Writer: a draft per brief within two days.
 4. The writer applies Humanizer and saves each finished article for the campaign's publication workflow. The publisher delivers the approved revision or hands off the draft, then verifies the live URL when it is available.

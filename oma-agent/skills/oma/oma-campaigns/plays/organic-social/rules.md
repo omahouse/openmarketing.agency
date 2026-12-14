@@ -4,12 +4,12 @@
 Each account has one clear job, such as dated facts on X, saveable carousels on Instagram, conversation on Threads and answers on Reddit. Posts are native to the platform, built on first-hand material, and go out on schedule without anyone touching them. People who comment or mention the brand get a short, useful reply within the hour.
 
 ## Rhythm
-1. Orchestrator: once a week, plans the next week's posts per platform with topic, format, media owner and go-live time (`scheduled_at`).
+1. Orchestrator: every review, plans the posts per platform that go live in the next 24 hours, with topic, format, media owner and go-live time (`scheduled_at`), from what the review just learned. Nothing further ahead is drafted, designed or saved ([how far ahead the team works](../../references/review-signals.md#how-far-ahead-the-team-works)).
 2. Designer: makes the media and publishes it as campaign previews. Social-writer: writes each post in the platform's format and saves it as an OMA publication that names its preview media (`social-publishing.md`, Media before words).
 3. Approvals applies the campaign mode. The publisher delivers each approved publication at its time through the connected account, uploads preview media at delivery and records the URL.
 4. Reply desk, hourly: the social-writer reads new comments, mentions and replies on the brand's own posts and saves one short reply publication for each that deserves an answer. Where the orchestrator has a tested activity watcher for the account, new activity arrives on its "New activity" card within minutes; route each item to the social-writer then, and the hourly desk catches whatever a watcher missed.
 5. Listening, twice a day: the scout shortlists fresh threads the brand can answer, with the venue's rules; the social-writer saves the answers.
-6. Daily review: the orchestrator handles refusals by their kind, starts platforms connected since the last review, and checks that tomorrow's posts are saved. Weekly: compare results per platform and format.
+6. Every review: the orchestrator handles refusals by their kind, starts platforms connected since the last review, and checks that the posts for the next 24 hours are saved with their media. Weekly: compare results per platform and format.
 
 These four jobs are the campaign's schedule. Don't add faster model checks; OMA's activity watchers already check every few minutes without a model, and the hourly reply desk stays inside platform rate limits.
 

@@ -4,7 +4,7 @@
 A post teaches something worth saving and ends with "comment ROUTINE and I'll send you the guide". Everyone who comments gets the guide in their DMs within hours, in a friendly message that sounds like the brand. People who reply get real answers and a clear way to buy.
 
 ## Rhythm
-1. Orchestrator: plans three keyword posts a week, each with one offer.
+1. Orchestrator: three keyword posts a week, each with one offer; every review plans the one that goes live in the next 24 hours ([how far ahead the team works](../../references/review-signals.md#how-far-ahead-the-team-works)).
 2. Content-maker: carousel or Reel plus caption. Dm-writer: the message set.
 3. Submit the post and any new replies through OMA. The hourly review checks for eligible new keyword comments and submits replies to the workflow; it never sends them directly. The publisher delivers only from an assigned publication task.
 4. The publisher continues conversations inside the messaging window and flags complaints, refunds and medical questions for a person.

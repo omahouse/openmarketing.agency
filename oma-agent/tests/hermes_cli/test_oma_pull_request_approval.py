@@ -1,6 +1,7 @@
 """A campaign's pull request goes through the same approval as a publication before the publisher opens it."""
 
 from datetime import UTC, datetime
+import json
 from pathlib import Path
 
 import pytest
@@ -75,6 +76,7 @@ def test_a_pull_request_waits_for_a_person_before_the_publisher_opens_it(bundle,
         assert merge.title == "Merge pull request #42" and merge.body and "Never merge without" in merge.body
         event = kanban_db.latest_block_event(conn, merge.id)
         assert event is not None and "https://github.com/acme/site/pull/42" in event["payload"]
+        assert json.loads(event["payload"])["options"] == [publications.MERGE_FOR_ME, publications.MERGED_ON_GITHUB]
     [alert] = [item for item in read_attention(home, "blocker")[0] if item.key[1] == merge.id]
     assert "https://github.com/acme/site/pull/42" in alert.reason and alert.needs_input
 

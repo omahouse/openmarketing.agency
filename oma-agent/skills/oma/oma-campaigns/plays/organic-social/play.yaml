@@ -30,8 +30,8 @@ requires:
 
 roster:
   - role: orchestrator
-    does: Gives each platform one job and a mix of the formats it rewards (Reels as well as carousels and single images on Instagram), plans the week's posts from first-hand material, reads what worked, and moves effort to the platforms and formats that earn replies and visits.
-    per_run: The next week's post plan per platform with topic, format, media owner and go-live time, plus a review note on replies, profile visits and referral visits per platform.
+    does: Gives each platform one job and a mix of the formats it rewards (Reels as well as carousels and single images on Instagram), plans the next day's posts from first-hand material, reads what worked, and moves effort to the platforms and formats that earn replies and visits.
+    per_run: The post slots per platform that go live in the next 24 hours, each with topic, format, media owner and go-live time, plus a review note on replies, profile visits and referral visits per platform.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [instagram, x, reddit, analytics]
     untrusted_input: true
@@ -69,7 +69,7 @@ deliverables:
   - {id: x-post, what: "X post or thread on a dated fact, a chart or a teaching point", cadence: 1/day, owner: social-writer, approval: batch, standing_ok: true}
   - {id: instagram-post, what: "Carousel, single image or Reel with caption", cadence: 3/week, owner: social-writer, approval: batch, standing_ok: true}
   - {id: threads-post, what: "Threads post or chain adapted from the day's strongest idea", cadence: 1/day, owner: social-writer, approval: batch, standing_ok: true}
-  - {id: post-media, what: "Images, carousels and Reels for the week's posts, published as previews", cadence: 3/week, owner: designer, approval: none}
+  - {id: post-media, what: "Images, carousels and Reels for the next day's posts, published as previews", cadence: 3/week, owner: designer, approval: none}
   - {id: community-answers, what: "Short answers to shortlisted threads where the venue permits them", cadence: 5/week, owner: social-writer, approval: per_item, standing_ok: true}
   - {id: replies, what: "Replies to comments, mentions and replies on the brand's own posts", cadence: per_event, owner: social-writer, approval: batch, standing_ok: true}
 
@@ -122,14 +122,14 @@ slots:
   - {id: conversion, required: true, source: playbook, ask: "What followers should do next, such as start a trial."}
 
 kickoff:
-  - {owner: orchestrator, task: "Give each connected platform one job and its mix of formats, and plan the first week's posts, Reels included."}
-  - {owner: social-writer, task: "Write the profile kit and the first three posts per platform."}
-  - {owner: designer, task: "Make the profile kit's avatar and banner and the first week's post media, a Reel among them, as previews."}
+  - {owner: orchestrator, task: "Give each connected platform one job and its mix of formats, Reels included, and plan the first day's posts."}
+  - {owner: social-writer, task: "Write the profile kit and the first day's posts."}
+  - {owner: designer, task: "Make the profile kit's avatar and banner and the first day's post media as previews, a Reel among the first Instagram posts."}
   - {owner: scout, task: "Map the communities and searches where the audience asks, with each venue's rules."}
 
 plan:
-  - Apply the profile kit, then publish the first week's posts on every connected platform.
-  - Keep the cadence per platform, replying to comments and mentions within the hour.
+  - Apply the profile kit, then publish the first day's posts on every connected platform.
+  - Keep the cadence per platform, saving each post within 24 hours of its go-live time, and reply to comments and mentions within the hour.
   - Answer shortlisted community threads where the venue permits it.
   - Review weekly and move effort to the platforms and formats that earn replies and visits.
 

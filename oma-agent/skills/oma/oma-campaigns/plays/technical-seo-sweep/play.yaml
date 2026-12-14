@@ -25,7 +25,7 @@ requires:
 
 roster:
   - role: orchestrator
-    does: Owns the issue backlog and the fixed URL sample, ranks fixes by impact and effort, and runs the weekly review against the dated baseline.
+    does: Owns the issue backlog and the fixed URL sample, ranks fixes by impact and effort, and runs the campaign review against the dated baseline.
     per_run: The next roadmap step queued as one task, the backlog re-ranked, and a five-line review note comparing this week's sample with the baseline.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [search_console, analytics]

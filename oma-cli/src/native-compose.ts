@@ -107,6 +107,9 @@ export function planConsoleIngress(settings: NativeSettings, previous?: Pick<Ins
 const noChown = { create_host_path: false };
 const serviceKey = (name: string) => ({ type: 'bind', source: `./.oma/keys/${name}.key`, target: `/run/oma-keys/${name}.key`, read_only: true, bind: noChown });
 const literal = (value: string) => value.replaceAll('$', () => '$$'); // prevent Compose re-interpolation
+// Camofox closes a browser left idle for five minutes and opens it again for the next tab, and still reports ok.
+// It reports not ok (503) only when the browser stopped for another reason, so a closed browser alone is healthy.
+export const camofoxHealthProbe = "fetch('http://127.0.0.1:9377/health').then(async r=>{const b=await r.json();if(!r.ok||b.ok!==true)process.exit(1)}).catch(()=>process.exit(1))";
 // Watch can copy an entire changed directory without checking its descendants against ignores.
 const consoleWatchPaths = ['app', 'components', 'lib', 'public', 'scripts', 'next.config.ts', 'proxy.ts', 'tsconfig.json'];
 
@@ -164,7 +167,7 @@ export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, d
       // default is reached by two publishers on CAPTCHA pages, so allow 3 GB.
       environment: { CAMOFOX_API_KEY: '${OMA_CAMOFOX_API_KEY:-}', CAMOFOX_ACCESS_KEY: '${OMA_CAMOFOX_API_KEY:-}',
         TAB_INACTIVITY_MS: '1800000', SESSION_TIMEOUT_MS: '3600000', BROWSER_RSS_RESTART_THRESHOLD_MB: '3072' },
-      healthcheck: { test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:9377/health').then(async r=>{const b=await r.json();if(!r.ok||!b.ok||!b.browserConnected||!b.browserRunning)process.exit(1)}).catch(()=>process.exit(1))"], interval: '10s', timeout: '5s', retries: 15, start_period: '30s' },
+      healthcheck: { test: ['CMD', 'node', '-e', camofoxHealthProbe], interval: '10s', timeout: '5s', retries: 15, start_period: '30s' },
     } } : {}),
   }, ...(camofox || ingressBackend ? { networks: {
     ...(camofox ? { browser: {} } : {}),

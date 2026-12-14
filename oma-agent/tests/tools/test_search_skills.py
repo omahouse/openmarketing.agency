@@ -2,12 +2,16 @@
 
 import json
 from pathlib import Path
+import re
+import shutil
 
 import pytest
 
 from agent.prompt_builder import build_skills_system_prompt
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli.oma_campaigns.bundle import seed_bundle
+from hermes_cli.oma_campaigns.learning import LEARN_STEP
+from hermes_cli.oma_campaigns.plan_flow_card import _BODY as FLOW_CARD
 from tools import skills_tool
 from tools.registry import registry
 
@@ -226,3 +230,30 @@ def test_brand_can_load_qualified_bundle_skill_with_profile_namesake(tmp_path, m
     assert qualified["success"], qualified
     assert Path(bare["skill_dir"]) == profile_skill
     assert Path(qualified["skill_dir"]) == bundle_skill
+
+
+def test_campaign_profile_reads_oma_campaigns_guidance_but_not_the_skill(tmp_path, monkeypatch):
+    """Cards, personas and bundle skills point every campaign role at oma-campaigns' guidance files. A campaign
+    profile can load those, from the default profile's current copy rather than the bundle's seeded one, but not
+    the skill itself or its scripts."""
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    current = tmp_path / "skills" / "oma" / "oma-campaigns"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "skills" / "oma" / "oma-campaigns", current)
+    stale = _skill(tmp_path / "oma-bundle" / "skills", "oma", "oma-campaigns", "Seeded at setup.")
+    (stale / "channels").mkdir()
+    (stale / "channels" / "github.md").write_text("Old GitHub rules.\n", encoding="utf-8")
+    profile = tmp_path / "profiles" / "demo__publisher"
+    profile.mkdir(parents=True)
+    (profile / "config.yaml").write_text("model: provider/test-model\n", encoding="utf-8")
+    named = [pair for text in (LEARN_STEP, FLOW_CARD)
+             for pair in re.findall(r"load `([^`]+)` with `skill_view` in `([^`]+)`", text, re.IGNORECASE)]
+    assert len(named) == 2
+
+    with bind_profile_scope(profile, hydrate_secrets=False):
+        for file_path, name in [*named, ("channels/github.md", "oma-campaigns")]:
+            guide = json.loads(skills_tool.skill_view(name, file_path, preprocess=False))
+            assert guide["success"], guide
+            assert guide["content"] == (current / file_path).read_text(encoding="utf-8")
+        refused = [json.loads(skills_tool.skill_view("oma-campaigns", path, preprocess=False))
+                   for path in (None, "SKILL.md", "scripts/campaign.py", "channels/../SKILL.md")]
+    assert not any(result["success"] for result in refused), refused

@@ -491,8 +491,24 @@ KANBAN_CREATE_SCHEMA = _schema(
             "description": (
                 "Initial card status. Use 'blocked' for tasks that "
                 "require immediate human ops (R3 gate) to skip the "
-                "brief running-to-blocked transition. Defaults to "
+                "brief running-to-blocked transition; then 'block_reason' is required. Defaults to "
                 "'running', which preserves the usual dispatch path."
+            ),
+        },
+        "block_reason": _prop("string", (
+                "Required with initial_status='blocked', and only then: the question or step the human sees on the "
+                "blocked card, recorded as a needs_input blocker."
+        )),
+        "options": {
+            "type": "array",
+            "items": {"type": "string", "maxLength": 80},
+            "minItems": 1,
+            "maxItems": 5,
+            "description": (
+                "Only with initial_status='blocked': the answers the human can pick with one click, as on "
+                "kanban_block. Their pick unblocks the card and reaches its worker only as a comment "
+                "'Chose: \"<label>\"', so every label must be a complete answer. Omit when every answer is "
+                "open-ended."
             ),
         },
         "skills": {

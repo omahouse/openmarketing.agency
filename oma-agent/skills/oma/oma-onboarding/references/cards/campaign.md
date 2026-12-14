@@ -22,9 +22,9 @@ For an SEO campaign, follow **Plan an SEO campaign** in the SEO capabilities gui
 - When the foundation lists a host that no Search Console or Bing property covers, make confirming that property an early step and use a dated public sample until it exists. Don't plan a Search Console baseline for a host the property doesn't cover.
 - Pass work another SEO campaign owns through the handoff inbox the guide describes; never plan edits to another campaign's write targets.
 - Name the leading and lagging KPIs for each owned area, with targets only after the baseline.
-- Run the campaign review weekly. When a task finishes, the orchestrator may queue the next step of the roadmap at once instead of waiting for the review. No SEO check runs more often than daily.
+- Run the campaign review on the plan's pace (see below). When a task finishes, the orchestrator may queue the next step of the roadmap at once instead of waiting for the review. No SEO check runs more often than daily; the campaign review is not an SEO check.
 
-Write each agent’s `config.yaml` and brand-specific `SOUL.md` with the needed toolsets and exact bundled `oma_skills` and honor the role’s `skills.enabled` policy. Give the review role a bounded job that reads the saved campaign `plans`, existing evidence and the board. It should queue the next missing deliverable and avoid duplicating open work. Use the existing job fields and spread checks across different times from other campaigns' jobs. Take cadences from the play the campaign follows; no job runs more often than hourly unless the play says so, since every run costs a model turn and platform rate limits. Declare the jobs only; OMA controls scheduling.
+Write each agent’s `config.yaml` and brand-specific `SOUL.md` with the needed toolsets and exact bundled `oma_skills` and honor the role’s `skills.enabled` policy. Give the review role a bounded job that reads the saved campaign `plans`, existing evidence and the board. It should queue the next missing deliverable and avoid duplicating open work. Use the existing job fields and spread checks across different times from other campaigns' jobs. Schedule the orchestrator's `campaign-review` from the plan's pace, not the play's cadence: at least once a day, and `2n` times a day when the plan ships `n` items a day ([how often the team lead reviews](../../../oma-campaigns/references/review-signals.md#how-often-the-team-lead-reviews)). Take other jobs' cadences from the play the campaign follows; no job runs more often than hourly unless the play says so, since every run costs a model turn and platform rate limits. Declare the jobs only; OMA controls scheduling.
 
 Do not edit the draft or provision: once every campaign card is done, the board replaces each draft with its staged definition and installs it paused.
 
@@ -32,4 +32,5 @@ Do not edit the draft or provision: once every campaign card is done, the board 
 
 - Run `{python} {campaign_helper} validate campaign oma/staging/{campaign}.yaml` and `validate agent <path>` for each of its agents.
 - Confirm the plan shows the first deliverable, its evidence and fallback, the channel decisions, and any verified write targets.
-- For an SEO campaign, confirm every selected workstream in the SEO scope has a plan step, every deferred one is recorded with its reason, and no recurring job runs more often than daily.
+- Confirm the orchestrator's `campaign-review` runs at least once a day, and `2n` times a day when the plan ships `n` items a day.
+- For an SEO campaign, confirm every selected workstream in the SEO scope has a plan step, every deferred one is recorded with its reason, and no SEO check runs more often than daily.

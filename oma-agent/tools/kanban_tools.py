@@ -82,13 +82,26 @@ def _is_dispatcher_owned_worker() -> bool:
 
 
 def _visible(*, to_env_worker: bool) -> bool:
-    """check_fn core: never for delegate children; dispatcher-spawned env workers
-    (HERMES_KANBAN_TASK) per flag; else the profile toolset decides."""
+    """check_fn core: never for delegate children; a dispatcher-spawned env worker
+    (HERMES_KANBAN_TASK) always gets the lifecycle tools and, like any other run, the
+    board tools its profile's toolset grants; else the profile toolset decides."""
     if _is_delegated_child_context():
         return False
     if os.environ.get("HERMES_KANBAN_TASK") and _is_dispatcher_owned_worker():
-        return to_env_worker
+        # Only this run's own toolset selection grants board tools, never the legacy profile-wide key.
+        from tools.kanban_toolset_context import kanban_toolset_requested
+        return to_env_worker or bool(kanban_toolset_requested())
     return _profile_has_kanban_toolset()
+
+
+def _profile_enables_kanban() -> bool:
+    """Call-time twin of the schema check: this profile's ``agent.enabled_toolsets``, which its card
+    runs use, enables ``kanban``, so they may route the board (an OMA campaign orchestrator)."""
+    try:
+        config = load_config()
+    except Exception:
+        return False
+    return "kanban" in ((config.get("agent") or {}).get("enabled_toolsets") or ())
 
 
 @no_cache_check_fn
@@ -99,7 +112,8 @@ def _check_kanban_mode() -> bool:
 
 @no_cache_check_fn
 def _check_kanban_orchestrator_mode() -> bool:
-    """Board-routing tools (kanban_list, kanban_unblock): hidden from task workers."""
+    """Board-routing tools (kanban_list, kanban_unblock): hidden from task workers whose
+    profile doesn't enable the kanban toolset."""
     return _visible(to_env_worker=False)
 
 
@@ -353,8 +367,9 @@ def _worker_guard(tool_name: str, args: dict) -> str:
 
 def _require_orchestrator_tool(tool_name: str) -> None:
     """The check_fn already hides orchestrator tools from workers; this catches
-    a stale registration or test harness routing a worker here anyway."""
-    if os.environ.get("HERMES_KANBAN_TASK"):
+    a stale registration or test harness routing a worker here anyway. A card run
+    whose profile enables the kanban toolset is the board's orchestrator and passes."""
+    if os.environ.get("HERMES_KANBAN_TASK") and not _profile_enables_kanban():
         raise _Reject(
             f"{tool_name} is orchestrator-only; dispatcher-spawned workers must use "
             "kanban_complete, kanban_request_review, kanban_request_changes, kanban_block, "
@@ -1196,6 +1211,17 @@ def _handle_create(args: dict, **kw) -> str:
     model_override, provider_override = args.get("model"), args.get("provider")
     _check(model_override or not provider_override, "'provider' requires 'model' to be set as well")
     parents = _coerce_str_list(args.get("parents") or [], "parents", "task ids")
+    initial_status = str(args.get("initial_status") or "running")
+    raw_reason = args.get("block_reason")
+    _check(raw_reason is None or isinstance(raw_reason, str), "block_reason must be a string")
+    block_reason = _redact(raw_reason.strip()) if raw_reason and raw_reason.strip() else None
+    if initial_status == "blocked":
+        _check(block_reason, "block_reason is required with initial_status='blocked': the question or step the "
+                             "person sees on the card")
+    else:
+        _check(block_reason is None and args.get("options") is None,
+               "block_reason and options are only for initial_status='blocked'")
+    options = _block_options(args.get("options"), "needs_input")
     from hermes_cli.oma_maintenance_slot import operator_board
     board = operator_board(assignee, args.get("board"))
     with _board(board) as (kb, conn):
@@ -1231,8 +1257,11 @@ def _handle_create(args: dict, **kw) -> str:
             model_override=model_override, provider_override=provider_override,
             goal_mode=goal_mode, goal_max_turns=_opt_int(args.get("goal_max_turns")),
             completion_contract=args.get("completion_contract"),
-            initial_status=str(args.get("initial_status") or "running"),
+            initial_status=initial_status,
             created_by=_persisted_identity(), session_id=session_id)
+        if block_reason:
+            # The person's question, and any one-click answers, ride on the blocker like kanban_block's.
+            kb.block_task(conn, new_tid, kind="needs_input", reason=block_reason, options=options)
         landed = _fields(kb.get_task(conn, new_tid), _CREATED_FIELDS)
         wait = [e for e in kb.list_events(conn, new_tid) if e.kind == "dependency_wait"]
         gate = {"gated": True, "gated_by": wait[-1].payload["parent"]} if wait else {"gated": False}
@@ -1352,7 +1381,8 @@ def _handle_unblock(args: dict, **kw) -> str:
     tid = str(tid)
     if not _block_triage_grant(tid):
         _require_orchestrator_tool("kanban_unblock")
-        _enforce_worker_task_ownership(tid)
+        if not _profile_enables_kanban():
+            _enforce_worker_task_ownership(tid)
     with _board(args.get("board")) as (kb, conn):
         _check(kb.unblock_task(conn, tid), f"could not unblock {tid} (not blocked or unknown)")
         return _ok(task_id=tid, **_fields(kb.get_task(conn, tid), ("status",)))

@@ -63,7 +63,7 @@ A social campaign, for example: Brand kit (the voice, formats and visuals every 
 → Drafts (writes each post for its channel, ready for approval; Per post) → OpenScreen (records product clips and
 cuts them for each format; Producer) → Channels (approved posts go out on LinkedIn, YouTube, Instagram and X;
 Publisher; On approval) → Discord (answers questions and brings the recurring ones to the team; Community manager)
-→ Review (followers, reach and replies shape next week's posts; Team lead; Weekly), looping back "Next week".
+→ Review (followers, reach and replies shape the next day's posts; Team lead; Daily), looping back "Next day".
 
 ## Saving it
 

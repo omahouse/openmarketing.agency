@@ -29,7 +29,7 @@ plans:
 ## Team
 | Agent | Per run | Toolsets | Skills |
 |---|---|---|---|
-| social__orchestrator | Next week's post plan per platform, review note on replies and visits | file, web, skills, memory, session_search, kanban, integrations | social-strategy, content-pillars, content-calendar, analytics-and-reporting |
+| social__orchestrator | The next day's posts per platform with go-live times, review note on replies and visits | file, web, skills, memory, session_search, kanban, integrations | social-strategy, content-pillars, content-calendar, analytics-and-reporting |
 | social__scout | Up to 15 fresh swell questions with venue rules | file, web, browser, skills, memory, kanban, integrations | reddit-marketing, audience-research, social-seo |
 | social__social-writer | Posts and reply publications in each platform's format | file, web, skills, memory, kanban | x-growth, thread-writer, threads-post, caption-writer, reply-and-comment-writer, humanizer |
 | social__designer | Forecast carousels and charts as previews | file, web, skills, memory, kanban | carousel-writer, infographic-and-data-viz, design-and-templates |

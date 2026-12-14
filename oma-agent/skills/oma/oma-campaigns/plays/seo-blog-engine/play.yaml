@@ -26,8 +26,8 @@ requires:
 
 roster:
   - role: orchestrator
-    does: Owns the keyword map and the publishing calendar. Picks what to write, refresh or compare each week from search data, approves briefs, and runs the weekly review.
-    per_run: Next week's two article topics and any refresh picked from the keyword map and Search Console, queued as briefed tasks, plus a five-line review note.
+    does: Owns the keyword map and the publishing calendar. Picks what to write, refresh or compare next from search data, approves briefs, and runs the campaign review.
+    per_run: The next article topic or refresh, picked from the keyword map and Search Console and queued as a briefed task once the one before it is saved for approval, plus a five-line review note.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [search_console, analytics]
     untrusted_input: true
@@ -89,13 +89,13 @@ slots:
   - {id: author, required: true, source: brand, ask: "Whose name and bio appear on articles."}
 
 kickoff:
-  - {owner: researcher, task: "Write the briefs for the first two articles from the keyword map saved at creation."}
+  - {owner: researcher, task: "Write the brief for the first article from the keyword map saved at creation."}
   - {owner: writer, task: "Draft the first article and hand it off to the publisher."}
   - {owner: orchestrator, task: "Record a Search Console baseline for the last 3 months if connected. Otherwise save a dated public search sample and note the missing performance data."}
 
 plan:
   - Publish the first two articles from the keyword map built at creation.
-  - Keep two articles a week, a comparison page a month and two refreshes a month.
+  - Keep two articles a week, a comparison page a month and two refreshes a month, with one article in progress at a time.
   - Review weekly over 28-day windows and move effort to the clusters gaining impressions and clicks.
 
 rules: rules.md

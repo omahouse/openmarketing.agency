@@ -27,7 +27,7 @@ requires:
 roster:
   - role: orchestrator
     does: Plans the keyword posts and offers, watches which ones convert, and decides what to repeat or drop.
-    per_run: The next three keyword posts planned with offer, keyword and format, plus a review note on comments, replies and sales per post.
+    per_run: The keyword post that goes live in the next 24 hours planned with offer, keyword, format and go-live time, plus a review note on comments, replies and sales per post.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [instagram, storefront, analytics]
     untrusted_input: true
@@ -102,7 +102,7 @@ slots:
 kickoff:
   - {owner: content-maker, task: "Make the lead resource and the first keyword carousel."}
   - {owner: dm-writer, task: "Write the message set for the first keyword post."}
-  - {owner: orchestrator, task: "Plan the first three keyword posts and their offers."}
+  - {owner: orchestrator, task: "Plan the first keyword post and its offer, and outline the next two one line each."}
 
 plan:
   - Publish the first keyword carousel with its lead resource and message set.

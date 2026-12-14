@@ -31,6 +31,29 @@ Replace the channel and account with the campaign's own verified targets:
 
 > On the connected account `example` on LinkedIn, check new comments and replies on our posts, @mentions, and posts tagging the brand since the last successful check. Record the links or item IDs and keep a checkpoint for each source in your saves notes. If a source can't be read, report what wasn't checked and don't advance its checkpoint. Compare actionable items with the campaign goals, plan, and open Kanban tasks. Queue only new follow-up work; route authorized replies or edits to the publisher. Do not post or send messages from this review. Record material decisions and stop.
 
+## How often the team lead reviews
+
+The orchestrator's `campaign-review` keeps the board on the plan's pace, so its schedule comes from how much the plan ships, not from a play's or a role's default cadence:
+
+- At least once a day, even when the plan ships less often (two articles a week still gets a daily review).
+- When the plan ships `n` items a day across all its channels (posts, articles, emails, replies the plan schedules), run it `2n` times a day, spread evenly over the day. Three posts a day means six reviews, about every four hours; one a day means two.
+- Count from the plan as saved; when the plan's pace changes, change the schedule with it.
+
+This applies only to the orchestrator's `campaign-review`. Activity checks keep their own cadence (hourly for social and community), and weekly performance reviews stay weekly.
+
+Each `campaign-review` also re-checks a few of the oldest blocked cards whose blocker its connected tools can verify now, such as a pull request merged or a tool connected, and unblocks those whose reason no longer holds, with the evidence in a comment. Cards waiting on a person's decision or a secret stay blocked, and nothing else re-checks a blocked card after its first triage.
+
+## How far ahead the team works
+
+The team lead reviews at least daily, so production only needs to cover the next day. Each post can then use what the last review learned, approvals arrive a day at a time, and nothing saved goes stale when the plan changes:
+
+- Save publications, and queue the writing and design cards for them, only for slots that go live in the next 24 hours, early enough to leave time for approval. Every review fills the open slots in that window from what it just learned.
+- Weekly figures in a plan ("3 Instagram posts a week") are a pace, not a batch: each slot is made when it comes into the 24-hour window.
+- The plan may keep a rolling outline of upcoming topics, one line each. Nothing beyond 24 hours is drafted, designed or saved as a publication.
+- Exception: work with real lead time (a long article that needs research and review, a newsletter issue, a launch, an ad change awaiting approval, a cohort of review requests) starts as early as its lead time needs. Only the next item of that kind is in progress, never a week's worth.
+
+Weekly performance comparisons stay weekly; only production keeps to the 24-hour horizon.
+
 ## Prompts drafted from a play
 
-`scripts/plays.py jobs <campaign-id> --play <play-id> --agent <role> --sources "LinkedIn page Acme; X @acme"` drafts prompts for one role from an explicitly selected reference. Review the verified sources and specific checks before saving. For active social channels, check new activity hourly and compare broad performance weekly. The orchestrator's `campaign-review` is scheduled at least daily; when the plan ships several times a day, choose a faster schedule that fits it.
+`scripts/plays.py jobs <campaign-id> --play <play-id> --agent <role> --sources "LinkedIn page Acme; X @acme"` drafts prompts for one role from an explicitly selected reference. Review the verified sources and specific checks before saving. For active social channels, check new activity hourly and compare broad performance weekly. Check the drafted `campaign-review` schedule against [how often the team lead reviews](#how-often-the-team-lead-reviews) before saving it.

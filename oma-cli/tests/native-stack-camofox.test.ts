@@ -87,7 +87,8 @@ async function withFixture(enabled: boolean, use: (fixture: {
     }) as typeof lstat),
     spyOn(agent, 'resolveNativeAgentUser').mockResolvedValue(identity), spyOn(agent, 'validateNativeAgentProject').mockResolvedValue(undefined),
     spyOn(agent, 'freeLoopbackPort').mockResolvedValue(true),
-    spyOn(agent, 'loopbackRequest').mockImplementation(async () => Response.json({ ok: true, browserConnected: true, browserRunning: true })),
+    // Camofox closes an idle browser and still reports ok; the stack must start against that answer.
+    spyOn(agent, 'loopbackRequest').mockImplementation(async () => Response.json({ ok: true, browserConnected: false, browserRunning: false })),
     spyOn(agent, 'nativeAgent').mockImplementation(() => ({
       async start() {
         if (failResume) { failResume = false; throw new Error('fixture worker resume failed'); }
