@@ -102,6 +102,14 @@ def test_a_draft_and_a_held_release_can_be_moved_from_the_calendar(home):
     assert items[held["id"]]["status"] == "approved" and items[held["id"]]["schedule_editable"]
 
 
+def test_workspace_calendar_leaves_out_drafts_that_agents_still_see(home):
+    draft = publications.save_publication(home, "demo", AUTHOR, UNROUTED)
+    ready = save(home, scheduled_at="2035-01-02T00:00:00Z")
+    query = "start=2035-01-01T00%3A00%3A00Z&end=2035-02-01T00%3A00%3A00Z"
+    assert list(by_id(publication_calendar(home / "oma", query))) == [ready["id"]]
+    assert draft["id"] in by_id(publications.calendar_publications(home, *JANUARY, campaign_id="demo"))
+
+
 def test_workspace_calendar_validates_its_range_and_campaign(home):
     saved = save(home, scheduled_at="2035-01-02T00:00:00Z")
     query = "start=2035-01-01T00%3A00%3A00%2B00%3A00&end=2035-02-01T00%3A00%3A00Z"

@@ -326,16 +326,17 @@ _CALENDAR_LIMIT = 500
 _OPEN_STATUSES = ("draft", "pending_approval", "approved", "publishing")
 
 
-def _calendar_rows(conn: sqlite3.Connection, start: str, end: str) -> list[sqlite3.Row]:
+def _calendar_rows(conn: sqlite3.Connection, start: str, end: str, include_drafts: bool) -> list[sqlite3.Row]:
     # Timestamps are stored as canonical UTC ISO strings, so they compare in time order as text.
     columns = {entry[1] for entry in conn.execute("PRAGMA table_info(publications)")}
     scheduled = "p.scheduled_at" if "scheduled_at" in columns else "NULL"
     published = "COALESCE(json_extract(p.result, '$.published_at'), p.updated_at)"
     open_slots = ",".join("?" for _ in _OPEN_STATUSES)
+    drafts = "" if include_drafts else " AND p.status != 'draft'"
     return conn.execute(
-        _SELECT + f" WHERE (p.status = 'published' AND {published} >= ? AND {published} < ?)"
+        _SELECT + f" WHERE ((p.status = 'published' AND {published} >= ? AND {published} < ?)"
         f" OR (p.status != 'published' AND {scheduled} >= ? AND {scheduled} < ?)"
-        f" OR (p.status IN ({open_slots}) AND {scheduled} IS NULL) ORDER BY p.seq DESC LIMIT ?",
+        f" OR (p.status IN ({open_slots}) AND {scheduled} IS NULL)){drafts} ORDER BY p.seq DESC LIMIT ?",
         (start, end, start, end, *_OPEN_STATUSES, _CALENDAR_LIMIT + 1),
     ).fetchall()
 
@@ -359,10 +360,11 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
     }
 
 
-def _calendar_campaign(home: Path, campaign_id: str, start: str, end: str) -> tuple[list[dict], bool]:
+def _calendar_campaign(home: Path, campaign_id: str, start: str, end: str,
+                       include_drafts: bool) -> tuple[list[dict], bool]:
     directory, config = _campaign(home, campaign_id)
     with connect_campaign_data(directory) as conn:
-        rows = _calendar_rows(conn, start, end) if conn else []
+        rows = _calendar_rows(conn, start, end, include_drafts) if conn else []
     items = [_calendar_item(campaign_id, config, _view(row)) for row in rows[:_CALENDAR_LIMIT]]
     held = [item["task_id"] for item in items if item["status"] == "approved" and item["scheduled_at"] and item["task_id"]]
     board = config.get("kanban_board")
@@ -375,9 +377,11 @@ def _calendar_campaign(home: Path, campaign_id: str, start: str, end: str) -> tu
     return items, len(rows) > _CALENDAR_LIMIT
 
 
-def calendar_publications(home: Path, start: str, end: str, *, campaign_id: str | None = None) -> dict:
+def calendar_publications(home: Path, start: str, end: str, *, campaign_id: str | None = None,
+                          include_drafts: bool = True) -> dict:
     """Saved publications on the calendar: when each goes live (its release time) or went live (published), between
-    ``start`` and ``end``, plus open ones with no release time yet, which go out as soon as they are approved."""
+    ``start`` and ``end``, plus open ones with no release time yet, which go out as soon as they are approved.
+    Agents see drafts so they don't book a taken slot; people don't, since a draft cannot go live as it is."""
     start, end = _canonical_schedule(start), _canonical_schedule(end)
     if not datetime.fromisoformat(start) < datetime.fromisoformat(end) <= datetime.fromisoformat(start) + _CALENDAR_SPAN:
         raise PublicationError(422, "Choose a calendar range that ends after it starts, at most 62 days long.")
@@ -388,7 +392,7 @@ def calendar_publications(home: Path, start: str, end: str, *, campaign_id: str 
     items, unavailable, truncated = [], [], False
     for current in ids:
         try:
-            found, more = _calendar_campaign(home, current, start, end)
+            found, more = _calendar_campaign(home, current, start, end, include_drafts)
         except PublicationError as exc:
             if campaign_id is not None:
                 raise
