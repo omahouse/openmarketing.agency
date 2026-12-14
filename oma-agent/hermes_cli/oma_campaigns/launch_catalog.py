@@ -64,10 +64,11 @@ def check_platform(draft: dict) -> None:
 
 
 def match_launches(*, no_person: bool = False) -> list[dict]:
-    """The launch boards with what each needs, the ones that need no person first."""
+    """The boards a launch boards campaign plans, with what each needs, the ones that need no person first. A board
+    with a campaign of its own (Product Hunt) is left out: see `own_campaign_boards`."""
     rows = []
     for entry in _catalog()["launches"]:
-        if no_person and entry["person_steps"]:
+        if entry.get("campaign_play") or (no_person and entry["person_steps"]):
             continue
         rows.append({key: entry[key] for key in (
             "id", "name", "route", "delivery", "connect", "cost", "captcha", "account_requirements", "launch_day",
@@ -75,3 +76,9 @@ def match_launches(*, no_person: bool = False) -> list[dict]:
         ) if key in entry})
     rows.sort(key=lambda row: (bool(row["person_steps"]), row["route"] != "api"))
     return deepcopy(rows)
+
+
+def own_campaign_boards() -> list[dict]:
+    """Boards launched only from a campaign of their own, with the play that campaign follows."""
+    return [{"id": entry["id"], "name": entry["name"], "play": entry["campaign_play"]}
+            for entry in _catalog()["launches"] if entry.get("campaign_play")]

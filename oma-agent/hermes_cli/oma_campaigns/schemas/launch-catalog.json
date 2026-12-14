@@ -18,27 +18,31 @@
         "The account must be at least one week old before it can post",
         "At most two launches a day per account"
       ],
-      "launch_day": "Any open day, live at 12:01 a.m. Pacific. OMA takes the earliest open day unless the draft names one.",
+      "campaign_play": "product-hunt-launch",
+      "launch_day": "An open day at most 30 days ahead, live at 12:01 a.m. Pacific for 24 hours; hidden until then. The Product Hunt campaign names the day it chose; next-open takes the earliest open day.",
       "launch_url": "The public launch page, read from get_launch once the launch is live",
       "review": "Scheduled by Product Hunt; featuring is editorial",
       "person_steps": ["Connect Product Hunt once"],
       "copy": {
         "tagline": "1-60 characters",
         "description": "6-500 characters",
-        "first_comment": "The maker's first comment, plain text or simple HTML, up to 20000 characters",
+        "first_comment": "The maker's first comment in the maker's own words, put in unchanged (Product Hunt allows no LLM-written comments), plain text or simple HTML, up to 20000 characters",
         "pricing": "free, free_options or payment_required",
         "topics": "1-3 topic names, resolved to Product Hunt topic IDs",
-        "thumbnail_url": "HTTPS image, square, PNG, JPEG, WebP or GIF",
-        "gallery_urls": "Optional, up to 8 HTTPS images",
+        "thumbnail_url": "HTTPS image, square 240 x 240, PNG, JPEG, WebP or GIF (animated works)",
+        "gallery_urls": "Optional, up to 8 HTTPS images at 1270 x 760",
+        "video_url": "Optional YouTube link, uploaded at least 12 hours before launch",
         "launch_date": "next-open or a YYYY-MM-DD day in Pacific time",
         "additional_links": "Optional HTTPS links",
         "maker": "true to add the connected account as maker"
       },
       "rules": [
-        "Never ask for upvotes, never pay hunters, never use vote groups.",
+        "Launched by its own campaign (play product-hunt-launch), never from a free launch boards campaign.",
+        "Never ask for upvotes or run anything tied to upvotes; ask people to try it and leave feedback. Never pay hunters, never use vote groups or extra accounts.",
+        "OMA never writes Product Hunt comments, replies or Forums posts: the maker writes them from OMA's notes.",
         "The approved draft is the confirmation Product Hunt asks for: OMA submits only when the preview matches it."
       ],
-      "evidence": {"checked_on": "2026-12-07", "url": "https://www.producthunt.com/mcp/install"}
+      "evidence": {"checked_on": "2026-12-14", "url": "https://help.producthunt.com/en/articles/17734384-5-how-to-promote-your-launch-and-what-to-avoid"}
     },
     {
       "id": "tinylaunch",

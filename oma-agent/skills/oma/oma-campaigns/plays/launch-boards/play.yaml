@@ -1,9 +1,10 @@
 id: launch-boards
-version: 1
+version: 2
 name: Free Launch Boards
-summary: Launch the product on the free launch boards that fit it, one approved launch per board, with OMA signing in, booking the free launch day, following each launch to its day and sending the launch page.
-ideas: [152, 109, 110, 113]
+summary: Launch the product on the free launch boards that fit it, one approved launch per board, with OMA signing in, booking the free launch day, following each launch to its day and sending the launch page. Product Hunt has a campaign of its own.
+ideas: [152, 113]
 example: example.md
+pairs_with: [product-hunt-launch]
 
 fits:
   product_types: [saas, devtool, oss, consumer_app, b2b]
@@ -20,11 +21,9 @@ horizon: 8w
 time_to_signal: Launch-page visits and signups on each launch day; referral visits and backlinks within the following month.
 
 requires:
-  - {channel: product_hunt, mode: write, fallback: none, optional: true, note: "Product Hunt MCP, connected once in Campaign → Tools."}
-  - {channel: launch_directories, mode: write, fallback: none, note: "TinyLaunch, Toolfound and SaaS Page through their APIs; browser boards per the launch guide."}
+  - {channel: launch_directories, mode: write, fallback: none, note: "TinyLaunch, Toolfound and SaaS Page through their APIs; browser boards per the launch guide. Product Hunt is not one of them: it launches from its own campaign (product-hunt-launch)."}
   - {channel: inbox, mode: read, fallback: none, note: "The connected Gmail inbox for sign-in codes and ownership email."}
   - {channel: github, mode: write, fallback: none, optional: true, note: "A badge or domain-proof file, as a pull request saved for approval."}
-  - {channel: youtube, mode: write, fallback: none, optional: true, note: "Hosts the Product Hunt launch film; Product Hunt takes the video as a YouTube link."}
   - {channel: analytics, mode: read, fallback: research_only, optional: true}
 
 roster:
@@ -42,17 +41,17 @@ roster:
     untrusted_input: true
     skills: [launch, copywriting, writing-style-and-tone, humanizer]
   - role: designer
-    does: Prepares the logo, thumbnail and gallery images each board needs, at the sizes it asks for, from the brand assets and the live product, and directs the Product Hunt launch film.
-    per_run: The image set for one board, published as a campaign preview with each file's size noted for the writer, or the rendered launch film.
+    does: Prepares the logo, thumbnail and gallery images each board needs, at the sizes it asks for, from the brand assets and the live product.
+    per_run: The image set for one board, published as a campaign preview with each file's size noted for the writer.
     toolsets: [file, terminal, web, skills, memory, kanban]
     untrusted_input: false
-    skills: [design-and-templates, platform-specs-and-validation, cinetic]
+    skills: [design-and-templates, platform-specs-and-validation]
   - role: publisher
     does: Delivers each approved launch from its card, signs in with the listing inbox, books the free launch day, and records the launch page.
     per_run: Every assigned launch submitted with its launch day and page recorded, or finished with the board's refusal and next step.
     toolsets: [file, web, skills, memory, kanban, integrations]
     reads: [inbox]
-    writes: [product_hunt, launch_directories, github, youtube]
+    writes: [launch_directories, github]
     untrusted_input: true
     skills: []
 
@@ -60,7 +59,6 @@ deliverables:
   - {id: launch-plan, what: "Boards that fit, in order, with target launch days", cadence: once, owner: orchestrator, approval: none}
   - {id: launch-draft, what: "One product-launch draft per board", cadence: per_event, owner: launch-writer, approval: per_item}
   - {id: launch-images, what: "Logo, thumbnail and gallery images per board", cadence: per_event, owner: designer, approval: none}
-  - {id: launch-film, what: "20-60 second Product Hunt launch film of the real product, rendered with cinetic, uploaded to the brand's YouTube through OMA and set as the launch's video_url", cadence: once, owner: designer, approval: per_item}
   - {id: launch-report, what: "Each live launch's page, visits, signups and backlinks", cadence: weekly, owner: orchestrator, approval: none}
 
 jobs:
@@ -86,7 +84,6 @@ kpis:
 
 limits:
   launches_per_board: 1
-  product_hunt_launches_per_day: 2
 
 slots:
   - {id: audience, required: true, source: playbook, ask: "Who the launches are for."}

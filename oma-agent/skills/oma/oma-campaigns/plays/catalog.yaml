@@ -161,9 +161,9 @@ plays:
     api_posts_only: []
     path: plays/discord-community/play.yaml
   - id: launch-boards
-    version: 1
+    version: 2
     name: Free Launch Boards
-    summary: Launch the product on the free launch boards that fit it, one approved launch per board, with OMA signing in, booking the free launch day, following each launch to its day and sending the launch page.
+    summary: Launch the product on the free launch boards that fit it, one approved launch per board, with OMA signing in, booking the free launch day, following each launch to its day and sending the launch page. Product Hunt has a campaign of its own.
     product_types:
       - saas
       - devtool
@@ -179,9 +179,7 @@ plays:
       - launch_directories
       - inbox
     optional_channels:
-      - product_hunt
       - github
-      - youtube
       - analytics
     human_posted: []
     api_posts_only: []
@@ -263,6 +261,36 @@ plays:
     human_posted: []
     api_posts_only: []
     path: plays/podcast-tour/play.yaml
+  - id: product-hunt-launch
+    version: 1
+    name: Product Hunt Launch
+    summary: Launch the product on Product Hunt as a campaign of its own, on a week plan sized by the maker's account and the brand's reach, with past-launch research, a complete page and launch film, posts with Reels and carousels before and on launch day, and reply notes the maker answers every comment from.
+    product_types:
+      - saas
+      - devtool
+      - oss
+      - consumer_app
+      - b2b
+    stages:
+      - launch
+      - early
+      - growth
+    horizon: 5w
+    core_channels:
+      - product_hunt
+    optional_channels:
+      - x
+      - linkedin
+      - instagram
+      - threads
+      - facebook
+      - reddit
+      - youtube
+      - github
+      - analytics
+    human_posted: []
+    api_posts_only: []
+    path: plays/product-hunt-launch/play.yaml
   - id: review-asks
     version: 1
     name: Review Asks and Replies

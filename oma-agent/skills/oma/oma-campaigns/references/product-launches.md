@@ -6,7 +6,7 @@ The person does only three things: connect tools once, answer questions OMA can'
 
 ## The launch boards
 
-Run `hermes --run-module hermes_cli.oma_campaigns launches` for the current list, with what each board needs. Free launches only: never a paid tier, boost, ad or "skip the queue" option.
+Run `hermes --run-module hermes_cli.oma_campaigns launches` for the current list, with what each board needs. Free launches only: never a paid tier, boost, ad or "skip the queue" option. Product Hunt is listed under `own_campaigns`, not `launches`: it launches only from a campaign of its own, built on the [Product Hunt launch play](../plays/product-hunt-launch/play.yaml), with weeks of preparation, posts and a launch day run of its own. A free launch boards campaign never plans or saves a Product Hunt launch.
 
 | Board (`platform`) | How OMA launches | One-time setup | Launch page |
 | --- | --- | --- | --- |
@@ -21,14 +21,24 @@ Run `hermes --run-module hermes_cli.oma_campaigns launches` for the current list
 
 ## Plan the launches
 
-Launch boards belong to the campaign that owns Authority (its `launch-boards` workstream, worked play `launch-boards`), or to a launch campaign of their own when search isn't a priority. Consider them for any product people can try now, whatever the audience: each launch also earns a permanent page and a backlink.
+Launch boards belong to the campaign that owns Authority (its `launch-boards` workstream, worked play `launch-boards`), or to a launch campaign of their own when search isn't a priority. Consider them for any product people can try now, whatever the audience: each launch also earns a permanent page and a backlink. Product Hunt is planned separately, as its own campaign: see [Product Hunt launch campaigns](#product-hunt-launch-campaigns).
 
 
-1. **Pick the boards that fit.** Leave Fazier out: it signs in only with Google. Every other board takes software. DevHunt takes developer tools only. Product Hunt's homepage criteria exclude commerce sites and off-topic non-tech products. Leave a board out when the product doesn't fit, and say why in the plan.
-2. **Declare what they need.** Add to the campaign's `integrations`: `gmail` for every board, `product-hunt-mcp` for Product Hunt (or note the direct connection), `toolfound-mcp` for Toolfound. Give the publisher the `browser` toolset when any browser board is in the plan.
-3. **Order them.** API boards first (Product Hunt, TinyLaunch, Toolfound, SaaS Page), then the browser boards. Product Hunt allows at most two launches a day per account and needs an account at least a week old with the maker's real name and photo; check that before planning a date.
+1. **Pick the boards that fit.** Leave Fazier out: it signs in only with Google. Every other board takes software. DevHunt takes developer tools only. Leave a board out when the product doesn't fit, and say why in the plan.
+2. **Declare what they need.** Add to the campaign's `integrations`: `gmail` for every board, `toolfound-mcp` for Toolfound. Give the publisher the `browser` toolset when any browser board is in the plan.
+3. **Order them.** API boards first (TinyLaunch, Toolfound, SaaS Page), then the browser boards.
 4. **One launch per board.** OMA refuses a second launch draft for a board the campaign already has. A product sent to Toolfound or SaaS Page as a directory listing is not sent again as a launch.
 5. **Copy.** Write the launch copy from verified brand facts and the saved brand voice. Never ask for upvotes, never pay hunters, never use vote groups, and never ask anyone to comment. Take the logo, thumbnail and screenshots from the brand assets, or from images the product site serves (see [Images and domain proof](directory-listings.md#images-and-domain-proof)).
+
+## Product Hunt launch campaigns
+
+A Product Hunt launch is a campaign of its own, worked in the [Product Hunt launch play](../plays/product-hunt-launch/play.yaml) and its [rules](../plays/product-hunt-launch/rules.md). Product Hunt's own rules, and why the play works as it does, are in [the channel file](../channels/product_hunt.md). In short:
+
+- **Its length comes from the account and the audience, never from skipped work.** Week 1 measures the maker's account (age, activity, followers, earlier launches) and the reach the brand can bring in the first four hours, then sets 2 to 4 weeks before launch plus 1 week after. A short plan runs the same work in parallel.
+- **The launch day is chosen, then scheduled at most 30 days ahead** with a complete page: copy, thumbnail, gallery and film all approved before the launch is submitted.
+- **Attention is built on the brand's own channels**, with new media in every post (Reels, carousels, images), because Product Hunt has no public page before launch day. On launch day the posts go out in waves by time zone.
+- **The maker writes everything posted on Product Hunt** (the first comment, replies, Forums posts) from OMA's notes; Product Hunt allows no LLM-written comments. OMA reads new comments from the public launch page in Camofox and hands the maker reply notes.
+- Integrations: `product-hunt-mcp` for the launch and research, the brand's connected social accounts for the posts, `youtube` for the film and `github` for the site's badge.
 
 ## Research the board's live options first
 
@@ -58,7 +68,7 @@ From a campaign profile, pass the JSON on standard input to `hermes --run-module
 
 | Board | `content.text` fields |
 | --- | --- |
-| `product-hunt` | `tagline` (≤60), `description` (≤500; Product Hunt's own limit applies), `pricing` (`free`, `free_options`, `payment_required`), `topics` (1–3 Product Hunt topic names, each looked up with `get_launch_context` `topic=`; see [Research the board's live options first](#research-the-boards-live-options-first)), `thumbnail_url`; optional `first_comment`, `gallery_urls` (≤8), `launch_date` (`next-open` or a `YYYY-MM-DD` Pacific day), `additional_links` (≤5), `maker` (default true: the connected account is the maker), `twitter_handle`, `video_url` |
+| `product-hunt` | `tagline` (≤60), `description` (≤500; Product Hunt's own limit applies), `pricing` (`free`, `free_options`, `payment_required`), `topics` (1–3 Product Hunt topic names, each looked up with `get_launch_context` `topic=`; see [Research the board's live options first](#research-the-boards-live-options-first)), `thumbnail_url` (240 × 240); optional `first_comment` (the maker's own words, put in unchanged: Product Hunt allows no LLM-written comments), `gallery_urls` (≤8, 1270 × 760), `launch_date` (`next-open` or a `YYYY-MM-DD` Pacific day), `additional_links` (≤5), `maker` (default true: the connected account is the maker), `twitter_handle`, `video_url` |
 | `tinylaunch` | `tagline` (≤60), `description` (plain text), `category` (a TinyLaunch category name or ID), `logo_url` (PNG, JPEG or WebP, at most 200 KB), `maker` `{first_name, handle (5–20 letters, digits, _), last_name?, x_handle?}`; optional `launch_date` (`next-free` or a free date) |
 | `toolfound-mcp` | Plain text description, as for the Toolfound directory route; the inbox must be on the product's domain |
 | `saas-page` | The Agent API fields, as for the SaaS Page directory route: `tagline`, `description`, `longDescription`, `logo`, `images`, `category`, `tags`, `productType`, `pricingModel`, `hasFreePlan`, `developmentStage`, `weekStart` |
@@ -71,7 +81,7 @@ OMA validates the fields when the draft is saved. A person approves it in **Appr
 Product Hunt shows a video first in the gallery, and it takes the video only as a link (`video_url`, a YouTube link). Give every Product Hunt launch one:
 
 1. The designer (or whichever role has `cinetic` and `terminal`) renders a 20–60 second film of the real product with the `cinetic` skill: the problem, the product doing the job on screen, and the call to action from the approved copy, 1920×1080 MP4, with its `CREDITS.md`. Use real screens of the live product or brand assets only; nothing on the roadmap is shown as shipped.
-2. The launch-writer saves it as a YouTube `post` publication through OMA (the MP4 as `video` media, a title and description from the approved launch copy, AI-made content disclosed as [YouTube's rules](../channels/youtube.md) say). It goes out through Approvals like any upload.
+2. The launch-writer saves it as a YouTube `post` publication through OMA (the MP4 as `video` media, a title and description from the approved launch copy, AI-made content disclosed as [YouTube's rules](../channels/youtube.md) say). It goes out through Approvals like any upload, at least 12 hours before the launch goes live so Product Hunt can embed it.
 3. Once it is published, the launch-writer saves a new revision of the Product Hunt draft with the video's link as `video_url`, before the launch is submitted. A launch already submitted gets the film through `update_launch` when Product Hunt still allows edits.
 
 When the campaign has no connected YouTube channel, launch without the film: note it once in the review and never hold the launch for it.

@@ -61,7 +61,7 @@ Every area a campaign owns lists its workstreams in the proposal's `seo.coverage
 | authority | `listings` | ★ | Directories and listings that fit the business |
 | authority | `reviews-profiles` | ★ | Review collection on the right platform and accurate external brand profiles |
 | authority | `digital-pr`, `podcasts`, `journalist-requests`, `partnerships` | | A data-led PR asset, show appearances, expert quotes, partner pages |
-| authority | `launch-boards` | | One approved launch per free launch board that fits a product people can try now (Product Hunt, TinyLaunch, Toolfound, SaaS Page and the browser boards), each with its own launch page and backlink; the worked play is `launch-boards` |
+| authority | `launch-boards` | | One approved launch per free launch board that fits a product people can try now (TinyLaunch, Toolfound, SaaS Page and the browser boards), each with its own launch page and backlink; the worked play is `launch-boards`. Product Hunt is never part of it: it is a campaign of its own (`product-hunt-launch`) |
 | local | `profile-audit`, `nap-consistency`, `location-pages`, `reviews`, `map-sampling` | ★ | Profile accuracy, name, address and phone across listings, location pages with LocalBusiness markup (code through Technical), review replies and collection, map rank from fixed points |
 | local | `multi-location` | | Rolling the same work out across many locations |
 

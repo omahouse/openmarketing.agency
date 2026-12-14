@@ -12,6 +12,7 @@ Plays are only examples. Campaigns start by picking ideas from the catalog for t
 | `authority-building` | Fernleaf Outdoor, camping stoves | Links, mentions, listings and reviews aimed at the pages that need them |
 | `show-hn-launch` | Driftless, an open-source Postgres CLI | A time-boxed launch with a demo and a person posting |
 | `launch-boards` | Ledgerkit, invoicing for freelance designers | One approved launch per free board that fits; OMA signs in, books the day and sends each launch page |
+| `product-hunt-launch` | Tidewell, a meeting-notes app | A Product Hunt launch as its own campaign: a plan sized by the maker's account and reach, past-launch research, the page and film, posts with Reels before and on launch day, and reply notes the maker answers from |
 | `comment-to-dm` | Fernbloom, skincare | Content that invites comments, and replies to people who asked |
 | `abandoned-cart-recovery` | Kestrel Supply, a Shopify store | Email and SMS flows that recover carts |
 | `review-asks` | Riverside Family Dental | Review requests, replies and Business Profile posts |

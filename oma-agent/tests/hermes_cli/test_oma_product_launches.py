@@ -117,6 +117,15 @@ def test_the_launch_catalog_holds_eight_free_boards_apart_from_the_directories()
     assert not any(entry["person_steps"] for entry in unattended)
 
 
+def test_product_hunt_launches_from_its_own_campaign_not_the_launch_boards_list():
+    planned = {entry["id"] for entry in launch_catalog.match_launches()}
+    assert "product-hunt" not in planned and "tinylaunch" in planned
+    assert launch_catalog.own_campaign_boards() == [
+        {"id": "product-hunt", "name": "Product Hunt", "play": "product-hunt-launch"}]
+    # Still a launch board: its own campaign saves and submits Product Hunt launches as before.
+    assert launch_catalog.is_launch("product-hunt")
+
+
 def test_launch_copy_is_validated_per_board():
     assert tinylaunch_details(json.dumps(TINY), PRODUCT)["category"] == 3
     with pytest.raises(ValueError):

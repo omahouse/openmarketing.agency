@@ -303,9 +303,10 @@ def main(argv=None) -> int:
             print(json.dumps({"directories": matches}, indent=2))
             return 0
         if args.command == "launches":
-            from .launch_catalog import match_launches
+            from .launch_catalog import match_launches, own_campaign_boards
 
-            print(json.dumps({"launches": match_launches(no_person=args.no_person)}, indent=2))
+            print(json.dumps({"launches": match_launches(no_person=args.no_person),
+                              "own_campaigns": own_campaign_boards()}, indent=2))
             return 0
         if args.command == "launch-list":
             from .launches import campaign_launches

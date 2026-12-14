@@ -1085,18 +1085,19 @@ ideas:
   example: show-hn-launch
 - id: 109
   name: Product Hunt launch week
-  what: Builds assets, warms up supporters, launches through the Product Hunt MCP after approval, and tracks rank.
+  what: Researches past launches, sizes the plan to the maker's account and reach, builds the assets and launch film, posts to build attention, launches through the Product Hunt MCP after approval, and hands the maker reply notes on launch day.
   integrations:
   - Product Hunt MCP
   - X
   - LinkedIn
-  - Listmonk
+  - YouTube
+  - Camofox browser
   for:
   - SaaS
   - OSS
   section: Launches
-  example: launch-boards
-  note: Never ask for upvotes, and never pay hunters.
+  example: product-hunt-launch
+  note: Never ask for upvotes, and never pay hunters. The maker writes every Product Hunt comment and reply.
 - id: 110
   name: Launch-worthiness review
   what: Checks every 10 days for a release worth launching.
@@ -1107,7 +1108,7 @@ ideas:
   - SaaS
   - OSS
   section: Launches
-  example: launch-boards
+  example: product-hunt-launch
 - id: 111
   name: Show HN
   what: Drafts the post and first comment and tracks the thread; you post and reply.
@@ -1145,9 +1146,8 @@ ideas:
   note: Each site's rules apply; Hacker News posts are written by a person.
 - id: 152
   name: Free launch boards
-  what: Launches on Product Hunt, TinyLaunch, Toolfound, SaaS Page, LaunchOnIt, DevHunt, Fazier and Peerlist, free tiers only, and sends you each launch page.
+  what: Launches on TinyLaunch, Toolfound, SaaS Page, LaunchOnIt, DevHunt, Fazier and Peerlist, free tiers only, and sends you each launch page. Product Hunt is its own campaign (idea 109).
   integrations:
-  - Product Hunt MCP
   - Toolfound MCP
   - Gmail for email verification
   - GitHub for badges
