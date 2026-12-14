@@ -1178,7 +1178,7 @@
 .set-remove:hover:not(:disabled) { background: #ffe4d8; color: #a33a1a; }
 .set-remove:focus-visible { outline: 2px solid #0a6e7e; outline-offset: 2px; }
 .set-remove:disabled { opacity: 0.5; cursor: default; }
-.set-tool > .campaign-instant-guide { margin: -6px 0 12px 54px; }
+.set-tool > .set-wallet { margin: -6px 0 12px 54px; }
 .set-tool > .cmp-problem, .set-tool > .set-saved { margin: -6px 0 12px; }
 .set-tool .campaign-integration-panel, .set-tool .local-apps-progress { margin: 0 0 16px 54px; }
 .set-sync {
@@ -1424,7 +1424,7 @@
   .set-text { flex-basis: calc(100% - 54px); }
   .set-status { margin-left: 54px; }
   .set-actions, .set-row > .ds-cushion { margin-left: auto; min-width: 0; }
-  .set-tool .campaign-integration-panel, .set-tool .local-apps-progress, .set-again, .set-tool > .campaign-instant-guide { margin-left: 0; }
+  .set-tool .campaign-integration-panel, .set-tool .local-apps-progress, .set-again, .set-tool > .set-wallet { margin-left: 0; }
   .set-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {

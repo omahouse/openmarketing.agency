@@ -6,25 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { updateCampaignToolAction } from "@/app/actions/workspace";
 import type { CatalogSearch, CatalogTool } from "@/lib/server/agent-workspace";
 import { Cushion } from "@/components/design-system";
-import { composioDashboard } from "@/lib/campaign-tools-view";
-
-/** Composio Instant is off by default for a project; guide the user through turning it on. */
-export function InstantSetupGuide({ open = false, summary = "How to turn on Composio Instant" }: { open?: boolean; summary?: string }) {
-  return (
-    <details className="campaign-instant-guide" open={open || undefined}>
-      <summary>{summary}</summary>
-      <p>Instant tools run on Composio’s own accounts, so you don’t connect one. Composio turns Instant off by default.</p>
-      <ol>
-        <li>In the <a href={composioDashboard} target="_blank" rel="noreferrer">Composio dashboard</a>, open your project’s
-          Instant apps under Connect, or project Settings, and turn on <strong>Instant Toolkits</strong>.</li>
-        <li>Add prepaid balance under Billing in the <a href={composioDashboard} target="_blank" rel="noreferrer">Composio
-          dashboard</a>. Each Instant call is charged to it, and calls stop when it runs out.</li>
-        <li>Add the tool here and choose <strong>Composio</strong> as its source, then use Sync tools.</li>
-      </ol>
-      <p>OMA uses the Composio MCP URL and API key from Settings. Use the same Composio project for both.</p>
-    </details>
-  );
-}
+import { ComposioWalletNote } from "@/components/composio-wallet-note";
 
 type Search = { loading: boolean; data?: CatalogSearch; error?: string };
 
@@ -103,10 +85,8 @@ export function CampaignToolPicker({ campaignId, revision, added, disabled, onAd
         </label>
         <button className="ds-quiet" type="button" onClick={onClose}>Done</button>
       </div>
-      <p className="campaign-tools-status">
-        Tools marked Instant work without connecting an account once Composio Instant is on for your project.
-      </p>
-      <InstantSetupGuide open={instantOnly} />
+      {/* Instant tools need no account, but they spend the Composio wallet: say so wherever they show up. */}
+      {(instantOnly || results.some((tool) => tool.instant)) && <ComposioWalletNote />}
       {search.error && <p role="alert" className="ds-problem">{search.error}</p>}
       {error && <p role="alert" className="ds-problem">{error}</p>}
       <p role="status" className={search.loading ? "campaign-tools-status" : "sr-only"}>{search.loading ? "Searching…" : ""}</p>

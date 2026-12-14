@@ -1,0 +1,21 @@
+/* An Instant tool's wallet note: a soft lemon Harbor strip with a wallet icon and two direct links into Composio. */
+.composio-wallet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 44rem;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--harbor-top);
+  box-shadow: inset 0 0 0 1px var(--harbor-shade);
+  color: var(--ds-body, inherit);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+}
+.composio-wallet-icon { flex: none; margin-top: 1px; color: #8a6a10; }
+.composio-wallet p { margin: 0; }
+.composio-wallet strong { color: var(--ds-ink, inherit); }
+.composio-wallet-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+.composio-wallet-links a { color: #0a6e7e; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.composio-wallet-links a:hover { color: var(--ds-ink, inherit); }

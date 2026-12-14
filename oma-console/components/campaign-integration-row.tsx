@@ -10,13 +10,13 @@ import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
 import { OperationProgress } from "@/components/apps-runtime";
-import { InstantSetupGuide } from "@/components/campaign-tool-picker";
+import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion } from "@/components/design-system";
 import { InstallConfirm } from "@/components/install-confirm";
 import { ToolLogo } from "@/components/tool-logo";
 import type { LocalApp } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
-import { campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
+import { campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, runsOnInstant, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
 import { appProgressTitle, useAppOperation } from "@/lib/use-app-operation";
 import type { CampaignToolConnections, ToolIntegration } from "@/lib/server/agent-workspace";
 
@@ -221,8 +221,9 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
       {signedOut && step?.composio && !editing && (
         <button type="button" className="set-again" disabled={disabled} onClick={() => refresh(true)}>I’ve signed in · Check again</button>
       )}
-      {row.composio_instant && composioConnected !== true && status.configured && !editing && current?.source !== "composio"
-        && <InstantSetupGuide summary="Turn on Composio Instant to use this tool" />}
+      {/* An Instant tool runs on the Composio wallet whether or not it's saved yet: without Instant and credits it does nothing. */}
+      {runsOnInstant(row, status) && !editing && (current?.source === "composio" || !current)
+        && <ComposioWalletNote name={row.name} className="set-wallet" />}
       {!editing && error && <p className="ds-problem" role="alert">{error}</p>}
       {editing && <div className="campaign-integration-panel">
         <label>Connection source
@@ -270,10 +271,9 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
           {local.state === "stopped" && <Link href={startLink(campaignId, row.id)} prefetch={false}>Start in Apps</Link>}
           {["uninitialized", "unhealthy", "no-url", "replaced", "unavailable"].includes(local.state) && <Link href="/apps" prefetch={false}>Open Apps</Link>}
         </div>}
-        {source === "composio" && row.composio_instant && composioConnected !== true
-          && <InstantSetupGuide open summary="Use this tool with Composio Instant" />}
+        {source === "composio" && runsOnInstant(row, status) && <ComposioWalletNote name={row.name} />}
         {source === "composio" && !row.composio_instant && <p>{composioState}. {status.configured
-          ? <>In Composio, open Connect, then Apps, and choose {row.name}. <a href={composioConnectUrl()} target="_blank" rel="noreferrer">Open Composio</a></>
+          ? <>Choose {row.name} on Composio’s Apps page and sign in. <a href={composioConnectUrl()} target="_blank" rel="noreferrer">Open Composio Apps</a></>
           : <Link href="/settings#composio-url">Open Composio settings</Link>}</p>}
         {source === "external-mcp" && !externalChoices.length && <p className="campaign-integration-preview">
           No approved External MCPs. Open <Link href="/external-mcps" prefetch={false}>External MCPs</Link> to add one, then refresh connections.

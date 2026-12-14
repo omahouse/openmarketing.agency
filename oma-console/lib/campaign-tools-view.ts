@@ -179,14 +179,15 @@ export function toolStep(row: ToolIntegration, status: CampaignToolConnections, 
     const signedIn = row.composio ? status.connections[row.composio] === true : false;
     const binding = connectionForSource(row, status, localAppPreview(row), { source: "composio" }) ?? undefined;
     if (signedIn || row.composio_instant) {
-      return { note: signedIn ? `Your ${name} account is signed in. Use it for this campaign.` : `${name} runs on Composio Instant, no account needed.`,
+      return { note: signedIn ? `Your ${name} account is signed in. Use it for this campaign.`
+        : `${name} runs on Composio Instant: no account needed, each call is paid from your Composio wallet.`,
         label: `Use ${name}`, binding };
     }
     if (row.connectable === false) {
       return { note: `Composio has no one-click sign-in for ${name}. Add your own ${name} credentials as a custom auth config in Composio, or remove ${name} from this campaign.`,
         label: "Add your own credentials", href: toolkitAuthGuide(row.composio) };
     }
-    return { note: `In Composio, open Connect, then Apps, choose ${name} and sign in to the account OMA should use. Then come back here.`, label: `Sign in with ${name}`, binding, composio: true };
+    return { note: `Composio’s Apps page opens: choose ${name} and sign in to the account OMA should use. Then come back here.`, label: `Sign in with ${name}`, binding, composio: true };
   }
   const local = localAppPreview(row);
   const apps = (intent: string) => `/apps?${new URLSearchParams({ app: row.id, intent, campaign: campaignId })}`;
@@ -209,7 +210,7 @@ export function toolVia(row: ToolIntegration, status: CampaignToolConnections) {
   if (binding?.source === "external-mcp") {
     return `Connected through ${row.external_endpoints.find(({ id }) => id === binding.endpoint_id)?.name ?? "an External MCP"}`;
   }
-  return row.composio_instant && status.connections[row.composio ?? ""] !== true ? "Runs on Composio Instant" : "Connected through Composio";
+  return row.composio_instant && status.connections[row.composio ?? ""] !== true ? "Runs on Composio Instant · paid from your Composio wallet" : "Connected through Composio";
 }
 
 /**
@@ -285,12 +286,27 @@ export function toolsSummary({ checked, total, missing, notice }: {
 }
 
 /**
- * The Composio dashboard. Its pages sit under the person's own workspace (`/<workspace>/~/connect/apps/<toolkit>`),
- * which OMA doesn't know, so link to the dashboard, which opens in their workspace, and name the page in words.
+ * The Composio dashboard. OMA doesn't know the person's organization or project, so links use Composio's `~` paths,
+ * which open the page in whichever organization and project the person has open (Composio's own docs link this way).
+ * The org-less `/~/connect/apps` answers 404, so Connect pages go through `/~/org/connect`.
  */
 export const composioDashboard = "https://dashboard.composio.dev";
 
-/** Where the person connects a tool in Composio. */
+/** Composio's Apps page, where the person picks a toolkit and signs in to its account. */
+export const composioAppsUrl = `${composioDashboard}/~/org/connect/apps`;
+
+/** The project settings where Instant Toolkits is turned on; Composio leaves it off by default. */
+export const composioInstantSettingsUrl = `${composioDashboard}/~/project/settings/general`;
+
+/** Billing: the organization's prepaid Composio wallet that every Instant call is charged to. */
+export const composioWalletUrl = `${composioDashboard}/~/org/settings/billing`;
+
+/** Where the person connects a tool in Composio: straight to its Apps page. */
 export function composioConnectUrl() {
-  return composioDashboard;
+  return composioAppsUrl;
+}
+
+/** Whether a tool would run on Composio Instant (paid from the wallet) rather than an account the person signed in. */
+export function runsOnInstant(row: ToolIntegration, status: Pick<CampaignToolConnections, "configured" | "connections">) {
+  return Boolean(row.composio_instant && row.composio && status.configured && status.connections[row.composio] !== true);
 }

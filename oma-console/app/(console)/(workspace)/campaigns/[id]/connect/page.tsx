@@ -16,6 +16,7 @@ import { requireUser } from "@/lib/dal";
 import {
   loadAgentWorkspace, refreshCampaignToolConnections, workspaceId, type CampaignToolConnections,
 } from "@/lib/server/agent-workspace";
+import "@/components/composio-wallet-note.css";
 import "./connect.css";
 
 type Props = { params: Promise<{ id: string }> };

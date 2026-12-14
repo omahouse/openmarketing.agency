@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TriangleAlert } from "lucide-react";
 import { ToolsChip } from "../components/campaign-tool-sync";
-import { autoSyncDue, composioConnectUrl, connectionForSource, customAuthGuide, toolkitAuthGuide, externalMcpChoices, localAppPreview, maxAutoSyncs, needsConnectStep, toolSourceOptions, toolState, toolStep, toolSyncNotice, toolsSummary, toolVia, toolWay } from "../lib/campaign-tools-view";
+import { autoSyncDue, composioConnectUrl, connectionForSource, customAuthGuide, toolkitAuthGuide, externalMcpChoices, localAppPreview, maxAutoSyncs, needsConnectStep, runsOnInstant, toolSourceOptions, toolState, toolStep, toolSyncNotice, toolsSummary, toolVia, toolWay } from "../lib/campaign-tools-view";
 import type { CampaignToolConnections, SavedCampaign, ToolIntegration } from "../lib/server/agent-workspace";
 
 const deployment = { instance_id: "host-1", app_id: "wordpress", deployment_id: "site-1", state: "running", url: "https://blog.test/" };
@@ -77,11 +77,24 @@ test("lists campaign integrations together and opens Composio Connect for missin
   // A saved Composio source whose account isn't signed in needs attention, and signing in opens the Composio dashboard.
   const bound: ToolIntegration = { ...row, binding: { source: "composio" } };
   const reconnect = renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row: bound, status: missing }));
-  assert.match(reconnect, /<span>In Composio, open Connect, then Apps, choose WordPress and sign in to the account OMA should use\. Then come back here\. <button/);
+  assert.match(reconnect, /<span>Composio’s Apps page opens: choose WordPress and sign in to the account OMA should use\. Then come back here\. <button/);
   assert.match(reconnect, />Needs attention</);
   assert.match(reconnect, /title="Sign in with WordPress">Reconnect<\/button>/);
-  // Composio's pages sit under the person's own workspace, which OMA doesn't know: link to the dashboard itself.
-  assert.equal(composioConnectUrl(), "https://dashboard.composio.dev");
+  // Connect goes straight to Composio's Apps page; `~` opens it in the person's own organization.
+  assert.equal(composioConnectUrl(), "https://dashboard.composio.dev/~/org/connect/apps");
+  assert.doesNotMatch(reconnect, /composio-wallet/, "a tool on the person's own account spends no wallet");
+
+  // An Instant tool says it runs on the Composio wallet, with direct links to turn Instant on and add credits.
+  const instant: ToolIntegration = { ...row, local: false, deployments: [], local_status: "unsupported", composio_instant: true };
+  for (const saved of [instant, { ...instant, binding: { source: "composio" } } as const]) {
+    const html = renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row: saved, status: missing }));
+    assert.match(html, /<div class="composio-wallet set-wallet" data-tint="lemon" role="note">/);
+    assert.match(html, /<strong>Paid from your Composio wallet\.<\/strong> WordPress does nothing until Instant is on/);
+    assert.match(html, /href="https:\/\/dashboard\.composio\.dev\/~\/project\/settings\/general"[^>]*>Turn on Instant</);
+    assert.match(html, /href="https:\/\/dashboard\.composio\.dev\/~\/org\/settings\/billing"[^>]*>Check wallet &amp; add credits</);
+  }
+  const ownAccount = renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row: { ...instant, binding: { source: "composio" } } }));
+  assert.doesNotMatch(ownAccount, /composio-wallet/, "a signed-in account runs the tool, not the wallet");
 
   const connected = renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row: bound }));
   assert.match(connected, /<span>Connected through Composio<\/span>/);
@@ -281,6 +294,13 @@ test("an Instant Composio toolkit can be chosen without a connected account", ()
   assert.deepEqual(connectionForSource(instant, unconnected, local, { source: "composio" }), { source: "composio" });
   assert.equal(connectionForSource({ ...instant, composio_instant: false }, unconnected, local, { source: "composio" }), undefined);
   assert.equal(connectionForSource(instant, { ...unconnected, configured: false }, local, { source: "composio" }), undefined);
+  // It runs on the Composio wallet until the person signs in an account of their own.
+  assert.equal(runsOnInstant(instant, unconnected), true);
+  assert.equal(runsOnInstant(instant, { configured: true, connections: { composio_search: true } }), false);
+  assert.equal(runsOnInstant(instant, { ...unconnected, configured: false }), false, "no Composio key, nothing runs");
+  assert.equal(runsOnInstant({ ...instant, composio_instant: false }, unconnected), false);
+  assert.equal(toolVia({ ...instant, binding: { source: "composio" } }, unconnected), "Runs on Composio Instant · paid from your Composio wallet");
+  assert.match(toolStep(instant, unconnected, "demo", "connect").note, /each call is paid from your Composio wallet/);
 });
 
 test("a started campaign syncs a saved tool change once per revision, and stops for a retry when it won't take", () => {

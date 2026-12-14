@@ -12,9 +12,10 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 
 import type { changeCampaignRunAction, saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
+import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, objects, type HarborTone } from "@/components/design-system";
 import { ToolLogo } from "@/components/tool-logo";
-import { composioConnectUrl, localAppPreview, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
+import { composioConnectUrl, localAppPreview, runsOnInstant, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
 import { readToolsLaterCookie, toolsLaterCookieValue } from "@/lib/tools-later";
 import { useCampaignTools } from "@/lib/use-campaign-tools";
 import type { CampaignConfigurationResult, CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
@@ -218,6 +219,7 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, remo
         </div>
       )}
       <p className="cnx-caption">{done ? via : step?.note}</p>
+      {way === "connect" && runsOnInstant(row, status) && <ComposioWalletNote name={name} className="cnx-wallet" />}
       {done ? (
         <span className="cnx-done ds-cushion" data-tone="white"><Check size={14} strokeWidth={3} aria-hidden="true" />Connected</span>
       ) : step?.href ? (

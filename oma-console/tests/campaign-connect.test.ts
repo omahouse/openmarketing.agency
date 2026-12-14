@@ -57,7 +57,8 @@ test("shows each needed tool with one way to connect it, and keeps Start shut un
   assert.match(html, /<h2 id="cnx-needed">Needed to start<\/h2>/);
   assert.equal(html.match(/<article class="cnx-card"/g)?.length, 3);
   // YouTube signs in through Composio; WordPress is already running on the user's server; Ghost installs there.
-  assert.match(html, /YouTube<\/strong><p class="cnx-caption">In Composio, open Connect, then Apps, choose YouTube and sign in to the account OMA should use\. Then come back here\.<\/p><button[^>]*>Sign in with YouTube</);
+  assert.match(html, /YouTube<\/strong><p class="cnx-caption">Composio’s Apps page opens: choose YouTube and sign in to the account OMA should use\. Then come back here\.<\/p><button[^>]*>Sign in with YouTube</);
+  assert.doesNotMatch(html, /composio-wallet/, "no Instant tool, no wallet note");
   assert.match(html, /data-on="true"[^]*?WordPress<\/strong><p class="cnx-caption">Runs on your server · blog\.local<\/p><span class="cnx-done ds-cushion" data-tone="white">/);
   assert.match(html, /Ghost<\/strong><p class="cnx-caption">We set up Ghost on your own server\.<\/p><a [^>]*href="\/apps\?app=ghost&amp;intent=install&amp;campaign=launch"[^>]*>Install Ghost</);
   assert.doesNotMatch(html, /How to connect/, "a connected tool or a one-way tool has no switch");
@@ -84,6 +85,16 @@ test("sends a missing Composio setup to Settings, and offers Start once every to
   const resume = renderConnect({ initial: status([wordpress]),
     campaign: { id: "launch", name: "Launch", revision: "a".repeat(64), installed: true, running: false } });
   assert.match(resume, />Resume campaign</);
+});
+
+test("an Instant tool's card says it runs on the Composio wallet, with links to turn Instant on and add credits", () => {
+  const search: ToolIntegration = { ...base, id: "composio-search", name: "Composio Search", composio: "composio_search", composio_instant: true };
+  const html = renderConnect({ initial: status([search], { composio_search: false }) });
+  assert.match(html, /<p class="cnx-caption">Composio Search runs on Composio Instant: no account needed, each call is paid from your Composio wallet\.<\/p><div class="composio-wallet cnx-wallet" data-tint="lemon" role="note">/);
+  assert.match(html, /href="https:\/\/dashboard\.composio\.dev\/~\/project\/settings\/general"[^>]*>Turn on Instant</);
+  assert.match(html, /href="https:\/\/dashboard\.composio\.dev\/~\/org\/settings\/billing"[^>]*>Check wallet &amp; add credits</);
+  const signedIn = renderConnect({ initial: status([search], { composio_search: true }) });
+  assert.doesNotMatch(signedIn, /composio-wallet/, "the person's own account runs it");
 });
 
 test("remembers each campaign the user continued without its tools", () => {

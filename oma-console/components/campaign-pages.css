@@ -848,11 +848,6 @@
   display: grid; width: 28px; height: 28px; place-items: center; border-radius: 6px;
   background: var(--border); font-weight: 650; text-transform: uppercase;
 }
-.campaign-instant-guide { display: grid; gap: 6px; max-width: 40rem; font-size: 0.8125rem; color: var(--muted); }
-.campaign-instant-guide > summary { cursor: pointer; color: var(--foreground, inherit); font-weight: 600; }
-.campaign-instant-guide p, .campaign-instant-guide ol { margin: 0; }
-.campaign-instant-guide ol { display: grid; gap: 4px; padding-left: 1.25rem; }
-.campaign-instant-guide a { text-decoration: underline; }
 
 /* One run as its trace: the facts as chips, what came out of it in mint, then every thought and tool call on a rail. */
 .run { display: flex; flex-direction: column; gap: 16px; min-width: 0; color: var(--ds-ink); line-height: normal; }

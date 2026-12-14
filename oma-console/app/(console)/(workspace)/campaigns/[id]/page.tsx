@@ -29,6 +29,7 @@ import {
   loadAgentWorkspace, readCampaignKanbanStatus, refreshCampaignToolConnections, workspaceId, WorkspaceRequestError,
 } from "@/lib/server/agent-workspace";
 import "@/components/campaign-pages.css";
+import "@/components/composio-wallet-note.css";
 import "@/components/publication-editor.css";
 import "@/components/native-preview.css";
 import "@/components/plan-flow.css";

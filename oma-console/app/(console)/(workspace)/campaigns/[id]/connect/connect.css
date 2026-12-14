@@ -145,6 +145,7 @@
 }
 .cnx-name { font-family: var(--ds-display); font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
 .cnx-caption { min-height: 36px; margin: 0; color: var(--ds-muted); font-size: 13px; line-height: 1.4; }
+.cnx-wallet { font-size: 12px; }
 
 /* Connect | Self-host: a pressed well with the chosen way raised out of it. */
 .cnx-ways { display: flex; gap: 3px; padding: 4px; border-radius: 14px; background: var(--ds-well); box-shadow: var(--harbor-well-shadow); }
