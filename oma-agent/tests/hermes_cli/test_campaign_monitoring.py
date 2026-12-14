@@ -84,15 +84,22 @@ def test_plan_keeps_only_measures_a_connected_source_can_supply(home):
         ({**PLAN, "measures": [*PLAN["measures"][:3], _measure(headline=False)]}, "unique"),
         ({**PLAN, "measures": [*PLAN["measures"][:3], _measure(id="x", window="hourly", headline=False)]}, "window"),
         ({**PLAN, "summary": " "}, "summary"),
-        ({**PLAN, "measures": [*PLAN["measures"][:3], _measure(id="weekly", source="oma-publications",
-                                                                metric="published_per_week", headline=False)]},
-         "saves only published and drafts_created"),
     ):
         with pytest.raises(monitoring.MonitoringError, match=problem):
             monitoring.validate(broken, ctx)
     assert monitoring.parse_reply("```json\n" + json.dumps(PLAN) + "\n```") == PLAN
     with pytest.raises(monitoring.MonitoringError, match="JSON"):
         monitoring.parse_reply("Here is the plan: {")
+
+
+def test_plan_may_measure_publications_beyond_omas_own_counts(home):
+    """OMA saves only `published` and `drafts_created`; any other publication metric gets an analyst's collector."""
+    cadence = _measure(id="cadence", label="Posts per week", source="oma-publications", metric="published_per_week",
+                       unit="count", window="weekly", headline=False)
+    plan = monitoring.validate({**PLAN, "measures": [*PLAN["measures"], cadence]}, monitoring.context(home, "news"))
+    assert plan["measures"][-1]["metric"] == "published_per_week"
+    body = monitoring._task_body(plan, "news")
+    assert "`cadence`" in body and "ctx.publications()" in body and "`issues-sent`" not in body
 
 
 def test_start_writes_the_plan_once_and_hands_it_to_the_analyst(home, monkeypatch):

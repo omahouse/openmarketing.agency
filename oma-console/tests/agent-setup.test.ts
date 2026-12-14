@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { modelCatalog, speedsFor } from "../lib/model-catalog";
 import { saveStandaloneModel } from "../lib/server/agent-workspace";
 
 test("agent setup leaves submission available for browser validation before hydration", (t) => {
@@ -255,4 +256,60 @@ test("a hosted gateway names its Composio header for a key without a Composio pr
     } },
     { path: "/workspace/agents/maintenance/sync", body: { revision: revisions.maintenance, env: { HERMES_MODEL_API_KEY: "sk-fixture-virtual" } } },
   ]);
+});
+
+test("offers only the speeds the chosen model supports and confirms the saved speed", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "oma-agent-setup-"));
+  const socketPath = join(directory, "workspace.sock");
+  const previous = process.env.OMA_WORKSPACE_SOCKET;
+  const selection = { provider: "anthropic", modelId: "claude-opus-5", baseUrl: "", reasoningEffort: "" };
+  const revisions = { default: "b".repeat(64), maintenance: "c".repeat(64) };
+  const saved = { ...selection, speed: "auto" };
+  const models = { revision: "d".repeat(64), default: saved, maintenance: saved, composioUrl: "", hasComposioKey: false };
+  const catalog = { providers: [{
+    id: "anthropic", name: "Anthropic", provider: "anthropic", auth: "api_key", signedIn: false, canSignIn: false,
+    models: ["claude-opus-5", "claude-haiku-5"], needsBaseUrl: false, baseUrl: "",
+    speeds: { "claude-opus-5": ["fast", "auto", "cold"] },
+  }] };
+  const bodies: unknown[] = [];
+  const server = createServer(async (request, response) => {
+    if (request.method === "GET" && request.url === "/workspace/agents/model-catalog") {
+      response.end(JSON.stringify(catalog));
+      return;
+    }
+    if (request.method === "GET") {
+      response.end(JSON.stringify({ brands: [], playbooks: [], campaigns: [], agents: [], skipped: 0, standaloneModels: models }));
+      return;
+    }
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    if (request.url === "/workspace/agents/model") {
+      bodies.push(JSON.parse(body));
+      response.end(JSON.stringify({ revisions }));
+    } else {
+      const id = request.url?.includes("/default/") ? "default" : "maintenance";
+      response.end(JSON.stringify({ id, revision: revisions[id] }));
+    }
+  });
+  t.after(async () => {
+    if (previous === undefined) delete process.env.OMA_WORKSPACE_SOCKET;
+    else process.env.OMA_WORKSPACE_SOCKET = previous;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(directory, { recursive: true, force: true });
+  });
+  await new Promise<void>((resolve, reject) => server.once("error", reject).listen(socketPath, resolve));
+  process.env.OMA_WORKSPACE_SOCKET = socketPath;
+
+  const input = { ...selection, revision: "a".repeat(64) };
+  assert.equal(speedsFor(modelCatalog.parse(catalog), selection).join(), ",fast,auto,cold");
+  assert.equal(speedsFor(modelCatalog.parse(catalog), { ...selection, modelId: "claude-haiku-5" }).join(), "");
+  assert.match((await saveStandaloneModel({ ...input, speed: "turbo" })).error ?? "", /speed/);
+  assert.match((await saveStandaloneModel({ ...input, speed: "ultrafast" })).error ?? "", /doesn’t support that speed/);
+  assert.match((await saveStandaloneModel({ ...input, modelId: "claude-haiku-5", speed: "fast" })).error ?? "",
+    /doesn’t support that speed/);
+  assert.equal(bodies.length, 0);
+  assert.deepEqual(await saveStandaloneModel({ ...input, speed: "auto" }), { models });
+  assert.deepEqual(bodies, [{ ...input, speed: "auto" }]);
+  // A speed the agents didn't keep is reported, not shown as saved.
+  assert.match((await saveStandaloneModel({ ...input, speed: "cold" })).error ?? "", /confirm the saved settings/);
 });

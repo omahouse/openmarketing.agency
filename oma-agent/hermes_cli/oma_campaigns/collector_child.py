@@ -1,7 +1,8 @@
 """Run one campaign collector in its own process and print its rows as one JSON line.
 
-Reads {code, measure, campaign_id, servers} on stdin. The collector's only way out is ctx.tool, which
-calls one of the analyst profile's MCP routes. Restricted builtins back up the parent's code check.
+Reads {code, measure, campaign_id, servers, publications} on stdin. The collector's only way out is ctx.tool,
+which calls one of the analyst profile's MCP routes; publications is the campaign's own record, passed in for
+a publications measure. Restricted builtins back up the parent's code check.
 """
 
 import builtins
@@ -83,12 +84,19 @@ class Tools:
 
 
 class Context:
-    """What a collector sees: its campaign, its measure, the time, and the profile's tools."""
+    """What a collector sees: its campaign, its measure, the time, the profile's tools and, for a measure of the
+    campaign's own publications, their records."""
 
-    def __init__(self, campaign_id: str, measure: dict, tools: Tools):
+    def __init__(self, campaign_id: str, measure: dict, tools: Tools, publications: list[dict] | None = None):
         self.campaign_id, self.measure, self.now = campaign_id, dict(measure), datetime.now(UTC)
         self.servers = tools.names
         self.tool = lambda server, name, arguments=None: tools.call(server, name, arguments or {})
+
+        def read_publications() -> list[dict]:
+            if publications is None:
+                raise ValueError("ctx.publications() is only for oma-publications measures; use ctx.tool here.")
+            return [dict(item) for item in publications]
+        self.publications = read_publications
 
 
 def _import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -103,7 +111,7 @@ def main() -> int:
     safe = {key: value for key, value in vars(builtins).items() if key not in BLOCKED_NAMES}
     namespace = {"__builtins__": {**safe, "__import__": _import}, "__name__": "collector"}
     tools = Tools(request.pop("servers"))
-    ctx = Context(request["campaign_id"], request["measure"], tools)
+    ctx = Context(request["campaign_id"], request["measure"], tools, request.get("publications"))
     try:
         exec(compile(request["code"], "collector.py", "exec"), namespace)  # Checked code, restricted builtins.
         rows = namespace["collect"](ctx)

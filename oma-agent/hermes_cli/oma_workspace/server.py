@@ -29,6 +29,7 @@ import sys
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 
+from agent.fast_mode import parse_service_tier, service_tier_word
 from hermes_constants import VALID_REASONING_EFFORTS, named_profile_is_live, parse_reasoning_effort
 from hermes_yaml import YAMLError, roundtrip_yaml, safe_load
 from ruamel.yaml.comments import CommentedMap
@@ -1251,6 +1252,8 @@ def checked_sync_env(value):
 
 STANDALONE_AGENTS = ("default", "maintenance")
 STANDALONE_REASONING = ("", "none", *VALID_REASONING_EFFORTS)
+# Console's speed choices, saved as agent.service_tier; "" is Standard.
+STANDALONE_SPEEDS = ("", "fast", "ultrafast", "auto", "cold")
 
 
 @contextmanager
@@ -1318,11 +1321,14 @@ def standalone_model_state(files):
     }
     for agent_id, source in zip(STANDALONE_AGENTS, sources[1::2]):
         native = mapping(safe_load(source))
-        reasoning = parse_reasoning_effort(mapping(native.get("agent")).get("reasoning_effort"))
+        agent = mapping(native.get("agent"))
+        reasoning = parse_reasoning_effort(agent.get("reasoning_effort"))
         effort = "" if reasoning is None else reasoning.get("effort", "none")
+        speed = service_tier_word(parse_service_tier(agent.get("service_tier")))
         state[agent_id] = {
             **standalone_model(native.get("model")),
             "reasoningEffort": effort if effort in STANDALONE_REASONING else "",
+            "speed": speed if speed in STANDALONE_SPEEDS else "",
         }
     return state
 
@@ -1366,7 +1372,7 @@ def update_default_composio_server(document, url, header, credential_revision):
 
 def update_standalone_model(root, request):
     fields = {"revision", "modelId", "provider", "baseUrl"}
-    optional = {"setModelKey", "reasoningEffort", "composioUrl", "setComposioKey"}
+    optional = {"setModelKey", "reasoningEffort", "speed", "composioUrl", "setComposioKey"}
     if (not isinstance(request, dict) or request.keys() - optional != fields
             or ("setModelKey" in request and request["setModelKey"] is not True)
             or any(not isinstance(request[field], str) for field in fields)
@@ -1383,6 +1389,9 @@ def update_standalone_model(root, request):
     reasoning = request.get("reasoningEffort")
     if "reasoningEffort" in request and reasoning not in STANDALONE_REASONING:
         raise WorkspaceError(422, "Choose a supported reasoning effort for both agents.")
+    speed = request.get("speed")
+    if "speed" in request and speed not in STANDALONE_SPEEDS:
+        raise WorkspaceError(422, "Choose a supported speed for both agents.")
     composio_url = request.get("composioUrl")
     composio_header = request.get("setComposioKey")
     if "composioUrl" in request and (
@@ -1441,11 +1450,14 @@ def update_standalone_model(root, request):
                 else:
                     model.pop("base_url", None)
                 document["model"] = model
-                if reasoning is not None:
+                if reasoning is not None or speed is not None:
                     agent = document.setdefault("agent", {})
                     if not isinstance(agent, dict):
                         raise WorkspaceError(422, "The saved agent settings must be a YAML mapping.")
-                    agent["reasoning_effort"] = reasoning
+                    if reasoning is not None:
+                        agent["reasoning_effort"] = reasoning
+                    if speed is not None:
+                        agent["service_tier"] = speed
                 if agent_id == "default":
                     update_default_composio_server(document, composio_url, composio_header, credential_revision)
                 text = StringIO()

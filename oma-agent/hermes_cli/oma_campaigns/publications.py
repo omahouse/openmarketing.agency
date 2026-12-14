@@ -160,6 +160,29 @@ def _column(row: sqlite3.Row, name: str, default=None):
     return row[name] if name in row.keys() else default
 
 
+_METRIC_LIMIT = 5000
+
+
+def metric_records(directory: Path) -> list[dict]:
+    """The campaign's publications as facts a data collector can count, newest first: never their content,
+    accounts or delivery tokens."""
+    with connect_campaign_data(directory) as conn:
+        rows = conn.execute(_SELECT + " ORDER BY p.seq DESC LIMIT ?", (_METRIC_LIMIT,)).fetchall() if conn else []
+    records = []
+    for row in rows:
+        draft, result = json.loads(row["draft"]), json.loads(row["result"]) if row["result"] else {}
+        published = row["status"] == "published"
+        records.append({
+            **{key: row[key] for key in ("id", "revision", "status", "created_at", "updated_at", "approved_at")},
+            "kind": draft.get("kind"), "platform": draft.get("platform"), "author": _column(row, "author"),
+            "approval": None if not row["approved_at"] else "human" if row["approved_by"] else "automatic",
+            "scheduled_at": _schedule(row),
+            "published_at": (result.get("published_at") or row["updated_at"]) if published else None,
+            "url": result.get("url"),
+        })
+    return records
+
+
 def _chosen(row: sqlite3.Row, draft: dict) -> dict:
     """The draft as it will be delivered: a reviewer's account choice replaces the options."""
     chosen = _column(row, "chosen_account")

@@ -38,10 +38,13 @@ SOURCE_READS = {
     "google-analytics": "GA4 reports: sessions, users, engagement, events and conversions, landing pages, and traffic "
                         "filtered by source, medium or campaign (for example utm_source=newsletter).",
     "google-search-console": "Search Console: clicks, impressions, CTR and position by query and page.",
-    PUBLICATIONS: "OMA's own record of this campaign's publications, saved per day under exactly two metrics: "
-                  "`published` and `drafts_created` (unit count).",
+    PUBLICATIONS: "OMA's own record of this campaign's publications: for each one its kind, platform, status, "
+                  "author, and when it was created, approved (by a person or automatically), scheduled and published. "
+                  "OMA saves two daily counts itself, `published` and `drafts_created` (unit count); for anything "
+                  "else, such as posting cadence, per-platform counts, approval share or time to publish, name your "
+                  "own metric and the analyst writes the code that computes it.",
 }
-# OMA saves its own counts under fixed names; a plan can only pick from them.
+# The counts OMA saves itself under fixed names; any other publication metric gets an analyst's collector.
 BUILTIN_METRICS = {PUBLICATIONS: ("published", "drafts_created")}
 
 SYSTEM_PROMPT = """You plan what a marketing campaign's owner monitors. Think like that owner: the person who runs \
@@ -85,6 +88,11 @@ source, a tool or a number."""
 
 class MonitoringError(ValueError):
     pass
+
+
+def collected_by_oma(measure: dict) -> bool:
+    """A measure OMA fills itself, so no analyst collector is written or expected for it."""
+    return measure.get("metric") in BUILTIN_METRICS.get(str(measure.get("source")), ())
 
 
 def _campaign(home: Path, campaign_id: str) -> tuple[Path, dict]:
@@ -153,9 +161,6 @@ def _measure(item, index: int, sources: set[str]) -> dict:
         raise MonitoringError(f"{where}: `{measure['source']}` is not a connected tool; list it under gaps instead.")
     if not _METRIC.fullmatch(measure["metric"]):
         raise MonitoringError(f"{where}: `metric` must be a plain metric name such as open_rate.")
-    builtin = BUILTIN_METRICS.get(measure["source"])
-    if builtin and measure["metric"] not in builtin:
-        raise MonitoringError(f"{where}: {measure['source']} saves only {' and '.join(builtin)}; use one of them as `metric`.")
     for key, allowed in (("unit", UNITS), ("window", WINDOWS)):
         if item.get(key) not in allowed:
             raise MonitoringError(f"{where}: `{key}` must be one of {', '.join(allowed)}.")
@@ -222,7 +227,7 @@ def save_plan(home: Path, campaign_id: str, plan: dict, digest: str) -> dict:
 def _measure_lines(plan: dict) -> list[str]:
     lines = []
     for measure in plan["measures"]:
-        if measure["source"] == PUBLICATIONS:
+        if collected_by_oma(measure):
             continue
         star = " (headline)" if measure["headline"] else ""
         lines.append(f"- `{measure['id']}` **{measure['label']}**{star}: {measure['question']} Source "
@@ -252,6 +257,11 @@ def _task_body(plan: dict, campaign_id: str) -> str:
         "- Reach providers only with `ctx.tool(server, tool_name, arguments)`: one of your MCP servers "
         "(`ctx.servers` lists them) and a tool on it. Find the exact tool and arguments with your own tools "
         "first; the collector repeats that call. It returns the tool's JSON.",
+        f"- A `{PUBLICATIONS}` measure counts this campaign's own publications instead: `ctx.publications()` returns "
+        "them newest first, each {id, revision, status, kind, platform, author, created_at, updated_at, "
+        "approved_at, approval, scheduled_at, published_at, url}, with ISO timestamps and null when not reached "
+        "(status is draft, pending_approval, approved, publishing, published or failed; approval is human or "
+        "automatic). It has no ctx.tool calls to make.",
         "- Imports: json, math, statistics, re, datetime, collections, itertools, functools, decimal, "
         "urllib.parse, zoneinfo. No files, network, eval or private attributes.",
         "- Each row is exactly {source, account, metric, period_start, period_end, value, unit, dimensions}, with "
@@ -267,7 +277,8 @@ def _task_body(plan: dict, campaign_id: str) -> str:
         "- If the source has no data yet, return []. Never return a guess or a placeholder zero.",
         f"Save each with `{CLI} analytics-collector-save {campaign_id} <measure-id> < collector.py`. "
         "A rejected save says why; fix and save again.",
-        f"`{PUBLICATIONS}` is collected by OMA itself; skip it. Measures you can't reach: say which and why.",
+        f"OMA saves `{PUBLICATIONS}` {' and '.join(f'`{name}`' for name in BUILTIN_METRICS[PUBLICATIONS])} itself, "
+        "so those aren't listed here. Measures you can't reach: say which and why.",
         f"Read the plan with `{CLI} analytics-plan {campaign_id}`. The next card tests your collectors.",
     ]
     return "\n".join(lines)

@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+from agent.fast_mode import NORMAL_TIER_WORDS, SERVICE_TIER_WORDS
 from agent.secret_scope import _is_global_env
 from agent.skill_utils import parse_config_string_list
 from hermes_cli.config import cfg_get, validate_env_var_name_for_write
@@ -195,14 +196,30 @@ def reasoning_effort(record: dict, context: str):
     return value
 
 
+def service_tier(record: dict, context: str):
+    """The agent's speed: a word Hermes' tier table reads (normal, fast, ultrafast, auto, cold...)."""
+    value = cfg_get(record, "agent", "service_tier", default=_OMITTED)
+    if value is not _OMITTED and value is not None and not (
+        isinstance(value, str) and value.strip().lower() in (*NORMAL_TIER_WORDS, *SERVICE_TIER_WORDS)
+    ):
+        raise ValueError(f"{context}: invalid agent.service_tier")
+    return value
+
+
+# Agent settings a record sets for its profile, falling back to the campaign's saved defaults.
+_AGENT_SETTINGS = {"reasoning_effort": reasoning_effort, "service_tier": service_tier}
+
+
 def apply_profile_settings(native: dict, record: dict, defaults: dict, context: str, *,
                            orchestrator: bool = False, campaign: bool = False) -> tuple[dict, list[str]]:
     changed = []
-    for path in (("agent", "reasoning_effort"), ("skills", "enabled"), ("skills", "disabled"), ("skills", "auto_load")):
+    for path in (*(("agent", name) for name in _AGENT_SETTINGS), ("skills", "enabled"), ("skills", "disabled"),
+                 ("skills", "auto_load")):
         if path[0] == "agent":
-            value = reasoning_effort(record, context)
+            read = _AGENT_SETTINGS[path[1]]
+            value = read(record, context)
             if value is _OMITTED:
-                value = reasoning_effort(defaults, context)
+                value = read(defaults, context)
         else:
             value = cfg_get(record, *path, default=_OMITTED)
             if value is _OMITTED:
