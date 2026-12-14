@@ -199,6 +199,25 @@
             "max",
             "ultra"
           ]
+        },
+        "service_tier": {
+          "description": "Speed: Hermes agent.service_tier. Empty or normal is Standard.",
+          "enum": [
+            null,
+            "",
+            "normal",
+            "default",
+            "standard",
+            "off",
+            "none",
+            "fast",
+            "priority",
+            "on",
+            "ultrafast",
+            "ultra",
+            "auto",
+            "cold"
+          ]
         }
       }
     },

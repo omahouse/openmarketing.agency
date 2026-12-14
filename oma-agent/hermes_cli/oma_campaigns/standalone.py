@@ -32,6 +32,7 @@ _MISSING = object()
 # credentials, plugin-specific options, or machine-local data.
 _SEED_FIELDS = (
     ("agent", "reasoning_effort"),
+    ("agent", "service_tier"),
     ("agent", "enabled_toolsets"),
     ("agent", "disabled_toolsets"),
     ("tools", "tool_search", "enabled"),

@@ -6,7 +6,7 @@ import { request as httpsRequest } from "node:https";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 // Relative: the owner bootstrap compiles this file for plain Node, without the `@/` alias.
-import { catalogError, modelCatalog, takesApiKey, type ModelCatalog } from "../model-catalog";
+import { catalogError, modelCatalog, speeds, speedsFor, takesApiKey, type ModelCatalog } from "../model-catalog";
 
 import { unconnectedTools } from "../campaign-tools-view";
 
@@ -147,8 +147,11 @@ const agent = record.extend({
   revision: revision.optional(), jobs: z.array(savedAgentJob.extend({ id: z.string().optional() })),
 });
 const reasoningEffort = z.enum(["", "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"]);
+const speed = z.enum(speeds);
 const standaloneSelection = z.object({
   provider: z.string(), modelId: z.string(), baseUrl: z.string(), reasoningEffort: reasoningEffort.default(""),
+  // Older agents don't report a speed; they run at Standard.
+  speed: speed.optional(),
 });
 const standaloneModels = z.object({
   revision, default: standaloneSelection, maintenance: standaloneSelection,
@@ -475,6 +478,8 @@ const standaloneModelUpdate = z.object({
   baseUrl: modelBaseUrl.default(""),
   modelKey: keyValue.transform((value) => value.trim()).default(""),
   reasoningEffort,
+  /** Omitted leaves both agents' saved speed unchanged. */
+  speed: speed.optional(),
   composioUrl: modelBaseUrl.default(""),
   composioKey: keyValue.transform((value) => value.trim()).default(""),
   /** Hosted installs whose gateway keys have no Composio prefix name the header; the setup form never sends it. */
@@ -496,7 +501,7 @@ export function checkStandaloneModel(input: unknown, { requireKey = false } = {}
     const field = parsed.error.issues[0]?.path[0];
     return { error: field === "baseUrl" ? "Enter a valid HTTPS provider base URL."
       : field === "composioUrl" ? "Enter your Composio MCP URL. Use HTTPS without a query string."
-      : "Check the provider, model ID, reasoning effort, and API keys." };
+      : "Check the provider, model ID, reasoning effort, speed, and API keys." };
   }
   const { composioHeader: namedHeader, ...update } = parsed.data;
   // Hosted bootstrap always sends an API-key provider; Console checks sign-in providers against the catalog.
@@ -514,6 +519,9 @@ export async function saveStandaloneModel(input: unknown, options: { requireKey?
   const catalog = await loadModelCatalog();
   const invalid = catalogError(catalog, checked.update.provider, checked.update.modelKey);
   if (invalid) return { error: invalid };
+  if (catalog && checked.update.speed && !speedsFor(catalog, checked.update).includes(checked.update.speed)) {
+    return { error: "This model doesn’t support that speed. Choose Standard or another speed from the list." };
+  }
   if (options.requireKey && !checked.update.modelKey && takesApiKey(catalog, checked.update.provider)) {
     return { error: "Enter your provider API key to set up both agents." };
   }
@@ -539,10 +547,10 @@ export async function saveStandaloneModel(input: unknown, options: { requireKey?
     }
     const workspace = await loadAgentWorkspace();
     const models = workspace.records?.standaloneModels;
-    const { provider, modelId, baseUrl, reasoningEffort } = settings;
+    const { provider, modelId, baseUrl, reasoningEffort, speed: savedSpeed } = settings;
     if (!models || (composioUrl && models.composioUrl !== composioUrl) || standaloneIds.some((id) =>
       models[id].provider !== provider || models[id].modelId !== modelId || models[id].baseUrl !== baseUrl
-      || models[id].reasoningEffort !== reasoningEffort)) {
+      || models[id].reasoningEffort !== reasoningEffort || (savedSpeed !== undefined && (models[id].speed ?? "") !== savedSpeed))) {
       return { models, error: "Couldn’t confirm the saved settings on both agents. Reload their settings and retry." };
     }
     return { models };

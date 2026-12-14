@@ -17,7 +17,7 @@ MODEL_KEY = "HERMES_MODEL_API_KEY"
 MAX_MODELS = 500
 CUSTOM_ROW = {
     "id": CUSTOM, "name": "Custom OpenAI-compatible endpoint", "provider": CUSTOM, "auth": "api_key",
-    "signedIn": False, "canSignIn": False, "models": [], "needsBaseUrl": True, "baseUrl": "",
+    "signedIn": False, "canSignIn": False, "models": [], "needsBaseUrl": True, "baseUrl": "", "speeds": {},
 }
 
 
@@ -121,13 +121,24 @@ def _models(slug: str, row: dict, *, fallback: bool) -> list[str]:
     return models[:MAX_MODELS]
 
 
+def _speeds(row: dict) -> dict[str, list[str]]:
+    """The faster speeds each model supports, from the dashboard's per-model capabilities. A model that
+    supports Fast also gets Auto and Cold, which use it part of the time; Ultrafast only where offered."""
+    capabilities = row.get("capabilities")
+    speeds = {}
+    for model, caps in (capabilities.items() if isinstance(capabilities, dict) else ()):
+        if isinstance(model, str) and isinstance(caps, dict) and caps.get("fast") is True:
+            speeds[model] = ["fast", *(["ultrafast"] if caps.get("ultrafast") is True else []), "auto", "cold"]
+    return speeds
+
+
 def _custom_row(slug: str, row: dict) -> dict | None:
     base_url = row.get("api_url")
     if not isinstance(base_url, str) or not base_url.strip():
         return None
     # Plain-HTTP local endpoints stay listed; the save explains the HTTPS requirement.
     return {**CUSTOM_ROW, "id": slug, "name": str(row.get("name") or slug),
-            "models": _models(slug, row, fallback=False), "baseUrl": base_url.strip()}
+            "models": _models(slug, row, fallback=False), "baseUrl": base_url.strip(), "speeds": _speeds(row)}
 
 
 def _named_row(slug: str, row: dict, card: dict | None) -> dict:
@@ -136,7 +147,7 @@ def _named_row(slug: str, row: dict, card: dict | None) -> dict:
         "id": slug, "name": str(row.get("name") or slug), "provider": slug, "auth": auth,
         "signedIn": auth == "account" and _logged_in(card),
         "canSignIn": auth == "account" and bool(card) and card.get("flow") == "device_code",
-        "models": _models(slug, row, fallback=True), "needsBaseUrl": False, "baseUrl": "",
+        "models": _models(slug, row, fallback=True), "needsBaseUrl": False, "baseUrl": "", "speeds": _speeds(row),
     }
 
 

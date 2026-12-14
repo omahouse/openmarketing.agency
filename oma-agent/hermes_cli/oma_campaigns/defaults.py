@@ -108,8 +108,10 @@ def snapshot(home: Path, campaign: dict) -> tuple[dict, InheritedCredentials]:
         campaign = {**campaign, "mcp_servers": servers}
     agent = saved.get("agent")
     campaign_agent = campaign.get("agent", {})
-    if isinstance(agent, dict) and agent.get("reasoning_effort") is not None and "reasoning_effort" not in campaign_agent:
-        campaign = {**campaign, "agent": {**campaign_agent, "reasoning_effort": agent["reasoning_effort"]}}
+    for name in ("reasoning_effort", "service_tier"):
+        if isinstance(agent, dict) and agent.get(name) is not None and name not in campaign_agent:
+            campaign_agent = {**campaign_agent, name: agent[name]}
+            campaign = {**campaign, "agent": campaign_agent}
     model = saved.get("model") if "model" not in campaign else None
     needed = any(mcp.values()) or (isinstance(model, dict) and bool(_model_key_names(model)))
     dotenv = load_env_file(_member(home, ".env")) if needed else {}

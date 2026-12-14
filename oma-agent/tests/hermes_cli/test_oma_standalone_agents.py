@@ -388,7 +388,7 @@ def test_sync_applies_only_saved_settings_to_the_owning_profile(tmp_path, monkey
                 "integration_connections": {"docs": {"source": "external-mcp", "endpoint_id": "example"}}}
     atomic_config_replace(record, {**read_mapping(record), **settings,
                                    "agent": {"enabled_toolsets": ["mcp-oma-external-docs"], "disabled_toolsets": ["tts"],
-                                             "reasoning_effort": "high", "max_turns": 99},
+                                             "reasoning_effort": "high", "service_tier": "fast", "max_turns": 99},
                                    "tools": {"tool_search": {"enabled": "off", "eager_toolsets": None}}})
     (source / "SOUL.md").write_text("Updated persona.\n", encoding="utf-8")
     with pytest.raises(StaleRecord):
@@ -397,7 +397,7 @@ def test_sync_applies_only_saved_settings_to_the_owning_profile(tmp_path, monkey
 
     assert set(sync_standalone_agent(tmp_path, role)["updated"]) == {
         "model", "mcp_servers", "_oma_managed_mcp_servers", "agent.enabled_toolsets", "agent.disabled_toolsets",
-        "agent.reasoning_effort", "SOUL.md", "approvals.deny",
+        "agent.reasoning_effort", "agent.service_tier", "SOUL.md", "approvals.deny",
     }
     applied = read_user_config_raw(native / "config.yaml")
     assert applied["model"] == settings["model"]
@@ -406,6 +406,7 @@ def test_sync_applies_only_saved_settings_to_the_owning_profile(tmp_path, monkey
     assert "mcp-oma-external-docs" in applied["agent"]["enabled_toolsets"]
     assert applied["agent"]["disabled_toolsets"] == ["tts"]
     assert applied["agent"]["reasoning_effort"] == "high"
+    assert applied["agent"]["service_tier"] == "fast"
     assert applied["tools"]["tool_search"] == {"enabled": "on", "eager_toolsets": ["file", "skills", "memory"]}
     assert (native / "SOUL.md").read_bytes() == b"Updated persona.\n"
     assert (untouched / "config.yaml").read_bytes() == untouched_bytes

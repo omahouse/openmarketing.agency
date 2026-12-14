@@ -11,6 +11,7 @@ import { Check } from "lucide-react";
 import { CamofoxSettings } from "@/components/camofox-settings";
 import { Cushion, logos } from "@/components/design-system";
 import { keyFieldLabel, ModelPicker, pickerTakesKey, useModelCatalog } from "@/components/model-picker";
+import { speedsFor, type Speed } from "@/lib/model-catalog";
 
 import "./standalone-model-settings.css";
 
@@ -25,6 +26,14 @@ const reasoningOptions = [
   ["max", "Max"],
   ["ultra", "Ultra"],
 ] as const;
+
+const speedLabels: Record<Speed, string> = {
+  "": "Standard",
+  fast: "Fast",
+  ultrafast: "Ultrafast",
+  auto: "Auto: fast for a minute after each message",
+  cold: "Cold start: fast for a conversation’s first message",
+};
 
 /** One labelled control. A hint renders as `${id}-hint`, which the control references. */
 function Field({ id, label, hint, wide = false, children }: {
@@ -75,6 +84,10 @@ export function StandaloneModelSettings({ models, setup = false }: { models: Sta
   const takesKey = pickerTakesKey(catalog, selection);
   const providerName = (provider: string) => catalog?.providers.find((row) => row.provider === provider && row.id !== "custom")?.name;
   const [reasoningEffort, setReasoningEffort] = useState<string>(models.default.reasoningEffort);
+  const [speed, setSpeed] = useState<Speed>(models.default.speed ?? "");
+  // Only speeds the chosen model supports; another model falls back to Standard. Without the catalog, keep the saved one.
+  const speedOptions = catalog ? speedsFor(catalog, selection) : [...new Set<Speed>(["", speed])];
+  const shownSpeed = speedOptions.includes(speed) ? speed : "";
   const [composioUrl, setComposioUrl] = useState(models.composioUrl);
   // A saved key stays in the profile; ask again only for a new or changed URL.
   const composioKeyRequired = Boolean(composioUrl.trim()) && !(current.hasComposioKey && composioUrl.trim() === current.composioUrl);
@@ -119,6 +132,15 @@ export function StandaloneModelSettings({ models, setup = false }: { models: Sta
               value={reasoningEffort} onChange={(event) => setReasoningEffort(event.target.value)}>
               {reasoningOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
+          </Field>
+          <Field id="standalone-speed" label="Speed"
+            hint={speedOptions.length > 1 ? "Faster speeds cost more per token." : "This model runs at Standard speed only."}>
+            <select className="ds-input" id="standalone-speed" name="speed" aria-describedby="standalone-speed-hint"
+              value={shownSpeed} onChange={(event) => setSpeed(event.target.value as Speed)} disabled={speedOptions.length < 2}>
+              {speedOptions.map((value) => <option key={value} value={value}>{speedLabels[value]}</option>)}
+            </select>
+            {/* A disabled select isn't submitted; send Standard explicitly. */}
+            {speedOptions.length < 2 && <input type="hidden" name="speed" value="" />}
           </Field>
         </div>
       </fieldset>
