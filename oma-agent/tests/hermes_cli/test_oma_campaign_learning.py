@@ -93,6 +93,28 @@ def test_the_team_lead_revises_goals_with_a_reason_and_keeps_what_they_replaced(
     assert "Comparison pages convert best" in projected["learnings"]
 
 
+def test_plan_save_names_only_the_items_a_revision_edited(campaign, capsys, monkeypatch):
+    _, path, main = campaign
+    atomic_config_write(path, {**read_mapping(path), "plans": [
+        "Review evidence", "Save the post — Writer saves each post for the connected account."]})
+    code, read = run(main, capsys, "plan-tools", "demo")
+    revised = {"plans": ["Save the post — Writer saves each post for the connected account; "
+                         "with no verified account, block the card.", "Measure weekly — Compare saves by format."]}
+    code, saved = run(main, capsys, "plan-save", "demo", "--reviewed", read["tools_digest"], "--revision",
+                      read["plans_revision"], "--reason", "Block instead of saving unrouted posts.",
+                      stdin=json.dumps(revised), monkeypatch=monkeypatch)
+    assert code == 0
+    assert saved["changed_items"] == {"plans": {"edited": ["Save the post"], "added": ["Measure weekly"],
+                                                "removed": ["Review evidence"]}}
+    # An unchanged item copied verbatim is not reported.
+    code, read = run(main, capsys, "plan-tools", "demo")
+    kept = {"plans": [*revised["plans"], "Keep other channels out"]}
+    code, saved = run(main, capsys, "plan-save", "demo", "--reviewed", read["tools_digest"], "--revision",
+                      read["plans_revision"], "--reason", "Add the channel limit.",
+                      stdin=json.dumps(kept), monkeypatch=monkeypatch)
+    assert saved["changed_items"] == {"plans": {"edited": [], "added": ["Keep other channels out"], "removed": []}}
+
+
 def test_a_flow_only_save_needs_no_reason_and_logs_nothing(campaign, capsys, monkeypatch):
     _, path, main = campaign
     code, read = run(main, capsys, "plan-tools", "demo")
