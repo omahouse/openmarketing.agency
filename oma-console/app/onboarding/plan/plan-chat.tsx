@@ -25,6 +25,8 @@ export type PlanChatState = {
   pending: { before: CampaignPreview[]; sent: boolean } | null;
   /** Every campaign name in the order it first appeared, so a card keeps its place and colour across revisions. */
   order?: string[];
+  /** IDs of campaigns the user unticked. They stay in the plan until Confirm, which leaves them out. */
+  left?: string[];
   /** The team lead's first line, as the plan stood when the conversation began. */
   opening?: string;
   folded?: boolean;
@@ -97,6 +99,17 @@ const nextId = (messages: PlanMessage[]) => (messages.at(-1)?.id ?? 0) + 1;
 export function placed(order: string[] | undefined, campaigns: CampaignPreview[]) {
   const known = order ?? [];
   return [...known, ...campaigns.map(({ name }) => name).filter((name) => !known.includes(name))];
+}
+
+/** Ticks a campaign back in, or unticks it. Nothing leaves the plan until Confirm. */
+export function toggled(state: PlanChatState, id: string): PlanChatState {
+  const left = state.left ?? [];
+  return { ...state, left: left.includes(id) ? left.filter((other) => other !== id) : [...left, id] };
+}
+
+/** The unticked campaigns still in the plan; one a revision took out or renamed no longer counts. */
+export function leftOut(state: PlanChatState, campaigns: CampaignPreview[]) {
+  return campaigns.map(({ id }) => id).filter((id) => state.left?.includes(id));
 }
 
 /** Records the user's message and the plan it applies to, before the request goes out. */

@@ -133,8 +133,12 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 12px -6px rgba(10, 37, 48, 0.6);
   color: #fff;
   cursor: pointer;
-  transition: transform 0.2s var(--spring);
+  transition: transform 0.2s var(--spring), background 0.22s ease, box-shadow 0.22s ease, color 0.22s ease;
 }
+/* The tick shrinks away and pops back, so unticking reads at once without the card jumping. */
+.flow-camp-pick svg { transition: transform 0.24s var(--spring), opacity 0.18s ease; }
+.flow-camp-pick[aria-pressed="false"] svg { opacity: 0; transform: scale(0.4); }
+.flow-camp-pick:active:not(:disabled) { transform: scale(0.92); }
 .flow-camp-pick:hover:not(:disabled) { transform: translateY(-2px); }
 .flow-camp-pick:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
 .flow-camp-pick:disabled { cursor: progress; opacity: 0.7; }
@@ -169,10 +173,20 @@
   color: var(--ds-body);
   font-size: 12px;
   font-weight: 800;
+  animation: flow-camp-skip-in 0.24s var(--spring) both;
 }
+@keyframes flow-camp-skip-in { from { opacity: 0; transform: translateY(6px); } }
+/* Ticking a card in or out fades it between colour and grey instead of swapping it. */
+.flow-camp { transition: opacity 0.25s ease; }
+.flow-camp-tile { transition: background 0.25s ease, box-shadow 0.25s ease; }
+.flow-camp-tile > .ds-wake { transition: opacity 0.25s ease, filter 0.25s ease; }
 .flow-camp[data-off] { opacity: 0.8; }
 .flow-camp[data-off] .flow-camp-tile { background: #f1efeb; box-shadow: inset 0 2px 4px rgba(10, 37, 48, 0.06); }
 .flow-camp[data-off] .flow-camp-tile > .ds-wake { opacity: 0.6; filter: grayscale(0.8); }
+@media (prefers-reduced-motion: reduce) {
+  .flow-camp, .flow-camp-tile, .flow-camp-tile > .ds-wake, .flow-camp-pick, .flow-camp-pick svg { transition: none; }
+  .flow-camp-skip { animation: none; }
+}
 .flow-camp-body { display: flex; flex: 1; flex-direction: column; gap: 12px; padding: 16px 18px 18px; }
 .flow-camp-body h3 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
 .flow-camp-body > p { margin: 0; color: var(--ds-muted); font-size: 15px; line-height: 1.5; }

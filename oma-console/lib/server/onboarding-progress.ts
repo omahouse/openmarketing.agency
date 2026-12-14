@@ -270,12 +270,18 @@ export async function onboardingHome(userId: string) {
   }
 }
 
-/** Starts onboarding setup without starting the campaigns. */
-export async function confirmOnboarding() {
-  // Do not send an empty request: older agents interpret it as permission to start.
-  const reply = await workspaceRequest("/workspace/onboarding/confirm", { startCampaigns: false }, "POST");
-  if (!pausedConfirmation.safeParse(reply).success) {
+/** Starts onboarding setup without starting the campaigns, leaving out the ones the user unticked. */
+export async function confirmOnboarding(leaveOut: string[] = []) {
+  // Do not send an empty request: older agents interpret it as permission to start. Only name campaigns to leave
+  // out when there are some, so an agent without that field still confirms an untouched plan.
+  const reply = await workspaceRequest("/workspace/onboarding/confirm",
+    { startCampaigns: false, ...(leaveOut.length ? { leaveOut } : {}) }, "POST");
+  const confirmed = pausedConfirmation.safeParse(reply);
+  if (!confirmed.success) {
     throw new WorkspaceRequestError(502, "oma-agent did not confirm paused campaign setup. Update the Agent and try again.");
+  }
+  if (confirmed.data.campaignIds.some((id) => leaveOut.includes(id))) {
+    throw new WorkspaceRequestError(502, "oma-agent kept campaigns you left out. Update the Agent and try again.");
   }
 }
 

@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/lib/dal";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
-import { WorkspaceRequestError } from "@/lib/server/agent-workspace";
+import { workspaceId, WorkspaceRequestError } from "@/lib/server/agent-workspace";
 import { confirmOnboarding, requestOnboardingChanges, steerOnboardingChanges } from "@/lib/server/onboarding-progress";
 import { readProjectSetup } from "@/lib/server/project-setup";
 
@@ -22,11 +22,16 @@ async function requireLinkedUser() {
   return readProjectSetup(user.id)?.setup.status === "done";
 }
 
-/** Starts the second onboarding stage, which sets up the campaigns paused. The screen then shows where to go next. */
-export async function confirmPlan(): Promise<ConfirmState> {
+/**
+ * Starts the second onboarding stage, which sets up the campaigns paused. Campaigns the user unticked on the plan
+ * (`leaveOut`) leave it now, not when they were unticked. The screen then shows where to go next.
+ */
+export async function confirmPlan(_previous: ConfirmState, form: FormData): Promise<ConfirmState> {
   if (!await requireLinkedUser()) return { error: "Add your project link first." };
+  const leaveOut = [...new Set(form.getAll("leaveOut").map(String))];
+  if (leaveOut.some((id) => !workspaceId.safeParse(id).success)) return { error: "Couldn’t confirm your plan. Reload and try again." };
   try {
-    await confirmOnboarding();
+    await confirmOnboarding(leaveOut);
   } catch (error) {
     if (error instanceof WorkspaceRequestError) return { error: error.message };
     console.error("Onboarding confirmation failed", error instanceof Error ? error.name : "Unknown error");

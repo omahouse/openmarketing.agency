@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { asked, landed, steered, unsteered, type PlanChatState } from "../app/onboarding/plan/plan-chat";
+import { asked, landed, leftOut, steered, toggled, unsteered, type PlanChatState } from "../app/onboarding/plan/plan-chat";
 import { planDiff, revisionReply } from "../app/onboarding/plan/plan-diff";
 import type { CampaignPreview } from "../lib/onboarding-findings";
 
@@ -75,4 +75,16 @@ test("guidance stays before the reply when the revision lands while it is on its
   const refused = unsteered(steered(sent, "Drop TikTok"), "Drop TikTok");
   assert.deepEqual(refused.messages, sent.messages);
   assert.equal(unsteered(sent, "Skip digital PR for now"), sent, "only guidance is ever taken back");
+});
+
+test("unticking a campaign only marks it; it leaves the plan when the plan is confirmed", () => {
+  const start: PlanChatState = { messages: [], removed: [], marks: {}, pending: null };
+  const off = toggled(start, "pr");
+  assert.deepEqual(off.left, ["pr"]);
+  assert.deepEqual(off.messages, [], "nothing goes to the team lead");
+  assert.equal(off.pending, null);
+  assert.deepEqual(leftOut(off, [seo, pr, social]), ["pr"]);
+  assert.deepEqual(toggled(off, "pr").left, [], "ticking it again brings it back");
+  // Once a revision drops or renames the campaign, its untick no longer counts.
+  assert.deepEqual(leftOut(toggled(off, "social"), [seo, social]), ["social"]);
 });

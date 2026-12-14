@@ -48,15 +48,20 @@ test('workspace JSON, conflicts and streaming go over HTTP with the service bear
   await workspaceStream('/workspace/documents/layout', { input: 'draft' }, event => events.push(event));
   assert.deepEqual(events, [{ type: 'delta', text: 'hello' }, { type: 'done' }]);
   await confirmOnboarding();
+  // Unticked campaigns are named only when there are some; an agent that keeps one of them is refused.
+  await confirmOnboarding(['social']);
+  await assert.rejects(confirmOnboarding(['demo']), /kept campaigns you left out/);
   supportsPausedOnboarding = false;
   await assert.rejects(confirmOnboarding(), /did not confirm paused campaign setup/);
   assert.deepEqual(requests.slice(3).map(([method, path, , body]) => [method, path, JSON.parse(body)]), [
     ['POST', '/workspace/onboarding/confirm', { startCampaigns: false }],
+    ['POST', '/workspace/onboarding/confirm', { startCampaigns: false, leaveOut: ['social'] }],
+    ['POST', '/workspace/onboarding/confirm', { startCampaigns: false, leaveOut: ['demo'] }],
     ['POST', '/workspace/onboarding/confirm', { startCampaigns: false }],
   ]);
   delete process.env.OMA_WORKSPACE_API_KEY;
   await assert.rejects(workspaceRequest('/workspace'), { status: 503 });
-  assert.equal(requests.length, 5);
+  assert.equal(requests.length, 7);
   assert(requests.every(([, , authorization]) => authorization === `Bearer ${token}`));
   assert.deepEqual(requests.slice(0, 3).map(([method]) => method), ['GET', 'PUT', 'POST']);
   assert.match((await loadAgentWorkspace()).error ?? '', /workspace/i);

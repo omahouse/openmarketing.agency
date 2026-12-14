@@ -1,7 +1,8 @@
 /**
  * Step 3: the plan. The playbook's positioning and priorities, then the campaigns oma-agent drafted, each with its
- * team and the tools it needs. The user can ask for changes, which oma-agent applies before anything is set up, or
- * confirm the plan, which sets up every campaign paused.
+ * team and the tools it needs. The user can untick campaigns, which leave the plan only when they confirm, ask for
+ * changes, which oma-agent applies before anything is set up, or confirm the plan, which sets up the ticked
+ * campaigns paused.
  */
 
 "use client";
@@ -20,7 +21,7 @@ import type { CampaignPreview } from "@/lib/onboarding-findings";
 import type { OnboardingProgress } from "@/lib/server/onboarding-progress";
 
 import { campaignCount, campaignLook, campaignWord } from "../campaign-look";
-import { asked, landed, placed, PlanChat, PlanChatDock, steered, unsteered, usePlanChat } from "./plan-chat";
+import { asked, landed, leftOut, placed, PlanChat, PlanChatDock, steered, toggled, unsteered, usePlanChat } from "./plan-chat";
 import { OnboardingHeader } from "../onboarding-header";
 import { useOnboardingProgress, useTabTitle } from "../use-onboarding-progress";
 
@@ -117,10 +118,15 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
     send(form);
   };
   const removed = chat.state.removed.filter(({ name }) => !campaigns.some((campaign) => campaign.name === name));
+  // Unticking is instant and only on this screen: the campaign stays in the plan, greyed, until Confirm leaves it out.
+  const left = leftOut(chat.state, campaigns);
+  const selected = campaigns.length - left.length;
   // Cards keep the place and colour they first had, so a campaign taken out stays where it was, greyed.
   const order = placed(chat.state.order, [...campaigns, ...removed]);
-  const cards = [...campaigns.map((campaign) => ({ campaign, off: false })), ...removed.map((campaign) => ({ campaign, off: true }))]
-    .map((card) => ({ ...card, place: order.indexOf(card.campaign.name) })).sort((a, b) => a.place - b.place);
+  const cards = [
+    ...campaigns.map((campaign) => ({ campaign, off: left.includes(campaign.id), removedInChat: false })),
+    ...removed.map((campaign) => ({ campaign, off: true, removedInChat: true })),
+  ].map((card) => ({ ...card, place: order.indexOf(card.campaign.name) })).sort((a, b) => a.place - b.place);
   const changeCount = chat.state.messages.reduce((count, message) => count + (message.changes?.length ?? 0), 0);
   const lastReply = chat.state.messages.findLast(({ from }) => from === "lead")?.text;
   const ideas = [
@@ -175,9 +181,11 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
             <p>OMA recommends these. Each one is set up paused, so nothing runs until you connect its tools and press resume.</p>
           </div>
           <div className="flow-plan-grid">
-            {cards.map(({ campaign, off, place }) => <CampaignCard key={`${off ? "off" : "on"}-${campaign.id}`} campaign={campaign} index={place}
-              mark={off ? undefined : chat.state.marks[campaign.name]} off={off} busy={revising || sending}
-              onToggle={() => ask(off ? `Bring back the ${campaign.name} campaign.` : `Take the ${campaign.name} campaign out of the plan.`)} />)}
+            {cards.map(({ campaign, off, removedInChat, place }) => <CampaignCard key={`${removedInChat ? "chat" : "plan"}-${campaign.id}`}
+              campaign={campaign} index={place} mark={off ? undefined : chat.state.marks[campaign.name]} off={off}
+              removedInChat={removedInChat} busy={removedInChat && (revising || sending)}
+              onToggle={() => removedInChat ? ask(`Bring back the ${campaign.name} campaign.`)
+                : chat.update((state) => toggled(state, campaign.id))} />)}
             {drafts.map((title) => <DraftCard key={title} title={title} />)}
             <button type="button" className="flow-plan-add" onClick={() => setPanel("add")} disabled={revising}>
               <span className="ds-cushion flow-plan-add-icon" data-tone="white" aria-hidden="true"><Plus size={28} strokeWidth={2.6} /></span>
@@ -191,15 +199,18 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
       <div className="flow-planbar-dock">
         <div className="flow-planbar">
           <div className="flow-planbar-copy">
-            <strong>{campaigns.length} {campaigns.length === 1 ? "campaign" : "campaigns"} selected</strong>
-            <span>Nothing runs yet. Next you connect their apps and start each one.</span>
+            <strong>{selected} {selected === 1 ? "campaign" : "campaigns"} selected</strong>
+            <span>{left.length
+              ? `${left.length} left out. ${left.length === 1 ? "It leaves" : "They leave"} the plan when you confirm.`
+              : "Nothing runs yet. Next you connect their apps and start each one."}</span>
             {(confirmation.error || (chat.folded && changes.error)) && <span className="flow-plan-error" role="alert">{confirmation.error ?? changes.error}</span>}
           </div>
           <form action={confirm}>
-            <Cushion type="submit" tone={revising || !campaigns.length ? "idle" : "navy"}
-              disabled={confirming} aria-disabled={revising || !campaigns.length || undefined}
-              title={revising ? "Confirm once oma-agent finishes revising the plan" : undefined}
-              onClick={(event) => { if (revising || !campaigns.length) event.preventDefault(); }}>
+            {left.map((id) => <input key={id} type="hidden" name="leaveOut" value={id} />)}
+            <Cushion type="submit" tone={revising || !selected ? "idle" : "navy"}
+              disabled={confirming} aria-disabled={revising || !selected || undefined}
+              title={revising ? "Confirm once oma-agent finishes revising the plan" : !selected ? "Tick at least one campaign" : undefined}
+              onClick={(event) => { if (revising || !selected) event.preventDefault(); }}>
               <Check size={18} strokeWidth={2.8} aria-hidden="true" />{revising ? "Revising the plan…" : "Confirm plan"}
             </Cushion>
           </form>
@@ -217,7 +228,7 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
       {(confirming || confirmation.confirmed) && (
         <div className="flow-plan-working" role="status">
           <div className="ds-card"><span className="ds-ring" style={{ "--ring-size": "20px" } as CSSProperties} aria-hidden="true" />
-            Setting up {campaignCount(campaigns.length).toLowerCase()}…</div>
+            Setting up {campaignCount(selected).toLowerCase()}…</div>
         </div>
       )}
     </div>
@@ -226,23 +237,24 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
 
 const markLabels = { added: "Added in chat", updated: "Updated in chat" } as const;
 
-function CampaignCard({ campaign, index, mark, off, busy, onToggle }: {
-  campaign: CampaignPreview; index: number; mark?: "added" | "updated"; off?: boolean; busy: boolean; onToggle: () => void;
+function CampaignCard({ campaign, index, mark, off, removedInChat, busy, onToggle }: {
+  campaign: CampaignPreview; index: number; mark?: "added" | "updated"; off?: boolean; removedInChat?: boolean; busy: boolean;
+  onToggle: () => void;
 }) {
   const look = campaignLook(index);
   const team = teamOf(campaign);
   const shownNames = team.slice(0, 2).join(", ") + (team.length > 2 ? ` +${team.length - 2}` : "");
-  const tag = off ? "Removed in chat" : mark && markLabels[mark];
+  const tag = removedInChat ? "Removed in chat" : !off && mark && markLabels[mark];
   return (
     <article className="flow-camp ds-card" data-off={off || undefined}>
       <div className="flow-camp-tile" data-tint={look.tone}>
-        {tag && <span className="flow-camp-mark" data-kind={off ? "removed" : mark}><MessageSquare size={13} strokeWidth={2.6} aria-hidden="true" />{tag}</span>}
+        {tag && <span className="flow-camp-mark" data-kind={removedInChat ? "removed" : mark}><MessageSquare size={13} strokeWidth={2.6} aria-hidden="true" />{tag}</span>}
         <span className="ds-wake"><HarborWord word={campaignWord(campaign.name)} tone={look.tone} /></span>
-        {off && <span className="flow-camp-skip">Not added</span>}
+        {off && <span className="flow-camp-skip">{removedInChat ? "Not added" : "Left out"}</span>}
         <button type="button" className="flow-camp-pick" aria-pressed={!off} disabled={busy}
-          aria-label={off ? `Bring ${campaign.name} back into the plan` : `Take ${campaign.name} out of the plan`}
-          title={busy ? "Wait for the team lead to finish revising the plan" : off ? "Bring it back" : "Take it out"} onClick={onToggle}>
-          {!off && <Check size={17} strokeWidth={3} aria-hidden="true" />}
+          aria-label={off ? `Bring ${campaign.name} back into the plan` : `Leave ${campaign.name} out of the plan`}
+          title={busy ? "Wait for the team lead to finish revising the plan" : off ? "Bring it back" : "Leave it out"} onClick={onToggle}>
+          <Check size={17} strokeWidth={3} aria-hidden="true" />
         </button>
       </div>
       <div className="flow-camp-body">
