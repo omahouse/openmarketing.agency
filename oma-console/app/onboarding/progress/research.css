@@ -46,8 +46,8 @@
  */
 .flow-research-page {
   --u: max(1px, 100vw / 1440);
-  /* The boat's mast reaches 143 above the bottom at the top of its bob; the stream ends 13 above that. */
-  --boat-clear: calc(156 * var(--u));
+  /* The boat's mast reaches 145 above the bottom at the top of its bob, where it just touches the stream's end. */
+  --boat-clear: calc(145 * var(--u));
   position: relative;
   display: flex;
   flex-direction: column;
