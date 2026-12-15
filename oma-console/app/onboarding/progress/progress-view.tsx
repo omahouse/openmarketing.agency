@@ -17,7 +17,7 @@ import {
 } from "@/components/design-system";
 import { MarkdownContent } from "@/components/workspace-document";
 import { researchRemaining, typicalMs } from "@/lib/onboarding-eta";
-import type { CampaignPreview, Finding, FindingStep, PostPreview } from "@/lib/onboarding-findings";
+import type { CampaignPreview, Finding, FindingStep, MarketStat, PostPreview } from "@/lib/onboarding-findings";
 import { mergeActivity, type FeedItem, type ResearchStep, type StepId } from "@/lib/onboarding-progress";
 import type { OnboardingProgress } from "@/lib/server/onboarding-progress";
 
@@ -270,18 +270,17 @@ function Findings({ id, finding, onReport }: { id: StepId; finding?: Finding; on
   if (id === "market") {
     const facts = groups.find(({ label }) => label === "Key facts")?.items ?? [];
     const meaning = groups.find(({ label }) => label !== "Key facts")?.items ?? [];
+    const lead = finding.summary || facts[0];
+    // One list per card, like the others: what it means when the report says, otherwise the facts the lead didn't use.
+    const list = meaning.length ? { label: "What it means for you", items: meaning }
+      : { label: "Key facts", items: facts.filter((fact) => fact !== lead) };
     return (
       <>
         <Section label="Market findings">
-          {finding.summary && <p className="flow-card-lead">{finding.summary}</p>}
-          {!finding.summary && facts[0] && <p className="flow-card-lead">{facts[0]}</p>}
+          {lead && <p className="flow-card-lead">{lead}</p>}
+          {finding.stats && finding.stats.length > 0 && <Stats stats={finding.stats} />}
         </Section>
-        {finding.stats && finding.stats.length > 0 && (
-          <Section label="Where the demand is">
-            <ul className="flow-tiles">{finding.stats.map((stat) => <li key={stat.label}><strong>{stat.value}</strong> {stat.label}</li>)}</ul>
-          </Section>
-        )}
-        {meaning.length > 0 && <Section label="What it means for you"><Bullets items={meaning} /></Section>}
+        {list.items.length > 0 && <Section label={list.label}><Bullets items={list.items} /></Section>}
         {more}
       </>
     );
@@ -292,11 +291,7 @@ function Findings({ id, finding, onReport }: { id: StepId; finding?: Finding; on
       <>
         <Section label="Search findings">
           <p className="flow-card-lead">{finding.summary || "Saved your pages, the search demand around them, and who ranks."}</p>
-          {finding.stats && finding.stats.length > 0 && (
-            <ul className="flow-stats">
-              {finding.stats.map((stat) => <li key={stat.label}><strong>{stat.value}</strong><span>{stat.label}</span></li>)}
-            </ul>
-          )}
+          {finding.stats && finding.stats.length > 0 && <Stats stats={finding.stats} />}
         </Section>
         {finding.themes && finding.themes.length > 0 && (
           <Section label="Searches you could win">
@@ -307,7 +302,7 @@ function Findings({ id, finding, onReport }: { id: StepId; finding?: Finding; on
             </ul>
           </Section>
         )}
-        {groups.map((group) => <Section key={group.label} label={group.label}><Bullets items={group.items.slice(0, 2)} /></Section>)}
+        {groups.map((group) => <Section key={group.label} label={group.label}><Bullets items={group.items.slice(0, 1)} /></Section>)}
         {more}
       </>
     );
@@ -355,8 +350,18 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
   return <section className="flow-card-section"><h3>{label}</h3>{children}</section>;
 }
 
+/** At most two points per list, so every card carries about the same amount of text; the full report has the rest. */
 function Bullets({ items }: { items: string[] }) {
-  return <ul className="flow-bullets">{items.map((item) => <li key={item}>{item}</li>)}</ul>;
+  return <ul className="flow-bullets">{items.slice(0, 2).map((item) => <li key={item}>{item}</li>)}</ul>;
+}
+
+/** Headline numbers as three small tiles, each with what it counts. */
+function Stats({ stats }: { stats: MarketStat[] }) {
+  return (
+    <ul className="flow-stats">
+      {stats.slice(0, 3).map((stat) => <li key={stat.label}><strong>{stat.value}</strong><span title={stat.label}>{stat.label}</span></li>)}
+    </ul>
+  );
 }
 
 /** Channel chips, the first few and a count of the rest. */

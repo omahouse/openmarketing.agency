@@ -180,14 +180,56 @@ export function marketFinding(markdown: string): Finding | null {
   const means = [...new Set(meaning.flatMap(({ body }) => rawBullets(body).map(highlight)))].filter(Boolean).slice(0, 3);
   const takeaway = all.flatMap(({ body }) => paragraphs(body))
     .find((text) => /^(read|takeaway|so what|bottom line|summary|key takeaway)\s*[:—–-]/i.test(text));
-  const summary = takeaway?.replace(/^[^:—–-]+[:—–-]\s*/, "") ?? "";
+  const summary = takeaway?.replace(/^[^:—–-]+[:—–-]\s*/, "") ?? labelled(usable) ?? "";
   const groups = [
     { label: "Key facts", items: facts },
     { label: "What it means for you", items: means },
   ].filter(({ items }) => items.length);
-  const stats = marketStats(markdown);
+  const sized = marketStats(markdown);
+  const stats = sized.length ? sized : measuredStats(markdown);
   if (!groups.length && !summary && !stats.length) return null;
   return { step: "market", title: "Your market", summary: clip(summary, maxSummary), tags: [], groups, stats, report: true };
+}
+
+/**
+ * Without a takeaway, the first point the report makes under a label such as "**Who to reach:**", in one sentence.
+ * Labels written as statements ("**Checked December 15.**") are notes about the research, not findings.
+ */
+function labelled(usable: Section[]) {
+  for (const { body } of usable) {
+    const raw = body.find((line) => /^\*\*[^*]{2,40}:\*\*\s+\S/.test(line.trim()));
+    if (raw) return firstSentence(plainText(raw.trim().replace(/^\*\*[^*]+\*\*\s+/, "")));
+  }
+  return undefined;
+}
+
+const figure = /^([\d,]+(?:\.\d+)?)\s?(%|million|billion|trillion)?\s+(.{3,60})$/i;
+
+/**
+ * Up to three measured numbers when the report has no market-size table: the first bold figure in each row of a
+ * findings table, as in "**40 requests per physician per week**" → "40", "requests per physician per week".
+ */
+function measuredStats(markdown: string): MarketStat[] {
+  const lines = markdown.split(/\r?\n/);
+  const stats: MarketStat[] = [];
+  for (let start = 0; start < lines.length && stats.length < 3; start++) {
+    if (!/^\s*\|/.test(lines[start]) || !/^\s*\|[\s:|-]+\|\s*$/.test(lines[start + 1] ?? "")) continue;
+    const header = lines[start].split("|").map((cell) => plainText(cell).toLowerCase());
+    const at = header.findIndex((cell) => /finding|result|measure/.test(cell));
+    if (at < 0) continue;
+    for (let index = start + 2; index < lines.length && /^\s*\|/.test(lines[index]) && stats.length < 3; index++) {
+      const cell = lines[index].split("|")[at] ?? "";
+      for (const [, bold] of cell.matchAll(/\*\*([^*]+)\*\*/g)) {
+        const match = figure.exec(plainText(bold));
+        if (!match) continue;
+        const unit = match[2]?.toLowerCase();
+        const value = match[1] + (unit === "%" ? "%" : unit ? scale[unit] : "");
+        stats.push({ value, label: match[3].replace(/[.,;:]+$/, ""), note: "" });
+        break;
+      }
+    }
+  }
+  return stats;
 }
 
 const money = /(?:USD|US\$|\$|€|EUR|£|GBP)\s?([\d,]+(?:\.\d+)?)\s?(trillion|billion|million|bn|tn|[TBMK])\b/i;
@@ -289,8 +331,8 @@ export function brandFinding(brand: BrandRecord | undefined): Finding | null {
   };
 }
 
-function listOf(items: string[]) {
-  const shown = items.slice(0, 3);
+function listOf(items: string[], limit = 3) {
+  const shown = items.slice(0, limit);
   const more = items.length - shown.length;
   return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
 }
@@ -313,7 +355,9 @@ export function searchFinding(record: SearchFoundation | null, report: boolean):
   const coverage = unlinked ? "Search Console isn’t connected yet"
     : verified > 0 && verified < hosts.length ? `Search Console covers ${verified} of ${hosts.length} sites` : "";
   const source = record.keywordSource === "public_serp" ? "demand comes from public search results" : "";
-  const lead = `${record.maturity ? maturityLead[record.maturity] : "Your search presence"}${hosts.length ? ` on ${listOf(hosts)}` : ""}.`;
+  // Up to two sites by name, else the main one and a count, so the lead stays as short as the other cards' leads.
+  const named = hosts.length > 2 ? listOf(hosts, 1) : listOf(hosts, 2);
+  const lead = `${record.maturity ? maturityLead[record.maturity] : "Your search presence"}${hosts.length ? ` on ${named}` : ""}.`;
   const detail = coverage && source ? `${coverage}, so ${source}.` : coverage ? `${coverage}.` : source ? `Demand comes from public search results.` : "";
   const counts = new Map<string, number>();
   for (const { type, count } of record.pages) if (count !== null) counts.set(type, (counts.get(type) ?? 0) + count);
@@ -322,7 +366,8 @@ export function searchFinding(record: SearchFoundation | null, report: boolean):
   const themes = record.keywords.slice(0, 4).map(({ name, intent, seeds }) => ({
     name, intent: intent ? intent[0].toUpperCase() + intent.slice(1) : "", seeds,
   }));
-  const gaps = record.gaps.map((gap) => clip(gap, maxPoint)).slice(0, 3);
+  // Each gap's first point: the clause before a semicolon, so it reads whole in a card's two-line points.
+  const gaps = record.gaps.map((gap) => clip(gap.replace(/;\s.*$/s, ".").replace(/\.\.$/, "."), maxPoint)).slice(0, 3);
   return {
     step: "search", title: "Your search footprint", summary: clip(`${lead} ${detail}`.trim(), maxSummary),
     tags: record.competitors.slice(0, 8), groups: gaps.length ? [{ label: "Fix first", items: gaps }] : [], stats, themes, report,

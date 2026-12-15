@@ -219,7 +219,8 @@
   line-height: normal;
   text-transform: uppercase;
 }
-.flow-card-lead { margin: 0; color: var(--ds-ink); font-size: 14.4px; line-height: 1.3; }
+/* Every card's text reads the same length: a lead of at most four lines, points of at most two. */
+.flow-card-lead { display: -webkit-box; overflow: hidden; margin: 0; color: var(--ds-ink); font-size: 14.4px; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .flow-card-strong { font-weight: 600; }
 .flow-card-quiet { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ds-label); font-size: 13px; line-height: 1.4; }
 .flow-card-more {
@@ -239,6 +240,7 @@
 .flow-card-more:hover { text-decoration: underline; }
 .flow-bullets { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .flow-bullets li { position: relative; padding-left: 20px; color: #2a2725; font-size: 14px; line-height: 1.35; }
+.flow-bullets li { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .flow-bullets li::before {
   content: "";
   position: absolute;
@@ -283,7 +285,15 @@
 .flow-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
 .flow-stats li { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 8px; background: var(--ds-chip-well); }
 .flow-stats strong { color: var(--ds-ink); font-size: 16px; font-weight: 600; line-height: 1.3; }
-.flow-stats span { overflow: hidden; color: var(--ds-label); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.flow-stats span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ds-label);
+  font-size: 10px;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 .flow-searches { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .flow-searches li {
   display: flex;

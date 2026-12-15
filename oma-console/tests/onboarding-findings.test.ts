@@ -90,6 +90,37 @@ test("a report without findings falls back to nothing rather than section names"
   assert.equal(marketFinding("just a paragraph"), null);
 });
 
+test("without a takeaway or size table, the lead is the first labelled point and the stats are the measured figures", () => {
+  const finding = marketFinding(`# Acme market research
+
+**Checked December 15, 2026.** Public, logged-out research.
+
+## Segments
+
+**Who to reach:** Practice managers are a plausible first contact, coordinators the daily users. Budget is unknown.
+
+## Demand
+
+| Signal | Finding | What it does not establish |
+|---|---|---|
+| Workload | Respondents reported **40 requests per physician per week** and **13 hours of staff time**. | Mixed settings. |
+| Volume | Insurers made **52.8 million determinations in 2024**. | Not unique patients. |
+| Adoption | Plans report **40% fully electronic** transactions. | Not small offices. |
+| Exemptions | **No figure** was published. | — |
+
+## Buying triggers to test
+
+- **A new procedure review or a recurring resubmission.** Lead with a checklist.
+`)!;
+  assert.equal(finding.summary, "Practice managers are a plausible first contact, coordinators the daily users.");
+  assert.deepEqual(finding.stats, [
+    { value: "40", label: "requests per physician per week", note: "" },
+    { value: "52.8M", label: "determinations in 2024", note: "" },
+    { value: "40%", label: "fully electronic", note: "" },
+  ]);
+  assert.deepEqual(finding.groups, [{ label: "Key facts", items: ["A new procedure review or a recurring resubmission."] }]);
+});
+
 test("social highlights count posts, list platforms with posts, and lead with notes for strategy", () => {
   const finding = postsFinding(creatives);
   assert.ok(finding);
@@ -251,6 +282,16 @@ test("a search step without its record still offers the report, and with neither
     hosts: [{ host: "a.example", searchConsole: "verified" }, { host: "b.example", searchConsole: "not_covered" }],
   }, false)!;
   assert.equal(partial.summary, "A growing search presence on a.example, b.example. Search Console covers 1 of 2 sites.");
+  const many = searchFinding({
+    asOf: "", maturity: "new", keywordSource: "", keywords: [], competitors: [], gaps: [], pages: [],
+    hosts: ["a.example", "b.example", "c.example", "d.example"].map((host) => ({ host, searchConsole: "verified" })),
+  }, false)!;
+  assert.equal(many.summary, "A new search presence on a.example and 3 more.");
+  const fixes = searchFinding({
+    asOf: "", maturity: "", keywordSource: "", keywords: [], competitors: [], pages: [], hosts: [],
+    gaps: ["Confirm the crawlable Vercel copies; keep one canonical host."],
+  }, false)!;
+  assert.deepEqual(fixes.groups, [{ label: "Fix first", items: ["Confirm the crawlable Vercel copies."] }]);
 });
 
 test("a ready plan is reviewed on the progress screen", () => {
