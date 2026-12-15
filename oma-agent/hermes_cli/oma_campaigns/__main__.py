@@ -304,6 +304,9 @@ def main(argv=None) -> int:
                                   help="Skip directories with a CAPTCHA (default), or ask a person to clear each one")
     captcha.add_argument("id")
     captcha.add_argument("value", choices=("skip", "ask"))
+    commands.add_parser("refresh-skills", help="Default agent: bring each role's copies of OMA skills up to the "
+                        "bundle after a skill there changed").add_argument("id", nargs="?",
+                                                                         help="One campaign; all when left out")
     validate = commands.add_parser("validate", help="Check an OMA YAML record without applying it")
     validate.add_argument("kind", choices=KINDS)
     validate.add_argument("path", type=Path)
@@ -474,6 +477,14 @@ def main(argv=None) -> int:
             result = (start_submission(home, campaign_id, agent_id, args.publication_id, args.revision)
                       if args.command.endswith("-submit") else submission_status(home, campaign_id, args.publication_id))
             print(json.dumps(result, indent=2))
+            return 0
+        if args.command == "refresh-skills":
+            from .sync import refresh_role_skills
+
+            profile = get_hermes_home().resolve()
+            if profile != get_default_hermes_root(home=profile).resolve():
+                raise ValueError("Only the default agent refreshes the campaign roles' skills.")
+            print(json.dumps(refresh_role_skills(default_home(), args.id), indent=2))
             return 0
         if args.command in {"plan-tools", "plan-save"}:
             home, campaign_id = _plan_campaign(args.id)

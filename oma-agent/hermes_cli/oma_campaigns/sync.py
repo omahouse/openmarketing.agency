@@ -29,7 +29,7 @@ from hermes_cli.oma_campaigns.install import (
     ensure_analyst, installed,
 )
 from hermes_cli.oma_campaigns.role_jobs import apply_role_jobs, plan_role_jobs
-from hermes_cli.oma_campaigns.role_skills import apply_role_skills, plan_role_skills
+from hermes_cli.oma_campaigns.role_skills import apply_role_skills, plan_refresh_role_skills, plan_role_skills
 from hermes_cli.oma_campaigns.schema import validate_record
 from hermes_cli.oma_campaigns.settings import (
     apply_profile_settings, credential_keys, enforce_toolset_baseline,
@@ -457,6 +457,42 @@ def _sync_default_inheritance(home: Path) -> list[str]:
             if _apply_campaign_plans(campaign, plans):
                 updated.append(campaign_id)
     return updated
+
+
+def refresh_agent_skills(home: Path, agents: list[str]) -> list[str]:
+    """Bring each role's managed skill copies up to the bundle. The caller holds the campaign lock."""
+    updated = []
+    for agent_id in agents:
+        try:
+            profile = profile_dir(home, agent_id)
+        except FileNotFoundError:
+            continue
+        with bind_profile_scope(profile, hydrate_secrets=False), \
+                apply_role_skills(plan_refresh_role_skills(home, profile)) as changed:
+            if changed:
+                updated.append(agent_id)
+    return updated
+
+
+def refresh_role_skills(home: Path, campaign_id: str | None = None) -> dict:
+    """Refresh role skill copies after the bundle changed: an OMA update, a resume, or a play's skill edit.
+
+    A campaign that is busy or broken is reported and skipped; the others still refresh.
+    """
+    require_file_tooling("OMA role skill refresh")
+    result = {"updated": {}, "skipped": {}}
+    for status in installed(home, campaign_id):
+        if status["state"] != "installed":
+            continue
+        try:
+            with _install_lock(_campaign_config_path(_campaigns_dir(home), status["id"])):
+                updated = refresh_agent_skills(home, status["agents"])
+        except (ValueError, OSError) as exc:
+            result["skipped"][status["id"]] = str(exc)
+            continue
+        if updated:
+            result["updated"][status["id"]] = updated
+    return result
 
 
 def sync_agent(home: Path, agent_id: str, *, revision: str | None = None, env: dict[str, str] | None = None) -> dict:
