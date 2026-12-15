@@ -2,8 +2,6 @@
 
 "use server";
 
-import { revalidatePath } from "next/cache";
-
 import { requireUser } from "@/lib/dal";
 import { planFiles, planRequest } from "@/lib/onboarding-attachments";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
@@ -35,7 +33,9 @@ export async function confirmPlan(_previous: ConfirmState, form: FormData): Prom
     console.error("Onboarding confirmation failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "Couldn’t confirm your plan. Try again." };
   }
-  revalidatePath("/dashboard");
+  // No revalidatePath here: an action that revalidates re-renders the page it was called from, and the plan page,
+  // now past review, would redirect to Home mid-voyage. The screen opens Home itself once the boat lands, and Home
+  // is rendered fresh on arrival.
   return { confirmed: true };
 }
 

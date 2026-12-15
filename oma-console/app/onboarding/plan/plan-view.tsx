@@ -27,8 +27,8 @@ import { asked, DraftButton, landed, leftOut, placed, PlanThread, steered, toggl
 import { SettingSail } from "./setting-sail";
 import { useOnboardingProgress, useTabTitle } from "../use-onboarding-progress";
 
-/** How long the boat sails before Home opens: until "Shore in sight", on the design's 12 second timeline. */
-const voyageMs = 10_500;
+/** How long the boat sails before Home opens: the design's whole 12 second voyage, so it reaches the lighthouse (11.4s). */
+const voyageMs = 12_000;
 
 const noChanges: ChangesState = {};
 const notConfirmed: ConfirmState = {};
