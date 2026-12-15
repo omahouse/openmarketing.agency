@@ -4,6 +4,8 @@
 Each account has one clear job, such as dated facts on X, saveable carousels on Instagram, conversation on Threads and answers on Reddit. Posts are native to the platform, built on first-hand material, and go out on schedule without anyone touching them. People who comment or mention the brand get a short, useful reply within the hour.
 
 ## Rhythm
+Start: the social-writer reads the brand's existing posts on each connected platform and saves a reply for every comment, mention and reply the brand hasn't answered and that deserves one, using the same reply rules as the hourly desk. After the profile kit, the team makes and publishes the first two posts on each connected platform, each with its own media and go-live time, the second on that platform's next slot within its posting limits. Then the daily and weekly cadence below takes over.
+
 1. Orchestrator: every review, plans the posts per platform that go live in the next 24 hours, with topic, format, media owner and go-live time (`scheduled_at`), from what the review just learned. Nothing further ahead is drafted, designed or saved ([how far ahead the team works](../../references/review-signals.md#how-far-ahead-the-team-works)).
 2. Designer: makes the media and publishes it as campaign previews. Social-writer: writes each post in the platform's format and saves it as an OMA publication that names its preview media (`social-publishing.md`, Media before words).
 3. Approvals applies the campaign mode. The publisher delivers each approved publication at its time through the connected account, uploads preview media at delivery and records the URL.
@@ -19,6 +21,7 @@ These four jobs are the campaign's schedule. Don't add faster model checks; OMA'
 - Lead with the point in the first line. Use the brand's own facts, dates, numbers and examples, with a source for each figure.
 - Adapt, don't copy: one idea can feed several platforms, but each post is written for its platform.
 - Replies are short: answer in the first sentence, 2 to 4 sentences, no sign-off. Price, order and complaint questions get a short public reply that invites a private message.
+- Replies have no quota, daily or weekly: answer every comment, mention and shortlisted thread that deserves one. Only the venue's own rules and the platform's rate limits (a "wait" refusal) hold a reply back.
 - The profile kit (bio, name, link, avatar, banner) goes out before the first posts. Apply each field where the API allows; hand the rest over as one to-do that links the published `profile-kit` preview, whose `kit.json` carries every field's exact text and the picture files ([The profile kit](../../channels/README.md#the-profile-kit)).
 
 ## Definition of done

@@ -73,7 +73,7 @@ plays:
     api_posts_only: []
     path: plays/authority-building/play.yaml
   - id: buying-intent-listening
-    version: 2
+    version: 3
     name: Buying-Intent Listening
     summary: Find people asking for what the business sells, publish useful replies where permitted, and turn recurring questions into answer pages people can link to.
     product_types:
@@ -98,7 +98,7 @@ plays:
     api_posts_only: []
     path: plays/buying-intent-listening/play.yaml
   - id: comment-to-dm
-    version: 1
+    version: 2
     name: Comment-to-DM Funnel
     summary: Post content that invites a keyword comment, send each commenter the promised resource in one private reply, and turn the conversations that follow into sales.
     product_types:
@@ -141,7 +141,7 @@ plays:
     api_posts_only: []
     path: plays/daily-shorts/play.yaml
   - id: discord-community
-    version: 1
+    version: 2
     name: Discord Community
     summary: Run the brand's own Discord server so questions get answered fast, answers turn into a searchable FAQ, and a weekly event gives members a reason to come back.
     product_types:
@@ -210,7 +210,7 @@ plays:
     api_posts_only: []
     path: plays/newsletter/play.yaml
   - id: organic-social
-    version: 1
+    version: 2
     name: Organic Social Presence
     summary: Give each connected social account one job, post native content on a steady rhythm, answer comments and mentions within the hour, and join the conversations where buyers already ask, all published automatically through OMA.
     product_types:

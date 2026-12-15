@@ -5,7 +5,7 @@ Every placement points at an owned page that needs it, comes from a venue whose 
 
 ## Rhythm
 1. Weeks 0 to 2: the baseline, the link targets, and the first verified prospects.
-2. Weeks 2 to 6: approved pitches and listings go out in small batches; replies get one follow-up at most.
+2. Weeks 2 to 6: approved pitches and listings go out in small batches; directory listings start with five and then go three a day ([pace](../../references/directory-listings.md#pace-five-to-start-then-three-a-day)); replies get one follow-up at most.
 3. Monthly: recheck live placements and mentions; refresh the link gap.
 4. When a task finishes, the orchestrator queues the next step at once; the campaign review reads replies and the handoff folder.
 

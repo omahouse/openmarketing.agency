@@ -64,7 +64,7 @@ def test_worker_completion_dispatches_a_plan_advancing_follow_up(campaign):
         assert "no separate commercial-use approval" in context
         assert "clear CAPTCHAs and bot checks themselves" in context and "CapSolver" not in context
         assert "never a reason to skip a directory or board" in context and "one more round" in context
-        assert "run in batches of 5 to 10 venues" in context and "parks only that venue" in context
+        assert "start with five venues and then go three a day" in context and "parks only that venue" in context
         assert "humanizer pass" in context and "person step as a to-do" in context
         assert "because its media is AI-made" in context and "never reuse media" in context
         assert "queue Reels" in context and "names only carousels" in context

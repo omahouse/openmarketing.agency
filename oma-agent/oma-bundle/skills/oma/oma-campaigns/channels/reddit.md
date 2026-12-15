@@ -18,7 +18,7 @@ The publisher may post or reply through the Reddit connector using the Reddit ac
 - No unsolicited direct messages.
 
 ## Limits
-- At most 2 replies per subreddit per day.
+- No cap on the number of replies: reply wherever the subreddit's rules allow it and the brand can genuinely answer. When Reddit says "You're doing that too much", wait as the table below says.
 - No more than 1 in 5 replies mentions the product.
 
 ## Formats and media

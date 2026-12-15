@@ -22,6 +22,7 @@ goals:
 plans:
   - "X: one dated swell fact or chart a day at 6:30 local time, a thread on big swells. Threads: the same day's idea as a short conversational post. Instagram: three forecast carousels a week. Reddit: answers in r/surfing and regional subreddits where the rules allow brand accounts."
   - Apply the profile kit first; the publisher applies the fields the APIs allow, and the rest is one to-do with exact text and files.
+  - Start by answering the comments and mentions on Saltline's existing posts that never got a reply, then two posts on each platform, a Reel among the two Instagram posts, then keep the daily and weekly cadence above.
   - Reply desk hourly, listening twice a day, review daily and weekly. No faster jobs.
   - Swell heights and periods name the buoy or model run they come from.
 ```

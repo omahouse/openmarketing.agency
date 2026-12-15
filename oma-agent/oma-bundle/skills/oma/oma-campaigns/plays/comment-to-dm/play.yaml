@@ -1,5 +1,5 @@
 id: comment-to-dm
-version: 1
+version: 2
 name: Comment-to-DM Funnel
 summary: Post content that invites a keyword comment, send each commenter the promised resource in one private reply, and turn the conversations that follow into sales.
 ideas: [69, 67, 71, 61]
@@ -57,7 +57,7 @@ deliverables:
   - {id: keyword-post, what: "Carousel or Reel with a comment keyword", cadence: 3/week, owner: content-maker, approval: per_item, standing_ok: true}
   - {id: message-set, what: "Private reply, delivery message and follow-ups for one keyword post", cadence: 3/week, owner: dm-writer, approval: per_item, standing_ok: true}
   - {id: lead-resource, what: "Free guide, checklist or code that commenters receive", cadence: 1/month, owner: content-maker, approval: per_item}
-  - {id: comment-replies, what: "Public replies to new comments on keyword posts", cadence: daily, owner: dm-writer, approval: batch, standing_ok: true}
+  - {id: comment-replies, what: "Public replies to every new comment on keyword posts", cadence: per_event, owner: dm-writer, approval: batch, standing_ok: true}
 
 jobs:
   - id: campaign-review

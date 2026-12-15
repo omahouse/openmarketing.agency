@@ -1,5 +1,5 @@
 id: buying-intent-listening
-version: 2
+version: 3
 name: Buying-Intent Listening
 summary: Find people asking for what the business sells, publish useful replies where permitted, and turn recurring questions into answer pages people can link to.
 ideas: [2, 99, 16, 44]
@@ -28,8 +28,8 @@ requires:
 
 roster:
   - role: orchestrator
-    does: Keeps the query list sharp, picks which threads get a reply within the daily limits, and decides which recurring questions deserve an answer page.
-    per_run: The day's picked threads within limits, assigned for drafting, the next answer page chosen from recurring questions, and a review note.
+    does: Keeps the query list sharp, picks every fitting thread for a reply, and decides which recurring questions deserve an answer page.
+    per_run: Every fitting thread found since the last review, assigned for drafting, the next answer page chosen from recurring questions, and a review note.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [reddit, x, analytics]
     untrusted_input: true
@@ -63,7 +63,7 @@ roster:
 
 deliverables:
   - {id: thread-list, what: "New buying-intent threads with venue rules", cadence: 3/week, owner: scout, approval: none}
-  - {id: reply-draft, what: "Reply draft for a picked thread", cadence: 10/week, owner: responder, approval: per_item}
+  - {id: reply-draft, what: "Reply draft for a picked thread", cadence: per_event, owner: responder, approval: per_item}
   - {id: answer-page, what: "Answer page for a recurring question", cadence: 1/week, owner: answer-writer, approval: per_item, standing_ok: true}
 
 jobs:
@@ -89,7 +89,6 @@ kpis:
   baseline_weeks: 4
 
 limits:
-  max_replies_per_community_per_day: 2
   product_mention_share_percent: 20
 
 slots:
@@ -106,7 +105,7 @@ kickoff:
 
 plan:
   - Post the first five replies and publish the first answer page.
-  - Keep ten replies a week within each community's rules, and one answer page a week.
+  - Reply to every fitting thread within each community's rules, with no weekly quota, and publish one answer page a week.
   - Link replies to answer pages where the venue allows links.
   - Review weekly and focus on the communities whose threads lead to visits and leads.
 

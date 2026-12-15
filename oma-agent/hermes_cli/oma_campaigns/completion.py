@@ -94,9 +94,9 @@ def _create_follow_up(conn: sqlite3.Connection, task_id: str, orchestrator: str)
               "solve the puzzle with browser vision, a fresh tab, then one more round "
               "30-60 minutes later); a CAPTCHA is never a reason to skip a directory or board, and a person clears "
               "one only after both rounds failed, even where an older plan says never to solve a CAPTCHA. "
-              "Directory listings and launch-board submissions run in batches of 5 to 10 venues side by side, each "
-              "on its own card: never one at a time or a weekly count, and an open check on one venue parks only "
-              "that venue, even where an older plan limits listings that way. "
+              "Directory listings and launch-board submissions start with five venues and then go three a day, side "
+              "by side, each on its own card: never one at a time or a weekly count, and an open check on one venue "
+              "parks only that venue, even where an older plan limits listings that way. "
               "If nothing is due or existing work covers it, say why. Do not approve or send a publication here; "
               "use the normal OMA publication workflow. " + LEARN_STEP),
         assignee=orchestrator, created_by=_FOLLOW_UP_AUTHOR, workspace_kind="scratch",

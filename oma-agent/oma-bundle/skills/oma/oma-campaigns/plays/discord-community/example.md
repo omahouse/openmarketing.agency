@@ -21,7 +21,7 @@ goals:
   - Players get answers fast and come back weekly, and more of them wishlist the next update; track time to first answer, weekly returning members and event turnout, with targets after four weeks.
 plans:
   - "Clear"
-  - "Answer new questions daily and turn repeats into FAQ entries."
+  - "Answer every new question as it comes in and turn repeats into FAQ entries."
   - "Run a weekly event, such as the Friday seed challenge."
   - "Pass bug reports to the team the same day."
   - "Never promise release dates or features the studio hasn't announced."

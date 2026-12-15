@@ -51,7 +51,9 @@ The team lead reviews at least daily, so production only needs to cover the next
 - Weekly figures in a plan ("3 Instagram posts a week") are a pace, not a batch: each slot is made when it comes into the 24-hour window.
 - The plan may keep a rolling outline of upcoming topics, one line each. Nothing beyond 24 hours is drafted, designed or saved as a publication.
 - Exception: work with real lead time (a long article that needs research and review, a newsletter issue, a launch, an ad change awaiting approval, a cohort of review requests) starts as early as its lead time needs. Only the next item of that kind is in progress, never a week's worth.
-- Directory listings and free launch-board submissions are not slots: they run in batches, side by side ([listings run in batches](directory-listings.md#keep-the-campaign-moving)).
+- Directory listings and free launch-board submissions are not slots: they start with five and then go three a day, side by side ([pace](directory-listings.md#pace-five-to-start-then-three-a-day)).
+- Exception: a play's opening posts, such as organic social's first two posts on each platform, are made together at kickoff even when the second goes live after the 24-hour window. The cadence starts after them.
+- Replies and answers have no cadence: a plan never sets a number or a schedule for them ("1 reply a week", "ten replies a week"). Every comment, mention, review or thread that deserves an answer gets one as it arrives, within the venue's rules.
 
 Weekly performance comparisons stay weekly; only production keeps to the 24-hour horizon.
 
