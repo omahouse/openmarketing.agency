@@ -56,7 +56,7 @@ def _plan(home: Path, profile: Path, root: Path, names: list[str], owned: dict[s
         if len(copies) > 1:
             raise ValueError(f"Ambiguous local skill: {name}")
         # The default profile's OMA skills keep their category folder; helpers and Workspace find them there.
-        fresh = f"{OMA_SKILL_CATEGORY}/{name}" if name in OMA_DEFAULT_STARTER_SKILLS else name
+        fresh = f"{OMA_SKILL_CATEGORY}/{name}" if name in OMA_DEFAULT_STARTER_SKILLS and name.startswith("oma-") else name
         relative = owned.get(name, copies[0].relative_to(root).as_posix() if copies else fresh)
         # Validate adopted paths before saving them as removal targets.
         if not all(PROFILE_ID_RE.fullmatch(part) for part in relative.split("/")):
