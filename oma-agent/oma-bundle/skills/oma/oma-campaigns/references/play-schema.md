@@ -23,7 +23,7 @@ A play is a folder with a `play.yaml`, a `rules.md` and an `example.md`. Bundled
 | `kpis` | yes | `leading`, `lagging`, `targets` and, for `after_baseline`, `baseline_weeks`. |
 | `limits` | yes | Numeric caps, such as posts per day. An enforcement layer can read them, and agents must respect them. |
 | `slots` | yes | Business-specific inputs to fill before install. |
-| `kickoff` | yes | First tasks, queued for the orchestrator after install so day one has visible work. |
+| `kickoff` | yes | First tasks, queued for the orchestrator after install so day one has visible work. They follow [how a campaign starts](review-signals.md#how-a-campaign-starts). |
 | `plan` | yes | 2 to 6 ordered steps. They become the campaign's `plans` once slots are filled. |
 | `rules` | yes | Execution rules file inside the play folder, normally `rules.md`. Must contain `## Definition of done` and `## Non-negotiables`. |
 | `ideas` | no | Catalog numbers from `ideas/catalog.yaml` that this play shows. Each must exist in the catalog. |
