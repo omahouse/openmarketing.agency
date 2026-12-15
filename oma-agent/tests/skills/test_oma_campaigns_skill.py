@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from hermes_cli.oma_campaigns.integrations import integration_catalog
+
 from tests import oma_campaign_fixtures
 
 bundle = oma_campaign_fixtures.bundle
@@ -38,6 +40,9 @@ def test_create_campaign_provisions_a_paused_team_and_empty_board(bundle, capsys
     record.parent.parent.rmdir()
     assert main(["create", str(definition)]) == 0
     result = json.loads(capsys.readouterr().out)
+    # Without Composio set up, no tool is connected yet; the reply names each one to connect.
+    tools = result.pop("tools")
+    assert not tools["connected"] and set(tools["not_connected"]) <= {row["name"] for row in integration_catalog().values()}
     assert result["lifecycle_state"] == "paused"
     assert result["present_profiles"] == list(DEMO_ROSTER)
     assert result["required_roles"] == {

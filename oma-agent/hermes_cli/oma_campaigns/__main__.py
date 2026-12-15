@@ -10,6 +10,7 @@ from hermes_cli.oma_campaigns.analytics_cron import analyst_profile, analytics_s
 from hermes_cli.oma_campaigns.install import configure, create, default_home, install, installed
 from hermes_cli.oma_campaigns.integrations import brand_candidates
 from hermes_cli.oma_campaigns.lifecycle import set_lifecycle, set_mode
+from hermes_cli.oma_campaigns.tool_links import link_connected_tools, resume
 from hermes_cli.oma_campaigns.liaison import campaign_learnings, campaign_state, list_campaigns
 from hermes_cli.oma_campaigns.collectors import collector_status, run_collectors, save_collector, try_collector
 from hermes_cli.oma_campaigns.monitoring import read_plan
@@ -129,6 +130,12 @@ def _save_analytics(home: Path, campaign_id: str) -> dict:
     if any(row.get("source") == "oma-publications" for row in rows):
         raise ValueError("OMA publication counts are managed locally, not written by the Analyst.")
     return {"campaign_id": campaign_id, "saved": save_observations(home, campaign_id, rows)}
+
+
+def _create(home, args) -> dict:
+    result = create(home, args.path)
+    # Tools Composio already connects are linked now, so the reply names only the ones still to connect.
+    return {**result, "tools": link_connected_tools(home, result["id"])}
 
 
 def _directory_browser(home, args):
@@ -312,7 +319,7 @@ def main(argv=None) -> int:
         "list": lambda home, args: installed(home),
         "status": lambda home, args: installed(home, args.id)[0],
         "configure": lambda home, args: configure(home, args.id),
-        "create": lambda home, args: create(home, args.path),
+        "create": _create,
         "install": lambda home, args: install(home, args.id),
         "integrations": lambda home, args: brand_candidates(home),
         "analytics-status": lambda home, args: analytics_status(home, args.id),
@@ -330,7 +337,7 @@ def main(argv=None) -> int:
             "campaign_id": args.id, "results": [], "note": "No tested collectors yet."},
         "analytics-plan": lambda home, args: read_plan(home, args.id) or {
             "campaign_id": args.id, "plan": None, "note": "No monitoring plan is saved yet; collect what the goals ask for."},
-        "lifecycle": lambda home, args: set_lifecycle(home, args.id, args.state),
+        "lifecycle": lambda home, args: resume(home, args.id) if args.state == "resumed" else set_lifecycle(home, args.id, args.state),
         "mode": lambda home, args: set_mode(home, args.id, args.mode),
         "replies": _replies,
         "captcha-directories": _captcha_directories,

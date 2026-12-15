@@ -2058,7 +2058,17 @@ def query_campaign_composio(root, slugs, *, fresh=False):
     if not key:
         return False, {}, None
     connections, error = composio_status.lookup(composio["url"], {composio["header"]: key}, slugs, fresh=fresh)
+    if not error:
+        # A no-sign-in toolkit (auth none) runs without a connected account, so it is ready as soon as Composio is.
+        connections = {**connections, **composio_no_auth(slugs)}
     return True, connections, error
+
+
+def composio_no_auth(slugs):
+    """Return {slug: True} for each toolkit that needs no sign-in (``auth: none``)."""
+    none = {item["composio"].lower() for item in integration_catalog().values()
+            if item.get("auth") == "none" and item.get("composio")}
+    return {slug: True for slug in slugs if slug.lower() in none}
 
 
 def preflight_integration_binding(root, campaign, key, binding, check_current):
