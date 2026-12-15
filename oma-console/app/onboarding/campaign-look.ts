@@ -18,14 +18,17 @@ export function campaignTone(index: number) {
   return savedTones[Math.max(0, index) % savedTones.length];
 }
 
-// The first pattern that matches a campaign's name gives its word. Order matters: "AI search" is GEO, not SEO.
+// The first pattern that matches a campaign's name gives its word. Order matters: "AI search" is AEO, not SEO.
 const words: [RegExp, string][] = [
-  [/\bai\b.*(search|answer|citation)|\bgeo\b|citation|llm/i, "GEO"],
+  [/\bai\b.*(search|answer|citation)|\b[ag]eo\b|citation|llm/i, "AEO"],
   [/technical|site health|crawl|index/i, "Tech SEO"],
+  [/\babm\b|named account/i, "ABM"],
+  [/\bvs\b|comparison pages?|alternatives to/i, "VS"],
+  [/tutorial|\bdocs\b|developer/i, "Docs"],
   [/\bpr\b|authority|backlink|outreach|press/i, "PR"],
   [/social|community/i, "Social"],
   [/launch|release/i, "Launch"],
-  [/email|newsletter/i, "Email"],
+  [/email|newsletter|nurture/i, "Email"],
   [/director|listing/i, "Listings"],
   [/discord/i, "Discord"],
   [/\bseo\b|search|content|commercial page/i, "SEO"],
@@ -33,8 +36,16 @@ const words: [RegExp, string][] = [
   [/video|youtube/i, "Video"],
 ];
 
+/** The colour a known word takes on a campaign idea's band, as the design pairs them. */
+const wordTones: Record<string, HarborTone> = {
+  SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "peach", Email: "lilac", VS: "lemon",
+};
+export function campaignWordTone(word: string): HarborTone | undefined {
+  return wordTones[word];
+}
+
 /**
- * "AI Search & Citations" → "GEO". A name no pattern knows is tried against its description, such as a newsletter's,
+ * "AI Search & Citations" → "AEO". A name no pattern knows is tried against its description, such as a newsletter's,
  * and then gives its longest word, such as "Partnerships" → "Partnersh".
  */
 export function campaignWord(name: string, description = "") {

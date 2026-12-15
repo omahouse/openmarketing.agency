@@ -1,15 +1,16 @@
 /**
- * Step 3's chat with the team lead. Each message asks oma-agent to revise the plan; while a revision runs, a message
- * guides it instead. Once the revision lands, the team lead's reply says what changed, read from the plan itself. The
- * conversation, the campaigns taken out and the folded state live in this tab's session, so a reload keeps them.
+ * Step 3's thread with the team lead, down the left of the campaign ideas. Each message asks oma-agent to revise the
+ * plan; while a revision runs, a message guides it instead. Once the revision lands, the team lead's reply says what
+ * changed, read from the plan itself. The conversation, the campaigns taken out and the ticks live in this tab's
+ * session, so a reload keeps them.
  */
 
 "use client";
 
-import { Maximize2, MessageSquare, Minimize2, Minus, Plus, Send } from "lucide-react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from "react";
+import { ArrowRight, ArrowUp, MessageSquare, Minus, Plus, Ship, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
-import { CrewAvatar, Cushion } from "@/components/design-system";
+import { Cushion } from "@/components/design-system";
 import type { CampaignPreview } from "@/lib/onboarding-findings";
 
 import { planDiff, revisionReply, type PlanChange } from "./plan-diff";
@@ -69,19 +70,9 @@ function parse(raw: string | null): PlanChatState {
   return state;
 }
 
-/** Narrow screens open with the chat folded, so the plan comes first. */
-function useNarrow() {
-  return useSyncExternalStore((notify) => {
-    const query = window.matchMedia("(max-width: 1100px)");
-    query.addEventListener("change", notify);
-    return () => query.removeEventListener("change", notify);
-  }, () => window.matchMedia("(max-width: 1100px)").matches, () => false);
-}
-
 export function usePlanChat(site: string) {
   const raw = useSyncExternalStore(subscribe, () => readRaw(site), () => null);
   const state = parse(raw);
-  const narrow = useNarrow();
   const update = (change: (state: PlanChatState) => PlanChatState) => {
     try {
       window.sessionStorage.setItem(storeKey(site), JSON.stringify(change(parse(readRaw(site)))));
@@ -90,7 +81,7 @@ export function usePlanChat(site: string) {
     }
     window.dispatchEvent(new Event(changed));
   };
-  return { state, folded: state.folded ?? narrow, update };
+  return { state, update };
 }
 
 const nextId = (messages: PlanMessage[]) => (messages.at(-1)?.id ?? 0) + 1;
@@ -154,7 +145,7 @@ const changeIcons = { added: Plus, removed: Minus, updated: MessageSquare } as c
 
 function Changes({ changes }: { changes: PlanChange[] }) {
   if (!changes.length) return null;
-  return <ul className="flow-pc-changes" aria-label="What changed">
+  return <ul className="flow-thread-changes" aria-label="What changed">
     {changes.map((change) => {
       const Icon = changeIcons[change.kind];
       return <li key={`${change.kind}-${change.name}`} data-kind={change.kind}>
@@ -164,24 +155,29 @@ function Changes({ changes }: { changes: PlanChange[] }) {
   </ul>;
 }
 
-function Message({ message }: { message: PlanMessage }) {
-  if (message.from === "you") {
-    return <li className="flow-pc-msg" data-from="you" data-steer={message.steer || undefined}>
-      <div><span className="flow-pc-who">{message.steer ? "You · while revising" : "You"}</span><p>{message.text}</p></div>
-    </li>;
-  }
-  return <li className="flow-pc-msg" data-from="lead">
-    <CrewAvatar role="Team lead" size={30} />
-    <div><span className="flow-pc-who">Team lead</span><p>{message.text}</p>{message.changes && <Changes changes={message.changes} />}</div>
-  </li>;
+function Bubble({ message }: { message: PlanMessage }) {
+  return (
+    <li className="flow-thread-bubble" data-from={message.from} data-steer={message.steer || undefined}>
+      {message.steer && <span className="flow-thread-who">While revising</span>}
+      <p>{message.text}</p>
+      {message.changes && <Changes changes={message.changes} />}
+    </li>
+  );
 }
 
-export function PlanChat({ messages, opening, ideas, revising, sending, steering, error, onSend, onSteer, onFold }: {
-  messages: PlanMessage[]; opening: string; ideas: string[]; revising: boolean; sending: boolean; steering: boolean; error?: string;
+/**
+ * The thread: where the ideas stand, the team lead's opening and how-to, the conversation, a box to ask for changes
+ * with the ticked campaigns as chips, and the button that drafts them.
+ */
+export function PlanThread({ total, ticked, opening, messages, revising, sending, steering, error, draft, onSend, onSteer, onUntick }: {
+  total: number; ticked: CampaignPreview[]; opening: string; messages: PlanMessage[];
+  revising: boolean; sending: boolean; steering: boolean; error?: string;
+  /** The Draft button, inside the form that confirms the plan. */
+  draft: ReactNode;
   onSend: (text: string) => void;
   /** Guides the running revision; false when it didn't take, so the text goes back in the box. */
   onSteer: (text: string) => Promise<boolean>;
-  onFold: () => void;
+  onUntick: (id: string) => void;
 }) {
   const [text, setText] = useState("");
   const id = useId();
@@ -207,58 +203,66 @@ export function PlanChat({ messages, opening, ideas, revising, sending, steering
     }
   };
   return (
-    <aside className="flow-pc" aria-labelledby={`${id}-title`}>
-      <div className="flow-pc-head">
-        <CrewAvatar role="Team lead" size={42} />
-        <div><h2 id={`${id}-title`}>Change the plan</h2><span>Chat with the team lead. The plan updates as you go.</span></div>
-        <button type="button" className="flow-pc-fold" aria-label="Minimize the chat" title="Minimize" onClick={onFold}>
-          <Minimize2 size={16} strokeWidth={2.4} aria-hidden="true" />
-        </button>
-      </div>
-      <ol ref={list} className="flow-pc-list" aria-live="polite">
-        <Message message={{ id: 0, from: "lead", text: opening }} />
-        {messages.map((message) => <Message key={message.id} message={message} />)}
-        {busy && <li className="flow-pc-msg" data-from="lead" role="status">
-          <CrewAvatar role="Team lead" size={30} />
-          <div><span className="flow-pc-who">Team lead</span>
-            <p className="flow-pc-working"><span className="ds-ring" style={{ "--ring-size": "14px" } as CSSProperties} aria-hidden="true" />
-              Revising your plan. It updates here when it’s done. You can keep guiding it.</p></div>
-        </li>}
+    <aside className="flow-thread" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className="flow-thread-head">
+        <span className="flow-thread-dot" aria-hidden="true" />Campaign ideas&nbsp;&nbsp;·&nbsp;&nbsp;{ticked.length} of {total} to draft
+      </h2>
+      <ol ref={list} className="flow-thread-list" aria-live="polite">
+        <li className="flow-thread-bubble" data-from="lead"><p>{opening}</p></li>
+        <li className="flow-thread-bubble" data-from="lead">
+          <ol className="flow-thread-steps">
+            <li>Tick the campaigns you want drafted</li>
+            <li>Ask me to change one, or add your own</li>
+            <li>Press Draft. You’ll land in your dashboard while the drafts get ready</li>
+          </ol>
+        </li>
+        {messages.map((message) => <Bubble key={message.id} message={message} />)}
+        {busy && (
+          <li className="flow-thread-bubble" data-from="lead" data-live="" role="status">
+            <p>Revising your plan. It updates here when it’s done. You can keep guiding it.</p>
+            <span className="flow-typing" aria-hidden="true"><i /><i /><i /></span>
+          </li>
+        )}
       </ol>
-      {error && <p className="ds-problem" role="alert">{error}</p>}
-      {ideas.length > 0 && <div className="flow-pc-ideas" aria-label="Ideas">
-        {ideas.map((idea) => <Cushion key={idea} type="button" size="sm" className="flow-pc-idea" onClick={() => setText(idea)}>{idea}</Cushion>)}
-      </div>}
-      <form className="flow-pc-compose" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-        <label htmlFor={`${id}-box`} className="sr-only">{steers ? "Guide the revision" : "Message the team lead"}</label>
+      <form className="flow-thread-compose" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+        {ticked.length > 0 && (
+          <ul className="flow-thread-chips" aria-label="Campaigns to draft">
+            {ticked.map((campaign) => (
+              <li key={campaign.id}>
+                <Ship size={13} strokeWidth={2} aria-hidden="true" />
+                <span>{campaign.name}</span>
+                <button type="button" aria-label={`Don’t draft ${campaign.name}`} title="Untick" onClick={() => onUntick(campaign.id)}>
+                  <X size={11} strokeWidth={2.4} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <label htmlFor={`${id}-box`} className="sr-only">{steers ? "Guide the revision" : "Ask OMA to change a campaign"}</label>
         <textarea id={`${id}-box`} rows={2} maxLength={3900} value={text} disabled={sending} readOnly={steering} onKeyDown={onKeyDown}
           onChange={(event) => setText(event.target.value)}
-          placeholder={sending ? "Sending your change…" : steers ? "Guide the revision while it runs…" : "Message the team lead"} />
-        <div className="flow-pc-tools">
-          <span>{steers ? "Enter to guide the revision" : "Enter to send"}</span>
-          <button type="submit" className={ready ? "ds-cushion flow-pc-send" : "flow-pc-send"} data-tone="navy"
-            aria-label={steering ? "Guiding the revision…" : steers ? "Guide the revision" : "Send to the team lead"}
-            title={steers ? "Guide the revision" : undefined}
-            aria-disabled={!ready || undefined}>
-            {sending || steering ? <span className="ds-ring" style={{ "--ring-size": "14px" } as CSSProperties} aria-hidden="true" />
-              : <Send size={16} strokeWidth={2.2} aria-hidden="true" />}
-          </button>
-        </div>
+          placeholder={sending ? "Sending your change…" : steers ? "Guide the revision while it runs…" : "Ask OMA to change a campaign…"} />
+        <button type="submit" className="flow-thread-send" aria-label={steers ? "Guide the revision" : "Send to the team lead"}
+          aria-disabled={!ready || undefined} data-ready={ready || undefined}>
+          {sending || steering ? <span className="flow-spinner" aria-hidden="true" /> : <ArrowUp size={14} strokeWidth={2.4} aria-hidden="true" />}
+        </button>
       </form>
+      {error && <p className="ds-problem" role="alert">{error}</p>}
+      {draft}
     </aside>
   );
 }
 
-/** The folded chat: a pill beside the bar with the last reply and how many changes the chat made. */
-export function PlanChatDock({ last, count, revising, onOpen }: { last?: string; count: number; revising: boolean; onOpen: () => void }) {
+/** The Draft button, the submit of the form that confirms the plan. */
+export function DraftButton({ count, revising, confirming }: { count: number; revising: boolean; confirming: boolean }) {
+  const blocked = revising || !count;
   return (
-    <button type="button" className="flow-pc-dock" onClick={onOpen} aria-label="Open the chat to change the plan">
-      <CrewAvatar role="Team lead" size={36} />
-      <span className="flow-pc-dock-text">
-        <span><strong>Change the plan</strong>{count > 0 && <span className="flow-pc-dock-count">{count} {count === 1 ? "change" : "changes"}</span>}</span>
-        <span className="flow-pc-dock-last">{revising ? "Revising your plan…" : last ?? "Chat with the team lead"}</span>
-      </span>
-      <span className="flow-pc-dock-open" aria-hidden="true"><Maximize2 size={14} strokeWidth={2.4} /></span>
-    </button>
+    <Cushion type="submit" tone="coal" size="control" className="flow-thread-draft" disabled={confirming}
+      aria-disabled={blocked || undefined}
+      title={revising ? "Draft once oma-agent finishes revising the plan" : !count ? "Tick at least one campaign" : undefined}
+      onClick={(event) => { if (blocked) event.preventDefault(); }}>
+      {revising ? "Revising the plan…" : `Draft ${count} ${count === 1 ? "campaign" : "campaigns"}`}
+      <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+    </Cushion>
   );
 }

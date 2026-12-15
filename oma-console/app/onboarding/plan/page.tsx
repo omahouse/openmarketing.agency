@@ -1,9 +1,10 @@
-/** Third setup screen: the plan oma-agent drafted, to change or confirm. */
+/** Third setup screen: the campaign ideas oma-agent drafted, to change and draft. */
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { Sea } from "@/components/design-system";
 import { requireUser } from "@/lib/dal";
 import { phaseHome } from "@/lib/onboarding-progress";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
@@ -14,7 +15,7 @@ import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-s
 import { PlanView } from "./plan-view";
 import "./plan.css";
 
-export const metadata: Metadata = { title: "Review your plan" };
+export const metadata: Metadata = { title: "Campaign ideas" };
 
 async function Plan() {
   const user = await requireUser();
@@ -35,7 +36,7 @@ async function Plan() {
 
 export default function PlanPage() {
   return (
-    <Suspense fallback={<div className="flow-plan-hero ds-scene" data-scene="plan" aria-busy="true" />}>
+    <Suspense fallback={<div className="flow-ideas-page" aria-busy="true"><Sea horizon={320} /></div>}>
       <Plan />
     </Suspense>
   );

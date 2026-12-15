@@ -1,13 +1,13 @@
 /**
- * Step 3: the plan. The playbook's positioning and priorities, then the campaigns oma-agent drafted, each with its
- * team and the tools it needs. The user can untick campaigns, which leave the plan only when they confirm, ask for
- * changes, which oma-agent applies before anything is set up, or confirm the plan, which sets up the ticked
- * campaigns paused.
+ * Step 3: campaign ideas. The campaigns oma-agent drafted from the playbook, each a card to tick, with its channels
+ * and its agents. Down the left, the team lead's thread: ask for changes, which oma-agent applies before anything is
+ * set up, then draft the ticked campaigns. Drafting sets sail (Step 4) and lands on Home.
  */
 
 "use client";
 
-import { Check, ChevronDown, MessageSquare, Plug, Plus, X } from "lucide-react";
+import { MessageSquare, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
@@ -15,21 +15,19 @@ import {
   confirmPlan, requestPlanChanges, steerPlanChanges, type ChangesState, type ConfirmState,
 } from "@/app/actions/onboarding";
 import {
-  ChannelChip, HarborWord, CrewAvatar, CrewStack, Cushion, objects, roleLabel, Scene, type HarborTone, type ObjectName,
+  ChannelMark, CrewStack, Cushion, findings, HarborWord, roleLabel, Sailboat, Sea,
 } from "@/components/design-system";
 import type { CampaignPreview } from "@/lib/onboarding-findings";
 import type { OnboardingProgress } from "@/lib/server/onboarding-progress";
 
-import { campaignCount, campaignLook, campaignWord } from "../campaign-look";
-import { asked, landed, leftOut, placed, PlanChat, PlanChatDock, steered, toggled, unsteered, usePlanChat } from "./plan-chat";
-import { OnboardingHeader } from "../onboarding-header";
+import { campaignLook, campaignWord, campaignWordTone } from "../campaign-look";
+import { asked, DraftButton, landed, leftOut, placed, PlanThread, steered, toggled, unsteered, usePlanChat } from "./plan-chat";
+import { SettingSail } from "./setting-sail";
 import { useOnboardingProgress, useTabTitle } from "../use-onboarding-progress";
 
-/** The props that mark the priorities, in order. */
-const priorityLooks: { tone: HarborTone; object: ObjectName }[] = [
-  { tone: "peach", object: "boat" }, { tone: "lilac", object: "wheel" }, { tone: "sky", object: "posts" }, { tone: "lemon", object: "lighthouse" },
-];
 const campaignIdeas = ["Announce our next release", "Grow our community", "Win more demos"];
+/** How long the boat sails before Home opens: until "Shore in sight", on the design's 12 second timeline. */
+const voyageMs = 10_500;
 
 const noChanges: ChangesState = {};
 const notConfirmed: ConfirmState = {};
@@ -40,25 +38,35 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
   const { progress = initial } = useOnboardingProgress(initial);
   const playbook = progress.findings?.find(({ step }) => step === "playbook");
   const campaigns = playbook?.campaigns ?? [];
-  const priorities = playbook?.groups.find(({ label }) => label === "Priorities")?.items.slice(0, 4) ?? [];
-  const roles = [...new Set(campaigns.flatMap(teamOf))];
   const name = progress.brandName ?? site;
-  useTabTitle(`Your plan · ${name}`);
+  useTabTitle(`Campaign ideas · ${name}`);
 
   const [changes, send, sending] = useActionState(requestPlanChanges, noChanges);
   const [confirmation, confirm, confirming] = useActionState(confirmPlan, notConfirmed);
   const router = useRouter();
   const elsewhere = !confirmation.confirmed && !confirming && (progress.phase === "launching" || progress.phase === "saved");
+  // When the user pressed Draft: the boat sets sail then, and Home opens once it's near the shore.
+  const [sailed, setSailed] = useState<number | null>(null);
 
-  // Confirmed, here or in another tab: the first session goes on at Home, where the team lead walks through what's next.
+  // Confirmed in another tab: the first session goes on at Home.
   useEffect(() => {
-    if (elsewhere || confirmation.confirmed) router.replace("/home");
-  }, [elsewhere, confirmation.confirmed, router]);
+    if (elsewhere) router.replace("/home");
+  }, [elsewhere, router]);
+  // Confirmed here: Home opens once the voyage has run, at once for reduced motion.
+  useEffect(() => {
+    if (!confirmation.confirmed) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const left = still || sailed === null ? 0 : Math.max(0, voyageMs - (Date.now() - sailed));
+    const timer = setTimeout(() => router.replace("/home"), left);
+    return () => clearTimeout(timer);
+  }, [confirmation.confirmed, sailed, router]);
+
   const [panel, setPanel] = useState<"add" | null>(null);
   // Between sending a change and the next poll, the board hasn't shown the revision yet.
   const [awaiting, setAwaiting] = useState(false);
   const [drafts, setDrafts] = useState<string[]>([]);
   const [shown, setShown] = useState(changes);
+  const [shownConfirmation, setShownConfirmation] = useState(confirmation);
   const chat = usePlanChat(site);
   const [steering, setSteering] = useState(false);
   const [steerError, setSteerError] = useState<string>();
@@ -71,6 +79,11 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
       const added = /^Add a campaign: (.+)$/s.exec(changes.sent)?.[1];
       if (added) setDrafts([...drafts, added.length > 60 ? `${added.slice(0, 57)}…` : added]);
     }
+  }
+  // A failed confirm brings the plan back, with the error beside the button.
+  if (confirmation !== shownConfirmation) {
+    setShownConfirmation(confirmation);
+    if (confirmation.error) setSailed(null);
   }
   if (awaiting && progress.revising) setAwaiting(false);
   const revising = progress.revising || awaiting;
@@ -87,8 +100,9 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
     if (pending?.sent && !revising && !sending) chat.update((state) => landed(state, campaigns));
   }, [pending?.sent, revising, sending]); // eslint-disable-line react-hooks/exhaustive-deps -- the plan is read as it stands when the revision lands
 
-  const opening = campaigns.length ? `Here’s your plan: ${campaignCount(campaigns.length).toLowerCase()} to start with. Tell me what to add, drop or change, and I’ll update the plan.`
-    : "Tell me what to add, drop or change, and I’ll update the plan.";
+  const opening = campaigns.length
+    ? `I turned your playbook into ${campaigns.length} campaign ${campaigns.length === 1 ? "idea" : "ideas"}. I’ll draft the ones you tick. Fewer drafts means a faster setup, and you can draft the rest later.`
+    : "Tell me what campaigns you want, and I’ll draft the ones you tick.";
   const ask = (text: string) => {
     setSteerError(undefined);
     chat.update((state) => asked(state, text, campaigns, opening));
@@ -118,190 +132,125 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
     send(form);
   };
   const removed = chat.state.removed.filter(({ name }) => !campaigns.some((campaign) => campaign.name === name));
-  // Unticking is instant and only on this screen: the campaign stays in the plan, greyed, until Confirm leaves it out.
+  // Unticking is instant and only on this screen: the campaign stays in the plan until Draft leaves it out.
   const left = leftOut(chat.state, campaigns);
-  const selected = campaigns.length - left.length;
+  const ticked = campaigns.filter(({ id }) => !left.includes(id));
   // Cards keep the place and colour they first had, so a campaign taken out stays where it was, greyed.
   const order = placed(chat.state.order, [...campaigns, ...removed]);
   const cards = [
     ...campaigns.map((campaign) => ({ campaign, off: left.includes(campaign.id), removedInChat: false })),
     ...removed.map((campaign) => ({ campaign, off: true, removedInChat: true })),
   ].map((card) => ({ ...card, place: order.indexOf(card.campaign.name) })).sort((a, b) => a.place - b.place);
-  const changeCount = chat.state.messages.reduce((count, message) => count + (message.changes?.length ?? 0), 0);
-  const lastReply = chat.state.messages.findLast(({ from }) => from === "lead")?.text;
-  const ideas = [
-    ...(campaigns.length > 1 ? [`Drop ${campaigns.at(-1)?.name} for now`] : []),
-    "Add a launch campaign for our next release", "Start with one market first",
-  ];
+  const sailing = sailed !== null && (confirming || Boolean(confirmation.confirmed));
+  const heading = findings.campaigns.src;
 
   return (
-    <div className="flow-plan-page" data-chat={chat.folded ? "folded" : "open"}>
-      <Scene scene="plan" className="flow-plan-hero">
-        <OnboardingHeader current={3} />
-        <div className="flow-plan-head">
-          <span className="ds-pill">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a decorative object from public/ */}
-            <img src={objects.playbook.src ?? undefined} alt="" aria-hidden="true" />
-            Your playbook for {site}
-          </span>
-          <h1>{playbook?.summary || playbook?.title || `Your plan for ${name}`}</h1>
-          {roles.length > 0 && (
-            <span className="ds-pill"><CrewStack roles={roles} size={20} />{roles.length} {roles.length === 1 ? "agent" : "agents"}</span>
-          )}
-        </div>
-        <span className="flow-plan-fade" aria-hidden="true" />
-      </Scene>
+    <div className="flow-ideas-page">
+      <Sea horizon={320}><Sailboat className="flow-ideas-boat" /></Sea>
+      <Link href="/dashboard" className="flow-topbar-close flow-ideas-close" aria-label="Leave setup for now" title="Leave setup for now">
+        <X size={16} strokeWidth={2.2} aria-hidden="true" />
+      </Link>
+      <div className="flow-ideas">
+        <PlanThread total={campaigns.length} ticked={ticked} opening={chat.state.opening ?? opening} messages={chat.state.messages}
+          revising={revising} sending={sending} steering={steering} error={steerError ?? changes.error ?? confirmation.error}
+          onSend={ask} onSteer={steer} onUntick={(id) => chat.update((state) => toggled(state, id))}
+          draft={(
+            <form action={confirm} onSubmit={(event) => {
+              if (revising || !ticked.length) event.preventDefault();
+              else setSailed(Date.now());
+            }}>
+              {left.map((id) => <input key={id} type="hidden" name="leaveOut" value={id} />)}
+              <DraftButton count={ticked.length} revising={revising} confirming={confirming} />
+            </form>
+          )} />
 
-      <div className="flow-plan-body">
-      <div className="flow-plan-col">
-      <main id="main-content" tabIndex={-1} className="flow-plan">
-        {priorities.length > 0 && (
-          <section aria-labelledby="flow-plan-priorities" className="flow-plan-section">
-            <h2 id="flow-plan-priorities" className="ds-kicker">Priorities</h2>
-            <ol className="flow-plan-trail" style={{ "--stops": priorities.length } as CSSProperties}>
-              {priorities.map((item, index) => {
-                const look = priorityLooks[index];
-                return (
-                  <li key={item}>
-                    <span className="flow-plan-stop" data-tint={look.tone} aria-hidden="true">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- a decorative object from public/ */}
-                      <img src={objects[look.object].src ?? undefined} alt="" />
-                    </span>
-                    <strong>{item}</strong>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        )}
-
-        <section aria-labelledby="flow-plan-campaigns" className="flow-plan-section">
-          <div className="flow-plan-intro">
-            <h2 id="flow-plan-campaigns">Campaigns to start with</h2>
-            <p>OMA recommends these. Each one is set up paused, so nothing runs until you connect its tools and press resume.</p>
+        <main id="main-content" tabIndex={-1} className="flow-ideas-board" aria-labelledby="flow-ideas-title">
+          <div className="flow-ideas-head">
+            <h1 id="flow-ideas-title">
+              {/* A decorative picture from public/; next/image would add nothing here. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {heading && <img src={heading} alt="" aria-hidden="true" />}Campaign ideas
+            </h1>
+            <button type="button" className="flow-ideas-custom" onClick={() => setPanel("add")} disabled={revising}>
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />Custom campaign
+            </button>
           </div>
-          <div className="flow-plan-grid">
-            {cards.map(({ campaign, off, removedInChat, place }) => <CampaignCard key={`${removedInChat ? "chat" : "plan"}-${campaign.id}`}
+          <ol className="flow-ideas-grid">
+            {cards.map(({ campaign, off, removedInChat, place }) => <IdeaCard key={`${removedInChat ? "chat" : "plan"}-${campaign.id}`}
               campaign={campaign} index={place} mark={off ? undefined : chat.state.marks[campaign.name]} off={off}
               removedInChat={removedInChat} busy={removedInChat && (revising || sending)}
               onToggle={() => removedInChat ? ask(`Bring back the ${campaign.name} campaign.`)
                 : chat.update((state) => toggled(state, campaign.id))} />)}
             {drafts.map((title) => <DraftCard key={title} title={title} />)}
-            <button type="button" className="flow-plan-add" onClick={() => setPanel("add")} disabled={revising}>
-              <span className="ds-cushion flow-plan-add-icon" data-tone="white" aria-hidden="true"><Plus size={28} strokeWidth={2.6} /></span>
-              <span className="flow-plan-add-title">Add a campaign</span>
-              <span className="flow-plan-add-copy">Describe what you want. oma-agent drafts it and gives it its own agents.</span>
-            </button>
-          </div>
-        </section>
-      </main>
-
-      <div className="flow-planbar-dock">
-        <div className="flow-planbar">
-          <div className="flow-planbar-copy">
-            <strong>{selected} {selected === 1 ? "campaign" : "campaigns"} selected</strong>
-            <span>{left.length
-              ? `${left.length} left out. ${left.length === 1 ? "It leaves" : "They leave"} the plan when you confirm.`
-              : "Nothing runs yet. Next you connect their apps and start each one."}</span>
-            {(confirmation.error || (chat.folded && changes.error)) && <span className="flow-plan-error" role="alert">{confirmation.error ?? changes.error}</span>}
-          </div>
-          <form action={confirm}>
-            {left.map((id) => <input key={id} type="hidden" name="leaveOut" value={id} />)}
-            <Cushion type="submit" tone={revising || !selected ? "idle" : "navy"}
-              disabled={confirming} aria-disabled={revising || !selected || undefined}
-              title={revising ? "Confirm once oma-agent finishes revising the plan" : !selected ? "Tick at least one campaign" : undefined}
-              onClick={(event) => { if (revising || !selected) event.preventDefault(); }}>
-              <Check size={18} strokeWidth={2.8} aria-hidden="true" />{revising ? "Revising the plan…" : "Confirm plan"}
-            </Cushion>
-          </form>
-        </div>
-        {chat.folded && <PlanChatDock last={lastReply} count={changeCount} revising={revising}
-          onOpen={() => chat.update((state) => ({ ...state, folded: false }))} />}
-      </div>
-      </div>
-      {!chat.folded && <PlanChat messages={chat.state.messages} opening={chat.state.opening ?? opening} ideas={ideas} revising={revising} sending={sending}
-        steering={steering} error={steerError ?? changes.error} onSend={ask} onSteer={steer}
-        onFold={() => chat.update((state) => ({ ...state, folded: true }))} />}
+          </ol>
+        </main>
       </div>
 
       {panel === "add" && <AddCampaign send={askToAdd} sending={sending} onClose={() => setPanel(null)} />}
-      {(confirming || confirmation.confirmed) && (
-        <div className="flow-plan-working" role="status">
-          <div className="ds-card"><span className="ds-ring" style={{ "--ring-size": "20px" } as CSSProperties} aria-hidden="true" />
-            Setting up {campaignCount(selected).toLowerCase()}…</div>
-        </div>
-      )}
+      {sailing && <SettingSail count={ticked.length} />}
     </div>
   );
 }
 
 const markLabels = { added: "Added in chat", updated: "Updated in chat" } as const;
 
-function CampaignCard({ campaign, index, mark, off, removedInChat, busy, onToggle }: {
+function IdeaCard({ campaign, index, mark, off, removedInChat, busy, onToggle }: {
   campaign: CampaignPreview; index: number; mark?: "added" | "updated"; off?: boolean; removedInChat?: boolean; busy: boolean;
   onToggle: () => void;
 }) {
-  const look = campaignLook(index);
+  const word = campaignWord(campaign.name, campaign.description);
+  const tone = campaignWordTone(word) ?? campaignLook(index).tone;
   const team = teamOf(campaign);
-  const shownNames = team.slice(0, 2).join(", ") + (team.length > 2 ? ` +${team.length - 2}` : "");
   const tag = removedInChat ? "Removed in chat" : !off && mark && markLabels[mark];
   return (
-    <article className="flow-camp ds-card" data-off={off || undefined}>
-      <div className="flow-camp-tile" data-tint={look.tone}>
-        {tag && <span className="flow-camp-mark" data-kind={removedInChat ? "removed" : mark}><MessageSquare size={13} strokeWidth={2.6} aria-hidden="true" />{tag}</span>}
-        <span className="ds-wake"><HarborWord word={campaignWord(campaign.name)} tone={look.tone} /></span>
-        {off && <span className="flow-camp-skip">{removedInChat ? "Not added" : "Left out"}</span>}
-        <button type="button" className="flow-camp-pick" aria-pressed={!off} disabled={busy}
-          aria-label={off ? `Bring ${campaign.name} back into the plan` : `Leave ${campaign.name} out of the plan`}
-          title={busy ? "Wait for the team lead to finish revising the plan" : off ? "Bring it back" : "Leave it out"} onClick={onToggle}>
-          <Check size={17} strokeWidth={3} aria-hidden="true" />
+    <li className="flow-idea" data-tint={tone} data-off={off || undefined} data-removed={removedInChat || undefined}>
+      <div className="flow-idea-band">
+        <HarborWord word={word} tone={tone} />
+        {tag && <span className="flow-idea-mark"><MessageSquare size={12} strokeWidth={2.6} aria-hidden="true" />{tag}</span>}
+        <button type="button" role="checkbox" className="flow-idea-tick" aria-checked={!off} disabled={busy}
+          aria-label={removedInChat ? `Bring ${campaign.name} back into the plan` : `Draft ${campaign.name}`}
+          title={busy ? "Wait for the team lead to finish revising the plan" : removedInChat ? "Bring it back" : undefined} onClick={onToggle}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
         </button>
       </div>
-      <div className="flow-camp-body">
-        <h3>{campaign.name}</h3>
+      <div className="flow-idea-body">
+        <h2>{campaign.name}</h2>
         {campaign.description && <p>{campaign.description}</p>}
-        <dl>
-          {campaign.tools.length > 0 && (
-            <div className="flow-camp-tools">
-              <dt><Plug size={14} aria-hidden="true" />Connect before it runs</dt>
-              <dd>{campaign.tools.map((tool) => <ChannelChip key={tool} name={tool} />)}</dd>
-            </div>
-          )}
-          {team.length > 0 && (
-            <div>
-              <dt className="sr-only">Team</dt>
-              <dd>
-                <details className="flow-team">
-                  <summary><CrewStack roles={team} /><span>{shownNames}</span><ChevronDown size={15} strokeWidth={2.4} aria-hidden="true" /></summary>
-                  <ul>
-                    {team.map((role, member) => <li key={member}><CrewAvatar role={role} /><strong>{role}</strong></li>)}
-                  </ul>
-                </details>
-              </dd>
-            </div>
-          )}
-        </dl>
+        {campaign.tools.length > 0 && (
+          <section>
+            <h3>Channels</h3>
+            <ul className="flow-idea-tools">
+              {campaign.tools.map((tool) => <li key={tool} title={tool}><ChannelMark name={tool} size={13} /><span className="sr-only">{tool}</span></li>)}
+            </ul>
+          </section>
+        )}
+        {team.length > 0 && (
+          <section>
+            <h3>Agents</h3>
+            <CrewStack roles={team} size={26} label={`Agents: ${team.join(", ")}`} />
+          </section>
+        )}
       </div>
-    </article>
+    </li>
   );
 }
 
 /** A campaign the user asked for, shown while oma-agent drafts it into the plan. */
 function DraftCard({ title }: { title: string }) {
   return (
-    <article className="flow-camp ds-card ds-card-in">
-      <div className="flow-camp-tile" data-tint="lemon">
-        <span className="flow-camp-yours">Yours</span>
-        <span className="ds-wake"><HarborWord word={campaignWord(title)} tone="lemon" /></span>
+    <li className="flow-idea ds-card-in" data-tint="lemon">
+      <div className="flow-idea-band">
+        <HarborWord word={campaignWord(title)} tone="lemon" />
+        <span className="flow-idea-mark">Yours</span>
       </div>
-      <div className="flow-camp-body">
-        <h3>{title}</h3>
+      <div className="flow-idea-body">
+        <h2>{title}</h2>
         <p>From your note. You can edit the plan from Campaigns after setup.</p>
-        <span role="status" className="flow-camp-drafting">
-          <span className="ds-ring" style={{ "--ring-size": "14px" } as CSSProperties} aria-hidden="true" />oma-agent is drafting this campaign
+        <span role="status" className="flow-idea-drafting">
+          <span className="flow-spinner" aria-hidden="true" />oma-agent is drafting this campaign
         </span>
       </div>
-    </article>
+    </li>
   );
 }
 
@@ -317,11 +266,11 @@ function AddCampaign({ send, sending, onClose }: { send: (form: FormData) => voi
       <button type="button" className="flow-drawer-scrim" aria-label="Close" onClick={onClose} />
       <aside className="flow-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="flow-add-title">
         <div className="flow-drawer-top">
-          <span className="ds-eyebrow">Your plan</span>
+          <span className="ds-eyebrow">Campaign ideas</span>
           <Cushion type="button" aria-label="Close" onClick={onClose} className="flow-drawer-close"><X size={18} strokeWidth={2.4} aria-hidden="true" /></Cushion>
         </div>
-        <h2 id="flow-add-title">Add a campaign</h2>
-        <p>Say what it should do in a sentence. oma-agent drafts the plan, picks its agents and adds it to your list.</p>
+        <h2 id="flow-add-title">Custom campaign</h2>
+        <p>Say what it should do in a sentence. oma-agent drafts the idea, picks its agents and adds it to your list.</p>
         <form action={send} className="flow-drawer-form">
           <input type="hidden" name="kind" value="add" />
           <label htmlFor="flow-add-box">What should this campaign do?</label>
@@ -334,14 +283,14 @@ function AddCampaign({ send, sending, onClose }: { send: (form: FormData) => voi
             ))}</div>
           </div>
           <div className="flow-drawer-actions">
-            <Cushion type="submit" tone={ready ? "navy" : "idle"} aria-disabled={!ready || undefined}
+            <Cushion type="submit" tone={ready ? "coal" : "idle"} aria-disabled={!ready || undefined}
               onClick={(event) => { if (!ready) event.preventDefault(); }}>
               {sending ? <span className="ds-ring" style={{ "--ring-size": "16px" } as CSSProperties} aria-hidden="true" />
-                : <Plus size={17} strokeWidth={2.6} aria-hidden="true" />}Draft this campaign
+                : <Plus size={17} strokeWidth={2.6} aria-hidden="true" />}Add this idea
             </Cushion>
           </div>
         </form>
-        <p className="flow-drawer-hint">For any other change, message the team lead in the chat.</p>
+        <p className="flow-drawer-hint">For any other change, ask OMA in the thread.</p>
       </aside>
     </div>
   );
