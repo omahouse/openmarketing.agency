@@ -1,6 +1,6 @@
 # Product Hunt orchestrator example
 
-Use this variant of `product-launch__orchestrator` when the campaign covers Product Hunt. A Product Hunt launch is a campaign of its own, worked in the `product-hunt-launch` play of `oma-campaigns` (week plan, research, assets, posts, launch day, reply notes); this review finds the release worth launching and hands it to that campaign. Before saving, name the verified release sources and the Product Hunt launch history to check. Adapt the campaign ID if the workspace uses a different one. This is the campaign's one orchestrator, not an extra agent beside it.
+Use this variant of `product-launch__orchestrator` when the campaign covers Product Hunt. A Product Hunt launch is a campaign of its own (week plan, research, assets, posts, launch day, reply notes); this review finds the release worth launching and hands it to that campaign. Before saving, name the verified release sources and the Product Hunt launch history to check. Adapt the campaign ID if the workspace uses a different one. This is the campaign's one orchestrator, not an extra agent beside it.
 
 ## `config.yaml`
 

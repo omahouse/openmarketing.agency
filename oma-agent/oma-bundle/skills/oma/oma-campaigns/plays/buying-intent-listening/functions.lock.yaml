@@ -1,0 +1,17 @@
+# Function versions this play calls. A pin moves only after the new version passes all its gates and the
+# claim check, and wins or ties its blind duels against the pinned version or a control.
+play: buying-intent-listening
+play_version: 8
+contract: 2
+claim_check: 1
+functions:
+  intent-check: 2
+  answer-write: 4
+programs:
+  decide.py: functions/intent-check/scripts/decide.py
+  gates: functions/answer-write/scripts/gates_answer.py
+  card: functions/answer-write/scripts/card_answer.py
+  profile: functions/listening-setup/scripts/apply_profile.py
+  calibrate: functions/listening-setup/scripts/calibrate.py
+  profiles: functions/listening-setup/data/profiles.json
+  venues: functions/listening-setup/data/venues.json

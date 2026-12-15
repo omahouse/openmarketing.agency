@@ -21,7 +21,7 @@ Run `hermes --run-module hermes_cli.oma_campaigns launches` for the current list
 
 ## Plan the launches
 
-Launch boards belong to the campaign that owns Authority (its `launch-boards` workstream, worked play `launch-boards`), or to a launch campaign of their own when search isn't a priority. Consider them for any product people can try now, whatever the audience: each launch also earns a permanent page and a backlink. Product Hunt is planned separately, as its own campaign: see [Product Hunt launch campaigns](#product-hunt-launch-campaigns).
+Launch boards belong to the campaign that owns Authority (its `launch-boards` workstream), or to a launch campaign of their own when search isn't a priority. Consider them for any product people can try now, whatever the audience: each launch also earns a permanent page and a backlink. Product Hunt is planned separately, as its own campaign: see [Product Hunt launch campaigns](#product-hunt-launch-campaigns).
 
 
 1. **Pick the boards that fit.** Leave Fazier out: it signs in only with Google. Every other board takes software. DevHunt takes developer tools only. Leave a board out when the product doesn't fit, and say why in the plan.
@@ -32,7 +32,7 @@ Launch boards belong to the campaign that owns Authority (its `launch-boards` wo
 
 ## Product Hunt launch campaigns
 
-A Product Hunt launch is a campaign of its own, worked in the [Product Hunt launch play](../plays/product-hunt-launch/play.yaml) and its [rules](../plays/product-hunt-launch/rules.md). Product Hunt's own rules, and why the play works as it does, are in [the channel file](../channels/product_hunt.md). In short:
+A Product Hunt launch is a campaign of its own. Product Hunt's own rules, and why the play works as it does, are in [the channel file](../channels/product_hunt.md). In short:
 
 - **Its length comes from the account and the audience, never from skipped work.** Week 1 measures the maker's account (age, activity, followers, earlier launches) and the reach the brand can bring in the first four hours, then sets 2 to 4 weeks before launch plus 1 week after. A short plan runs the same work in parallel.
 - **The launch day is chosen, then scheduled at most 30 days ahead** with a complete page: copy, thumbnail, gallery and film all approved before the launch is submitted.
