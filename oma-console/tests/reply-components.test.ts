@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { ReplyBlocksProvider, ReplyCard, sourceLink } from "../components/reply-blocks";
-import { ReplyView } from "../components/reply-view";
+import { replyAction, ReplyView } from "../components/reply-view";
 import {
   campaignWeek, comingUp, mayMiss, needsYou, periodRange, reviewKind, waitingForOk, wentOut, youtubeId, type ReplyData, type ReplyPublication,
 } from "../lib/reply-blocks";
@@ -134,8 +134,8 @@ test("A reply's program draws as Harbor components, and the OMA blocks wait for 
     createElement(ReplyView, { source: program, streaming: false })));
   assert.match(html, /class="rb-chart"/);
   assert.match(html, /Signups by day/);
-  assert.match(html, /<ol class="rb-list"><li><i aria-hidden="true"><\/i>/, "reasons of equal weight get dots");
-  assert.match(html, /<strong>Google stopped finding the blog archive<\/strong><small>Search visits fell by a third/);
+  assert.match(html, /<ol class="rb-list"><li><span><strong>Google stopped finding the blog archive<\/strong><small>Search visits fell by a third/,
+    "reasons of equal weight have nothing in front");
   assert.match(html, /class="rb-callout" data-tone="success"/);
   assert.match(html, /<button type="button">Approve the tutorial for tomorrow/);
   assert.match(html, /<span class="rb-eyebrow">Sources<\/span>/);
@@ -245,4 +245,73 @@ test("A card leaves out a part it couldn't build, and draws nothing when that wa
   assert.match(mixed, /Both fixes are ready\./);
   assert.doesNotMatch(mixed, />(0|NaN)</, "no bare value shows");
   assert.doesNotMatch(render('root = Card([at-risk])\nat-risk = TextContent("Lost")'), /rb-card/);
+});
+
+/** The OpenUI chat parts the OMA Chat library draws, with the copy of its docs. */
+const openuiParts = `root = Card([head, sub, md, note, quiet, tags, tag, list, steps, receipt, numbers, metric, who, acts, more, rows, slides, row])
+head = CardHeader("Reddit plan", "Runs Mon, Wed and Fri")
+sub = InlineHeader("This week", "3 jobs, 1 waiting on you")
+md = MarkDownRenderer("### Why these communities?\nThey allow vendor replies when you say who you are.", "sunk")
+note = Callout("danger", "Two replies are waiting", "Approve them so they go out today.")
+quiet = TextCallout("info", "Heads up", "Reddit limits new accounts to 2 posts a day.")
+tags = TagBlock(["Runs every day", "Reddit and X"])
+tag = Tag("Posted", null, "md", "success")
+list = ListBlock([ListItem("Answer the question first", "Then say who you are"), ListItem("Scout", "Finds people asking", "search", @ToAssistant("Tell me about Scout"))], "number")
+steps = Steps([StepsItem("Connect and learn the rules", "Connect Reddit, X and your blog", "done"), StepsItem("Find people asking", "Mon, Wed and Fri", "current"), StepsItem("You approve, then it posts", "Nothing posts without your OK")])
+receipt = EntityList([{left: "Search for threads", right: "Mon, Wed, Fri"}, {left: "Draft replies", right: "Every day"}], "default", {left: "Step", right: "When"}, {left: "Total", right: "3 jobs"})
+numbers = Stack([Text("17", "replies", "md", true, "number"), Separator("vertical", false), Text("4", "pages", "md", true)], "row", "s")
+metric = Metric("1,284", "1,102", {direction: "up", value: "12%"}, "replies this month")
+who = IconText("Five agents", "Working on your plan", "users", "info", "m", "horizontal")
+acts = Buttons([Button("Approve plan"), Button("Ask for changes", null, "secondary"), Button("Delete reply", null, "tertiary", "destructive")])
+more = IconButton("Edit draft", "pencil", null, "secondary", "medium", "circle")
+rows = Accordion([AccordionItem("why", "Why these communities?", [TextContent("They allow vendor replies.")]), AccordionItem("limits", "Posting limits", [TextContent("Two a day.")])])
+slides = Carousel([[CardHeader("r/selfhosted", "12 threads this week"), Tag("Hot", null, "sm", "warning")], [CardHeader("r/opensource", "5 threads this week"), Tag("Steady", null, "sm", "info")]], "sunk")
+row = Separator()`;
+
+test("OpenUI's chat parts parse and draw as the OMA Chat library", () => {
+  const { root, meta } = parser.parse(openuiParts);
+  assert.equal(root?.typeName, "Card");
+  assert.deepEqual(meta.errors, []);
+  assert.deepEqual(meta.unresolved, []);
+  const html = renderToStaticMarkup(createElement(ReplyBlocksProvider, { ask: () => {}, read: async () => ({ ok: true as const, data }), version: 1 },
+    createElement(ReplyView, { source: openuiParts, streaming: false })));
+  assert.doesNotMatch(html, /couldn’t be shown/);
+  assert.match(html, /<div class="rb-inline-header"><h4>This week<\/h4><p>3 jobs, 1 waiting on you<\/p><\/div>/);
+  assert.match(html, /class="rb-md" data-variant="sunk"/);
+  assert.match(html, /class="rb-callout" data-tone="danger"/);
+  assert.match(html, /class="rb-text-callout" data-tone="info"/);
+  assert.match(html, /<span class="rb-tag" data-size="md" data-variant="success">Posted<\/span>/);
+  assert.match(html, /<ol class="rb-list" data-numbered="true"><li><b aria-hidden="true">1<\/b>/);
+  assert.match(html, /<li><button type="button"><b aria-hidden="true">2<\/b><span><strong>Scout<\/strong>/, "a row with an action is a button");
+  assert.match(html, /<li data-state="done">/);
+  assert.match(html, /<li data-state="current">/);
+  assert.match(html, /<li data-state="upcoming">/, "a step with no state is still to come");
+  assert.match(html, /<dl class="rb-entities" data-size="default"><div class="rb-entity" data-kind="header"><dt>Step<\/dt><dd>When<\/dd>/);
+  assert.match(html, /data-kind="footer"><dt>Total<\/dt><dd>3 jobs<\/dd>/);
+  assert.match(html, /class="rb-separator" data-orientation="vertical" role="separator" aria-orientation="vertical"/);
+  assert.match(html, /<s>1,102<\/s><span class="rb-trend" data-direction="up" aria-label="up 12 percent">/);
+  assert.match(html, /class="rb-tile" data-variant="info"/);
+  assert.match(html, /<button type="button" class="rb-button" data-variant="primary" data-type="normal" data-size="medium">Approve plan<\/button>/);
+  assert.match(html, /data-variant="tertiary" data-type="destructive" data-size="medium">Delete reply<span aria-hidden="true">→<\/span>/);
+  assert.match(html, /class="rb-icon-button" data-variant="secondary" data-size="medium" data-shape="circle" aria-label="Edit draft"/);
+  assert.match(html, /aria-expanded="false"[^>]*><span>Why these communities\?<\/span>/, "accordion rows start closed");
+  assert.match(html, /class="rb-carousel" data-variant="sunk"/);
+  assert.match(html, /aria-label="Next"/);
+
+  const streaming = renderToStaticMarkup(createElement(ReplyView, { source: 'root = Card([b])\nb = Buttons([Button("Approve plan")])', streaming: true }));
+  assert.match(streaming, /data-size="medium" disabled="">Approve plan/, "no acting on half an answer");
+});
+
+test("A press in a reply sends the person's next message, with a form's values, or opens a safe link", () => {
+  assert.deepEqual(replyAction({ type: "continue_conversation", params: {}, humanFriendlyMessage: "Approve plan" }), { kind: "say", text: "Approve plan" });
+  assert.deepEqual(replyAction({
+    type: "continue_conversation", params: {}, humanFriendlyMessage: "Add community", formName: "add",
+    formState: { add: { community: { value: "r/selfhosted" }, perDay: { value: "2" }, channels: { value: { reddit: true, x: false } } } },
+  }), { kind: "say", text: "Add community\n\n- community: r/selfhosted\n- perDay: 2\n- channels: reddit" });
+  assert.deepEqual(replyAction({ type: "open_url", params: { url: "/approvals" }, humanFriendlyMessage: "" }), { kind: "open", href: "/approvals", inside: true });
+  assert.deepEqual(replyAction({ type: "open_url", params: { url: "https://example.com/a" }, humanFriendlyMessage: "" }),
+    { kind: "open", href: "https://example.com/a", inside: false });
+  assert.equal(replyAction({ type: "open_url", params: { url: "javascript:alert(1)" }, humanFriendlyMessage: "" }), null);
+  assert.equal(replyAction({ type: "continue_conversation", params: {}, humanFriendlyMessage: "  " }), null);
+  assert.equal(replyAction({ type: "delete_everything", params: {}, humanFriendlyMessage: "Go" }), null);
 });

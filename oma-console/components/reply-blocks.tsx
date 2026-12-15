@@ -10,17 +10,18 @@
  */
 
 import {
-  ArrowRight, CalendarDays, Check, ChevronDown, Clock, DollarSign, Eye, FileText, Flag, Globe, Hand, Heart, Image as Picture,
+  ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, Clock, DollarSign, Eye, FileText, Flag, Globe, Hand, Heart, Image as Picture,
   Info, Lightbulb, Link2, Lock, Mail, MessageCircle, MousePointerClick, Rocket, Search, Star, Target, ThumbsUp, TrendingDown,
   TrendingUp, TriangleAlert, User, Users, Video, X, type LucideIcon,
 } from "lucide-react";
+import { useIsStreaming, useTriggerAction } from "@openuidev/react-lang";
 import Link from "next/link";
 import {
   createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from "react";
 
-import { objects } from "@/components/design-system";
 import { PlatformMark } from "@/components/native-preview";
+import { ChatCallout } from "@/components/reply-openui";
 import { useNow } from "@/components/use-now";
 import { MarkdownContent } from "@/components/workspace-document";
 import type { Item } from "@/components/native/parts";
@@ -102,7 +103,7 @@ export function useReplyData() {
   return blocks;
 }
 
-/* Layout and words: OpenUI's own components, as the board draws them. */
+/* Layout and words: OpenUI's own components, as the OMA Chat library draws them (`reply-openui.tsx` has the rest). */
 
 type Source = { url?: string; title: string; sourceName: string };
 
@@ -140,22 +141,11 @@ export function ReplyText({ text, size }: { text: string; size?: string }) {
   return <div className="rb-text" data-size={size ?? "default"}><MarkdownContent className="doc-chat" text={text} /></div>;
 }
 
-/** Each callout tone carries its own object, as on the board and in documents. */
-const calloutObjects = {
-  info: objects.lighthouse, success: objects.island, warning: objects.buoy, error: objects.lifebuoy, neutral: objects.bottle,
-} as const;
-
 export function ReplyCallout({ variant, title, description }: { variant: string; title: string; description: string }) {
-  const tone = variant in calloutObjects ? variant as keyof typeof calloutObjects : "info";
-  const art = calloutObjects[tone];
-  return <div className="rb-callout" data-tone={tone}>
-    {/* eslint-disable-next-line @next/next/no-img-element -- the design system's own object */}
-    {art.src && <img src={art.src} alt="" aria-hidden="true" />}
-    <div>{title && <strong>{title}</strong>}{description && <MarkdownContent className="doc-chat" text={description} />}</div>
-  </div>;
+  return <ChatCallout variant={variant} title={title} description={description} />;
 }
 
-/** The icons a list item can carry, each with the tone it is drawn in: good, bad and warning ones colour the ball. */
+/** The icons a list item can carry, each with the tone its tile takes: good, bad and warning ones colour it. */
 export const listIcons: Record<string, [LucideIcon, "good" | "bad" | "warning" | "plain"]> = {
   check: [Check, "good"], x: [X, "bad"], alert: [TriangleAlert, "warning"], info: [Info, "plain"],
   "trending-up": [TrendingUp, "good"], "trending-down": [TrendingDown, "bad"], target: [Target, "plain"], flag: [Flag, "plain"],
@@ -167,18 +157,27 @@ export const listIcons: Record<string, [LucideIcon, "good" | "bad" | "warning" |
   hand: [Hand, "plain"], lock: [Lock, "plain"],
 };
 
-export function ReplyList({ items, variant }: { items: { title: string; subtitle?: string; icon?: string }[]; variant?: string }) {
+type ListRow = { title: string; subtitle?: string; icon?: string; action?: unknown };
+
+/** One row of a ListBlock; with an action, the row is a button that shows a chevron. */
+function ListRow({ item, index, numbered }: { item: ListRow; index: number; numbered: boolean }) {
+  const trigger = useTriggerAction();
+  const streaming = useIsStreaming();
+  const [Icon, tone] = item.icon ? listIcons[item.icon] ?? [] : [];
+  const front = numbered ? <b aria-hidden="true">{index + 1}</b>
+    : Icon ? <span className="rb-icon" data-tone={tone} aria-hidden="true"><Icon size={14} strokeWidth={2.4} /></span> : null;
+  const words = <span><strong>{item.title}</strong>{item.subtitle && <small>{item.subtitle}</small>}</span>;
+  if (!item.action) return <li>{front}{words}</li>;
+  return <li><button type="button" disabled={streaming}
+    onClick={() => void trigger(item.title, undefined, item.action as Parameters<typeof trigger>[2])}>
+    {front}{words}<ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+  </button></li>;
+}
+
+export function ReplyList({ items, variant }: { items: ListRow[]; variant?: string }) {
   const numbered = variant === "number";
   return <ol className="rb-list" data-numbered={numbered || undefined}>
-    {items.map((item, index) => {
-      const [Icon, tone] = item.icon ? listIcons[item.icon] ?? [] : [];
-      return <li key={index}>
-        {numbered ? <b aria-hidden="true">{index + 1}</b>
-          : Icon ? <span className="rb-icon" data-tone={tone} aria-hidden="true"><Icon size={16} strokeWidth={2.4} /></span>
-          : <i aria-hidden="true" />}
-        <span><strong>{item.title}</strong>{item.subtitle && <small>{item.subtitle}</small>}</span>
-      </li>;
-    })}
+    {items.map((item, index) => <ListRow key={index} item={item} index={index} numbered={numbered} />)}
   </ol>;
 }
 
@@ -187,7 +186,7 @@ export function ReplyFollowUps({ items }: { items: string[] }) {
   if (!items.length) return null;
   return <div className="rb-followups" role="group" aria-label="Suggested next messages">
     {items.map((text, index) => <button key={index} type="button" disabled={!ask} onClick={() => ask?.(text)}>
-      {text}<ArrowRight size={15} strokeWidth={2.6} aria-hidden="true" />
+      {text}<span aria-hidden="true">→</span>
     </button>)}
   </div>;
 }
@@ -197,23 +196,32 @@ export function ReplySections({ sections, foldable }: { sections: { trigger: str
     {sections.map(({ trigger, content }, index) => foldable === false
       ? <section key={index} className="rb-section"><h4>{trigger}</h4><div>{content}</div></section>
       : <details key={index} className="rb-section" open={index === 0 || undefined}>
-        <summary><span>{trigger}</span><i aria-hidden="true"><ChevronDown size={15} strokeWidth={2.6} /></i></summary>
+        <summary><span>{trigger}</span><ChevronDown size={16} strokeWidth={2} aria-hidden="true" /></summary>
         <div>{content}</div>
       </details>)}
   </div>;
 }
 
-export function ReplySteps({ items }: { items: { title: string; details: string }[] }) {
+/** A step is done, the current one, or still to come; one with no state is still to come. */
+export type StepState = "done" | "current" | "upcoming";
+
+export function ReplySteps({ items }: { items: { title: string; details: string; state?: StepState }[] }) {
   return <ol className="rb-steps">
-    {items.map((item, index) => <li key={index}>
-      <b aria-hidden="true">{index + 1}</b>
-      <div><strong>{item.title}</strong>{item.details && <MarkdownContent className="doc-chat" text={item.details} />}</div>
-    </li>)}
+    {items.map((item, index) => {
+      const state = item.state ?? "upcoming";
+      return <li key={index} data-state={state}>
+        <b aria-hidden="true"><span>{state === "done" ? <Check size={11} strokeWidth={3} /> : index + 1}</span></b>
+        <div>
+          <strong>{item.title}{state !== "upcoming" && <span className="sr-only">{state === "done" ? " (done)" : " (now)"}</span>}</strong>
+          {item.details && <MarkdownContent className="doc-chat" text={item.details} />}
+        </div>
+      </li>;
+    })}
   </ol>;
 }
 
 export function ReplyTags({ tags, size }: { tags: string[]; size?: string }) {
-  return <ul className="rb-tags" data-size={size ?? "md"}>{tags.map((tag, index) => <li key={index}>{tag}</li>)}</ul>;
+  return <ul className="rb-tags" data-size={size ?? "sm"}>{tags.map((tag, index) => <li key={index}>{tag}</li>)}</ul>;
 }
 
 /* OMA blocks: the workspace's own facts, read in the browser. */

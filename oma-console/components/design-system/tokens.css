@@ -80,6 +80,30 @@
   --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
   --soft: cubic-bezier(0.45, 0, 0.55, 1);
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /*
+   * Chat: the quieter set the chat's reply components are drawn with (white surfaces with a hairline, the composer's
+   * warm grey, one strong colour at most).
+   */
+  --chat-ink: #14232e;          --chat-muted: #6b7680;        --chat-faint: #9aa3aa;        --chat-accent: #276392;
+  --chat-positive: #3f9a5c;     --chat-negative: #c2410c;     --chat-icon: #3e4a54;
+  --chat-surface: #fff;         --chat-subtle: #f7f5f1;       --chat-field: #f4f2ee;        --chat-approve: #e3f2e7;
+  --chat-bar: #dce3e7;          --chat-track: #efece6;        --chat-foot: #fbfaf8;         --chat-send: #000;
+  --chat-edge: #ece9e4;         --chat-edge-strong: #e2ded7;  --chat-row: #f0ede8;
+  --chat-button-bevel: inset 0 2px 3px rgba(255, 255, 255, 0.28), inset 0 -3px 5px rgba(0, 0, 0, 0.45),
+    inset 2px 0 6px rgba(138, 132, 126, 0.25);
+  --chat-card-shadow: 0 1px 2px rgba(27, 27, 34, 0.04), 0 8px 20px -6px rgba(27, 27, 34, 0.05),
+    0 16px 40px -12px rgba(31, 77, 115, 0.05), inset 0 2px 3px rgba(255, 255, 255, 0.9), inset 0 -3px 6px rgba(140, 133, 120, 0.06);
+  --chat-field-inset: inset 0 2px 5px rgba(61, 51, 36, 0.12), inset 0 0 1px rgba(61, 51, 36, 0.06), inset 0 -1px 1px rgba(255, 255, 255, 0.8);
+  --chat-field-focus: 0 1px 2px rgba(27, 27, 34, 0.05), 0 10px 28px -6px rgba(27, 27, 34, 0.08);
+  --chat-tile-shadow: 0 2px 6px rgba(61, 51, 36, 0.14);
+  --chat-pop-shadow: 0 8px 20px -6px rgba(27, 27, 34, 0.08), 0 1px 2px rgba(27, 27, 34, 0.05);
+  /* Tones: the band, the icon tile on it and the strong colour (icons, a footer's figure). */
+  --chat-info-fill: #e6eef4;    --chat-info-tile: #d6e3ee;    --chat-info: #3b6fd8;
+  --chat-success-fill: #e3f2e7; --chat-success-tile: #cfe8d6; --chat-success: #3f9a5c;
+  --chat-warning-fill: #fbf1da; --chat-warning-tile: #f6e2b3; --chat-warning: #c08a1e;
+  --chat-danger-fill: #fde4dd;  --chat-danger-tile: #fbd3c8;  --chat-danger: #d0533f;
+  --chat-neutral-fill: #f4f2ee; --chat-neutral-tile: #ece9e4; --chat-neutral: #6b7680;
 }
 
 /* `data-tint` picks a colour for any surface that reads --harbor, --harbor-top, --harbor-deep and --harbor-shade. */

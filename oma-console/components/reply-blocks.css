@@ -1,258 +1,273 @@
 /*
- * The team lead's reply components, as the OpenUI × Harbor board draws them: soft slabs, grooves between parts, gold
- * number balls, icon balls, white pill chips and stills with a play ball. Link rules use two classes, so the chat's own rule for every link in a message
- * doesn't recolour them.
+ * The team lead's reply components, as the OMA Chat library draws OpenUI: white surfaces with a hairline, the
+ * composer's warm grey for soft fills, a black bevelled primary button, and one strong colour at most. Values come from
+ * the --chat-* tokens. Link rules use two classes, so the chat's own rule for every link in a message doesn't recolour
+ * them.
  */
 
-.rb-reply { margin-top: 10px; min-width: 0; }
-.rb-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.rb-note { margin: 0; color: var(--ds-muted); font-size: 13.5px; line-height: 1.45; }
-.rb-eyebrow { color: var(--ds-muted); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.rb-reply { margin-top: 10px; min-width: 0; color: var(--chat-ink); }
+.rb-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rb-note { margin: 0; color: var(--chat-muted); font-size: 13.5px; line-height: 19px; }
+.rb-eyebrow { color: var(--chat-faint); font-size: 11px; font-weight: 600; line-height: 14px; letter-spacing: 0.6px; text-transform: uppercase; }
+.rb-card :is(h3, h4, p, dl, dd, ol, ul) { margin: 0; }
 
 /* Words */
-.rb-header { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.rb-header h3 { margin: 0; color: var(--ds-ink); font-family: var(--ds-display); font-size: 19px; font-weight: 800; line-height: 1.2; letter-spacing: -0.015em; }
-.rb-header p { margin: 0; color: var(--ds-muted); font-size: 14px; line-height: 1.45; }
-.rb-text { min-width: 0; }
-.rb-text[data-size="small"] { color: var(--ds-muted); font-size: 13px; }
-.rb-text[data-size="large"] { color: var(--ds-ink); font-size: 18px; font-weight: 600; }
-.rb-text[data-size="small-heavy"] { color: var(--ds-ink); font-size: 13px; font-weight: 800; }
-.rb-text[data-size="large-heavy"] { color: var(--ds-ink); font-family: var(--ds-display); font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+.rb-header { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rb-header h3 { color: var(--chat-ink); font-size: 16px; font-weight: 600; line-height: 21px; }
+.rb-header p { color: var(--chat-muted); font-size: 13.5px; line-height: 19px; }
+.rb-inline-header { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rb-inline-header h4 { color: var(--chat-ink); font-size: 14px; font-weight: 600; line-height: 18px; }
+.rb-inline-header p { color: var(--chat-muted); font-size: 12.5px; line-height: 16px; }
+.rb-text, .rb-md { min-width: 0; }
+.rb-card :is(.rb-text, .rb-md, .rb-callout, .rb-text-callout, .rb-steps, .rb-section) .doc-prose { max-width: none; }
+.rb-text .doc-prose, .rb-md .doc-prose { color: var(--chat-ink); font-size: 15px; line-height: 22px; }
+.rb-text[data-size="small"] .doc-prose { color: var(--chat-muted); font-size: 13.5px; line-height: 19px; }
+.rb-text[data-size="large"] .doc-prose { font-size: 18px; line-height: 25px; }
+.rb-text[data-size="small-heavy"] .doc-prose { font-size: 13.5px; font-weight: 600; line-height: 19px; }
+.rb-text[data-size="large-heavy"] .doc-prose { font-size: 22px; font-weight: 600; line-height: 28px; letter-spacing: -0.01em; }
+.rb-md .doc-prose :is(h1, h2, h3, h4) { margin: 0 0 8px; color: var(--chat-ink); font-size: 15px; font-weight: 600; line-height: 21px; }
+.rb-md[data-variant="sunk"] { padding: 14px 16px; border-radius: 12px; background: var(--chat-subtle); }
+.rb-md[data-variant="card"] { padding: 14px 16px; border: 1px solid var(--chat-edge); border-radius: 16px; background: var(--chat-surface); }
 
-/* Callout: a tinted slab with its object. */
-.rb-callout {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 14px 16px 14px 14px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, #def6f9 0%, #c1ecf3 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(10, 37, 48, 0.04), 0 0 0 1px rgba(10, 37, 48, 0.03);
-  color: var(--ds-body);
-}
-.rb-callout[data-tone="success"] { background: linear-gradient(180deg, #e0f7e9 0%, #c6eed6 100%); }
-.rb-callout[data-tone="warning"] { background: linear-gradient(180deg, #fff3cd 0%, #ffe8a7 100%); }
-.rb-callout[data-tone="error"] { background: linear-gradient(180deg, #ffe2d7 0%, #ffcbb8 100%); }
-.rb-callout[data-tone="neutral"] { background: linear-gradient(180deg, #fbf9f5 0%, #f1ede6 100%); }
-.rb-callout img { flex: none; width: 42px; height: 42px; object-fit: contain; filter: drop-shadow(0 3px 2px rgba(10, 37, 48, 0.14)); }
-.rb-callout > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-top: 2px; }
-.rb-callout strong { color: var(--ds-ink); font-family: var(--ds-display); font-size: 16px; font-weight: 800; line-height: 1.25; }
-.rb-callout .doc-prose { font-size: 14.5px; line-height: 1.5; }
+/* Callout: a tinted band holding a white card, the tone's icon on its tile. */
+.rb-callout { padding: 8px; border-radius: 20px; background: var(--fill); --fill: var(--chat-info-fill); --tile: var(--chat-info-tile); --tone: var(--chat-info); }
+.rb-callout[data-tone="neutral"] { --fill: var(--chat-neutral-fill); --tile: var(--chat-neutral-tile); --tone: var(--chat-neutral); }
+.rb-callout[data-tone="success"] { --fill: var(--chat-success-fill); --tile: var(--chat-success-tile); --tone: var(--chat-success); }
+.rb-callout[data-tone="warning"] { --fill: var(--chat-warning-fill); --tile: var(--chat-warning-tile); --tone: var(--chat-warning); }
+.rb-callout[data-tone="danger"] { --fill: var(--chat-danger-fill); --tile: var(--chat-danger-tile); --tone: var(--chat-danger); }
+.rb-callout-card { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 14px; background: var(--chat-surface); box-shadow: var(--chat-pop-shadow); }
+.rb-callout-tile { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 16px; background: var(--tile); color: var(--tone); }
+.rb-callout-card > div, .rb-text-callout > div { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding-top: 4px; }
+.rb-callout strong { color: var(--chat-ink); font-size: 16px; font-weight: 600; line-height: 19px; }
+.rb-callout .doc-prose { color: var(--chat-muted); font-size: 14.5px; line-height: 21px; }
 
-/* Gold number balls, for lists and steps. */
-.rb-list b, .rb-steps b {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #fff0bf 0%, #ffe18e 52%, #f4cc5e 100%);
-  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.1), inset 0 2px 3px rgba(255, 255, 255, 0.55), 0 6px 10px -6px rgba(190, 150, 30, 0.34), 0 0 0 2px #fff;
-  color: #5c4a12;
-  font-family: var(--ds-display);
-  font-size: 13px;
-  font-weight: 800;
-}
+/* TextCallout: a quiet white note with the tone's mark in a soft circle. */
+.rb-text-callout { display: flex; align-items: flex-start; gap: 14px; padding: 16px 20px 16px 18px; border: 1px solid var(--chat-edge); border-radius: 16px;
+  background: var(--chat-surface); box-shadow: 0 6px 16px -6px rgba(27, 27, 34, 0.05), 0 1px 2px rgba(27, 27, 34, 0.04);
+  --tile: var(--chat-neutral-tile); --tone: var(--chat-icon); }
+.rb-text-callout[data-tone="info"] { --tile: var(--chat-info-tile); --tone: var(--chat-info); }
+.rb-text-callout[data-tone="success"] { --tile: var(--chat-success-tile); --tone: var(--chat-success); }
+.rb-text-callout[data-tone="warning"] { --tile: var(--chat-warning-tile); --tone: var(--chat-warning); }
+.rb-text-callout[data-tone="danger"] { --tile: var(--chat-danger-tile); --tone: var(--chat-danger); }
+.rb-text-callout > span { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--tile); color: var(--tone); }
+.rb-text-callout > div { gap: 3px; padding-top: 1px; }
+.rb-text-callout strong { color: var(--chat-ink); font-size: 17px; font-weight: 600; line-height: 22px; }
+.rb-text-callout .doc-prose { color: var(--chat-muted); font-size: 15px; line-height: 22px; }
 
-.rb-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.rb-list li { display: flex; align-items: center; gap: 12px; padding: 6px 4px; }
-.rb-list li > i { flex: none; width: 8px; height: 8px; margin: 0 10px 0 6px; border-radius: 50%; background: var(--ds-edge); }
-/* An item's icon sits in a ball: green for good, peach for bad, gold for a risk, white with a teal icon for a subject. */
-.rb-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 6px -3px rgba(10, 37, 48, 0.35), 0 0 0 1px rgba(10, 37, 48, 0.07);
-  color: var(--ds-link);
-}
-.rb-icon[data-tone="good"] { background: radial-gradient(circle at 34% 28%, #e6f8ec 0%, #bfe9cf 60%, #9edbb6 100%); color: #13603a; box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.06), 0 0 0 2px #fff; }
-.rb-icon[data-tone="bad"] { background: radial-gradient(circle at 34% 28%, #ffe3d6 0%, #ffbfa6 60%, #f59f80 100%); color: #7a2a10; box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.06), 0 0 0 2px #fff; }
-.rb-icon[data-tone="warning"] { background: radial-gradient(circle at 34% 28%, #fff0bf 0%, #ffe18e 52%, #f4cc5e 100%); color: #5c4a12; box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.08), 0 0 0 2px #fff; }
-.rb-list li > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.rb-list strong { color: var(--ds-ink); font-size: 15px; font-weight: 800; line-height: 1.3; }
-.rb-list small { color: var(--ds-muted); font-size: 13.5px; line-height: 1.4; }
-.rb-list + .rb-list { position: relative; padding-top: 14px; }
-.rb-list + .rb-list::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  border-radius: 3px;
-  background: #ece7df;
-  box-shadow: inset 0 1px 2px rgba(10, 37, 48, 0.14);
-}
+/* Lists: a number ball, an icon tile or nothing in front; a row with an action is a button with a chevron. */
+.rb-list { display: flex; flex-direction: column; gap: 2px; padding: 0; list-style: none; }
+.rb-list li, .rb-list li > button { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; }
+.rb-list li:has(> button) { padding: 0; }
+.rb-list li > button { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background 0.15s ease; }
+.rb-list li > button:hover:not(:disabled) { background: var(--chat-subtle); }
+.rb-list li > button:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 1px; }
+.rb-list li > button > svg { flex: none; margin-left: auto; color: var(--chat-faint); }
+.rb-list li b, .rb-list .rb-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px;
+  background: var(--chat-field); color: var(--chat-muted); font-size: 12px; font-weight: 600; line-height: 15px; }
+.rb-icon { color: var(--chat-icon); }
+.rb-icon[data-tone="good"] { background: var(--chat-success-fill); color: var(--chat-success); }
+.rb-icon[data-tone="bad"] { background: var(--chat-danger-fill); color: var(--chat-danger); }
+.rb-icon[data-tone="warning"] { background: var(--chat-warning-fill); color: var(--chat-warning); }
+.rb-list li span:has(> strong) { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.rb-list strong { color: var(--chat-ink); font-size: 13.5px; font-weight: 500; line-height: 18px; }
+.rb-list small { color: var(--chat-muted); font-size: 12.5px; line-height: 16px; }
 
-.rb-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.rb-steps li { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; padding: 2px 0 16px; }
-.rb-steps li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  left: 16px;
-  top: 40px;
-  bottom: -2px;
-  width: 4px;
-  border-radius: 4px;
-  background: #ece7df;
-  box-shadow: inset 0 1px 2px rgba(10, 37, 48, 0.16);
-}
-.rb-steps b { width: 36px; height: 36px; font-size: 15px; }
-.rb-steps strong { display: block; padding-top: 7px; color: var(--ds-ink); font-size: 15px; font-weight: 800; line-height: 1.3; }
-.rb-steps .doc-prose { margin-top: 2px; font-size: 14px; line-height: 1.5; }
+/* Steps: a glossy marker per step (done green, now amber, still to come blue), split by a dashed line. */
+.rb-steps { display: flex; flex-direction: column; padding: 0; list-style: none; }
+.rb-steps li { display: flex; align-items: center; gap: 12px; padding: 10px 0; --from: #e3eefa; --to: #b9d2ee; --inner: #cfe0f3; --rim: rgba(111, 159, 209, 0.35);
+  --num: var(--chat-accent); --glow: rgba(111, 159, 209, 0.25); }
+.rb-steps li:not(:last-child) { border-bottom: 1px dashed var(--chat-edge); }
+.rb-steps li[data-state="done"] { --from: #d9efcc; --to: #a9d98f; --inner: #c3e5ae; --rim: rgba(90, 166, 60, 0.35); --num: #2f7d48; --glow: rgba(90, 166, 60, 0.25); }
+.rb-steps li[data-state="current"] { --from: #ffeeb8; --to: #f7c948; --inner: #fbdc7c; --rim: rgba(217, 154, 11, 0.35); --num: #a8650c; --glow: rgba(217, 154, 11, 0.25); }
+.rb-steps li > b { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; box-sizing: border-box;
+  border: 1px solid var(--rim); border-radius: 15px; background: linear-gradient(180deg, var(--from), var(--to));
+  box-shadow: inset 0 -3px 6px var(--glow), inset 0 2px 3px rgba(255, 255, 255, 0.85); }
+.rb-steps li > b > span { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 10px; background: var(--inner);
+  color: var(--num); font-size: 11px; font-weight: 600; }
+.rb-steps li > div { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.rb-steps strong { color: var(--chat-ink); font-size: 14px; font-weight: 500; line-height: 19px; }
+.rb-steps li[data-state="upcoming"] strong { color: var(--chat-accent); }
+.rb-steps .doc-prose { color: var(--chat-muted); font-size: 13px; line-height: 18px; }
+.rb-steps li[data-state="upcoming"] .doc-prose { color: var(--chat-faint); }
 
-.rb-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.rb-tags li {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 11px;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 2px 5px -3px rgba(10, 37, 48, 0.35), 0 0 0 1px rgba(10, 37, 48, 0.07);
-  color: var(--ds-body);
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.rb-tags[data-size="sm"] li { height: 22px; padding: 0 8px; font-size: 12px; }
-.rb-tags[data-size="lg"] li { height: 34px; padding: 0 14px; font-size: 14px; }
+/* Tags: short status words on a pill; neutral grey unless the state matters. */
+.rb-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.rb-tags li, .rb-tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--chat-field);
+  color: var(--chat-muted); font-size: 11px; font-weight: 600; line-height: 14px; white-space: nowrap; }
+.rb-tags[data-size="md"] li, .rb-tag[data-size="md"] { height: 26px; padding: 0 9px; font-size: 12px; line-height: 16px; }
+.rb-tags[data-size="lg"] li, .rb-tag[data-size="lg"] { height: 30px; padding: 0 11px; font-size: 13.5px; line-height: 18px; }
+.rb-tag { align-self: flex-start; }
+.rb-tag[data-variant="info"] { background: #e7edf1; color: #4a6573; }
+.rb-tag[data-variant="success"] { background: var(--chat-approve); color: var(--chat-positive); }
+.rb-tag[data-variant="warning"] { background: var(--chat-warning-fill); color: #a66f0e; }
+.rb-tag[data-variant="danger"] { background: var(--chat-danger-fill); color: var(--chat-negative); }
 
-/* Sections, separated by grooves; a foldable one has a chevron ball. */
+/* Sections: rows split by a hairline; a foldable one turns its chevron. */
 .rb-sections { display: flex; flex-direction: column; min-width: 0; }
-.rb-section { position: relative; padding: 2px 0; }
-.rb-section + .rb-section::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  border-radius: 3px;
-  background: #ece7df;
-  box-shadow: inset 0 1px 2px rgba(10, 37, 48, 0.14);
-}
-.rb-section > summary, .rb-section > h4 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 48px;
-  margin: 0;
-  color: var(--ds-ink);
-  font-family: var(--ds-display);
-  font-size: 16.5px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  list-style: none;
-}
+.rb-section { border-bottom: 1px solid var(--chat-row); }
+.rb-section > summary, .rb-section > h4 { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0;
+  color: var(--chat-ink); font-size: 15px; font-weight: 600; line-height: 21px; list-style: none; }
 .rb-section > summary { cursor: pointer; }
 .rb-section > summary::-webkit-details-marker { display: none; }
-.rb-section > summary i {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 6px -3px rgba(10, 37, 48, 0.4), 0 0 0 1px rgba(10, 37, 48, 0.06);
-  color: var(--ds-body);
-  transition: transform 0.25s ease;
-}
-.rb-section[open] > summary i { transform: rotate(180deg); }
-.rb-section > div { display: flex; flex-direction: column; gap: 12px; padding: 0 0 14px; }
+.rb-section > summary > svg { flex: none; color: var(--chat-faint); transition: transform 0.2s ease; }
+.rb-section[open] > summary > svg { transform: rotate(180deg); }
+.rb-section > summary:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; }
+.rb-section > div { display: flex; flex-direction: column; gap: 12px; padding: 0 0 8px; }
+.rb-section .rb-text .doc-prose { font-size: 15px; line-height: 22px; }
 
-/* Follow-up chips: white pills with a teal arrow. */
+/* Follow-up chips: white pills with a quiet arrow, like the chat's own chips. */
 .rb-followups { display: flex; flex-wrap: wrap; gap: 8px; }
-.rb-followups button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 6px 12px 6px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 6px -3px rgba(10, 37, 48, 0.35), 0 0 0 1px rgba(10, 37, 48, 0.07);
-  color: var(--ds-ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.12s ease;
-}
-.rb-followups button svg { flex: none; color: var(--ds-link); }
-.rb-followups button:hover:not(:disabled) { transform: translateY(-1px); }
+.rb-followups button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 5px 12px; box-sizing: border-box; border: 1px solid var(--chat-edge);
+  border-radius: 999px; background: var(--chat-surface); color: var(--chat-ink); font: inherit; font-size: 13.5px; font-weight: 500; line-height: 18px; text-align: left;
+  cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
+.rb-followups button > span { color: var(--chat-faint); }
+.rb-followups button:hover:not(:disabled) { border-color: var(--chat-edge-strong); background: var(--chat-subtle); }
 .rb-followups button:disabled { cursor: default; opacity: 0.55; }
-.rb-followups button:focus-visible { outline: 3px solid var(--ds-link); outline-offset: 2px; }
+.rb-followups button:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; }
 
-/* Sources, under a groove, as numbered chips. */
-.rb-sources { position: relative; display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
-.rb-sources::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  border-radius: 3px;
-  background: #ece7df;
-  box-shadow: inset 0 1px 2px rgba(10, 37, 48, 0.14);
-}
-.rb-sources ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.rb-card .rb-sources a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 260px;
-  height: 30px;
-  padding: 0 11px 0 4px;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 2px 5px -3px rgba(10, 37, 48, 0.35), 0 0 0 1px rgba(10, 37, 48, 0.07);
-  color: var(--ds-ink);
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-}
-.rb-card .rb-sources a:hover { color: var(--ds-link); }
-.rb-sources b {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #fff0bf 0%, #ffe18e 55%);
-  color: #5c4a12;
-  font-size: 11px;
-  font-weight: 800;
-}
-/* A source with no page to open: the same number and words, without the button's face. */
-.rb-sources li > span { display: inline-flex; align-items: center; gap: 7px; max-width: 260px; height: 30px; color: var(--ds-muted); font-size: 13px; font-weight: 600; }
-.rb-sources li > span > b { background: #f1ede6; color: var(--ds-muted); }
-.rb-sources a > span, .rb-sources li > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rb-sources em { color: var(--ds-muted); font-style: normal; font-weight: 600; }
+/* Sources: numbered pills under the reply. */
+.rb-sources { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }
+.rb-sources ol { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.rb-sources li > :is(a, span) { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 4px 10px 4px 4px; box-sizing: border-box;
+  border: 1px solid var(--chat-edge); border-radius: 999px; background: var(--chat-surface); color: var(--chat-ink); font-size: 12.5px; font-weight: 500; line-height: 16px;
+  text-decoration: none; }
+.rb-card .rb-sources a { color: var(--chat-ink); text-decoration: none; }
+.rb-card .rb-sources a:hover { border-color: var(--chat-edge-strong); }
+.rb-sources b { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 999px; background: var(--chat-field);
+  color: var(--chat-muted); font-size: 11px; font-weight: 600; line-height: 14px; }
+/* A source with no page to open: the same pill, without a hairline. */
+.rb-sources li > span { border-color: transparent; background: var(--chat-subtle); color: var(--chat-muted); }
+.rb-sources :is(a, li > span) > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-sources em { color: var(--chat-muted); font-style: normal; font-weight: 400; }
+
+/* Buttons: primary black and bevelled, secondary the warm fill, tertiary words with an arrow; destructive in the negative colour. */
+.rb-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rb-buttons[data-direction="column"] { flex-direction: column; align-items: flex-start; }
+.rb-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 8px;
+  background: var(--chat-send); box-shadow: var(--chat-button-bevel); color: #fff; font: inherit; font-size: 16px; font-weight: 500; line-height: 19px;
+  white-space: nowrap; cursor: pointer; transition: filter 0.15s ease, background 0.15s ease; }
+.rb-button[data-size="extra-small"] { height: 28px; padding: 0 10px; font-size: 13px; line-height: 16px; }
+.rb-button[data-size="small"] { height: 32px; padding: 0 12px; font-size: 14px; line-height: 18px; }
+.rb-button[data-size="large"] { height: 44px; padding: 0 16px; border-radius: 10px; font-size: 17px; line-height: 21px; }
+.rb-button[data-variant="secondary"] { background: var(--chat-field); box-shadow: none; color: var(--chat-ink); }
+.rb-button[data-variant="tertiary"] { padding: 0 6px; background: transparent; box-shadow: none; color: var(--chat-ink); }
+.rb-button[data-variant="tertiary"][data-size="small"] { padding: 0 4px; }
+.rb-button[data-variant="tertiary"] > span { color: var(--chat-muted); }
+.rb-button[data-type="destructive"] { background: var(--chat-negative); }
+.rb-button[data-type="destructive"]:is([data-variant="secondary"], [data-variant="tertiary"]) { color: var(--chat-negative); }
+.rb-button[data-type="destructive"][data-variant="secondary"] { background: var(--chat-field); }
+.rb-button[data-type="destructive"][data-variant="tertiary"] { background: transparent; }
+.rb-button[data-type="destructive"][data-variant="tertiary"] > span { color: var(--chat-negative); }
+.rb-button:hover:not(:disabled) { filter: brightness(1.08); }
+.rb-button:is([data-variant="secondary"], [data-variant="tertiary"]):hover:not(:disabled) { filter: none; background: #ece9e3; }
+.rb-button[data-variant="tertiary"]:hover:not(:disabled) { background: var(--chat-subtle); }
+.rb-button:disabled { background: #e8e4de; box-shadow: none; color: #fff; cursor: default; }
+.rb-button[data-variant="tertiary"]:disabled { background: transparent; color: var(--chat-faint); }
+.rb-button:focus-visible, .rb-icon-button:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; }
+.rb-icon-button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px;
+  background: var(--chat-field); color: var(--chat-icon); cursor: pointer; }
+.rb-icon-button[data-size="extra-small"] { width: 28px; height: 28px; }
+.rb-icon-button[data-size="small"] { width: 32px; height: 32px; }
+.rb-icon-button[data-size="large"] { width: 44px; height: 44px; border-radius: 10px; }
+.rb-icon-button[data-shape="circle"] { border-radius: 999px; }
+.rb-icon-button[data-variant="primary"] { background: var(--chat-send); box-shadow: var(--chat-button-bevel); color: #fff; }
+.rb-icon-button[data-variant="tertiary"] { background: transparent; color: var(--chat-muted); }
+.rb-icon-button:hover:not(:disabled) { background: #ece9e3; }
+.rb-icon-button[data-variant="primary"]:hover:not(:disabled) { background: #1d1d1d; }
+.rb-icon-button:disabled { opacity: 0.5; cursor: default; }
+
+/* EntityList: label and value pairs like a receipt; the header and total sit on the subtle tint. */
+.rb-entities { display: flex; flex-direction: column; padding: 6px; border: 1px solid var(--chat-edge); border-radius: 16px; background: var(--chat-surface); }
+.rb-entity { display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-radius: 8px; }
+.rb-entity dt { flex: 1; min-width: 0; color: var(--chat-ink); font-size: 13.5px; font-weight: 500; line-height: 18px; }
+.rb-entity dd { flex: none; color: var(--chat-ink); font-size: 12.5px; line-height: 18px; white-space: nowrap; }
+.rb-entity dd[data-number] { font-variant-numeric: tabular-nums; }
+.rb-entity[data-kind="header"] { padding: 10px 12px 6px; }
+.rb-entity[data-kind="header"] :is(dt, dd) { color: var(--chat-faint); font-size: 12px; font-weight: 400; line-height: 13px; }
+.rb-entity[data-kind="footer"] { background: var(--chat-subtle); }
+.rb-entity[data-kind="footer"] dt { font-size: 13px; font-weight: 600; }
+.rb-entities[data-size="small"] .rb-entity[data-kind="row"] { padding-block: 5px; }
+
+/* Card parts: a value over a quiet line, icon tiles, metrics with their trend. */
+.rb-value { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rb-value strong { color: var(--chat-ink); font-size: 14.5px; font-weight: 500; line-height: 18px; }
+.rb-value span { color: var(--chat-muted); font-size: 12.5px; line-height: 16px; }
+.rb-value[data-size="xs"] strong { font-size: 13px; line-height: 16px; }
+.rb-value[data-size="xs"] span { font-size: 11.5px; line-height: 15px; }
+.rb-value[data-size="md"] strong { font-size: 17px; line-height: 20px; }
+.rb-value[data-size="md"] span { font-size: 13.5px; line-height: 18px; }
+.rb-value[data-size="lg"] strong { font-size: 22px; line-height: 26px; }
+.rb-value[data-size="lg"] span { font-size: 14px; line-height: 19px; }
+.rb-value[data-bold] strong { font-weight: 700; }
+.rb-value[data-number] strong { font-variant-numeric: tabular-nums; }
+.rb-tile { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--tile); height: var(--tile); box-sizing: border-box;
+  border-radius: calc(var(--tile) * 0.29); background: var(--chat-surface); box-shadow: inset 0 0 0 1px var(--chat-edge); color: var(--chat-muted); }
+.rb-tile[data-variant="info"] { background: var(--chat-info-fill); box-shadow: none; color: var(--chat-info); }
+.rb-tile[data-variant="success"] { background: var(--chat-success-fill); box-shadow: none; color: var(--chat-success); }
+.rb-tile[data-variant="warning"] { background: var(--chat-warning-fill); box-shadow: none; color: var(--chat-warning); }
+.rb-tile[data-variant="danger"] { background: var(--chat-danger-fill); box-shadow: none; color: var(--chat-danger); }
+.rb-tile[data-variant="inverted"] { background: var(--chat-ink); box-shadow: none; color: #fff; }
+.rb-tile[data-variant="soft"] { background: var(--chat-field); box-shadow: none; color: var(--chat-muted); }
+.rb-icon-text { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rb-icon-text[data-layout="vertical"] { flex-direction: column; align-items: flex-start; gap: 8px; }
+.rb-icon-text > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rb-icon-text strong { color: var(--chat-ink); font-size: 13.5px; font-weight: 600; line-height: 18px; }
+.rb-icon-text span:not(.rb-tile) { color: var(--chat-muted); font-size: 12.5px; line-height: 16px; }
+.rb-metric { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rb-metric > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.rb-metric strong { color: var(--chat-ink); font-size: 22px; font-weight: 700; line-height: 26px; font-variant-numeric: tabular-nums; }
+.rb-metric s { color: var(--chat-faint); font-size: 15px; font-weight: 500; line-height: 20px; }
+.rb-metric > span { color: var(--chat-muted); font-size: 12.5px; line-height: 16px; }
+.rb-trend { display: inline-flex; align-items: center; align-self: center; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 999px;
+  background: var(--chat-approve); color: var(--chat-positive); font-size: 12px; font-weight: 600; line-height: 15px; white-space: nowrap; }
+.rb-trend[data-direction="down"] { background: var(--chat-danger-fill); color: var(--chat-negative); }
+
+/* Separator: a hairline in the default border colour. */
+.rb-separator { flex: none; height: 1px; background: var(--chat-edge); }
+.rb-separator[data-orientation="vertical"] { width: 1px; height: auto; align-self: stretch; min-height: 24px; }
+
+/* Layout: Stack has no surface; Accordion rows are white with a hairline; Carousel slides scroll sideways. */
+.rb-stack { display: flex; min-width: 0; }
+.rb-accordion { display: flex; flex-direction: column; gap: 8px; }
+.rb-accordion-item { border: 1px solid var(--chat-edge); border-radius: 12px; background: var(--chat-surface); }
+.rb-accordion-item h4 { margin: 0; }
+.rb-accordion-item h4 button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 14px 13px 16px; border: 0; border-radius: 12px; background: none;
+  color: var(--chat-ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 19px; text-align: left; cursor: pointer; }
+.rb-accordion-item h4 button > span { flex: 1; min-width: 0; }
+.rb-accordion-item h4 button > svg { flex: none; color: var(--chat-faint); transition: transform 0.2s ease; }
+.rb-accordion-item[data-open] h4 button > svg { transform: rotate(180deg); }
+.rb-accordion-item h4 button:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: -2px; }
+.rb-accordion-item > div { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 14px; }
+.rb-accordion-item > div[hidden] { display: none; }
+.rb-accordion-item .rb-text .doc-prose { color: var(--chat-muted); font-size: 13.5px; line-height: 19px; }
+.rb-carousel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rb-carousel-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.rb-carousel-track::-webkit-scrollbar { display: none; }
+.rb-carousel-track:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; border-radius: 16px; }
+.rb-carousel-slide { display: flex; flex: 0 0 min(220px, 78%); flex-direction: column; gap: 10px; padding: 14px; box-sizing: border-box; border: 1px solid var(--chat-edge);
+  border-radius: 16px; background: var(--chat-surface); scroll-snap-align: start; }
+.rb-carousel[data-variant="sunk"] .rb-carousel-slide { border-color: transparent; background: var(--chat-field); }
+.rb-carousel-slide .rb-header h3 { font-size: 16px; }
+.rb-carousel-pager { display: flex; gap: 8px; }
+.rb-carousel-pager button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--chat-field); color: var(--chat-faint); cursor: pointer; }
+.rb-carousel-pager button:hover { color: var(--chat-ink); }
+.rb-carousel-pager button:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; }
 
 /* OMA blocks: a white slab of rows, each with its channel, its line and one way to act. */
 .rb-oma {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 10px 12px 12px;
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.06), 0 10px 24px -18px rgba(10, 37, 48, 0.45);
+  border: 1px solid var(--chat-edge);
+  border-radius: 16px;
+  background: var(--chat-surface);
 }
 .rb-oma { container-type: inline-size; }
 .rb-oma > ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .rb-oma > ul > li { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 2px; }
-.rb-oma > ul > li + li { border-top: 1px solid var(--ds-rule); }
+.rb-oma > ul > li + li { border-top: 1px solid var(--chat-row); }
 .rb-oma > .rb-note { padding: 6px 2px; }
 .rb-oma > .rb-eyebrow { margin: 0; padding: 2px 2px 0; text-wrap: balance; }
 .rb-mark {
@@ -260,43 +275,45 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: var(--ds-well);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--chat-field);
 }
-.rb-mark > i { width: 8px; height: 8px; border-radius: 50%; background: var(--ds-edge); }
-.rb-mark[data-tone="warning"] { background: radial-gradient(circle at 34% 28%, #fff0bf 0%, #ffe18e 52%, #f4cc5e 100%); color: #5c4a12; }
+.rb-mark > i { width: 8px; height: 8px; border-radius: 50%; background: var(--chat-edge-strong); }
+.rb-mark[data-tone="warning"] { background: var(--chat-warning-fill); color: var(--chat-warning); }
 /* A YouTube row shows the video's still in place of its channel mark. */
 .rb-mark[data-still] { width: 60px; height: 34px; overflow: hidden; border-radius: 9px; }
 .rb-mark[data-still] img { width: 100%; height: 100%; object-fit: cover; }
 /* A campaign's facts: what each line is, small, over its value. */
 .rb-oma > ul > li.rb-fact { min-height: 48px; }
-.rb-fact .rb-row-text small { font-size: 12.5px; font-weight: 700; }
+.rb-fact .rb-row-text small { font-size: 12px; font-weight: 500; }
 .rb-row-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
 .rb-row-text :is(strong, small) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; }
-.rb-row-text strong { color: var(--ds-ink); font-size: 14.5px; font-weight: 800; line-height: 1.3; }
-.rb-row-text small { color: var(--ds-muted); font-size: 13px; line-height: 1.35; }
+.rb-row-text strong { color: var(--chat-ink); font-size: 13.5px; font-weight: 600; line-height: 18px; }
+.rb-row-text small { color: var(--chat-muted); font-size: 12.5px; line-height: 16px; }
 :is(.rb-oma, .rb-post) .rb-row-go {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   flex: none;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 6px -3px rgba(10, 37, 48, 0.35), 0 0 0 1px rgba(10, 37, 48, 0.07);
-  color: var(--ds-ink);
+  height: 28px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--chat-field);
+  color: var(--chat-ink);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 500;
+  line-height: 16px;
   text-decoration: none;
   white-space: nowrap;
 }
-:is(.rb-oma, .rb-post) .rb-row-go:hover { color: var(--ds-link); }
+:is(.rb-oma, .rb-post) .rb-row-go:hover { background: #ece9e3; }
 /* A row whose card opens under it: a pill button with a chevron that turns while it is open. */
-:is(.rb-oma, .rb-post) button.rb-row-go { border: 0; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+:is(.rb-oma, .rb-post) button.rb-row-go { border: 0; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .rb-row-go svg[data-open] { transform: rotate(180deg); }
-.rb-row-go:focus-visible { outline: 3px solid var(--ds-link); outline-offset: 2px; }
+.rb-row-go:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; }
 
 /* Approvals' own card, open in the chat under its row: a white slab inset in a well, at the reply's width. */
 .rb-oma > ul > li.rb-open { display: block; min-height: 0; padding: 4px 0 10px; border-top: 0; }
@@ -312,38 +329,33 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 9px 12px;
-  border-radius: 13px;
-  background: linear-gradient(180deg, #e0f7e9 0%, #c6eed6 100%);
-  color: #13603a;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--chat-approve);
+  color: var(--chat-positive);
   font-size: 13.5px;
-  font-weight: 800;
-  line-height: 1.4;
+  font-weight: 600;
+  line-height: 18px;
 }
 .rb-done svg { flex: none; }
-.rb-oma .rb-more { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 2px; color: var(--ds-link); font-size: 13.5px; font-weight: 800; text-decoration: none; }
+.rb-oma .rb-more { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 2px; color: var(--chat-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .rb-oma .rb-more:hover { text-decoration: underline; }
 
 /* Numbers and charts: the dashboard parts in Harbor's analytics theme, at the width of the reply. */
 .rb-chart { min-width: 0; }
 .rb-chart .openui-dashboard-dashboard { max-width: none; margin: 0; padding: 0; }
 
-/* Videos and previews: a 16:9 still with a play ball, and its title under it. Two or more sit side by side. */
+/* Videos and previews: a picture tile on the bar grey with a play mark, its caption quiet under it; two or more side by side. */
 .rb-card :is(.rb-video, .rb-asset) {
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-width: 420px;
-  padding: 8px 8px 10px;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.06), 0 10px 24px -18px rgba(10, 37, 48, 0.45);
   color: inherit;
   text-decoration: none;
-  transition: transform 0.12s ease;
 }
-.rb-card :is(a.rb-video, a.rb-asset):hover { transform: translateY(-1px); }
-.rb-card :is(a.rb-video, a.rb-asset):focus-visible { outline: 3px solid var(--ds-link); outline-offset: 2px; }
+.rb-card :is(a.rb-video, a.rb-asset):hover .rb-still { filter: brightness(0.97); }
+.rb-card :is(a.rb-video, a.rb-asset):focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; border-radius: 12px; }
 .rb-still {
   position: relative;
   display: flex;
@@ -352,8 +364,8 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 12px;
-  background: var(--ds-well);
-  color: var(--ds-muted);
+  background: var(--chat-bar);
+  color: var(--chat-icon);
 }
 .rb-still :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
 .rb-still > i {
@@ -361,22 +373,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 6px 14px -6px rgba(10, 37, 48, 0.6);
-  color: var(--ds-ink);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--chat-ink);
 }
 .rb-still > i svg { margin-left: 2px; }
-.rb-video-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0 4px; }
-.rb-video-text strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--ds-ink); font-size: 14.5px; font-weight: 800; line-height: 1.3; }
-.rb-video-text small { color: var(--ds-muted); font-size: 13px; line-height: 1.35; }
+.rb-video-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rb-video-text strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--chat-ink); font-size: 13.5px; font-weight: 500; line-height: 18px; }
+.rb-video-text small { color: var(--chat-faint); font-size: 12px; line-height: 16px; }
 /* A page has no picture to show, so it is one row: its mark, its title and the way to open it. */
-.rb-card .rb-asset[data-kind="page"] { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; }
-.rb-asset[data-kind="page"] .rb-mark { color: var(--ds-link); }
-.rb-asset[data-kind="page"] .rb-video-text { padding: 0; }
-.rb-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.rb-card .rb-asset[data-kind="page"] { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--chat-edge); border-radius: 16px; }
+.rb-asset[data-kind="page"] .rb-mark { color: var(--chat-icon); }
+.rb-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .rb-gallery > :is(.rb-video, .rb-asset) { max-width: none; }
 
 /* A publication as it looks where it goes out, under a bar with its status and next step. */
@@ -384,64 +394,42 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 10px;
+  padding: 8px;
   border-radius: 20px;
-  background: var(--ds-well);
-  box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.08), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+  background: var(--chat-subtle);
 }
 .rb-post-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; }
 .rb-post-look { display: flex; justify-content: center; min-width: 0; max-height: 640px; overflow: auto; border-radius: 14px; }
 .rb-post-look > * { max-width: 100%; }
 
-/* A quote: someone's own words beside a groove, with who wrote them. */
-.rb-quote { position: relative; margin: 0; padding: 4px 0 4px 20px; }
-.rb-quote::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  border-radius: 4px;
-  background: #ece7df;
-  box-shadow: inset 0 1px 2px rgba(10, 37, 48, 0.16);
-}
-.rb-quote blockquote { margin: 0; color: var(--ds-ink); font-size: 15.5px; font-style: italic; line-height: 1.5; white-space: pre-line; }
-.rb-quote figcaption { margin-top: 6px; color: var(--ds-muted); font-size: 13px; font-weight: 700; }
-.rb-card .rb-quote figcaption a { color: var(--ds-link); text-decoration: none; }
+/* A quote: someone's own words beside a hairline, with who wrote them. */
+.rb-quote { margin: 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--chat-edge-strong); }
+.rb-quote blockquote { margin: 0; color: var(--chat-ink); font-size: 15px; font-style: italic; line-height: 22px; white-space: pre-line; }
+.rb-quote figcaption { margin-top: 6px; color: var(--chat-muted); font-size: 12.5px; line-height: 16px; }
+.rb-card .rb-quote figcaption a { color: var(--chat-accent); text-decoration: none; }
 .rb-card .rb-quote figcaption a:hover { text-decoration: underline; }
 
-/* Text to paste: a well with its kind and a Copy pill. */
-.rb-code { overflow: hidden; border-radius: 16px; background: var(--ds-well); box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.1), inset 0 -1px 0 rgba(255, 255, 255, 0.9); }
-.rb-code-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 0 14px; color: var(--ds-muted); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.rb-code-bar button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 2px 5px -3px rgba(10, 37, 48, 0.35), 0 0 0 1px rgba(10, 37, 48, 0.07);
-  color: var(--ds-ink);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0;
-  text-transform: none;
-  cursor: pointer;
-}
-.rb-code-bar button:focus-visible { outline: 3px solid var(--ds-link); outline-offset: 2px; }
-.rb-code pre { margin: 0; padding: 10px 14px 14px; overflow-x: auto; color: var(--ds-ink); }
-.rb-code :is(pre, code) { font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+/* CodeBlock: monospace on the subtle surface, its language and Copy in a bar. */
+.rb-code { overflow: hidden; border: 1px solid var(--chat-edge); border-radius: 12px; background: var(--chat-subtle); }
+.rb-code-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--chat-row);
+  color: var(--chat-muted); font: 12px/16px "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+.rb-code-bar button { display: inline-flex; align-items: center; gap: 4px; padding: 0 2px; border: 0; background: none; color: var(--chat-muted);
+  font: inherit; font-family: var(--font-sans, inherit); font-size: 12px; font-weight: 600; line-height: 16px; cursor: pointer; }
+.rb-code-bar button:hover { color: var(--chat-ink); }
+.rb-code-bar button svg { display: none; }
+.rb-code-bar button:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; }
+.rb-code pre { margin: 0; padding: 12px 14px 14px; overflow-x: auto; color: var(--chat-ink); }
+.rb-code :is(pre, code) { font: 12.5px/20px "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
 
-/* Tabs: a well with the open tab as a white pill, as on Approvals. */
-.rb-tabs { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.rb-tab-bar { display: inline-flex; align-self: flex-start; flex-wrap: wrap; gap: 4px; max-width: 100%; padding: 4px; border-radius: 15px; background: var(--ds-well);
-  box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.1), inset 0 1px 1px rgba(10, 37, 48, 0.06), inset 0 -1px 0 rgba(255, 255, 255, 0.9); }
-.rb-tab-bar button { height: 34px; padding: 0 14px; border: 0; border-radius: 11px; background: transparent; color: var(--ds-muted); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
-.rb-tab-bar button.on { background: #fff; color: var(--ds-ink); box-shadow: 0 4px 10px -5px rgba(10, 37, 48, 0.45), 0 0 0 1px rgba(10, 37, 48, 0.05); }
-.rb-tab-bar button:focus-visible { outline: 3px solid var(--ds-link); outline-offset: 2px; }
-.rb-tab-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Tabs: underline tabs; the open one is dark with a blue rule, its panel under the track. */
+.rb-tabs { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rb-tab-bar { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.rb-tab-bar button { flex: none; height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #6e6e74;
+  font: inherit; font-size: 16px; font-weight: 500; line-height: 20px; cursor: pointer; }
+.rb-tab-bar button.on { border-bottom-color: var(--chat-accent); color: #18181b; }
+.rb-tab-bar button:hover { color: #18181b; }
+.rb-tab-bar button:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: -2px; }
+.rb-tab-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
 /* In the narrow side panel a campaign's status goes under its name, so the name keeps its room. */
 @container (max-width: 400px) {
@@ -464,5 +452,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-followups button, .rb-section > summary i, .rb-card :is(.rb-video, .rb-asset) { transition: none; }
+  .rb-followups button, .rb-section > summary > svg, .rb-accordion-item h4 button > svg, .rb-button, .rb-list li > button { transition: none; }
 }

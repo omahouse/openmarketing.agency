@@ -9,7 +9,7 @@
  */
 
 import { library as dashboard } from "@openuidev/dashboard-library";
-import { createLibrary, defineComponent, type ElementNode } from "@openuidev/react-lang";
+import { action, createLibrary, defineComponent, type ElementNode } from "@openuidev/react-lang";
 import type { ComponentType, ReactNode } from "react";
 import { z } from "zod/v4";
 
@@ -18,6 +18,10 @@ import {
   ReplyList, ReplySections, ReplySteps, ReplyTags, ReplyText, WaitingBlock, WentOutBlock,
 } from "@/components/reply-blocks";
 import { AssetBlock, PublicationBlock, ReplyCode, ReplyGallery, ReplyQuote, ReplyTabs, ReplyVideo } from "@/components/reply-media";
+import {
+  ChatAccordion, ChatButton, ChatButtons, ChatCarousel, ChatEntityList, ChatIconButton, ChatIconText, ChatInlineHeader, ChatMarkdown,
+  ChatMetric, ChatSeparator, ChatStack, ChatTag, ChatText, ChatTextCallout, chatIcons,
+} from "@/components/reply-openui";
 import { nextPeriods, pastPeriods } from "@/lib/reply-blocks";
 
 const words = (max: number) => z.string().max(max);
@@ -51,8 +55,8 @@ const TextContent = defineComponent({
 
 const Callout = defineComponent({
   name: "Callout",
-  description: "One thing to notice, with a title and a sentence: success for a win, warning for a risk, error for something broken, info for news.",
-  props: z.object({ variant: z.enum(["info", "warning", "error", "success", "neutral"]), title: words(80), description: words(400) }),
+  description: "One thing to notice, with a title and a sentence: success for a win, warning for a risk, danger for something broken, info for news. At most one per reply.",
+  props: z.object({ variant: z.enum(["info", "warning", "danger", "error", "success", "neutral"]), title: words(80), description: words(400) }),
   component: ({ props }) => <ReplyCallout variant={props.variant} title={props.title} description={props.description} />,
 });
 
@@ -60,23 +64,23 @@ const iconNames = Object.keys(listIcons) as [string, ...string[]];
 
 const ListItem = defineComponent({
   name: "ListItem",
-  description: "One item of a ListBlock: a few words, an optional subtitle with a detail or one or two numbers, and an optional icon: check for done or good, x for missing or bad, alert for a risk, trending-up or trending-down for a change, or one that names its subject.",
-  props: z.object({ title: words(120), subtitle: words(200).optional(), icon: z.enum(iconNames).optional() }),
+  description: "One item of a ListBlock: a few words, an optional subtitle with a detail or one or two numbers, and an optional icon: check for done or good, x for missing or bad, alert for a risk, trending-up or trending-down for a change, or one that names its subject. With an action, the row is a button: a press sends its title as the person's next message.",
+  props: z.object({ title: words(120), subtitle: words(200).optional(), icon: z.enum(iconNames).optional(), action: action().optional() }),
   component: () => null,
 });
 
 const ListBlock = defineComponent({
   name: "ListBlock",
-  description: "Items such as findings, points or options, with a dot or their icon each. variant number numbers them, only when their order matters, as in a ranking.",
-  props: z.object({ items: z.array(ListItem.ref).min(1).max(8), variant: z.enum(["number"]).optional() }),
-  component: ({ props }) => <ReplyList items={childProps<{ title: string; subtitle?: string; icon?: string }>(props.items, "ListItem", "title")}
+  description: "Items such as findings, points or options, each with its icon when it has one. variant number numbers them, only when their order matters, as in a ranking.",
+  props: z.object({ items: z.array(ListItem.ref).min(1).max(8), variant: z.enum(["number", "plain"]).optional() }),
+  component: ({ props }) => <ReplyList items={childProps<{ title: string; subtitle?: string; icon?: string; action?: unknown }>(props.items, "ListItem", "title")}
     variant={props.variant} />,
 });
 
 const StepsItem = defineComponent({
   name: "StepsItem",
-  description: "One step: what happens, and a short detail such as who does it or when.",
-  props: z.object({ title: words(80), details: words(240) }),
+  description: "One step: what happens, and a short detail such as who does it or when. state done or current only when a tool or the workspace says so; leave it out for steps still to come.",
+  props: z.object({ title: words(80), details: words(240), state: z.enum(["done", "current", "upcoming"]).optional() }),
   component: () => null,
 });
 
@@ -84,7 +88,7 @@ const Steps = defineComponent({
   name: "Steps",
   description: "What happens next, in order.",
   props: z.object({ items: z.array(StepsItem.ref).min(1).max(6) }),
-  component: ({ props }) => <ReplySteps items={childProps<{ title: string; details: string }>(props.items, "StepsItem", "title")} />,
+  component: ({ props }) => <ReplySteps items={childProps<{ title: string; details: string; state?: "done" | "current" | "upcoming" }>(props.items, "StepsItem", "title")} />,
 });
 
 const TagBlock = defineComponent({
@@ -106,6 +110,116 @@ const CodeBlock = defineComponent({
   description: "Text the person pastes exactly, such as a redirect rule, a meta tag or a DNS record, with a Copy button. language names it, such as \"html\" or \"nginx\".",
   props: z.object({ language: words(30), codeString: words(4000) }),
   component: ({ props }) => <ReplyCode language={props.language} code={props.codeString} />,
+});
+
+const InlineHeader = defineComponent({
+  name: "InlineHeader",
+  description: "A small heading for a group inside the card, with an optional one-line description.",
+  props: z.object({ heading: words(80), description: words(160).optional() }),
+  component: ({ props }) => <ChatInlineHeader heading={props.heading} description={props.description} />,
+});
+
+const MarkDownRenderer = defineComponent({
+  name: "MarkDownRenderer",
+  description: "A few short paragraphs, a small heading or a bullet list in Markdown, in the chat's message style. variant sunk puts them on a grey surface.",
+  props: z.object({ textMarkdown: words(2000), variant: z.enum(["clear", "card", "sunk"]).optional() }),
+  component: ({ props }) => <ChatMarkdown text={props.textMarkdown} variant={props.variant} />,
+});
+
+const TextCallout = defineComponent({
+  name: "TextCallout",
+  description: "A quiet note beside the answer, such as a platform's limit: a title and a sentence, nothing to do about it.",
+  props: z.object({ variant: z.enum(["neutral", "info", "success", "warning", "danger"]).optional(), title: words(80).optional(), description: words(300).optional() }),
+  component: ({ props }) => <ChatTextCallout variant={props.variant} title={props.title} description={props.description} />,
+});
+
+const Separator = defineComponent({
+  name: "Separator",
+  description: "A hairline between parts. vertical between numbers in a row Stack.",
+  props: z.object({ orientation: z.enum(["horizontal", "vertical"]).optional(), decorative: z.boolean().optional() }),
+  component: ({ props }) => <ChatSeparator orientation={props.orientation} decorative={props.decorative} />,
+});
+
+const iconName = z.enum(Object.keys(chatIcons) as [string, ...string[]]);
+
+const Tag = defineComponent({
+  name: "Tag",
+  description: "One or two words of status on a pill, such as \"Posted\" or \"Waiting\". Neutral unless the state matters: success, warning, danger or info.",
+  props: z.object({
+    text: words(30), icon: iconName.optional(), size: z.enum(["sm", "md", "lg"]).optional(),
+    variant: z.enum(["neutral", "info", "success", "warning", "danger"]).optional(),
+  }),
+  component: ({ props }) => <ChatTag text={props.text} icon={props.icon} size={props.size} variant={props.variant} />,
+});
+
+const pair = z.object({ left: words(60), right: words(40), rightVariant: z.enum(["text", "number"]).optional() });
+
+const EntityList = defineComponent({
+  name: "EntityList",
+  description: "Label and value pairs, like a receipt, such as each job and when it runs. header names the two columns; footer is a total. Values are a few words or a number, never a sentence.",
+  props: z.object({ rows: z.array(pair).min(1).max(10), size: z.enum(["small", "default"]).optional(), header: pair.optional(), footer: pair.optional() }),
+  component: ({ props }) => <ChatEntityList rows={props.rows} size={props.size} header={props.header} footer={props.footer} />,
+});
+
+const Text = defineComponent({
+  name: "Text",
+  description: "A value with a quiet line under it, such as 17 over \"replies this week\". bold for a number that matters; variant number for tabular figures.",
+  props: z.object({
+    primary: words(40), secondary: words(80).optional(), size: z.enum(["xs", "sm", "md", "lg"]).optional(), bold: z.boolean().optional(),
+    variant: z.enum(["text", "number"]).optional(),
+  }),
+  component: ({ props }) => <ChatText primary={props.primary} secondary={props.secondary} size={props.size} bold={props.bold} variant={props.variant} />,
+});
+
+const tone = z.enum(["neutral", "info", "success", "warning", "danger", "inverted", "soft"]);
+
+const IconText = defineComponent({
+  name: "IconText",
+  description: "An icon on a tile with a title and a quiet line, such as \"Five agents\" over \"Working on your plan\". iconVariant groups related items by tone.",
+  props: z.object({
+    title: words(60), subtitle: words(120).optional(), icon: iconName.optional(), iconVariant: tone.optional(),
+    iconSize: z.enum(["xs", "s", "m", "l", "xl"]).optional(), layout: z.enum(["horizontal", "vertical"]).optional(),
+  }),
+  component: ({ props }) => <ChatIconText title={props.title} subtitle={props.subtitle} icon={props.icon} iconVariant={props.iconVariant}
+    iconSize={props.iconSize} layout={props.layout} />,
+});
+
+const Metric = defineComponent({
+  name: "Metric",
+  description: "One number that matters, as a tool gave it, with the period's earlier value struck through and how it moved: Metric(\"1,284\", \"1,102\", {direction: \"up\", value: \"12%\"}, \"replies this month\"). Always pair it with the period it covers.",
+  props: z.object({
+    value: words(24), previousValue: words(24).optional(),
+    trend: z.object({ direction: z.enum(["up", "down"]), value: z.union([words(12), z.number()]) }).optional(), subtitle: words(80).optional(),
+  }),
+  component: ({ props }) => <ChatMetric value={props.value} previousValue={props.previousValue} trend={props.trend} subtitle={props.subtitle} />,
+});
+
+const Button = defineComponent({
+  name: "Button",
+  description: "A button that lets the person act on the reply. Its label starts with a verb, such as \"Approve plan\"; a press sends the label as their next message, or opens a link with @OpenUrl. One primary per reply; secondary for the alternative, tertiary for \"Not now\". type destructive for delete or remove.",
+  props: z.object({
+    label: words(40), action: action().optional(), variant: z.enum(["primary", "secondary", "tertiary"]).optional(),
+    type: z.enum(["normal", "destructive"]).optional(), size: z.enum(["extra-small", "small", "medium", "large"]).optional(),
+  }),
+  component: ({ props }) => <ChatButton label={props.label} action={props.action} variant={props.variant} type={props.type} size={props.size} />,
+});
+
+const Buttons = defineComponent({
+  name: "Buttons",
+  description: "Buttons side by side, the primary first. direction column stacks them full width, such as one Connect button per account.",
+  props: z.object({ buttons: z.array(Button.ref).min(1).max(4), direction: z.enum(["row", "column"]).optional() }),
+  component: ({ props, renderNode }) => <ChatButtons direction={props.direction}>{renderNode(props.buttons)}</ChatButtons>,
+});
+
+const IconButton = defineComponent({
+  name: "IconButton",
+  description: "A button with one icon. name is what it does, read by screen readers and sent as the person's next message.",
+  props: z.object({
+    name: words(40), icon: iconName, action: action().optional(), variant: z.enum(["primary", "secondary", "tertiary"]).optional(),
+    size: z.enum(["extra-small", "small", "medium", "large"]).optional(), shape: z.enum(["square", "circle"]).optional(),
+  }),
+  component: ({ props }) => <ChatIconButton name={props.name} icon={props.icon} action={props.action} variant={props.variant}
+    size={props.size} shape={props.shape} />,
 });
 
 /* Numbers: the dashboard parts campaign Results use, with notes for the chat, where they sit in a Chart, not a dashboard. */
@@ -240,9 +354,16 @@ const Campaigns = defineComponent({
 
 /* Structure */
 
+/** The small parts a slide, a stack or an accordion row holds. */
+const innerContent = [
+  CardHeader, InlineHeader, TextContent, MarkDownRenderer, TextCallout, Tag, TagBlock, Text, IconText, Metric, Separator, ListBlock,
+  EntityList, Buttons, IconButton,
+];
+
 /** What a section or a tab can hold: everything but sections, tabs and the follow-up chips, which end the reply. */
 const partContent = [
-  CardHeader, TextContent, Callout, ListBlock, Steps, TagBlock, Quote, CodeBlock, d.Kpis, Chart, Video, Gallery, Asset, Publication,
+  CardHeader, InlineHeader, TextContent, MarkDownRenderer, Callout, TextCallout, ListBlock, Steps, TagBlock, Tag, EntityList, Text,
+  IconText, Metric, Separator, Buttons, IconButton, Quote, CodeBlock, d.Kpis, Chart, Video, Gallery, Asset, Publication,
   WentOut, ComingUp, Waiting, NeedsYou, Campaign, Campaigns,
 ];
 
@@ -280,6 +401,47 @@ const Tabs = defineComponent({
     }))} />,
 });
 
+const AccordionItem = defineComponent({
+  name: "AccordionItem",
+  description: "One row of an Accordion: an ID, its title, and what shows when it opens.",
+  props: z.object({ value: words(40), trigger: words(80), content: z.array(z.union(innerContent.map((block) => block.ref))).min(1).max(4) }),
+  component: () => null,
+});
+
+const Accordion = defineComponent({
+  name: "Accordion",
+  description: "Rows that open in place, for details the person may not need: rules, limits, reasons. Never hide the main answer in one.",
+  props: z.object({ items: z.array(AccordionItem.ref).min(1).max(6) }),
+  component: ({ props, renderNode }) => <ChatAccordion
+    items={childProps<{ trigger: string; content: unknown }>(props.items, "AccordionItem", "trigger").map((item) => ({
+      trigger: item.trigger, content: renderNode(item.content),
+    }))} />,
+});
+
+const Carousel = defineComponent({
+  name: "Carousel",
+  description: "Slides that scroll sideways, one inner list of parts per slide, such as a CardHeader and a Tag for each community. variant sunk puts the slides on grey.",
+  props: z.object({
+    children: z.array(z.array(z.union(innerContent.map((block) => block.ref))).min(1).max(4)).min(1).max(8),
+    variant: z.enum(["card", "sunk"]).optional(),
+  }),
+  component: ({ props, renderNode }) => <ChatCarousel variant={props.variant}
+    slides={(props.children as unknown[][]).map((slide) => renderNode(slide))} />,
+});
+
+const Stack = defineComponent({
+  name: "Stack",
+  description: "Lays parts out in a row or a column with no surface of its own, such as three Text values in a row with vertical Separators between them.",
+  props: z.object({
+    children: z.array(z.union(innerContent.map((block) => block.ref))).min(1).max(6),
+    direction: z.enum(["row", "column"]).optional(), gap: z.enum(["none", "xs", "s", "m", "l", "xl", "2xl"]).optional(),
+    align: z.enum(["start", "center", "end", "stretch", "baseline"]).optional(),
+    justify: z.enum(["start", "center", "end", "between", "around", "evenly"]).optional(), wrap: z.boolean().optional(),
+  }),
+  component: ({ props, renderNode }) => <ChatStack direction={props.direction} gap={props.gap} align={props.align} justify={props.justify}
+    wrap={props.wrap}>{renderNode(props.children)}</ChatStack>,
+});
+
 const FollowUpItem = defineComponent({
   name: "FollowUpItem",
   description: "A next message the person may want to send, in their own words, such as \"Pause X this week\".",
@@ -301,7 +463,7 @@ const Card = defineComponent({
     + "(brand profile and research), /brand/playbook (playbook and strategy), /brand/assets, /campaigns/<campaign id>, "
     + "/calendar, /approvals or /tasks.",
   props: z.object({
-    children: z.array(z.union([...partContent, SectionBlock, Tabs, FollowUpBlock].map((block) => block.ref))).min(1).max(8),
+    children: z.array(z.union([...partContent, SectionBlock, Tabs, Accordion, Carousel, Stack, FollowUpBlock].map((block) => block.ref))).min(1).max(8),
     sources: z.array(z.object({ url: z.string().max(500).optional(), title: words(80), sourceName: words(60) })).max(6).optional(),
   }),
   component: ({ props, renderNode }) => {
@@ -315,18 +477,21 @@ const Card = defineComponent({
 export const replyLibrary = createLibrary({
   root: "Card",
   componentGroups: [
-    { name: "Words", components: ["CardHeader", "TextContent", "Callout", "ListBlock", "ListItem", "Steps", "StepsItem", "TagBlock", "Quote", "CodeBlock"] },
+    { name: "Words", components: ["CardHeader", "InlineHeader", "TextContent", "MarkDownRenderer", "Callout", "TextCallout", "ListBlock", "ListItem", "Steps", "StepsItem", "Quote", "CodeBlock", "Separator"] },
+    { name: "Data display", components: ["Tag", "TagBlock", "EntityList", "Text", "IconText", "Metric"] },
+    { name: "Buttons", components: ["Button", "Buttons", "IconButton"] },
     { name: "Numbers", components: ["Kpis", "Kpi", "Trend", "Progress", "Split", "States", "Chart", "TimeSeries", "Bars", "Series", "Reference", "Marker", "Donut", "Funnel", "Leaderboard", "Goal", "Table", "Column"] },
     { name: "Media", components: ["Video", "Gallery", "Asset", "Publication"] },
     { name: "Workspace facts", components: ["WentOut", "ComingUp", "Waiting", "NeedsYou", "Campaign", "Campaigns"] },
-    { name: "Structure", components: ["Card", "SectionBlock", "SectionItem", "Tabs", "TabItem", "FollowUpBlock", "FollowUpItem"] },
+    { name: "Structure", components: ["Card", "SectionBlock", "SectionItem", "Tabs", "TabItem", "Accordion", "AccordionItem", "Carousel", "Stack", "FollowUpBlock", "FollowUpItem"] },
   ],
   components: [
-    Card, CardHeader, TextContent, Callout, ListBlock, ListItem, Steps, StepsItem, TagBlock, Quote, CodeBlock,
+    Card, CardHeader, InlineHeader, TextContent, MarkDownRenderer, Callout, TextCallout, ListBlock, ListItem, Steps, StepsItem, Quote, CodeBlock, Separator,
+    Tag, TagBlock, EntityList, Text, IconText, Metric, Button, Buttons, IconButton,
     d.Kpis, d.Kpi, d.Trend, d.Progress, d.Split, d.States, Chart, d.TimeSeries, d.Bars, d.Series, d.Reference, d.Marker, d.Donut,
     d.Funnel, d.Leaderboard, d.Goal, d.Table, d.Column,
     Video, Gallery, Asset, Publication,
     WentOut, ComingUp, Waiting, NeedsYou, Campaign, Campaigns,
-    SectionBlock, SectionItem, Tabs, TabItem, FollowUpBlock, FollowUpItem,
+    SectionBlock, SectionItem, Tabs, TabItem, Accordion, AccordionItem, Carousel, Stack, FollowUpBlock, FollowUpItem,
   ],
 });
