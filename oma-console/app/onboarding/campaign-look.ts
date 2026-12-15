@@ -28,6 +28,7 @@ const words: [RegExp, string][] = [
   [/\bpr\b|authority|backlink|outreach|press/i, "PR"],
   [/social|community/i, "Social"],
   [/launch|release/i, "Launch"],
+  [/recruit|hiring|talent/i, "Recruit"],
   [/email|newsletter|nurture/i, "Email"],
   [/director|listing/i, "Listings"],
   [/discord/i, "Discord"],
@@ -46,13 +47,13 @@ export function campaignWordTone(word: string): HarborTone | undefined {
 
 /**
  * "AI Search & Citations" → "AEO". A name no pattern knows is tried against its description, such as a newsletter's,
- * and then gives its longest word, such as "Partnerships" → "Partnersh".
+ * and then gives its longest word, such as "Partnerships", whole up to 12 letters (the band shrinks long words to fit).
  */
 export function campaignWord(name: string, description = "") {
   const known = words.find(([pattern]) => pattern.test(name)) ?? words.find(([pattern]) => pattern.test(description));
   if (known) return known[1];
   const longest = name.split(/[^A-Za-z]+/).filter((word) => word.length > 2).sort((a, b) => b.length - a.length)[0];
-  return longest ? (longest[0].toUpperCase() + longest.slice(1).toLowerCase()).slice(0, 9) : "Plan";
+  return longest ? (longest[0].toUpperCase() + longest.slice(1).toLowerCase()).slice(0, 12) : "Plan";
 }
 
 const counts = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];

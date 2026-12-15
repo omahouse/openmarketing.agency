@@ -308,6 +308,9 @@ a.ds-step:hover { background: rgba(255, 255, 255, 0.85); color: var(--ds-ink); }
 .ds-figure { display: block; flex: none; width: auto; filter: drop-shadow(0 8px 6px rgba(10, 37, 48, 0.18)); }
 .ds-crew { display: inline-flex; flex: none; align-items: center; }
 .ds-crew > .ds-avatar + .ds-avatar { margin-left: calc(var(--avatar-size, 30px) * -0.26); }
+/* A campaign's agents as the design's bare mascots, side by side (AgentTeam). */
+.ds-agents { display: inline-flex; flex: none; align-items: center; gap: 2px; }
+.ds-agents img { display: block; width: var(--agent-size, 22px); height: var(--agent-size, 22px); object-fit: contain; }
 
 /* A word pressed into a tile (HarborWord): a lit lower edge, and the face shaded from deep to light. */
 .ds-harbor-word {

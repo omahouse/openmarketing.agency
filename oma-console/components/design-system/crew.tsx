@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { crew, figures, type CrewName } from "./art";
+import { agents, crew, figures, type AgentName, type CrewName } from "./art";
 
 const faces = Object.keys(crew) as CrewName[];
 
@@ -64,6 +64,48 @@ export function CrewStack({ roles, size = 30, label }: { roles: string[]; size?:
     <span className="ds-crew" style={{ "--avatar-size": `${size}px` } as CSSProperties}
       role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       {roles.map((role, index) => <CrewAvatar key={`${role}-${index}`} role={role} size={size} />)}
+    </span>
+  );
+}
+
+// The mascot each kind of agent takes. The lead is always the blob; anything unknown takes the first one still free.
+const agentKinds: [RegExp, AgentName][] = [
+  [/lead|orchestrat|coordinat/i, "blob"],
+  [/research|scout|analy|insight|monitor|listen/i, "stone"],
+  [/writ|copy|content|editor|blog|pitch/i, "cloud"],
+  [/publish|schedul|distribut|send/i, "ball"],
+  [/seo|\bsearch|\bgeo\b|technical|audit|optimi[sz]/i, "clover"],
+  [/outreach|\bpr\b|partner|link|social|community|video|design|creative/i, "flower"],
+];
+const agentOrder = Object.keys(agents) as AgentName[];
+
+/**
+ * A campaign's agents as mascots, the lead first, no two alike. A role is judged by its last word first, so an
+ * "outreach researcher" is a researcher and a "pitch writer" a writer, then by the whole of it.
+ */
+export function teamAgents(team: { role: string; lead: boolean }[]): AgentName[] {
+  const taken = new Set<AgentName>();
+  return team.map(({ role, lead }) => {
+    const last = role.trim().split(/[\s_-]+/).at(-1) ?? role;
+    const kind = lead ? "blob"
+      : (agentKinds.find(([pattern]) => pattern.test(last)) ?? agentKinds.find(([pattern]) => pattern.test(role)))?.[1];
+    const name = kind && !taken.has(kind) ? kind : agentOrder.find((other) => !taken.has(other)) ?? agentOrder[0];
+    taken.add(name);
+    return name;
+  });
+}
+
+/** A campaign's agents side by side as the design's bare mascots, each titled with its role. */
+export function AgentTeam({ team, size = 22, label }: { team: { role: string; lead: boolean }[]; size?: number; label?: string }) {
+  const names = teamAgents(team);
+  return (
+    <span className="ds-agents" style={{ "--agent-size": `${size}px` } as CSSProperties}
+      role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      {team.map(({ role, lead }, index) => (
+        // Small decorative pictures from public/; next/image would add nothing here.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={`${role}-${index}`} src={agents[names[index]].src ?? undefined} alt="" title={lead ? "Team lead" : roleLabel(role)} />
+      ))}
     </span>
   );
 }

@@ -83,6 +83,20 @@ export const crew = {
 } satisfies Record<string, { art: Art; tone: HarborTone }>;
 export type CrewName = keyof typeof crew;
 
+/**
+ * The agents as the handoff draws them on campaign cards: six bare mascots, cut from the frame's agent strip. Unlike
+ * the crew faces they carry no colour of their own and stand without a frame (see `AgentTeam`).
+ */
+export const agents = {
+  blob: art("/design-system/agents/blob.webp", "figma:447:13684", true),
+  stone: art("/design-system/agents/stone.webp", "figma:447:13684", true),
+  cloud: art("/design-system/agents/cloud.webp", "figma:447:13684", true),
+  ball: art("/design-system/agents/ball.webp", "figma:447:13684", true),
+  clover: art("/design-system/agents/clover.webp", "figma:447:13684", true),
+  flower: art("/design-system/agents/flower.webp", "figma:447:13684", true),
+} satisfies Record<string, Art>;
+export type AgentName = keyof typeof agents;
+
 /** Whole-body versions of some crew faces, for where an agent stands on its own. Faces without one use the round face. */
 export const figures = {
   lead: art("/design-system/figures/lead.webp", "9b9a4d51f13198b787f024d6ac06b31b", true),
@@ -113,4 +127,7 @@ export const logos: Record<string, Art> = {
   whatsapp: art("/design-system/logos/whatsapp.svg", "660a8d4ef7cdb7255d35cdce5bcb431a", true),
   telegram: art("/design-system/logos/telegram.svg", "a3774d532c15561e8c102a2055dd1e33", true),
   cloudflare: art("/design-system/logos/cloudflare.svg", "8e3dbaf8f6c2aefd985ed7beb0dfbca6", true),
+  // TikTok's mark from the campaign ideas frame of the handoff; Instagram's camera drawn to match it.
+  tiktok: art("/design-system/logos/tiktok.svg", "figma:447:13684", true),
+  instagram: art("/design-system/logos/instagram.svg", "figma:447:13684", true),
 };

@@ -15,12 +15,13 @@ import {
   confirmPlan, requestPlanChanges, steerPlanChanges, type ChangesState, type ConfirmState,
 } from "@/app/actions/onboarding";
 import {
-  ChannelMark, CrewStack, Cushion, findings, HarborWord, roleLabel, Sailboat, Sea,
+  AgentTeam, ChannelMark, Cushion, findings, HarborWord, roleLabel,
 } from "@/components/design-system";
 import type { ChatAttachment } from "@/lib/chat-attachments";
 import type { CampaignPreview } from "@/lib/onboarding-findings";
 import type { OnboardingProgress } from "@/lib/server/onboarding-progress";
 
+import { CalmSea } from "../calm-sea";
 import { campaignLook, campaignWord, campaignWordTone } from "../campaign-look";
 import { asked, DraftButton, landed, leftOut, placed, PlanThread, steered, toggled, unsteered, usePlanChat } from "./plan-chat";
 import { SettingSail } from "./setting-sail";
@@ -148,7 +149,7 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
 
   return (
     <div className="flow-ideas-page">
-      <Sea horizon={76} calm><Sailboat className="flow-ideas-boat" /></Sea>
+      <CalmSea />
       <Link href="/dashboard" className="flow-topbar-close flow-ideas-close" aria-label="Leave setup for now" title="Leave setup for now">
         <X size={16} strokeWidth={2.2} aria-hidden="true" />
       </Link>
@@ -222,14 +223,18 @@ function IdeaCard({ campaign, index, mark, off, removedInChat, busy, onToggle }:
           <section>
             <h3>Channels</h3>
             <ul className="flow-idea-tools">
-              {campaign.tools.map((tool) => <li key={tool} title={tool}><ChannelMark name={tool} size={13} /><span className="sr-only">{tool}</span></li>)}
+              {campaign.tools.map((tool) => (
+                <li key={tool} title={tool} data-channel={tool.toLowerCase().replace(/[^a-z]/g, "")}>
+                  <ChannelMark name={tool} size={13} /><span className="sr-only">{tool}</span>
+                </li>
+              ))}
             </ul>
           </section>
         )}
         {team.length > 0 && (
           <section>
             <h3>Agents</h3>
-            <CrewStack roles={team} size={26} label={`Agents: ${team.join(", ")}`} />
+            <AgentTeam team={campaign.team} label={`Agents: ${team.join(", ")}`} />
           </section>
         )}
       </div>

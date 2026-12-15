@@ -12,6 +12,7 @@ import { WorkspaceRequestError } from "@/lib/server/agent-workspace";
 import { onboardingSite, readOnboardingProgress } from "@/lib/server/onboarding-progress";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 
+import { calmHorizon } from "../calm-sea";
 import { PlanView } from "./plan-view";
 import "./plan.css";
 
@@ -36,7 +37,7 @@ async function Plan() {
 
 export default function PlanPage() {
   return (
-    <Suspense fallback={<div className="flow-ideas-page" aria-busy="true"><Sea horizon={76} calm /></div>}>
+    <Suspense fallback={<div className="flow-ideas-page" aria-busy="true"><Sea horizon={calmHorizon} calm /></div>}>
       <Plan />
     </Suspense>
   );

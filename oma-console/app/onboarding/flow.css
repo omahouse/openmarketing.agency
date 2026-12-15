@@ -58,3 +58,39 @@
 @media (prefers-reduced-motion: reduce) {
   .flow-typing i, .flow-spinner { animation: none; }
 }
+
+/*
+ * The boat rides small in the corner of the calm sea (research and campaign ideas), tilted 5.33° as the design draws
+ * it, its hull matching the frames' render (8–77 across, 694–781 down at 1440 × 828). On screens narrower than the
+ * sea picture the sea is centred and its sides hang off the screen, so the boat moves in by that much and stays in
+ * the corner. Sailing in from the start screen it begins as the start screen's boat, twice the size and 171 to the
+ * right, and shrinks into place on the sea's own curve while the tilt comes in.
+ */
+.flow-calm-boat.ds-sailboat {
+  --sway: 4.2; --lift: -2.94;
+  left: calc(10.24 * var(--u) + max(0px, (1442 * var(--u) - 100vw) / 2));
+  top: calc(320.06 * var(--u));
+  width: calc(70.54 * var(--u));
+  rotate: 5.33deg;
+}
+.ds-sea[data-from] .flow-calm-boat.ds-sailboat {
+  animation: ds-sea-sway 4s cubic-bezier(0.42, 0, 0.58, 1) infinite, ds-sea-lift 2s cubic-bezier(0.42, 0, 0.58, 1) infinite,
+    flow-boat-tilt 3s cubic-bezier(0.42, 0, 0.58, 1) 0.5s both;
+}
+.ds-sea[data-from] .flow-calm-boat .ds-sailboat-body {
+  animation: ds-sailboat-rock 4s cubic-bezier(0.42, 0, 0.58, 1) infinite, flow-boat-sail-in 3s var(--sea-in) 0.5s both,
+    flow-boat-shrink 3s cubic-bezier(0.42, 0, 0.58, 1) 0.5s both;
+}
+@keyframes flow-boat-tilt { from { rotate: 0deg; } }
+@keyframes flow-boat-sail-in { from { translate: calc(171.49 * var(--u)) calc(1.62 * var(--u)); } }
+@keyframes flow-boat-shrink { from { scale: 1.9279; } }
+
+/*
+ * The boat's own layer: only the boat shows, above the page, so the mast overlaps the left column's last item (see
+ * calm-sea.tsx). Pages whose content scrolls past it put the layer back behind.
+ */
+.ds-sea.flow-calm-boat-layer { z-index: 2; }
+.flow-calm-boat-layer :is(.ds-sea-picture, .ds-sea-crests, .ds-sea-swell, .ds-sea-haze) { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ds-sea[data-from] :is(.flow-calm-boat.ds-sailboat, .flow-calm-boat .ds-sailboat-body) { animation: none; }
+}

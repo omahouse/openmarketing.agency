@@ -3,41 +3,48 @@
  * Step 4, setting sail: the boat crosses to the lighthouse with OMA's thoughts beside it. Layout and motion only.
  */
 
-.flow-ideas-page { position: relative; min-height: 100dvh; background: #fff; }
-/* The calm sea's boat, where the research screen left it (see research.css). */
-.flow-ideas-boat.ds-sailboat {
-  --sway: 4.2; --lift: -2.94;
-  left: calc(10.24 * var(--u));
-  top: calc(320.06 * var(--u));
-  width: calc(70.54 * var(--u));
-  rotate: 5.33deg;
+/*
+ * One screen, as the design frames it at 1440 × 826: the page never scrolls. The thread sits at the left just above
+ * the boat (Draft ends 128 above the bottom, the boat's mast reaching over it), and the idea cards scroll on their
+ * own, their third row running under the bottom edge. Lengths that line up with the sea are in --u; the board keeps
+ * the design's 998 and sits centred in the room beside the thread on wider screens.
+ */
+.flow-ideas-page {
+  --u: max(1px, 100vw / 1440);
+  --boat-clear: calc(128 * var(--u));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  background: #fff;
 }
 .flow-ideas-close { position: fixed; top: 8px; left: 10px; z-index: 3; }
+/* The thread's 309 from 40 in, a 46 gap, then the board to 48 from the right edge. */
 .flow-ideas {
   position: relative;
   z-index: 1;
   display: grid;
+  flex: 1;
   grid-template-columns: 309px minmax(0, 1fr);
   gap: 46px;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 0 48px 0 40px;
+  min-height: 0;
+  padding: 0 48px 0 calc(40 * var(--u));
   box-sizing: border-box;
 }
 
 /* The thread: a status line, the team lead's bubbles, a box with the ticked campaigns, and Draft. */
 .flow-thread {
-  position: sticky;
-  top: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: 12px;
-  height: 100dvh;
-  /* The design starts the thread a little above the middle of the screen. */
-  padding: max(72px, calc(50dvh - 290px)) 0 32px;
+  min-height: 0;
+  margin-bottom: var(--boat-clear);
+  padding-top: 64px;
   box-sizing: border-box;
 }
+.flow-thread > * { flex: none; }
 .flow-thread-head {
   display: flex;
   align-items: center;
@@ -242,8 +249,19 @@
 .flow-thread > .ds-problem { margin: 0; }
 .flow-thread-draft.ds-cushion { width: 280px; max-width: 100%; height: 38px; gap: 8px; border-radius: 12px; font-size: 14px; }
 
-/* The board: a heading and the idea cards, three across. */
-.flow-ideas-board { min-width: 0; padding: 32px 0 120px; outline: none; }
+/* The board: a heading and the idea cards, three across, scrolling on their own. */
+.flow-ideas-board {
+  width: 100%;
+  max-width: 998px;
+  min-width: 0;
+  min-height: 0;
+  margin-inline: auto;
+  padding: 32px 0 48px;
+  overflow-y: auto;
+  outline: none;
+  scrollbar-width: none;
+}
+.flow-ideas-board::-webkit-scrollbar { display: none; }
 .flow-ideas-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .flow-ideas-head h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .flow-ideas-head h1 img { width: 20px; height: 20px; object-fit: contain; }
@@ -285,8 +303,11 @@
   border-bottom: 1px solid rgba(27, 27, 34, 0.06);
   background: linear-gradient(180deg, var(--harbor-top) 0%, var(--harbor) 100%);
   transition: filter 0.25s ease;
+  container-type: inline-size;
 }
-.flow-idea-band .ds-harbor-word[data-size] { font-size: 44px; }
+/* The design's 44 for short words; longer ones, such as "Recruit" or a name's own word, shrink to stay inside the band. */
+.flow-idea-band .ds-harbor-word[data-size] { font-size: min(44px, 13.5cqi); }
+.flow-idea-band .ds-harbor-word[data-size="sm"] { font-size: min(44px, 11.5cqi); }
 .flow-idea-tick {
   position: absolute;
   top: 12px;
@@ -326,22 +347,31 @@
 }
 .flow-idea[data-removed] { opacity: 0.7; }
 .flow-idea[data-removed] .flow-idea-band { filter: grayscale(0.85); }
-.flow-idea-body { display: flex; flex: 1; flex-direction: column; padding: 18px 20px 20px; }
+.flow-idea-body { display: flex; flex: 1; flex-direction: column; padding: 18px 20px 44px; }
 .flow-idea-body h2 { margin: 0; color: var(--ds-ink); font-size: 15px; font-weight: 600; line-height: 1.35; }
-.flow-idea-body > p { margin: 2px 0 0; color: var(--ds-neutral); font-size: 13px; line-height: 1.5; }
-.flow-idea-body h3 { margin: 16px 0 8px; color: var(--ds-cool); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.flow-idea-body > p { margin: 4px 0 0; color: var(--ds-neutral); font-size: 13px; line-height: 17px; }
+.flow-idea-body h3 { margin: 14px 0 8px; color: var(--ds-cool); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+/* Channels as 24 tiles: the design's brand colours with a white mark, and the rest on beige. */
 .flow-idea-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .flow-idea-tools li {
   display: inline-grid;
   place-items: center;
   width: 24px;
   height: 24px;
-  border: 1px solid var(--ds-hairline);
-  border-radius: 5px;
-  background: #fff;
+  box-sizing: border-box;
+  border: 1px solid #e6e2dd;
+  border-radius: 6px;
+  background: #f2f0ed;
   color: var(--ds-warm);
+  font-size: 11px;
 }
-.flow-idea-tools img { width: 16px; height: 16px; object-fit: contain; }
+.flow-idea-tools img { width: 12px; height: 12px; object-fit: contain; }
+.flow-idea-tools :is([data-channel="instagram"], [data-channel="linkedin"], [data-channel="tiktok"]) { border: 0; }
+.flow-idea-tools :is([data-channel="instagram"], [data-channel="linkedin"], [data-channel="tiktok"]) img { filter: brightness(0) invert(1); }
+.flow-idea-tools [data-channel="instagram"] { background: #f00276; }
+.flow-idea-tools [data-channel="linkedin"] { background: #2867b2; }
+.flow-idea-tools [data-channel="tiktok"] { background: #000; }
+.flow-idea-body .ds-agents { margin-top: 2px; }
 .flow-idea-drafting { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--ds-warm); font-size: 13px; font-weight: 500; }
 
 /* The drawer for a custom campaign. */
@@ -506,8 +536,12 @@
   .flow-ideas-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
+  /* The thread stacks over the board, so the page scrolls as one again, past the boat. */
+  .flow-ideas-page { height: auto; min-height: 100dvh; overflow: visible; }
+  .ds-sea.flow-calm-boat-layer { z-index: 0; }
   .flow-ideas { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 16px; }
-  .flow-thread { position: static; height: auto; padding: 64px 0 8px; }
+  .flow-thread { margin-bottom: 0; padding: 64px 0 8px; }
+  .flow-ideas-board { max-width: none; padding-bottom: 120px; overflow: visible; }
   .flow-thread-bubble, .flow-thread-draft.ds-cushion { width: 100%; }
   .flow-ideas-grid { grid-template-columns: minmax(0, 1fr); }
 }
