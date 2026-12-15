@@ -91,6 +91,8 @@ def test_a_team_lead_reads_other_campaigns_and_sees_its_own_state_in_plan_tools(
     ("done: [a]\ndoing: [b]\n", "missing: next"),
     ("done: []\ndoing: []\nnext: []\nfocus: [x]\n", "additionalProperties"),
     ("done: [1]\ndoing: []\nnext: []\n", "(type)"),
+    ("done: [a, b, c]\ndoing: []\nnext: []\n", "(maxItems)"),
+    (f"done: []\ndoing: [{'x' * 121}]\nnext: []\n", "(maxLength)"),
     ("- just a list\n", "must be a mapping"),
     ("done: [\n", "not valid YAML"),
 ])

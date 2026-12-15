@@ -175,7 +175,8 @@ test("reads tool sources without leaking unknown properties and stages only a ty
   assert.equal(unconnected.error, "Connect GitHub before starting, or remove it from the campaign’s tools.",
     "every tool the campaign keeps must be connected to start");
   assert.deepEqual(writes, [], "a blocked start changes nothing");
-  assert.deepEqual(connectionCalls.splice(0), [{ method: "GET" }]);
+  // Starting asks Composio afresh, so a tool already connected there would have been linked.
+  assert.deepEqual(connectionCalls.splice(0), [{ method: "POST", body: { fresh: true } }]);
   // Removing the tool it doesn't want lets it start.
   returned = { ...legacy, integrations: [integration] };
   assert.equal((await saveCampaignConfiguration("demo", model, true)).deployed, true);

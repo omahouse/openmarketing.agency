@@ -105,22 +105,37 @@ Done when every line is a standing fact with evidence and the file fits in about
 `state.yaml` at `state_path` says what this campaign did, is doing and will do next. The Console shows it on the
 campaign's Overview as Done, Doing and Next, and the default agent and other team leads check its `doing` and `next`
 for clashes. OMA validates a fixed structure: exactly the keys `done`, `doing` and `next`, each a list (`[]` when
-empty) of at most 15 non-empty strings of up to 300 characters, in at most 16 KiB.
+empty) of at most 2 non-empty strings of up to 120 characters. It is a glance, not a log: the task board and
+`learnings.md` hold the detail.
 
 ```yaml
-done:   # finished recently, newest first; drop items older than about two weeks
-  - Notion comparison page went live on the blog (Dec 18).
-doing:  # in progress now, with the accounts, audiences and schedules in use
+done:   # the 1–2 most important things finished recently, newest first
+  - Notion comparison page went live on the blog.
+doing:  # the 1–2 main things in progress now
   - Coda comparison draft waiting for approval.
   - "X @acme: one link post per new page, 12:00 UTC."
-next:   # coming next, with dates when known
+next:   # the 1–2 things coming next, with dates when known
   - Coda comparison page goes live Dec 22.
 ```
 
 - **Rewrite the whole file** with `write_file` when something changed, or when `plan-tools` gave a `state_error`;
   otherwise leave it alone.
 - **Move items along** Next → Doing → Done as work starts and finishes.
-- **Keep items short and specific:** what, on which account or venue, for which audience, and when.
+- **Keep only what matters most:** at most two items per list; merge related work into one item and drop the rest
+  rather than listing every check or task.
+- **Keep items to one short sentence:** what, where and when. No links, task URLs, IDs or verification details.
+- **Say what is true now, not when it happened:** keep dates out of items unless they matter, and then put them at
+  the end, as in:
+
+  ```yaml
+  done:
+    - Pricing FAQ is live on the blog and linked from the pricing page and the onboarding emails.
+    - "LinkedIn @acme: the customer-story carousel went out and is now pinned to the company page."
+  doing:
+    - Webinar recap article is waiting for approval, with the recording and slides embedded.
+  next:
+    - Spring newsletter goes to the full list on Mar 4, leading with the pricing FAQ and webinar recap.
+  ```
 - **Quote an item** that contains `: ` or starts with a YAML special character (`[`, `{`, `&`, `*`, `!`, `#`, `@`,
   `|`, `>`, `%` or a quote).
 - **Don't copy goals, plan, tools, mode or lifecycle:** OMA shows those live. Never write secrets, credentials or
@@ -170,7 +185,8 @@ Any change you make:
 - **Stays inside what the campaign has:** its connected tools, its roster and its approval mode. A change that
   needs a new tool, account or teammate goes to the person as a Blocked card instead (follow "When only a person
   can unblock the work" in `channels/README.md`, which you load with `skill_view` in `oma-campaigns`). The default
-  agent tells the person directly.
+  agent tells the person directly. A feature OMA itself lacks is neither: record the step or metric as unavailable
+  in `learnings.md` and plan around it.
 - **Changes what the team does next.** A fact or a finished step is not a plan change: remove a finished one-off
   step, or replace it with the next one, instead of rewriting it as a record.
 - **Keeps the plan to what the team makes, for whom, when and on which channel.** Don't restate how OMA saves,

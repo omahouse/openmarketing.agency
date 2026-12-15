@@ -14,8 +14,8 @@
   "$defs": {
     "items": {
       "type": "array",
-      "maxItems": 15,
-      "items": {"type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S"}
+      "maxItems": 2,
+      "items": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S"}
     }
   }
 }

@@ -38,10 +38,21 @@ test("saves a campaign's YAML settings, then POSTs only the requested credential
   let stopping = false;
   let installationState: string | undefined = undefined;
   const changes = { revision: "e".repeat(64), integrations: "f".repeat(64) };
+  let linkedRevision = inputRevision;
   const requests: Array<{ method?: string; path?: string; body: unknown }> = [];
   const server = createServer(async (request, response) => {
     if (request.method === "GET" && request.url === "/workspace/campaigns/seo/tool-connections") {
       response.end(JSON.stringify({ configured: false, connections: {}, integrations: missingConnection ? [{
+        id: "hacker-news", name: "Hacker News", composio: null, local: false, binding: null,
+        deployments: [], external_endpoints: [], applied: true, effective_source: null,
+      }] : [] }));
+      return;
+    }
+    if (request.method === "POST" && request.url === "/workspace/campaigns/seo/tool-connections") {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      requests.push({ method: request.method, path: request.url, body: JSON.parse(body) });
+      response.end(JSON.stringify({ configured: false, connections: {}, revision: linkedRevision, integrations: missingConnection ? [{
         id: "hacker-news", name: "Hacker News", composio: null, local: false, binding: null,
         deployments: [], external_endpoints: [], applied: true, effective_source: null,
       }] : [] }));
@@ -160,13 +171,23 @@ test("saves a campaign's YAML settings, then POSTs only the requested credential
   assert.equal(started.state, "resumed");
   assert.equal(started.configuration?.revision, "d".repeat(64));
   const env = { HERMES_MODEL_API_KEY: "fixture-model" };
-  assert.deepEqual(requests.slice(1), [
+  // Starting asks Composio afresh before anything else, so tools connected there are linked.
+  assert.deepEqual(requests[0], { method: "POST", path: "/workspace/campaigns/seo/tool-connections", body: { fresh: true } });
+  assert.deepEqual(requests.slice(2), [
     { method: "POST", path: "/workspace/campaigns/seo/sync", body: {
       revision: configuration.revision, env, prepareDeployment: true,
     } },
     { method: "POST", path: "/workspace/campaigns/seo/deploy", body: { revision: "c".repeat(64), env } },
     { method: "PUT", path: "/workspace/campaigns/seo/lifecycle", body: { state: "resumed", revision: "c".repeat(64) } },
   ]);
+  // A tool linked by that check saves the campaign record: its new revision is the one saved and synced.
+  requests.length = 0;
+  linkedRevision = "9".repeat(64);
+  assert.equal((await saveCampaignConfiguration("seo", input, true)).synced, true);
+  assert.deepEqual(requests.find(({ path }) => path === "/workspace/campaigns/seo/config")?.body,
+    { ...fields, revision: linkedRevision, setModelKey: true });
+  linkedRevision = inputRevision;
+
   requests.length = 0;
   lifecycleState = "pausing";
   const blocked = await saveCampaignConfiguration("seo", input, true);
@@ -250,8 +271,9 @@ test("saves a campaign's YAML settings, then POSTs only the requested credential
   assert.equal(requests.length, 0);
   currentState = "paused";
   assert.equal((await changeCampaignRunState("seo", runInput)).state, "resumed");
-  assert.deepEqual(requests.map(({ path }) => path), [base + "/config", base + "/sync", base + "/lifecycle"]);
-  assert.equal((requests[1].body as { prepareDeployment?: unknown }).prepareDeployment, undefined);
+  assert.deepEqual(requests.map(({ path }) => path),
+    [base + "/tool-connections", base + "/config", base + "/sync", base + "/lifecycle"]);
+  assert.equal((requests[2].body as { prepareDeployment?: unknown }).prepareDeployment, undefined);
 
   const plan = { revision: inputRevision, name: "New plan", description: "", goals: ["Reach readers"], plans: ["Write an article"] };
   currentState = "resumed";

@@ -213,6 +213,49 @@ def test_default_agent_gets_every_registered_external_mcp_until_revoked(bundle, 
         assert client.post(route["url"], headers=bearer, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).status_code == 403
 
 
+@pytest.mark.parametrize("answers", [
+    [("2001:4860:4860::8888",)],
+    [("8.8.4.4",), ("2001:4860:4860::8888",)],
+], ids=["ipv6-only", "ipv4-unreachable"])
+def test_discovery_reaches_a_public_ipv6_endpoint(workspace, tmp_path, monkeypatch, answers):
+    """A host answering with public IPv6 is usable, including when its IPv4 route does not connect."""
+    original_dns = socket.getaddrinfo
+    attempted = []
+
+    def dns(host, port, *args, **kwargs):
+        if host == "127.0.0.1":
+            return original_dns(host, port, *args, **kwargs)
+        return [(socket.AF_INET6 if ":" in ip else socket.AF_INET, socket.SOCK_STREAM, 6, "",
+                 (ip, port, 0, 0) if ":" in ip else (ip, port)) for ip, in answers]
+
+    def upstream(request):
+        attempted.append(request.url.host)
+        if request.url.host == "8.8.4.4":
+            raise httpx2.ConnectError("unreachable", request=request)
+        assert request.headers["host"] == "mcp.example.test"
+        payload = json.loads(request.content)
+        if "id" not in payload:
+            return httpx2.Response(202)
+        result = {"initialize": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}},
+                                 "serverInfo": {"name": "fixture", "version": "1"}},
+                  "tools/list": {"tools": [{"name": "read_report", "inputSchema": {"type": "object"}}]}}[payload["method"]]
+        return httpx2.Response(200, json={"jsonrpc": "2.0", "id": payload["id"], "result": result})
+
+    monkeypatch.setattr(socket, "getaddrinfo", dns)
+    monkeypatch.setattr(mcp_approved_http, "_direct_transport", lambda _sdk: httpx2.MockTransport(upstream))
+    with running(WorkspaceHTTPServer(("127.0.0.1", 0), tmp_path / "agent/oma", "d" * 64)) as origin:
+        with httpx2.Client(trust_env=False) as client:
+            admin = origin + ADMIN_PATH
+            registered = client.post(admin, headers=workspace, json={"action": "register", "name": "Fixture", "url": URL})
+            assert registered.status_code == 200, registered.text
+            ident = registered.json()["endpoints"][0]["id"]
+            tested = client.post(admin, headers=workspace, json={"action": "test", "id": ident})
+            assert tested.status_code == 200, tested.text
+            assert tested.json()["endpoints"][0]["tool_count"] == 1
+    # The unreachable address is tried once per client; later requests go straight to the one that connected.
+    assert attempted.count("8.8.4.4") <= 1 and "2001:4860:4860::8888" in attempted
+
+
 def test_registration_rejects_mixed_dns_without_opening_http(workspace, tmp_path, monkeypatch):
     original_dns = socket.getaddrinfo
 

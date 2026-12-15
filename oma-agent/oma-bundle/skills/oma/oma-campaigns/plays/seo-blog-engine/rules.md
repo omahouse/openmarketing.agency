@@ -4,6 +4,8 @@
 Two useful articles go live every week, each answering one search intent better than what ranks today, with something only this business can add. Pages that slip get rewritten before they fall off page one.
 
 ## Rhythm
+Start: the team briefs, drafts and publishes the first two articles from the keyword map, each with its own go-live date, the second on the next slot within the weekly limits. Then the cadence below takes over.
+
 1. Each review, orchestrator: once the article in progress is saved for approval, pick the next topic from the keyword map and Search Console and queue it, with a go-live date that leaves time for research and review. Only the next article is in progress, never a week's worth ([how far ahead the team works](../../references/review-signals.md#how-far-ahead-the-team-works)).
 2. Researcher: a brief per topic within a day.
 3. Writer: a draft per brief within two days.

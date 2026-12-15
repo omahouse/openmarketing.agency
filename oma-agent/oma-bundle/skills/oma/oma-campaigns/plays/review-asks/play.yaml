@@ -103,7 +103,7 @@ kickoff:
   - {owner: post-writer, task: "Write the first two profile posts."}
 
 plan:
-  - Reply to every unanswered review and publish the first profile post.
+  - Reply to every unanswered review and publish the first two profile posts, the second on the next weekly slot.
   - Send requests weekly to every customer from the past week, with one reminder.
   - Reply to every new review within two business days and post weekly.
   - Pass recurring complaints in reviews to the business owner each month.
