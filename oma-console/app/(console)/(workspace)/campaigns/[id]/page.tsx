@@ -105,7 +105,7 @@ async function Detail({ params, searchParams }: Props) {
               : saved.lifecycleState === "paused" ? "Scheduled work stays paused until the campaign resumes." : undefined,
         }} />}
       dashboard={<CampaignOverviewPanel campaignId={saved.id} publications={published.items} publicationsError={published.error}
-        running={running} approves={saved.mode !== "yolo"}
+        running={running} approves={saved.mode !== "yolo"} teamState={saved.state}
         missingTools={tools ? unconnectedTools(tools).map(({ id: tool, name }) => ({ id: tool, name })) : []}
         connectHref={started ? campaignPath(saved.id, "tools") : `/campaigns/${saved.id}/connect`}
         agents={agentNames} update={updateCampaignPublicationAction} askDraft={typeof ask === "string" ? ask : undefined}

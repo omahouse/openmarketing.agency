@@ -1,6 +1,6 @@
 ---
 name: oma-learning
-description: Learn from a campaign's results at the end of every team-lead run, keep its learnings.md and state.md current, and revise its goals and plan with plan-save.
+description: Learn from a campaign's results at the end of every team-lead run, keep its learnings.md and state.yaml current, and revise its goals and plan with plan-save.
 version: 0.1.0
 author: Open Marketing Agency (OMA)
 license: MIT
@@ -15,8 +15,9 @@ metadata:
 
 A campaign's team lead owns its goals and plan and keeps them true to what the campaign finds out. This is the
 learn step that ends every team-lead run: read what is new, keep what the campaign knows in `learnings.md` and what
-it is doing now in `state.md`, and change the goals or plan only when the evidence calls for it. It does not design
-or provision campaigns (`oma-campaigns`) or read and message other campaigns (`oma-campaign-comms`).
+it did, is doing and will do next in `state.yaml`, and change the goals or plan only when the evidence calls for it.
+It does not design or provision campaigns (`oma-campaigns`) or read and message other campaigns
+(`oma-campaign-comms`).
 
 ## When to Use
 
@@ -33,13 +34,13 @@ analysts and `maintenance` can't load this skill, and OMA refuses `plan-tools` a
 - Run every command in `terminal` with the prefix `hermes --run-module hermes_cli.oma_campaigns`.
 - A team lead (`<campaign_id>__orchestrator`) may leave out `<id>` in `plan-tools` and `plan-save`; OMA uses its
   own campaign and refuses any other. The default agent must name the campaign. `analytics-read` always takes it.
-- Edit `learnings.md` and `state.md` at the `learnings_path` and `state_path` that `plan-tools` returns.
+- Edit `learnings.md` and `state.yaml` at the `learnings_path` and `state_path` that `plan-tools` returns.
 
 ## Quick Reference
 
 | Command | What it gives you |
 | --- | --- |
-| `plan-tools [<id>]` | `goals`, `plans`, `flow`, `tools` and their `changes`, `learnings` and `learnings_path`, `state` and `state_path`, `recent_changes` (the last five revisions and their reasons), `tools_digest`, `plans_revision`, `results_through` (latest saved results day) and `results_learned_through` (day last learned from). |
+| `plan-tools [<id>]` | `goals`, `plans`, `flow`, `tools` and their `changes`, `learnings` and `learnings_path`, `state` (`done`, `doing` and `next`, or `null` before the first write), `state_path`, `state_error` (only when the file doesn't validate), `recent_changes` (the last five revisions and their reasons), `tools_digest`, `plans_revision`, `results_through` (latest saved results day) and `results_learned_through` (day last learned from). |
 | `analytics-read <id> [--source S] [--account A] [--metric M] [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--limit N] [--before C]` | Saved results, newest first, `--limit` rows (default 50, at most 100). When `next_cursor` is set, pass it as `--before` for the next page. Never calls a provider. |
 | `plan-save [<id>] --reviewed <tools_digest> --revision <plans_revision> [--reason "..."] [--results-through <date>] < <file>` | Saves the revised goals, plans and flow from the JSON file (step 5). Answers with `changed_items`, `flow_cleared` and `results_learned_through`. |
 
@@ -101,46 +102,83 @@ Done when every line is a standing fact with evidence and the file fits in about
 
 ### 3. Keep the campaign's state current
 
-`state.md` at `state_path` tells the default agent and the other team leads what this campaign is doing now, so
-they can avoid clashing with it or build on it. OMA already shows them its lifecycle, mode, goals, plan and tools,
-so don't copy those. When any of this changed, rewrite the whole file with `write_file`; otherwise leave it alone:
+`state.yaml` at `state_path` says what this campaign did, is doing and will do next. The Console shows it on the
+campaign's Overview as Done, Doing and Next, and the default agent and other team leads check its `doing` and `next`
+for clashes. OMA validates a fixed structure: exactly the keys `done`, `doing` and `next`, each a list (`[]` when
+empty) of at most 15 non-empty strings of up to 300 characters, in at most 16 KiB.
 
-```markdown
-## Focus
-- Comparison pages for the three main competitors; first one goes live Dec 18.
-
-## In flight
-- Product Hunt launch drafts waiting for approval; launch day Jan 6.
-
-## Accounts and audiences in use
-- X @acme: two posts a day, 9:00 and 16:00 UTC. r/selfhosted: answers only.
+```yaml
+done:   # finished recently, newest first; drop items older than about two weeks
+  - Notion comparison page went live on the blog (Dec 18).
+doing:  # in progress now, with the accounts, audiences and schedules in use
+  - Coda comparison draft waiting for approval.
+  - "X @acme: one link post per new page, 12:00 UTC."
+next:   # coming next, with dates when known
+  - Coda comparison page goes live Dec 22.
 ```
 
-Done when the file says, in about 40 lines, what another team would need to know to stay out of your way.
+- **Rewrite the whole file** with `write_file` when something changed, or when `plan-tools` gave a `state_error`;
+  otherwise leave it alone.
+- **Move items along** Next → Doing → Done as work starts and finishes.
+- **Keep items short and specific:** what, on which account or venue, for which audience, and when.
+- **Quote an item** that contains `: ` or starts with a YAML special character (`[`, `{`, `&`, `*`, `!`, `#`, `@`,
+  `|`, `>`, `%` or a quote).
+- **Don't copy goals, plan, tools, mode or lifecycle:** OMA shows those live. Never write secrets, credentials or
+  personal data.
+
+Done when the next `plan-tools` shows your `state` and no `state_error`.
 
 ### 4. Decide whether the goals or plan should change
 
-Change them when a finding is strong or keeps repeating, not on one noisy data point:
+Don't start from what to change. Observe how each goal is doing, judge whether its plan is still the way forward,
+and change only what is not.
 
-- **Plan:** move effort to what works (topics, formats, channels, cadence), drop a step that keeps failing or
-  turned out impossible, add a step a finding calls for, or add a time-boxed test:
-  `Test: <what>, until <date>; success = <measure and threshold>`. When a test's date passes, keep, change or drop
-  it from its result.
-- **Goals:** retarget a goal that is met, out of reach, or measuring the wrong thing, and add one the evidence
-  shows matters. Keep each goal measurable and say how it is measured.
-- **Give a step time to work:** judge it only after a period comparable to the one it is compared with, and don't
-  undo your own recent change (see `recent_changes`) without new evidence.
-- **Stay inside what the campaign has:** its connected tools, its roster and its approval mode. A change that
+**Observe.** For each goal, note:
+
+- where it stands against its own measure, from step 1's results and the card's outcome;
+- which plan steps serve it and how long they have been running (`recent_changes` shows when they last changed);
+- for a test (`Test: <what>, until <date>; success = <measure and threshold>`), whether its date has passed and
+  what the result was.
+
+No data is an observation too: record it as no data, don't guess.
+
+**Judge** each goal and the steps that serve it as one of:
+
+- **On track:** its measure is moving the right way.
+- **Too early to tell:** its steps haven't yet run a period comparable to the one they are judged against.
+- **Off track:** over a comparable period the measure isn't moving, or is moving the wrong way.
+- **Blocked or impossible:** a step can't run with the campaign's tools, roster or approval mode, or keeps failing.
+- **Met.**
+- **Measuring the wrong thing** (mismeasured): its measure doesn't track what the goal is for.
+
+**Decide. The default is to keep the plan.** On track or too early to tell: change nothing. Change only for:
+
+- **Off track on strong or repeated evidence**, not one noisy data point: move effort to what works (topics,
+  formats, channels, cadence).
+- **A step that is impossible or keeps failing:** drop or replace it.
+- **A test whose date passed:** keep, change or drop it from its result.
+- **A goal that is met, out of reach or measuring the wrong thing:** retarget it. Keep each goal measurable and
+  say how it is measured.
+- **A finding that clearly calls for a new step or goal:** add it.
+
+When unsure, add a time-boxed test instead of rewriting the plan. Don't undo your own recent change (see
+`recent_changes`) without new evidence. Every change names the observation behind it; that observation and its
+evidence become the `--reason` in step 5. A change you can't tie to an observation is not made.
+
+Any change you make:
+
+- **Stays inside what the campaign has:** its connected tools, its roster and its approval mode. A change that
   needs a new tool, account or teammate goes to the person as a Blocked card instead (follow "When only a person
   can unblock the work" in `channels/README.md`, which you load with `skill_view` in `oma-campaigns`). The default
   agent tells the person directly.
-- **A fact or a finished step is not a plan change.** Change the plan only when what the team does next changes.
-  Remove a finished one-off step, or replace it with the next one, instead of rewriting it as a record.
-- **Keep the plan to what the team makes, for whom, when and on which channel.** Don't restate how OMA saves,
+- **Changes what the team does next.** A fact or a finished step is not a plan change: remove a finished one-off
+  step, or replace it with the next one, instead of rewriting it as a record.
+- **Keeps the plan to what the team makes, for whom, when and on which channel.** Don't restate how OMA saves,
   routes, approves or delivers work: OMA enforces that itself, and a restated copy goes stale when OMA changes.
   Keep dates, IDs and evidence out of plan text unless a teammate needs them to act; they live in `learnings.md`.
 
-Done when you can name each item you will change and the evidence for it, or have decided nothing changes.
+Done when you have judged each goal as on track, too early, off track, blocked, met or mismeasured, and either
+decided nothing changes or named each change with its observation and evidence.
 
 ### 5. Save the change
 
@@ -163,8 +201,8 @@ hermes --run-module hermes_cli.oma_campaigns plan-save <campaign_id> \
 - **Flow:** rewrite it in the same save whenever goals or plans change; a save without one clears the old flow
   (`flow_cleared: true`). Its format is in `references/plan-flow.md`, which you load with `skill_view` in
   `oma-campaigns` ([plan flow](../oma-campaigns/references/plan-flow.md)).
-- **Reason:** changed goals or plans need `--reason` with the finding and its evidence, under 1000 characters. The
-  Console shows it to the person with a way to restore what it replaced.
+- **Reason:** changed goals or plans need `--reason` with the step 4 observation behind each change and its
+  evidence, under 1000 characters. The Console shows it to the person with a way to restore what it replaced.
 - **Results:** if you read new results in step 1, add `--results-through` with `results_through` exactly as
   `plan-tools` gave it, so the next run doesn't read them again. When they changed nothing, save `{}` with just
   that flag; no `--reason` is needed.
@@ -198,7 +236,7 @@ audience or channel, a schedule, an account, a launch date, a plan change that a
 their answer: write the body with `write_file`, then run
 `message <their_campaign_id> --kind share|ask --title "..." < <file>` as that skill describes.
 
-Writing it in `learnings.md` or `state.md` is not enough: other teams read those only when they choose to; a
+Writing it in `learnings.md` or `state.yaml` is not enough: other teams read those only when they choose to; a
 message puts it on their board. Skip this step when nothing of theirs is touched.
 
 Name the campaigns you messaged in the card's completion.
@@ -207,10 +245,10 @@ Done when every campaign this run affects has been sent a share or an ask, or no
 
 ## Pitfalls
 
-- `learnings.md` and `state.md` are read by the default agent and every other team lead. Never put secrets,
+- `learnings.md` and `state.yaml` are read by the default agent and every other team lead. Never put secrets,
   credentials or personal data in them.
 - A dated run log grows every run and buries what matters. Keep standing facts and rewrite them in place.
-- Copying goals, plan, tools, mode or lifecycle into `state.md` creates a second copy that goes stale; OMA already
+- Copying goals, plan, tools, mode or lifecycle into `state.yaml` creates a second copy that goes stale; OMA already
   shows those live.
 - `oma-publications` rows in `analytics-read` are OMA's own publication counts: activity, not results. They don't
   move `results_through`.
@@ -219,8 +257,9 @@ Done when every campaign this run affects has been sent a share or an ask, or no
 
 ## Verification
 
-- `plan-tools` shows the `learnings` and `state` you wrote.
+- `plan-tools` shows the `learnings` and `state` you wrote, with no `state_error`.
 - After reading results, `results_learned_through` equals the `results_through` you read up to.
-- After a plan change, `changed_items` names only the items your reason covers and `flow_cleared` is false.
+- After a plan change, `changed_items` names only the items your reason covers and `flow_cleared` is false, and
+  its reason in `recent_changes` names the observation and evidence behind each change.
 - The card completion states what was learned and changed, or that nothing changed, and names each campaign you
   messaged in step 7; `messages` lists a share or ask to every campaign this run affects.

@@ -6,7 +6,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { CampaignOverviewPanel, FirstRun, draftAbout } from "../components/campaign-overview";
+import { CampaignOverviewPanel, FirstRun, TeamState, draftAbout } from "../components/campaign-overview";
 import type { ToolSyncNotice } from "../lib/campaign-tools-view";
 import { CampaignToolsContext, type CampaignToolsState } from "../lib/use-campaign-tools-state";
 import type { CampaignKanbanStatus } from "../lib/server/agent-workspace";
@@ -395,4 +395,15 @@ test("holds the campaign's chat beside what needs the reviewer, with Ask for cha
   assert.equal(about.label, "Reply in r/selfhosted");
   assert.equal(about.key, 3);
   assert.match(about.prefix, /^\[About the draft "Reply in r\/selfhosted" waiting for my approval in this campaign \(publication p-reddit, revision 3\)\. It reads:\nPresenton does this\.\nWhat should change:\]$/);
+});
+
+test("shows what the team did, is doing and will do next, each column counted", () => {
+  const html = renderToStaticMarkup(createElement(TeamState, {
+    state: { done: ["Notion page went live (Dec 18)."], doing: ["X @acme: one link post per page, 12:00 UTC."], next: [] },
+  }));
+  assert.match(html, /<h2 id="cmp-state-h" class="cmp-h2">What the team is up to<\/h2>/);
+  for (const label of ["Done", "Doing", "Next"]) assert.match(html, new RegExp(`aria-label="${label}"`));
+  assert.match(html, /<li>Notion page went live \(Dec 18\)\.<\/li>/);
+  assert.match(html, /data-col="next"[^]*Nothing yet\./);
+  assert.ok(html.indexOf('data-col="done"') < html.indexOf('data-col="doing"'));
 });

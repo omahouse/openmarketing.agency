@@ -33,7 +33,9 @@ def campaigns(bundle, capsys):
     (draft / "config.yaml").write_text(
         "id: draft\nname: Draft\ndescription: Not installed.\norchestrator: draft__orchestrator\n"
         "agents: [draft__orchestrator]\ngoals: []\nplans: []\n", encoding="utf-8")
-    (other / "state.md").write_text("## Focus\n- Newsletter relaunch on Jan 6.\n", encoding="utf-8")
+    (other / "state.yaml").write_text(
+        "done: []\ndoing: ['Listmonk: weekly send, Tuesdays 8:00 UTC.']\nnext: [Newsletter relaunch on Jan 6.]\n",
+        encoding="utf-8")
     (other / "learnings.md").write_text("## Audience\n- Founders open Tuesday sends most (Listmonk, 8 sends).\n",
                                         encoding="utf-8")
     capsys.readouterr()
@@ -61,12 +63,14 @@ def test_default_agent_lists_installed_campaigns_and_reads_their_state_and_learn
 
     code, state = run(main, capsys, "campaign-state", "other")
     assert code == 0
-    assert state["state"].startswith("## Focus") and state["plans"] == ["Send weekly"] and state["mode"] == "approve"
+    assert state["state"] == {"done": [], "doing": ["Listmonk: weekly send, Tuesdays 8:00 UTC."],
+                              "next": ["Newsletter relaunch on Jan 6."]}
+    assert "state_error" not in state and state["plans"] == ["Send weekly"] and state["mode"] == "approve"
     code, learned = run(main, capsys, "campaign-learnings", "other")
     assert code == 0 and "Tuesday sends" in learned["learnings"]
 
     code, empty = run(main, capsys, "campaign-state", "demo")
-    assert code == 0 and empty["state"] == ""
+    assert code == 0 and empty["state"] is None and "state_error" not in empty
 
 
 def test_a_team_lead_reads_other_campaigns_and_sees_its_own_state_in_plan_tools(campaigns, capsys, monkeypatch):
@@ -75,12 +79,27 @@ def test_a_team_lead_reads_other_campaigns_and_sees_its_own_state_in_plan_tools(
     code, listed = run(main, capsys, "campaigns")
     assert code == 0 and listed["you"] == "demo"
     code, state = run(main, capsys, "campaign-state", "other")
-    assert code == 0 and "Newsletter relaunch" in state["state"]
+    assert code == 0 and state["state"]["next"] == ["Newsletter relaunch on Jan 6."]
 
-    (source / "campaigns/demo/state.md").write_text("## Focus\n- Comparison pages.\n", encoding="utf-8")
+    (source / "campaigns/demo/state.yaml").write_text("done: []\ndoing: [Comparison pages.]\nnext: []\n", encoding="utf-8")
     code, read = run(main, capsys, "plan-tools")
-    assert code == 0 and read["state"] == "## Focus\n- Comparison pages.\n"
-    assert read["state_path"] == str(source / "campaigns/demo/state.md")
+    assert code == 0 and read["state"] == {"done": [], "doing": ["Comparison pages."], "next": []}
+    assert read["state_path"] == str(source / "campaigns/demo/state.yaml") and "state_error" not in read
+
+
+@pytest.mark.parametrize("text, problem", [
+    ("done: [a]\ndoing: [b]\n", "missing: next"),
+    ("done: []\ndoing: []\nnext: []\nfocus: [x]\n", "additionalProperties"),
+    ("done: [1]\ndoing: []\nnext: []\n", "(type)"),
+    ("- just a list\n", "must be a mapping"),
+    ("done: [\n", "not valid YAML"),
+])
+def test_a_state_that_does_not_validate_tells_the_team_lead_why(campaigns, capsys, monkeypatch, text, problem):
+    home, source, main = campaigns
+    as_profile(monkeypatch, home, "demo__orchestrator")
+    (source / "campaigns/demo/state.yaml").write_text(text, encoding="utf-8")
+    code, read = run(main, capsys, "plan-tools")
+    assert code == 0 and read["state"] is None and problem in read["state_error"]
 
 
 @pytest.mark.parametrize("profile", ["demo__worker", "demo__publisher", "maintenance"])

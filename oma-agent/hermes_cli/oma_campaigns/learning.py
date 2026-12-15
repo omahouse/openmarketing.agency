@@ -33,8 +33,8 @@ _WATERMARK = "CREATE TABLE IF NOT EXISTS analytics_learning (id INTEGER PRIMARY 
 
 LEARN_STEP = (
     "Before you finish, load the `oma-learning` skill with `skill_view` and follow its Learn and Adapt steps: "
-    "keep what the campaign knows in `learnings.md` and what it is doing now in `state.md`, and when the evidence "
-    "says the goals or the plan should change, change them with `plan-save`."
+    "keep what the campaign knows in `learnings.md` and what it did, is doing and will do next in `state.yaml`, and "
+    "when the evidence says the goals or the plan should change, change them with `plan-save`."
 )
 
 
