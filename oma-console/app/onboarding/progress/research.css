@@ -40,12 +40,14 @@
 
 /*
  * One screen, as the design frames it: the page never scrolls. The top bar and the sea stay put, the thoughts sit
- * at the left just above the boat (the design ends them 148 above the bottom, 128 with the next button), and the
- * plan scrolls on its own, its second row running under the bottom edge as the frame draws it. Lengths that line up
- * with the sea are in --u, so they keep their place beside the boat on wider screens.
+ * at the left just above the boat, and the plan scrolls on its own, its second row running under the bottom edge as
+ * the frame draws it. Lengths that line up with the sea are in --u, so they keep their place beside the boat on wider
+ * screens; the plan keeps the design's 1010 and sits centred in the room beside the thoughts.
  */
 .flow-research-page {
   --u: max(1px, 100vw / 1440);
+  /* The boat's mast reaches 143 above the bottom at the top of its bob; the stream ends 13 above that. */
+  --boat-clear: calc(156 * var(--u));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -60,9 +62,9 @@
   display: grid;
   flex: 1;
   grid-template-columns: 280px minmax(0, 1fr);
-  column-gap: calc(72 * var(--u));
+  column-gap: 72px;
   min-height: 0;
-  padding: 0 calc(38 * var(--u)) 0 calc(40 * var(--u));
+  padding: 0 38px 0 calc(40 * var(--u));
 }
 
 .flow-think {
@@ -71,13 +73,12 @@
   justify-content: flex-end;
   gap: 10px;
   min-height: 0;
-  margin-bottom: calc(148 * var(--u));
+  margin-bottom: var(--boat-clear);
   /* A long stream gives up its oldest thoughts at the top rather than pushing the boat's place. */
   overflow: hidden;
   mask-image: linear-gradient(180deg, transparent 0, #000 24px);
   padding-top: 24px;
 }
-.flow-think[data-ready] { margin-bottom: calc(128 * var(--u)); }
 .flow-think > * { flex: none; }
 .flow-think-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .flow-think-head {
@@ -140,11 +141,12 @@
 .flow-log time { font-variant-numeric: tabular-nums; }
 .flow-log li span { color: var(--ds-warm); }
 
-/* The plan: its own scroll, under the top bar, with the heading at the design's 126. It grows with the sea on wider screens. */
+/* The plan: its own scroll, under the top bar, with the heading at the design's 126; 1010 wide, as drawn. */
 .flow-board {
   width: 100%;
   min-height: 0;
-  max-width: calc(1010 * var(--u));
+  max-width: 1010px;
+  margin-inline: auto;
   padding: 53px 0 48px;
   overflow-y: auto;
   scrollbar-width: none;
