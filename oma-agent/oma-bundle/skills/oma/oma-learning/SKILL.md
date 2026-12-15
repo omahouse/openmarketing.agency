@@ -110,7 +110,7 @@ empty) of at most 2 non-empty strings of up to 120 characters. It is a glance, n
 
 ```yaml
 done:   # the 1–2 most important things finished recently, newest first
-  - Notion comparison page went live on the blog (Dec 18).
+  - Notion comparison page went live on the blog.
 doing:  # the 1–2 main things in progress now
   - Coda comparison draft waiting for approval.
   - "X @acme: one link post per new page, 12:00 UTC."
@@ -124,6 +124,18 @@ next:   # the 1–2 things coming next, with dates when known
 - **Keep only what matters most:** at most two items per list; merge related work into one item and drop the rest
   rather than listing every check or task.
 - **Keep items to one short sentence:** what, where and when. No links, task URLs, IDs or verification details.
+- **Say what is true now, not when it happened:** keep dates out of items unless they matter, and then put them at
+  the end, as in:
+
+  ```yaml
+  done:
+    - Pricing FAQ is live on the blog and linked from the pricing page and the onboarding emails.
+    - "LinkedIn @acme: the customer-story carousel went out and is now pinned to the company page."
+  doing:
+    - Webinar recap article is waiting for approval, with the recording and slides embedded.
+  next:
+    - Spring newsletter goes to the full list on Mar 4, leading with the pricing FAQ and webinar recap.
+  ```
 - **Quote an item** that contains `: ` or starts with a YAML special character (`[`, `{`, `&`, `*`, `!`, `#`, `@`,
   `|`, `>`, `%` or a quote).
 - **Don't copy goals, plan, tools, mode or lifecycle:** OMA shows those live. Never write secrets, credentials or
