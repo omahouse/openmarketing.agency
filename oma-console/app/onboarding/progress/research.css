@@ -38,18 +38,48 @@
   white-space: nowrap;
 }
 
+/*
+ * One screen, as the design frames it: the page never scrolls. The top bar and the sea stay put, the thoughts sit
+ * at the left just above the boat (the design ends them 148 above the bottom, 128 with the next button), and the
+ * plan scrolls on its own, its second row running under the bottom edge as the frame draws it. Lengths that line up
+ * with the sea are in --u, so they keep their place beside the boat on wider screens.
+ */
+.flow-research-page {
+  --u: max(1px, 100vw / 1440);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 /* Thoughts on the left, the plan on the right: 40 + 280, a 72 gap, then 1010 of cards. */
 .flow-research {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1010px);
-  column-gap: 72px;
-  justify-content: center;
-  padding: 53px 38px 200px 40px;
+  flex: 1;
+  grid-template-columns: 280px minmax(0, 1fr);
+  column-gap: calc(72 * var(--u));
+  min-height: 0;
+  padding: 0 calc(38 * var(--u)) 0 calc(40 * var(--u));
 }
 
-.flow-think { position: sticky; top: 24px; align-self: start; display: flex; flex-direction: column; gap: 10px; margin-top: 128px; }
+.flow-think {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 0;
+  margin-bottom: calc(148 * var(--u));
+  /* A long stream gives up its oldest thoughts at the top rather than pushing the boat's place. */
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, transparent 0, #000 24px);
+  padding-top: 24px;
+}
+.flow-think[data-ready] { margin-bottom: calc(128 * var(--u)); }
+.flow-think > * { flex: none; }
+.flow-think-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .flow-think-head {
   display: flex;
   align-items: center;
@@ -92,25 +122,34 @@
 .flow-thought[data-tone="warning"] svg { flex: none; margin-top: 3px; }
 .flow-thought[data-tone="warning"] p, .flow-thought[data-tone="warning"] form { margin: 0; }
 .flow-thought[data-tone="warning"] a, .flow-thought[data-tone="warning"] button { color: inherit; font-weight: 700; text-decoration: underline; }
-.flow-think-next { width: 280px; height: 38px; border-radius: 12px; }
-.flow-log { max-width: 280px; color: var(--ds-label); font-size: 12px; }
-.flow-log summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; font-weight: 600; }
-.flow-log summary::-webkit-details-marker { display: none; }
-.flow-log[open] summary svg { rotate: 180deg; }
-.flow-log ol {
-  display: grid;
-  gap: 6px;
-  max-height: 320px;
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  overflow-y: auto;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.9);
-  list-style: none;
+.flow-think-next { box-sizing: border-box; width: 280px; height: 38px; border-radius: 12px; }
+.flow-log-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-label);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.flow-log li { display: grid; grid-template-columns: 58px 1fr; gap: 6px; }
+.flow-log-open:hover { color: var(--ds-ink); text-decoration: underline; }
+.flow-log { display: grid; gap: 8px; max-height: min(60vh, 520px); margin: 0; padding: 0; overflow-y: auto; color: var(--ds-label); font-size: 13px; list-style: none; }
+.flow-log li { display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
 .flow-log time { font-variant-numeric: tabular-nums; }
 .flow-log li span { color: var(--ds-warm); }
+
+/* The plan: its own scroll, under the top bar, with the heading at the design's 126. It grows with the sea on wider screens. */
+.flow-board {
+  width: 100%;
+  min-height: 0;
+  max-width: calc(1010 * var(--u));
+  padding: 53px 0 48px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.flow-board::-webkit-scrollbar { display: none; }
 
 /* The plan: six cards, three to a row. */
 .flow-board h1 {
@@ -354,13 +393,14 @@
 
 /*
  * The boat rides small in the corner of the calm sea, tilted 5.33° as the design draws it, its hull matching the
- * frames' render (8–77 across, 694–781 down at 1440 × 828). Sailing in from the start screen it begins as the start
- * screen's boat, twice the size and 171 to the right, and shrinks into place on the sea's own curve while the tilt
- * comes in.
+ * frames' render (8–77 across, 694–781 down at 1440 × 828). On screens narrower than the sea picture the sea is
+ * centred and its sides hang off the screen, so the boat moves in by that much and stays in the corner. Sailing in
+ * from the start screen it begins as the start screen's boat, twice the size and 171 to the right, and shrinks into
+ * place on the sea's own curve while the tilt comes in.
  */
 .flow-research-boat.ds-sailboat {
   --sway: 4.2; --lift: -2.94;
-  left: calc(10.24 * var(--u));
+  left: calc(10.24 * var(--u) + max(0px, (1442 * var(--u) - 100vw) / 2));
   top: calc(320.06 * var(--u));
   width: calc(70.54 * var(--u));
   rotate: 5.33deg;
@@ -386,8 +426,11 @@
 @keyframes flow-shimmer { 0%, 20% { translate: 0 0; } 100% { translate: 520px 0; } }
 
 @media (max-width: 1240px) {
+  /* Narrow screens stack the thoughts over the plan, so the page scrolls as one again. */
+  .flow-research-page { height: auto; min-height: 100dvh; overflow: visible; }
   .flow-research { grid-template-columns: minmax(0, 1fr); row-gap: 28px; padding: 24px 24px 200px; }
-  .flow-think { position: static; margin-top: 0; }
+  .flow-think { margin-bottom: 0; overflow: visible; mask-image: none; padding-top: 0; }
+  .flow-board { max-width: none; padding-top: 0; overflow: visible; }
   .flow-thoughts { flex-direction: row; flex-wrap: wrap; }
   .flow-thoughts > .flow-thought:not([data-tone="warning"]):nth-last-child(n + 4) { display: none; }
   .flow-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }

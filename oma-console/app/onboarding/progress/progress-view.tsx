@@ -6,7 +6,7 @@
 
 "use client";
 
-import { ArrowRight, ChevronDown, Heart, Image as ImageIcon, MessageCircle, TriangleAlert, X, Zap } from "lucide-react";
+import { ArrowRight, Heart, Image as ImageIcon, MessageCircle, TriangleAlert, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, type CSSProperties, type ReactNode } from "react";
@@ -149,11 +149,16 @@ function Thinking({ progress, steps, ready, offline, now, site }: {
       : running?.now ?? "Lining up the next step…" });
   }
 
+  const log = ready ? mergeActivity(progress?.feed ?? [], progress?.activity) : [];
+
   return (
-    <aside className="flow-think" aria-label="What OMA is doing">
-      <p className="flow-think-head" data-ready={ready || undefined}>
-        <span className="flow-think-dot" aria-hidden="true" />{ready ? "Plan ready" : "Thinking"}{time && <>&nbsp;&nbsp;·&nbsp;&nbsp;{time}</>}
-      </p>
+    <aside className="flow-think" aria-label="What OMA is doing" data-ready={ready || undefined}>
+      <div className="flow-think-top">
+        <p className="flow-think-head" data-ready={ready || undefined}>
+          <span className="flow-think-dot" aria-hidden="true" />{ready ? "Plan ready" : "Thinking"}{time && <>&nbsp;&nbsp;·&nbsp;&nbsp;{time}</>}
+        </p>
+        {log.length > 0 && <ActivityLog items={log} showTimes={now !== null} />}
+      </div>
       <ol className="flow-thoughts" aria-live="polite">
         {thoughts.map(({ id, text }, index) => {
           const live = !ready && index === thoughts.length - 1;
@@ -171,7 +176,6 @@ function Thinking({ progress, steps, ready, offline, now, site }: {
           <Link href="/onboarding/plan">Next: pick campaigns<ArrowRight size={16} strokeWidth={2} aria-hidden="true" /></Link>
         </Cushion>
       )}
-      {ready && <ActivityLog items={mergeActivity(progress?.feed ?? [], progress?.activity)} showTimes={now !== null} />}
     </aside>
   );
 }
@@ -296,7 +300,7 @@ function Findings({ id, finding, onReport }: { id: StepId; finding?: Finding; on
         {finding.themes && finding.themes.length > 0 && (
           <Section label="Searches you could win">
             <ul className="flow-searches">
-              {finding.themes.slice(0, 3).map((theme) => (
+              {finding.themes.slice(0, 2).map((theme) => (
                 <li key={theme.name}><span>{theme.seeds[0] ?? theme.name}</span>{theme.intent && <em>{theme.intent}</em>}</li>
               ))}
             </ul>
@@ -455,20 +459,27 @@ function FullReport({ step, onClose }: { step: FindingStep; onClose: () => void 
   );
 }
 
-/** Every milestone and action, newest first, once the research is done. */
+/**
+ * Every milestone and action, newest first, once the research is done: a quiet link beside the stream's heading that
+ * opens them in a dialog, so the stream keeps the design's place above the boat.
+ */
 function ActivityLog({ items, showTimes }: { items: FeedItem[]; showTimes: boolean }) {
-  if (!items.length) return null;
+  const [open, setOpen] = useState(false);
   return (
-    <details className="flow-log">
-      <summary>See everything OMA did<ChevronDown size={14} strokeWidth={2.4} aria-hidden="true" /></summary>
-      <ol>
-        {[...items].reverse().map((item) => (
-          <li key={item.id}>
-            <time dateTime={new Date(item.at).toISOString()}>{showTimes ? clock.format(item.at) : ""}</time>
-            <span>{item.text}</span>
-          </li>
-        ))}
-      </ol>
-    </details>
+    <>
+      <button type="button" className="flow-log-open" onClick={() => setOpen(true)}>See everything OMA did</button>
+      {open && (
+        <HarborDialog title="Everything OMA did" onClose={() => setOpen(false)}>
+          <ol className="flow-log">
+            {[...items].reverse().map((item) => (
+              <li key={item.id}>
+                <time dateTime={new Date(item.at).toISOString()}>{showTimes ? clock.format(item.at) : ""}</time>
+                <span>{item.text}</span>
+              </li>
+            ))}
+          </ol>
+        </HarborDialog>
+      )}
+    </>
   );
 }
