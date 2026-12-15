@@ -103,6 +103,11 @@ The orchestrator owns the campaign's goals and plan and revises them from eviden
 
 Only when requested. Read back `status <id>` and verify the installation, board, and full team. Do not reinstall to extend the roster. Use the Console's start flow or `lifecycle <id> resumed`; a resume requires a saved model. Scope missing connections to the actions that need them and continue with available work; those actions run on the connected tools without waiting ([missing connections](channels/README.md#a-missing-connection-is-never-a-blocker)). If OMA refuses the start, report why and keep the next deliverable ready. Let OMA manage recurring work rather than creating a bypass.
 
+## Requests in a Chat
+
+- **Work goes on the board.** Setup, research, venue or keyword searches and other work of many steps are tasks for the campaign's roles. When the person asks in a chat to start, redo or start over a campaign's setup or research, queue the play's setup and research tasks (its kickoff tasks) on the campaign's board, then reply with what you queued and the link to follow it. Don't do the search or research yourself in the chat. If recurring work needs their result (listening that reads the venue list, for example), say that it waits for them. Answer in the chat only what takes a few tool calls: a status, one fact, a short edit.
+  - Example: "Start the setup over" → queue "Find the venues" and "Research the venues" for the scout, reply "I queued the venue search and the research. Listening waits for them. Follow them here: <task link>."
+
 ## Pitfalls
 
 - Campaign agents browse in OMA's Camofox browser (its `browser_*` tools) whenever their role has it: it keeps the role's sign-ins, passes most bot checks by itself, and is the tab a person sees in Approvals when a step needs them. A role with Camofox has no other browser: `browser_exec` (OMA's packaged Chromium, Chrome for Testing) is only for roles without Camofox. Agents never start the operator's installed browsers (Google Chrome, Safari, Edge, Brave, Firefox) from `terminal`: OMA blocks those commands, and each launch would interrupt the operator with a macOS keychain dialog.

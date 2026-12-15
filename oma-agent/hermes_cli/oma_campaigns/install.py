@@ -437,7 +437,11 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
                       "chosen for the platform and audience in the brand's time zone. Space posts on the same account: "
                       "read the times already taken with `hermes --run-module hermes_cli.oma_campaigns.publications "
                       "calendar` first. For a reply or anything urgent, say "
-                      "to post as soon as approved. The writer saves that time as the publication's `scheduled_at`.")
+                      "to post as soon as approved. The writer saves that time as the publication's `scheduled_at`. "
+                      "When a person asks in a chat for setup, research or other work of many steps, including "
+                      "starting a setup over, queue it as tasks for your roster (a play's own kickoff tasks when it "
+                      "has them) and reply with what you queued and the link to follow it. Don't do that work "
+                      "yourself in the chat.")
     else:
         board_role = f"Your orchestrator is `{orchestrator}`. Return handoffs on your assigned task."
     blocker_guidance = (
