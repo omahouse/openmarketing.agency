@@ -36,7 +36,7 @@ async function Plan() {
 
 export default function PlanPage() {
   return (
-    <Suspense fallback={<div className="flow-ideas-page" aria-busy="true"><Sea horizon={320} /></div>}>
+    <Suspense fallback={<div className="flow-ideas-page" aria-busy="true"><Sea horizon={76} calm /></div>}>
       <Plan />
     </Suspense>
   );

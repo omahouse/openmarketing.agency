@@ -14,6 +14,8 @@ import { submitProjectSetup, type ProjectSetupFormState } from "@/app/actions/pr
 import { Cushion } from "@/components/design-system";
 import { fileSize, maxAttachmentBytes, uploadAttachment } from "@/lib/chat-attachments";
 
+import { markSailIn } from "./sail-in";
+
 const emptyState: ProjectSetupFormState = {};
 const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i;
 /** As the server decides: a link never has spaces, so text with them describes the business. */
@@ -61,9 +63,13 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
     event.currentTarget.form?.requestSubmit();
   }
 
-  // Enter and the button wait until there's a link, and the button points at the field instead.
+  // Enter and the button wait until there's a link, and the button points at the field instead. A send that goes
+  // through sails into the research screen.
   function holdUntilReady(event: FormEvent<HTMLFormElement>) {
-    if (ready) return;
+    if (ready) {
+      markSailIn();
+      return;
+    }
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     event.preventDefault();
     if (submitter === start.current) field.current?.focus();

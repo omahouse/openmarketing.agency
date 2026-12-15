@@ -148,7 +148,7 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
 
   return (
     <div className="flow-ideas-page">
-      <Sea horizon={320}><Sailboat className="flow-ideas-boat" /></Sea>
+      <Sea horizon={76} calm><Sailboat className="flow-ideas-boat" /></Sea>
       <Link href="/dashboard" className="flow-topbar-close flow-ideas-close" aria-label="Leave setup for now" title="Leave setup for now">
         <X size={16} strokeWidth={2.2} aria-hidden="true" />
       </Link>

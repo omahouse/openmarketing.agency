@@ -342,8 +342,34 @@
 .flow-campaigns .flow-channels { gap: 6px; }
 .flow-report { max-height: min(70vh, 720px); overflow-y: auto; }
 
-/* The boat rides small at the left edge of the water. */
-.flow-research-boat { left: calc(14 * var(--u)); top: calc(318 * var(--u)); width: calc(70.54 * var(--u)); }
+/*
+ * The boat rides small in the corner of the calm sea, tilted 5.33° as the design draws it, its hull matching the
+ * frames' render (8–77 across, 694–781 down at 1440 × 828). Sailing in from the start screen it begins as the start
+ * screen's boat, twice the size and 171 to the right, and shrinks into place on the sea's own curve while the tilt
+ * comes in.
+ */
+.flow-research-boat.ds-sailboat {
+  --sway: 4.2; --lift: -2.94;
+  left: calc(10.24 * var(--u));
+  top: calc(320.06 * var(--u));
+  width: calc(70.54 * var(--u));
+  rotate: 5.33deg;
+}
+.ds-sea[data-from] .flow-research-boat.ds-sailboat {
+  animation: ds-sea-sway 4s cubic-bezier(0.42, 0, 0.58, 1) infinite, ds-sea-lift 2s cubic-bezier(0.42, 0, 0.58, 1) infinite,
+    flow-boat-tilt 3s cubic-bezier(0.42, 0, 0.58, 1) 0.5s both;
+}
+.ds-sea[data-from] .flow-research-boat .ds-sailboat-body {
+  animation: ds-sailboat-rock 4s cubic-bezier(0.42, 0, 0.58, 1) infinite, flow-boat-sail-in 3s var(--sea-in) 0.5s both,
+    flow-boat-shrink 3s cubic-bezier(0.42, 0, 0.58, 1) 0.5s both;
+}
+@keyframes flow-boat-tilt { from { rotate: 0deg; } }
+@keyframes flow-boat-sail-in { from { translate: calc(171.49 * var(--u)) calc(1.62 * var(--u)); } }
+@keyframes flow-boat-shrink { from { scale: 1.9279; } }
+
+/* Sailing in, the top bar and the heading fade in as the sea settles (3–4.2s), then the thoughts and the cards. */
+.flow-research-page[data-sail-in] :is(.flow-topbar, .flow-board h1) { animation: ds-fade-in 1.2s cubic-bezier(0, 0, 0.58, 1) 3s both; }
+.flow-research-page[data-sail-in] :is(.flow-think, .flow-cards) { animation: ds-rise 0.6s var(--out) 4.2s both; }
 
 @keyframes flow-think-pulse { 50% { opacity: 0.25; } }
 @keyframes flow-thought-in { from { opacity: 0; transform: translateY(30px); } }
@@ -364,5 +390,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .flow-meter-pill[data-done], .flow-think-dot, .flow-thought, .flow-card-shimmer { animation: none; }
+  .ds-sea[data-from] :is(.flow-research-boat.ds-sailboat, .flow-research-boat .ds-sailboat-body),
+  .flow-research-page[data-sail-in] :is(.flow-topbar, .flow-board h1, .flow-think, .flow-cards) { animation: none; }
   .flow-meter-bar > span, .flow-slot { transition: none; }
 }

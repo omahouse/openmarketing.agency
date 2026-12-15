@@ -13,7 +13,7 @@ import { useActionState, useEffect, useState, type CSSProperties, type ReactNode
 
 import { retryProjectSetup } from "@/app/actions/project-setup";
 import {
-  ChannelMark, CrewStack, Cushion, findings as findingArt, HarborDialog, Sailboat, Sea, type FindingArt, type HarborTone,
+  ChannelMark, CrewStack, Cushion, findings as findingArt, HarborDialog, type FindingArt, type HarborTone,
 } from "@/components/design-system";
 import { MarkdownContent } from "@/components/workspace-document";
 import { researchRemaining, typicalMs } from "@/lib/onboarding-eta";
@@ -22,6 +22,7 @@ import { mergeActivity, type FeedItem, type ResearchStep, type StepId } from "@/
 import type { OnboardingProgress } from "@/lib/server/onboarding-progress";
 
 import { campaignCount } from "../campaign-look";
+import { useSailIn } from "../sail-in";
 import { useNow, useOnboardingProgress, useTabTitle } from "../use-onboarding-progress";
 
 type CardLook = { title: string; art: FindingArt; tone: HarborTone };
@@ -77,10 +78,11 @@ export function ProgressView({ initial, site }: { initial?: OnboardingProgress; 
   useTabTitle(ready ? `✓ Your plan is ready · ${name}` : `(${done}/${steps.length}) Researching ${name}`);
 
   const found = new Map((progress?.findings ?? []).map((finding) => [finding.step, finding]));
+  // Opened from the start form, the top bar and the plan fade in as the sea settles (the sea is the page's).
+  const sailing = useSailIn();
 
   return (
-    <div className="flow-research-page">
-      <Sea horizon={250}><Sailboat className="flow-research-boat" /></Sea>
+    <div className="flow-research-page" data-sail-in={sailing || undefined}>
       <TopBar progress={progress} steps={steps} ready={ready} now={now} />
       <div className="flow-research">
         <Thinking progress={progress} steps={steps} ready={ready} offline={offline} now={now} site={site} />

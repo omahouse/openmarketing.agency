@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { Sea } from "@/components/design-system";
 import { requireUser } from "@/lib/dal";
 import { phaseHome } from "@/lib/onboarding-progress";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
@@ -13,6 +12,7 @@ import { onboardingSite, readOnboardingProgress, type OnboardingProgress } from 
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 
 import { ProgressView } from "./progress-view";
+import { ResearchSea } from "./research-sea";
 import "@/components/workspace-document.css";
 import "./research.css";
 
@@ -35,8 +35,11 @@ async function Progress() {
 
 export default function ProgressPage() {
   return (
-    <Suspense fallback={<div className="flow-research-page" aria-busy="true"><Sea horizon={250} /></div>}>
-      <Progress />
-    </Suspense>
+    <>
+      <ResearchSea />
+      <Suspense fallback={<div className="flow-research-page" aria-busy="true" />}>
+        <Progress />
+      </Suspense>
+    </>
   );
 }

@@ -12,15 +12,21 @@ import { mascots, scenes } from "./art";
 
 /**
  * `horizon` is how far the far crests sit above the bottom of the screen, in design pixels. `rise` brings the sea up
- * from below as the screen opens.
+ * from below as the screen opens. `calm` is the low water of the research and campaign screens: the crests drift 60
+ * to the right and the two swells are gone. `from` sinks a calm sea in from another horizon (the start screen's 217)
+ * on the design's hand-over: still for 0.5s, then down over 3s while the crests drift and the swells fade.
  */
-export function Sea({ horizon = 217, rise = false, className, children }: {
-  horizon?: number; rise?: boolean; className?: string; children?: ReactNode;
+export function Sea({ horizon = 217, rise = false, calm = false, from, className, children }: {
+  horizon?: number; rise?: boolean; calm?: boolean; from?: number; className?: string; children?: ReactNode;
 }) {
   const picture = scenes.sea.src;
   return (
-    <div className={cn("ds-sea", className)} data-rise={rise || undefined} aria-hidden="true"
-      style={{ "--sea-horizon": horizon, "--sea-picture": picture ? `url(${picture})` : "none" } as CSSProperties}>
+    <div className={cn("ds-sea", className)} data-rise={rise || undefined} data-calm={calm || undefined}
+      data-from={from === undefined ? undefined : from} aria-hidden="true"
+      style={{
+        "--sea-horizon": horizon, "--sea-from": from === undefined ? 0 : from - horizon,
+        "--sea-picture": picture ? `url(${picture})` : "none",
+      } as CSSProperties}>
       <div className="ds-sea-water">
         <div className="ds-sea-picture" />
         <div className="ds-sea-crests">

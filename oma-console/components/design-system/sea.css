@@ -69,6 +69,30 @@
   animation: ds-sea-sway 4s cubic-bezier(0.42, 0, 0.58, 1) infinite, ds-sea-lift 2s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
 
+/* Calm water (research and campaign screens): the horizon's crests sit 60 further right and the swells are gone. */
+.ds-sea[data-calm] .ds-sea-crests { left: calc(-138 * var(--u)); }
+.ds-sea[data-calm] .ds-sea-swell { opacity: 0; }
+
+/*
+ * The hand-over from the start screen, on the design's timeline: still for 0.5s, then over 3s the water sinks to its
+ * own horizon, the crests drift right and the swells fade. --sea-in is the design's sinking curve, sampled from its
+ * keyframes: slow to leave, quick through the middle, a long settle.
+ */
+.ds-sea {
+  --sea-in: linear(0, 0.00015 3.33%, 0.0023 8.33%, 0.0095 13.33%, 0.0246 18.33%, 0.0508 23.33%, 0.091 28.33%,
+    0.1482 33.33%, 0.2254 38.33%, 0.3255 43.33%, 0.4516 48.33%, 0.5935 53.33%, 0.7106 58.33%, 0.8028 63.33%,
+    0.873 68.33%, 0.9241 73.33%, 0.9593 78.33%, 0.9815 83.33%, 0.9936 88.33%, 0.9988 93.33%, 1 98.33%, 1);
+}
+.ds-sea[data-from] .ds-sea-water { animation: ds-sea-sink 3s var(--sea-in) 0.5s both; }
+.ds-sea[data-from] .ds-sea-crests { animation: ds-sea-drift 3s var(--sea-in) 0.5s both; }
+.ds-sea[data-from] .ds-sea-swell {
+  animation: ds-sea-sway 4s cubic-bezier(0.42, 0, 0.58, 1) infinite, ds-sea-lift 2s cubic-bezier(0.42, 0, 0.58, 1) infinite,
+    ds-sea-calm 3s cubic-bezier(0.42, 0, 0.58, 1) 0.5s both;
+}
+@keyframes ds-sea-sink { from { transform: translateY(calc(var(--sea-from) * -1 * var(--u))); } }
+@keyframes ds-sea-drift { from { translate: calc(-60 * var(--u)) 0; } }
+@keyframes ds-sea-calm { from { opacity: 1; } }
+
 /* The sky fades into the page: a long wash from the top of the picture, and a second over the horizon's haze. */
 .ds-sea-haze {
   position: absolute;
@@ -114,10 +138,11 @@
   mask-size: 100% 260.8%;
   mask-position: 0 100%;
   mask-repeat: no-repeat;
+  clip-path: polygon(0 22.13%, 55.85% 20.95%, 91.85% 5.01%, 100% 0, 100% 100%, 0 100%);
 }
 @keyframes ds-sailboat-rock { 25% { rotate: -3.5deg; } 75% { rotate: 3.5deg; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ds-sea-crest, .ds-sea-swell, .ds-sailboat, .ds-sailboat-body, .ds-sea[data-rise] .ds-sea-water { animation: none; }
+  .ds-sea-crest, .ds-sea-swell, .ds-sailboat, .ds-sailboat-body, .ds-sea[data-rise] .ds-sea-water,
+  .ds-sea[data-from] :is(.ds-sea-water, .ds-sea-crests, .ds-sea-swell) { animation: none; }
 }
-  clip-path: polygon(0 22.13%, 55.85% 20.95%, 91.85% 5.01%, 100% 0, 100% 100%, 0 100%);

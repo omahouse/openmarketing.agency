@@ -4,11 +4,13 @@
  */
 
 .flow-ideas-page { position: relative; min-height: 100dvh; background: #fff; }
+/* The calm sea's boat, where the research screen left it (see research.css). */
 .flow-ideas-boat.ds-sailboat {
-  --sway: 4; --lift: -2.94;
-  left: calc(10 * var(--u));
-  top: calc(301 * var(--u));
+  --sway: 4.2; --lift: -2.94;
+  left: calc(10.24 * var(--u));
+  top: calc(320.06 * var(--u));
   width: calc(70.54 * var(--u));
+  rotate: 5.33deg;
 }
 .flow-ideas-close { position: fixed; top: 8px; left: 10px; z-index: 3; }
 .flow-ideas {
