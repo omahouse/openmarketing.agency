@@ -423,6 +423,15 @@ HUMANIZER_DRAFT_GUIDANCE = (
 )
 
 
+OWNER_TIME_GUIDANCE = (
+    "## Times\n\n"
+    "Use only the owner's time zone, saved in OMA settings and shown on your \"Conversation started\" line, for every "
+    "date, time, schedule and post time. Never take a zone from analytics, a website, a post, the server or a guess; "
+    "if your date line shows none, use UTC, say so on your task, and ask the owner once to save their time zone in "
+    "OMA settings.\n\n"
+)
+
+
 def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str, ...], board: str,
                   campaign_config: Path, saves: Path, scratch: Path, *, humanize_drafts: bool = False) -> str:
     campaign_context = _campaign_context_soul(campaign_config)
@@ -434,7 +443,7 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         board_role = (f"Coordinate the team's work here. Assign tasks only within your campaign roster: {roster}. "
                       "Every task that produces a publication states its exact go-live time as an ISO-8601 timestamp "
                       "with a UTC offset (for example `2035-01-01T09:30:00+05:45`), taken from the campaign plan or "
-                      "chosen for the platform and audience in the brand's time zone. Space posts on the same account: "
+                      "chosen for the platform and audience in the owner's time zone. Space posts on the same account: "
                       "read the times already taken with `hermes --run-module hermes_cli.oma_campaigns.publications "
                       "calendar` first. For a reply or anything urgent, say "
                       "to post as soon as approved. The writer saves that time as the publication's `scheduled_at`. "
@@ -536,7 +545,7 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "`hermes --run-module hermes_cli.oma_campaigns.publications save`. Every save needs `scheduled_at`, drafts too: "
         "the exact time the publication should go live, as an ISO-8601 timestamp with an explicit offset (for example "
         "`2035-01-01T09:30:00+05:45`); OMA refuses a save without it. Use the go-live time on your task. If the task has "
-        "none, choose the next good time for the platform and audience in the brand's time zone, away from the "
+        "none, choose the next good time for the platform and audience in the owner's time zone, away from the "
         "account's other scheduled posts, and note the time you chose on the task. For a reply or anything urgent, use "
         "the current time. OMA holds delivery until then and shows it on the campaign calendar; anything approved "
         "after its time goes out once approved. When you update a publication, keep the `scheduled_at` that `show` "
@@ -567,7 +576,7 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
     return (
         f"{soul.rstrip()}\n\n{campaign_context}\n## Campaign Kanban board\n\n"
         f"Use only `{board}` for this campaign's Kanban work. {board_role}\n\n"
-        f"{blocker_guidance}{blocker_review}{CONSOLE_LINK_GUIDANCE}"
+        f"{OWNER_TIME_GUIDANCE}{blocker_guidance}{blocker_review}{CONSOLE_LINK_GUIDANCE}"
         f"{analyst_guidance}{humanizer_guidance}{authoring_guidance}{publisher_guidance}"
         "## Campaign scratch directory\n\n"
         f"Use `{scratch}` for this profile's temporary campaign files.\n\n"

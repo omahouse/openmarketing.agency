@@ -1199,6 +1199,74 @@ def test_campaign_roles_follow_the_owner_time_zone(bundle, capsys):
     assert read_user_config_raw(worker)["timezone"] == "Europe/Berlin"
 
 
+def test_saving_the_owner_time_zone_reaches_every_role_without_a_sync(bundle, capsys):
+    from hermes_cli.config import read_user_config_raw
+    from hermes_cli.oma_campaigns.owner_timezone import save_timezone, saved_timezone
+
+    home, _source, main = bundle
+    worker = home / "profiles/demo__worker/config.yaml"
+    assert main(["install", "demo"]) == 0
+    capsys.readouterr()
+    assert saved_timezone(home) == ""
+    with pytest.raises(ValueError):
+        save_timezone(home, "Mars/Olympus")
+    with pytest.raises(ValueError):
+        save_timezone(home, "")
+
+    # The Console's first guess fills an empty setting ...
+    assert save_timezone(home, "Asia/Kathmandu", if_empty=True)["updated_campaigns"] == ["demo"]
+    assert read_user_config_raw(home / "config.yaml")["timezone"] == "Asia/Kathmandu"
+    assert read_user_config_raw(worker)["timezone"] == "Asia/Kathmandu"
+    # ... but never replaces the owner's choice.
+    assert save_timezone(home, "America/New_York", if_empty=True) == {
+        "timezone": "Asia/Kathmandu", "changed": False, "updated_campaigns": []}
+
+    # A change in Settings reaches the roles at once.
+    assert save_timezone(home, "Europe/Berlin")["changed"] is True
+    assert saved_timezone(home) == "Europe/Berlin"
+    assert read_user_config_raw(worker)["timezone"] == "Europe/Berlin"
+
+
+def test_console_time_zone_endpoint_saves_once_and_validates(bundle, monkeypatch):
+    import threading
+
+    from hermes_cli.oma_campaigns.owner_timezone import save_timezone
+    from hermes_cli.oma_workspace import owner_time
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+
+    home, _source, _main = bundle
+    commands = []
+
+    def run(_root, command, env, **_kwargs):
+        commands.append(command[2:])
+        assert env["HERMES_HOME"] == str(home)
+        save_timezone(home, command[-1], if_empty="--if-empty" in command)
+
+    monkeypatch.setattr(owner_time, "run_campaign_command", run)
+    root, lock = home / "oma", threading.Lock()
+    assert owner_time.read(root) == {"timezone": ""}
+    for bad in ({"timezone": "Nowhere/City"}, {"timezone": ""}, {"zone": "UTC"},
+                {"timezone": "UTC", "onlyIfEmpty": "yes"}, {"timezone": "UTC", "extra": 1}):
+        with pytest.raises(WorkspaceError) as refused:
+            owner_time.update(root, bad, lock)
+        assert refused.value.status == 422
+    assert owner_time.update(root, {"timezone": "Asia/Kathmandu", "onlyIfEmpty": True}, lock) == {"timezone": "Asia/Kathmandu"}
+    assert owner_time.update(root, {"timezone": "America/New_York", "onlyIfEmpty": True}, lock) == {"timezone": "Asia/Kathmandu"}
+    assert owner_time.update(root, {"timezone": "Europe/Berlin"}, lock) == {"timezone": "Europe/Berlin"}
+    assert commands == [["hermes_cli.oma_campaigns.owner_timezone", "--if-empty", "Asia/Kathmandu"],
+                        ["hermes_cli.oma_campaigns.owner_timezone", "Europe/Berlin"]]
+
+
+def test_every_campaign_role_reads_times_in_the_owner_time_zone(bundle, capsys):
+    home, _source, main = bundle
+    assert main(["install", "demo"]) == 0
+    capsys.readouterr()
+    for role in ("demo__orchestrator", "demo__worker", "demo__publisher"):
+        soul = (home / "profiles" / role / "SOUL.md").read_text(encoding="utf-8")
+        assert "## Times" in soul and "Never take a zone from analytics" in soul
+        assert "brand's time zone" not in soul
+
+
 def test_campaign_sync_and_resume_resolve_saved_default_without_pinning_it(bundle, capsys):
     from agent.secret_scope import load_env_file
     from hermes_cli.config import atomic_config_replace, read_user_config_raw
