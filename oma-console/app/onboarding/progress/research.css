@@ -46,8 +46,9 @@
  */
 .flow-research-page {
   --u: max(1px, 100vw / 1440);
-  /* The boat's mast reaches 145 above the bottom at the top of its bob, where it just touches the stream's end. */
-  --boat-clear: calc(145 * var(--u));
+  /* As the design draws it, the stream ends 128 above the bottom, so the boat's mast tip and flag overlap its last
+     item by about 9 (the boat rides in front of it, see research-sea.tsx). */
+  --boat-clear: calc(128 * var(--u));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -419,6 +420,10 @@
 @keyframes flow-boat-sail-in { from { translate: calc(171.49 * var(--u)) calc(1.62 * var(--u)); } }
 @keyframes flow-boat-shrink { from { scale: 1.9279; } }
 
+/* The boat's own layer: only the boat shows, above the page, so the mast overlaps the stream's last item. */
+.ds-sea.flow-research-boat-layer { z-index: 2; }
+.flow-research-boat-layer :is(.ds-sea-picture, .ds-sea-crests, .ds-sea-swell, .ds-sea-haze) { display: none; }
+
 /* Sailing in, the top bar and the heading fade in as the sea settles (3–4.2s), then the thoughts and the cards. */
 .flow-research-page[data-sail-in] :is(.flow-topbar, .flow-board h1) { animation: ds-fade-in 1.2s cubic-bezier(0, 0, 0.58, 1) 3s both; }
 .flow-research-page[data-sail-in] :is(.flow-think, .flow-cards) { animation: ds-rise 0.6s var(--out) 4.2s both; }
@@ -430,6 +435,8 @@
 @media (max-width: 1240px) {
   /* Narrow screens stack the thoughts over the plan, so the page scrolls as one again. */
   .flow-research-page { height: auto; min-height: 100dvh; overflow: visible; }
+  /* Content scrolls past the boat here, so the boat goes back behind it. */
+  .ds-sea.flow-research-boat-layer { z-index: 0; }
   .flow-research { grid-template-columns: minmax(0, 1fr); row-gap: 28px; padding: 24px 24px 200px; }
   .flow-think { margin-bottom: 0; overflow: visible; mask-image: none; padding-top: 0; }
   .flow-board { max-width: none; padding-top: 0; overflow: visible; }
