@@ -1,0 +1,163 @@
+"""A "you post" publication: OMA shows it for approval, the owner posts it from their own account, and OMA records it.
+OMA never posts it."""
+
+from datetime import UTC, datetime
+import json
+from pathlib import Path
+
+import pytest
+
+from hermes_cli import kanban_db
+from hermes_cli.config import atomic_config_write
+from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.oma_campaigns import platform_rules, publications
+from hermes_cli.oma_campaigns.source import read_mapping
+from hermes_cli.oma_workspace import server
+from tests import oma_campaign_fixtures
+
+bundle = oma_campaign_fixtures.bundle
+
+AUTHOR = "demo__worker"
+PUBLISHER = "demo__publisher"
+THREAD = {"id": "t3_1abc", "url": "https://www.reddit.com/r/consulting/comments/1abc/decks/", "type": "post",
+          "title": "AI apps for client decks?", "community": "r/consulting", "author_handle": "jane_k",
+          "text": "Two of us, weekly client decks. What do you use?"}
+
+
+def _reply(**extra) -> dict:
+    return {"kind": "reply", "platform": "reddit", "delivery": "person", "target": THREAD,
+            "content": {"text": "At your size you don't need a full suite. Slotbox does this (full disclosure, it's mine)."},
+            "post_by": "2035-01-02T00:00:00+00:00", "scheduled_at": publications._now(), **extra}
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    now = [datetime(2035, 1, 1, tzinfo=UTC)]
+    monkeypatch.setattr(publications, "_now", lambda: now[0].isoformat())
+    return now
+
+
+def _campaign(bundle, mode: str = "approve") -> Path:
+    home, source, cli = bundle
+    path = source / "campaigns/demo/config.yaml"
+    atomic_config_write(path, {**read_mapping(path), "model": "provider/test-model", "mode": mode})
+    assert cli(["install", "demo"]) == 0
+    assert cli(["lifecycle", "demo", "resumed"]) == 0
+    return home
+
+
+def _cards() -> list:
+    with connect_closing(board="campaign-demo") as conn:
+        return kanban_db.list_tasks(conn)
+
+
+def test_a_person_delivery_needs_no_connected_account_and_never_reaches_the_publisher(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, _reply())
+    assert saved["status"] == "pending_approval" and saved["delivery"] == "person" and "account" not in saved
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                schedule_version=saved["schedule_version"])
+    assert approved["status"] == "approved" and approved["task_id"] is None
+    assert [card for card in _cards() if card.assignee == PUBLISHER] == []
+
+
+def test_yolo_approves_it_at_once_but_still_waits_for_the_person(bundle, clock):
+    home = _campaign(bundle, "yolo")
+    saved = publications.save_publication(home, "demo", AUTHOR, _reply())
+    assert saved["status"] == "approved" and saved["task_id"] is None
+
+
+def test_a_reply_the_api_cannot_send_is_fine_when_a_person_posts_it():
+    draft = {"kind": "reply", "platform": "tiktok", "content": {"text": "Thanks!"}, "target": {"id": "c1"}}
+    assert any("can't be sent through the API" in error for error in platform_rules.check(draft)[0])
+    assert platform_rules.check({**draft, "delivery": "person"}) == ([], [])
+
+
+def test_post_by_belongs_only_to_a_person_delivery(bundle, clock):
+    home = _campaign(bundle)
+    with pytest.raises(ValueError):
+        publications.save_publication(home, "demo", AUTHOR, {**_reply(), "delivery": "oma", "account": {"id": "1"}})
+
+
+def test_the_person_can_correct_the_words_after_approval_until_they_post(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, _reply())
+    publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    edited = publications.edit_publication(home, "demo", saved["id"], 1, "operator", "Shorter answer, still mine.")
+    assert edited["status"] == "approved" and edited["revision"] == 2
+    assert edited["content"]["text"] == "Shorter answer, still mine."
+    posted = publications.person_posted(home, "demo", saved["id"], 2, "operator",
+                                        url="https://www.reddit.com/r/consulting/comments/1abc/decks/kx1/")
+    assert posted["status"] == "published" and posted["result"]["posted_by"] == "person"
+    assert posted["result"]["url"].endswith("/kx1/")
+    with pytest.raises(publications.PublicationError, match="no longer awaiting approval"):
+        publications.edit_publication(home, "demo", saved["id"], 2, "operator", "Too late.")
+    with pytest.raises(publications.PublicationError, match="already recorded"):
+        publications.person_posted(home, "demo", saved["id"], 2, "operator")
+
+
+def test_posted_without_a_link_asks_the_publisher_to_find_it(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, _reply())
+    with pytest.raises(publications.PublicationError, match="Approve it before"):
+        publications.person_posted(home, "demo", saved["id"], 1, "operator")
+    publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    posted = publications.person_posted(home, "demo", saved["id"], 1, "operator")
+    assert "url" not in posted["result"]
+    cards = [card for card in _cards() if card.assignee == PUBLISHER]
+    assert len(cards) == 1 and cards[0].title == f"Find the post {saved['id']}"
+    assert "Never post" in cards[0].body
+    with pytest.raises(publications.PublicationError):
+        publications.record_found_link(home, "demo", AUTHOR, saved["id"], 1, "https://www.reddit.com/x")
+    found = publications.record_found_link(home, "demo", PUBLISHER, saved["id"], 1,
+                                           "https://www.reddit.com/r/consulting/comments/1abc/decks/kx2/")
+    assert found["result"]["url"].endswith("/kx2/")
+    assert publications.metric_records(home / "oma/campaigns/demo")[0]["url"].endswith("/kx2/")
+
+
+def test_a_bad_link_is_refused_in_plain_words(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, _reply())
+    publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    with pytest.raises(publications.PublicationError, match="starts with https://"):
+        publications.person_posted(home, "demo", saved["id"], 1, "operator", url="javascript:alert(1)")
+
+
+def test_an_oma_delivery_is_not_marked_posted_by_a_person(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, {
+        "kind": "post", "platform": "x", "content": {"text": "Hi"}, "account": {"id": "1"},
+        "scheduled_at": publications._now()})
+    publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    with pytest.raises(publications.PublicationError, match="OMA posts this one"):
+        publications.person_posted(home, "demo", saved["id"], 1, "operator")
+
+
+def test_a_skip_keeps_its_reason_for_the_learn_step_but_not_the_text(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, _reply())
+    publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    publications.delete_publication(home, "demo", saved["id"], 1, "operator", reason="Skip: no time")
+    assert publications.list_publications(home, "demo")["publications"] == []
+    (skip,) = publications.skipped_publications(home, "demo")
+    assert skip["reason"] == "Skip: no time" and skip["community"] == "r/consulting" and skip["delivery"] == "person"
+    assert "Slotbox" not in json.dumps(skip)
+    with pytest.raises(publications.PublicationError, match="at most 200"):
+        other = publications.save_publication(home, "demo", AUTHOR, _reply())
+        publications.delete_publication(home, "demo", other["id"], 1, "operator", reason="x" * 201)
+
+
+def test_the_console_operations_reach_posted_and_skip(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, _reply())
+    root = home / "oma"
+    server.campaign_publications(root, "demo", publication_id=saved["id"], operation="approve",
+                                 request={"revision": 1, "approver": "operator", "schedule_version": 1})
+    posted = server.campaign_publications(root, "demo", publication_id=saved["id"], operation="posted",
+                                          request={"revision": 1, "approver": "operator",
+                                                   "url": "https://www.reddit.com/r/consulting/comments/1abc/x/k/"})
+    assert posted["status"] == "published"
+    other = publications.save_publication(home, "demo", AUTHOR, _reply())
+    gone = server.campaign_publications(root, "demo", publication_id=other["id"], operation="delete",
+                                        request={"revision": 1, "approver": "operator", "reason": "Skip: not a good fit"})
+    assert gone["deleted"] is True

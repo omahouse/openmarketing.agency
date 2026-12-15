@@ -12,7 +12,7 @@ Ideas 2 and 99 (answer people who ask). People ask for uptime tools by need ("ho
 ```yaml
 id: buying-intent-listening
 name: Answer people who ask for uptime monitoring
-description: Answers to young buyer threads on Hacker News, Reddit and X, on cards that Ana posts from her own accounts.
+description: Answers to young buyer threads on Hacker News, Reddit and X, as drafts in Approvals that Ana posts from her own accounts.
 orchestrator: buying-intent-listening__orchestrator
 agents: [buying-intent-listening__orchestrator, buying-intent-listening__scout, buying-intent-listening__writer, buying-intent-listening__publisher]
 integrations: [reddit, hackernews, x]
@@ -30,28 +30,23 @@ plans:
 |---|---|---|---|
 | buying-intent-listening__orchestrator | Setup from the site and Ana's past posts; the daily review and the weekly learn step | file, web, skills, memory, session_search, kanban, integrations | customer-research |
 | buying-intent-listening__scout | Every new thread logged with its intent check and decide.py's action, mode and reason; an answer task for each "answer" | file, web, skills, memory, kanban, integrations | intent-check |
-| buying-intent-listening__writer | Each assigned thread with one card for Ana, or a skip with its reason | file, web, skills, memory, kanban | answer-write |
-| buying-intent-listening__publisher | Each card Ana answered closed, with her reply's link in the answers log; a 48-hour check for removals. Posts nothing | file, web, skills, memory, kanban, integrations | – |
+| buying-intent-listening__writer | Each assigned thread with one "you post" draft for Ana, or a skip with its reason | file, web, skills, memory, kanban | answer-write |
+| buying-intent-listening__publisher | Each answer Ana posted in the answers log with its link (found when she gave none); a 48-hour check for removals. Posts nothing | file, web, skills, memory, kanban, integrations | – |
 
 ## A day
 - 08:00 to 22:00, each hour: the scout reads 31 new threads over the day. intent-check marks 4 as buyers.
 - decide.py: Ask HN (2-person team, under $30) → product mode. r/webdev (how to know a client site is down) → help mode, because r/webdev removes product mentions. X (13 hours old) → skip: too old.
-- The writer skips 1 more (they need tracing; Pingorca does none) and writes 2 answers. Both pass the gates. Ana gets 2 cards, at 09:52 and 10:20.
-- Ana posts the first at 09:58 and taps "I posted it". The publisher finds her reply and saves the link. She skips the second: no time. The scout logs it.
-- The Ask HN asker replies at 10:30 with a question about SMS alerts; Ana gets a card with the answer at 11:02.
+- The writer skips 1 more (they need tracing; Pingorca does none) and writes 2 answers. Both pass the gates. Ana gets 2 drafts in Approvals, at 09:52 and 10:20.
+- Ana approves the first, posts it at 09:58 and taps "I posted it" without the link. The publisher finds her reply and saves the link. She skips the second: "Skip: no time". OMA keeps the reason.
+- The Ask HN asker replies at 10:30 with a question about SMS alerts; Ana gets a draft with the answer at 11:02, under his reply.
 
-## The card for Ask HN
-Title: Answer on Hacker News: uptime checks and a status page for a 2-person team, under $30 a month
+## The draft for Ask HN
+Saved with `delivery: person` and `post_by` 2026-12-16T09:40Z. Approvals shows the Ask HN thread the way Hacker News shows it, with this reply under it from Ana:
 
 ```
-1. Open the thread: https://news.ycombinator.com/item?id=41000000
-2. Post this as your reply. Change anything you like:
-
-At your size you don't need a full observability suite. Uptime checks, alerts and a status page cover it. I built Pingorca for exactly this: Pro is $19 a month for 50 monitors at 60-second checks, and the status page is on every plan, the free one too. It won't do tracing or logs, so if you need those later you'll want something bigger.
-
-3. Tap "I posted it". OMA finds your reply and tracks what happens.
+At your size you don't need a full observability suite. Uptime checks, alerts and a status page cover it. Pingorca does exactly this (full disclosure, I built it): Pro is $19 a month for 50 monitors at 60-second checks, and the status page is on every plan, the free one too. It won't do tracing or logs, so if you need those later you'll want something bigger.
 ```
-Answers to tap: I posted it · Skip: not a good fit · Skip: no time
+Checks: Passed the answer checks · Says it’s yours. Before approval: Approve, Ask for changes, Reject, and the words to click and correct. After approval: Open the thread · Copy the text · I posted it · Skip: not a good fit · Skip: no time.
 
 ## The answer on r/webdev (help mode)
 ```
@@ -59,5 +54,5 @@ Put the check on the page that matters to the client, like their contact form or
 ```
 
 ## Week one learn step
-- 14 cards: Ana posted 11 (4 product, 7 help), skipped 2 and let 1 expire. 5 askers replied. 0 removed. 2 visits from the one answer with a link; 1 signup form answer names Hacker News.
+- 14 drafts: Ana posted 11 (4 product, 7 help), skipped 2 and let 1 go past its deadline. 5 askers replied. 0 removed. 2 visits from the one answer with a link; 1 signup form answer names Hacker News.
 - learnings.md: "2026-12-21. r/sysadmin threads about monitoring are mostly from people who self-host. Evidence: 3 of 3 threads there were partly fits. Confidence: low. Test: keep r/sysadmin for 2 more weeks; success = 1 asker reply."

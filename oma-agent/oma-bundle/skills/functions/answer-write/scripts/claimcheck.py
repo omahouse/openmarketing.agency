@@ -37,6 +37,18 @@ def pack(inp, out, pid):
                 "reader": (inp.get("brief") or {}).get("reader"), "query": (inp.get("brief") or {}).get("query"),
                 "site_pages": [{"url": x.get("url"), "title": x.get("title")} for x in site.get("pages") or []], "items": items,
                 "drafts": [{"label": "A", "text": text, "claims": a.get("claims") or [], "derived": a.get("derived") or []}]}
+    if out.get("function") == "answer-write":
+        # One reply, not drafts. Its claims may cite the thread (id "thread"), so the checker sees what the asker wrote.
+        t = inp.get("thread") or {}
+        said = "\n\n".join(x for x in (t.get("title"), t.get("body")) if x)
+        if said:
+            items = [{"id": "thread", "kind": "thread", "text": said, "source": "the thread being answered",
+                      "permission": True}] + items
+        if out.get("status") != "ok" or not (out.get("text") or "").strip():
+            raise ValueError("no answer to check: the writer skipped this thread")
+        return {"id": pid, "brand": inp.get("brand"), "items": items,
+                "drafts": [{"label": "A", "text": f"[text]\n{out['text'].strip()}", "claims": out.get("claims") or [],
+                            "derived": out.get("derived") or []}]}
     for d in out.get("drafts") or []:
         text = "\n\n".join(f"[{where}]\n{t}" for where, t in gates.draft_texts(out.get("function"), d) if t)
         drafts.append({"label": d.get("label"), "text": text, "claims": d.get("claims") or [],

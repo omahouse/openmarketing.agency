@@ -329,7 +329,7 @@ def test_a_reviewer_deletes_what_has_not_gone_out_and_its_publisher_card_never_r
     assert [item["id"] for item in publications.list_publications(home, "demo")["publications"]] == [going["id"]]
     with pytest.raises(WorkspaceError, match="Invalid"):
         campaign_publications(home / "oma", "demo", publication_id=going["id"], operation="delete",
-                              request={"revision": 1, "approver": "operator", "reason": "no"})
+                              request={"revision": 1, "approver": "operator", "note": "no"})
 
 
 def test_the_workspace_serves_a_reviewers_delete(bundle, clock):

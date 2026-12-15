@@ -1,7 +1,7 @@
 # Buying-Intent Listening: rules
 
 ## What good looks like
-At 09:40 a person on Ask HN writes that their 2-person team needs uptime checks and a status page for under $30 a month. At 09:52 Ana gets a card: the thread's link, and a reply that answers the budget first: Pro is $19 a month for 50 monitors, the status page is on every plan, and it does no tracing. In the same sentence that names Pingorca, it says she built it. Ana opens the link, posts the reply from her own account, and taps "I posted it". It took one minute. At 10:30 the asker asks about SMS alerts, and a second card gives Ana the answer.
+At 09:40 a person on Ask HN writes that their 2-person team needs uptime checks and a status page for under $30 a month. At 09:52 Ana sees it in Approvals the way Hacker News shows it: the question, and under it a reply that answers the budget first: Pro is $19 a month for 50 monitors, the status page is on every plan, and it does no tracing. In the same sentence that names Pingorca, it says she built it. She changes one word on the card, approves it, opens the thread, pastes the reply from her own account, and taps "I posted it". It took one minute. At 10:30 the asker asks about SMS alerts, and a second draft gives Ana the answer.
 
 ## Business type
 The play works for every business type. At setup, the orchestrator picks the one type that fits best from the site (saas, devtool, oss, b2b, ecommerce, consumer_app, creator, local) and runs `apply_profile.py`. It writes that type's profile from `profiles.json` into `venues.json`:
@@ -21,13 +21,20 @@ The play works for every business type. At setup, the orchestrator picks the one
 - The profile is only the start. The research step and the recalibrations below set the real values, never above the play's limits.
 - A local business: only threads in the service area count. A thread that names no place counts only in a local community (a city subreddit, a local group).
 
+## The owner's choices: one place
+What the owner chose (sites left out, the Facebook search plan, the number of groups, a budget) is kept in `listen.owner` in `listening/venues.json`, with the date and the owner's words. It is the only source.
+- Before the research, a recalibration or a note, run `apply_profile.py --show-owner` and follow it.
+- A choice in the chat is saved at once with `apply_profile.py` (see the listening-setup skill), never only in a note. The owner's plan and groups are paid for: the budgets follow them.
+- Setup notes, research notes and earlier runs are history, not settings. Where a note says something else, the owner's choices win, and the new note says the old one is out of date.
+- A total spend limit from the owner stops paid reads when it is reached ("Speed and limits"). It does not turn a site or a plan off before that.
+
 ## Find the venues first
 Before the research, the orchestrator looks for the communities where this business's buyers ask. The venue table's rows are only a start; most of the right communities are found here.
 - **Seeds**, from the setup: the category words people use ("slide deck generator", "soy candles"), the problems the product solves, and 2 to 5 competitors (from the product facts and a web search for "<category> alternatives").
 - **Candidates on each site** (all through Composio; see "Where each read comes from"):
   - Reddit: a subreddit search for each category word and problem (`REDDIT_GET_SUBREDDITS_SEARCH`), and every subreddit where a competitor is named in the last 90 days (`REDDIT_SEARCH_ACROSS_SUBREDDITS`, time filter year, counting posts from the last 90 days by date). For each subreddit, the weekly active users and the rules (`SCRAPECREATORS_GET_REDDIT_SUBREDDIT`).
-  - Facebook: the public groups found by their own names, as in "Facebook groups" below.
-  - Web forums: a web search for "<category> forum", "<competitor> alternative" and "site:indiehackers.com OR site:quora.com <category>" (`GETANYAPI_SEARCH_WEB`). Keep a forum domain only when it has threads from the last 30 days with people asking. Each forum gets the key `web:<domain>`.
+  - Facebook: the public groups found by their own names, as in "Facebook groups" below. Each candidate has its id as the key and its `name`.
+  - Web forums: a web search for "<category> forum", "<problem> forum", "<competitor> alternative", "<competitor> community" and "site:indiehackers.com OR site:quora.com <category>" (`GETANYAPI_SEARCH_WEB`). For saas, b2b and devtool also: the competitors' own community forums (where their users ask for what the competitor does not do), and the forums of the buyer's trade (for example accountants, recruiters, agency owners). Keep a forum domain only when it has threads from the last 30 days with people asking. Each forum gets the key `web:<domain>`. Give the web counts to `calibrate.py` even when they are 0, so the note says "no forum with buyers", not "not researched".
   - Hacker News and Stack Exchange are each one community, searched as a whole.
 - **Counts for each candidate:** buyer threads in the last 30 days (Reddit, Hacker News, Stack Exchange and web reads are free or cost a fraction of a cent, so use 30 days there), competitor mentions in 90 days, weekly active users, and the promotion rule from its live rules.
 - Write the candidates to `listening/candidates.json` and run `discover.py`. It keeps the 15 with the best score, drops dead and empty ones with the reason, adds a row for each new community, and writes `listen.research_targets`. The research step reads these first.
@@ -35,7 +42,9 @@ Before the research, the orchestrator looks for the communities where this busin
 
 ## Research first
 Before the first answer, the orchestrator studies the communities where this business's buyers ask. It takes a few hours on day 1.
-- Run the queries on each site of the profile and on each of `listen.research_targets`: over the **last 30 days** where reads are free or nearly free (Reddit, Hacker News, Stack Exchange, web forums), over the **last 7 days** on X, Threads and Facebook. Give each count its own `days` in `stats.json`. Do this on Facebook keyword search (every business type, unless the owner left Facebook out) and on 2 times the profile's number of candidate Facebook groups. Paid reads stay within `research_max_paid_posts` (about $3 to $7).
+- Run the queries on each site of the profile and on each of `listen.research_targets`: over the **last 30 days** where reads are free or nearly free (Reddit, Hacker News, Stack Exchange, web forums), over the **last 7 days** on X, Threads and Facebook. Give each count its own `days` in `stats.json`. Do this on Facebook keyword search (every business type, unless the owner left Facebook out) and on 2 times the profile's number of candidate Facebook groups.
+- **Facebook research has a cap,** in `listen.research_budget`: the plan's queries (3 when the plan is off but the budget allows it), the first 2 pages of each, and at most 10 pages for each candidate group. About $0.06 to $0.45. Do not page further: relevance order puts the best matches first. Write the searches made as `calls` in `stats.json`; calibrate.py flags a research that went over.
+- Other paid reads stay within `research_max_paid_posts`.
 - Search by relevance within the week, with every result page. A search sorted by newest covers only a few hours and matches loosely.
 - Keep only matches that name the topic, read each match's full text (Reddit search gives only about 200 characters), and run `intent-check` on each one. Count buyer threads by site, community and group; a cross-post counts once. A buyer thread counts only when its ask is for what this business sells: `intent-check` judges the person, not the topic, and a group read brings every post of the group.
 - For each community with buyer threads: read its rules (a row in `venues.json`), the usual length of the top replies (`aim_chars`), and whether replies that name a product stay up.
@@ -53,22 +62,22 @@ Before the first answer, the orchestrator studies the communities where this bus
 A site is always read at least 2 times within its thread age.
 
 ## Recalibrate (day 14, then every 30 days)
-The orchestrator counts the play's own results since the last calibration and runs `calibrate.py --mode review`:
+The `recalibrate` job runs each day and asks `calibrate.py due`. It is due 14 days after the first answer (or after the research, when no answer came), then 30 days after the last recalibration. When it is not due, the job ends with nothing to report. When it is due, the orchestrator counts the play's own results since the last calibration and runs `calibrate.py --mode review`:
 - **Read intervals:** from buyer threads a week, as in the table. If more than 1 in 5 buyer threads were too old when found, read that site one step faster.
 - **Sites that were stopped:** a 7-day look back first; a site with buyers again comes back.
 - **Communities and groups:** the 10 with the most buyer threads come first. A Facebook group with fewer than 1 buyer post in 2 weeks is replaced by a new one from the research.
-- **Daily cap:** if the owner posted fewer than half of the cards, 1 answer a day less. If they posted 4 in 5 or more and 5 or more buyer threads a week were skipped at the cap, 1 more, up to the play's limit.
+- **Daily cap:** if the owner posted fewer than half of the drafts, 1 answer a day less. If they posted 4 in 5 or more and 5 or more buyer threads a week were skipped at the cap, 1 more, up to the play's limit.
 - The recalibration note lists each change with the numbers behind it. Between calibrations, these settings do not change.
 
 ## How it works
 1. **Listen** (scout, in the posting hours): run the query list on each site of the profile at its interval (`listen.sites` in `venues.json`). Search the whole site, not only the communities in `venues.json`. Read the new posts of the chosen Facebook groups as often as the profile says. For a local business, keep only threads in the service area. Log every thread once.
 2. **Check intent** (`intent-check`, pinned in `functions.lock.yaml`): buyer now, researching or not buying, with exact quotes as proof.
-3. **Decide** (`decide.py`, a program): the venue table (`venues.json`), the thread's age, the caps, the answers log and the open cards give "answer" in product or help mode, or "skip", with the reason. The model never decides this.
+3. **Decide** (`decide.py`, a program): the venue table (`venues.json`), the thread's age, the caps, the answers log and the drafts waiting in Approvals give "answer" in product or help mode, or "skip", with the reason. The model never decides this.
 4. **Write** (writer, `answer-write`): the reply as it will be posted. Run `gates_answer.py`; a reply that fails is written once more with the reason, then dropped and logged.
-5. **Card** (writer, `card_answer.py`): one card for the owner with the link, the text to post and the deadline.
-6. **The owner posts it** from their own account and taps "I posted it", or skips it. OMA does not post.
-7. **Record** (publisher): find the owner's reply in the thread and save its link in the answers log. Check it again after 48 hours.
-8. **Follow up** (writer): when the asker replies to the answer with a question, make one more card, the same way.
+5. **Draft for the owner** (writer, `answer_publication.py`, then `publications save`): the gated answer as a "you post" publication (`delivery: person`), under the thread it answers, with the deadline as `post_by`. It waits in Approvals, drawn the way the site shows it.
+6. **The owner posts it:** they correct the words on the card if they like, approve it, open the thread, post it from their own account and tap "I posted it" (with the link if they have it), or skip it with a reason. OMA does not post.
+7. **Record:** "I posted it" marks the publication published. Without a link, OMA gives the publisher a card to find the owner's reply and record its link (`publications found`). The publisher adds it to the answers log and checks it again after 48 hours.
+8. **Follow up** (writer): when the asker replies to the answer with a question, save one more draft the same way, under their reply (`--followup`).
 9. **Review** (daily) and **learn** (weekly): below.
 
 Highest priority first: a buyer-now thread under 2 hours old.
@@ -85,7 +94,7 @@ Highest priority first: a buyer-now thread under 2 hours old.
   - **The new posts of chosen groups.** At setup, the orchestrator finds public groups where the audience asks (a web search for "<topic> facebook group"), keeps the ones the research shows buyers in, and adds a row `facebook:<group>` for each. A page holds about 3 posts.
   - A web search result's title is often the title of one post, not the group's name. Choose a group by its own name and its posts, and read each candidate back the full 7 days: an active group can need 30 pages a week.
 - Group rules: OMA cannot read a group's About page on the shared account. A group without read rules gets `promotion: banned`, so answers there help without the product.
-- Only members can comment. The card says to join the group first.
+- Only members can comment. Approvals says to join the group first.
 - A group that brings only skips for 2 weeks is replaced at the learn step. A group that can no longer be read is dropped and logged.
 
 ## Facebook keyword search: the plan
@@ -127,39 +136,39 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 
 ## Pasted posts
 - The owner can paste any post into the campaign chat, with its link if they have one. Use this for private Facebook groups and for any place OMA cannot read.
-- The orchestrator logs it as a thread with `pasted: true` and gives it to the scout. decide.py does not apply the seen check, the age limit or the daily caps to it: the owner chose it. A post that is not a buyer thread gets help mode, not a skip.
-- The card says to go back to the post. OMA cannot see a reply in a private group, so the owner's tap is the record.
+- The orchestrator logs it as a thread with `pasted: true` and runs it through the same steps at once: intent-check, decide.py, the writer, the draft in Approvals. It does not wait for the next listening run. decide.py does not apply the seen check, the age limit or the daily caps to it: the owner chose it. A post that is not a buyer thread gets help mode, not a skip.
+- A pasted post always ends in a draft in Approvals, also when the chat already wrote the text with the owner: the writer then gates that text and saves it. The chat says it is in Approvals; it does not leave the text only in the chat, because "I posted it" is the record.
+- Without a link, Approvals says to go back to the post. OMA cannot see a reply in a private group, so the owner's tap is the record.
 
 ## The answer
-- **Product mode:** the answer to their exact question first, then the fact for each constraint they state, the price when an item holds it, and what the product does not do when it matters to them. The product is named once, and the same sentence says in a few words that it is the owner's ("I built Pingorca for this"). Where the venue says `tie: top`, that sentence comes first.
+- **Product mode:** the answer to their exact question first, then the fact for each constraint they state, the price when an item holds it, and what the product does not do when it matters to them. The product is named once. In that sentence or the next, a few natural words show it is the owner's, from their real role and the venue's tone ("full disclosure, it's mine", "I work on it"), unless the reader can already see it (`tie: clear`). Where the venue says `tie: top`, that sentence comes first.
 - **Help mode:** a useful answer without the product: no name, no site, no hint, no link. No tie.
 - **Voice:** the owner's, from their past posts. The length of the top replies there (`aim_chars`). Plain text: no headings, no bold, no greeting, no sign-off, no stock phrases.
 - **One answer per thread,** plus one follow-up to the asker. Do not argue with other vendors.
 
-## The card
-`card_answer.py` builds it from the gated answer, so the text on the card is exactly the text that passed the gates.
+## The draft in Approvals
+`answer_publication.py` builds it from the gated answer, so the text in Approvals is exactly the text that passed the gates. `publications save` takes it on stdin.
 
-- **Title:** the action and the place: "Answer on Hacker News: uptime checks and a status page for a 2-person team".
-- **Summary:** what the person asks, and the deadline in the owner's time zone.
-- **Steps:** open the link, post the text, tap "I posted it". A Facebook card also says to join the group first. A card for a pasted post says to go back to that post.
-- **Answers to tap:** "I posted it", "Skip: not a good fit", "Skip: no time". The owner can also write a note.
-
-- The card goes to the publisher, so the owner's tap starts step 7.
-- One card per thread. Never send a reminder. The scout closes a card when the thread is past its deadline.
-- The owner may change the text. The answers log keeps the text they posted.
+- **How it looks:** the thread as the site shows it (title, community, the asker's words), with the answer under it as the owner's reply. The checks it passed show under it.
+- **Before approval:** the owner can click the words and correct them, ask for a new version, approve it or reject it.
+- **After approval:** open the thread, copy the text, post it, tap "I posted it", with the link if they have it. Or "Skip: not a good fit" or "Skip: no time": OMA keeps the reason in `skipped-publications.jsonl` in the campaign folder for the learn step.
+- **Deadline:** `post_by` is the thread's deadline from decide.py. After it, Approvals says the thread may have gone cold.
+- One draft per thread. Never send a reminder. The owner's own account names the account when the setup knows it (`--handle`); none is needed.
+- The owner may change the text. The publication keeps the text they approved and posted.
 
 ## Speed and limits
 - A thread is worth an answer only while it is young: the post's time plus the venue's maximum age.
-- `answers_per_day` and `answers_per_community_per_day`: the caps, from the profile. Posted answers and open cards count; skipped and expired cards do not. At a cap, later threads are logged as "skip: daily cap".
+- `answers_per_day` and `answers_per_community_per_day`: the caps, from the profile. Posted answers and drafts waiting in Approvals count; skipped and late ones do not. At a cap, later threads are logged as "skip: daily cap".
 - `product_share_percent`: in each community, after 3 answers, the share of answers that name the product over 30 days stays under the profile's share (1 in 3 for most types). Above it, decide.py gives help mode. An account that only names its own product gets removed.
 - The venue table's own limits (for example r/SaaS: 1 product mention in 60 days) come first.
 - `max_x_reads_per_day`: the X search budget, from the profile. At the cap, X listening stops until the next day.
+- A total spend limit from the owner: paid reads stop when the paid reads so far reach it. Until then, every site and plan runs as set.
 - `max_paid_posts_per_day`: the budget for paid reads on Facebook and Threads. A call costs about $0.0012 (a page of about 3 group posts, or a search of about 20 posts). The group reads come first. At the cap, paid reads stop until the next day.
 
 ## Daily review
-- Cards posted, skipped and expired, and answers removed, by venue and community.
+- Drafts posted, skipped and past their deadline, and answers removed, by venue and community.
 - Answers marked posted with no link found yet: look again.
-- Follow-ups from askers, and whether each got its one card.
+- Follow-ups from askers, and whether each got its one draft.
 - Caps and the product share used per community; X reads and paid posts used.
 
 ## Measuring
@@ -175,7 +184,7 @@ The analyst collects these, and the orchestrator reads them with `analytics-read
 - Answer scores are not a target. Hacker News hides comment scores; replies from the asker and signups matter more.
 
 ## Learn step (weekly)
-- By venue, community and mode: cards, answers posted, skips with reasons, asker replies, removals, visits, signups.
+- By venue, community and mode: drafts, answers posted, skips with reasons (`skipped-publications.jsonl`), asker replies, removals, visits, signups.
 - By site: threads found, answered, and too old when found. These counts go to the next recalibration; the learn step does not change read intervals, groups or the daily cap.
 - What the owner changed before posting goes into the voice notes for the next answers.
 - Keep what leads to replies and visits. Drop a query that brought only skips for 2 weeks. A community where 2 answers in a row were removed gets help mode only; after 2 more removals, no answers.
@@ -184,12 +193,12 @@ The analyst collects these, and the orchestrator reads them with `analytics-read
 
 ## Definition of done
 - Every thread the scout read is in the thread log once, with its action, mode and reason.
-- Every answer passed the gates and reached the owner as one card, or is logged as dropped.
-- Every card is closed as posted, skipped or expired. No card stays open past the thread's deadline.
+- Every answer passed the gates and reached the owner as one "you post" draft, or is logged as dropped.
+- Every draft ends as posted or skipped; one past its deadline is counted as late in the daily review.
 - Every posted answer is in the answers log with its link and its 48-hour check.
 
 ## Non-negotiables
-- OMA does not post, vote, message or follow in these communities. An answer is never saved as an OMA publication, because approving one makes OMA post it.
+- OMA does not post, vote, message or follow in these communities. An answer is saved only as a "you post" publication (`delivery: person`), so approving it never makes OMA post it.
 - One account per venue: the owner's own. No second accounts, no made-up people, no bought votes.
 - OMA never signs in as the owner to read Facebook or Threads, and never reads a private group by itself. Private groups come only through posts the owner pastes.
 - An answer that names the product says it is the owner's. Never pose as a customer or as neutral.
@@ -202,8 +211,8 @@ The analyst collects these, and the orchestrator reads them with `analytics-read
 |---|---|
 | The owner tapped "I posted it" but the reply is not in the thread | Look again in the next daily review, up to 3 times, then log "posted, link not found". Do not ask the owner for the link. |
 | The owner has no account on a venue | Listen there only; its questions go to the learn step. |
-| The owner lets 5 cards in a row expire | Make 1 card a day, the best one, until the owner posts again. |
-| An answer does not fit on the card | Write it once more, shorter; then drop it and log it. |
+| The owner lets 5 drafts in a row go past their deadline | Save 1 draft a day, the best one, until the owner posts again. |
+| `publications save` refuses the draft | Fix what it names once; then drop it and log it. |
 | Reddit cannot be read | Listen on the other venues. |
 | No X app or the read cap is reached | Skip X; Hacker News and Stack Exchange need no account to read. |
 | Threads search returns nothing for a day | Log it; listen on the other sites; try again the next day. |

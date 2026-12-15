@@ -10,7 +10,7 @@ functions:
 programs:
   decide.py: functions/intent-check/scripts/decide.py
   gates: functions/answer-write/scripts/gates_answer.py
-  card: functions/answer-write/scripts/card_answer.py
+  publication: functions/answer-write/scripts/answer_publication.py
   profile: functions/listening-setup/scripts/apply_profile.py
   calibrate: functions/listening-setup/scripts/calibrate.py
   profiles: functions/listening-setup/data/profiles.json

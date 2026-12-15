@@ -1,6 +1,6 @@
 ---
 name: listening-setup
-version: 2
+version: 3
 description: >-
   The files and programs of the buying-intent-listening play: the venue table, the business-type profiles,
   apply_profile.py, discover.py and calibrate.py. Use it at kickoff (business type, profile, venue search, research, first calibration)
@@ -13,31 +13,36 @@ Paths are relative to this skill's folder. "The campaign folder" is `oma/campaig
 
 | File | What it holds | Who writes it |
 |---|---|---|
-| `listening/venues.json` | the venue table, the caps and the `listen` block | this skill's programs; the learn step for venue rows |
+| `listening/venues.json` | the venue table, the caps and the `listen` block, with the owner's choices in `listen.owner` | this skill's programs; the learn step for venue rows |
 | `listening/record.json` | `seen` thread ids, `answers` (venue_key, at, mode) | the scout (seen), the publisher (answers) |
 | `listening/threads.jsonl` | one line per thread read: id, venue, community, url, intent, action, reason | the scout |
 | `listening/candidates.json` | the seeds and the candidate communities that discover.py reads | the orchestrator |
 | `listening/stats.json` | the counts that calibrate.py reads | the orchestrator |
+
+## The owner's choices
+`listen.owner` holds what the owner chose: sites left out, the Facebook search plan, the number of groups, with the date and their words. It is the only source. Before each step below and before each note, run:
+`python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --show-owner`
+Setup notes, research notes and earlier runs are history: where they say something else, follow the owner's choices and say the note is out of date. On a setup restart, write the notes again from `venues.json`.
 
 ## Kickoff
 1. Copy `data/venues.json` to `listening/venues.json` if it is not there.
 2. Pick the one business type that fits best from the brand files and the site: saas, devtool, oss, b2b, ecommerce, consumer_app, creator or local. Write one line of why in the research note.
 3. Apply the profile:
    `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json <type> [--leave-out x,threads] [--facebook-search auto] --out <campaign folder>/listening/venues.json`
-4. Find the venues ("Find the venues first" in the play's rules). Write the seeds and every candidate you checked to `listening/candidates.json` in the form at the top of `scripts/discover.py`, also the ones with nothing, so the reasons are kept. Then:
+4. Find the venues ("Find the venues first" in the play's rules). Write the seeds and every candidate you checked to `listening/candidates.json` in the form at the top of `scripts/discover.py`, also the ones with nothing, so the reasons are kept. Give each Facebook group its `name`. Then:
    `python3 -I scripts/discover.py <campaign folder>/listening/venues.json <campaign folder>/listening/candidates.json --date <today> --out <campaign folder>/listening/venues.json`
    Use the counts from your own reads only. Do not take communities, threads or counts from notes, memory or earlier runs: the search must find them again.
-5. Do the research step of the play's rules, on each site and on `listen.research_targets`. Write the counts to `listening/stats.json` in the form at the top of `scripts/calibrate.py`. Count a buyer thread only when its ask is for what this business sells.
+5. Do the research step of the play's rules, on each site and on `listen.research_targets`. Write the counts to `listening/stats.json` in the form at the top of `scripts/calibrate.py`, with the web counts even when they are 0, and the Facebook searches made as `calls`. Facebook reads stay within `listen.research_budget` (the plan's queries, the first 2 pages of each, at most 10 pages a group). Count a buyer thread only when its ask is for what this business sells.
 6. Calibrate:
    `python3 -I scripts/calibrate.py <campaign folder>/listening/venues.json <campaign folder>/listening/stats.json data/profiles.json --mode research --date <today> --out <campaign folder>/listening/venues.json`
 7. Post the research note: the communities kept and dropped (`listen.discovery`, with the reasons), what the research found, then each line of `listen.calibration.changes` (what, why), in plain words.
 
 ## Recalibration
-Count from `threads.jsonl`, `record.json` and the cards since the last calibration (`stats.json`, with `days` and `cards`), run the venue search again (step 4: new communities are added), then step 6 with `--mode review`, and post the changes.
+The job runs each day. First: `python3 -I scripts/calibrate.py due <campaign folder>/listening/venues.json <campaign folder>/listening/record.json --date <today>`. "not due": stop, with nothing to report. "due": count from `threads.jsonl`, `record.json` and the cards since the last calibration (`stats.json`, with `days` and `cards`), run the venue search again (step 4: new communities are added), then step 6 with `--mode review`, and post the changes.
 
 ## Rules
 - The programs decide intervals, groups, the Facebook search plan and the daily cap. Do not change them by hand.
-- A plan the owner names in the chat ("use the full plan", "turn Facebook search off", "auto"), or "add Facebook": change only the Facebook settings, so the calibration stays:
-  `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --only-facebook-search --facebook-search <plan> [--facebook-groups <the profile's count>] --out <campaign folder>/listening/venues.json`
+- A plan the owner names in the chat ("use the full plan", "turn Facebook search off", "auto"), or "add Facebook": change only the Facebook settings, so the calibration stays, and the choice is saved in `listen.owner`:
+  `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --only-facebook-search --facebook-search <plan> [--facebook-groups <N>] --date <today> --said "<the owner's words>" --out <campaign folder>/listening/venues.json`
   Say what the plan costs a month. When Facebook was not read before, do the research step for Facebook only (keyword search and the candidate groups, last 7 days), add its counts to `stats.json` and run step 6 again.
 - Never run step 3 again on a calibrated table: it resets the read intervals.
