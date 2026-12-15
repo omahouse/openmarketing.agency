@@ -352,11 +352,12 @@
 .flow-idea[data-removed] { opacity: 0.7; }
 .flow-idea[data-removed] .flow-idea-band { filter: grayscale(0.85); }
 .flow-idea-body { display: flex; flex: 1; flex-direction: column; padding: 28px 20px 44px; }
-.flow-idea-body h2 { margin: 0; color: var(--ds-ink); font-size: 15px; font-weight: 600; line-height: 1.35; }
-.flow-idea-body > p { margin: 4px 0 0; color: var(--ds-neutral); font-size: 13px; line-height: 17px; }
-.flow-idea-body h3 { margin: 14px 0 8px; color: var(--ds-cool); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+/* The design's type: a 16 semibold title, 14 regular copy 4 below it, and 10 semibold labels 12 above their row. */
+.flow-idea-body h2 { margin: 0; color: #191919; font-size: 16px; font-weight: 600; letter-spacing: -0.16px; line-height: normal; }
+.flow-idea-body > p { margin: 4px 0 0; color: var(--ds-warm); font-size: 14px; font-weight: 400; line-height: normal; }
+.flow-idea-body h3 { margin: 12px 0 4px; color: var(--ds-label); font-size: 10px; font-weight: 600; letter-spacing: 1px; line-height: normal; text-transform: uppercase; }
 /* Channels as 24 tiles: the design's brand colours with a white mark, and the rest on beige. */
-.flow-idea-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.flow-idea-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 7px 0 9px; padding: 0; list-style: none; }
 .flow-idea-tools li {
   display: inline-grid;
   place-items: center;
@@ -375,7 +376,9 @@
 .flow-idea-tools [data-channel="instagram"] { background: #f00276; }
 .flow-idea-tools [data-channel="linkedin"] { background: #2867b2; }
 .flow-idea-tools [data-channel="tiktok"] { background: #000; }
-.flow-idea-body .ds-agents { margin-top: 2px; }
+/* The design's agents row: 28 mascots, each tucked 4 under the next. */
+.flow-idea-body .ds-agents { gap: 0; }
+.flow-idea-body .ds-agents img + img { margin-left: -4px; }
 .flow-idea-drafting { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--ds-warm); font-size: 13px; font-weight: 500; }
 
 /*

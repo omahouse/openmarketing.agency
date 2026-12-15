@@ -229,7 +229,7 @@ function IdeaCard({ campaign, index, mark, off, removedInChat, busy, onToggle }:
         {team.length > 0 && (
           <section>
             <h3>Agents</h3>
-            <AgentTeam team={campaign.team} label={`Agents: ${team.join(", ")}`} />
+            <AgentTeam team={campaign.team} size={28} label={`Agents: ${team.join(", ")}`} />
           </section>
         )}
       </div>
