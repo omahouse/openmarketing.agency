@@ -307,6 +307,15 @@ def main(argv=None) -> int:
     commands.add_parser("refresh-skills", help="Default agent: bring each role's copies of OMA skills up to the "
                         "bundle after a skill there changed").add_argument("id", nargs="?",
                                                                          help="One campaign; all when left out")
+    spend_record = commands.add_parser("spend-record", help="Campaign agent: add a paid tool call to the campaign's "
+                                       "spend ledger, then read the totals")
+    spend_record.add_argument("tool", help="The paid tool, such as GETANYAPI_FACEBOOK_SEARCH_POSTS")
+    spend_record.add_argument("cost_usd", help="What the call cost in US dollars, such as 0.0012")
+    spend_record.add_argument("--key", help="The call's idempotency key, so a retry is counted once")
+    spend_record.add_argument("--note", help="One line on what the call read")
+    spend = commands.add_parser("spend", help="Paid tool calls today, this month (UTC) and since the campaign began")
+    spend.add_argument("id", nargs="?", help="Campaign ID; from a campaign profile, its own campaign")
+    spend.add_argument("--tool", action="append", help="Count only this tool; repeat for more")
     validate = commands.add_parser("validate", help="Check an OMA YAML record without applying it")
     validate.add_argument("kind", choices=KINDS)
     validate.add_argument("path", type=Path)
@@ -476,6 +485,21 @@ def main(argv=None) -> int:
             # A launch with an API runs the same reserved, followed delivery as a routed directory listing.
             result = (start_submission(home, campaign_id, agent_id, args.publication_id, args.revision)
                       if args.command.endswith("-submit") else submission_status(home, campaign_id, args.publication_id))
+            print(json.dumps(result, indent=2))
+            return 0
+        if args.command in {"spend", "spend-record"}:
+            from .publications import _agent_campaign, _campaign
+            from .spend import record_spend, spend_totals
+
+            if args.command == "spend" and args.id is not None:
+                home, campaign_id, agent_id = default_home(), args.id, None
+            else:
+                home, campaign_id, agent_id = _agent_campaign()
+                if agent_id not in _campaign(home, campaign_id)[1]["agents"]:
+                    raise ValueError("This profile does not belong to the campaign.")
+            result = (spend_totals(home, campaign_id, args.tool) if args.command == "spend"
+                      else record_spend(home, campaign_id, agent_id, args.tool, args.cost_usd,
+                                        call_key=args.key, note=args.note))
             print(json.dumps(result, indent=2))
             return 0
         if args.command == "refresh-skills":
