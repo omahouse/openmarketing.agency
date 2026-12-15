@@ -60,7 +60,7 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 
 `{id, what, cadence, owner, approval, standing_ok}`
 
-- `cadence`: `N/day`, `N/week`, `N/month`, `N/quarter`, `daily`, `weekly`, `monthly`, `per_event` or `once`. Cadences are drafting defaults, not campaign keys.
+- `cadence`: `N/day`, `N/week`, `N/month`, `N/quarter`, `daily`, `weekly`, `monthly`, `per_event` or `once`. Cadences are drafting defaults, not campaign keys. Replies and answers (to comments, mentions, reviews, community threads or help-channel questions) are always `per_event`: never give them a count or a schedule such as `1/week`, and never cap them. Each one that deserves an answer gets it.
 - `owner`: the role that makes the item. The publisher ships it.
 - `approval`: `none`, `per_item`, or `batch` (a set reviewed together). These are planning labels, not runtime approval settings. Follow the [channel rules](../channels/README.md) for publication handoff.
 - `standing_ok`: legacy planning metadata. It does not grant permission to publish or override OMA's workflow.

@@ -22,7 +22,7 @@ goals:
 plans:
   - Use the authorized Reddit app for permitted replies, and hand off replies when the connector cannot act and the venue permits a person to post.
   - "Post the first five replies and publish \"Quarterly taxes for freelancers, explained\"."
-  - "Keep ten replies a week within each community's rules, and one answer page a week."
+  - "Reply to every fitting thread within each community's rules, with no weekly quota, and publish one answer page a week."
   - "Link replies to answer pages where the venue allows links."
   - "Focus on the communities whose threads lead to consults."
   - "General information only; say when someone needs advice on their own situation."

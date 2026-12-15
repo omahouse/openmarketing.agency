@@ -5,7 +5,7 @@ Someone posts "freelancer here, do I really need to pay quarterly taxes?". Withi
 
 ## Rhythm
 1. Three times a week: the scout records new threads with their venue rules.
-2. Daily: the orchestrator picks threads within limits; the responder drafts.
+2. Daily: the orchestrator picks every fitting thread, with no daily or weekly quota on replies; the responder drafts.
 3. The publisher claims and sends eligible replies through the authorized connector and records the URLs. If a permitted manual fallback is needed, the person makes the reply their own and the publisher records the result.
 4. Weekly: one answer page for the most frequent question.
 

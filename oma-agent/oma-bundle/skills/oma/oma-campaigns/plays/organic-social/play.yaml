@@ -1,5 +1,5 @@
 id: organic-social
-version: 1
+version: 2
 name: Organic Social Presence
 summary: Give each connected social account one job, post native content on a steady rhythm, answer comments and mentions within the hour, and join the conversations where buyers already ask, all published automatically through OMA.
 ideas: [45, 49, 50, 51, 52, 79, 71, 99]
@@ -70,7 +70,7 @@ deliverables:
   - {id: instagram-post, what: "Carousel, single image or Reel with caption", cadence: 3/week, owner: social-writer, approval: batch, standing_ok: true}
   - {id: threads-post, what: "Threads post or chain adapted from the day's strongest idea", cadence: 1/day, owner: social-writer, approval: batch, standing_ok: true}
   - {id: post-media, what: "Images, carousels and Reels for the next day's posts, published as previews", cadence: 3/week, owner: designer, approval: none}
-  - {id: community-answers, what: "Short answers to shortlisted threads where the venue permits them", cadence: 5/week, owner: social-writer, approval: per_item, standing_ok: true}
+  - {id: community-answers, what: "Short answers to every shortlisted thread the brand can genuinely answer, where the venue permits them", cadence: per_event, owner: social-writer, approval: per_item, standing_ok: true}
   - {id: replies, what: "Replies to comments, mentions and replies on the brand's own posts", cadence: per_event, owner: social-writer, approval: batch, standing_ok: true}
 
 jobs:
@@ -113,7 +113,6 @@ kpis:
 limits:
   max_x_posts_per_day: 3
   max_instagram_feed_posts_per_day: 1
-  max_reddit_answers_per_venue_per_day: 1
 
 slots:
   - {id: audience, required: true, source: playbook, ask: "Who the accounts are for."}
@@ -122,14 +121,16 @@ slots:
   - {id: conversion, required: true, source: playbook, ask: "What followers should do next, such as start a trial."}
 
 kickoff:
-  - {owner: orchestrator, task: "Give each connected platform one job and its mix of formats, Reels included, and plan the first day's posts."}
-  - {owner: social-writer, task: "Write the profile kit and the first day's posts."}
-  - {owner: designer, task: "Make the profile kit's avatar and banner and the first day's post media as previews, a Reel among the first Instagram posts."}
+  - {owner: orchestrator, task: "Give each connected platform one job and its mix of formats, Reels included, and plan the first two posts on each connected platform."}
+  - {owner: social-writer, task: "Write the profile kit and the first two posts for each connected platform."}
+  - {owner: social-writer, task: "Read the brand's existing posts and their comments, mentions and replies on each connected platform, and save a reply publication for every one still unanswered by the brand that deserves an answer."}
+  - {owner: designer, task: "Make the profile kit's avatar and banner and the media for the first two posts on each platform as previews, a Reel among the first Instagram posts."}
   - {owner: scout, task: "Map the communities and searches where the audience asks, with each venue's rules."}
 
 plan:
-  - Apply the profile kit, then publish the first day's posts on every connected platform.
-  - Keep the cadence per platform, saving each post within 24 hours of its go-live time, and reply to comments and mentions within the hour.
+  - Reply to the comments and mentions already on the brand's existing posts that still need an answer.
+  - Apply the profile kit, then publish the first two posts on each connected platform.
+  - Then keep each platform's daily or weekly cadence, saving each post within 24 hours of its go-live time, and reply to comments and mentions within the hour.
   - Answer shortlisted community threads where the venue permits it.
   - Review weekly and move effort to the platforms and formats that earn replies and visits.
 

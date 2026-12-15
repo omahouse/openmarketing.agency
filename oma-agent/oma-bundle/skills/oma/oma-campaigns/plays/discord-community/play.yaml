@@ -1,5 +1,5 @@
 id: discord-community
-version: 1
+version: 2
 name: Discord Community
 summary: Run the brand's own Discord server so questions get answered fast, answers turn into a searchable FAQ, and a weekly event gives members a reason to come back.
 ideas: [102, 101, 103]
@@ -58,7 +58,7 @@ roster:
     skills: []
 
 deliverables:
-  - {id: answer, what: "Answer to an open question in a help channel", cadence: daily, owner: responder, approval: per_item, standing_ok: true}
+  - {id: answer, what: "Answer to every open question in a help channel", cadence: per_event, owner: responder, approval: per_item, standing_ok: true}
   - {id: faq-entry, what: "FAQ entry for a repeated question", cadence: 3/week, owner: knowledge-keeper, approval: per_item, standing_ok: true}
   - {id: weekly-event, what: "Weekly event with announcement, reminder and recap", cadence: weekly, owner: events-host, approval: per_item}
 

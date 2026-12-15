@@ -4,7 +4,7 @@
 A member asks in #help why their save won't sync. Within the hour the bot answers with the fix and a link to the FAQ entry. On Friday there is a build challenge with an announcement, a reminder and a recap that names the winners. Bug reports reach the team the same day.
 
 ## Rhythm
-1. Daily: sweep help channels, answer, and flag what needs a person.
+1. Daily: sweep help channels, answer every open question (no quota), and flag what needs a person.
 2. Three times a week: turn repeated questions into FAQ entries.
 3. Weekly: one event, plus a review of answer times, turnout and repeats.
 
