@@ -10,7 +10,7 @@ from agent.skill_selection import (
     OMA_ANALYST_SKILLS, OMA_DEFAULT_ONLY_SKILLS, OMA_LEAD_SKILLS, OMA_MAINTENANCE_ONLY_SKILLS,
 )
 from hermes_constants import PROFILE_ID_RE
-from hermes_cli.oma_campaigns.bundle import bundle_dir
+from hermes_cli.oma_campaigns.bundle import HUMANIZER_SKILL, bundle_dir
 from hermes_cli.oma_campaigns.schema import validate_record
 from tools.skill_usage import read_skill_name
 
@@ -156,9 +156,26 @@ def with_lead_skills(agent_id: str, names: list[str]) -> list[str]:
     return [*names, *(name for name in sorted(OMA_LEAD_SKILLS) if name not in names)]
 
 
+def keeps_own_words(package: Path) -> bool:
+    """A skill whose finished output passed its own checks says ``humanize: false``; a rewrite would undo them."""
+    try:
+        text = (package / "SKILL.md").read_text(encoding="utf-8-sig")[:4000]
+    except OSError:
+        return False
+    match = re.match(r"---\s*\n(.*?)\n---", text, re.S)
+    try:
+        front = yaml.safe_load(match.group(1)) if match else None
+    except Exception:
+        return False
+    return isinstance(front, dict) and front.get("humanize") is False
+
+
 def resolve_agent_skills(names: object, agent_id: str, index: dict[str, list[Path]],
                          *, defaults: tuple[str, ...] = ()) -> dict[str, Path]:
     authored = _names(names, f"{agent_id}.oma_skills")
+    if HUMANIZER_SKILL in defaults and HUMANIZER_SKILL not in authored and any(
+            len(index.get(name, [])) == 1 and keeps_own_words(index[name][0]) for name in authored):
+        defaults = tuple(name for name in defaults if name != HUMANIZER_SKILL)
     # Sync reserves the analytics skills for the analyst profile; refuse them here too, before install.
     excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS
     if not agent_id.endswith("__analyst"):

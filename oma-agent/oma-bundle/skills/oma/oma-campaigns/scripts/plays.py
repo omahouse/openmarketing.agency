@@ -832,7 +832,8 @@ def build_prompt(cid: str, job: dict, owner_is_orchestrator: bool, cfg_path: Pat
         text += "Decide what to continue, change or queue, and propose changes outside your authority. "
     text += (
         "Queue only new work. Submit new posts and replies through the OMA publication workflow; "
-        "route authorized edits to existing live content without requesting publication approval. Do not post or send "
+        "save changes you plan to live pages as publications too, so the approval mode applies; route only an edit "
+        "the person asked for to the publisher without new approval. Do not post or send "
         "messages from this job. Record material decisions and stop when nothing meaningful changed."
     )
     return text
@@ -1133,7 +1134,7 @@ TODO The weekly or phase-by-phase routine.
 
 ## Non-negotiables
 - TODO Rules specific to this kind of work. Platform rules live in channels/<channel>.md.
-- Only the publisher makes external writes, using an authorized connector. Submit new publications through OMA and deliver only from its assigned task. Route authorized in-place edits without new-publication approval.
+- Only the publisher makes external writes, using an authorized connector. Submit new publications through OMA and deliver only from its assigned task. Save planned changes to live pages as publications; route only an edit the person asked for without new-publication approval.
 - No invented metrics, testimonials or claims.
 
 ## Measuring

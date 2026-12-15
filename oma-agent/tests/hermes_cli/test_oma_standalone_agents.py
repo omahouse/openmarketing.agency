@@ -619,6 +619,25 @@ def test_campaign_analyst_skills_are_refused_on_other_roles(tmp_path):
     assert resolve_agent_skills(["social-media-analytics"], "demo__analyst", index) == {"social-media-analytics": pkg}
 
 
+def test_a_skill_that_keeps_its_own_words_gets_no_default_humanizer(tmp_path):
+    from hermes_cli.oma_campaigns.source import resolve_agent_skills
+
+    index = {}
+    for name, front in (("humanizer", ""), ("article-write", "humanize: false\n"), ("seo-page", "")):
+        pkg = tmp_path / name
+        pkg.mkdir()
+        (pkg / "SKILL.md").write_text(f"---\nname: {name}\n{front}---\n\n# {name}\n")
+        index[name] = [pkg]
+
+    writer = resolve_agent_skills(["article-write"], "demo__writer", index, defaults=("humanizer",))
+    publisher = resolve_agent_skills(["seo-page"], "demo__publisher", index, defaults=("humanizer",))
+    asked = resolve_agent_skills(["article-write", "humanizer"], "demo__writer", index, defaults=("humanizer",))
+
+    assert set(writer) == {"article-write"}
+    assert set(publisher) == {"seo-page", "humanizer"}
+    assert set(asked) == {"article-write", "humanizer"}  # an explicit choice stays
+
+
 def test_validate_agent_flags_analyst_skills_on_other_roles(tmp_path, capsys):
     from hermes_cli.oma_campaigns.__main__ import main
 
