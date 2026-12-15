@@ -14,7 +14,7 @@ from hermes_cli.config import (
     atomic_config_replace, atomic_config_write, require_readable_config_before_write,
 )
 from hermes_cli.config_backend import config_version, require_file_tooling
-from hermes_cli.oma_campaigns.bundle import HUMANIZER_SKILL
+from hermes_cli.oma_campaigns.bundle import HUMANIZER_SKILL, seed_lead_skills
 from hermes_cli.oma_campaigns.connection_state import (
     APPLIED, CONNECTIONS, MANAGED_MCP, pack_bindings, role_routing, route_digest, routing_applied, saved_bindings,
 )
@@ -35,7 +35,7 @@ from hermes_cli.oma_campaigns.settings import (
     apply_profile_settings, credential_keys, enforce_toolset_baseline,
     inline_mcp_credential_keys, mcp_toolset_names, settings_from,
 )
-from hermes_cli.oma_campaigns.source import _member, campaign_role_id, read_mapping
+from hermes_cli.oma_campaigns.source import _member, campaign_role_id, read_mapping, with_lead_skills
 from hermes_cli.oma_workspace import managed_mcp
 from hermes_constants import PROFILE_ID_RE, named_profile_is_live
 from hermes_yaml import YAMLError, safe_load
@@ -151,6 +151,9 @@ def _plan_agent(home: Path, agent_id: str, env: dict[str, str], *, campaign: _Ca
     if source_soul is not None and not source_soul.strip():
         raise ValueError(f"{agent_id}: SOUL.md is missing or empty")
     skills = record.get("oma_skills")
+    if campaign and agent_id == campaign.status["orchestrator"] and isinstance(skills, list):
+        seed_lead_skills(home)
+        skills = with_lead_skills(agent_id, skills)  # Team leads installed before these skills shipped get them here.
     rendered = source_soul
     if campaign and source_soul is not None:
         rendered = campaign.render_soul(home, agent_id, source_soul, humanize_drafts=HUMANIZER_SKILL in (skills or ()))
@@ -203,6 +206,8 @@ def _plan_agent(home: Path, agent_id: str, env: dict[str, str], *, campaign: _Ca
     names, available = key_status(required, {key: value for key, value in {**stored, **credentials}.items()
                                               if key not in retired})
     next_record = dict(record)
+    if skills != record.get("oma_skills"):
+        next_record["oma_skills"] = skills
     if is_analyst:
         next_record.pop("analytics_sources", None)
     next_record["all-keys"] = sorted(names)

@@ -10,6 +10,7 @@ from hermes_cli.oma_campaigns.analytics_cron import analyst_profile, analytics_s
 from hermes_cli.oma_campaigns.install import configure, create, default_home, install, installed
 from hermes_cli.oma_campaigns.integrations import brand_candidates
 from hermes_cli.oma_campaigns.lifecycle import set_lifecycle, set_mode
+from hermes_cli.oma_campaigns.liaison import campaign_learnings, campaign_state, list_campaigns
 from hermes_cli.oma_campaigns.collectors import collector_status, run_collectors, save_collector, try_collector
 from hermes_cli.oma_campaigns.monitoring import read_plan
 from hermes_cli.oma_campaigns.plan_review import plan_tools, save_plan
@@ -34,6 +35,46 @@ def _analytics_home(campaign_id: str, *, write: bool) -> Path:
 
 def _plan_campaign(campaign_id: str | None) -> tuple[Path, str]:
     return _orchestrator_campaign(campaign_id, "Only the campaign's orchestrator reviews its plan.")
+
+
+_LIAISON_COMMANDS = frozenset({
+    "campaigns", "campaign-state", "campaign-learnings", "message", "message-reply", "messages",
+})
+
+
+def _liaison_caller() -> tuple[Path, str | None]:
+    """The default agent (no campaign of its own) or a campaign's team lead; every other profile is refused."""
+    profile = get_hermes_home().resolve()
+    if profile == get_default_hermes_root(home=profile).resolve():
+        return default_home(), None
+    from .publications import _agent_campaign
+
+    refusal = "Only the default agent and campaign team leads read or message other campaigns."
+    try:
+        home, own, agent_id = _agent_campaign()
+    except ValueError:
+        raise ValueError(refusal) from None
+    if agent_id != campaign_role_id(own, "orchestrator"):
+        raise ValueError(refusal)
+    return home, own
+
+
+def _liaison(args) -> dict:
+    home, own = _liaison_caller()
+    if args.command == "campaigns":
+        return list_campaigns(home, own)
+    if args.command in {"campaign-state", "campaign-learnings"}:
+        return (campaign_state if args.command == "campaign-state" else campaign_learnings)(home, args.id)
+    from . import comms
+
+    if args.command == "messages":
+        return comms.messages(home, own, open_only=args.open)
+    text = sys.stdin.read(comms.MAX_BODY + 1)
+    if args.command == "message":
+        return comms.send(home, own, args.id, args.kind, args.title, text)
+    if own is None:
+        raise ValueError("Only the team lead a question was sent to can answer it.")
+    return comms.reply(home, own, args.message_id, text)
 
 
 def _orchestrator_campaign(campaign_id: str | None, refusal: str) -> tuple[Path, str]:
@@ -239,6 +280,22 @@ def main(argv=None) -> int:
     plan_save.add_argument("--reason", help="What changed in the goals or plan, and the evidence for it")
     plan_save.add_argument("--results-through", help="results_through from plan-tools, once you learned from the "
                            "results up to it")
+    commands.add_parser("campaigns", help="Default agent or team lead: list the installed campaigns, their goals, "
+                        "and when their state and learnings last changed")
+    commands.add_parser("campaign-state", help="Default agent or team lead: read a campaign's lifecycle, goals, "
+                        "plan, tools and state.md").add_argument("id")
+    commands.add_parser("campaign-learnings", help="Default agent or team lead: read a campaign's "
+                        "learnings.md").add_argument("id")
+    message = commands.add_parser("message", help="Default agent or team lead: ask or tell another campaign's team "
+                                  "lead something; the message text comes from stdin")
+    message.add_argument("id", help="The campaign to message")
+    message.add_argument("--kind", choices=("ask", "share"), required=True,
+                         help="ask: a question that needs a reply; share: information that needs none")
+    message.add_argument("--title", required=True, help="One line saying what the message is about")
+    commands.add_parser("message-reply", help="Team lead: answer a question sent to your campaign; the reply comes "
+                        "from stdin").add_argument("message_id")
+    commands.add_parser("messages", help="Default agent or team lead: your sent and received messages and their "
+                        "replies").add_argument("--open", action="store_true", help="Only questions still waiting")
     replies = commands.add_parser("replies", help="In approve mode, approve each reply (default) or send replies "
                                   "automatically once saved")
     replies.add_argument("id")
@@ -433,6 +490,9 @@ def main(argv=None) -> int:
             return 0
         if args.command.startswith("activity-"):
             print(json.dumps(_activity(args), indent=2, ensure_ascii=False))
+            return 0
+        if args.command in _LIAISON_COMMANDS:
+            print(json.dumps(_liaison(args), indent=2, ensure_ascii=False))
             return 0
         writes = ("analytics-save", "analytics-collector-save", "analytics-collector-test", "analytics-collect")
         home = (_analytics_home(args.id, write=args.command in writes)

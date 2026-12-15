@@ -69,7 +69,7 @@ Publisher; On approval) → Discord (answers questions and brings the recurring 
 
 - New campaigns: include `flow` in the staging definition; `validate campaign` and `create` check it.
 - Installed campaigns: `plan-tools`, then `plan-save` with `{"plans": [...], "flow": {...}}` (plus `"goals"` and
-  `--reason` when you revise them; see [Learn and adapt](learn-and-adapt.md)), or `{"flow": {...}}` to add or fix
+  `--reason` when you revise them; see [Learn and adapt](../../oma-learning/SKILL.md#learn-and-adapt)), or `{"flow": {...}}` to add or fix
   only the flow. New goals or plans saved without a `flow` clear the old one, and so does a person editing the
   goals or plans in the Console; write a new flow in the same turn.
 - OMA asks for it by itself: whenever an installed campaign has plans but no flow in this format (on a resume,

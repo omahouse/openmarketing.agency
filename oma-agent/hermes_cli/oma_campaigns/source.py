@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Literal
 
 import hermes_yaml as yaml
-from agent.skill_selection import OMA_ANALYST_SKILLS, OMA_DEFAULT_ONLY_SKILLS, OMA_MAINTENANCE_ONLY_SKILLS
+from agent.skill_selection import (
+    OMA_ANALYST_SKILLS, OMA_DEFAULT_ONLY_SKILLS, OMA_LEAD_SKILLS, OMA_MAINTENANCE_ONLY_SKILLS,
+)
 from hermes_constants import PROFILE_ID_RE
 from hermes_cli.oma_campaigns.bundle import bundle_dir
 from hermes_cli.oma_campaigns.schema import validate_record
@@ -147,6 +149,13 @@ def _job_ids(value: object, context: str) -> list[str]:
     return _names([job.get("id") for job in value], f"{context}.jobs")
 
 
+def with_lead_skills(agent_id: str, names: list[str]) -> list[str]:
+    """A team lead's ``oma_skills`` always include the skills for learning and talking to other campaigns."""
+    if not agent_id.endswith("__orchestrator"):
+        return names
+    return [*names, *(name for name in sorted(OMA_LEAD_SKILLS) if name not in names)]
+
+
 def resolve_agent_skills(names: object, agent_id: str, index: dict[str, list[Path]],
                          *, defaults: tuple[str, ...] = ()) -> dict[str, Path]:
     authored = _names(names, f"{agent_id}.oma_skills")
@@ -154,8 +163,10 @@ def resolve_agent_skills(names: object, agent_id: str, index: dict[str, list[Pat
     excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS
     if not agent_id.endswith("__analyst"):
         excluded |= OMA_ANALYST_SKILLS
-    return resolve_skills([*authored, *(name for name in defaults if name not in authored)], agent_id, index,
-                          excluded=excluded)
+    if agent_id.endswith("__orchestrator"):
+        excluded -= OMA_LEAD_SKILLS
+    selected = with_lead_skills(agent_id, [*authored, *(name for name in defaults if name not in authored)])
+    return resolve_skills(selected, agent_id, index, excluded=excluded)
 
 
 def _read_agent(root: Path, campaign_id: str, agent_id: str, index: dict[str, list[Path]],

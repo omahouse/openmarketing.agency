@@ -10,7 +10,7 @@ from pathlib import Path
 
 from agent.runtime_scope import bind_profile_scope
 from agent.secret_scope import load_env_file
-from agent.skill_selection import OMA_DEFAULT_ONLY_SKILLS
+from agent.skill_selection import OMA_DEFAULT_ONLY_SKILLS, OMA_LEAD_SKILLS
 from agent.skill_utils import parse_config_string_list
 from hermes_cli import kanban_db
 from hermes_cli._startup_fast import project_root_str
@@ -21,7 +21,9 @@ from hermes_cli.config_backend import require_file_tooling
 from hermes_cli.config_credential_values import refuse_redacted_env_value
 from hermes_cli.config_defaults import DEFAULT_CONFIG
 from hermes_cli.config_home import OMA_CAMPAIGN_SKILL
-from hermes_cli.oma_campaigns.bundle import HUMANIZER_SKILL, bundle_dir, seed_analytics_skills, seed_humanizer
+from hermes_cli.oma_campaigns.bundle import (
+    HUMANIZER_SKILL, bundle_dir, seed_analytics_skills, seed_humanizer, seed_lead_skills,
+)
 from hermes_cli.oma_campaigns.connection_state import plan_review_fields, role_routing, saved_bindings, selected_ids
 from hermes_cli.oma_campaigns.defaults import agent_defaults, snapshot
 from hermes_cli.oma_campaigns.integrations import connectable, integration_catalog
@@ -191,7 +193,8 @@ def _readiness(agent: Agent, bundled: set[str]) -> dict:
                 raise ValueError(f"{agent.id}: skills.{field} must be a list of names")
     disabled = set(skills.get("disabled", [])) | {OMA_CAMPAIGN_SKILL}
     needed = set(agent.skills) | set(skills.get("auto_load", []))
-    unavailable = (needed & (disabled | OMA_DEFAULT_ONLY_SKILLS)) | (needed - (bundled | set(agent.skills)))
+    reserved = OMA_DEFAULT_ONLY_SKILLS - (OMA_LEAD_SKILLS if agent.id.endswith("__orchestrator") else frozenset())
+    unavailable = (needed & (disabled | reserved)) | (needed - (bundled | set(agent.skills)))
     if skills.get("enabled") is not None:
         unavailable |= needed - set(skills["enabled"])
     if unavailable:
@@ -719,6 +722,7 @@ def _install(home: Path, campaign_id: str, *, definition: dict | None = None) ->
                 raise ValueError(f"Campaign {campaign_id!r} has an incomplete installation; no profiles were changed")
             validate_record("campaign", config, config_path)
         seed_humanizer(home)
+        seed_lead_skills(home)
         campaign = resolve(home, campaign_id, config, default_skills=(HUMANIZER_SKILL,))
         policies = _check_profiles(home, campaign)
         paths = {agent.id: (_agent_data_dir(home, agent.id, "saves"), _agent_data_dir(home, agent.id, "tmp"))
