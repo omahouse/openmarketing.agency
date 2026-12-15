@@ -290,13 +290,17 @@ def _plan_inheritance(home: Path, agent_id: str, campaign: _Campaign) -> _AgentU
             next_native["model"] = campaign.resolved["model"]
         else:
             next_native.pop("model", None)
+    zone = campaign.resolved.get("timezone")
+    if isinstance(zone, str) and zone:
+        next_native["timezone"] = zone  # The owner's time zone reaches every role with the default's other settings.
     inherited = campaign.inherited_credentials.for_agent(campaign.saved, record, native=next_native)
     credentials = plan_credential_updates(profile, set(inherited), stored, inherited)
     required = credential_keys(settings_from(next_native, agent_id))
     retired = {COMPOSIO_KEY} if _retired_composio_key(native, required, stored) else set()
     names, available = key_status(required, {key: value for key, value in {**stored, **credentials}.items() if key not in retired})
     next_record = {**record, "all-keys": sorted(names), "available-keys": sorted(available)}
-    updated = tuple(key for key in ("model", "mcp_servers", MANAGED_MCP, "agent") if native.get(key) != next_native.get(key))
+    updated = tuple(key for key in ("model", "mcp_servers", MANAGED_MCP, "agent", "timezone")
+                    if native.get(key) != next_native.get(key))
     return _AgentUpdate(
         agent_id, record_path, digest, native_path, before, next_record if next_record != record else None,
         next_native, _read_soul(_member(directory, "SOUL.md")), _read_soul(_member(profile, "SOUL.md")),
@@ -444,7 +448,8 @@ def _sync_campaign_agent(home: Path, agent_id: str, supplied: dict[str, str], re
     return {"id": agent_id, "revision": digest, "updated": changed}
 
 
-def _sync_default_inheritance(home: Path) -> list[str]:
+def sync_default_inheritance(home: Path) -> list[str]:
+    """Give every installed campaign's roles the default profile's inherited settings; return the campaigns changed."""
     updated = []
     for status in installed(home):
         if status["state"] != "installed":
@@ -479,7 +484,7 @@ def sync_agent(home: Path, agent_id: str, *, revision: str | None = None, env: d
                 managed_mcp.save_access(home, managed_mcp.DEFAULT_SCOPE, apps, keys)
             result = {"id": agent_id, "revision": digest, "updated": changed}
             if agent_id == "default":
-                result["updated_campaigns"] = _sync_default_inheritance(home)
+                result["updated_campaigns"] = sync_default_inheritance(home)
         return result
     if not PROFILE_ID_RE.fullmatch(agent_id) or "__" not in agent_id:
         raise ValueError("Expected default, maintenance, or a canonical campaign agent ID")

@@ -23,9 +23,10 @@ logger = logging.getLogger(__name__)
 # profile-scoped work (e.g. the desktop multiplex cron ticker persisting another profile's
 # ``next_run_at``). Entries are published atomically under ``_cache_lock`` as one
 # ``identity -> (name, ZoneInfo | None)`` value, so racing resolvers can never publish a mixed
-# identity/value pair. Call reset_cache() after in-place config changes.
+# identity/value pair. The config identity carries the file's change time, so a saved zone change is
+# picked up without a restart; call reset_cache() after an env change.
 _cache_lock = threading.Lock()
-_tz_cache: dict[tuple[str, str], tuple[str, Optional[ZoneInfo]]] = {}
+_tz_cache: dict[tuple[str, str, int], tuple[str, Optional[ZoneInfo]]] = {}
 
 _SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 # ASCII plus surrogateescape'd bytes only: the shape of native text decoded with the wrong codec.
@@ -75,9 +76,17 @@ def _env_timezone() -> str:
     return os.getenv("HERMES_TIMEZONE", "").strip()
 
 
-def _timezone_cache_identity() -> tuple[str, str]:
+def _timezone_cache_identity() -> tuple[str, str, int]:
     tz_env = _env_timezone()
-    return ("environment", tz_env) if tz_env else ("config", str(get_config_path()))
+    if tz_env:
+        return ("environment", tz_env, 0)
+    path = get_config_path()
+    try:
+        # A saved change (the owner picks a new zone in Settings) reaches a running process.
+        changed = os.stat(path).st_mtime_ns
+    except OSError:
+        changed = 0
+    return ("config", str(path), changed)
 
 
 def _resolve_timezone_name() -> str:
