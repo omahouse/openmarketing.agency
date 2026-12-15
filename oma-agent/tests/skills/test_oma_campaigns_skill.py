@@ -1180,6 +1180,25 @@ def test_agent_and_campaign_sync_share_inheritance_and_keep_campaign_persona_con
     assert json.loads(capsys.readouterr().out)["updated_agents"] == []
 
 
+def test_campaign_roles_follow_the_owner_time_zone(bundle, capsys):
+    from hermes_cli.config import atomic_config_replace, read_user_config_raw
+    from hermes_cli.oma_campaigns.source import read_mapping
+    from hermes_cli.oma_campaigns.sync import sync_campaign
+
+    home, source, main = bundle
+    worker = home / "profiles/demo__worker/config.yaml"
+    default_config = home / "config.yaml"
+    atomic_config_replace(default_config, {**read_user_config_raw(default_config), "timezone": "Asia/Kathmandu"})
+    assert main(["install", "demo"]) == 0
+    capsys.readouterr()
+    assert read_user_config_raw(worker)["timezone"] == "Asia/Kathmandu"
+    assert "timezone" not in read_mapping(source / "campaigns/demo/config.yaml")
+
+    atomic_config_replace(default_config, {**read_user_config_raw(default_config), "timezone": "Europe/Berlin"})
+    sync_campaign(home, "demo")
+    assert read_user_config_raw(worker)["timezone"] == "Europe/Berlin"
+
+
 def test_campaign_sync_and_resume_resolve_saved_default_without_pinning_it(bundle, capsys):
     from agent.secret_scope import load_env_file
     from hermes_cli.config import atomic_config_replace, read_user_config_raw

@@ -95,6 +95,15 @@ class InheritedCredentials:
         return {key: value for key, value in values.items() if key not in protected}
 
 
+def owner_timezone(saved: dict) -> str | None:
+    """The default profile's ``timezone`` as an IANA key, or None when unset or unreadable."""
+    from cron.jobs_time import normalize_timezone
+    try:
+        return normalize_timezone(saved.get("timezone"))
+    except ValueError:
+        return None
+
+
 def snapshot(home: Path, campaign: dict) -> tuple[dict, InheritedCredentials]:
     """Read saved settings, not the current turn or the merged runtime defaults."""
     saved = read_user_config_raw(home / "config.yaml")
@@ -112,6 +121,10 @@ def snapshot(home: Path, campaign: dict) -> tuple[dict, InheritedCredentials]:
         if isinstance(agent, dict) and agent.get(name) is not None and name not in campaign_agent:
             campaign_agent = {**campaign_agent, name: agent[name]}
             campaign = {**campaign, "agent": campaign_agent}
+    zone = owner_timezone(saved)
+    if zone and "timezone" not in campaign:
+        # The owner's time zone (the default profile's ``timezone``): every role dates and schedules in it.
+        campaign = {**campaign, "timezone": zone}
     model = saved.get("model") if "model" not in campaign else None
     needed = any(mcp.values()) or (isinstance(model, dict) and bool(_model_key_names(model)))
     dotenv = load_env_file(_member(home, ".env")) if needed else {}
