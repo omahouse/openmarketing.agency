@@ -59,6 +59,10 @@
   --harbor-mint: #aee6c4;     --harbor-mint-top: #d3f3df;   --harbor-mint-shade: rgba(40, 140, 90, 0.32);
   --harbor-lemon: #ffe18e;    --harbor-lemon-top: #fff0bf;  --harbor-lemon-shade: rgba(190, 150, 30, 0.34);
   --harbor-lilac: #d2c6ff;    --harbor-lilac-top: #e7e0ff;  --harbor-lilac-shade: rgba(110, 85, 210, 0.32);
+  /* Coral, pink and beige finish the palette, so a board of eight campaign ideas needs no repeats. */
+  --harbor-coral: #f7c2b6;    --harbor-coral-top: #fde0d9;  --harbor-coral-shade: rgba(200, 92, 70, 0.34);
+  --harbor-pink: #f3c2d0;     --harbor-pink-top: #fce3ea;   --harbor-pink-shade: rgba(190, 80, 120, 0.32);
+  --harbor-beige: #ded7c9;    --harbor-beige-top: #f0ece6;  --harbor-beige-shade: rgba(140, 120, 90, 0.3);
   --harbor-navy: #2e5262;     --harbor-navy-top: #4a6d7c;   --harbor-navy-shade: rgba(10, 37, 48, 0.42);
   /* Coal: near-black with cream text, for the one main action of an onboarding screen. */
   --harbor-coal: #262422;     --harbor-coal-top: #45423f;   --harbor-coal-deep: #151413; --harbor-cream: #fff7ed;
@@ -67,6 +71,7 @@
   /* The deepest stop, for round pieces such as avatars and trail stops. */
   --harbor-peach-deep: #f39a78; --harbor-sky-deep: #83d2e1; --harbor-mint-deep: #8dd5aa;
   --harbor-lemon-deep: #f4cc5e; --harbor-lilac-deep: #bbaaf6;
+  --harbor-coral-deep: #e69182; --harbor-pink-deep: #dd95aa; --harbor-beige-deep: #c9bda6;
 
   --harbor-card-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.03), 0 14px 28px -20px rgba(10, 37, 48, 0.28),
     0 2px 6px -3px rgba(10, 37, 48, 0.1), 0 0 0 1px rgba(10, 37, 48, 0.05);
@@ -83,3 +88,6 @@
 [data-tint="mint"] { --harbor: var(--harbor-mint); --harbor-top: var(--harbor-mint-top); --harbor-deep: var(--harbor-mint-deep); --harbor-shade: var(--harbor-mint-shade); }
 [data-tint="lemon"] { --harbor: var(--harbor-lemon); --harbor-top: var(--harbor-lemon-top); --harbor-deep: var(--harbor-lemon-deep); --harbor-shade: var(--harbor-lemon-shade); }
 [data-tint="lilac"] { --harbor: var(--harbor-lilac); --harbor-top: var(--harbor-lilac-top); --harbor-deep: var(--harbor-lilac-deep); --harbor-shade: var(--harbor-lilac-shade); }
+[data-tint="coral"] { --harbor: var(--harbor-coral); --harbor-top: var(--harbor-coral-top); --harbor-deep: var(--harbor-coral-deep); --harbor-shade: var(--harbor-coral-shade); }
+[data-tint="pink"] { --harbor: var(--harbor-pink); --harbor-top: var(--harbor-pink-top); --harbor-deep: var(--harbor-pink-deep); --harbor-shade: var(--harbor-pink-shade); }
+[data-tint="beige"] { --harbor: var(--harbor-beige); --harbor-top: var(--harbor-beige-top); --harbor-deep: var(--harbor-beige-deep); --harbor-shade: var(--harbor-beige-shade); }

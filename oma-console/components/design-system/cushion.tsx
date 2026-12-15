@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type CushionTone = "white" | "navy" | "coal" | "peach" | "mint" | "sky" | "lemon" | "lilac" | "idle";
+export type CushionTone = "white" | "navy" | "coal" | "peach" | "mint" | "sky" | "lemon" | "lilac" | "coral" | "pink" | "beige" | "idle";
 /** xs 34px and control 40px for page and dialog actions; sm 42px and md 46px for flows; round for icon buttons. */
 export type CushionSize = "xs" | "control" | "sm" | "md" | "round";
 

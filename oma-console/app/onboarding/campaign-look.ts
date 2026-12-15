@@ -36,9 +36,9 @@ const words: [RegExp, string][] = [
   [/video|youtube/i, "Video"],
 ];
 
-/** The colour a known word takes on a campaign idea's band, as the design pairs them. */
+/** The colour a known word takes on a campaign idea's band, so each kind of campaign keeps its own colour. */
 const wordTones: Record<string, HarborTone> = {
-  SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "peach", Email: "lilac", VS: "lemon",
+  SEO: "mint", AEO: "sky", Social: "lemon", ABM: "peach", Docs: "lilac", Launch: "coral", Email: "pink", VS: "beige",
 };
 export function campaignWordTone(word: string): HarborTone | undefined {
   return wordTones[word];

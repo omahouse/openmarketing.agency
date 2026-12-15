@@ -11,7 +11,7 @@ export type Art = { src: string | null; file: string; canvas: string };
 const art = (file: string, canvas: string, exported = false): Art => ({ src: exported ? file : null, file, canvas });
 
 /** The colours a picture or a surface can sit on. Their values live in tokens.css. */
-export type HarborTone = "peach" | "sky" | "mint" | "lemon" | "lilac";
+export type HarborTone = "peach" | "sky" | "mint" | "lemon" | "lilac" | "coral" | "pink" | "beige";
 
 /** Full-bleed backgrounds. Scenes without a picture fall back to the gradients in scene.css. */
 export const scenes = {
