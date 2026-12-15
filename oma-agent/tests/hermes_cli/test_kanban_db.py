@@ -747,6 +747,25 @@ def test_delete_archived_task_removes_related_rows(kanban_home):
         assert conn.execute("SELECT COUNT(*) FROM kanban_notify_subs WHERE task_id = ?", (tid,)).fetchone()[0] == 0
 
 
+def test_worker_context_role_history_leaves_out_archived_cards(kanban_home):
+    """Archiving a card retires its result: the assignee's next task must not see it as recent work."""
+    with kbc.connect() as conn:
+        old = kb.create_task(conn, title="Old listening run", assignee="worker")
+        kb.claim_task(conn, old)
+        kb.complete_task(conn, old, summary="The 3-a-day cap is full.")
+        kept = kb.create_task(conn, title="Kept listening run", assignee="worker")
+        kb.claim_task(conn, kept)
+        kb.complete_task(conn, kept, summary="Two new threads found.")
+        assert kb.archive_task(conn, old)
+        fresh = kb.create_task(conn, title="Fresh research run", assignee="worker")
+
+        context = kb.build_worker_context(conn, fresh)
+
+        assert "## Recent work by @worker" in context
+        assert kept in context and "Two new threads found." in context
+        assert old not in context and "3-a-day cap" not in context
+
+
 def test_delete_task_removes_task_and_cascades(kanban_home):
     with kbc.connect() as conn:
         t = kb.create_task(conn, title="to-delete", assignee="alice")
