@@ -695,14 +695,20 @@ function parseCampaignToolConnections(value: unknown): CampaignToolConnections {
  * Check saved connections before a start or resume. Every tool the campaign keeps must be connected; a tool the person
  * doesn't want is removed from the campaign instead.
  */
-async function campaignToolReadiness(campaign: SavedCampaign, start: boolean): Promise<{ error?: string }> {
+async function campaignToolReadiness(campaign: SavedCampaign, start: boolean): Promise<{ error?: string; revision?: string }> {
   if (!start) return {};
   let tools: CampaignToolConnections | undefined;
   try {
-    tools = await readCampaignToolConnections(campaign.id);
+    // Ask Composio afresh, so a tool the person already connected there is linked without a visit to Tools.
+    tools = await refreshCampaignToolConnections(campaign.id, true);
   } catch (error) {
-    // Older agents may not implement this read or may fail it when Composio is unavailable.
     if (!(error instanceof WorkspaceRequestError)) throw error;
+    try {
+      tools = await readCampaignToolConnections(campaign.id);
+    } catch (readError) {
+      // Older agents may not implement this read or may fail it when Composio is unavailable.
+      if (!(readError instanceof WorkspaceRequestError)) throw readError;
+    }
   }
   const selected = tools?.integrations;
   if (!selected || !tools) return { error: "Couldn’t verify the campaign’s tool connections. Open the campaign and try again." };
@@ -722,7 +728,7 @@ async function campaignToolReadiness(campaign: SavedCampaign, start: boolean): P
     }
   }
   const missing = unconnectedTools(tools);
-  if (!missing.length) return {};
+  if (!missing.length) return { revision: tools.revision };
   const names = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(missing.map(({ name }) => name));
   return {
     error: `Connect ${names} before starting, or remove ${missing.length === 1 ? "it" : "them"} from the campaign’s tools.`,
@@ -1016,12 +1022,13 @@ async function applyCampaignConfiguration(
   if (campaign.integrationConfigInvalid) {
     return { error: "Use a list of unique campaign integration IDs such as discord or facebook in config.yaml." };
   }
-  const { error: toolsError } = await campaignToolReadiness(campaign, start);
+  const { error: toolsError, revision: linked } = await campaignToolReadiness(campaign, start);
   if (toolsError) return { error: toolsError };
   const path = "/workspace/campaigns/" + id;
   let stopped;
   try {
-    stopped = await pauseCampaignForSync(id, campaign?.lifecycleState, settings.revision);
+    // Linking a connected tool saves the campaign record, so its new revision is the one to stop and sync.
+    stopped = await pauseCampaignForSync(id, campaign?.lifecycleState, linked ?? settings.revision);
   } catch (error) {
     return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t stop the campaign before syncing." };
   }
