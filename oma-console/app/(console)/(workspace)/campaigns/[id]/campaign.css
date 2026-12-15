@@ -163,19 +163,23 @@
 .cmp-tally .cmp-link { margin-left: auto; align-self: center; font-size: 13px; }
 .cmp-state { display: flex; flex-direction: column; gap: 12px; }
 .cmp-state-note { margin-left: auto; color: var(--ds-muted); font-size: 13px; }
-/* One lane per status: its label on the left, its items side by side as small cards. */
+/* One lane per status: its label on the left, its items stacked one per row as small cards. */
 .cmp-state-cols { display: flex; flex-direction: column; border: 1px solid #ece8e1; border-radius: 16px; background: #fff; }
-.cmp-state-col { --lane: var(--harbor-sky-deep); display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: start; padding: 14px 16px; }
+.cmp-state-col { --lane: var(--harbor-sky-deep); --lane-top: var(--harbor-sky-top); --lane-fill: var(--harbor-sky); --lane-shade: var(--harbor-sky-shade);
+  display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: start; padding: 14px 16px; }
 .cmp-state-col + .cmp-state-col { border-top: 1px solid #f1ede7; }
-.cmp-state-col[data-col="done"] { --lane: var(--harbor-mint-deep); }
-.cmp-state-col[data-col="doing"] { --lane: var(--harbor-lemon-deep); }
+.cmp-state-col[data-col="done"] { --lane: var(--harbor-mint-deep); --lane-top: var(--harbor-mint-top); --lane-fill: var(--harbor-mint); --lane-shade: var(--harbor-mint-shade); }
+.cmp-state-col[data-col="doing"] { --lane: var(--harbor-lemon-deep); --lane-top: var(--harbor-lemon-top); --lane-fill: var(--harbor-lemon); --lane-shade: var(--harbor-lemon-shade); }
 .cmp-state-h { display: flex; align-items: center; gap: 8px; margin: 0; padding-top: 8px; font-size: 14px; font-weight: 800; }
 .cmp-state-h i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lane); }
-.cmp-state-col ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cmp-state-h .cmp-glance-n { background: var(--lane-top); box-shadow: inset 0 0 0 1px var(--lane); color: var(--ds-ink); }
+.cmp-state-col ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* Each item a soft pill in its lane's colour, like the header's run state. */
 .cmp-state-col li {
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: #faf8f5;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--lane-top) 0%, var(--lane-fill) 140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 4px 10px -8px var(--lane-shade), 0 1px 2px var(--lane-shade);
   color: var(--ds-ink);
   font-size: 13px;
   line-height: 1.45;
