@@ -185,7 +185,8 @@ Any change you make:
 - **Stays inside what the campaign has:** its connected tools, its roster and its approval mode. A change that
   needs a new tool, account or teammate goes to the person as a Blocked card instead (follow "When only a person
   can unblock the work" in `channels/README.md`, which you load with `skill_view` in `oma-campaigns`). The default
-  agent tells the person directly.
+  agent tells the person directly. A feature OMA itself lacks is neither: record the step or metric as unavailable
+  in `learnings.md` and plan around it.
 - **Changes what the team does next.** A fact or a finished step is not a plan change: remove a finished one-off
   step, or replace it with the next one, instead of rewriting it as a record.
 - **Keeps the plan to what the team makes, for whom, when and on which channel.** Don't restate how OMA saves,
