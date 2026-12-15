@@ -198,6 +198,32 @@ class TestRecordFileMutationResult:
 
         assert agent._turn_failed_file_mutations == {}
 
+    def test_stale_overwrite_refusal_is_not_a_failed_edit(self):
+        # write_file refused to replace a payload file left by an earlier turn; the agent then
+        # piped the JSON to its command another way, so the turn's work landed.
+        agent = _bare_agent()
+        refusal = json.dumps({
+            "error": "Refusing to overwrite plan-save.json: exists but this task has not seen it. "
+                     "The file was NOT modified.",
+            "stale_write_blocked": True, "path": "plan-save.json",
+        })
+        agent._record_file_mutation_result(
+            "write_file", {"path": "/tmp/plan-save.json", "content": "{}"}, refusal, is_error=True,
+        )
+        assert agent._turn_failed_file_mutations == {}
+
+    def test_stale_refusal_keeps_other_failures(self):
+        agent = _bare_agent()
+        agent._record_file_mutation_result(
+            "write_file", {"path": "/tmp/a.json", "content": "{}"},
+            json.dumps({"error": "Permission denied"}), is_error=True,
+        )
+        agent._record_file_mutation_result(
+            "write_file", {"path": "/tmp/b.json", "content": "{}"},
+            json.dumps({"error": "Refusing", "stale_write_blocked": True}), is_error=True,
+        )
+        assert list(agent._turn_failed_file_mutations) == ["/tmp/a.json"]
+
     def test_repeated_failure_keeps_first_error(self):
         agent = _bare_agent()
         agent._record_file_mutation_result(
