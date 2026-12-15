@@ -351,7 +351,7 @@
 }
 .flow-idea[data-removed] { opacity: 0.7; }
 .flow-idea[data-removed] .flow-idea-band { filter: grayscale(0.85); }
-.flow-idea-body { display: flex; flex: 1; flex-direction: column; padding: 18px 20px 44px; }
+.flow-idea-body { display: flex; flex: 1; flex-direction: column; padding: 28px 20px 44px; }
 .flow-idea-body h2 { margin: 0; color: var(--ds-ink); font-size: 15px; font-weight: 600; line-height: 1.35; }
 .flow-idea-body > p { margin: 4px 0 0; color: var(--ds-neutral); font-size: 13px; line-height: 17px; }
 .flow-idea-body h3 { margin: 14px 0 8px; color: var(--ds-cool); font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
