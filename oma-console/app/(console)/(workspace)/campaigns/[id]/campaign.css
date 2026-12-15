@@ -163,15 +163,29 @@
 .cmp-tally .cmp-link { margin-left: auto; align-self: center; font-size: 13px; }
 .cmp-state { display: flex; flex-direction: column; gap: 12px; }
 .cmp-state-note { margin-left: auto; color: var(--ds-muted); font-size: 13px; }
-.cmp-state-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.cmp-state-col { padding: 14px 16px; border: 1px solid #ece8e1; border-radius: 16px; background: #fff; }
-.cmp-state-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 800; }
-.cmp-state-h i { width: 8px; height: 8px; border-radius: 50%; background: var(--harbor-sky-deep); }
-.cmp-state-col[data-col="done"] .cmp-state-h i { background: var(--harbor-mint-deep); }
-.cmp-state-col[data-col="doing"] .cmp-state-h i { background: var(--harbor-lemon-deep); }
-.cmp-state-col ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
-.cmp-state-none { margin: 0; color: var(--ds-muted); font-size: 14px; }
-@media (max-width: 860px) { .cmp-state-cols { grid-template-columns: 1fr; } }
+/* One lane per status: its label on the left, its items side by side as small cards. */
+.cmp-state-cols { display: flex; flex-direction: column; border: 1px solid #ece8e1; border-radius: 16px; background: #fff; }
+.cmp-state-col { --lane: var(--harbor-sky-deep); display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; align-items: start; padding: 14px 16px; }
+.cmp-state-col + .cmp-state-col { border-top: 1px solid #f1ede7; }
+.cmp-state-col[data-col="done"] { --lane: var(--harbor-mint-deep); }
+.cmp-state-col[data-col="doing"] { --lane: var(--harbor-lemon-deep); }
+.cmp-state-h { display: flex; align-items: center; gap: 8px; margin: 0; padding-top: 8px; font-size: 14px; font-weight: 800; }
+.cmp-state-h i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lane); }
+.cmp-state-col ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cmp-state-col li {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #faf8f5;
+  color: var(--ds-ink);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.cmp-state-none { margin: 0; padding-top: 8px; color: var(--ds-muted); font-size: 13px; }
+@media (max-width: 860px) {
+  .cmp-state-col { grid-template-columns: 1fr; gap: 8px; }
+  .cmp-state-h { padding-top: 0; }
+}
 
 /* Something broke: a tool that isn't connected. A peach pill, as drawn. */
 .cmp-alert {
