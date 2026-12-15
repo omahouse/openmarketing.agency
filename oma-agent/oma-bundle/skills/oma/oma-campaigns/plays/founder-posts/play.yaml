@@ -13,7 +13,7 @@ fits:
     - "The product ships often, or the founder has numbers, customer moments and opinions to share."
   avoid_when:
     - Nobody can approve posts in the founder's name, one by one, as a weekly set or as a standing approval.
-    - The founder will not post in their own name; a company page alone fits organic-social better.
+    - The founder will not post in their own name; a company page alone is not this play.
 
 outcome: "{audience} know {founder} and {brand} from posts on {platforms} and go on to {conversion}."
 horizon: ongoing
