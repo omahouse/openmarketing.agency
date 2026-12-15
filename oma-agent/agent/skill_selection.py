@@ -14,10 +14,13 @@ logger = logging.getLogger(__name__)
 # Old bundled copies can remain on disk after sync; never offer the retired workflow.
 OMA_RETIRED_SKILLS = frozenset({"oma-brands", "oma-playbooks", "omactl"})
 OMA_DEFAULT_STARTER_SKILLS = frozenset({
-    "oma-agents", "oma-brand", "oma-campaigns", "oma-competitors", "oma-creatives",
-    "oma-onboarding", "oma-playbook",
+    "oma-agents", "oma-brand", "oma-campaign-comms", "oma-campaigns", "oma-competitors", "oma-creatives",
+    "oma-learning", "oma-onboarding", "oma-playbook",
 })
 OMA_DEFAULT_ONLY_SKILLS = OMA_RETIRED_SKILLS | OMA_DEFAULT_STARTER_SKILLS
+# Default-only skills a campaign's team lead also gets: keeping the campaign's learnings and state, and reading
+# other campaigns.
+OMA_LEAD_SKILLS = frozenset({"oma-campaign-comms", "oma-learning"})
 OMA_MAINTENANCE_ONLY_SKILLS = frozenset({"oma-operations"})
 OMA_ANALYST_SKILLS = frozenset({
     "analytics-dataset", "ga4-analytics", "google-search-analytics", "composio-analytics", "social-media-analytics",
@@ -64,6 +67,8 @@ def profile_excluded_skills(home: Path | None = None, *, include_pruned: bool = 
         starters = OMA_MAINTENANCE_ONLY_SKILLS
     else:
         excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS
+        if resolved.parent == root / "profiles" and resolved.name.endswith("__orchestrator"):
+            excluded -= OMA_LEAD_SKILLS
         if resolved.name.endswith("__analyst"):
             from hermes_cli.oma_campaigns.analytics_cron import analyst_profile
 

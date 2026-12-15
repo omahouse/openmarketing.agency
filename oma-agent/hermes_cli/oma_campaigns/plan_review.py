@@ -22,6 +22,7 @@ from hermes_cli.oma_campaigns.learning import (
     LEARN_STEP, LEARNINGS_FILE, checked_results_day, learnings, mark_results_learned, plan_changes, record_plan_change,
     results_state,
 )
+from hermes_cli.oma_campaigns.liaison import STATE_FILE, campaign_state_text
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
 from hermes_cli.oma_campaigns.schema import retired_flow, retired_flow_field, validate_record
 from hermes_cli.oma_campaigns.source import read_mapping
@@ -131,6 +132,8 @@ def plan_tools(home: Path, campaign_id: str) -> dict:
         "flow": None if retired_flow(config.get("flow")) else config.get("flow"),
         "learnings_path": str(path.parent / LEARNINGS_FILE),
         "learnings": learnings(path.parent),
+        "state_path": str(path.parent / STATE_FILE),
+        "state": campaign_state_text(path.parent),
         "recent_changes": [{"at": change.get("at"), "reason": change.get("reason")}
                            for change in plan_changes(path.parent)[:_SHOWN_CHANGES]],
         **results_state(path.parent),
