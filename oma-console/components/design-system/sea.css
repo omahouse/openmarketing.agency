@@ -85,7 +85,10 @@
 @keyframes ds-sea-lift { 50% { transform: translateY(calc(var(--lift) * var(--u))); } }
 @keyframes ds-sea-rise { from { transform: translateY(calc(139 * var(--u))); } }
 
-/* The sailboat: 136 × 177 at full size; a screen sets its width and place. The hull takes the rust in colour blend. */
+/*
+ * The sailboat: 136 × 177 at full size; a screen sets its width and place. The hull takes the rust in colour blend,
+ * through the design's hull outline (its top edge follows the deck up to the bow), so the sails keep their colours.
+ */
 .ds-sailboat {
   --sway: 8.1; --lift: -5.67;
   position: absolute;
@@ -117,3 +120,4 @@
 @media (prefers-reduced-motion: reduce) {
   .ds-sea-crest, .ds-sea-swell, .ds-sailboat, .ds-sailboat-body, .ds-sea[data-rise] .ds-sea-water { animation: none; }
 }
+  clip-path: polygon(0 22.13%, 55.85% 20.95%, 91.85% 5.01%, 100% 0, 100% 100%, 0 100%);
