@@ -1,8 +1,9 @@
 """A campaign plan's short flow and the team lead's revisions, as the workspace serves and edits them.
 
 The team lead writes the flow next to the plan (format: the oma-campaigns skill's `references/plan-flow.md`, checked
-by the campaign schema); the Console draws it on the Plan tab, with what the team lead learned and the goals and
-plans each of its revisions replaced (``oma_campaigns.learning``).
+by the campaign schema); the Console draws it on the Plan tab, with what the team lead learned and the goals and plans
+each of its revisions replaced (``oma_campaigns.learning``). What the team did, is doing and will do next
+(``state.yaml``) shows on the campaign's Overview.
 """
 
 import json
@@ -11,6 +12,7 @@ import sqlite3
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.learning import CHANGES_FILE, LEARNINGS_FILE
+from hermes_cli.oma_campaigns.liaison import STATE_FILE, parse_state
 from hermes_cli.oma_campaigns.plan_flow_card import queue_flow_card
 
 from .errors import WorkspaceError
@@ -37,11 +39,15 @@ def _changes(directory) -> list[dict]:
 
 
 def projection(data: dict, directory) -> dict:
-    """The saved flow, the team lead's learnings and its plan revisions for the Console, when the campaign has them."""
+    """The saved flow, the team lead's learnings and state, and its plan revisions for the Console, when present."""
     flow = data.get("flow")
     learnings = _text(directory, LEARNINGS_FILE)
+    state = _text(directory, STATE_FILE)
+    # A state that doesn't validate is left out; the team lead is told why by plan-tools and rewrites it.
+    sections = parse_state(state.encode("utf-8"))[0] if state else None
     return {**({"flow": flow} if isinstance(flow, dict) else {}),
             **({"learnings": learnings} if learnings and learnings.strip() else {}),
+            **({"state": sections} if sections else {}),
             "planChanges": _changes(directory)}
 
 

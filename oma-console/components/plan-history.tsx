@@ -22,7 +22,7 @@ export function PlanHistory({ learnings, changes = [] }: { learnings?: string; c
       <section className="pln-card" aria-labelledby="pln-learned">
         <div className="pln-head">
           <h2 id="pln-learned">What the team lead learned</h2>
-          <span>Findings from running the campaign. The team lead adapts the goals and plan from them.</span>
+          <span>What the campaign knows from running it. The team lead adapts the goals and plan from it.</span>
         </div>
         <MarkdownContent text={learnings} className="pln-learned" />
       </section>

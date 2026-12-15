@@ -283,7 +283,7 @@ def main(argv=None) -> int:
     commands.add_parser("campaigns", help="Default agent or team lead: list the installed campaigns, their goals, "
                         "and when their state and learnings last changed")
     commands.add_parser("campaign-state", help="Default agent or team lead: read a campaign's lifecycle, goals, "
-                        "plan, tools and state.md").add_argument("id")
+                        "plan, tools and state.yaml").add_argument("id")
     commands.add_parser("campaign-learnings", help="Default agent or team lead: read a campaign's "
                         "learnings.md").add_argument("id")
     message = commands.add_parser("message", help="Default agent or team lead: ask or tell another campaign's team "

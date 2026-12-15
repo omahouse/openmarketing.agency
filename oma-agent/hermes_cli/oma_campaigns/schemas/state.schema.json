@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oma:state",
+  "title": "OMA campaign state",
+  "description": "What a campaign's team did recently, is doing now and will do next, as the team lead keeps it in oma/campaigns/<id>/state.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["done", "doing", "next"],
+  "properties": {
+    "done": {"$ref": "#/$defs/items", "description": "Finished recently, newest first."},
+    "doing": {"$ref": "#/$defs/items", "description": "In progress now, with the accounts, audiences and schedules in use."},
+    "next": {"$ref": "#/$defs/items", "description": "Coming next, with dates when known."}
+  },
+  "$defs": {
+    "items": {
+      "type": "array",
+      "maxItems": 15,
+      "items": {"type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S"}
+    }
+  }
+}

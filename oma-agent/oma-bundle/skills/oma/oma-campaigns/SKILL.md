@@ -42,7 +42,7 @@ From the default OMA profile, run campaign commands in `terminal` with the prefi
 | `lifecycle <id> resumed` | Resume an installed campaign using its saved model. Does not verify connection access. If the tools changed since the plan was last reviewed, OMA queues one plan-review card for the orchestrator. |
 | `plan-tools <id>` | Read the campaign's tools, what changed since its plan was last reviewed, the goals, plan and flow, its `learnings`, recent changes, `tools_digest`, `plans_revision`, `results_through` and `results_learned_through`. |
 | `plan-save <id> --reviewed <tools_digest> --revision <plans_revision> [--reason "..."] [--results-through <date>]` | Save `{"goals": [...], "plans": [...], "flow": {...}}` (leave out what didn't change, or `{}` if everything fits) from stdin and mark the plan reviewed for the current tools. Changed goals or plans need `--reason`; OMA keeps what they replaced for the Console and answers with `changed_items` (the items edited, added and removed). Changes without a flow clear the old flow. `--results-through` records the results day learned from. Refuses if the tools, goals or plan changed since `plan-tools`. |
-| `campaigns`, `campaign-state <id>`, `campaign-learnings <id>` | Default agent and team leads only: see what the other campaigns are doing and know. Load [`oma-campaign-comms`](../oma-campaign-comms/SKILL.md) for these, and [`oma-learning`](../oma-learning/SKILL.md) for how team leads keep `learnings.md` and `state.md`. |
+| `campaigns`, `campaign-state <id>`, `campaign-learnings <id>` | Default agent and team leads only: see what the other campaigns are doing and know. Load [`oma-campaign-comms`](../oma-campaign-comms/SKILL.md) for these, and [`oma-learning`](../oma-learning/SKILL.md) for how team leads keep `learnings.md` and `state.yaml`. |
 
 | `scripts/plays.py` arguments | Purpose |
 | --- | --- |
@@ -97,7 +97,7 @@ When another campaign member completes a task, OMA creates a linked follow-up fo
 
 ## Learn and Adapt
 
-The orchestrator owns the campaign's goals and plan and revises them from evidence, with no review schedule. Every card OMA queues for it (completed work, blocked cards, changed tools) and every scheduled orchestrator run ends by asking it to follow the Learn and Adapt steps in [`oma-learning`](../oma-learning/SKILL.md), which OMA gives the default agent and every team lead: read results saved since it last learned from them, keep what the campaign knows in its `learnings.md` (standing facts by topic, not a dated log), keep its `state.md` current for the other campaigns, and save revised goals or plans with `plan-save --reason`. Saving results queues no card.
+The orchestrator owns the campaign's goals and plan and revises them from evidence, with no review schedule. Every card OMA queues for it (completed work, blocked cards, changed tools) and every scheduled orchestrator run ends by asking it to follow the Learn and Adapt steps in [`oma-learning`](../oma-learning/SKILL.md), which OMA gives the default agent and every team lead: read results saved since it last learned from them, keep what the campaign knows in its `learnings.md` (standing facts by topic, not a dated log), keep its `state.yaml` (what it did, is doing and will do next) current for the person and the other campaigns, and save revised goals or plans with `plan-save --reason`. Saving results queues no card.
 
 ## Activate a Campaign
 

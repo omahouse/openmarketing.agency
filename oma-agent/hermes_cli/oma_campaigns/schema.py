@@ -8,7 +8,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from referencing import Registry, Resource
 
-KINDS = ("brand", "playbook", "campaign", "agent", "publication")
+KINDS = ("brand", "playbook", "campaign", "agent", "publication", "state")
 
 
 def retired_flow_field(flow: object) -> str | None:

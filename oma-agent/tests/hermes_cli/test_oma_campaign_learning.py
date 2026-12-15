@@ -78,6 +78,8 @@ def test_the_team_lead_revises_goals_with_a_reason_and_keeps_what_they_replaced(
     code, read = run(main, capsys, "plan-tools", "demo")
     assert [change["reason"] for change in read["recent_changes"]] == [reason]
     (path.parent / "learnings.md").write_text("- 2026-12-11 · Comparison pages convert best.\n", encoding="utf-8")
+    (path.parent / "state.yaml").write_text(
+        "done: [Notion page went live.]\ndoing: []\nnext: ['Coda page: Dec 22.']\n", encoding="utf-8")
     code, read = run(main, capsys, "plan-tools", "demo")
     assert "Comparison pages convert best" in read["learnings"] and read["learnings_path"].endswith("learnings.md")
 
@@ -91,6 +93,7 @@ def test_the_team_lead_revises_goals_with_a_reason_and_keeps_what_they_replaced(
     assert change["reason"] == reason
     assert change["goals"] == ["Measure demand"] and change["plans"] == ["Review evidence"]
     assert "Comparison pages convert best" in projected["learnings"]
+    assert projected["state"] == {"done": ["Notion page went live."], "doing": [], "next": ["Coda page: Dec 22."]}
 
 
 def test_plan_save_names_only_the_items_a_revision_edited(campaign, capsys, monkeypatch):

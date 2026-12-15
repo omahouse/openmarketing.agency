@@ -35,7 +35,7 @@ import { platformName } from "@/lib/publication-labels";
 import { maxTaskComment } from "@/lib/tasks";
 import { useCampaignToolsContext, type CampaignToolsState } from "@/lib/use-campaign-tools-state";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import type { CampaignKanbanStatus } from "@/lib/server/agent-workspace";
+import type { CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-workspace";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
 
@@ -55,8 +55,10 @@ export function draftAbout(item: CampaignPublication, key: number): ChatAbout {
   return { key, label: draftLabels(item).title, prefix: draftAboutPrefix(item) };
 }
 
-export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, agents, update, blockers, taskCounts, tasks, chat, crew = noCrew, askDraft, running = false, approves = true }: {
+export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, agents, update, blockers, taskCounts, tasks, chat, crew = noCrew, askDraft, running = false, approves = true, teamState }: {
   campaignId: string;
+  /** What the team did, is doing and will do next, from its team lead's `state.yaml`. */
+  teamState?: SavedCampaign["state"];
   /** The campaign runs now, so a new one shows its first run's steps. */
   running?: boolean;
   /** Drafts wait for the reviewer's approval, rather than going out as the agents write them. */
@@ -152,6 +154,7 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
         {blockers.more > 0 && <p className="cmp-note">{blockers.more} more {blockers.more === 1 ? "task needs" : "tasks need"} your answer on the board.</p>}
       </section>
       {taskCounts?.state === "ready" && <TaskTally campaignId={campaignId} counts={taskCounts.counts} />}
+      {teamState && <TeamState state={teamState} />}
       {!chat && <Activities campaignId={campaignId} agents={agents} state={activity} onOpen={setTrace} />}
     </div>
   );
@@ -677,6 +680,32 @@ export function FirstRun({ campaignId, activity, agents, runs, approves, connect
 /** Names as a sentence: "Reddit, X and WordPress". */
 function listed(names: string[]) {
   return names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** What the team did recently, is doing now and will do next, as its team lead keeps it in `state.yaml`. */
+export function TeamState({ state }: { state: NonNullable<SavedCampaign["state"]> }) {
+  const columns = [
+    { id: "done", label: "Done", items: state.done },
+    { id: "doing", label: "Doing", items: state.doing },
+    { id: "next", label: "Next", items: state.next },
+  ] as const;
+  return (
+    <section className="cmp-state" aria-labelledby="cmp-state-h">
+      <div className="cmp-section-head">
+        <h2 id="cmp-state-h" className="cmp-h2">What the team is up to</h2>
+        <span className="cmp-state-note">Kept current by the team lead</span>
+      </div>
+      <div className="cmp-state-cols">
+        {columns.map(({ id, label, items }) => (
+          <section key={id} className="cmp-state-col" data-col={id} aria-label={label}>
+            <h3 className="cmp-state-h"><i aria-hidden="true" />{label}<span className="cmp-glance-n">{items.length}</span></h3>
+            {items.length ? <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
+              : <p className="cmp-state-none">Nothing yet.</p>}
+          </section>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 /**

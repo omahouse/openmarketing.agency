@@ -129,6 +129,8 @@ const campaign = record.extend({
   flow: z.unknown().optional(),
   /** What the team lead learned running the campaign: its `learnings.md`, as Markdown. */
   learnings: z.string().optional(),
+  /** What the team did recently, is doing now and will do next, as the team lead keeps it in `state.yaml`. */
+  state: z.object({ done: z.array(z.string()), doing: z.array(z.string()), next: z.array(z.string()) }).optional(),
   /** The team lead's revisions, newest first: when, why, and the goals and plan each one replaced. */
   planChanges: z.array(z.object({ at: z.string(), reason: z.string(), goals: strings, plans: strings })).optional(),
   integrationConfigInvalid: z.boolean().optional(),
