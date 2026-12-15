@@ -73,26 +73,31 @@ plays:
     api_posts_only: []
     path: plays/authority-building/play.yaml
   - id: buying-intent-listening
-    version: 3
+    version: 8
     name: Buying-Intent Listening
-    summary: Find people asking for what the business sells, publish useful replies where permitted, and turn recurring questions into answer pages people can link to.
+    summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. The owner posts it from their own account; OMA does not post. It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product with a short tie only where the community allows it, and helps without the product where it does not.
     product_types:
       - saas
-      - b2b
       - devtool
-      - consumer_app
-      - local
-      - creator
+      - oss
+      - b2b
       - ecommerce
+      - consumer_app
+      - creator
+      - local
     stages:
+      - launch
       - early
       - growth
     horizon: ongoing
     core_channels:
+      - hacker_news
+    optional_channels:
       - reddit
       - x
-      - blog
-    optional_channels:
+      - threads
+      - facebook
+      - forums
       - analytics
     human_posted: []
     api_posts_only: []
@@ -160,6 +165,27 @@ plays:
     human_posted: []
     api_posts_only: []
     path: plays/discord-community/play.yaml
+  - id: founder-posts
+    version: 5
+    name: Founder Posts on LinkedIn and X
+    summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
+    product_types:
+      - saas
+      - devtool
+      - b2b
+    stages:
+      - launch
+      - early
+      - growth
+    horizon: ongoing
+    core_channels:
+      - linkedin
+    optional_channels:
+      - x
+      - analytics
+    human_posted: []
+    api_posts_only: []
+    path: plays/founder-posts/play.yaml
   - id: launch-boards
     version: 2
     name: Free Launch Boards
@@ -336,16 +362,13 @@ plays:
     api_posts_only: []
     path: plays/search-intent-ads/play.yaml
   - id: seo-blog-engine
-    version: 1
+    version: 5
     name: SEO Blog Engine
-    summary: Publish intent-matched articles, fair comparison pages and refreshes on a fixed weekly cadence, and grow non-brand search traffic that converts.
+    summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
     product_types:
       - saas
       - devtool
       - b2b
-      - ecommerce
-      - creator
-      - local
     stages:
       - early
       - growth
@@ -355,7 +378,6 @@ plays:
       - search_console
     optional_channels:
       - analytics
-      - site
     human_posted: []
     api_posts_only: []
     path: plays/seo-blog-engine/play.yaml

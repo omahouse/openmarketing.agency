@@ -1,112 +1,161 @@
 id: buying-intent-listening
-version: 3
+version: 8
 name: Buying-Intent Listening
-summary: Find people asking for what the business sells, publish useful replies where permitted, and turn recurring questions into answer pages people can link to.
+summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. The owner posts it from their own account; OMA does not post. It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product with a short tie only where the community allows it, and helps without the product where it does not.
 ideas: [2, 99, 16, 44]
 example: example.md
 
 fits:
-  product_types: [saas, b2b, devtool, consumer_app, local, creator, ecommerce]
-  stages: [early, growth]
+  product_types: [saas, devtool, oss, b2b, ecommerce, consumer_app, creator, local]
+  stages: [launch, early, growth]
   best_when:
-    - People ask for recommendations in communities and on social media.
-    - The team has an authorized connector that can reply where permitted, or a person who can post where allowed.
+    - People ask in public for products or services like this one, by need, by a competitor's name or by a recommendation ("where can I buy", "anyone know a good").
+    - The owner has an account in the communities where those people ask, and can post up to 4 answers a day, about a minute each.
   avoid_when:
-    - No relevant venue allows the planned replies through a verified connector or by a person.
+    - The product's buyers ask only in places that remove product mentions, and the owner has nothing to add without the product.
+    - The product facts are not written down (prices, plans or services, what it does not do).
 
-outcome: "{audience} asking for help find a useful answer from {business} and {conversion}."
+outcome: "{audience} who ask for something like {brand} get a true, useful answer from {owner} while the thread is young, and some go on to {conversion}."
 horizon: ongoing
-time_to_signal: Replies posted within the first week; referral visits and leads within a month.
+time_to_signal: The research note and the first cards in the first 2 days; answers that get a reply from the asker in the first week; visits and signups that name a community within a month.
 
 requires:
-  - {channel: reddit, mode: read, fallback: research_only}
-  - {channel: reddit, mode: write, fallback: assisted, note: "Use an authorized app account where Reddit and the subreddit allow the reply."}
-  - {channel: x, mode: read, fallback: research_only}
-  - {channel: x, mode: write, fallback: assisted, note: "Use the official connector for replies that comply with X's automation rules."}
-  - {channel: blog, mode: write, fallback: assisted}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true}
+  - {channel: hacker_news, mode: read, fallback: research_only, note: "The free Algolia search; no account needed."}
+  - {channel: reddit, mode: read, fallback: research_only, optional: true, note: "Search, full posts and comments through the owner's connected Reddit account, reading only. Subreddit rules through ScrapeCreators on Composio's shared account."}
+  - {channel: x, mode: read, fallback: research_only, optional: true, note: "Search through GetAnyAPI on Composio's shared account (no X app needed); the brand's own X app when it has one. Within the X read cap."}
+  - {channel: threads, mode: read, fallback: research_only, optional: true, note: "Keyword search through GetAnyAPI on Composio's shared account (about 20 posts a search, no next page); the brand's Threads app when Meta has approved it for public search. Within the paid-read cap."}
+  - {channel: facebook, mode: read, fallback: research_only, optional: true, note: "Public posts only, through GetAnyAPI on Composio's shared account: keyword search over Facebook posts (it finds posts in public groups) and the new posts of chosen public groups. No Facebook login. Private groups only through posts the owner pastes. Within the paid-read cap."}
+  - {channel: forums, mode: read, fallback: research_only, optional: true, note: "Stack Exchange search; no account needed. Other forums (web:<domain>) through GetAnyAPI web search on Composio's shared account."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups by utm_source and utm_content, by day."}
 
 roster:
   - role: orchestrator
-    does: Keeps the query list sharp, picks every fitting thread for a reply, and decides which recurring questions deserve an answer page.
-    per_run: Every fitting thread found since the last review, assigned for drafting, the next answer page chosen from recurring questions, and a review note.
+    does: Runs the setup (the business type and its profile, applied with apply_profile.py; the community research and calibrate.py before the first answer; product facts with ids from the site, docs and pricing page; the owner's voice from their past posts; queries; venues; the number of public Facebook groups the profile gives, each with a row from its rules), keeps the thread log, and runs the daily review, the weekly learn step and the recalibration with calibrate.py on day 14, then every 30 days. Gives each post the owner pastes in the chat to the scout as a pasted thread. Changes read intervals, groups and the daily cap only at a recalibration, through calibrate.py; queries and venue rows by the learn step's findings.
+    per_run: The setup done without questions where the site and the accounts hold the answer; on review days the review note; each week the learn step's lines in learnings.md.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
-    reads: [reddit, x, analytics]
+    reads: [reddit, x, facebook, analytics]
     untrusted_input: true
-    skills: [community-marketing, customer-research]
+    skills: [customer-research, listening-setup]
   - role: scout
-    does: Searches communities and social media for people asking for what the business sells, and records each thread with the venue's rules.
-    per_run: Up to 15 new buying-intent threads, each with link, venue and its rules on promotion, age, what the person needs, and why it fits.
-    toolsets: [file, web, browser, skills, memory, kanban]
-    reads: [reddit, x]
-    untrusted_input: true
-    skills: [reddit-marketing, audience-research]
-  - role: responder
-    does: Drafts replies that answer the question fully on their own, mention the business only when it's a genuine fit, and disclose the affiliation.
-    per_run: A reply draft for every thread picked, each useful with the product removed, with disclosure where the product comes up and the best link.
-    toolsets: [file, web, skills, memory, kanban]
-    untrusted_input: true
-    skills: [reply-and-comment-writer, reddit-marketing, writing-style-and-tone, humanizer]
-  - role: answer-writer
-    does: Turns the questions that keep coming up into complete answer pages that replies can link to.
-    per_run: One answer page per task, covering the question, the full answer with examples, when to get help, and a call to action.
-    toolsets: [file, web, skills, memory, kanban]
-    untrusted_input: true
-    skills: [educational-content-and-how-to, copywriting, writing-style-and-tone, humanizer]
-  - role: publisher
-    does: Delivers assigned OMA publications through authorized connectors. If a reply cannot go through the connector, hands off where permitted.
-    per_run: Published replies and answer pages with verified URLs, plus a reason or permitted handoff for each blocked reply.
+    does: Runs the query list on each site at the interval the profile gives it (listen.sites in venues.json), in the posting hours, reads the new posts of the Facebook groups as often as the profile says, keeps only threads in the service area when the profile says local_only, keeps paid reads within the X and paid-read caps, calls the intent-check function on each new thread, and runs decide.py with the venue table, the thread log and the answers log. Gives each "answer" to the writer, highest priority first, and logs every thread it read with the action and the reason. Closes each card whose thread is past its deadline, and gives the writer any question an asker put to the owner's answer.
+    per_run: Every new thread logged once with its intent check and decide.py's action, mode and reason, an answer task for each thread that decide.py passed, and no open card past its deadline.
     toolsets: [file, web, skills, memory, kanban, integrations]
-    writes: [reddit, x, blog]
-    untrusted_input: false
+    reads: [hacker_news, reddit, x, threads, forums, facebook]
+    untrusted_input: true
+    skills: [intent-check]
+  - role: writer
+    does: Writes each answer with the answer-write function from the thread, the intent check, decide.py's decision and the named product facts, runs gates_answer.py, writes once more after a failed gate with the reason, and puts a passed answer on a card for the owner with card_answer.py (the link, the text to post and the deadline). Never saves an answer as an OMA publication. Skips threads the product does not fit (product mode) or where it has nothing to add (help mode). Answers the asker's follow-up question once, the same way.
+    per_run: Each assigned thread with one card for the owner, or a skip with its reason in the thread log.
+    toolsets: [file, web, skills, memory, kanban]
+    untrusted_input: true
+    skills: [answer-write]
+  - role: publisher
+    does: Posts nothing in this play. Takes over each card when the owner answers it. On "I posted it", finds the owner's reply in the thread by their user name, and records its link, its final text, the time, the venue, the community and the mode in the answers log. For a pasted post, the tap is the record. On a skip, records the reason. Checks each posted answer again after 48 hours and marks it up or removed.
+    per_run: Each answered card closed, with the answer's link in the answers log, or the skip and its reason; each 48-hour check marked up or removed.
+    toolsets: [file, web, skills, memory, kanban, integrations]
+    reads: [hacker_news, reddit, x, threads, forums, facebook]
+    untrusted_input: true
     skills: []
 
 deliverables:
-  - {id: thread-list, what: "New buying-intent threads with venue rules", cadence: 3/week, owner: scout, approval: none}
-  - {id: reply-draft, what: "Reply draft for a picked thread", cadence: per_event, owner: responder, approval: per_item}
-  - {id: answer-page, what: "Answer page for a recurring question", cadence: 1/week, owner: answer-writer, approval: per_item, standing_ok: true}
+  - {id: community-answer, what: "A card for the owner with the thread's link and the reply to post: the answer first; the product with a short tie where the community allows it, and help without the product where it does not", cadence: per_event, owner: writer, approval: none}
+  - {id: community-research, what: "Before the first answer: the communities where this business's buyers asked in the last 7 days, with buyer threads a week, their rules, the usual reply length and whether replies that name a product stay up; and the settings calibrate.py set from them, each with its reason", cadence: once, owner: orchestrator, approval: none}
+  - {id: recalibration-note, what: "On day 14, then every 30 days: what changed in the read intervals, the communities, the groups and the daily cap, each with the numbers behind it", cadence: monthly, owner: orchestrator, approval: none}
+  - {id: thread-log, what: "Every thread the scout read, with the intent check, the action, the mode and the reason", cadence: hourly, owner: scout, approval: none}
+  - {id: learn-note, what: "The weekly learn step: answers, asker replies, removals, visits and signups by venue, community and mode, and the one change it makes", cadence: weekly, owner: orchestrator, approval: none}
 
 jobs:
+  - id: listening
+    owner: scout
+    cadence: hourly
+    checks:
+      - "In the posting hours only: new threads on each site whose interval in the profile has passed, that match the query list, since that site's last read"
+      - Threads already in the thread log are not read again
+      - Open cards whose thread is past its deadline
+      - "Questions from askers under the owner's answers of the last 48 hours"
+      - "Posts the owner pasted in the chat"
+    max_items: 40
+  - id: group-listening
+    owner: scout
+    cadence: 2/day
+    checks:
+      - "New posts in each chosen Facebook group since the last read; with reads_per_day 1 in the profile, the first run of the day only"
+      - "paid posts read today against the paid-read cap"
+      - "Groups that can no longer be read"
+    max_items: 200
   - id: campaign-review
+    owner: orchestrator
+    cadence: daily
+    checks:
+      - Cards posted, skipped and expired since the last review, and answers that were removed
+      - "Answers marked posted with no link found yet"
+      - Caps used per community and the product share per community, against the profile
+      - X reads and paid posts used against the daily caps
+    max_items: 30
+  - id: recalibrate
+    owner: orchestrator
+    cadence: custom
+    schedule_note: "Day 14 after the first answer, then every 30 days."
+    checks:
+      - "Counts since the last calibration from the thread log, the cards and the answers log: buyer threads and too-old threads by site, buyer threads by community and group, cards made, posted and skipped at the cap"
+      - "A 7-day look back on sites calibrate.py stopped reading"
+      - "calibrate.py --mode review on those counts; the recalibration note lists each change and its reason"
+    max_items: 40
+  - id: learn
     owner: orchestrator
     cadence: weekly
     checks:
-      - Replies posted and how they were received, such as upvotes, replies and removals
-      - Referral visits from community domains and answer pages
-      - Questions that came up three or more times
-    max_items: 30
-  - id: listening
-    owner: scout
-    cadence: 3/week
-    checks:
-      - New posts matching the query list in the mapped communities and on X since the last run
-    max_items: 60
+      - "Saved results (analytics-read): answer_outcome, community_visits, community_signups"
+      - Answers by venue, community and mode, with asker replies and removals
+      - "Cards skipped and expired, with the owner's reasons, and what the owner changed in the text before posting"
+      - Questions asked 3 or more times this month, as ideas for posts or pages
+      - "Each site's read interval: threads found, answered and too old when found"
+    max_items: 40
 
 kpis:
-  leading: [Replies posted, Replies kept up without removal, Answer pages published]
-  lagging: [Referral visits from communities, Leads that name a community or answer page]
+  leading: ["Share of cards the owner posted (answers log)", "Minutes from the question to the answer", "Answers the asker replied to (answer_outcome)"]
+  lagging: ["Visits from answer links (community_visits)", "Signups from answer links or that name a community (community_signups)"]
   targets: after_baseline
   baseline_weeks: 4
 
 limits:
-  product_mention_share_percent: 20
+  answers_per_day: 4
+  answers_per_community_per_day: 2
+  product_share_percent: 50
+  max_x_reads_per_day: 200
+  max_paid_posts_per_day: 300
+  max_facebook_groups: 10
+  research_max_paid_posts: 1500
+  max_facebook_search_usd_per_month: 30
 
 slots:
-  - {id: business, required: true, source: brand, ask: "What the business sells, in one sentence."}
-  - {id: audience, required: true, source: playbook, ask: "Who asks for it."}
-  - {id: conversion, required: true, source: playbook, ask: "What a helped person should do next."}
-  - {id: queries, required: true, source: research, ask: "Phrases people use when they need this, such as 'need an accountant for'."}
-  - {id: poster, required: false, source: brand, ask: "Who can post manually if the connector cannot send a reply."}
+  - {id: owner, required: true, source: user, ask: "The person who posts the answers: name, role, their user names on Hacker News, Reddit, X, Threads and Stack Exchange, and their name on Facebook, so OMA can find each posted answer."}
+  - {id: brand, required: true, source: brand, ask: "The product or business name as people write it."}
+  - {id: business_type, required: true, source: research, ask: "The one business type that fits best, from the site: saas, devtool, oss, b2b, ecommerce, consumer_app, creator or local. It picks the profile in profiles.json."}
+  - {id: service_area, required: false, source: research, ask: "For a local business: the towns or areas it serves, from the site."}
+  - {id: audience, required: true, source: playbook, ask: "Who asks for a product like this, in one line."}
+  - {id: conversion, required: true, source: playbook, ask: "What a helped person should do next, such as start free."}
+  - {id: product_facts, required: true, source: research, ask: "The facts an answer may use, from the site, docs, shop or pricing page: the facts the profile lists for the business type (for example prices, plans, sizes, shipping, service area), and what it does not do. Each fact gets an id."}
+  - {id: owner_views, required: false, source: research, ask: "The owner's views on the problem the product solves, from their posts and the site's blog, for answers without the product."}
+  - {id: voice, required: false, source: research, ask: "5 to 10 past posts or comments from the owner's accounts."}
+  - {id: queries, required: true, source: research, ask: "What people write when they need this: the profile's query forms filled with the product's words, the problem in their words, the category, and competitors' names."}
+  - {id: posting_hours, required: false, source: user, ask: "The hours when the owner can post, with the time zone. Default: 08:00 to 22:00 in the owner's time zone."}
+  - {id: venues, required: false, source: user, ask: "Sites, communities and Facebook groups to leave out. Default: none; the search covers each whole site."}
+  - {id: facebook_search, required: false, source: research, ask: "How much to search Facebook by keyword: auto (OMA picks the plan from buyers a week and the budget), off, light (3 queries every 6 hours, about $4 a month), standard (8 queries every 6 hours, about $10) or full (8 queries every 2 hours, about $30). Default auto. The owner can change it in the chat at any time."}
+  - {id: facebook_groups, required: false, source: research, ask: "Public Facebook groups where the audience asks for products like this, as many as the profile gives (0 to 10), with their links and rules. OMA finds them at setup; the owner can add or remove groups."}
+  - {id: signup_tracking, required: false, source: user, ask: "Where signups are counted, and does the signup form ask 'How did you hear about us?'"}
 
 kickoff:
-  - {owner: scout, task: "Run the first search across the mapped communities and record 15 threads."}
-  - {owner: responder, task: "Draft replies for the five best threads."}
-  - {owner: answer-writer, task: "Write the first answer page for the most common question."}
+  - {owner: orchestrator, task: "Pick the business type from the site and apply its profile to venues.json with apply_profile.py (leaving out the sites the owner left out). Build the product facts with ids from the site, docs and pricing page; take the owner's voice and views from their past posts; build the query list; read the live rules of each community in the venue table and note any change; find the profile's number of public Facebook groups where the audience asks, and add a row for each from its rules. Set up the tracked links."}
+  - {owner: orchestrator, task: "Find the venues before the research: from the setup, write the seeds (category words, problems, 2 to 5 competitors); find candidate subreddits (subreddit search, and where competitors were named in the last 90 days), public Facebook groups and web forums; count each candidate's buyer threads in 30 days, competitor mentions in 90 days, weekly active users and promotion rule; write listening/candidates.json and run discover.py."}
+  - {owner: orchestrator, task: "Community research before the first answer: run the queries over the last 30 days on the free sites (Reddit, Hacker News, Stack Exchange, web forums) and the last 7 days on X, Threads and Facebook, on each site of the profile and on the research targets from discover.py, on Facebook keyword search (unless the owner left Facebook out) and on the candidate Facebook groups (paid reads within research_max_paid_posts), run intent-check on the matches, count buyer threads by site, community and group, read each community's rules, the usual reply length, and whether replies that name a product stay up. Write the rows to venues.json, run calibrate.py --mode research, and post the research note."}
+  - {owner: scout, task: "After the research note: start the listening at the calibrated intervals and the Facebook group reads, and give the first answer tasks to the writer."}
 
 plan:
-  - Post the first five replies and publish the first answer page.
-  - Reply to every fitting thread within each community's rules, with no weekly quota, and publish one answer page a week.
-  - Link replies to answer pages where the venue allows links.
-  - Review weekly and focus on the communities whose threads lead to visits and leads.
+  - "Day 1: setup from the site and the accounts; the business type picks the profile; the venue search finds the communities where buyers ask; the research of the last 30 days of posts (7 on paid sites) shows where buyers really ask and sets the intervals, the communities and the groups. Then listening starts, and the first cards reach the owner on day 1 or 2."
+  - "At each site's interval in the posting hours, and 1 or 2 times a day for the Facebook groups: listen, check intent, apply the venue table, and put an answer to each young buyer thread on a card for the owner, within the caps."
+  - "Each day: review posted, skipped, expired and removed answers, follow-ups, and the caps per community."
+  - "Each week: the learn step keeps the venues and queries that lead to replies and visits, and drops the ones that do not."
+  - "Day 14, then every 30 days: recalibrate the read intervals, the communities, the groups and the daily cap from the play's own results."
 
 rules: rules.md

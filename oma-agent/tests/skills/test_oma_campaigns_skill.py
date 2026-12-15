@@ -1588,7 +1588,7 @@ def test_social_play_drafts_hourly_jobs_without_installing(bundle, run_campaign_
 
 
 @pytest.mark.parametrize("play,cadence,raised_from", [
-    ("seo-blog-engine", "daily", "weekly"),  # two articles a week: the weekly review now runs every day
+    ("seo-blog-engine", "daily", None),      # the play reviews the campaign daily: kept
     ("organic-social", "daily", None),       # already daily: kept
     ("comment-to-dm", "hourly", None),       # faster than daily: kept
 ])
@@ -1621,11 +1621,11 @@ def test_play_accepts_connector_writes_without_a_channel_allowlist(bundle, run_c
     def run(*args):
         return run_campaign_script(script, *args, "--home", str(home), "--json", PYTHONPATH=str(root))
 
-    created = run("new", "connector-writes", "--from", "buying-intent-listening")
+    created = run("new", "connector-writes", "--from", "seo-blog-engine")
     assert created.returncode == 0, created.stdout + created.stderr
     path = Path(json.loads(created.stdout)["play_yaml"])
     play = yaml.safe_load(path.read_text(encoding="utf-8"))
-    next(req for req in play["requires"] if req["channel"] == "reddit" and req["mode"] == "write")["fallback"] = "none"
+    next(req for req in play["requires"] if req["channel"] == "blog" and req["mode"] == "write")["fallback"] = "none"
     play["requires"].append({"channel": "analytics", "mode": "write", "fallback": "none"})
     next(role for role in play["roster"] if role["role"] == "publisher")["writes"].append("analytics")
     path.write_text(yaml.safe_dump(play, sort_keys=False), encoding="utf-8")

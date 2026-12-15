@@ -1,0 +1,136 @@
+"""Turn an intent check into an action: answer the thread (with the product or without it), or skip.
+
+Usage: python3 -I decide.py check.json thread.json venues.json [record.json] --now 2026-12-14T10:00:00Z [--out decision.json]
+
+check.json   the intent-check output (the model's JSON)
+thread.json  {"id", "venue", "community", "created_at", "url", "pasted"} (more fields are ignored)
+             pasted: true = the owner pasted this post in the chat. The seen check, the age limit and the daily caps
+             do not apply, and a post that is not a buyer thread gets help mode instead of a skip.
+             On Reddit and Facebook the community (subreddit or group) is part of the venue key.
+venues.json  the play's venue table, with its caps
+record.json  optional: {"seen": [thread ids],
+                        "post_venues": ["reddit", "x"],        venues where a connected account can post; missing = all
+                        "answers": [{"venue_key": "reddit:r/saas", "at": "2026-11-02T…", "mode": "product" | "help"}]}
+
+Every rule is here, in order. The first rule that matches decides. The model does not decide the action.
+"""
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+
+PRIORITY_NOW_HOURS = 2
+GROUP_VENUES = ('reddit', 'facebook')
+
+
+def ts(s):
+    return datetime.fromisoformat(s.replace('Z', '+00:00')).astimezone(timezone.utc)
+
+
+def iso(d):
+    return d.strftime('%Y-%m-%dT%H:%MZ')
+
+
+def venue_key(thread):
+    if thread['venue'] in GROUP_VENUES:
+        return thread['venue'] + ':' + (thread.get('community') or '').strip().lower()
+    return thread['venue']
+
+
+def rule_for(venues, key, venue):
+    v = venues['venues']
+    if key in v:
+        return key, v[key]
+    if venue in v:
+        return venue, v[venue]
+    return 'default', venues['default']
+
+
+def decide(check, thread, venues, record, now):
+    key = venue_key(thread)
+    rkey, rule = rule_for(venues, key, thread['venue'])
+    d = venues['default']
+    caps = venues.get('caps', {})
+    pasted = bool(thread.get('pasted'))
+    created = ts(thread['created_at']) if thread.get('created_at') else now
+    age_h = round((now - created).total_seconds() / 3600, 1)
+    max_age = rule.get('max_age_hours', d['max_age_hours'])
+    out = {'thread': thread.get('id'), 'url': thread.get('url'), 'venue_key': key, 'rule_used': rkey,
+           'promotion': rule['promotion'], 'link': rule['link'], 'aim_chars': rule.get('aim_chars', d['aim_chars']),
+           'max_chars': rule.get('max_chars', d['max_chars']), 'rows': rule.get('rows', []), 'venue_note': rule.get('note', ''),
+           'age_hours': age_h, 'deadline': iso(created + timedelta(hours=max_age)),
+           'intent': check.get('intent'), 'ask': check.get('ask'), 'injection': bool(check.get('injection'))}
+    if pasted:
+        out['pasted'] = True
+    answers = record.get('answers', [])
+
+    def skip(reason):
+        out.update(action='skip', reason=reason, mode=None, tie=None, priority=None)
+        return out
+
+    def answer(mode, reason):
+        out.update(action='answer', mode=mode, reason=reason, tie=(('clear' if rule.get('own') else 'top' if rule.get('tie') == 'top' else 'any') if mode == 'product' else 'none'),
+                   priority='now' if (check.get('intent') == 'buyer_now' and age_h <= PRIORITY_NOW_HOURS) else 'today')
+        return out
+
+    if not pasted and thread.get('id') in set(record.get('seen', [])):
+        return skip('seen before')
+    buyer = check.get('intent') in ('buyer_now', 'researching')
+    if not buyer and not pasted:
+        return skip('not buying: %s' % (check.get('not_buying') or 'no reason given'))
+    if 'post_venues' in record and thread['venue'] not in record['post_venues']:
+        return skip('no connected account can post on %s' % thread['venue'])
+    if not pasted and age_h > max_age:
+        return skip('too old: %.0f hours (limit %d)' % (age_h, max_age))
+    if check.get('covered') == 'founder':
+        return skip('this account already answered')
+    if check.get('covered') == 'brand_named':
+        return skip('a reply already names the brand')
+    day = now - timedelta(days=1)
+    today = [a for a in answers if ts(a['at']) >= day]
+    if not pasted and len(today) >= caps.get('answers_per_day', 5):
+        return skip('daily cap reached: %d answers in 24 hours' % len(today))
+    if not pasted and sum(1 for a in today if a.get('venue_key') == key) >= caps.get('answers_per_community_per_day', 2):
+        return skip('daily cap for %s reached' % key)
+
+    if not buyer:
+        return answer('help', 'the owner pasted this post, but it is not a buyer thread (%s): answer without the product'
+                      % (check.get('not_buying') or 'no reason given'))
+    if check.get('asker_bans_vendors'):
+        return answer('help', 'the asker asks for no vendors: answer without the product')
+    if rule['promotion'] == 'banned':
+        return answer('help', 'this community removes answers that name your own product (%s): answer without it' % ', '.join(rule.get('rows', [])))
+    if rule['promotion'] == 'limited' and rule.get('limit'):
+        lim = rule['limit']
+        since = now - timedelta(days=lim['days'])
+        used = sorted(ts(a['at']) for a in answers if a.get('venue_key') == key and a.get('mode') == 'product' and ts(a['at']) >= since)
+        if len(used) >= lim['mentions']:
+            nxt = used[len(used) - lim['mentions']] + timedelta(days=lim['days'])
+            return answer('help', 'product limit reached here: %d in %d days; next on %s' % (lim['mentions'], lim['days'], nxt.date()))
+    window = now - timedelta(days=caps.get('share_window_days', 30))
+    recent = [a for a in answers if a.get('venue_key') == key and ts(a['at']) >= window]
+    prod = sum(1 for a in recent if a.get('mode') == 'product')
+    if len(recent) >= caps.get('share_min_answers', 3) and (prod + 1) / (len(recent) + 1) > caps.get('product_share', 0.33):
+        return answer('help', 'product share here would pass %d%%: answer without it' % round(100 * caps.get('product_share', 0.33)))
+    return answer('product', 'buyer thread, %s' % ('product answers allowed' if rule['promotion'] == 'allowed' else
+                                                   'within the limit' if rule['promotion'] == 'limited' else
+                                                   'no community rule found'))
+
+
+def main(argv):
+    import argparse
+    ap = argparse.ArgumentParser(description='Turn an intent check into an action.')
+    ap.add_argument('check'); ap.add_argument('thread'); ap.add_argument('venues'); ap.add_argument('record', nargs='?')
+    ap.add_argument('--now', required=True); ap.add_argument('--out')
+    a = ap.parse_args(argv)
+    check, thread, venues = (json.load(open(f)) for f in (a.check, a.thread, a.venues))
+    record = json.load(open(a.record)) if a.record else {}
+    res = decide(check, thread, venues, record, ts(a.now))
+    text = json.dumps(res, indent=1)
+    if a.out:
+        open(a.out, 'w').write(text + '\n')
+    print(text)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

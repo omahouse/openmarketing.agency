@@ -48,6 +48,7 @@ toolsets:
   integrations: Connected-app tools (for example through Composio). Scope them to the role's reads and writes.
 
 tools:
+  document_render: Render pages to a PDF document, for example the render step of the linkedin-carousel function.
   video_render: Render videos from templates and assets (for example the Remotion module).
 
 slot_sources:

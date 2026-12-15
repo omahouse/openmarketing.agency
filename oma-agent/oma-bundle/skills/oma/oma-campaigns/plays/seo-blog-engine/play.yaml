@@ -1,101 +1,138 @@
 id: seo-blog-engine
-version: 1
+version: 5
 name: SEO Blog Engine
-summary: Publish intent-matched articles, fair comparison pages and refreshes on a fixed weekly cadence, and grow non-brand search traffic that converts.
+summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
 ideas: [8, 11, 15, 18]
 example: example.md
 
 fits:
-  product_types: [saas, devtool, b2b, ecommerce, creator, local]
+  product_types: [saas, devtool, b2b]
   stages: [early, growth]
   best_when:
-    - People already search for the problem, the category or alternatives to competitors.
-    - The business has first-hand material to add, such as product data, screenshots or expert input.
+    - Buyers search for the problem, the category, or alternatives to products they know.
+    - The product has public pages, docs, a changelog or past posts that OMA can read for first-hand facts. Answers from the founder help, and the play runs without them.
   avoid_when:
     - Results are needed within weeks. Search pays off over months.
+    - Nobody can be named as the author of the articles.
 
-outcome: "More {audience} find {product} through non-brand search and go on to {conversion}."
+outcome: "More {audience} find {brand} in search through articles that answer their buying questions, and go on to {conversion}."
 horizon: ongoing
-time_to_signal: Impressions within 2 to 4 weeks of publishing; clicks and conversions over 2 to 4 months.
+time_to_signal: Impressions for new pages within 2 to 4 weeks; clicks and signups from the articles over 2 to 6 months. Refreshes of pages that already rank show in the next 28-day window.
 
 requires:
-  - {channel: blog, mode: write, fallback: assisted}
-  - {channel: search_console, mode: read, fallback: research_only}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true}
-  - {channel: site, mode: write, fallback: assisted, optional: true, note: "Comparison pages and internal links outside the blog."}
+  - {channel: blog, mode: write, fallback: assisted, note: "OMA's WordPress app, or the site's GitHub repository when the blog is built from files (pull requests)."}
+  - {channel: search_console, mode: read, fallback: research_only, note: "Clicks, impressions and position by query and page; URL inspection for new pages."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Sessions and signups by landing page."}
 
 roster:
   - role: orchestrator
-    does: Owns the keyword map and the publishing calendar. Picks what to write, refresh or compare next from search data, approves briefs, and runs the campaign review.
-    per_run: The next article topic or refresh, picked from the keyword map and Search Console and queued as a briefed task once the one before it is saved for approval, plus a five-line review note.
+    does: Keeps the site record (each live article with its query, page type, items and dates). Runs the topic-pick function whenever no blog job is in progress, queues the job it picks, and sends its material requests to the find-first step, where the researcher looks in public sources and the orchestrator in the connected tools, and only what neither can find becomes a founder question. Runs the daily campaign review and the weekly 28-day review on the results the analyst saved.
+    per_run: One blog job (a new article with its brief, or a refresh with its reasons and items) queued as one card, or the review note with the plan changes from its verdicts.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [search_console, analytics]
     untrusted_input: true
-    skills: [content-strategy, seo-cluster]
+    skills: [topic-pick, analytics-and-reporting]
   - role: researcher
-    does: Studies what ranks for each target query and turns it into a brief a writer can work from without re-researching.
-    per_run: One complete brief per task, with target query and intent, the top five ranking pages and what they miss, an outline, sources, internal links and the call to action.
-    toolsets: [file, web, browser, skills, memory, kanban, integrations]
-    reads: [search_console]
+    does: Looks for the first-hand facts a job needs in the product's own site, docs, changelog, past articles, the founder's public posts and talks, and public reviews. Reads the 1- and 2-star reviews of each competitor on G2, Capterra and the app stores, and saves the buyer questions and complaints in them with their links. Reads each competitor's own pricing, plan and feature pages. Saves each fact as a dated item with its URL, and lists where it looked when a fact is not there. Each week, reads again the pages behind the items that live articles use, and saves a new item when a fact changed.
+    per_run: The items the job needs, each with kind, names, source kind, URL and the date read, or a note that a page could not be read; for the weekly check, the items read again and the ones that changed.
+    toolsets: [file, web, browser, skills, memory, kanban]
     untrusted_input: true
-    skills: [seo-cluster, seo-sxo, seo-content-brief, competitors]
+    skills: [competitors]
   - role: writer
-    does: Writes articles, comparison pages and refreshes from briefs in the brand voice, with every fact sourced and first-hand material added.
-    per_run: One finished draft per task, either an article of 1,500 to 2,500 words, a comparison page, or a refresh with the changes marked, humanized and with title, meta description and image notes.
-    toolsets: [file, web, skills, memory, kanban]
+    does: Calls the pinned function for the job (article-write for a new page or a rewrite of a page older than the play, article-refresh for a refresh), runs its gates and the claim check, sends a failed output back once with the reasons, and saves the article as an OMA publication.
+    per_run: One article or refresh saved as a publication that names the function and version, the items used and the gates passed, or the function's needs_input list for the orchestrator.
+    toolsets: [file, skills, memory, kanban]
     untrusted_input: true
-    skills: [copywriting, copy-editing, seo-content, competitors, writing-style-and-tone, humanizer]
+    skills: [article-write, article-refresh]
   - role: publisher
-    does: Publishes approved drafts with metadata, schema and internal links, reads each page back, and records the live URL.
-    per_run: The authorized update with its live URL, verified page fields, and discovery checked, or a packaged draft or patch for assisted delivery.
+    does: Publishes each approved article or refresh through the blog connection with its title, slug, description, byline, dates, schema and links, reads the page back, records the live URL, and submits the new or changed URL to Bing once. A refresh updates the live post in place.
+    per_run: Every approved article published or updated with its URL and the Bing submission recorded (or recorded as skipped while Bing is not connected), or finished with its refusal kind and next step.
     toolsets: [file, web, skills, memory, kanban, integrations]
-    writes: [blog, site]
+    writes: [blog]
     untrusted_input: false
     skills: [schema, seo-page]
 
 deliverables:
-  - {id: article, what: "New article for one keyword cluster", cadence: 2/week, owner: writer, approval: per_item, standing_ok: true}
-  - {id: comparison-page, what: "Fair alternatives or vs page for a competitor buyers consider", cadence: 1/month, owner: writer, approval: per_item}
-  - {id: refresh, what: "Rewrite of a page losing clicks or position", cadence: 2/month, owner: writer, approval: per_item, standing_ok: true}
-  - {id: brief, what: "Brief for the next article or comparison page", cadence: 2/week, owner: researcher, approval: none}
+  - {id: job, what: "The next blog job from topic-pick: a new page with its brief, or a refresh with its reasons", cadence: per_event, owner: orchestrator, approval: none}
+  - {id: items, what: "Dated competitor and product facts with their URLs, for the job in progress and for the weekly re-read", cadence: per_event, owner: researcher, approval: none}
+  - {id: article, what: "New how-to or best-for article from the founder's material and dated items", cadence: 2/week, owner: writer, approval: per_item, standing_ok: true}
+  - {id: comparison-page, what: "Fair vs or alternatives page for a competitor that buyers name", cadence: 2/month, owner: writer, approval: per_item, standing_ok: true}
+  - {id: refresh, what: "Update of a live article: a changed fact in every place it appears, new first-hand material for a page that lost clicks, or the answer to a question that searchers ask on the page, near the top", cadence: per_event, owner: writer, approval: per_item, standing_ok: true}
+  - {id: title-fix, what: "A new title and description for a live article that is seen in search but rarely clicked", cadence: per_event, owner: writer, approval: per_item, standing_ok: true}
+  - {id: founder-questions, what: "Up to 3 optional questions a week for the founder, only for facts that OMA looked for and did not find", cadence: weekly, owner: orchestrator, approval: none}
+  - {id: weekly-review, what: "The 28-day review: clicks, signups and index status by page type, with verdicts", cadence: weekly, owner: orchestrator, approval: none}
 
 jobs:
   - id: campaign-review
     owner: orchestrator
+    cadence: daily
+    checks:
+      - The blog job in progress, its card and its age; publications refused, waiting or failed since the last review, and the next step each needs
+      - When no blog job is in progress, run topic-pick on the site record, the saved Search Console rows, the ideas and the material, and queue its pick
+      - Blocked cards whose blocker its tools can verify now, such as a founder answer that arrived or a page the researcher could not read
+    max_items: 30
+  - id: item-watch
+    owner: researcher
     cadence: weekly
     checks:
-      - Search Console clicks, impressions and position for target clusters, last 28 days against the previous 28
-      - Pages that lost clicks or dropped out of the top 10
-      - Organic conversions, where analytics is connected
-      - Drafts and published pages on the board against plan
-    max_items: 30
+      - "Every item that a live article uses: read the source page again and save a new item when a fact changed"
+      - Pages that could not be read, with the error
+    max_items: 40
+  - id: founder-questions
+    owner: orchestrator
+    cadence: weekly
+    checks:
+      - "Open requests that the find-first step could not answer, with the places searched: at most 3 questions, the one that unblocks the next job first; no question when none is open"
+      - Answers since last week, saved as material items with an id, a kind and a permission flag
+    max_items: 10
+  - id: weekly-review
+    owner: orchestrator
+    cadence: weekly
+    checks:
+      - "Saved results since last week (analytics-read): page_clicks, page_impressions, page_position, page_index, page_signups, query_rows, question_rows"
+      - Each live article's last 28 days against the 28 days before, by page type
+      - New pages not indexed 14 days after publishing
+    max_items: 40
 
 kpis:
-  leading: [Pages published against plan, Impressions for target clusters, Average position for target clusters]
-  lagging: [Non-brand organic clicks, Organic signups or leads]
+  leading: ["Live pages and refreshes against the pace", "Impressions of the play's pages (page_impressions)", "New pages indexed within 14 days (page_index)"]
+  lagging: ["Non-brand clicks to the play's pages (page_clicks, brand terms removed)", "Signups that start on the play's pages (page_signups)"]
   targets: after_baseline
   baseline_weeks: 4
 
 limits:
-  max_new_pages_per_week: 3
-  max_refreshes_per_week: 2
+  jobs_in_progress: 1
+  max_jobs_waiting_for_approval: 3
+  max_new_pages_per_week: 2
+  max_comparison_pages_per_month: 2
+  max_refreshes_per_month: 4
+  max_title_fixes_per_month: 4
+  min_days_between_click_refreshes_of_one_page: 42
+  max_founder_questions_per_week: 3
+  days_before_a_competitor_item_expires: 90
 
 slots:
-  - {id: product, required: true, source: brand, ask: "What the product is and does, in one sentence."}
-  - {id: audience, required: true, source: playbook, ask: "Who should find the product through search."}
-  - {id: conversion, required: true, source: playbook, ask: "What a searcher should do next, such as start a trial."}
-  - {id: seed_topics, required: true, source: research, ask: "Three to five problems or categories to rank for."}
-  - {id: competitors, required: false, source: brand, ask: "Competitors buyers compare the product with."}
-  - {id: author, required: true, source: brand, ask: "Whose name and bio appear on articles."}
+  - {id: brand, required: true, source: brand, ask: "The product name, what it does in one line, and its site URL."}
+  - {id: audience, required: true, source: playbook, ask: "Who the articles are for, in one line."}
+  - {id: conversion, required: true, source: playbook, ask: "What a reader should do next, such as start a trial."}
+  - {id: author, required: true, source: research, ask: "The person whose name and bio go on new articles: name, role and bio page. Edits of live posts keep the post's own author. Take it from the blog's bylines and the about page; ask only when there is none or more than one fits."}
+  - {id: blog, required: true, source: integration, ask: "Where articles are published: OMA's WordPress app, or the site's GitHub repository."}
+  - {id: competitors, required: false, source: brand, ask: "The products buyers compare you with, and their pricing page URLs."}
+  - {id: brand_terms, required: true, source: research, ask: "The brand's names and common misspellings, so that non-brand clicks can be counted."}
+  - {id: voice_samples, required: false, source: research, ask: "5 to 10 paragraphs that the author wrote, from their published articles and posts."}
+  - {id: signup_tracking, required: false, source: user, ask: "Where signups are counted, and does the signup form ask 'How did you hear about us?'"}
 
 kickoff:
-  - {owner: researcher, task: "Write the briefs for the first two articles from the keyword map saved at creation."}
-  - {owner: writer, task: "Draft the first two articles, each with its own go-live date, and hand them off to the publisher."}
-  - {owner: orchestrator, task: "Record a Search Console baseline for the last 3 months if connected. Otherwise save a dated public search sample and note the missing performance data."}
+  - {owner: orchestrator, task: "Build the site record: every live blog article with its URL, title, dates and main query; save 3 months of Search Console rows by query and page as the baseline."}
+  - {owner: writer, task: "Put each live article from before the play into the article format with no word changed, run gates_article.py on it, and save the result in the site record."}
+  - {owner: researcher, task: "Read the product's own pricing, feature, docs, changelog and about pages, the founder's public posts, public reviews of the product, each named competitor's pricing page, and the 1- and 2-star reviews of each competitor; save each fact as a dated item with its URL."}
+  - {owner: orchestrator, task: "Run topic-pick for the first job and the find-first step for its requests. Send the founder a question only for a fact that was not found (3 at most)."}
+  - {owner: writer, task: "Make the first job with its pinned function and save it for approval."}
 
 plan:
-  - Publish the first two articles from the keyword map built at creation.
-  - Then keep two articles a week, a comparison page a month and two refreshes a month, with one article in progress at a time.
-  - Review weekly over 28-day windows and move effort to the clusters gaining impressions and clicks.
+  - Build the site record, the baseline and the first items.
+  - "One blog job in progress at a time: topic-pick picks it, the researcher fills the missing items, the writer makes it with the pinned function, the publisher publishes it when the campaign's approval mode allows."
+  - "Pace: up to 2 new pages a week, up to 2 comparison pages a month, and a refresh whenever a fact on a live page changes or a page loses clicks."
+  - "Daily campaign review; weekly item re-read, and founder questions only for facts OMA could not find; weekly 28-day review whose verdicts change the mix of page types."
 
 rules: rules.md
