@@ -59,7 +59,7 @@ Use `skills_search` and `skill_view` to read the bundled skills before you rely 
 - **Limits:** caps that protect accounts, domains and budgets. Platform rules go in the channel files, not here.
 - **Example:** `example.md` shows the play running for this business: Business, Why this idea, Campaign, Team with each role's per-run output, First week.
 - **Slots:** what must be filled from this business before install.
-- **Kickoff:** the first tasks that make progress visible in the first days.
+- **Kickoff:** the first tasks that make progress visible in the first days. They follow [how a campaign starts](review-signals.md#how-a-campaign-starts) and name only what is specific to this play; give a reason when the opening batch differs from the default.
 
 ## 5. Write the rules
 

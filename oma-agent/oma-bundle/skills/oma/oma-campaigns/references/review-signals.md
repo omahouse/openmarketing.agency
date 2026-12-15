@@ -43,6 +43,25 @@ This applies only to the orchestrator's `campaign-review`. Activity checks keep 
 
 Each `campaign-review` also re-checks a few of the oldest blocked cards whose blocker its connected tools can verify now, such as a pull request merged or a tool connected, and unblocks those whose reason no longer holds, with the evidence in a comment. Cards waiting on a person's decision or a secret stay blocked, and nothing else re-checks a blocked card after its first triage.
 
+## How a campaign starts
+
+Every campaign opens the same way, from its first review after it starts, before its regular pace begins. Plays and plans name what is specific to them (the channels, formats and topics); the order and the opening numbers come from here, so a plan doesn't need to spell them out.
+
+1. **See what is already there.** On each channel the campaign covers, read what the brand already has: posts, articles, profiles, listings, reviews and threads, and the comments and mentions on them. Note what exists so nothing is made twice and new work builds on it. For directories this is the [existing-listing check](directory-listings.md).
+2. **Answer what is waiting.** Save a reply for every comment, mention, review or thread the brand hasn't answered and that deserves one, within the venue's rules. No quota and no schedule, here or later.
+3. **Set up the channel.** A missing or wrong profile kit (bio, name, link, avatar, banner) goes out before the first posts ([the profile kit](../channels/README.md#the-profile-kit)). Corrections to existing directory listings keep the directory workflow's order.
+4. **Make the opening batch.** The first new items on each channel are made together, side by side, even when some go live after the 24-hour window:
+
+   | What the channel ships | Opening batch |
+   |---|---|
+   | Posts on a social platform or Business Profile, Shorts and Reels included | 2 per platform, each with its own go-live time |
+   | Blog or site articles | 2, each with its own go-live date |
+   | Directory listings and free launch-board submissions | 5, then three a day ([pace](directory-listings.md#pace-five-to-start-then-three-a-day)) |
+   | Long-lead or one-off work (a newsletter issue, an email flow, a launch, pitches, ad groups) | The first one the plan names |
+
+   A plan may set another opening number with its reason; a number the person asks for always wins. A campaign that publishes nothing, such as an audit or a measurement campaign, starts from its baseline instead.
+5. **Then keep the pace.** Each channel's daily or weekly cadence starts after its opening batch, under [how far ahead the team works](#how-far-ahead-the-team-works). Replies keep going as items arrive.
+
 ## How far ahead the team works
 
 The team lead reviews at least daily, so production only needs to cover the next day. Each post can then use what the last review learned, approvals arrive a day at a time, and nothing saved goes stale when the plan changes:
@@ -52,7 +71,7 @@ The team lead reviews at least daily, so production only needs to cover the next
 - The plan may keep a rolling outline of upcoming topics, one line each. Nothing beyond 24 hours is drafted, designed or saved as a publication.
 - Exception: work with real lead time (a long article that needs research and review, a newsletter issue, a launch, an ad change awaiting approval, a cohort of review requests) starts as early as its lead time needs. Only the next item of that kind is in progress, never a week's worth.
 - Directory listings and free launch-board submissions are not slots: they start with five and then go three a day, side by side ([pace](directory-listings.md#pace-five-to-start-then-three-a-day)).
-- Exception: a play's opening posts, such as organic social's first two posts on each platform, are made together at kickoff even when the second goes live after the 24-hour window. The cadence starts after them.
+- Exception: the opening batch on each channel is made together at the start even when part of it goes live after the 24-hour window ([how a campaign starts](#how-a-campaign-starts)). The cadence starts after it.
 - Replies and answers have no cadence: a plan never sets a number or a schedule for them ("1 reply a week", "ten replies a week"). Every comment, mention, review or thread that deserves an answer gets one as it arrives, within the venue's rules.
 
 Weekly performance comparisons stay weekly; only production keeps to the 24-hour horizon.

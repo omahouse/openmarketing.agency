@@ -21,7 +21,7 @@ goals:
   - More patients leave honest Google reviews and more nearby families book; track new reviews per week, rating, and calls and bookings from the profiles, with targets after four weeks.
 plans:
   - "Before dependent work, confirm the prerequisite: Weekly export of last week's patients with email consent."
-  - "Reply to the 34 unanswered reviews from the last year and publish the first profile post for each clinic."
+  - "Reply to the 34 unanswered reviews from the last year and publish the first two profile posts for each clinic, the second on the next weekly slot."
   - "Every Monday, send requests to every patient seen the week before, with one reminder."
   - "Reply to every new review within two business days, and post weekly on each profile."
   - "Send the owners a monthly summary of recurring themes in reviews."
