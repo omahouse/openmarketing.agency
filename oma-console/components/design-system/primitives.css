@@ -33,6 +33,15 @@
 .ds-cushion[data-tone="sky"] { --cushion-top: var(--harbor-sky-top); --cushion: var(--harbor-sky); --cushion-shade: var(--harbor-sky-shade); }
 .ds-cushion[data-tone="lemon"] { --cushion-top: var(--harbor-lemon-top); --cushion: var(--harbor-lemon); --cushion-shade: var(--harbor-lemon-shade); }
 .ds-cushion[data-tone="lilac"] { --cushion-top: var(--harbor-lilac-top); --cushion: var(--harbor-lilac); --cushion-shade: var(--harbor-lilac-shade); }
+.ds-cushion[data-tone="coal"] {
+  background: linear-gradient(180deg, var(--harbor-coal-top) 0%, var(--harbor-coal) 55%, var(--harbor-coal-deep) 100%);
+  box-shadow: inset 2px 0 6px rgba(138, 132, 126, 0.25), inset 0 -3px 5px rgba(0, 0, 0, 0.45),
+    inset 0 2px 3px rgba(255, 255, 255, 0.28), 0 8px 14px -8px rgba(21, 20, 19, 0.45);
+  color: var(--harbor-cream);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+}
 /* An inert cushion: white with greyed content, for an action that isn't available yet. */
 .ds-cushion[data-tone="idle"] { color: #a3adb1; cursor: not-allowed; }
 .ds-cushion[data-size="xs"] { gap: 6px; height: 34px; padding: 0 12px; border-radius: 11px; font-size: 13px; }

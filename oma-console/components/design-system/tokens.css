@@ -41,6 +41,13 @@
   --ds-well-deep: #ece8e1;
   /* The outline of a shape still empty, such as a step to come. */
   --ds-edge: #d9d4cc;
+  /* The onboarding sea's neutrals: the hairline round a field or a thought, body grey, a warm grey for thoughts, a cool
+     grey for small print, and the blue of a field that wants typing in. */
+  --ds-hairline: #d1d9eb;
+  --ds-neutral: #4c4c4c;
+  --ds-warm: #4a4843;
+  --ds-cool: #9a9ea6;
+  --ds-focus: #3366f0;
 
   /* Each colour: a top and bottom stop for cushions, and the tint its shadow takes. */
   --harbor-peach: #ffb59a;    --harbor-peach-top: #ffd6c6;  --harbor-peach-shade: rgba(214, 110, 74, 0.38);
@@ -49,6 +56,10 @@
   --harbor-lemon: #ffe18e;    --harbor-lemon-top: #fff0bf;  --harbor-lemon-shade: rgba(190, 150, 30, 0.34);
   --harbor-lilac: #d2c6ff;    --harbor-lilac-top: #e7e0ff;  --harbor-lilac-shade: rgba(110, 85, 210, 0.32);
   --harbor-navy: #2e5262;     --harbor-navy-top: #4a6d7c;   --harbor-navy-shade: rgba(10, 37, 48, 0.42);
+  /* Coal: near-black with cream text, for the one main action of an onboarding screen. */
+  --harbor-coal: #262422;     --harbor-coal-top: #45423f;   --harbor-coal-deep: #151413; --harbor-cream: #fff7ed;
+  /* The sailboat's hull. */
+  --harbor-rust: #c85c3e;
   /* The deepest stop, for round pieces such as avatars and trail stops. */
   --harbor-peach-deep: #f39a78; --harbor-sky-deep: #83d2e1; --harbor-mint-deep: #8dd5aa;
   --harbor-lemon-deep: #f4cc5e; --harbor-lilac-deep: #bbaaf6;

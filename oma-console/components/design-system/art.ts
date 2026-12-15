@@ -1,6 +1,7 @@
 /**
  * Every picture a screen shows, by name. The pictures come from the design canvas
- * ("OMA Design System · Harbor"); `canvas` is the id of the canvas blob each one is exported from.
+ * ("OMA Design System · Harbor"); `canvas` is the id of the canvas blob each one is exported from. Pictures from the
+ * Figma handoff ("OMA Dev handoff") name their Figma node instead, as `figma:<node id>`.
  * Export a blob to the path in `file` under public/ and mark it exported. Until then `src` is null and screens draw
  * a stand-in: a CSS scene, another picture, or an icon.
  */
@@ -17,13 +18,28 @@ export const scenes = {
   harbour: art("/design-system/scenes/harbour.webp", "cb3fc19dd906fc054bb22f97d6726fad", true),
   research: art("/design-system/scenes/research.webp", "4bc0b0dcd054ca6f1247e05c36b336d2", true),
   plan: art("/design-system/scenes/plan.webp", "c4317a92f8250869b395e03d92cb022c"),
+  /** Open water under a pale sky, with a lighthouse on its rocks at the right: the onboarding sea (see `Sea`). */
+  sea: art("/design-system/scenes/sea.webp", "figma:447:10985", true),
 } satisfies Record<string, Art>;
 export type SceneName = keyof typeof scenes;
 
 /** Characters that move on screen. */
 export const mascots = {
   boat: art("/design-system/mascots/boat.webp", "7142386b8b7627afb08d086ea8df8d42", true),
+  /** A sailboat seen side on, with a blue hull the onboarding sea tints rust (see `Sailboat`). */
+  sailboat: art("/design-system/mascots/sailboat.webp", "figma:447:11059", true),
 } satisfies Record<string, Art>;
+
+/** One picture for each card of the onboarding plan: a research step, the playbook, and the campaigns. */
+export const findings = {
+  brand: art("/design-system/findings/brand.webp", "figma:447:11689", true),
+  market: art("/design-system/findings/market.webp", "figma:447:11689", true),
+  search: art("/design-system/findings/search.webp", "figma:447:11689", true),
+  posts: art("/design-system/findings/posts.webp", "figma:447:11689", true),
+  playbook: art("/design-system/findings/playbook.webp", "figma:447:11689", true),
+  campaigns: art("/design-system/findings/campaigns.webp", "figma:447:11689", true),
+} satisfies Record<string, Art>;
+export type FindingArt = keyof typeof findings;
 
 /** Objects: one for each research step, and the props that mark priorities and campaigns. */
 export const objects = {

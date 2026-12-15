@@ -1,0 +1,119 @@
+/*
+ * The onboarding sea (Sea, Sailboat). Every length is a Figma frame pixel times --u, so the water lines up with the
+ * design at 1440 wide and grows with wider screens. The box is the sea picture's: 1442 × 711, starting 230 down the frame.
+ */
+
+.ds-sea {
+  --u: max(1px, 100vw / 1440);
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: 0;
+  width: calc(1442 * var(--u));
+  height: calc(711 * var(--u));
+  /* The far crests sit 381 into the box; the rest of the box hangs below the screen. */
+  translate: -50% calc(max(0, 330 - var(--sea-horizon)) * var(--u));
+  pointer-events: none;
+}
+.ds-sea-water { position: absolute; inset: 0; }
+.ds-sea[data-rise] .ds-sea-water { animation: ds-sea-rise 2.5s cubic-bezier(0.42, 0, 0.58, 1) both; }
+
+/* The picture is cropped to the box, a seventh of it cut off the top, as the design frames it. */
+.ds-sea-picture, .ds-sea-swell {
+  background-image: var(--sea-picture);
+  background-repeat: no-repeat;
+  background-size: 100% calc(811.54 * var(--u));
+}
+.ds-sea-picture {
+  position: absolute;
+  inset: 0;
+  background-position: 0 calc(-100.25 * var(--u));
+}
+
+/* Two lines of crests along the horizon, fading out before the lighthouse's rocks. */
+.ds-sea-crests {
+  position: absolute;
+  left: calc(-198 * var(--u));
+  top: calc(340 * var(--u));
+  width: calc(1520 * var(--u));
+  height: calc(120 * var(--u));
+  mask-image: linear-gradient(90deg, #000 88.8%, transparent 97.7%);
+}
+.ds-sea-crest { position: absolute; display: block; overflow: visible; }
+.ds-sea-crest[data-crest="far"] {
+  --sway: -16; --lift: -2;
+  left: calc(60 * var(--u)); top: calc(40.98 * var(--u)); width: calc(1430 * var(--u)); height: calc(45.02 * var(--u));
+}
+.ds-sea-crest[data-crest="back"] {
+  --sway: 20; --lift: -2;
+  left: calc(120 * var(--u)); top: calc(52.83 * var(--u)); width: calc(1370 * var(--u)); height: calc(43.16 * var(--u));
+}
+
+/* Two strips of the picture itself, feathered at the top, that swell over the water beneath them. */
+.ds-sea-swell { position: absolute; left: calc(-18 * var(--u)); width: calc(1480 * var(--u)); }
+.ds-sea-swell[data-swell="middle"] {
+  --sway: 4; --lift: -2;
+  top: calc(418 * var(--u));
+  height: calc(77 * var(--u));
+  background-position: calc(18 * var(--u)) calc(-518.25 * var(--u));
+  mask-image: linear-gradient(180deg, transparent 0%, #000 23.4%);
+}
+.ds-sea-swell[data-swell="front"] {
+  --sway: -7; --lift: -3.5;
+  top: calc(472 * var(--u));
+  height: calc(80 * var(--u));
+  background-position: calc(18 * var(--u)) calc(-572.25 * var(--u));
+  mask-image: linear-gradient(180deg, transparent 0%, #000 27.5%);
+}
+.ds-sea-crest, .ds-sea-swell {
+  animation: ds-sea-sway 4s cubic-bezier(0.42, 0, 0.58, 1) infinite, ds-sea-lift 2s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+/* The sky fades into the page: a long wash from the top of the picture, and a second over the horizon's haze. */
+.ds-sea-haze {
+  position: absolute;
+  inset: calc(-232 * var(--u)) 0 auto;
+  height: calc(491 * var(--u));
+  background:
+    linear-gradient(180deg, #fff, rgba(255, 255, 255, 0)) 0 0 / 100% calc(365 * var(--u)) no-repeat,
+    linear-gradient(180deg, #fff, rgba(255, 255, 255, 0)) 0 calc(229 * var(--u)) / 100% calc(262 * var(--u)) no-repeat;
+  pointer-events: none;
+}
+
+/* x and y keep their own rhythms, as in the design: a slow sway, a quicker lift. */
+@keyframes ds-sea-sway { 50% { translate: calc(var(--sway) * var(--u)) 0; } }
+@keyframes ds-sea-lift { 50% { transform: translateY(calc(var(--lift) * var(--u))); } }
+@keyframes ds-sea-rise { from { transform: translateY(calc(139 * var(--u))); } }
+
+/* The sailboat: 136 × 177 at full size; a screen sets its width and place. The hull takes the rust in colour blend. */
+.ds-sailboat {
+  --sway: 8.1; --lift: -5.67;
+  position: absolute;
+  display: block;
+  width: calc(136.08 * var(--u, 1px));
+  aspect-ratio: 136.08 / 176.78;
+  animation: ds-sea-sway 4s cubic-bezier(0.42, 0, 0.58, 1) infinite, ds-sea-lift 2s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+  pointer-events: none;
+}
+.ds-sailboat-body {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  animation: ds-sailboat-rock 4s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+.ds-sailboat img { display: block; width: 100%; height: 100%; }
+.ds-sailboat-hull {
+  position: absolute;
+  inset: 61.66% 0 0;
+  background: var(--harbor-rust);
+  mix-blend-mode: color;
+  mask-image: var(--sailboat-picture);
+  mask-size: 100% 260.8%;
+  mask-position: 0 100%;
+  mask-repeat: no-repeat;
+}
+@keyframes ds-sailboat-rock { 25% { rotate: -3.5deg; } 75% { rotate: 3.5deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-sea-crest, .ds-sea-swell, .ds-sailboat, .ds-sailboat-body, .ds-sea[data-rise] .ds-sea-water { animation: none; }
+}
