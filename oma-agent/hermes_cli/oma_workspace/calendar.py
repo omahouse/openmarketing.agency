@@ -20,7 +20,8 @@ def publication_calendar(root, query: str) -> dict:
     from hermes_cli.oma_campaigns.publications import PublicationError, calendar_publications
 
     try:
-        return calendar_publications(root.parent, params["start"][0], params["end"][0], campaign_id=campaign)
+        return calendar_publications(root.parent, params["start"][0], params["end"][0], campaign_id=campaign,
+                                     include_drafts=False)
     except PublicationError as exc:
         raise WorkspaceError(exc.status, str(exc)) from None
     except ValueError:

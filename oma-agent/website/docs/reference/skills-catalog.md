@@ -18,21 +18,3 @@ If a skill is missing from this list but present in the repo, the catalog is reg
 |-------|-------------|------|
 | [`computer-use`](../user-guide/skills/bundled/autonomous-ai-agents/autonomous-ai-agents-computer-use.md) | Drive the desktop background-first; escalate on signal. | `autonomous-ai-agents/computer-use` |
 | [`hermes-agent`](../user-guide/skills/bundled/autonomous-ai-agents/autonomous-ai-agents-hermes-agent.md) | Use, configure, theme, extend, and orchestrate Hermes Agent. | `autonomous-ai-agents/hermes-agent` |
-
-## integrations
-
-| Skill | Description | Path |
-|-------|-------------|------|
-| [`open-webui`](../user-guide/skills/bundled/integrations/integrations-open-webui.md) | Use Open WebUI models, chat, and knowledge via API. | `integrations/open-webui` |
-
-## oma
-
-| Skill | Description | Path |
-|-------|-------------|------|
-| [`oma-agents`](../user-guide/skills/bundled/oma/oma-oma-agents.md) | Save and inspect agent records, personas, and notes without changing live profiles. | `oma/oma-agents` |
-| [`oma-brand`](../user-guide/skills/bundled/oma/oma-oma-brand.md) | Research, save, and refresh a brand's identity, assets, and knowledge base. | `oma/oma-brand` |
-| [`oma-campaigns`](../user-guide/skills/bundled/oma/oma-oma-campaigns.md) | Plan campaigns, provision paused teams, or activate a verified installation on request. | `oma/oma-campaigns` |
-| [`oma-competitors`](../user-guide/skills/bundled/oma/oma-oma-competitors.md) | Research and rank competitors, compare their go-to-market strategies, and identify adaptable patterns. | `oma/oma-competitors` |
-| [`oma-creatives`](../user-guide/skills/bundled/oma/oma-oma-creatives.md) | Collect and label public posts and ads for a brand, competitor, or reference swipe library. | `oma/oma-creatives` |
-| [`oma-onboarding`](../user-guide/skills/bundled/oma/oma-oma-onboarding.md) | Set up a brand and paused campaign teams from one URL with a review step. | `oma/oma-onboarding` |
-| [`oma-playbook`](../user-guide/skills/bundled/oma/oma-oma-playbook.md) | Draft, inspect, or revise the brand's marketing strategy and campaign priorities. | `oma/oma-playbook` |

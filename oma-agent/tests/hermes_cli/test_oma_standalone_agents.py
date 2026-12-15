@@ -37,14 +37,17 @@ def test_startup_adopts_existing_profiles_and_bundles_default_only_skills(tmp_pa
                     for p in (profile / "config.yaml", profile / "SOUL.md")}
     source = Path(__file__).resolve().parents[2]
     seed_standalone_agents(tmp_path, install_dir=source)
-    assert not list((tmp_path / "oma-bundle" / "skills").rglob("open-webui"))
     records = tmp_path / "oma" / "agents"
     default, ops = (records / role for role in ("default", "maintenance"))
     refs = OMA_DEFAULT_ONLY_SKILLS - OMA_RETIRED_SKILLS
     saved = read_mapping(default / "config.yaml")
     assert saved["model"] == "openrouter/test-model" and saved["campaign_id"] is None
+    assert saved["oma_skills"] == [*sorted(refs), "humanizer"]
+    assert read_mapping(ops / "config.yaml")["oma_skills"] == ["humanizer"]
+    for name in refs:
+        assert (tmp_path / "skills" / "oma" / name / "SKILL.md").read_bytes() == \
+            (source / "oma-bundle" / "skills" / "oma" / name / "SKILL.md").read_bytes()
     for profile, record in ((tmp_path, default), (maintenance, ops)):
-        assert read_mapping(record / "config.yaml")["oma_skills"] == ["humanizer"]
         with bind_profile_scope(profile, hydrate_secrets=False):
             loaded = json.loads(skills_tool.skill_view("humanizer", preprocess=False))
         assert loaded["success"], loaded
@@ -157,7 +160,7 @@ def test_startup_retry_keeps_local_collision_and_retries_failed_record_publish(t
     assert not (tmp_path / "skills" / OMA_SKILL_INVENTORY).exists()
 
     assert standalone.seed_standalone_agents(tmp_path, install_dir=source)["seeded"] == ["default", "maintenance"]
-    assert read_mapping(default_record)["oma_skills"] == ["humanizer"]
+    assert read_mapping(default_record)["oma_skills"][-1] == "humanizer"
     assert (tmp_path / "skills/humanizer/SKILL.md").is_file()
     assert local.read_bytes() == custom
     assert not (maintenance / "skills" / OMA_SKILL_INVENTORY).exists()
@@ -179,9 +182,10 @@ def test_startup_does_not_restore_removed_humanizer_or_tombstoned_maintenance(tm
     args = ["seed", "--install-dir", str(Path(__file__).resolve().parents[2]), "--ensure-maintenance"]
     assert main(args) == 0
     record = tmp_path / "oma/agents/default/config.yaml"
-    atomic_config_replace(record, {**read_mapping(record), "oma_skills": ["humanizer", "social-strategy"]})
+    starters = read_mapping(record)["oma_skills"][:-1]
+    atomic_config_replace(record, {**read_mapping(record), "oma_skills": [*starters, "humanizer", "social-strategy"]})
     sync_standalone_agent(tmp_path, "default")
-    atomic_config_replace(record, {**read_mapping(record), "oma_skills": ["social-strategy"]})
+    atomic_config_replace(record, {**read_mapping(record), "oma_skills": [*starters, "social-strategy"]})
     sync_standalone_agent(tmp_path, "default")
     inventory = tmp_path / "skills" / OMA_SKILL_INVENTORY
     skill = tmp_path / "skills/social-strategy/SKILL.md"
@@ -450,7 +454,6 @@ def test_standalone_sync_saves_explicit_env_and_tracks_names(tmp_path, monkeypat
 
 def test_sync_updates_and_prunes_managed_packages_without_touching_unrelated_skills(tmp_path, monkeypatch):
     import json
-    import shutil
 
     from hermes_cli.oma_campaigns.standalone import seed_standalone_agents, sync_standalone_agent
     from tools import skills_tool
@@ -463,8 +466,7 @@ def test_sync_updates_and_prunes_managed_packages_without_touching_unrelated_ski
     config = read_mapping(record)
     shared = tmp_path / "oma-bundle" / "skills"
     bundle = shared / "social-media-skills" / "social-strategy"
-    starter = tmp_path / "skills" / "oma-brand"
-    shutil.copytree(shared / "oma" / "oma-brand", starter)
+    starter = tmp_path / "skills" / "oma" / "oma-brand"
     starter_bytes = (starter / "SKILL.md").read_bytes()
     local = tmp_path / "skills" / "personal"
     local.mkdir(parents=True)
@@ -497,28 +499,41 @@ def test_sync_updates_and_prunes_managed_packages_without_touching_unrelated_ski
     assert json.loads(skills_tool.skill_view("social-strategy", preprocess=False))["skill_dir"] == str(installed)
 
 
-def test_legacy_inventory_does_not_own_or_hide_starters(tmp_path, monkeypatch):
+def test_upgrade_adopts_and_refreshes_hermes_synced_starters(tmp_path, monkeypatch):
+    """Older installs got the starters from Hermes' bundled sync at skills/oma/<name>, and a seeded-once bundle.
+    Seed refreshes the bundle, adopts those copies in place, lists them in the record and ignores legacy claims."""
     import json
+    import shutil
 
-    from agent.skill_selection import OMA_SKILL_INVENTORY
-    from hermes_cli.oma_campaigns.standalone import seed_standalone_agents, sync_standalone_agent
+    from agent.skill_selection import OMA_DEFAULT_STARTER_SKILLS, OMA_SKILL_INVENTORY
+    from hermes_cli.oma_campaigns.standalone import seed_standalone_agents
     from tools import skills_tool
 
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     _profile(tmp_path, "root-model", "Default persona")
-    seed_standalone_agents(tmp_path, install_dir=Path(__file__).resolve().parents[2])
+    source = Path(__file__).resolve().parents[2]
+    shipped = source / "oma-bundle" / "skills" / "oma"
+    old = b"---\nname: oma-campaigns\ndescription: Old release.\n---\nOld instructions.\n"
+    for root in (tmp_path / "skills" / "oma", tmp_path / "oma-bundle" / "skills" / "oma"):
+        shutil.copytree(shipped, root, ignore=shutil.ignore_patterns("__pycache__"))
+        (root / "oma-campaigns" / "SKILL.md").write_bytes(old)
     record = tmp_path / "oma" / "agents" / "default" / "config.yaml"
-    atomic_config_replace(record, {**read_mapping(record), "oma_skills": []})
-    starter = tmp_path / "skills" / "oma-brand" / "SKILL.md"
-    starter.parent.mkdir(parents=True)
-    starter.write_text("---\nname: oma-brand\n---\nKeep my edits", encoding="utf-8")
+    record.parent.mkdir(parents=True)
+    atomic_config_replace(record, {"id": "default", "name": "Default", "description": "Set up.", "campaign_id": None,
+                                   "oma_skills": ["humanizer"]})
+    (record.parent / "SOUL.md").write_text("Default persona", encoding="utf-8")
     inventory = tmp_path / "skills" / OMA_SKILL_INVENTORY
     inventory.write_text(json.dumps({"owned": {"oma-brand": "oma-brand"}, "pruned": ["oma-agents"]}), encoding="utf-8")
 
-    assert json.loads(skills_tool.skill_view("oma-agents", preprocess=False))["success"]
-    assert sync_standalone_agent(tmp_path, "default")["updated"] == ["agent.enabled_toolsets", "approvals.deny", "oma_skills"]
-    assert json.loads(inventory.read_text(encoding="utf-8")) == {"owned": {}, "pruned": []}
-    assert starter.read_text(encoding="utf-8").endswith("Keep my edits")
+    seed_standalone_agents(tmp_path, install_dir=source)
+    starters = sorted(OMA_DEFAULT_STARTER_SKILLS)
+    assert read_mapping(record)["oma_skills"] == [*starters, "humanizer"]
+    for root in (tmp_path / "skills" / "oma", tmp_path / "oma-bundle" / "skills" / "oma"):
+        assert (root / "oma-campaigns" / "SKILL.md").read_bytes() == (shipped / "oma-campaigns" / "SKILL.md").read_bytes()
+    assert not (tmp_path / "skills" / "oma-brand").exists()
+    assert json.loads(inventory.read_text(encoding="utf-8"))["owned"] == {name: f"oma/{name}" for name in starters}
+    loaded = json.loads(skills_tool.skill_view("oma-agents", preprocess=False))
+    assert loaded["success"] and Path(loaded["skill_dir"]) == tmp_path / "skills" / "oma" / "oma-agents"
 
 
 def test_sync_rejects_non_standalone_or_missing_profiles(tmp_path, monkeypatch):

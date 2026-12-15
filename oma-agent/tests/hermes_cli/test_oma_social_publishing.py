@@ -20,7 +20,7 @@ bundle = oma_campaign_fixtures.bundle
 
 AUTHOR = "demo__worker"
 PUBLISHER = "demo__publisher"
-CHANNELS = Path(__file__).resolve().parents[2] / "skills/oma/oma-campaigns/channels"
+CHANNELS = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns/channels"
 IMAGE = {"asset_id": "hero", "kind": "image", "url": "https://cdn.example/hero.jpg", "alt_text": "A lime clog."}
 ACCOUNTS = [{"id": "1784", "name": "Shiva", "handle": "shiva.r"},
             {"id": "1785", "name": "Sneaker Lab", "handle": "sneakerlab"}]
@@ -121,20 +121,18 @@ def test_agent_can_submit_separate_publications_to_two_explicit_accounts(bundle,
 
 @pytest.mark.parametrize("options", [ACCOUNTS[:1], ACCOUNTS])
 @pytest.mark.parametrize("kind", ["post", "reply"])
-def test_options_without_an_explicit_account_remain_an_unqueued_draft(bundle, clock, options, kind):
+def test_options_without_an_explicit_account_are_refused_until_one_is_chosen(bundle, clock, options, kind):
     home = _campaign(bundle, "yolo", {"id": "brand", "name": "Shiva", "description": "Clogs."})
     draft = {"kind": kind, "platform": "x", "content": {"text": "Thanks!"}, "account_options": options,
              "scheduled_at": publications._now()}
     if kind == "reply":
         draft["target"] = {"id": "original-comment"}
-    saved = publications.save_publication(home, "demo", AUTHOR, draft)
-    assert saved["status"] == "draft" and saved["task_id"] is None
-    assert "account" not in saved and "account_choice" not in saved
+    with pytest.raises(publications.PublicationError, match="connected accounts") as refused:
+        publications.save_publication(home, "demo", AUTHOR, draft)
+    assert refused.value.status == 422
     assert publications.list_publications(home, "demo")["publications"] == []
-    selected = publications.save_publication(home, "demo", AUTHOR, {**draft, "account": options[-1]},
-                                             publication_id=saved["id"], revision=1)
-    assert selected["id"] == saved["id"] and selected["revision"] == 2
-    assert selected["account"] == options[-1] and selected["task_id"]
+    selected = publications.save_publication(home, "demo", AUTHOR, {**draft, "account": options[-1]})
+    assert selected["revision"] == 1 and selected["account"] == options[-1] and selected["task_id"]
     assert len(publications.list_publications(home, "demo")["publications"]) == 1
 
 

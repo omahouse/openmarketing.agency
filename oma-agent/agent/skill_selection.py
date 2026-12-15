@@ -23,10 +23,9 @@ OMA_ANALYST_SKILLS = frozenset({
     "analytics-dataset", "ga4-analytics", "google-search-analytics", "composio-analytics", "social-media-analytics",
 })
 OMA_SKILL_INVENTORY = ".oma-managed.json"
-DEFAULT_ONLY_BUNDLED_SKILLS = frozenset({"open-webui"})
 # Folders of a default-only skill every campaign profile may still read with skill_view: OMA's cards, personas and
-# bundle skills point all roles at oma-campaigns' channel rules, references and plays. The skill itself (SKILL.md,
-# scripts) stays the default profile's.
+# bundle skills point all roles at oma-campaigns' channel rules, references and plays. Campaign profiles read them
+# from the shared bundle; the skill itself (SKILL.md, scripts) stays the default profile's.
 OMA_SHARED_GUIDANCE = {"oma-campaigns": frozenset({"channels", "references", "plays"})}
 
 
@@ -61,10 +60,10 @@ def profile_excluded_skills(home: Path | None = None, *, include_pruned: bool = 
         excluded = OMA_RETIRED_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS | OMA_ANALYST_SKILLS
         starters = OMA_DEFAULT_STARTER_SKILLS
     elif resolved == root / "profiles" / "maintenance":
-        excluded = OMA_DEFAULT_ONLY_SKILLS | DEFAULT_ONLY_BUNDLED_SKILLS | OMA_ANALYST_SKILLS
+        excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_ANALYST_SKILLS
         starters = OMA_MAINTENANCE_ONLY_SKILLS
     else:
-        excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS | DEFAULT_ONLY_BUNDLED_SKILLS
+        excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS
         if resolved.name.endswith("__analyst"):
             from hermes_cli.oma_campaigns.analytics_cron import analyst_profile
 

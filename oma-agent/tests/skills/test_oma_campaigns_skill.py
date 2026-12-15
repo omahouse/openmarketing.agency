@@ -444,11 +444,11 @@ def test_campaign_publications_handoff(bundle, capsys, mode, legacy):
 
 
 @pytest.mark.parametrize("mode", ["approve", "control", "yolo"])
-def test_campaign_keeps_unaddressed_content_out_of_approvals_until_completed(bundle, mode, capsys):
-    from agent.runtime_scope import bind_profile_scope
+def test_campaign_refuses_unaddressed_content_and_routes_a_legacy_draft_once_addressed(bundle, mode):
     from hermes_cli.config import atomic_config_write
     from hermes_cli.oma_campaigns import publications
     from hermes_cli.oma_campaigns.source import read_mapping
+    from tests.oma_campaign_fixtures import legacy_draft
 
     home, source, main = bundle
     path = source / "campaigns/demo/config.yaml"
@@ -458,32 +458,32 @@ def test_campaign_keeps_unaddressed_content_out_of_approvals_until_completed(bun
     scope = (home, "demo")
     author = (*scope, "demo__worker")
     body = {"kind": "reply", "content": {"text": "Finished copy without publishing access."}, "scheduled_at": _release_now()}
-    draft = publications.save_publication(*author, body)
-    item = draft["id"]
-    assert draft["status"] == "draft" and draft["approval"] is None and draft["task_id"] is None
-    capsys.readouterr()
-    with bind_profile_scope(home / "profiles/demo__worker", hydrate_secrets=False):
-        assert publications.main(["show", item]) == 0
-    assert json.loads(capsys.readouterr().out) == draft
+    addressed = {**body, "platform": "x", "account": {"id": "assigned-account"}}
+    for unaddressed in (body, addressed):  # no account, then no reply target
+        with pytest.raises(publications.PublicationError, match="connected accounts") as refused:
+            publications.save_publication(*author, unaddressed)
+        assert refused.value.status == 422
     assert publications.list_publications(*scope)["publications"] == []
+
+    item = legacy_draft(home, {key: value for key, value in body.items() if key != "scheduled_at"},
+                        scheduled_at=_release_now())
     with pytest.raises(publications.PublicationError, match="not available"):
         publications.claim_publication(*scope, "demo__publisher", item, 1)
     if mode != "yolo":
         with pytest.raises(publications.PublicationError, match="destination"):
             publications.approve_publication(*scope, item, 1, "owner")
+    with pytest.raises(publications.PublicationError, match="connected accounts"):
+        publications.save_publication(*author, addressed, publication_id=item, revision=1)
 
-    addressed = {**body, "platform": "x", "account": {"id": "assigned-account"}}
-    draft = publications.save_publication(*author, addressed, publication_id=item, revision=1)
-    assert draft["status"] == "draft"  # The reply target is still missing.
     addressed["target"] = {"id": "assigned-thread"}
-    queued = publications.save_publication(*author, addressed, publication_id=item, revision=2)
-    assert queued["id"] == item and queued["revision"] == 3
+    queued = publications.save_publication(*author, addressed, publication_id=item, revision=1)
+    assert queued["id"] == item and queued["revision"] == 2
     assert publications.list_publications(*scope)["publications"] == [queued]
     if mode != "yolo":
         assert queued["status"] == "pending_approval" and not queued["task_id"]
         with pytest.raises(publications.PublicationError, match="changed"):
-            publications.approve_publication(*scope, item, 2, "owner")
-        queued = publications.approve_publication(*scope, item, 3, "owner", schedule_version=queued["schedule_version"])
+            publications.approve_publication(*scope, item, 1, "owner")
+        queued = publications.approve_publication(*scope, item, 2, "owner", schedule_version=queued["schedule_version"])
     assert queued["status"] == "approved" and queued["task_id"]
     from hermes_cli.kanban_db_connect import connect_closing
     from hermes_cli.kanban_db_dispatch import dispatch_once
@@ -492,11 +492,11 @@ def test_campaign_keeps_unaddressed_content_out_of_approvals_until_completed(bun
         spawned = []
         dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned.append(card.id))
         assert spawned == [queued["task_id"]]
-    claim = publications.claim_publication(*scope, "demo__publisher", item, 3)
+    claim = publications.claim_publication(*scope, "demo__publisher", item, 2)
     assert {key: claim[key] for key in addressed} == addressed
 
 
-def test_saving_draft_preserves_publications_in_pre_upgrade_database(bundle):
+def test_saving_publication_preserves_publications_in_pre_upgrade_database(bundle):
     from hermes_cli.oma_campaigns.publications import list_publications, save_publication
     from hermes_cli.oma_campaigns.storage import _INDEX, _PUBLICATIONS, _REVISIONS
 
@@ -517,10 +517,10 @@ def test_saving_draft_preserves_publications_in_pre_upgrade_database(bundle):
     previous = list_publications(home, "demo")["publications"]
     assert previous[0]["id"] == item and previous[0]["revision"] == 2
     assert not (directory / "data.sqlite3").exists()
-    draft = save_publication(home, "demo", "demo__worker", {"kind": "post", "content": {"text": "Keep me"},
+    saved = save_publication(home, "demo", "demo__worker", {**content, "content": {"text": "Keep me"},
                                                             "scheduled_at": _release_now()})
-    assert draft["status"] == "draft"
-    assert list_publications(home, "demo", limit=1)["publications"] == previous
+    assert saved["status"] == "pending_approval"
+    assert list_publications(home, "demo")["publications"][1:] == previous
     with closing(sqlite3.connect(directory / "data.sqlite3")) as conn:
         assert conn.execute("SELECT revision FROM publication_revisions WHERE publication_id = ? ORDER BY revision",
                             (item,)).fetchall() == [(1,), (2,)]
@@ -1542,7 +1542,7 @@ def test_campaign_helper_uses_installed_runtime(bundle, run_campaign_script):
     from hermes_cli._startup_fast import project_root_str
 
     _, source, _ = bundle
-    helper = Path(project_root_str()) / "skills/oma/oma-campaigns/scripts/campaign.py"
+    helper = Path(project_root_str()) / "oma-bundle/skills/oma/oma-campaigns/scripts/campaign.py"
     result = run_campaign_script(helper, "status", "demo")
     assert result.returncode == 1, result.stderr
     assert "not installed; run install demo" in result.stderr
@@ -1559,7 +1559,7 @@ def test_social_play_drafts_hourly_jobs_without_installing(bundle, run_campaign_
 
     home, source, _ = bundle
     root = Path(project_root_str())
-    skill = root / "skills/oma/oma-campaigns"
+    skill = root / "oma-bundle/skills/oma/oma-campaigns"
     campaign = source / "campaigns/demo/config.yaml"
     atomic_config_write(campaign, {**read_mapping(campaign), "integrations": ["instagram"]})
     before = campaign.read_bytes()
@@ -1597,7 +1597,7 @@ def test_team_lead_review_runs_at_least_daily(bundle, run_campaign_script, play,
 
     home, _, _ = bundle
     root = Path(project_root_str())
-    result = run_campaign_script(root / "skills/oma/oma-campaigns/scripts/plays.py", "jobs", "demo", "--home",
+    result = run_campaign_script(root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py", "jobs", "demo", "--home",
                                  str(home), "--json", "--play", play, "--agent", "orchestrator",
                                  "--sources", "Verified sources", PYTHONPATH=str(root))
     assert result.returncode == 0, result.stdout + result.stderr
@@ -1616,7 +1616,7 @@ def test_play_accepts_connector_writes_without_a_channel_allowlist(bundle, run_c
 
     home, _, _ = bundle
     root = Path(__file__).resolve().parents[2]
-    script = root / "skills/oma/oma-campaigns/scripts/plays.py"
+    script = root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py"
 
     def run(*args):
         return run_campaign_script(script, *args, "--home", str(home), "--json", PYTHONPATH=str(root))
@@ -1638,7 +1638,7 @@ def test_bundled_plays_show_valid_existing_campaign_records():
     from hermes_cli.oma_campaigns.integrations import canonical_integration_id, integration_catalog
     from hermes_cli.oma_campaigns.schema import validate_record
 
-    skill = Path(__file__).resolve().parents[2] / "skills/oma/oma-campaigns"
+    skill = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns"
     examples = sorted((skill / "plays").glob("*/example.md"))
     assert examples
     resource = files("hermes_cli.oma_campaigns").joinpath("schemas", "composio-categories.json")

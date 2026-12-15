@@ -18,13 +18,3 @@ Hermes 在执行 `hermes update` 时也会同步内置技能，但同步清单�
 |---|---|---|
 | [`computer-use`](/user-guide/skills/bundled/autonomous-ai-agents/autonomous-ai-agents-computer-use) | 控制桌面应用。 | `autonomous-ai-agents/computer-use` |
 | [`hermes-agent`](/user-guide/skills/bundled/autonomous-ai-agents/autonomous-ai-agents-hermes-agent) | 配置、扩展或贡献 Hermes Agent。 | `autonomous-ai-agents/hermes-agent` |
-
-## oma
-
-| 技能 | 描述 | 路径 |
-|---|---|---|
-| [`oma-agents`](/user-guide/skills/bundled/oma/oma-oma-agents) | 管理代理设置和供后续使用的文件。 | `oma/oma-agents` |
-| [`oma-brand`](/user-guide/skills/bundled/oma/oma-oma-brand) | 管理品牌标识、素材和知识。 | `oma/oma-brand` |
-| [`oma-campaigns`](/user-guide/skills/bundled/oma/oma-oma-campaigns) | 管理 OMA 剧本和代理。 | `oma/oma-campaigns` |
-| [`oma-onboarding`](/user-guide/skills/bundled/oma/oma-oma-onboarding) | 通过一个网址设置品牌、活动和代理。 | `oma/oma-onboarding` |
-| [`oma-playbook`](/user-guide/skills/bundled/oma/oma-oma-playbook) | 管理品牌的营销计划及策略。 | `oma/oma-playbook` |

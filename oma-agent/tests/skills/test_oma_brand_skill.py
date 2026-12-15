@@ -8,15 +8,14 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 
-from tools.skills_sync import sync_skills
+from tests.oma_starters import install_oma_starters
 from tools.skills_tool import skill_view
 
 
 def test_oma_brand_loads_in_a_fresh_profile(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
 
-    result = sync_skills(quiet=True)
-    assert "oma-brand" in result["copied"]
+    assert (install_oma_starters(tmp_path) / "oma-brand").is_dir()
     loaded = json.loads(skill_view("oma-brand"))
     assert loaded["success"], loaded
     assert loaded["name"] == "oma-brand"
@@ -32,7 +31,7 @@ def test_oma_brand_loads_in_a_fresh_profile(tmp_path, monkeypatch):
 @pytest.fixture
 def visual_helper(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    sync_skills(quiet=True)
+    install_oma_starters(tmp_path)
     skill = json.loads(skill_view("oma-brand"))
     helper = Path(skill["skill_dir"]) / "scripts" / "visual_reference.py"
     return runpy.run_path(str(helper))

@@ -19,7 +19,7 @@ def oma_launcher(tmp_path):
     home = tmp_path / "oma profile"
     home.mkdir()
     for skill in ("oma-onboarding", "oma-creatives", "oma-brand"):
-        shutil.copytree(root / "skills/oma" / skill, home / "skills/oma" / skill,
+        shutil.copytree(root / "oma-bundle/skills/oma" / skill, home / "skills/oma" / skill,
                         ignore=shutil.ignore_patterns("__pycache__"))
     launcher = tmp_path / "bin/hermes"
     launcher.parent.mkdir()

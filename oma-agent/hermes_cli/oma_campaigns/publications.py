@@ -60,6 +60,9 @@ _MAX_ANSWER = 1000
 # The publication schema's own limits, checked first so a reviewer reads what to change.
 _MAX_EDIT_TEXT = 16000
 _MAX_EDIT_TITLE = 256
+_NO_DESTINATION = ("Name where this goes: its platform, one of the campaign's connected accounts as account, and the "
+                   "target for a reply. If no connected account fits, block the card and ask the operator to connect "
+                   "one in Campaign → Tools.")
 # One wait for a person's step, inside the terminal tool's default 180-second limit; the publisher repeats it.
 PERSON_WAIT_SECONDS = 150
 _SELECT = """SELECT p.*, r.draft FROM publications p JOIN publication_revisions r
@@ -326,16 +329,17 @@ _CALENDAR_LIMIT = 500
 _OPEN_STATUSES = ("draft", "pending_approval", "approved", "publishing")
 
 
-def _calendar_rows(conn: sqlite3.Connection, start: str, end: str) -> list[sqlite3.Row]:
+def _calendar_rows(conn: sqlite3.Connection, start: str, end: str, include_drafts: bool) -> list[sqlite3.Row]:
     # Timestamps are stored as canonical UTC ISO strings, so they compare in time order as text.
     columns = {entry[1] for entry in conn.execute("PRAGMA table_info(publications)")}
     scheduled = "p.scheduled_at" if "scheduled_at" in columns else "NULL"
     published = "COALESCE(json_extract(p.result, '$.published_at'), p.updated_at)"
     open_slots = ",".join("?" for _ in _OPEN_STATUSES)
+    drafts = "" if include_drafts else " AND p.status != 'draft'"
     return conn.execute(
-        _SELECT + f" WHERE (p.status = 'published' AND {published} >= ? AND {published} < ?)"
+        _SELECT + f" WHERE ((p.status = 'published' AND {published} >= ? AND {published} < ?)"
         f" OR (p.status != 'published' AND {scheduled} >= ? AND {scheduled} < ?)"
-        f" OR (p.status IN ({open_slots}) AND {scheduled} IS NULL) ORDER BY p.seq DESC LIMIT ?",
+        f" OR (p.status IN ({open_slots}) AND {scheduled} IS NULL)){drafts} ORDER BY p.seq DESC LIMIT ?",
         (start, end, start, end, *_OPEN_STATUSES, _CALENDAR_LIMIT + 1),
     ).fetchall()
 
@@ -359,10 +363,11 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
     }
 
 
-def _calendar_campaign(home: Path, campaign_id: str, start: str, end: str) -> tuple[list[dict], bool]:
+def _calendar_campaign(home: Path, campaign_id: str, start: str, end: str,
+                       include_drafts: bool) -> tuple[list[dict], bool]:
     directory, config = _campaign(home, campaign_id)
     with connect_campaign_data(directory) as conn:
-        rows = _calendar_rows(conn, start, end) if conn else []
+        rows = _calendar_rows(conn, start, end, include_drafts) if conn else []
     items = [_calendar_item(campaign_id, config, _view(row)) for row in rows[:_CALENDAR_LIMIT]]
     held = [item["task_id"] for item in items if item["status"] == "approved" and item["scheduled_at"] and item["task_id"]]
     board = config.get("kanban_board")
@@ -375,9 +380,11 @@ def _calendar_campaign(home: Path, campaign_id: str, start: str, end: str) -> tu
     return items, len(rows) > _CALENDAR_LIMIT
 
 
-def calendar_publications(home: Path, start: str, end: str, *, campaign_id: str | None = None) -> dict:
+def calendar_publications(home: Path, start: str, end: str, *, campaign_id: str | None = None,
+                          include_drafts: bool = True) -> dict:
     """Saved publications on the calendar: when each goes live (its release time) or went live (published), between
-    ``start`` and ``end``, plus open ones with no release time yet, which go out as soon as they are approved."""
+    ``start`` and ``end``, plus open ones with no release time yet, which go out as soon as they are approved.
+    Agents see drafts so they don't book a taken slot; people don't, since a draft cannot go live as it is."""
     start, end = _canonical_schedule(start), _canonical_schedule(end)
     if not datetime.fromisoformat(start) < datetime.fromisoformat(end) <= datetime.fromisoformat(start) + _CALENDAR_SPAN:
         raise PublicationError(422, "Choose a calendar range that ends after it starts, at most 62 days long.")
@@ -388,7 +395,7 @@ def calendar_publications(home: Path, start: str, end: str, *, campaign_id: str 
     items, unavailable, truncated = [], [], False
     for current in ids:
         try:
-            found, more = _calendar_campaign(home, current, start, end)
+            found, more = _calendar_campaign(home, current, start, end, include_drafts)
         except PublicationError as exc:
             if campaign_id is not None:
                 raise
@@ -478,6 +485,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
     payload, ready, warnings = _prepare_draft(draft)
+    if not ready:
+        # Saved work always enters approval or delivery; an unrouted copy would wait where no one acts on it.
+        raise PublicationError(422, _NO_DESTINATION)
     from .media import check_draft_media  # media imports this module, so it is resolved at call time
     check_draft_media(home, campaign_id, draft, publication_id=publication_id)
     if publication_id is None and draft["kind"] == "directory-listing":
@@ -508,8 +518,8 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
             _check_revision(row, revision)
             if row["status"] not in ("draft", "pending_approval"):
                 raise PublicationError(409, "Only drafts and publications awaiting approval can be edited.")
-        automatic = ready and automatic_approval(config, draft)
-        status = ("approved" if automatic else "pending_approval") if ready else "draft"
+        automatic = automatic_approval(config, draft)
+        status = "approved" if automatic else "pending_approval"
         if automatic:
             _publisher(home, config)
         if row is None:
@@ -1549,7 +1559,7 @@ def main(argv=None) -> int:
         epilog="scheduled_at is required: the exact time the publication should go live, as an ISO-8601 timestamp with "
                "an explicit UTC offset; the current time for a reply or anything urgent. It is shown on the campaign "
                "calendar and OMA holds delivery until then. "
-               "Choose one connected destination as account per save. Without an account, OMA saves a draft. "
+               "Choose one connected destination as account per save; OMA refuses a save without one. "
                "To publish to more than one account, submit a separate publication for each. Replies also require a target. "
                "A pull request is kind pull-request on platform github: account {id: owner/repo}, target {id: base "
                "branch, url: the repository page}, content.title the pull request title and content.text its "

@@ -7,7 +7,7 @@ import sys
 import pytest
 from ruamel.yaml import YAML
 
-SKILL = Path(__file__).resolve().parents[2] / "skills/oma/oma-brand"
+SKILL = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-brand"
 SCRIPT = SKILL / "scripts/validate_search.py"
 
 
