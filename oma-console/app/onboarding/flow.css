@@ -30,3 +30,31 @@
   font-weight: 600;
 }
 .flow-bar-link:hover { color: var(--ds-ink); }
+
+/* Shared by the plan screens: the way out at the top left, a thought's typing dots, and a small spinner. */
+.flow-topbar-close {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  color: var(--ds-label);
+}
+.flow-topbar-close:hover { background: rgba(0, 0, 0, 0.05); color: var(--ds-ink); }
+.flow-typing { display: inline-flex; flex: none; gap: 3px; padding-bottom: 6px; }
+.flow-typing i { width: 4px; height: 4px; border-radius: 50%; background: var(--ds-warm); animation: flow-typing 1.2s ease-in-out infinite; }
+.flow-typing i:nth-child(2) { animation-delay: 0.15s; }
+.flow-typing i:nth-child(3) { animation-delay: 0.3s; }
+.flow-spinner {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ds-spin 1s linear infinite;
+}
+@keyframes flow-typing { 0%, 100% { opacity: 0.2; } 25% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .flow-typing i, .flow-spinner { animation: none; }
+}
