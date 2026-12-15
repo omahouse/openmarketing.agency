@@ -61,7 +61,9 @@ export function host(url: string | undefined) {
 export function who(item: Item) {
   const { account, platform } = item;
   const handle = account.handle.replace(/^@/, "");
-  const name = account.displayName || handle || (item.accountChoice === "choose" ? "Your account" : platformName(platform));
+  // One the owner posts themselves may name no account: it goes out as them.
+  const name = account.displayName || handle || (item.accountChoice === "choose" ? "Your account"
+    : item.delivery === "person" ? "You" : platformName(platform));
   return { name, handle, avatar: account.avatar, initial: initialOf(name) };
 }
 

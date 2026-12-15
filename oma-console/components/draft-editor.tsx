@@ -134,7 +134,7 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
         setSaving(false);
         return setError(outcome.error);
       }
-      if (operation === "edit") setNotice("Saved. Approve it when it reads right.");
+      if (operation === "edit") setNotice(pending ? "Saved. Approve it when it reads right." : "Saved. Post these words from your account.");
       else {
         setDone(true);
         setNotice("Approved. The publisher takes it from here.");
@@ -174,6 +174,13 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
           <h1>{draftHeadline(item)} <span className="de-pill" data-status={item.status}>{statusLabels[item.status] ?? item.status}</span></h1>
           <p>{platformName(item.platform)} · {shapeLabel(item).toLowerCase()} · by {author.name}</p>
         </div>
+        {!pending && editable && dirty && <div className="de-acts">
+          <button type="button" className="qb" disabled={busy}
+            onClick={() => { setText(item.content.text); setTitle(item.content.title ?? ""); }}>
+            <RotateCcw size={14} aria-hidden="true" />Undo changes</button>
+          <button type="button" className="cb pri q-cush" disabled={busy || !text.trim()} onClick={() => run("edit")}>
+            {busy ? "Saving…" : "Save"}</button>
+        </div>}
         {pending && !fields && <div className="de-acts">
           {dirty && <button type="button" className="qb" disabled={busy}
             onClick={() => { setText(item.content.text); setTitle(item.content.title ?? ""); }}>

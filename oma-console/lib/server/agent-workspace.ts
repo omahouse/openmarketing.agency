@@ -32,6 +32,8 @@ export const nativeCampaignPublication = z.object({
   id: publicationId, revision: publicationRevision,
   status: z.enum(["pending_approval", "approved", "publishing", "published", "failed"]),
   platform: z.string(), kind: z.enum(["post", "reply", "directory-listing", "product-launch", "pull-request"]),
+  // Who posts it: OMA's publisher, or the owner from their own account ("you post"); and until when it is worth it.
+  delivery: z.enum(["oma", "person"]).optional(), post_by: z.string().optional(),
   directory_terms_url: z.literal("https://shapelessai.com/ai-tools/terms").optional(),
   directory_state: z.enum(["prepared", "submitting", "awaiting-verification", "verifying", "ready-to-publish",
     "publishing-listing", "queued", "live",
@@ -64,6 +66,8 @@ export const nativeCampaignPublication = z.object({
   author: z.string().optional(),
   approval: z.object({ revision: publicationRevision, source: z.enum(["human", "automatic"]), by: z.string().nullable(), at: z.string() }).nullable(),
   result: z.object({ provider_id: z.string(), url: z.string().optional(), published_at: z.string() })
+    // The owner posted it themselves; the link comes from them or, later, from the publisher.
+    .or(z.object({ posted_by: z.literal("person"), by: z.string(), url: z.string().optional(), published_at: z.string() }))
     .or(z.object({ error: z.string(), next_step: z.enum(["manual", "wait_for_message", "revise", "reconnect", "already_listed",
       "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only"]).optional(), questions: z.array(z.string()).optional() }))
     .nullable(),
@@ -1180,15 +1184,16 @@ export async function editWorkspacePublication(id: string, item: string,
   if (!publicationId.safeParse(item).success) throw new WorkspaceRequestError(404, "Publication not found.");
   const result = nativeCampaignPublication.safeParse(
     await workspaceRequest(`${publicationsPath(id)}/${item}/edit`, body, "POST"));
+  // A "you post" publication can still be corrected after approval, so its edit stays approved.
   if (!result.success || result.data.id !== item || result.data.revision !== body.revision + 1
-    || result.data.status !== "pending_approval") {
+    || (result.data.status !== "pending_approval" && !(result.data.status === "approved" && result.data.delivery === "person"))) {
     throw new WorkspaceRequestError(502, "The agent workspace returned an invalid publication update.");
   }
   return result.data;
 }
 
 /** Deletes a publication that hasn't gone out, with its publisher card, so it never goes out. */
-export async function deleteWorkspacePublication(id: string, item: string, body: { revision: number; approver: string }) {
+export async function deleteWorkspacePublication(id: string, item: string, body: { revision: number; approver: string; reason?: string }) {
   if (!publicationId.safeParse(item).success) throw new WorkspaceRequestError(404, "Publication not found.");
   let reply: unknown;
   try {
@@ -1220,7 +1225,7 @@ export async function answerWorkspacePublication(id: string, item: string,
 }
 
 export async function mutateWorkspacePublication(id: string, item: string,
-  operation: "approve" | "schedule" | "post-now" | "person-done",
+  operation: "approve" | "schedule" | "post-now" | "person-done" | "posted",
   body: { revision: number; schedule_version?: number; [key: string]: unknown }) {
   const path = publicationsPath(id);
   if (!publicationId.safeParse(item).success) throw new WorkspaceRequestError(404, "Publication not found.");

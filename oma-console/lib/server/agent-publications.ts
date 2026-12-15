@@ -43,9 +43,12 @@ function reviewAccount(account: { id: string; name?: string; handle?: string; av
 
 const publication = nativeCampaignPublication
   .refine((value) => (value.content.text.trim() || value.content.media?.length) && (value.kind !== "reply" || value.target)
-    && (value.account || (value.account_choice === "choose" && value.account_options?.length)))
+    && (value.account || (value.account_choice === "choose" && value.account_options?.length) || value.delivery === "person"))
   .transform(({ account, account_options, account_choice, content, target, approval, result, ...value }) => ({
     id: value.id, revision: value.revision, status: value.status, platform: value.platform, kind: value.kind,
+    /** "person": the owner posts it from their own account and taps "I posted it"; OMA never posts it. */
+    ...(value.delivery === "person" && { delivery: "person" as const }),
+    ...(value.delivery === "person" && instant(value.post_by) && { postBy: instant(value.post_by) as string }),
     ...(value.directory_state && { directoryState: value.directory_state }),
     ...(value.directory_detail && { directoryDetail: value.directory_detail }),
     ...(value.directory_sent_at && { directorySentAt: value.directory_sent_at }),
@@ -110,7 +113,9 @@ const publication = nativeCampaignPublication
     approval: approval ? { approvedBy: approval.by ?? "", approvedAt: approval.at, source: approval.source } : null,
     result: result && "provider_id" in result ? { providerId: result.provider_id,
       url: ["wordpress", "ghost", "listmonk"].includes(value.platform) ? cmsLink(result.url) : httpsLink(result.url),
-      publishedAt: result.published_at } : null,
+      publishedAt: result.published_at }
+      : result && "posted_by" in result ? { providerId: "", url: httpsLink(result.url), publishedAt: result.published_at, postedByPerson: true as const }
+      : null,
   }));
 
 const cursor = z.number().int().positive();
@@ -273,9 +278,23 @@ export async function deleteCampaignPublication(campaignId: string, id: string, 
   if (!workspaceId.safeParse(campaignId).success || !publicationId.safeParse(id).success) {
     throw new WorkspaceRequestError(404, "Publication not found.");
   }
-  const reviewed = z.object({ revision: publicationRevision, approver: z.string().min(1).max(128) }).safeParse(input);
+  const reviewed = z.object({ revision: publicationRevision, approver: z.string().min(1).max(128),
+    reason: z.string().trim().min(1).max(200).optional() }).safeParse(input);
   if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
   return deleteWorkspacePublication(campaignId, id, reviewed.data);
+}
+
+/** The owner posted a "you post" publication themselves, with its link when they have it. */
+export async function markCampaignPublicationPosted(campaignId: string, id: string, input: unknown) {
+  if (!workspaceId.safeParse(campaignId).success || !publicationId.safeParse(id).success) {
+    throw new WorkspaceRequestError(404, "Publication not found.");
+  }
+  const posted = z.object({ revision: publicationRevision, approver: z.string().min(1).max(128),
+    url: z.string().trim().max(2048).optional() }).safeParse(input);
+  if (!posted.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
+  const { url, ...rest } = posted.data;
+  if (url && !/^https?:\/\/\S+$/.test(url)) throw new WorkspaceRequestError(422, "Paste the link to your post (it starts with https://).");
+  return mutateWorkspacePublication(campaignId, id, "posted", { ...rest, ...(url && { url }) });
 }
 
 const reviewedSchedule = z.object({ revision: publicationRevision, schedule_version: publicationScheduleVersion,

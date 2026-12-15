@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/dal";
-import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, postCampaignPublicationNow } from "@/lib/server/agent-publications";
+import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow } from "@/lib/server/agent-publications";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
 import { saveCampaignIntegrationConnection, updateCampaignIntegrations, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
@@ -162,8 +162,17 @@ export async function updateCampaignPublicationAction(
       return { message: "Thanks. The publisher is carrying on." };
     }
     if (operation === "delete") {
-      await deleteCampaignPublication(campaignId, publicationId, { revision: reviewed.revision, approver: user.id });
-      return { message: "Deleted. It won’t go out." };
+      const reason = form.get("reason");
+      await deleteCampaignPublication(campaignId, publicationId, { revision: reviewed.revision, approver: user.id,
+        ...(typeof reason === "string" && reason.trim() && { reason: reason.trim() }) });
+      return { message: typeof reason === "string" && reason.trim() ? "Skipped. OMA learns from the reason." : "Deleted. It won’t go out." };
+    }
+    if (operation === "posted") {
+      const url = form.get("url");
+      const posted = await markCampaignPublicationPosted(campaignId, publicationId, { revision: reviewed.revision, approver: user.id,
+        ...(typeof url === "string" && url.trim() && { url: url.trim() }) });
+      return { message: posted.result && "url" in posted.result && posted.result.url
+        ? "Thanks. OMA tracks replies to your post." : "Thanks. OMA finds your post and tracks replies to it." };
     }
     if (operation === "account") {
       const password = form.get("password");
