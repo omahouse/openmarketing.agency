@@ -7,15 +7,20 @@
 
 "use client";
 
-import { ArrowRight, ArrowUp, MessageSquare, Minus, Plus, Ship, X } from "lucide-react";
+import { ArrowRight, ArrowUp, FileText, MessageSquare, Minus, Paperclip, Plus, Ship, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import { Cushion } from "@/components/design-system";
+import { fileSize, maxAttachmentBytes, maxAttachments, uploadAttachment, type ChatAttachment } from "@/lib/chat-attachments";
 import type { CampaignPreview } from "@/lib/onboarding-findings";
 
 import { planDiff, revisionReply, type PlanChange } from "./plan-diff";
 
-export type PlanMessage = { id: number; from: "you" | "lead"; text: string; changes?: PlanChange[]; steer?: true };
+/** A file a message carried, as its bubble shows it. */
+export type SentFile = { name: string; size: number };
+export type PlanMessage = {
+  id: number; from: "you" | "lead"; text: string; changes?: PlanChange[]; steer?: true; files?: SentFile[];
+};
 export type PlanChatState = {
   messages: PlanMessage[];
   /** Campaigns a revision took out, kept so they can be ticked back in. */
@@ -85,6 +90,7 @@ export function usePlanChat(site: string) {
 }
 
 const nextId = (messages: PlanMessage[]) => (messages.at(-1)?.id ?? 0) + 1;
+const sentFiles = (files?: SentFile[]) => files?.length ? { files: files.map(({ name, size }) => ({ name, size })) } : {};
 
 /** The names in first-seen order, with any new campaign after the ones already placed. */
 export function placed(order: string[] | undefined, campaigns: CampaignPreview[]) {
@@ -103,9 +109,9 @@ export function leftOut(state: PlanChatState, campaigns: CampaignPreview[]) {
   return campaigns.map(({ id }) => id).filter((id) => state.left?.includes(id));
 }
 
-/** Records the user's message and the plan it applies to, before the request goes out. */
-export function asked(state: PlanChatState, text: string, campaigns: CampaignPreview[], opening?: string): PlanChatState {
-  return { ...state, messages: [...state.messages, { id: nextId(state.messages), from: "you", text }],
+/** Records the user's message, any files it carries, and the plan it applies to, before the request goes out. */
+export function asked(state: PlanChatState, text: string, campaigns: CampaignPreview[], opening?: string, files?: SentFile[]): PlanChatState {
+  return { ...state, messages: [...state.messages, { id: nextId(state.messages), from: "you", text, ...sentFiles(files) }],
     pending: { before: campaigns, sent: false }, order: placed(state.order, campaigns), opening: state.opening ?? opening };
 }
 
@@ -113,8 +119,9 @@ export function asked(state: PlanChatState, text: string, campaigns: CampaignPre
  * Guidance for the running revision, shown where it was sent: before the team lead's reply even when the revision
  * lands while the guidance is still on its way. The request it guides stays pending.
  */
-export function steered(state: PlanChatState, text: string): PlanChatState {
-  return { ...state, messages: [...state.messages, { id: nextId(state.messages), from: "you", text, steer: true }] };
+export function steered(state: PlanChatState, text: string, files?: SentFile[]): PlanChatState {
+  return { ...state, messages: [...state.messages,
+    { id: nextId(state.messages), from: "you", text, steer: true, ...sentFiles(files) }] };
 }
 
 /** Takes back guidance the revision didn't take, so it goes back in the box instead. */
@@ -159,42 +166,94 @@ function Bubble({ message }: { message: PlanMessage }) {
   return (
     <li className="flow-thread-bubble" data-from={message.from} data-steer={message.steer || undefined}>
       {message.steer && <span className="flow-thread-who">While revising</span>}
-      <p>{message.text}</p>
+      {message.text && <p>{message.text}</p>}
+      {message.files && (
+        <ul className="flow-thread-files" aria-label="Attached files">
+          {message.files.map(({ name, size }, index) => (
+            <li key={`${index}-${name}`}><FileText size={13} aria-hidden="true" /><span>{name}</span><em>{fileSize(size)}</em></li>
+          ))}
+        </ul>
+      )}
       {message.changes && <Changes changes={message.changes} />}
     </li>
   );
 }
 
+/** A file in the box: being saved with the onboarding files, saved, or refused. */
+type Upload = { key: string; name: string; size: number; status: "uploading" | "ready" | "failed"; error?: string; saved?: ChatAttachment };
+const uploadRoute = "/api/onboarding/files";
+
+/**
+ * The files attached in the box. Each is saved with the onboarding files as soon as it's picked, so a message waits
+ * only for files still on their way.
+ */
+function useAttachments() {
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const update = (key: string, change: Partial<Upload>) =>
+    setUploads((current) => current.map((item) => item.key === key ? { ...item, ...change } : item));
+  const attach = (list: FileList | File[]) => {
+    for (const file of [...list].slice(0, Math.max(0, maxAttachments - uploads.length))) {
+      const key = crypto.randomUUID();
+      const tooBig = file.size > maxAttachmentBytes;
+      setUploads((current) => [...current, { key, name: file.name, size: file.size, status: tooBig ? "failed" : "uploading",
+        error: tooBig ? `Larger than ${fileSize(maxAttachmentBytes)}` : undefined }]);
+      if (tooBig) continue;
+      uploadAttachment(file, uploadRoute).then(
+        (saved) => update(key, { status: "ready", saved }),
+        (failure: unknown) => update(key, { status: "failed",
+          error: failure instanceof Error ? failure.message : "Couldn’t attach this file." }),
+      );
+    }
+  };
+  return {
+    uploads, attach, setUploads,
+    saved: uploads.flatMap(({ status, saved }) => status === "ready" && saved ? [saved] : []),
+    uploading: uploads.some(({ status }) => status === "uploading"),
+    remove: (key: string) => setUploads((current) => current.filter((item) => item.key !== key)),
+  };
+}
+
 /**
  * The thread: where the ideas stand, the team lead's opening and how-to, the conversation, a box to ask for changes
- * with the ticked campaigns as chips, and the button that drafts them.
+ * with the ticked campaigns as chips and any attached files, and the button that drafts them.
  */
 export function PlanThread({ total, ticked, opening, messages, revising, sending, steering, error, draft, onSend, onSteer, onUntick }: {
   total: number; ticked: CampaignPreview[]; opening: string; messages: PlanMessage[];
   revising: boolean; sending: boolean; steering: boolean; error?: string;
   /** The Draft button, inside the form that confirms the plan. */
   draft: ReactNode;
-  onSend: (text: string) => void;
-  /** Guides the running revision; false when it didn't take, so the text goes back in the box. */
-  onSteer: (text: string) => Promise<boolean>;
+  onSend: (text: string, files: ChatAttachment[]) => void;
+  /** Guides the running revision; false when it didn't take, so the text and files go back in the box. */
+  onSteer: (text: string, files: ChatAttachment[]) => Promise<boolean>;
   onUntick: (id: string) => void;
 }) {
   const [text, setText] = useState("");
+  const files = useAttachments();
   const id = useId();
   const list = useRef<HTMLOListElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const busy = revising || sending;
   // While a revision runs, a message guides it rather than waiting for it to finish.
   const steers = revising && !sending;
-  const ready = text.trim().length > 0 && !sending && !steering;
+  const ready = (text.trim().length > 0 || files.saved.length > 0) && !files.uploading && !sending && !steering;
+  const canAttach = !sending && !steering && files.uploads.length < maxAttachments;
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [messages.length, busy]);
   const submit = () => {
     if (!ready) return;
     const value = text.trim();
+    const kept = files.uploads;
+    const saved = files.saved;
     setText("");
-    if (steers) void onSteer(value).then((taken) => { if (!taken) setText((current) => current || value); });
-    else onSend(value);
+    files.setUploads([]);
+    if (steers) {
+      void onSteer(value, saved).then((taken) => {
+        if (taken) return;
+        setText((current) => current || value);
+        files.setUploads((current) => current.length ? current : kept);
+      });
+    } else onSend(value, saved);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -224,7 +283,13 @@ export function PlanThread({ total, ticked, opening, messages, revising, sending
           </li>
         )}
       </ol>
-      <form className="flow-thread-compose" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+      <form className="flow-thread-compose" onSubmit={(event) => { event.preventDefault(); submit(); }}
+        onDragOver={(event) => { if (canAttach && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+        onDrop={(event) => {
+          if (!canAttach || !event.dataTransfer.files.length) return;
+          event.preventDefault();
+          files.attach(event.dataTransfer.files);
+        }}>
         {ticked.length > 0 && (
           <ul className="flow-thread-chips" aria-label="Campaigns to draft">
             {ticked.map((campaign) => (
@@ -238,12 +303,42 @@ export function PlanThread({ total, ticked, opening, messages, revising, sending
             ))}
           </ul>
         )}
+        {files.uploads.length > 0 && (
+          <ul className="flow-thread-attached" aria-label="Attached files">
+            {files.uploads.map(({ key, name, size, status, error: problem }) => (
+              <li key={key} data-status={status} title={problem}>
+                {status === "uploading" ? <span className="flow-spinner" aria-hidden="true" /> : <FileText size={13} aria-hidden="true" />}
+                <span>{name}</span>
+                <em role={status === "failed" ? "alert" : undefined}>
+                  {status === "uploading" ? "Attaching…" : status === "failed" ? problem : fileSize(size)}
+                </em>
+                <button type="button" aria-label={`Remove ${name}`} title="Remove" onClick={() => files.remove(key)}>
+                  <X size={11} strokeWidth={2.4} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <label htmlFor={`${id}-box`} className="sr-only">{steers ? "Guide the revision" : "Ask OMA to change a campaign"}</label>
         <textarea id={`${id}-box`} rows={2} maxLength={3900} value={text} disabled={sending} readOnly={steering} onKeyDown={onKeyDown}
           onChange={(event) => setText(event.target.value)}
+          onPaste={(event) => {
+            if (!canAttach || !event.clipboardData.files.length) return;
+            event.preventDefault();
+            files.attach(event.clipboardData.files);
+          }}
           placeholder={sending ? "Sending your change…" : steers ? "Guide the revision while it runs…" : "Ask OMA to change a campaign…"} />
+        <input ref={picker} type="file" multiple hidden tabIndex={-1} onChange={(event) => {
+          if (event.target.files) files.attach(event.target.files);
+          event.target.value = "";
+        }} />
+        <button type="button" className="flow-thread-attach" aria-label="Attach files" title="Attach files"
+          disabled={!canAttach} onClick={() => picker.current?.click()}>
+          <Paperclip size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
         <button type="submit" className="flow-thread-send" aria-label={steers ? "Guide the revision" : "Send to the team lead"}
-          aria-disabled={!ready || undefined} data-ready={ready || undefined}>
+          aria-disabled={!ready || undefined} data-ready={ready || undefined}
+          title={files.uploading ? "Wait for your files to attach" : undefined}>
           {sending || steering ? <span className="flow-spinner" aria-hidden="true" /> : <ArrowUp size={14} strokeWidth={2.4} aria-hidden="true" />}
         </button>
       </form>

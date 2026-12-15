@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireUser } from "@/lib/dal";
+import { planFiles, planRequest } from "@/lib/onboarding-attachments";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
 import { workspaceId, WorkspaceRequestError } from "@/lib/server/agent-workspace";
 import { confirmOnboarding, requestOnboardingChanges, steerOnboardingChanges } from "@/lib/server/onboarding-progress";
@@ -12,9 +13,6 @@ import { readProjectSetup } from "@/lib/server/project-setup";
 
 export type ConfirmState = { error?: string; confirmed?: boolean };
 export type ChangesState = { error?: string; sent?: string };
-
-/** Matches the agent's limit on a change request. */
-const changeLimit = 4000;
 
 async function requireLinkedUser() {
   const user = await requireUser();
@@ -41,14 +39,17 @@ export async function confirmPlan(_previous: ConfirmState, form: FormData): Prom
   return { confirmed: true };
 }
 
-/** Asks oma-agent to revise the plan before it's confirmed. */
+/** Asks oma-agent to revise the plan before it's confirmed. Files saved with the onboarding files (`files`) go with it. */
 export async function requestPlanChanges(_previous: ChangesState, form: FormData): Promise<ChangesState> {
   if (!await requireLinkedUser()) return { error: "Add your project link first." };
   const asked = String(form.get("changes") ?? "").trim();
-  if (!asked) return { error: "Say what you’d like to change." };
+  const files = planFiles(form.get("files"));
+  if (!files) return { error: "Couldn’t send your files. Attach them again." };
   // The plan screen's "Add a campaign" sends a request for one more campaign.
-  const text = form.get("kind") === "add" ? `Add a campaign: ${asked}` : asked;
-  if (text.length > changeLimit) return { error: `Keep it under ${changeLimit.toLocaleString("en")} characters.` };
+  if (form.get("kind") === "add" && !asked) return { error: "Say what you’d like to change." };
+  const request = planRequest(form.get("kind") === "add" ? `Add a campaign: ${asked}` : asked, files);
+  if ("error" in request) return { error: request.error };
+  const { text } = request;
   try {
     await requestOnboardingChanges(text);
   } catch (error) {
@@ -61,12 +62,14 @@ export async function requestPlanChanges(_previous: ChangesState, form: FormData
 
 export type SteerResult = { ok: true } | { ok: false; error: string; idle?: boolean };
 
-/** Gives the running plan revision more guidance, so the user needn't wait for it to finish. */
-export async function steerPlanChanges(text: string): Promise<SteerResult> {
+/** Gives the running plan revision more guidance, with any files saved for it, so the user needn't wait for it to finish. */
+export async function steerPlanChanges(text: string, attached: unknown = []): Promise<SteerResult> {
   if (!await requireLinkedUser()) return { ok: false, error: "Add your project link first." };
-  const guidance = text.trim();
-  if (!guidance) return { ok: false, error: "Say how the revision should change." };
-  if (guidance.length > changeLimit) return { ok: false, error: `Keep it under ${changeLimit.toLocaleString("en")} characters.` };
+  const files = planFiles(attached);
+  if (!files) return { ok: false, error: "Couldn’t send your files. Attach them again." };
+  const request = planRequest(text, files);
+  if ("error" in request) return { ok: false, error: files.length || text.trim() ? request.error : "Say how the revision should change." };
+  const guidance = request.text;
   try {
     await steerOnboardingChanges(guidance);
   } catch (error) {

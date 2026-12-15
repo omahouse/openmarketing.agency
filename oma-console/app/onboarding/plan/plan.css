@@ -79,6 +79,8 @@
   align-self: flex-end;
   width: auto;
   max-width: 260px;
+  /* Its right edge lines up with the team lead's bubbles. */
+  margin-right: max(0px, calc(100% - 280px));
   border-color: transparent;
   border-radius: 12px 12px 0 12px;
   background: #f4f2ee;
@@ -179,6 +181,62 @@
 }
 .flow-thread-send[data-ready] { background: var(--harbor-coal); color: var(--harbor-cream); cursor: pointer; }
 .flow-thread-send:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+/* The paperclip, opposite Send: files go with the message, saved with the onboarding files. */
+.flow-thread-attach {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ds-warm);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.flow-thread-attach:hover:not(:disabled) { background: rgba(0, 0, 0, 0.05); color: var(--ds-ink); }
+.flow-thread-attach:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.flow-thread-attach:disabled { cursor: not-allowed; opacity: 0.4; }
+.flow-thread-attached, .flow-thread-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.flow-thread-files { margin-top: 6px; }
+.flow-thread-attached li, .flow-thread-files li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 4px 0 7px;
+  border-radius: 6px;
+  box-sizing: border-box;
+  background: #f4f2ee;
+  color: var(--ds-warm);
+  font-size: 13px;
+  animation: flow-bubble-in 0.3s cubic-bezier(0.42, 0, 0.58, 1) both;
+}
+.flow-thread-files li { padding-right: 7px; background: rgba(255, 255, 255, 0.7); }
+.flow-thread-attached li > span, .flow-thread-files li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-thread-attached em, .flow-thread-files em { flex: none; color: var(--ds-cool); font-size: 12px; font-style: normal; }
+.flow-thread-attached li[data-status="failed"] { background: var(--harbor-peach-top); color: #6a3320; }
+.flow-thread-attached li[data-status="failed"] em { color: #9a3b1e; }
+.flow-thread-attached svg, .flow-thread-files svg { flex: none; }
+.flow-thread-attached button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.flow-thread-attached button:hover { background: rgba(0, 0, 0, 0.08); }
 .flow-thread > .ds-problem { margin: 0; }
 .flow-thread-draft.ds-cushion { width: 280px; max-width: 100%; height: 38px; gap: 8px; border-radius: 12px; font-size: 14px; }
 
@@ -453,9 +511,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flow-thread-bubble, .flow-thread-chips li, .flow-idea, .flow-drawer-scrim, .flow-drawer-panel, .flow-sail,
+  .flow-thread-bubble, .flow-thread-chips li, .flow-thread-attached li, .flow-thread-files li, .flow-idea, .flow-drawer-scrim, .flow-drawer-panel, .flow-sail,
   .flow-sail-voyage, .flow-sail-head, .flow-sail-head > span, .flow-sail-stack, .flow-sail-thought, .flow-sail-thought .flow-typing { animation: none; }
-  .flow-idea, .flow-idea-band, .flow-idea-tick, .flow-idea-tick svg, .flow-thread-send { transition: none; }
+  .flow-idea, .flow-idea-band, .flow-idea-tick, .flow-idea-tick svg, .flow-thread-send, .flow-thread-attach { transition: none; }
   .flow-sail-voyage { translate: 0 0; }
   .flow-sail-thought:not([data-step="1"]) { opacity: 0; }
 }

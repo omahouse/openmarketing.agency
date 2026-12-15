@@ -17,6 +17,7 @@ import {
 import {
   ChannelMark, CrewStack, Cushion, findings, HarborWord, roleLabel, Sailboat, Sea,
 } from "@/components/design-system";
+import type { ChatAttachment } from "@/lib/chat-attachments";
 import type { CampaignPreview } from "@/lib/onboarding-findings";
 import type { OnboardingProgress } from "@/lib/server/onboarding-progress";
 
@@ -103,20 +104,21 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
   const opening = campaigns.length
     ? `I turned your playbook into ${campaigns.length} campaign ${campaigns.length === 1 ? "idea" : "ideas"}. I’ll draft the ones you tick. Fewer drafts means a faster setup, and you can draft the rest later.`
     : "Tell me what campaigns you want, and I’ll draft the ones you tick.";
-  const ask = (text: string) => {
+  const ask = (text: string, files: ChatAttachment[] = []) => {
     setSteerError(undefined);
-    chat.update((state) => asked(state, text, campaigns, opening));
+    chat.update((state) => asked(state, text, campaigns, opening, files));
     const form = new FormData();
     form.set("changes", text);
+    if (files.length) form.set("files", JSON.stringify(files));
     startTransition(() => send(form));
   };
-  const steer = async (text: string) => {
+  const steer = async (text: string, files: ChatAttachment[]) => {
     setSteering(true);
     setSteerError(undefined);
     // Shown at once, so a revision that lands meanwhile replies after it.
-    chat.update((state) => steered(state, text));
+    chat.update((state) => steered(state, text, files));
     try {
-      const result = await steerPlanChanges(text);
+      const result = await steerPlanChanges(text, files);
       if (result.ok) return true;
       setSteerError(result.idle ? "The revision already finished. Send that as a new change." : result.error);
     } catch {
