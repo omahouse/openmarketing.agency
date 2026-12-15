@@ -16,6 +16,8 @@ OMA_RETIRED_SKILLS = frozenset({"oma-brands", "oma-playbooks", "omactl"})
 OMA_DEFAULT_STARTER_SKILLS = frozenset({
     "oma-agents", "oma-brand", "oma-campaign-comms", "oma-campaigns", "oma-competitors", "oma-creatives",
     "oma-learning", "oma-onboarding", "oma-playbook",
+    # Not an OMA skill: shipped at oma-bundle/skills/ui/openui and kept outside the oma/ folder.
+    "openui",
 })
 OMA_DEFAULT_ONLY_SKILLS = OMA_RETIRED_SKILLS | OMA_DEFAULT_STARTER_SKILLS
 # Default-only skills a campaign's team lead also gets: keeping the campaign's learnings and state, and reading

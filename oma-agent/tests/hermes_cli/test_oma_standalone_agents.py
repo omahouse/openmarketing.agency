@@ -45,8 +45,10 @@ def test_startup_adopts_existing_profiles_and_bundles_default_only_skills(tmp_pa
     assert saved["oma_skills"] == [*sorted(refs), "humanizer"]
     assert read_mapping(ops / "config.yaml")["oma_skills"] == ["humanizer"]
     for name in refs:
-        assert (tmp_path / "skills" / "oma" / name / "SKILL.md").read_bytes() == \
-            (source / "oma-bundle" / "skills" / "oma" / name / "SKILL.md").read_bytes()
+        # OpenUI isn't an OMA skill: it ships under skills/ui and installs outside the profile's oma/ folder.
+        installed, shipped = (("openui", "ui/openui") if name == "openui" else (f"oma/{name}", f"oma/{name}"))
+        assert (tmp_path / "skills" / installed / "SKILL.md").read_bytes() == \
+            (source / "oma-bundle" / "skills" / shipped / "SKILL.md").read_bytes()
     for profile, record in ((tmp_path, default), (maintenance, ops)):
         with bind_profile_scope(profile, hydrate_secrets=False):
             loaded = json.loads(skills_tool.skill_view("humanizer", preprocess=False))
@@ -61,7 +63,7 @@ def test_startup_adopts_existing_profiles_and_bundles_default_only_skills(tmp_pa
     assert "model" not in read_mapping(ops / "config.yaml") and "mcp_servers" not in saved
     assert (default / "SOUL.md").read_bytes() == b"Custom default persona"
     assert (ops / "SOUL.md").read_bytes() == b"Custom ops persona"
-    assert {row["name"] for row in json.loads(skills_tool.skills_search("oma"))["skills"]} >= refs
+    assert {row["name"] for row in json.loads(skills_tool.skills_search("oma"))["skills"]} >= refs - {"openui"}
     assert not json.loads(skills_tool.skill_view("oma/oma-operations", preprocess=False))["success"]
     with bind_profile_scope(maintenance, hydrate_secrets=False):
         assert not json.loads(skills_tool.skill_view("oma/oma-campaigns", preprocess=False))["success"]
@@ -531,9 +533,15 @@ def test_upgrade_adopts_and_refreshes_hermes_synced_starters(tmp_path, monkeypat
     for root in (tmp_path / "skills" / "oma", tmp_path / "oma-bundle" / "skills" / "oma"):
         assert (root / "oma-campaigns" / "SKILL.md").read_bytes() == (shipped / "oma-campaigns" / "SKILL.md").read_bytes()
     assert not (tmp_path / "skills" / "oma-brand").exists()
-    assert json.loads(inventory.read_text(encoding="utf-8"))["owned"] == {name: f"oma/{name}" for name in starters}
+    assert json.loads(inventory.read_text(encoding="utf-8"))["owned"] == {
+        name: name if name == "openui" else f"oma/{name}" for name in starters}
     loaded = json.loads(skills_tool.skill_view("oma-agents", preprocess=False))
     assert loaded["success"] and Path(loaded["skill_dir"]) == tmp_path / "skills" / "oma" / "oma-agents"
+    # OpenUI is seeded into an existing bundle under skills/ui and installed as a default starter, outside oma/.
+    assert "openui" in read_mapping(record)["oma_skills"]
+    assert (tmp_path / "oma-bundle" / "skills" / "ui" / "openui" / "SKILL.md").is_file()
+    openui = json.loads(skills_tool.skill_view("openui", preprocess=False))
+    assert openui["success"] and Path(openui["skill_dir"]) == tmp_path / "skills" / "openui"
 
 
 def test_sync_rejects_non_standalone_or_missing_profiles(tmp_path, monkeypatch):
