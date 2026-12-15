@@ -6,12 +6,12 @@
 
 "use client";
 
-import { ArrowRight, FileText, Paperclip, X } from "lucide-react";
+import { ArrowRight, FileText, Paperclip, PenLine, X } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
+import { useActionState, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { skipProjectSetup, submitProjectSetup, type ProjectSetupFormState } from "@/app/actions/project-setup";
-import { Cushion, mascots } from "@/components/design-system";
+import { Cushion } from "@/components/design-system";
 import { fileSize, maxAttachmentBytes, uploadAttachment } from "@/lib/chat-attachments";
 
 const emptyState: ProjectSetupFormState = {};
@@ -48,12 +48,10 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
   const uploading = uploads.some(({ status }) => status === "uploading");
   const plausible = !trimmed ? files.length > 0
     : described ? [...trimmed].length >= descriptionMin : trimmed.length > 3 && trimmed.indexOf(".") > 0;
-  // The arrow waits for something link-shaped, a sentence or a file; the server still checks it properly.
+  // The button waits for something link-shaped, a sentence or a file; the server still checks it properly.
   const ready = (plausible && !uploading) || needsRetry;
   const start = useRef<HTMLButtonElement>(null);
-  // The boat sails right as the link grows, then heads for the horizon once it's sent.
-  const sail = Math.min(1, (trimmed.length + files.length * 6) / 18);
-  const boat = pending ? { x: 82, y: 62.5, scale: 0.34 } : { x: 8 + sail * 34, y: 86, scale: 1 };
+  const field = useRef<HTMLTextAreaElement>(null);
   const business = described || (!trimmed && files.length > 0);
 
   // Enter sends, as in a one-line field; Shift+Enter starts a new line in a longer description.
@@ -63,10 +61,13 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
     event.currentTarget.form?.requestSubmit();
   }
 
-  // Enter and the arrow do nothing until there's a link; skipping submits the same form and always goes through.
+  // Enter and the button wait until there's a link, and the button points at the field instead; skipping submits the
+  // same form and always goes through.
   function holdUntilReady(event: FormEvent<HTMLFormElement>) {
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    if (!ready && (submitter === null || submitter === start.current)) event.preventDefault();
+    if (ready || (submitter !== null && submitter !== start.current)) return;
+    event.preventDefault();
+    if (submitter === start.current) field.current?.focus();
   }
 
   function attach(list: FileList | File[]) {
@@ -101,10 +102,12 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
         if (event.target.files) attach(event.target.files);
         event.target.value = "";
       }} />
-      <div className="flow-link" data-invalid={Boolean(state.error) || undefined} data-described={described || undefined}>
-        {trimmed && !described && !hasScheme.test(value) && <span className="flow-link-scheme" aria-hidden="true">https://</span>}
-        <textarea id="project-link" name="projectUrl" rows={1} autoComplete="off" autoCapitalize={described ? "sentences" : "none"}
-          spellCheck={described} maxLength={2048} placeholder="yourbrand.com, or a few words about your business"
+      <div className="flow-field" data-invalid={Boolean(state.error) || undefined} data-empty={!trimmed || undefined}
+        data-described={described || undefined}>
+        <PenLine className="flow-field-icon" size={16} strokeWidth={1.6} aria-hidden="true" />
+        {trimmed && !described && !hasScheme.test(value) && <span className="flow-field-scheme" aria-hidden="true">https://</span>}
+        <textarea ref={field} id="project-link" name="projectUrl" rows={1} autoComplete="off" autoCapitalize={described ? "sentences" : "none"}
+          spellCheck={described} maxLength={2048} placeholder="Paste a link, or describe what you do"
           autoFocus={!locked} readOnly={locked} value={value} onChange={(event) => setLink(event.target.value)} onKeyDown={sendOnEnter}
           onPaste={(event) => {
             if (!event.clipboardData.files.length) return;
@@ -114,13 +117,14 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
           aria-invalid={Boolean(state.error)} aria-describedby={error ? "project-link-error" : "project-link-hint"} />
         <button type="button" className="flow-attach" aria-label="Attach files about your business" title="Attach files"
           disabled={locked || uploads.length >= maxFiles} onClick={() => fileInput.current?.click()}>
-          <Paperclip size={20} strokeWidth={2.2} aria-hidden="true" />
+          <Paperclip size={16} strokeWidth={2} aria-hidden="true" />
         </button>
-        <Cushion ref={start} type="submit" size="round" tone={pending || ready ? "navy" : "idle"} disabled={pending}
+        <Cushion ref={start} type="submit" size="control" tone="coal" className="flow-go" disabled={pending}
           aria-disabled={!ready || undefined}
-          aria-label={pending ? "Starting" : uploading ? "Start (wait for your files to attach)"
-            : !ready ? "Start (enter a link, describe your business or attach files first)" : needsRetry || state.saved ? "Try again" : "Start"}>
-          {pending ? <span className="ds-ring" aria-hidden="true" /> : <ArrowRight size={24} strokeWidth={2.6} aria-hidden="true" />}
+          aria-label={uploading ? "Get started (wait for your files to attach)"
+            : !ready ? "Get started (enter a link, describe your business or attach files first)" : undefined}>
+          {pending ? <><span className="ds-ring" aria-hidden="true" />Starting</>
+            : <>{needsRetry || state.saved ? "Try again" : "Get started"}<ArrowRight size={16} strokeWidth={2} aria-hidden="true" /></>}
         </Cushion>
       </div>
       {uploads.length > 0 && <ul className="flow-files" aria-label="Attached files">
@@ -132,28 +136,19 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
             onClick={() => setUploads((current) => current.filter((item) => item.key !== key))}><X size={13} aria-hidden="true" /></button>}
         </li>)}
       </ul>}
-      <div className="flow-start-under">
-        {error
-          ? <p className="flow-start-error" id="project-link-error" role="alert">{error}</p>
-          : <p className="flow-start-hint" id="project-link-hint" role={pending ? "status" : undefined}>
-            {pending ? <><span className="ds-live" aria-hidden="true" />Casting off for <strong>{business ? "your business" : domainOf(value) || "your brand"}</strong>
-              <Link href="/onboarding/progress" className="ds-quiet-link" data-tone="soft">Follow along</Link></>
-              : needsRetry ? "Your details are saved. Press the arrow to send them to oma-agent again."
-              : !trimmed && files.length ? "oma-agent reads your files and looks for your public pages from them."
-              : described ? "No website yet? That’s fine. oma-agent looks for your public profiles from this."
-              : "Public pages only. Nothing posts without your OK. Attach a deck or menu too, if you have one."}
-          </p>}
-        <span className="flow-start-key" aria-hidden="true">Press <kbd className="ds-kbd">Enter</kbd></span>
-      </div>
+      {error
+        ? <p className="flow-start-note flow-start-error" id="project-link-error" role="alert">{error}</p>
+        : <p className="flow-start-note" id="project-link-hint" role={pending ? "status" : undefined}>
+          {pending ? <><span className="ds-live" aria-hidden="true" />Casting off for <strong>{business ? "your business" : domainOf(value) || "your brand"}</strong>
+            <Link href="/onboarding/progress" className="ds-quiet-link" data-tone="soft">Follow along</Link></>
+            : needsRetry ? "Your details are saved. Press Try again to send them to oma-agent again."
+            : !trimmed && files.length ? "OMA reads your files and looks for your public pages from them."
+            : described ? "No website yet? That’s fine. OMA looks for your public profiles from this."
+            : "Free and open source · Takes about 15 minutes"}
+        </p>}
       <button type="submit" className="ds-quiet-link flow-skip" formAction={skipProjectSetup} formNoValidate disabled={pending}>
         Skip for now, take me to the dashboard
       </button>
-      <span className="flow-boat" aria-hidden="true"
-        style={{ "--boat-x": `${boat.x}%`, "--boat-y": `${boat.y}%`, "--boat-scale": boat.scale } as CSSProperties}>
-        <span className="flow-wake" /><span className="flow-wake" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="ds-sway" src={mascots.boat.src ?? undefined} alt="" />
-      </span>
     </form>
   );
 }

@@ -1,103 +1,122 @@
-/* Step 1, one link: a sea scene under the bar, a single underlined field, and a boat that sails as you type. */
+/* Step 1, one link: a centred welcome over the onboarding sea, one bordered field with the main action inside it. */
 
-.flow-link-scene {
-  display: flex;
-  flex-direction: column;
-  min-height: max(100dvh, 860px);
-}
+.flow-start-page { position: relative; min-height: 100dvh; }
 
 .flow-start {
+  position: relative;
+  z-index: 1;
   display: flex;
-  flex: 1;
   flex-direction: column;
   align-items: center;
-  width: min(100% - 32px, 1000px);
+  width: min(100% - 32px, 1342px);
   margin: 0 auto;
-  padding: 36px 0 200px;
+  padding: clamp(56px, 13vh, 116px) 0 280px;
   text-align: center;
 }
 .flow-start h1 {
+  max-width: 680px;
   margin: 0;
-  font-size: clamp(2.5rem, 6vw, 3.5rem);
-  font-weight: 800;
-  line-height: 0.94;
-  letter-spacing: -0.045em;
+  font-family: Figtree, system-ui, sans-serif;
+  font-size: clamp(2.5rem, 6vw, 3.75rem);
+  font-weight: 600;
+  line-height: 0.983;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
-.flow-start h1 span { font-weight: 400; }
 .flow-start-copy p {
-  max-width: 560px;
-  margin: 20px auto 0;
-  color: var(--ds-body);
-  font-size: 16px;
+  max-width: 584px;
+  margin: 14px auto 0;
+  color: var(--ds-neutral);
+  font-size: 19px;
   line-height: 1.55;
+  letter-spacing: -0.008em;
   text-wrap: pretty;
 }
 
-.flow-start-form { display: flex; flex-direction: column; align-items: center; width: min(100%, 600px); margin-top: 34px; }
+/* 438 wide in the design; a little wider here for the paperclip the design leaves out. */
+.flow-start-form { display: flex; flex-direction: column; align-items: center; width: min(100%, 476px); margin-top: 30px; }
 .flow-start-form[aria-busy="true"] { cursor: progress; }
-.flow-start-skeleton { width: min(100%, 600px); height: 60px; margin-top: 34px; border-radius: 12px; }
+.flow-start-skeleton { width: min(100%, 476px); height: 48px; margin-top: 30px; border-radius: 12px; }
 
-.flow-link {
+/* The field: white, a hairline, a soft drop and a faint press at the top. While empty it glows blue now and then. */
+.flow-field {
+  --field-shadow: 0 10px 14px rgba(27, 27, 34, 0.08), 0 1px 1px rgba(27, 27, 34, 0.05), inset 0 -1px 1px rgba(255, 255, 255, 0.8),
+    inset 0 0 1px rgba(61, 51, 36, 0.06), inset 0 2px 5px rgba(61, 51, 36, 0.12);
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   width: 100%;
-  min-height: 60px;
-  border-bottom: 2px solid rgba(10, 37, 48, 0.22);
+  min-height: 48px;
+  padding: 4px 5px 4px 11px;
+  border: 1px solid var(--ds-hairline);
+  border-radius: 12px;
+  background: var(--ds-paper);
+  box-shadow: 0 0 0 0 rgba(51, 102, 240, 0), var(--field-shadow);
   transition: border-color 0.2s ease;
 }
-.flow-link:focus-within { border-color: var(--ds-ink); }
-.flow-link[data-invalid] { border-color: var(--negative); }
-.flow-link-scheme { color: var(--ds-faint); font-size: 19px; font-weight: 500; }
+.flow-field[data-empty]:not([data-invalid]) { animation: flow-field-call 4s cubic-bezier(0.42, 0, 0.58, 1) infinite; }
+.flow-field:focus-within { border-color: var(--ds-focus); }
+.flow-field[data-invalid] { border-color: var(--negative); }
+.flow-field[data-described] { align-items: flex-end; }
+.flow-field-icon { flex: none; align-self: center; color: var(--ds-ink); }
+.flow-field-scheme { align-self: center; margin-right: -10px; color: var(--ds-cool); font-size: 15px; }
 /* One line for a link; a description grows to a few lines, then scrolls. */
-.flow-link textarea {
+.flow-field textarea {
   flex: 1;
+  align-self: center;
   min-width: 0;
-  max-height: 168px;
-  padding: 14px 0;
+  max-height: 140px;
+  padding: 7px 0;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--ds-ink);
+  caret-color: var(--ds-focus);
   font: inherit;
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+  text-align: start;
   resize: none;
   field-sizing: content;
 }
-.flow-link[data-described] textarea { font-size: 18px; font-weight: 500; }
-.flow-link textarea::placeholder { color: var(--ds-faint); }
-.flow-link textarea[readonly] { color: var(--ds-muted); }
+.flow-field textarea::placeholder { color: var(--ds-muted); }
+/* The hint stays on one line on narrow screens, cut short rather than doubling the field's height. */
+.flow-field textarea:placeholder-shown { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.flow-field textarea[readonly] { color: var(--ds-muted); }
+.flow-go { height: 38px; padding: 0 14px; border-radius: 12px; font-size: 14px; }
+.flow-go[aria-disabled="true"] { opacity: 0.88; }
+@keyframes flow-field-call {
+  0%, 100% { border-color: var(--ds-hairline); box-shadow: 0 0 0 0 rgba(51, 102, 240, 0), var(--field-shadow); }
+  30% { border-color: var(--ds-focus); box-shadow: 0 0 10px 4px rgba(51, 102, 240, 0.22), var(--field-shadow); }
+  65% { border-color: var(--ds-hairline); box-shadow: 0 0 18px 7px rgba(51, 102, 240, 0), var(--field-shadow); }
+}
 
-.flow-start-under {
-  display: flex;
+.flow-start-note {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  padding-top: 14px;
-  color: var(--ds-body);
-  font-size: 14px;
-  text-align: start;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  color: var(--ds-cool);
+  font-size: 13px;
+  line-height: 1.5;
 }
-.flow-start-hint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 0; }
-.flow-start-hint .ds-quiet-link { margin-left: 4px; }
-.flow-start-hint strong { color: var(--ds-ink); }
-.flow-start-error { margin: 0; color: var(--negative); font-size: 14px; font-weight: 600; }
-.flow-start-key { display: inline-flex; align-items: center; gap: 8px; }
+.flow-start-note strong { color: var(--ds-ink); }
+.flow-start-note .ds-quiet-link { margin-left: 4px; }
+.flow-start-error { color: var(--negative); font-weight: 600; }
 
-/* Files about the business: a paperclip beside the arrow, and a chip per file under the field. */
+/* Files about the business: a paperclip beside the button, and a chip per file under the field. */
 .flow-attach {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  align-self: center;
+  width: 30px;
+  height: 30px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   background: transparent;
   color: var(--ds-muted);
   cursor: pointer;
@@ -134,38 +153,11 @@
   cursor: pointer;
 }
 .flow-files button:hover { background: rgba(10, 37, 48, 0.08); color: var(--ds-ink); }
-.flow-skip { margin-top: 24px; }
+.flow-skip { margin-top: 10px; font-size: 13px; }
 
-/* Positioned against the scene, not the form, so it can sail across the whole sea. */
-.flow-boat {
-  position: absolute;
-  left: var(--boat-x);
-  top: var(--boat-y);
-  transform: translate(-50%, -100%) scale(var(--boat-scale));
-  transform-origin: 50% 100%;
-  pointer-events: none;
-  transition: left 1s var(--spring), top 3s var(--soft), transform 3s var(--soft), opacity 0.6s ease;
-}
-.flow-boat img {
-  position: relative;
-  display: block;
-  height: 52px;
-  width: auto;
-  filter: drop-shadow(0 10px 8px rgba(10, 37, 48, 0.18));
-}
-.flow-wake {
-  position: absolute;
-  left: 50%;
-  bottom: -5px;
-  width: 116px;
-  height: 24px;
-  margin-left: -58px;
-  border: 2px solid rgba(255, 255, 255, 0.85);
-  border-radius: 50%;
-  animation: ds-ripple 2.6s var(--out) infinite;
-}
-.flow-wake + .flow-wake { animation-delay: 1.3s; }
+/* The boat waits on the water at the left, where the design moors it. */
+.flow-start-boat { left: calc(148.96 * var(--u)); top: calc(279.49 * var(--u)); }
+
 @media (prefers-reduced-motion: reduce) {
-  .flow-boat { transition: none; }
-  .flow-wake { animation: none; }
+  .flow-field[data-empty]:not([data-invalid]) { animation: none; }
 }
