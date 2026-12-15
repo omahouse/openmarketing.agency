@@ -9,13 +9,13 @@
 import { MessageSquare, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 
 import {
   confirmPlan, requestPlanChanges, steerPlanChanges, type ChangesState, type ConfirmState,
 } from "@/app/actions/onboarding";
 import {
-  AgentTeam, ChannelMark, Cushion, findings, HarborWord, roleLabel,
+  AgentTeam, ChannelMark, findings, HarborWord, roleLabel,
 } from "@/components/design-system";
 import type { ChatAttachment } from "@/lib/chat-attachments";
 import type { CampaignPreview } from "@/lib/onboarding-findings";
@@ -27,7 +27,6 @@ import { asked, DraftButton, landed, leftOut, placed, PlanThread, steered, toggl
 import { SettingSail } from "./setting-sail";
 import { useOnboardingProgress, useTabTitle } from "../use-onboarding-progress";
 
-const campaignIdeas = ["Announce our next release", "Grow our community", "Win more demos"];
 /** How long the boat sails before Home opens: until "Shore in sight", on the design's 12 second timeline. */
 const voyageMs = 10_500;
 
@@ -63,7 +62,8 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
     return () => clearTimeout(timer);
   }, [confirmation.confirmed, sailed, router]);
 
-  const [panel, setPanel] = useState<"add" | null>(null);
+  // Bumped by Custom campaign: the thread's box takes the next message as a campaign to add.
+  const [adding, setAdding] = useState(0);
   // Between sending a change and the next poll, the board hasn't shown the revision yet.
   const [awaiting, setAwaiting] = useState(false);
   const [drafts, setDrafts] = useState<string[]>([]);
@@ -77,7 +77,6 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
     setShown(changes);
     if (changes.sent) {
       setAwaiting(true);
-      setPanel(null);
       const added = /^Add a campaign: (.+)$/s.exec(changes.sent)?.[1];
       if (added) setDrafts([...drafts, added.length > 60 ? `${added.slice(0, 57)}…` : added]);
     }
@@ -130,10 +129,6 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
     chat.update((state) => unsteered(state, text));
     return false;
   };
-  const askToAdd = (form: FormData) => {
-    chat.update((state) => asked(state, `Add a campaign: ${String(form.get("changes") ?? "").trim()}`, campaigns, opening));
-    send(form);
-  };
   const removed = chat.state.removed.filter(({ name }) => !campaigns.some((campaign) => campaign.name === name));
   // Unticking is instant and only on this screen: the campaign stays in the plan until Draft leaves it out.
   const left = leftOut(chat.state, campaigns);
@@ -156,6 +151,7 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
       <div className="flow-ideas">
         <PlanThread total={campaigns.length} ticked={ticked} opening={chat.state.opening ?? opening} messages={chat.state.messages}
           revising={revising} sending={sending} steering={steering} error={steerError ?? changes.error ?? confirmation.error}
+          adding={adding}
           onSend={ask} onSteer={steer} onUntick={(id) => chat.update((state) => toggled(state, id))}
           draft={(
             <form action={confirm} onSubmit={(event) => {
@@ -174,7 +170,7 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {heading && <img src={heading} alt="" aria-hidden="true" />}Campaign ideas
             </h1>
-            <button type="button" className="flow-ideas-custom" onClick={() => setPanel("add")} disabled={revising}>
+            <button type="button" className="flow-ideas-custom" onClick={() => setAdding((count) => count + 1)} disabled={revising}>
               <Plus size={16} strokeWidth={2} aria-hidden="true" />Custom campaign
             </button>
           </div>
@@ -189,7 +185,6 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
         </main>
       </div>
 
-      {panel === "add" && <AddCampaign send={askToAdd} sending={sending} onClose={() => setPanel(null)} />}
       {sailing && <SettingSail count={ticked.length} />}
     </div>
   );
@@ -258,47 +253,5 @@ function DraftCard({ title }: { title: string }) {
         </span>
       </div>
     </li>
-  );
-}
-
-/** The drawer for a new campaign, described in a sentence. */
-function AddCampaign({ send, sending, onClose }: { send: (form: FormData) => void; sending: boolean; onClose: () => void }) {
-  const [text, setText] = useState("");
-  const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => box.current?.focus(), []);
-  const ready = text.trim().length > 0 && !sending;
-  const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-  return (
-    <div className="flow-drawer" onKeyDown={closeOnEscape}>
-      <button type="button" className="flow-drawer-scrim" aria-label="Close" onClick={onClose} />
-      <aside className="flow-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="flow-add-title">
-        <div className="flow-drawer-top">
-          <span className="ds-eyebrow">Campaign ideas</span>
-          <Cushion type="button" aria-label="Close" onClick={onClose} className="flow-drawer-close"><X size={18} strokeWidth={2.4} aria-hidden="true" /></Cushion>
-        </div>
-        <h2 id="flow-add-title">Custom campaign</h2>
-        <p>Say what it should do in a sentence. oma-agent drafts the idea, picks its agents and adds it to your list.</p>
-        <form action={send} className="flow-drawer-form">
-          <input type="hidden" name="kind" value="add" />
-          <label htmlFor="flow-add-box">What should this campaign do?</label>
-          <textarea id="flow-add-box" ref={box} name="changes" rows={4} maxLength={3900} value={text}
-            onChange={(event) => setText(event.target.value)} placeholder="For example: get more teams to try the self-hosted version" />
-          <div className="flow-drawer-ideas">
-            <span>Or start from one of these</span>
-            <div>{campaignIdeas.map((idea) => (
-              <Cushion key={idea} type="button" size="sm" className="flow-drawer-idea" onClick={() => setText(idea)}>{idea}</Cushion>
-            ))}</div>
-          </div>
-          <div className="flow-drawer-actions">
-            <Cushion type="submit" tone={ready ? "coal" : "idle"} aria-disabled={!ready || undefined}
-              onClick={(event) => { if (!ready) event.preventDefault(); }}>
-              {sending ? <span className="ds-ring" style={{ "--ring-size": "16px" } as CSSProperties} aria-hidden="true" />
-                : <Plus size={17} strokeWidth={2.6} aria-hidden="true" />}Add this idea
-            </Cushion>
-          </div>
-        </form>
-        <p className="flow-drawer-hint">For any other change, ask OMA in the thread.</p>
-      </aside>
-    </div>
   );
 }

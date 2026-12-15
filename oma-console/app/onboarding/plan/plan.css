@@ -120,6 +120,10 @@
     inset 0 0 1px rgba(61, 51, 36, 0.06), inset 0 2px 5px rgba(61, 51, 36, 0.12);
 }
 .flow-thread-compose:focus-within { border-color: var(--ds-focus); }
+/* Custom campaign calls the box: a ring that swells and settles, held while the box waits for the campaign. */
+.flow-thread-compose[data-adding] { border-color: var(--ds-focus); outline: 3px solid color-mix(in srgb, var(--ds-focus) 22%, transparent); }
+.flow-thread-compose[data-adding="0"] { animation: flow-compose-call-0 1.2s var(--out) both; }
+.flow-thread-compose[data-adding="1"] { animation: flow-compose-call-1 1.2s var(--out) both; }
 .flow-thread-chips {
   display: flex;
   gap: 6px;
@@ -374,59 +378,6 @@
 .flow-idea-body .ds-agents { margin-top: 2px; }
 .flow-idea-drafting { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--ds-warm); font-size: 13px; font-weight: 500; }
 
-/* The drawer for a custom campaign. */
-.flow-drawer { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end; }
-.flow-drawer-scrim {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  padding: 0;
-  background: rgba(10, 37, 48, 0.32);
-  cursor: pointer;
-  animation: ds-fade-in 0.3s ease both;
-}
-.flow-drawer-panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: min(580px, 100%);
-  height: 100%;
-  overflow-y: auto;
-  padding: 20px 24px 28px;
-  box-sizing: border-box;
-  background: #fff;
-  box-shadow: -30px 0 60px -30px rgba(10, 37, 48, 0.45);
-  animation: ds-slide-in 0.4s var(--out) both;
-}
-.flow-drawer-top { display: flex; align-items: center; justify-content: space-between; }
-.flow-drawer-top .ds-eyebrow { font-size: 13px; }
-.flow-drawer-close.ds-cushion { width: 44px; height: 44px; padding: 0; border-radius: 13px; }
-.flow-drawer-panel h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
-.flow-drawer-panel > p { margin: 0; color: var(--ds-body); font-size: 15px; line-height: 1.55; }
-.flow-drawer-form { display: flex; flex-direction: column; gap: 14px; }
-.flow-drawer-form label { font-size: 14px; font-weight: 800; }
-.flow-drawer-form textarea {
-  border: 0;
-  border-radius: 14px;
-  padding: 14px 16px;
-  background: var(--ds-well);
-  box-shadow: var(--harbor-well-shadow);
-  color: var(--ds-ink);
-  font: inherit;
-  font-size: 15px;
-  line-height: 1.5;
-  outline: none;
-  resize: vertical;
-}
-.flow-drawer-form textarea:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
-.flow-drawer-ideas { display: flex; flex-direction: column; gap: 8px; }
-.flow-drawer-ideas > span { color: var(--ds-muted); font-size: 13px; font-weight: 800; }
-.flow-drawer-ideas > div { display: flex; flex-wrap: wrap; gap: 8px; }
-.flow-drawer-idea.ds-cushion { height: 40px; padding: 0 14px; border-radius: 999px; }
-.flow-drawer-actions { display: flex; justify-content: flex-end; padding-top: 6px; }
-.flow-drawer-panel > .flow-drawer-hint { color: var(--ds-muted); font-size: 14px; }
-
 /*
  * Step 4, setting sail, on the design's 12 second timeline. The sea rises (0–2.5s); the boat and the thoughts beside
  * it sail from far left to the lighthouse (2.5–11.4s); a new thought arrives every 1.9s from 2.5s, the one before it
@@ -502,6 +453,9 @@
 .flow-sail-thought[data-step="5"] { --at: 10.1s; top: 216px; }
 .flow-sail-thought[data-step="5"] .flow-typing { animation-duration: 99s; }
 
+/* Two names for one ring, so pressing Custom campaign again replays it. */
+@keyframes flow-compose-call-0 { 0% { outline: 0 solid transparent; } 30% { outline: 6px solid color-mix(in srgb, var(--ds-focus) 28%, transparent); } 100% { outline: 3px solid color-mix(in srgb, var(--ds-focus) 22%, transparent); } }
+@keyframes flow-compose-call-1 { 0% { outline: 0 solid transparent; } 30% { outline: 6px solid color-mix(in srgb, var(--ds-focus) 28%, transparent); } 100% { outline: 3px solid color-mix(in srgb, var(--ds-focus) 22%, transparent); } }
 @keyframes flow-bubble-in { from { opacity: 0; transform: translateY(12px); } }
 @keyframes flow-sail-pulse { 50% { opacity: 0.25; } }
 @keyframes flow-sail-voyage {
@@ -547,7 +501,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flow-thread-bubble, .flow-thread-chips li, .flow-thread-attached li, .flow-thread-files li, .flow-idea, .flow-drawer-scrim, .flow-drawer-panel, .flow-sail,
+  .flow-thread-bubble, .flow-thread-chips li, .flow-thread-attached li, .flow-thread-files li, .flow-idea, .flow-thread-compose, .flow-sail,
   .flow-sail-voyage, .flow-sail-head, .flow-sail-head > span, .flow-sail-stack, .flow-sail-thought, .flow-sail-thought .flow-typing { animation: none; }
   .flow-idea, .flow-idea-band, .flow-idea-tick, .flow-idea-tick svg, .flow-thread-send, .flow-thread-attach { transition: none; }
   .flow-sail-voyage { translate: 0 0; }

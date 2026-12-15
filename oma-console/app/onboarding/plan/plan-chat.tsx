@@ -217,9 +217,11 @@ function useAttachments() {
  * The thread: where the ideas stand, the team lead's opening and how-to, the conversation, a box to ask for changes
  * with the ticked campaigns as chips and any attached files, and the button that drafts them.
  */
-export function PlanThread({ total, ticked, opening, messages, revising, sending, steering, error, draft, onSend, onSteer, onUntick }: {
+export function PlanThread({ total, ticked, opening, messages, revising, sending, steering, error, adding, draft, onSend, onSteer, onUntick }: {
   total: number; ticked: CampaignPreview[]; opening: string; messages: PlanMessage[];
   revising: boolean; sending: boolean; steering: boolean; error?: string;
+  /** Counts presses of Custom campaign: each one calls the box, whose next message asks for that campaign. */
+  adding: number;
   /** The Draft button, inside the form that confirms the plan. */
   draft: ReactNode;
   onSend: (text: string, files: ChatAttachment[]) => void;
@@ -232,9 +234,21 @@ export function PlanThread({ total, ticked, opening, messages, revising, sending
   const id = useId();
   const list = useRef<HTMLOListElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const busy = revising || sending;
   // While a revision runs, a message guides it rather than waiting for it to finish.
   const steers = revising && !sending;
+  // Custom campaign was pressed and the box is waiting for the campaign; it lets go once sent, or left empty.
+  const [addingSeen, setAddingSeen] = useState(adding);
+  const [toAdd, setToAdd] = useState(false);
+  if (adding !== addingSeen) {
+    setAddingSeen(adding);
+    setToAdd(true);
+  }
+  const addsCampaign = toAdd && !steers;
+  useEffect(() => {
+    if (adding) box.current?.focus();
+  }, [adding]);
   const ready = (text.trim().length > 0 || files.saved.length > 0) && !files.uploading && !sending && !steering;
   const canAttach = !sending && !steering && files.uploads.length < maxAttachments;
   useEffect(() => {
@@ -247,15 +261,21 @@ export function PlanThread({ total, ticked, opening, messages, revising, sending
     const saved = files.saved;
     setText("");
     files.setUploads([]);
+    setToAdd(false);
     if (steers) {
       void onSteer(value, saved).then((taken) => {
         if (taken) return;
         setText((current) => current || value);
         files.setUploads((current) => current.length ? current : kept);
       });
-    } else onSend(value, saved);
+    } else onSend(addsCampaign && value ? `Add a campaign: ${value}` : value, saved);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Escape" && toAdd) {
+      event.preventDefault();
+      setToAdd(false);
+      return;
+    }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       submit();
@@ -283,7 +303,8 @@ export function PlanThread({ total, ticked, opening, messages, revising, sending
           </li>
         )}
       </ol>
-      <form className="flow-thread-compose" onSubmit={(event) => { event.preventDefault(); submit(); }}
+      <form className="flow-thread-compose" data-adding={addsCampaign ? adding % 2 : undefined}
+        onSubmit={(event) => { event.preventDefault(); submit(); }}
         onDragOver={(event) => { if (canAttach && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
         onDrop={(event) => {
           if (!canAttach || !event.dataTransfer.files.length) return;
@@ -319,15 +340,19 @@ export function PlanThread({ total, ticked, opening, messages, revising, sending
             ))}
           </ul>
         )}
-        <label htmlFor={`${id}-box`} className="sr-only">{steers ? "Guide the revision" : "Ask OMA to change a campaign"}</label>
-        <textarea id={`${id}-box`} rows={2} maxLength={3900} value={text} disabled={sending} readOnly={steering} onKeyDown={onKeyDown}
+        <label htmlFor={`${id}-box`} className="sr-only">
+          {steers ? "Guide the revision" : addsCampaign ? "Describe the campaign to add" : "Ask OMA to change a campaign"}
+        </label>
+        <textarea id={`${id}-box`} ref={box} rows={2} maxLength={3900} value={text} disabled={sending} readOnly={steering} onKeyDown={onKeyDown}
           onChange={(event) => setText(event.target.value)}
+          onBlur={() => { if (!text.trim()) setToAdd(false); }}
           onPaste={(event) => {
             if (!canAttach || !event.clipboardData.files.length) return;
             event.preventDefault();
             files.attach(event.clipboardData.files);
           }}
-          placeholder={sending ? "Sending your change…" : steers ? "Guide the revision while it runs…" : "Ask OMA to change a campaign…"} />
+          placeholder={sending ? "Sending your change…" : steers ? "Guide the revision while it runs…"
+            : addsCampaign ? "Describe the campaign to add, e.g. win more demos…" : "Ask OMA to change a campaign…"} />
         <input ref={picker} type="file" multiple hidden tabIndex={-1} onChange={(event) => {
           if (event.target.files) files.attach(event.target.files);
           event.target.value = "";

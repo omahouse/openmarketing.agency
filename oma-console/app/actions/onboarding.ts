@@ -45,9 +45,8 @@ export async function requestPlanChanges(_previous: ChangesState, form: FormData
   const asked = String(form.get("changes") ?? "").trim();
   const files = planFiles(form.get("files"));
   if (!files) return { error: "Couldn’t send your files. Attach them again." };
-  // The plan screen's "Add a campaign" sends a request for one more campaign.
-  if (form.get("kind") === "add" && !asked) return { error: "Say what you’d like to change." };
-  const request = planRequest(form.get("kind") === "add" ? `Add a campaign: ${asked}` : asked, files);
+  // Custom campaign words its request in the thread itself, as "Add a campaign: …".
+  const request = planRequest(asked, files);
   if ("error" in request) return { error: request.error };
   const { text } = request;
   try {
