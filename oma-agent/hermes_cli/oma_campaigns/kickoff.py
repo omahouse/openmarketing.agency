@@ -1,0 +1,49 @@
+"""Queue the first tasks of a campaign made from a play, once, at its first start.
+
+A play lists its ``kickoff`` tasks; the campaign record carries them (adapted) in ``kickoff``. The first resume puts
+them on the campaign board in their order, each waiting for the one before it, and records ``kickoff_queued_at`` so a
+later resume or restart never queues them again. Keys make a retry after a crash reuse the cards already created.
+"""
+
+from datetime import UTC, datetime
+import re
+from pathlib import Path
+
+from agent.runtime_scope import bind_profile_scope
+from hermes_cli import kanban_db
+from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.oma_campaigns.source import kickoff_owner
+
+AUTHOR = "oma-kickoff"
+_TITLE_LENGTH = 80
+
+
+def pending(campaign: dict) -> bool:
+    """Whether this start must queue the campaign's kickoff tasks."""
+    return bool(campaign.get("kickoff")) and not campaign.get("kickoff_queued_at")
+
+
+def _title(item: dict) -> str:
+    if isinstance(item.get("title"), str) and item["title"].strip():
+        return item["title"].strip()
+    text = " ".join(item["task"].split())
+    sentence = re.split(r"(?<=[.!?])\s|[:;(]", text, maxsplit=1)[0].rstrip(" .")
+    if len(sentence) <= _TITLE_LENGTH:
+        return sentence
+    return sentence[:_TITLE_LENGTH].rsplit(" ", 1)[0].rstrip(" ,") + "…"
+
+
+def queue_kickoff(home: Path, campaign: dict, board: str) -> dict:
+    """Queue the kickoff tasks and return the campaign record with the marker the caller saves."""
+    if not pending(campaign):
+        return campaign
+    campaign_id = campaign["id"]
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
+        previous = None
+        for number, item in enumerate(campaign["kickoff"], 1):
+            previous = kanban_db.create_task(
+                conn, board=board, assignee=kickoff_owner(campaign_id, item["owner"]), created_by=AUTHOR,
+                title=_title(item), body=item["task"].strip(), workspace_kind="scratch",
+                parents=(previous,) if previous else (),
+                idempotency_key=f"{AUTHOR}:{campaign_id}:{number}")
+    return {**campaign, "kickoff_queued_at": datetime.now(UTC).isoformat()}

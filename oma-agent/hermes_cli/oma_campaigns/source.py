@@ -111,7 +111,19 @@ def campaign_fields(data: dict, campaign_id: str) -> dict:
     if any(not agent.startswith(prefix) or not _SOURCE_SLUG.fullmatch(agent[len(prefix):])
            or not PROFILE_ID_RE.fullmatch(agent) for agent in ids):
         raise ValueError(f"{campaign_id}: roster must use canonical campaign-prefixed IDs")
+    kickoff = data.get("kickoff")
+    for item in kickoff if isinstance(kickoff, list) else []:
+        if isinstance(item, dict) and kickoff_owner(campaign_id, item.get("owner")) not in ids:
+            raise ValueError(f"{campaign_id}: kickoff owner {item.get('owner')!r} is not an agent in the roster")
     return {**fields, "agents": ids}
+
+
+def kickoff_owner(campaign_id: str, owner: object) -> str | None:
+    """The agent ID a kickoff task names: a play role (``scout``) or the agent ID itself."""
+    if not isinstance(owner, str) or not owner.strip():
+        return None
+    owner = owner.strip()
+    return owner if "__" in owner else f"{campaign_id}__{owner}"
 
 
 def _skill_index(*roots: Path) -> dict[str, list[Path]]:

@@ -1,0 +1,120 @@
+"""Pausing a campaign pauses its jobs, and its first start queues the play's kickoff tasks once."""
+
+from datetime import UTC, datetime, timedelta
+import json
+
+from cron.extra_fire import RESTORE_KEY, queued
+from hermes_cli import kanban_db
+from hermes_cli.config import atomic_config_write
+from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.oma_campaigns.kickoff import AUTHOR
+from hermes_cli.oma_campaigns.lifecycle import CAMPAIGN_PAUSED
+from hermes_cli.oma_campaigns.source import read_mapping
+from hermes_cli.oma_campaigns.sync import sync_campaign
+from tests import oma_campaign_fixtures
+
+bundle = oma_campaign_fixtures.bundle
+
+KICKOFF = [
+    {"owner": "orchestrator", "task": "Collect the founder's voice samples and the first intake. Plan the first week."},
+    {"owner": "demo__worker", "title": "Write the first posts", "task": "Write the first week's posts for approval."},
+]
+
+
+def install(bundle, capsys, **fields):
+    home, source, main = bundle
+    path = source / "campaigns/demo/config.yaml"
+    atomic_config_write(path, {**read_mapping(path), "model": "provider/test-model", **fields})
+    assert main(["install", "demo"]) == 0
+    sync_campaign(home, "demo")
+    capsys.readouterr()
+    return home, path, main
+
+
+def native_jobs(home, agent="demo__orchestrator"):
+    return json.loads((home / "profiles" / agent / "cron" / "jobs.json").read_text())["jobs"]
+
+
+def role_job(home):
+    return next(job for job in native_jobs(home) if job.get("oma_job_id") == "sample")
+
+
+def kickoff_cards():
+    with connect_closing(board="campaign-demo") as conn:
+        return [task for task in kanban_db.list_tasks(conn, include_archived=True) if task.created_by == AUTHOR]
+
+
+def test_pause_pauses_the_campaign_jobs_and_resume_restarts_only_those(bundle, capsys):
+    home, _, main = install(bundle, capsys)
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    job = role_job(home)
+    assert job["enabled"] is True and job["state"] == "scheduled"
+    # A job the owner paused on its own stays paused through a campaign pause and resume.
+    store = home / "profiles/demo__orchestrator/cron/jobs.json"
+    jobs = native_jobs(home)
+    jobs.append({**job, "id": "ownerpaused", "oma_job_id": None, "name": "Owner job", "enabled": False,
+                 "state": "paused", "paused_reason": "Paused by the owner."})
+    store.write_text(json.dumps({"jobs": jobs}))
+
+    assert main(["lifecycle", "demo", "paused"]) == 0
+    job = role_job(home)
+    assert (job["enabled"], job["state"], job["paused_reason"]) == (False, "paused", CAMPAIGN_PAUSED)
+
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    job = role_job(home)
+    assert job["enabled"] is True and job["state"] == "scheduled" and job["paused_reason"] is None
+    owner = next(job for job in native_jobs(home) if job["id"] == "ownerpaused")
+    assert owner["enabled"] is False and owner["paused_reason"] == "Paused by the owner."
+
+
+def test_a_mode_change_while_paused_keeps_restored_jobs_paused(bundle, capsys):
+    home, _, main = install(bundle, capsys)
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    assert main(["mode", "demo", "control"]) != 0  # a running campaign must stop first
+    assert main(["lifecycle", "demo", "paused"]) == 0
+    assert main(["mode", "demo", "control"]) == 0
+    assert main(["mode", "demo", "approve"]) == 0
+    assert role_job(home)["paused_reason"] == CAMPAIGN_PAUSED
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    assert role_job(home)["enabled"] is True
+
+
+def test_first_start_queues_the_kickoff_once_before_the_role_jobs(bundle, capsys):
+    home, path, main = install(bundle, capsys, kickoff=KICKOFF)
+    assert kickoff_cards() == []
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+
+    first, second = sorted(kickoff_cards(), key=lambda task: task.created_at)
+    assert (first.assignee, first.title) == ("demo__orchestrator", "Collect the founder's voice samples and the first intake")
+    assert first.body == KICKOFF[0]["task"] and first.status == "ready"
+    assert (second.assignee, second.title, second.status) == ("demo__worker", "Write the first posts", "todo")
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.parent_ids(conn, second.id) == [first.id]
+    assert read_mapping(path)["kickoff_queued_at"]
+    # The kickoff is the first work: the role job keeps its real next run instead of a run-now.
+    job = role_job(home)
+    assert not queued(job) and RESTORE_KEY not in job
+    assert datetime.fromisoformat(job["next_run_at"]) > datetime.now(UTC) + timedelta(hours=23)
+
+    # A later stop and start, even after the cards were archived, queues nothing again.
+    with connect_closing(board="campaign-demo") as conn:
+        for task in kickoff_cards():
+            kanban_db.archive_task(conn, task.id)
+    assert main(["lifecycle", "demo", "paused"]) == 0
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    assert len(kickoff_cards()) == 2
+
+
+def test_without_a_kickoff_the_first_start_runs_new_jobs_at_once(bundle, capsys):
+    home, _, main = install(bundle, capsys)
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    assert kickoff_cards() == []
+    assert queued(role_job(home))
+
+
+def test_a_kickoff_owner_must_be_in_the_roster(bundle, capsys):
+    _, source, main = bundle
+    path = source / "campaigns/demo/config.yaml"
+    atomic_config_write(path, {**read_mapping(path), "kickoff": [*KICKOFF, {"owner": "scout", "task": "Listen."}]})
+    assert main(["install", "demo"]) != 0
+    assert "kickoff owner 'scout'" in capsys.readouterr().err
