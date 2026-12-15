@@ -61,7 +61,7 @@ Every area a campaign owns lists its workstreams in the proposal's `seo.coverage
 | authority | `listings` | ★ | Directories and listings that fit the business |
 | authority | `reviews-profiles` | ★ | Review collection on the right platform and accurate external brand profiles |
 | authority | `digital-pr`, `podcasts`, `journalist-requests`, `partnerships` | | A data-led PR asset, show appearances, expert quotes, partner pages |
-| authority | `launch-boards` | | One approved launch per free launch board that fits a product people can try now (TinyLaunch, Toolfound, SaaS Page and the browser boards), each with its own launch page and backlink; the worked play is `launch-boards`. Product Hunt is never part of it: it is a campaign of its own (`product-hunt-launch`) |
+| authority | `launch-boards` | | One approved launch per free launch board that fits a product people can try now (TinyLaunch, Toolfound, SaaS Page and the browser boards), each with its own launch page and backlink; the worked play is `launch-boards`. Product Hunt is never part of it: it is a campaign of its own |
 | local | `profile-audit`, `nap-consistency`, `location-pages`, `reviews`, `map-sampling` | ★ | Profile accuracy, name, address and phone across listings, location pages with LocalBusiness markup (code through Technical), review replies and collection, map rank from fixed points |
 | local | `multi-location` | | Rolling the same work out across many locations |
 
@@ -122,7 +122,7 @@ During authoring, check sources, claim accuracy, intended search query, titles, 
 
 ## 2. Technical SEO & Site Health
 
-Owns site infrastructure, templates, structured-data code, architecture and search property settings. Start with a **page speed baseline** on a bounded set of public URLs and record coverage before moving to the crawl and index audit. Deliver a dated baseline, a list of actionable findings tied to URLs or templates, the hosting and property decision from the foundation's gaps, and the highest-priority fix proposal. The team can start with public evidence while property and repository access are pending. The worked play is `technical-seo-sweep`.
+Owns site infrastructure, templates, structured-data code, architecture and search property settings. Start with a **page speed baseline** on a bounded set of public URLs and record coverage before moving to the crawl and index audit. Deliver a dated baseline, a list of actionable findings tied to URLs or templates, the hosting and property decision from the foundation's gaps, and the highest-priority fix proposal. The team can start with public evidence while property and repository access are pending.
 
 | Task | Actions | Skills |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ Keep URL, device, test source, time, and result with each observation. Total Blo
 
 ## 3. Authority & Digital PR
 
-Owns earned backlinks, company-level mentions, relevant directories, launch boards, review platforms, external brand profiles, partnerships, and PR. The first result is a public mentions baseline and a verified prospect list with the owned page each placement should point to, or a reviewable pitch or directory package. Use attributable public brand and product facts for prelaunch drafts and record evidence gaps. Report live placements, relevant referring domains to target pages, reviews, and observable referrals where measured. The worked play is `authority-building`.
+Owns earned backlinks, company-level mentions, relevant directories, launch boards, review platforms, external brand profiles, partnerships, and PR. The first result is a public mentions baseline and a verified prospect list with the owned page each placement should point to, or a reviewable pitch or directory package. Use attributable public brand and product facts for prelaunch drafts and record evidence gaps. Report live placements, relevant referring domains to target pages, reviews, and observable referrals where measured.
 
 | Task | Actions | Skills |
 | --- | --- | --- |
@@ -151,7 +151,7 @@ Keep a deduplicated prospect and placements log with the relevant audience, veri
 
 ## 4. AI Search & Citations (AEO/GEO)
 
-Owns sampled answer visibility and a named set of answer assets. Keep the **AI Search & Citations (GEO)** work visible even when the same campaign owns organic content. The first result is an evidence table for a fixed set of buyer questions and one reviewable improvement to a named answer asset. If answer data is unavailable, deliver the fixed question set and a public source and eligibility audit with the baseline marked unmeasured. For a page Content owns, deliver an evidence patch through a handoff. The worked play is `ai-search-citations`.
+Owns sampled answer visibility and a named set of answer assets. Keep the **AI Search & Citations (GEO)** work visible even when the same campaign owns organic content. The first result is an evidence table for a fixed set of buyer questions and one reviewable improvement to a named answer asset. If answer data is unavailable, deliver the fixed question set and a public source and eligibility audit with the baseline marked unmeasured. For a page Content owns, deliver an evidence patch through a handoff.
 
 | Task | Actions | Skills |
 | --- | --- | --- |
@@ -165,7 +165,7 @@ Report sampled answer coverage and citation rates with denominators. Keep provid
 
 ## 5. Local SEO & Maps
 
-Owns eligible profiles, reviews, location pages, and location-level directory records. The first result is a location audit and a verified discrepancy list, with each correction that matches the brand's record applied ([corrections](../channels/README.md#corrections-to-the-brands-own-profiles-and-listings)) and person steps only for what no connected tool can change. Report fixed-coordinate map samples, profile interactions, and qualified leads separately. The worked play for reviews and profile posts is `review-asks`.
+Owns eligible profiles, reviews, location pages, and location-level directory records. The first result is a location audit and a verified discrepancy list, with each correction that matches the brand's record applied ([corrections](../channels/README.md#corrections-to-the-brands-own-profiles-and-listings)) and person steps only for what no connected tool can change. Report fixed-coordinate map samples, profile interactions, and qualified leads separately.
 
 | Task | Actions | Skills |
 | --- | --- | --- |

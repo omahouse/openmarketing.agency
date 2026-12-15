@@ -3,7 +3,7 @@
 Checked 2026-12-14.
 
 ## Who launches
-Product Hunt has a campaign of its own, built on the [Product Hunt launch play](../plays/product-hunt-launch/play.yaml); the free launch boards campaign leaves it out. The publisher launches through the Product Hunt MCP (`product-hunt-mcp`, connected once in **Campaign → Tools**) from an approved `product-launch` publication, as described in the [product launch guide](../references/product-launches.md). A person approves every launch, in every campaign mode.
+Product Hunt has a campaign of its own; the free launch boards campaign leaves it out. The publisher launches through the Product Hunt MCP (`product-hunt-mcp`, connected once in **Campaign → Tools**) from an approved `product-launch` publication, as described in the [product launch guide](../references/product-launches.md). A person approves every launch, in every campaign mode.
 
 ## How a launch works now
 - A launch is scheduled for a day at most 30 days ahead and goes live at 12:01 a.m. Pacific for 24 hours. A scheduled launch is hidden: nobody can see or upvote it before then.

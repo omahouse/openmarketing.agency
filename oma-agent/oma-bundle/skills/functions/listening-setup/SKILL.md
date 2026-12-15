@@ -1,0 +1,43 @@
+---
+name: listening-setup
+version: 2
+description: >-
+  The files and programs of the buying-intent-listening play: the venue table, the business-type profiles,
+  apply_profile.py, discover.py and calibrate.py. Use it at kickoff (business type, profile, venue search, research, first calibration)
+  and at each recalibration (day 14, then every 30 days).
+---
+
+# Listening setup
+
+Paths are relative to this skill's folder. "The campaign folder" is `oma/campaigns/<campaign id>/` under the agent home (`$HERMES_HOME`). Keep the play's files there, in `listening/`:
+
+| File | What it holds | Who writes it |
+|---|---|---|
+| `listening/venues.json` | the venue table, the caps and the `listen` block | this skill's programs; the learn step for venue rows |
+| `listening/record.json` | `seen` thread ids, `answers` (venue_key, at, mode) | the scout (seen), the publisher (answers) |
+| `listening/threads.jsonl` | one line per thread read: id, venue, community, url, intent, action, reason | the scout |
+| `listening/candidates.json` | the seeds and the candidate communities that discover.py reads | the orchestrator |
+| `listening/stats.json` | the counts that calibrate.py reads | the orchestrator |
+
+## Kickoff
+1. Copy `data/venues.json` to `listening/venues.json` if it is not there.
+2. Pick the one business type that fits best from the brand files and the site: saas, devtool, oss, b2b, ecommerce, consumer_app, creator or local. Write one line of why in the research note.
+3. Apply the profile:
+   `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json <type> [--leave-out x,threads] [--facebook-search auto] --out <campaign folder>/listening/venues.json`
+4. Find the venues ("Find the venues first" in the play's rules). Write the seeds and every candidate you checked to `listening/candidates.json` in the form at the top of `scripts/discover.py`, also the ones with nothing, so the reasons are kept. Then:
+   `python3 -I scripts/discover.py <campaign folder>/listening/venues.json <campaign folder>/listening/candidates.json --date <today> --out <campaign folder>/listening/venues.json`
+   Use the counts from your own reads only. Do not take communities, threads or counts from notes, memory or earlier runs: the search must find them again.
+5. Do the research step of the play's rules, on each site and on `listen.research_targets`. Write the counts to `listening/stats.json` in the form at the top of `scripts/calibrate.py`. Count a buyer thread only when its ask is for what this business sells.
+6. Calibrate:
+   `python3 -I scripts/calibrate.py <campaign folder>/listening/venues.json <campaign folder>/listening/stats.json data/profiles.json --mode research --date <today> --out <campaign folder>/listening/venues.json`
+7. Post the research note: the communities kept and dropped (`listen.discovery`, with the reasons), what the research found, then each line of `listen.calibration.changes` (what, why), in plain words.
+
+## Recalibration
+Count from `threads.jsonl`, `record.json` and the cards since the last calibration (`stats.json`, with `days` and `cards`), run the venue search again (step 4: new communities are added), then step 6 with `--mode review`, and post the changes.
+
+## Rules
+- The programs decide intervals, groups, the Facebook search plan and the daily cap. Do not change them by hand.
+- A plan the owner names in the chat ("use the full plan", "turn Facebook search off", "auto"), or "add Facebook": change only the Facebook settings, so the calibration stays:
+  `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --only-facebook-search --facebook-search <plan> [--facebook-groups <the profile's count>] --out <campaign folder>/listening/venues.json`
+  Say what the plan costs a month. When Facebook was not read before, do the research step for Facebook only (keyword search and the candidate groups, last 7 days), add its counts to `stats.json` and run step 6 again.
+- Never run step 3 again on a calibrated table: it resets the read intervals.

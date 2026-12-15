@@ -1,0 +1,142 @@
+id: founder-posts
+version: 5
+name: Founder Posts on LinkedIn and X
+summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
+ideas: [43, 51, 52]
+example: example.md
+
+fits:
+  product_types: [saas, devtool, b2b]
+  stages: [launch, early, growth]
+  best_when:
+    - The founder gives 5 minutes a week to the intake and about 10 minutes to one approval sitting.
+    - "The product ships often, or the founder has numbers, customer moments and opinions to share."
+  avoid_when:
+    - Nobody can approve posts in the founder's name, one by one, as a weekly set or as a standing approval.
+    - The founder will not post in their own name; a company page alone is not this play.
+
+outcome: "{audience} know {founder} and {brand} from posts on {platforms} and go on to {conversion}."
+horizon: ongoing
+time_to_signal: Leads in the comments and visits from tracked links in the first two weeks; signups from tracked links and the signup form within six weeks.
+
+requires:
+  - {channel: linkedin, mode: write, fallback: assisted, note: "The founder's member profile by default; the company page for launches and features only."}
+  - {channel: linkedin, mode: read, fallback: research_only, optional: true}
+  - {channel: x, mode: write, fallback: assisted, optional: true, note: "The founder's account. The brand connects its own X developer app; posts are paid for each request."}
+  - {channel: x, mode: read, fallback: research_only, optional: true}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Sessions and signups by utm_source and utm_content, by day."}
+
+tools: [document_render]
+
+roster:
+  - role: orchestrator
+    does: Runs the founder's weekly intake, turns it into the week's plan (each post with its account, function, job, angle, material and go-live time), sends the comments on its "New activity" cards to the writer, and runs the Monday review with the weekly-review function on the results the analyst saved. Changes the plan only by the review's verdicts.
+    per_run: The week's plan with one row for each post (account, function and version, job, angle, material ids, go-live time), or the Monday review (three lines for the founder, the tables, and the plan changes from its verdicts).
+    toolsets: [file, web, skills, memory, session_search, kanban, integrations]
+    reads: [linkedin, x, analytics]
+    untrusted_input: true
+    skills: [content-pillars, content-calendar, analytics-and-reporting, voice-builder, weekly-review]
+  - role: writer
+    does: Writes each planned post by calling its pinned function (x-post, x-thread or linkedin-post) with the plan's job, angle and material, runs the gates, sends a failed draft back once with the reason, and saves the pick as an OMA publication with the second draft attached. Answers the comments that the orchestrator sends from its activity cards with the comment-reply function, and catches any that the watchers missed in an hourly check.
+    per_run: Each assigned post saved as a publication that names the function and version, the job and angle and the material ids, or a missing-input note for the orchestrator when the function returned needs_input. For the comment desk, each new comment with a reply saved as a publication, a skip, or a note for the founder, all in the desk log.
+    toolsets: [file, web, skills, memory, kanban, integrations]
+    reads: [linkedin, x]
+    untrusted_input: true
+    skills: [x-post, x-thread, linkedin-post, comment-reply]
+  - role: designer
+    does: Makes each planned carousel with the linkedin-carousel function and its render step, and the screenshots and short screen recordings that launch and feature posts need.
+    per_run: Each assigned carousel as a gated, rendered PDF with its caption, or each assigned screenshot or clip with alt text.
+    toolsets: [file, web, skills, memory, kanban]
+    untrusted_input: true
+    skills: [linkedin-carousel, design-and-templates]
+  - role: publisher
+    does: Delivers approved publications at their time through the connected LinkedIn and X accounts, posts approved replies under the comment they answer, uploads images, clips and documents, records live URLs, and reports refusals by their kind. A post or a reply goes out only when the campaign's OMA approval mode allows it.
+    per_run: Every assigned publication delivered with its URL recorded, or finished with its refusal kind and next step.
+    toolsets: [file, web, skills, memory, kanban, integrations]
+    reads: [linkedin, x]
+    writes: [linkedin, x]
+    untrusted_input: true
+    skills: [scheduling-and-queue, platform-specs-and-validation]
+
+deliverables:
+  - {id: intake, what: "The founder's weekly intake: what shipped, one number, one story or customer moment, one opinion", cadence: weekly, owner: orchestrator, approval: none}
+  - {id: linkedin-post, what: "Post on the founder's LinkedIn profile: a story, lesson, numbers, how-to or launch", cadence: 3/week, owner: writer, approval: batch, standing_ok: true}
+  - {id: x-post, what: "Post on the founder's X account", cadence: 5/week, owner: writer, approval: batch, standing_ok: true}
+  - {id: x-thread, what: "X thread for step-by-step or launch content", cadence: 2/month, owner: writer, approval: batch, standing_ok: true}
+  - {id: linkedin-carousel, what: "LinkedIn document post made from an article, a guide or own data; it takes the place of one LinkedIn post", cadence: 2/month, owner: designer, approval: batch, standing_ok: true}
+  - {id: page-post, what: "Company page post for a launch or a feature", cadence: per_event, owner: writer, approval: per_item, standing_ok: true}
+  - {id: post-media, what: "Screenshots and short screen recordings for launch and feature posts", cadence: per_event, owner: designer, approval: none}
+  - {id: comment-reply, what: "Reply in the founder's name to a comment or reply on the founder's own post", cadence: per_event, owner: writer, approval: per_item, standing_ok: true}
+  - {id: weekly-review, what: "The founder's Monday message: signups, leads, the best post and one change, computed by the weekly-review program", cadence: weekly, owner: orchestrator, approval: none}
+
+jobs:
+  - id: intake
+    owner: orchestrator
+    cadence: weekly
+    checks:
+      - "New founder input since last week: shipped work, numbers with permission to publish, stories, customer moments, opinions"
+      - Changelog, docs and billing or product numbers that changed since last week
+    max_items: 20
+  - id: comment-desk
+    owner: writer
+    cadence: hourly
+    checks:
+      - Comments and replies on the founder's posts of the last 72 hours that are not in the desk log yet (the activity watchers bring most of them first)
+      - Flagged comments that still wait for the founder
+    max_items: 25
+  - id: campaign-review
+    owner: orchestrator
+    cadence: daily
+    checks:
+      - Publications refused, waiting or failed since the last review, and the next step each needs
+      - Posts past their go-live time that still wait for the founder's approval
+    max_items: 30
+  - id: weekly-review
+    owner: orchestrator
+    cadence: weekly
+    checks:
+      - "Saved results since last week (analytics-read): post_result, post_visits, post_signups, form_answers_posts"
+      - Leads from the comment desk log, and the ones that still wait for the founder
+      - Each post's result as a ratio to the account median, by platform and job, from review.py
+      - The founder's edits this week, saved as voice notes for the next drafts
+    max_items: 40
+
+kpis:
+  leading: ["Leads in the comments (comment desk log)", "Visits from tracked links (post_visits)", "Each post's result against the account's median of its last 20 posts (post_result)"]
+  lagging: ["Signups from tracked links (post_signups)", "Signup form answers that name the founder's posts (form_answers_posts)"]
+  targets: after_baseline
+  baseline_weeks: 4
+
+limits:
+  max_x_posts_per_day: 2
+  min_hours_between_x_posts: 4
+  max_linkedin_profile_posts_per_day: 1
+  max_linkedin_profile_posts_per_week: 4
+  max_linkedin_page_posts_per_week: 2
+  max_x_posts_with_a_link_per_week: 1
+  hashtags_per_post: 0
+  days_before_an_idea_repeats_on_one_account: 14
+
+slots:
+  - {id: founder, required: true, source: user, ask: "The founder who posts: name, LinkedIn profile and X handle."}
+  - {id: brand, required: true, source: brand, ask: "The product name as it appears on the profiles."}
+  - {id: audience, required: true, source: playbook, ask: "Who the posts are for, in one line."}
+  - {id: platforms, required: true, source: integration, ask: "The connected accounts: LinkedIn, and X when the brand has its own X app."}
+  - {id: conversion, required: true, source: playbook, ask: "What a reader should do next, such as start a trial."}
+  - {id: voice_samples, required: true, source: user, ask: "5 to 10 posts or messages that the founder wrote."}
+  - {id: signup_tracking, required: false, source: user, ask: "Where signups are counted (analytics or the product database), and does the signup form ask 'How did you hear about us?'"}
+
+kickoff:
+  - {owner: orchestrator, task: "Collect the founder's voice samples and the first intake, and plan the first week."}
+  - {owner: orchestrator, task: "Set up tracked links: give the founder the profile links with tracking parameters, check that signups keep them, and ask for the 'How did you hear about us?' question. Offer a standing approval for comment replies."}
+  - {owner: writer, task: "Write the first week's posts with the pinned functions and save them for approval."}
+  - {owner: designer, task: "Make the screenshots or clips that the first week's launch and feature posts need."}
+
+plan:
+  - Collect 5 to 10 voice samples and the first intake from the founder, then plan week one.
+  - Publish week one's posts after the founder approves them in one sitting, or under a standing approval.
+  - "Each week: intake, plan, drafts with gates, approval under the campaign's mode, posts at their planned times."
+  - "Each hour while a post is under 72 hours old: the comment desk answers comments and brings leads and hard questions to the founder."
+  - "Each Monday: three lines to the founder (signups, leads, the best post, one change); the plan changes only by the review's verdicts."
+
+rules: rules.md

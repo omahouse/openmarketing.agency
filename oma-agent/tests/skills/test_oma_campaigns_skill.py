@@ -1551,7 +1551,7 @@ def test_campaign_helper_uses_installed_runtime(bundle, run_campaign_script):
     assert json.loads(result.stdout) == {"kind": "campaign", "valid": True}
 
 
-def test_social_play_drafts_hourly_jobs_without_installing(bundle, run_campaign_script):
+def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_script):
     from cron.jobs import parse_schedule
     from hermes_cli._startup_fast import project_root_str
     from hermes_cli.config import atomic_config_write
@@ -1561,36 +1561,37 @@ def test_social_play_drafts_hourly_jobs_without_installing(bundle, run_campaign_
     root = Path(project_root_str())
     skill = root / "oma-bundle/skills/oma/oma-campaigns"
     campaign = source / "campaigns/demo/config.yaml"
-    atomic_config_write(campaign, {**read_mapping(campaign), "integrations": ["instagram"]})
+    atomic_config_write(campaign, {**read_mapping(campaign), "integrations": ["linkedin"]})
     before = campaign.read_bytes()
     result = run_campaign_script(skill / "scripts/campaign.py", "validate", "campaign", str(campaign))
     assert result.returncode == 0, result.stderr
     jobs = {}
-    for owner in ("orchestrator", "publisher"):
+    for owner in ("orchestrator",):
         result = run_campaign_script(skill / "scripts/plays.py", "jobs", "demo", "--home", str(home), "--json",
-                                     "--play", "comment-to-dm", "--agent", owner,
-                                     "--sources", "Verified Instagram comments", PYTHONPATH=str(root))
+                                     "--play", "founder-posts", "--agent", owner,
+                                     "--sources", "Verified LinkedIn comments", PYTHONPATH=str(root))
         assert result.returncode == 0, result.stdout + result.stderr
         entries = json.loads(result.stdout)["scheduled"]
         assert all(entry["agent"] == f"demo__{owner}" for entry in entries)
         jobs.update((entry["job"]["id"], entry) for entry in entries)
-    for job_id, owner in (("campaign-review", "orchestrator"), ("keyword-replies", "publisher")):
+    for job_id, owner in (("campaign-review", "orchestrator"), ("intake", "orchestrator")):
         assert jobs[job_id]["agent"] == f"demo__{owner}"
         job = jobs[job_id]["job"]
-        assert parse_schedule(job["schedule"])["kind"] == "cron" and job["schedule"].split()[1:] == ["*"] * 4
-        assert "Verified Instagram comments" in job["prompt"]
+        assert parse_schedule(job["schedule"])["kind"] == "cron"
+        assert "Verified LinkedIn comments" in job["prompt"]
         assert "Do not post or send messages" in job["prompt"]
         assert "OMA publication workflow" in job["prompt"]
         assert "publication mode" not in job["prompt"]
-    assert jobs["performance-review"]["job"]["schedule"].split()[-1] != "*"
+    assert jobs["campaign-review"]["job"]["schedule"].split()[2:] == ["*"] * 3  # the team lead reviews daily
+    assert jobs["weekly-review"]["job"]["schedule"].split()[-1] != "*"
     assert campaign.read_bytes() == before
     assert not (home / "profiles").exists()
 
 
 @pytest.mark.parametrize("play,cadence,raised_from", [
-    ("seo-blog-engine", "daily", "weekly"),  # two articles a week: the weekly review now runs every day
-    ("organic-social", "daily", None),       # already daily: kept
-    ("comment-to-dm", "hourly", None),       # faster than daily: kept
+    ("seo-blog-engine", "daily", None),      # the play reviews the campaign daily: kept
+    ("founder-posts", "daily", None),        # already daily: kept
+    ("buying-intent-listening", "daily", None),
 ])
 def test_team_lead_review_runs_at_least_daily(bundle, run_campaign_script, play, cadence, raised_from):
     from hermes_cli._startup_fast import project_root_str
@@ -1621,11 +1622,11 @@ def test_play_accepts_connector_writes_without_a_channel_allowlist(bundle, run_c
     def run(*args):
         return run_campaign_script(script, *args, "--home", str(home), "--json", PYTHONPATH=str(root))
 
-    created = run("new", "connector-writes", "--from", "buying-intent-listening")
+    created = run("new", "connector-writes", "--from", "seo-blog-engine")
     assert created.returncode == 0, created.stdout + created.stderr
     path = Path(json.loads(created.stdout)["play_yaml"])
     play = yaml.safe_load(path.read_text(encoding="utf-8"))
-    next(req for req in play["requires"] if req["channel"] == "reddit" and req["mode"] == "write")["fallback"] = "none"
+    next(req for req in play["requires"] if req["channel"] == "blog" and req["mode"] == "write")["fallback"] = "none"
     play["requires"].append({"channel": "analytics", "mode": "write", "fallback": "none"})
     next(role for role in play["roster"] if role["role"] == "publisher")["writes"].append("analytics")
     path.write_text(yaml.safe_dump(play, sort_keys=False), encoding="utf-8")

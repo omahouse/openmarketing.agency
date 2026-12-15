@@ -46,7 +46,7 @@ ideas:
   for:
   - All
   section: Always on
-  example: daily-shorts
+  example: null
 - id: 5
   name: Content gap finder
   what: Finds topics competitors get traffic or views for that you haven't covered.
@@ -67,7 +67,7 @@ ideas:
   for:
   - All
   section: Always on
-  example: daily-shorts
+  example: null
 - id: 7
   name: Weekly founder report
   what: Sends what ran, what worked and what's next to your chat.
@@ -215,7 +215,7 @@ ideas:
   for:
   - All
   section: Website, SEO and blog
-  example: technical-seo-sweep
+  example: null
   note: See references/seo-capabilities.md for the Technical SEO & Site Health workstreams.
 - id: 22
   name: AI search and citations
@@ -226,7 +226,7 @@ ideas:
   for:
   - All
   section: Website, SEO and blog
-  example: ai-search-citations
+  example: null
   note: See references/seo-capabilities.md for AI search scope and when it may share the Content campaign.
 - id: 23
   name: Analytics-driven page fixes
@@ -299,7 +299,7 @@ ideas:
   for:
   - All
   section: Links and PR
-  example: authority-building
+  example: null
 - id: 29
   name: Broken link building
   what: Offers your page to replace dead links on resource pages.
@@ -309,7 +309,7 @@ ideas:
   for:
   - All
   section: Links and PR
-  example: authority-building
+  example: null
 - id: 30
   name: Journalist source requests
   what: Answers reporters looking for expert quotes, using founder quotes.
@@ -318,7 +318,7 @@ ideas:
   for:
   - All
   section: Links and PR
-  example: podcast-tour
+  example: null
   note: Answer only where the founder has real expertise; quotes are the founder's own words.
 - id: 31
   name: Expert roundup
@@ -329,7 +329,7 @@ ideas:
   for:
   - All
   section: Links and PR
-  example: podcast-tour
+  example: null
 - id: 32
   name: Guest post swaps
   what: Trades posts with peer blogs.
@@ -338,7 +338,7 @@ ideas:
   for:
   - All
   section: Links and PR
-  example: podcast-tour
+  example: null
 - id: 33
   name: Best-of and award submissions
   what: Gets you into roundup articles and awards.
@@ -348,7 +348,7 @@ ideas:
   for:
   - All
   section: Links and PR
-  example: authority-building
+  example: null
 - id: 34
   name: Directory submissions
   what: Finds relevant directories and submits eligible listings through supported routes with shared Gmail verification.
@@ -359,7 +359,7 @@ ideas:
   - SaaS
   - OSS
   section: Links and PR
-  example: authority-building
+  example: null
 - id: 35
   name: Founder story pitch
   what: Writes the origin story and pitches it to media.
@@ -369,7 +369,7 @@ ideas:
   for:
   - All
   section: Links and PR
-  example: podcast-tour
+  example: null
 - id: 36
   name: Podcast tour
   what: Finds relevant podcasts and pitches the founder as a guest.
@@ -379,7 +379,7 @@ ideas:
   for:
   - All
   section: Links and PR
-  example: podcast-tour
+  example: null
 - id: 37
   name: Weekly newsletter
   what: Curates posts, updates and niche news into one issue.
@@ -388,7 +388,7 @@ ideas:
   for:
   - All
   section: Email and newsletter
-  example: newsletter
+  example: null
 - id: 38
   name: Lead magnet + welcome sequence
   what: Delivers a free resource, then sends a 5-email welcome series.
@@ -398,7 +398,7 @@ ideas:
   for:
   - All
   section: Email and newsletter
-  example: abandoned-cart-recovery
+  example: null
 - id: 39
   name: Free email course
   what: A 5-day course or 30-day challenge that leads into the product.
@@ -407,7 +407,7 @@ ideas:
   for:
   - All
   section: Email and newsletter
-  example: abandoned-cart-recovery
+  example: null
 - id: 40
   name: Exit-intent signup
   what: Shows an offer to visitors who are about to leave.
@@ -417,7 +417,7 @@ ideas:
   for:
   - All
   section: Email and newsletter
-  example: abandoned-cart-recovery
+  example: null
 - id: 41
   name: Evergreen launch sequence
   what: Each new subscriber gets their own launch week with a real deadline.
@@ -426,7 +426,7 @@ ideas:
   for:
   - All
   section: Email and newsletter
-  example: abandoned-cart-recovery
+  example: null
 - id: 42
   name: Newsletter swaps
   what: Trades recommendations with similar-sized newsletters.
@@ -436,7 +436,7 @@ ideas:
   for:
   - All
   section: Email and newsletter
-  example: abandoned-cart-recovery
+  example: null
 - id: 43
   name: Build in public
   what: A weekly numbers-and-lessons thread plus daily progress posts.
@@ -447,7 +447,7 @@ ideas:
   - SaaS
   - OSS
   section: X
-  example: organic-social
+  example: founder-posts
 - id: 44
   name: Reply-around growth
   what: Sharp early replies under big niche accounts.
@@ -466,7 +466,7 @@ ideas:
   for:
   - All
   section: X
-  example: organic-social
+  example: null
 - id: 46
   name: Competitor complaint rescue
   what: Helps people frustrated with a competitor, without pitching.
@@ -504,7 +504,7 @@ ideas:
   for:
   - All
   section: X
-  example: organic-social
+  example: null
 - id: 50
   name: Data chart posts
   what: One striking chart a week from product or public data.
@@ -514,7 +514,7 @@ ideas:
   for:
   - All
   section: X
-  example: organic-social
+  example: null
 - id: 51
   name: Founder daily posts
   what: One post a day in the founder's own voice.
@@ -523,7 +523,7 @@ ideas:
   for:
   - SaaS
   section: LinkedIn
-  example: organic-social
+  example: founder-posts
 - id: 52
   name: Document carousels
   what: How-to and mistakes decks as PDF posts.
@@ -533,7 +533,7 @@ ideas:
   for:
   - SaaS
   section: LinkedIn
-  example: organic-social
+  example: founder-posts
 - id: 53
   name: LinkedIn newsletter
   what: A native weekly newsletter that notifies every subscriber.
@@ -621,7 +621,7 @@ ideas:
   - Ecom
   - Local
   section: Facebook
-  example: comment-to-dm
+  example: null
   note: One private reply per comment, within 7 days of the comment.
 - id: 62
   name: Messenger sales assistant
@@ -633,7 +633,7 @@ ideas:
   - Ecom
   - Local
   section: Facebook
-  example: comment-to-dm
+  example: null
 - id: 63
   name: Facebook reply desk
   what: Replies to every comment within minutes.
@@ -643,7 +643,7 @@ ideas:
   - Ecom
   - Local
   section: Facebook
-  example: discord-community
+  example: null
 - id: 64
   name: Reels cross-posting
   what: Every short video also goes out as a Facebook Reel.
@@ -653,7 +653,7 @@ ideas:
   for:
   - All
   section: Facebook
-  example: daily-shorts
+  example: null
 - id: 65
   name: Niche group seeding
   what: Finds the audience's groups and drafts helpful posts for you to post.
@@ -673,7 +673,7 @@ ideas:
   - Local
   - All
   section: Facebook
-  example: discord-community
+  example: null
 - id: 67
   name: Education carousels
   what: Turns blog posts into branded carousels three times a week.
@@ -683,7 +683,7 @@ ideas:
   for:
   - All
   section: Instagram
-  example: comment-to-dm
+  example: null
 - id: 68
   name: Daily Reels
   what: One scripted, captioned Reel a day.
@@ -693,7 +693,7 @@ ideas:
   for:
   - All
   section: Instagram
-  example: daily-shorts
+  example: null
 - id: 69
   name: Comment-to-DM giveaway
   what: Everyone who comments the keyword gets the resource or code by DM.
@@ -702,7 +702,7 @@ ideas:
   for:
   - All
   section: Instagram
-  example: comment-to-dm
+  example: null
   note: One private reply per comment, within 7 days of the comment.
 - id: 70
   name: DM sales desk
@@ -713,7 +713,7 @@ ideas:
   for:
   - Ecom
   section: Instagram
-  example: comment-to-dm
+  example: null
 - id: 71
   name: Instagram reply desk
   what: Fast comment replies and spam cleanup.
@@ -722,7 +722,7 @@ ideas:
   for:
   - All
   section: Instagram
-  example: comment-to-dm
+  example: null
 - id: 72
   name: Before and after
   what: Transformation carousels and Reels.
@@ -732,7 +732,7 @@ ideas:
   for:
   - Ecom
   section: Instagram
-  example: daily-shorts
+  example: null
 - id: 73
   name: Collab posts
   what: Co-authored posts with complementary brands.
@@ -742,7 +742,7 @@ ideas:
   for:
   - All
   section: Instagram
-  example: podcast-tour
+  example: null
 - id: 74
   name: Keyword SEO captions
   what: Captions, alt text and bio built around Instagram searches.
@@ -751,7 +751,7 @@ ideas:
   for:
   - All
   section: Instagram
-  example: comment-to-dm
+  example: null
 - id: 75
   name: Product drop countdowns
   what: Teasers, countdown posts and early access for drops.
@@ -762,7 +762,7 @@ ideas:
   for:
   - Ecom
   section: Instagram
-  example: abandoned-cart-recovery
+  example: null
 - id: 76
   name: Link-in-bio funnel
   what: A bio page that changes with each campaign and tracks which posts drive clicks.
@@ -772,7 +772,7 @@ ideas:
   for:
   - All
   section: Instagram
-  example: comment-to-dm
+  example: null
 - id: 77
   name: Search-answer videos
   what: One tutorial for each question people search on TikTok.
@@ -782,7 +782,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: daily-shorts
+  example: null
 - id: 78
   name: Daily trend-jack
   what: Makes the brand's version of each day's trending formats.
@@ -792,7 +792,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: daily-shorts
+  example: null
 - id: 79
   name: Photo carousels
   what: Swipeable tip and product carousels.
@@ -801,7 +801,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: organic-social
+  example: null
 - id: 80
   name: Story series
   what: A multi-part story that brings viewers back for the next part.
@@ -811,7 +811,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: daily-shorts
+  example: null
 - id: 81
   name: Founder diary
   what: Build-with-me and behind-the-scenes clips.
@@ -820,7 +820,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: daily-shorts
+  example: null
 - id: 82
   name: Drafts mode
   what: Uploads finished videos to drafts so you add a trending sound and post.
@@ -829,7 +829,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: daily-shorts
+  example: null
 - id: 83
   name: Video replies to comments
   what: Turns the best questions in comments into answer videos.
@@ -839,7 +839,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: daily-shorts
+  example: null
 - id: 84
   name: Satisfying product demos
   what: Faceless close-ups, ASMR and "how it's made" clips.
@@ -849,7 +849,7 @@ ideas:
   for:
   - Ecom
   section: TikTok
-  example: daily-shorts
+  example: null
 - id: 85
   name: Viral format remakes
   what: Breaks down top niche videos and remakes their formats.
@@ -860,7 +860,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: daily-shorts
+  example: null
 - id: 86
   name: Search-first tutorials
   what: A "how to" video for each query the audience searches.
@@ -869,7 +869,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
 - id: 87
   name: Faceless explainer channel
   what: AI-voiced explainers on a fixed schedule.
@@ -879,7 +879,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
   note: Label realistic AI content where the platform requires it.
 - id: 88
   name: Long video into Shorts
@@ -890,7 +890,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
 - id: 89
   name: Daily Shorts
   what: A daily tip, stat or myth-buster.
@@ -899,7 +899,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
 - id: 90
   name: Thumbnail and title testing
   what: 2 or 3 options per video; keeps the best click-through.
@@ -909,7 +909,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
 - id: 91
   name: '"X vs Y" comparisons'
   what: Honest comparison videos for buying-intent searches.
@@ -918,7 +918,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
 - id: 92
   name: Product walkthrough series
   what: Narrated feature demos, organized into a playlist.
@@ -928,7 +928,7 @@ ideas:
   for:
   - SaaS
   section: YouTube
-  example: daily-shorts
+  example: null
   note: Label AI voices where the platform requires it.
 - id: 93
   name: Weekly live Q&A
@@ -938,7 +938,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
 - id: 94
   name: YouTube reply desk
   what: Replies to comments, pins a call to action, hides spam.
@@ -947,7 +947,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
 - id: 95
   name: Old video SEO refresh
   what: Rewrites titles, descriptions and chapters on underperforming videos.
@@ -956,7 +956,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
 - id: 96
   name: Description funnel
   what: A tracked lead magnet link in every description.
@@ -967,7 +967,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: daily-shorts
+  example: null
 - id: 97
   name: Pinterest keyword boards
   what: Pins for every post and product, sorted into search-named boards.
@@ -1005,7 +1005,7 @@ ideas:
   - SaaS
   - OSS
   section: Other platforms
-  example: show-hn-launch
+  example: null
 - id: 101
   name: Founder Reddit AMA
   what: An AMA in a relevant subreddit.
@@ -1015,7 +1015,7 @@ ideas:
   - SaaS
   - OSS
   section: Other platforms
-  example: show-hn-launch
+  example: null
 - id: 102
   name: Discord community + Q&A bot
   what: Answers questions, runs weekly events, flags buying signals.
@@ -1025,7 +1025,7 @@ ideas:
   - SaaS
   - OSS
   section: Other platforms
-  example: discord-community
+  example: null
 - id: 103
   name: Telegram channel + bot
   what: Daily tips and deals, plus a bot that answers questions.
@@ -1034,7 +1034,7 @@ ideas:
   for:
   - All
   section: Other platforms
-  example: discord-community
+  example: null
 - id: 104
   name: Bluesky starter packs
   what: A niche starter pack and daily posts.
@@ -1082,7 +1082,7 @@ ideas:
   for:
   - SaaS
   section: Other platforms
-  example: show-hn-launch
+  example: null
 - id: 109
   name: Product Hunt launch week
   what: Researches past launches, sizes the plan to the maker's account and reach, builds the assets and launch film, posts to build attention, launches through the Product Hunt MCP after approval, and hands the maker reply notes on launch day.
@@ -1096,7 +1096,7 @@ ideas:
   - SaaS
   - OSS
   section: Launches
-  example: product-hunt-launch
+  example: null
   note: Never ask for upvotes, and never pay hunters. The maker writes every Product Hunt comment and reply.
 - id: 110
   name: Launch-worthiness review
@@ -1108,7 +1108,7 @@ ideas:
   - SaaS
   - OSS
   section: Launches
-  example: product-hunt-launch
+  example: null
 - id: 111
   name: Show HN
   what: Drafts the post and first comment and tracks the thread; you post and reply.
@@ -1118,7 +1118,7 @@ ideas:
   - SaaS
   - OSS
   section: Launches
-  example: show-hn-launch
+  example: null
   note: Hacker News bans generated comments. OMA prepares facts; the maker writes and posts.
 - id: 112
   name: Feature-a-day launch week
@@ -1131,7 +1131,7 @@ ideas:
   for:
   - SaaS
   section: Launches
-  example: show-hn-launch
+  example: null
 - id: 113
   name: Launch-site relay
   what: BetaList, then Product Hunt, then Hacker News.
@@ -1142,7 +1142,7 @@ ideas:
   - SaaS
   - OSS
   section: Launches
-  example: launch-boards
+  example: null
   note: Each site's rules apply; Hacker News posts are written by a person.
 - id: 152
   name: Free launch boards
@@ -1156,7 +1156,7 @@ ideas:
   - SaaS
   - OSS
   section: Launches
-  example: launch-boards
+  example: null
   note: You approve each launch. Never ask for upvotes, and never pay for placement.
 - id: 114
   name: Countdown teaser page
@@ -1167,7 +1167,7 @@ ideas:
   for:
   - All
   section: Launches
-  example: show-hn-launch
+  example: null
 - id: 115
   name: Waitlist with referral codes
   what: Referrals move people up the line.
@@ -1177,7 +1177,7 @@ ideas:
   for:
   - All
   section: Launches
-  example: show-hn-launch
+  example: null
 - id: 116
   name: Open-source launch
   what: README, topics, a release and awesome-list PRs.
@@ -1187,7 +1187,7 @@ ideas:
   for:
   - OSS
   section: Launches
-  example: show-hn-launch
+  example: null
 - id: 117
   name: Contributor recruitment
   what: '"Good first issue" posts to grow contributors.'
@@ -1198,7 +1198,7 @@ ideas:
   for:
   - OSS
   section: Launches
-  example: show-hn-launch
+  example: null
 - id: 118
   name: Integration co-launch
   what: Launches integrations together with partners.
@@ -1209,7 +1209,7 @@ ideas:
   for:
   - SaaS
   section: Partnerships
-  example: podcast-tour
+  example: null
 - id: 119
   name: Partner bundles and swaps
   what: Joint deals and testimonial swaps with complementary products.
@@ -1218,7 +1218,7 @@ ideas:
   for:
   - All
   section: Partnerships
-  example: podcast-tour
+  example: null
 - id: 120
   name: Perk-list listings
   what: Gets you into accelerator and VC portfolio perk lists.
@@ -1227,7 +1227,7 @@ ideas:
   for:
   - SaaS
   section: Partnerships
-  example: podcast-tour
+  example: null
 - id: 121
   name: App marketplace listings
   what: Lists you in other platforms' app stores.
@@ -1236,7 +1236,7 @@ ideas:
   for:
   - SaaS
   section: Partnerships
-  example: podcast-tour
+  example: null
 - id: 122
   name: Student and nonprofit programs
   what: Free or discounted plans that earn goodwill and links.
@@ -1247,7 +1247,7 @@ ideas:
   - SaaS
   - OSS
   section: Partnerships
-  example: podcast-tour
+  example: null
 - id: 123
   name: Onboarding email course
   what: Role-based onboarding emails.
@@ -1258,7 +1258,7 @@ ideas:
   section: Once there are customers
   gate: &id001
     setup: Customers who can be contacted, with permission to email them
-  example: abandoned-cart-recovery
+  example: null
 - id: 124
   name: Customer case studies
   what: Books interviews and turns them into stories.
@@ -1269,7 +1269,7 @@ ideas:
   - All
   section: Once there are customers
   gate: *id001
-  example: review-asks
+  example: null
 - id: 125
   name: Testimonial and review asks
   what: Asks happy customers for quotes and reviews.
@@ -1279,7 +1279,7 @@ ideas:
   - All
   section: Once there are customers
   gate: *id001
-  example: review-asks
+  example: null
   note: Ask a whole cohort neutrally; no incentives that depend on sentiment.
 - id: 126
   name: Customer of the week
@@ -1291,7 +1291,7 @@ ideas:
   - All
   section: Once there are customers
   gate: *id001
-  example: review-asks
+  example: null
 - id: 127
   name: Referral ask at success moments
   what: Asks for a referral right after a win.
@@ -1302,7 +1302,7 @@ ideas:
   - SaaS
   section: Once there are customers
   gate: *id001
-  example: abandoned-cart-recovery
+  example: null
 - id: 128
   name: Win-back emails
   what: Brings back churned or quiet customers.
@@ -1313,7 +1313,7 @@ ideas:
   - All
   section: Once there are customers
   gate: *id001
-  example: abandoned-cart-recovery
+  example: null
 - id: 129
   name: Product page SEO
   what: Rewrites titles, descriptions, alt text and meta tags.
@@ -1325,7 +1325,7 @@ ideas:
   section: Shopify (when connected)
   gate: &id002
     access: storefront
-  example: abandoned-cart-recovery
+  example: null
 - id: 130
   name: AI product photoshoot
   what: Lifestyle and seasonal shots from plain product photos.
@@ -1336,7 +1336,7 @@ ideas:
   - Ecom
   section: Shopify (when connected)
   gate: *id002
-  example: abandoned-cart-recovery
+  example: null
 - id: 131
   name: Collection landing pages
   what: SEO pages like "gifts under $50".
@@ -1346,7 +1346,7 @@ ideas:
   - Ecom
   section: Shopify (when connected)
   gate: *id002
-  example: abandoned-cart-recovery
+  example: null
 - id: 132
   name: Abandoned cart recovery
   what: A 3-step email series with a small last-step incentive.
@@ -1357,7 +1357,7 @@ ideas:
   - Ecom
   section: Shopify (when connected)
   gate: *id002
-  example: abandoned-cart-recovery
+  example: null
 - id: 133
   name: Post-purchase cross-sell
   what: Recommends the next product after each order.
@@ -1368,7 +1368,7 @@ ideas:
   - Ecom
   section: Shopify (when connected)
   gate: *id002
-  example: abandoned-cart-recovery
+  example: null
 - id: 134
   name: Back-in-stock and price-drop alerts
   what: Emails watchers when items restock or get cheaper.
@@ -1379,7 +1379,7 @@ ideas:
   - Ecom
   section: Shopify (when connected)
   gate: *id002
-  example: abandoned-cart-recovery
+  example: null
 - id: 135
   name: Product drop calendar
   what: Scheduled drops with teasers and VIP early access.
@@ -1391,7 +1391,7 @@ ideas:
   - Ecom
   section: Shopify (when connected)
   gate: *id002
-  example: abandoned-cart-recovery
+  example: null
 - id: 136
   name: Gift guides and bundles
   what: Seasonal bundles promoted on Pinterest and by email.
@@ -1403,7 +1403,7 @@ ideas:
   - Ecom
   section: Shopify (when connected)
   gate: *id002
-  example: abandoned-cart-recovery
+  example: null
 - id: 137
   name: Shoppable Pinterest catalog
   what: Product pins that link straight to checkout.
@@ -1414,7 +1414,7 @@ ideas:
   - Ecom
   section: Shopify (when connected)
   gate: *id002
-  example: abandoned-cart-recovery
+  example: null
 - id: 138
   name: WhatsApp sales assistant
   what: Answers questions, sends links and takes orders in chat.
@@ -1427,7 +1427,7 @@ ideas:
   section: WhatsApp (when connected)
   gate: &id003
     access: whatsapp
-  example: comment-to-dm
+  example: null
 - id: 139
   name: Chat button and QR opt-in
   what: Site buttons and packaging QR codes that start chats and grow the list.
@@ -1439,7 +1439,7 @@ ideas:
   - Local
   section: WhatsApp (when connected)
   gate: *id003
-  example: comment-to-dm
+  example: null
 - id: 140
   name: Abandoned cart nudge
   what: A friendly cart reminder for opted-in shoppers.
@@ -1450,7 +1450,7 @@ ideas:
   - Ecom
   section: WhatsApp (when connected)
   gate: *id003
-  example: abandoned-cart-recovery
+  example: null
 - id: 141
   name: Order updates with review ask
   what: Shipping updates that end with a review request.
@@ -1461,7 +1461,7 @@ ideas:
   - Ecom
   section: WhatsApp (when connected)
   gate: *id003
-  example: abandoned-cart-recovery
+  example: null
 - id: 142
   name: VIP drop list
   what: First access to drops and restocks.
@@ -1472,7 +1472,7 @@ ideas:
   - Ecom
   section: WhatsApp (when connected)
   gate: *id003
-  example: comment-to-dm
+  example: null
 - id: 143
   name: Google Business weekly posts
   what: Profile posts plus answers to profile Q&A.
@@ -1483,7 +1483,7 @@ ideas:
   section: Local businesses
   gate: &id004
     access: business_profile
-  example: review-asks
+  example: null
 - id: 144
   name: Review asks and replies
   what: Asks for Google reviews and replies to every one.
@@ -1494,7 +1494,7 @@ ideas:
   - Local
   section: Local businesses
   gate: *id004
-  example: review-asks
+  example: null
   note: Ask every customer in a cohort, never only happy ones, and offer no incentives.
 - id: 145
   name: Boost the organic winners
@@ -1507,7 +1507,7 @@ ideas:
   section: Ads (when a budget is set)
   gate: &id005
     setup: Budget approved for ads, with daily caps
-  example: search-intent-ads
+  example: null
 - id: 146
   name: Search intent ads
   what: Bids on buying-intent searches, each with a matching landing page.
@@ -1519,7 +1519,7 @@ ideas:
   - All
   section: Ads (when a budget is set)
   gate: *id005
-  example: search-intent-ads
+  example: null
 - id: 147
   name: Meta prospecting
   what: Broad campaigns with many creative variants; budget goes to the winners.
@@ -1530,7 +1530,7 @@ ideas:
   - Ecom
   section: Ads (when a budget is set)
   gate: *id005
-  example: search-intent-ads
+  example: null
 - id: 148
   name: Catalog retargeting
   what: Shows shoppers the exact products they viewed.
@@ -1541,7 +1541,7 @@ ideas:
   - Ecom
   section: Ads (when a budget is set)
   gate: *id005
-  example: search-intent-ads
+  example: null
 - id: 149
   name: Lead ads with instant follow-up
   what: Every lead gets an email within minutes.
@@ -1552,7 +1552,7 @@ ideas:
   - All
   section: Ads (when a budget is set)
   gate: *id005
-  example: search-intent-ads
+  example: null
 - id: 150
   name: Click-to-chat ads
   what: Ads that open Messenger or WhatsApp, where the sales assistant takes over.
@@ -1565,4 +1565,4 @@ ideas:
   - Local
   section: Ads (when a budget is set)
   gate: *id005
-  example: search-intent-ads
+  example: null
