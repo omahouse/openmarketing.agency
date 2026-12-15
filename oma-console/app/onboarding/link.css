@@ -153,7 +153,6 @@
   cursor: pointer;
 }
 .flow-files button:hover { background: rgba(10, 37, 48, 0.08); color: var(--ds-ink); }
-.flow-skip { margin-top: 10px; font-size: 13px; }
 
 /* The boat waits on the water at the left, where the design moors it. */
 .flow-start-boat { left: calc(148.96 * var(--u)); top: calc(279.49 * var(--u)); }

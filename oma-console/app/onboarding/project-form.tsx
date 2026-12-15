@@ -10,7 +10,7 @@ import { ArrowRight, FileText, Paperclip, PenLine, X } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
-import { skipProjectSetup, submitProjectSetup, type ProjectSetupFormState } from "@/app/actions/project-setup";
+import { submitProjectSetup, type ProjectSetupFormState } from "@/app/actions/project-setup";
 import { Cushion } from "@/components/design-system";
 import { fileSize, maxAttachmentBytes, uploadAttachment } from "@/lib/chat-attachments";
 
@@ -61,11 +61,10 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
     event.currentTarget.form?.requestSubmit();
   }
 
-  // Enter and the button wait until there's a link, and the button points at the field instead; skipping submits the
-  // same form and always goes through.
+  // Enter and the button wait until there's a link, and the button points at the field instead.
   function holdUntilReady(event: FormEvent<HTMLFormElement>) {
+    if (ready) return;
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    if (ready || (submitter !== null && submitter !== start.current)) return;
     event.preventDefault();
     if (submitter === start.current) field.current?.focus();
   }
@@ -146,9 +145,6 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
             : described ? "No website yet? That’s fine. OMA looks for your public profiles from this."
             : "Free and open source · Takes about 15 minutes"}
         </p>}
-      <button type="submit" className="ds-quiet-link flow-skip" formAction={skipProjectSetup} formNoValidate disabled={pending}>
-        Skip for now, take me to the dashboard
-      </button>
     </form>
   );
 }
