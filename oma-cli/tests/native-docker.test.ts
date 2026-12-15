@@ -2,13 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { linuxDockerHelp, resolveMacDocker, trustedMacDocker, unsupportedLinuxDocker } from '../src/native-docker';
+import { installedBaseEnv, linuxDockerHelp, resolveMacDocker, trustedMacDocker, unsupportedLinuxDocker } from '../src/native-docker';
 
 const colima = 'unix:///Users/fixture/.colima/default/docker.sock';
 const brew = '/opt/homebrew/bin/docker';
 const cellar = '/opt/homebrew/Cellar/docker/29.10.0/bin/docker';
 const desktopLink = '/usr/local/bin/docker';
 const desktopBinary = '/Applications/Docker.app/Contents/Resources/bin/docker';
+const brewPath = `${installedBaseEnv.PATH}:/opt/homebrew/bin`;
 
 function discovery(host = colima) {
   const contexts: (string | undefined)[] = [];
@@ -23,14 +24,20 @@ function discovery(host = colima) {
 test('a fresh caller-owned macOS stack pins the active local Docker context', () => {
   const fixture = discovery();
   const result = resolveMacDocker(undefined, {}, 501, fixture);
-  expect(result).toEqual({ binary: cellar, pin: { binary: brew, host: colima } });
+  expect(result).toEqual({
+    binary: cellar, pin: { binary: brew, host: colima },
+    env: { ...installedBaseEnv, PATH: brewPath, DOCKER_HOST: colima },
+  });
   expect(fixture.contexts).toEqual([undefined]);
 });
 
-test('an existing installation keeps its pinned engine and ignores CLI and context overrides', () => {
+test('an existing installation keeps its pinned engine and isolates the Docker subprocess environment', () => {
   const fixture = discovery();
   const pin = { binary: brew, host: colima };
-  expect(resolveMacDocker(pin, { OMA_DOCKER_BIN: '/bad/docker', DOCKER_HOST: 'tcp://bad:2375', DOCKER_CONTEXT: 'bad' }, 501, fixture)).toEqual({ binary: cellar, pin });
+  const ambient = { PATH: '/ambient/bin', OMA_DOCKER_BIN: '/bad/docker', DOCKER_HOST: 'tcp://bad:2375', DOCKER_CONTEXT: 'bad' };
+  expect(resolveMacDocker(pin, ambient, 501, fixture)).toEqual({
+    binary: cellar, pin, env: { ...installedBaseEnv, PATH: brewPath, DOCKER_HOST: colima },
+  });
   expect(fixture.contexts).toEqual([]);
 });
 
@@ -44,8 +51,10 @@ test('macOS Docker discovery refuses non-local contexts and honors an explicit s
 
 test('administrator-managed Docker does not use caller PATH or context configuration', () => {
   const fixture = discovery();
-  expect(resolveMacDocker(undefined, { DOCKER_CONTEXT: 'user-context' }, 0, fixture)).toEqual({
-    binary: '/usr/local/bin/docker', pin: { binary: '/usr/local/bin/docker', host: 'unix:///var/run/docker.sock' },
+  const host = 'unix:///var/run/docker.sock';
+  expect(resolveMacDocker(undefined, { PATH: '/ambient/bin', DOCKER_CONTEXT: 'user-context' }, 0, fixture)).toEqual({
+    binary: '/usr/local/bin/docker', pin: { binary: '/usr/local/bin/docker', host },
+    env: { ...installedBaseEnv, DOCKER_HOST: host },
   });
   expect(fixture.contexts).toEqual([]);
 });
@@ -99,7 +108,7 @@ test('caller-owned macOS stacks trust Docker Desktop and revalidate its canonica
     trust: (path: string, uid: number) => trustedMacDocker(path, uid, paths),
     socket: () => host,
   };
-  const expected = { binary: desktopBinary, pin: { binary: desktopBinary, host } };
+  const expected = { binary: desktopBinary, pin: { binary: desktopBinary, host }, env: { ...installedBaseEnv, DOCKER_HOST: host } };
   const result = resolveMacDocker(undefined, {}, 501, fixture);
   expect(result).toEqual(expected);
   expect(resolveMacDocker(result.pin, {}, 501, fixture)).toEqual(expected);

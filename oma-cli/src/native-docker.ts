@@ -12,6 +12,7 @@ export const dockerImagePlatform = (hostPlatform: string) => `linux/${hostPlatfo
 const linuxDocker: NativeDockerPin = { binary: '/usr/bin/docker', host: 'unix:///var/run/docker.sock' };
 const defaultMacDocker = '/usr/local/bin/docker';
 const dockerDesktopBinary = '/Applications/Docker.app/Contents/Resources/bin/docker';
+const appleSiliconHomebrewDocker = '/opt/homebrew/bin/docker';
 const homebrewPrefixes = ['/opt/homebrew', '/usr/local'];
 const macAdminGid = 80;
 
@@ -91,7 +92,7 @@ export function unsupportedLinuxDocker(host = linuxDockerHost()): string | undef
 export const linuxDockerHelp = (host = linuxDockerHost()) => [unsupportedLinuxDocker(host), installEngine].filter(Boolean).join(' ');
 
 const macDockerDiscovery = {
-  locate: () => Bun.which('docker') ?? (existsSync('/opt/homebrew/bin/docker') ? '/opt/homebrew/bin/docker' : null),
+  locate: () => Bun.which('docker') ?? (existsSync(appleSiliconHomebrewDocker) ? appleSiliconHomebrewDocker : null),
   trust: trustedMacDocker,
   socket(binary: string, context?: string): string {
     const result = run(binary, ['context', 'inspect', '--format', '{{json .Endpoints.docker.Host}}', ...(context ? ['--', context] : [])], true, installedBaseEnv, 15_000);
@@ -111,15 +112,19 @@ export function resolveMacDocker(pin: NativeDockerPin | undefined, env: NodeJS.P
   if (typeof host !== 'string' || !host.startsWith('unix:///') || /[\x00\r\n]/.test(host)) {
     throw new Error('Installed OMA requires a local Unix Docker socket, not a remote Docker context.');
   }
-  return { binary: executable.binary, pin: { binary: executable.pin, host } };
+  // Docker invokes credential helpers by name. The Homebrew link is kept in
+  // the pin only after its bin directory has passed the caller-owned trust check.
+  const PATH = uid !== 0 && executable.pin === appleSiliconHomebrewDocker
+    ? `${installedBaseEnv.PATH}:${dirname(appleSiliconHomebrewDocker)}` : installedBaseEnv.PATH;
+  return { binary: executable.binary, pin: { binary: executable.pin, host }, env: { ...installedBaseEnv, PATH, DOCKER_HOST: host } };
 }
 
 export function installedDocker(pin?: NativeDockerPin) {
   const mac = process.platform === 'darwin';
   const uid = process.geteuid!();
-  const { binary, pin: dockerPin } = mac ? resolveMacDocker(pin, process.env, uid) : { binary: linuxDocker.binary, pin: linuxDocker };
+  const { binary, pin: dockerPin, env } = mac ? resolveMacDocker(pin, process.env, uid)
+    : { binary: linuxDocker.binary, pin: linuxDocker, env: { ...installedBaseEnv, DOCKER_HOST: linuxDocker.host } };
   const { host } = dockerPin;
-  const env = { ...installedBaseEnv, DOCKER_HOST: host };
   const command = (args: string[], extra: NodeJS.ProcessEnv = {}) => run(binary, args, true, { ...env, ...extra });
   const probe = (args: string[]) => run(binary, args, true, env, 15_000);
   function verify(imagePlatform: string) {
