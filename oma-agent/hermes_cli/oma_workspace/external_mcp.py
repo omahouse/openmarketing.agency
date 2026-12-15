@@ -3,7 +3,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
-from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
+from ipaddress import IPv6Address, ip_address, ip_network
 import json
 import logging
 import os
@@ -31,7 +31,7 @@ ADMIN_KEY_ENV = "OMA_EXTERNAL_MCP_ADMIN_KEY_FILE"
 MAX_REQUEST = 32 * 1024
 REGISTRY_LIMIT = 2 * 1024 * 1024
 UNAVAILABLE = "External MCP registration requires a protected native Workspace."
-INVALID_DESTINATION = "Enter a public HTTPS MCP URL with a public IPv4 address on port 443. Credentials belong in headers."
+INVALID_DESTINATION = "Enter a public HTTPS MCP URL whose addresses are all public, on port 443. Credentials belong in headers."
 
 _REGISTRY_LOCK = Lock()
 _PROBE = Lock()
@@ -168,7 +168,8 @@ def _lookup(host: str, result: Queue) -> None:
         _DNS_SLOTS.release()
 
 
-def _resolve(url: str) -> str:
+def _resolve_all(url: str) -> tuple[str, ...]:
+    """Every address the hostname answers with, in the system's preferred order; all must be public."""
     host = urlsplit(url).hostname
     if not host or host.endswith((".local", ".internal", ".home.arpa")) or not _DNS_SLOTS.acquire(blocking=False):
         raise ValueError(INVALID_DESTINATION)
@@ -183,13 +184,15 @@ def _resolve(url: str) -> str:
         addresses = [ip_address(row[4][0]) for row in result.get(timeout=3)]
     except (Empty, ValueError):
         raise ValueError(INVALID_DESTINATION) from None
-    if any(not ip.is_global or ip.is_multicast or ip.is_reserved or
+    if not addresses or any(not ip.is_global or ip.is_multicast or ip.is_reserved or
            (isinstance(ip, IPv6Address) and (ip not in _GLOBAL_V6 or ip.sixtofour or ip.scope_id)) for ip in addresses):
         raise ValueError(INVALID_DESTINATION)
-    for ip in addresses:
-        if isinstance(ip, IPv4Address):
-            return str(ip)
-    raise ValueError(INVALID_DESTINATION)
+    # getaddrinfo already sorts by RFC 6724, so a host without a working IPv6 route lists IPv4 first.
+    return tuple(dict.fromkeys(str(ip) for ip in addresses))
+
+
+def _resolve(url: str) -> str:
+    return _resolve_all(url)[0]
 
 
 def _contains_secret(value, headers: dict[str, str]) -> bool:
@@ -232,7 +235,8 @@ async def invoke(home: Path, ident: str, entry: Entry, method: str, params: dict
 
     if not permitted():
         raise ValueError("External MCP access is unavailable.")
-    endpoint = ApprovedEndpoint(entry.name, entry.url, _resolve(entry.url))
+    first, *rest = _resolve_all(entry.url)
+    endpoint = ApprovedEndpoint(entry.name, entry.url, first, tuple(rest))
     with _private_diagnostics(), external_mcp_oauth.runtime_flow(ident), \
             anyio.fail_after(timeout or (8 if method == "tools/list" else 25)):
         auth = (external_mcp_oauth.provider(home, ident, entry.url, entry.redirect_uri)

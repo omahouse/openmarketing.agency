@@ -50,3 +50,40 @@ def test_oauth_origins_are_pinned_and_carry_no_secrets():
     anyio.run(go)
     assert seen == [("mcp.example.test", "https://8.8.4.4/mcp", "s"),
                     ("auth.example.test", "https://8.8.8.8/.well-known/oauth-authorization-server", None)]
+
+
+def test_unreachable_endpoint_address_falls_back_and_stays_on_the_working_one():
+    endpoint = ApprovedEndpoint("Fixture", "https://mcp.example.test/mcp", "8.8.4.4", ("2001:4860:4860::8888",))
+    seen = []
+
+    def upstream(request):
+        seen.append(request.url.host)
+        if request.url.host == "8.8.4.4":
+            raise httpx2.ConnectError("unreachable", request=request)
+        assert request.headers["host"] == "mcp.example.test"
+        assert request.extensions["sni_hostname"] == "mcp.example.test"
+        return httpx2.Response(200, json={})
+
+    async def go():
+        async with approved_http_client(httpx2, "e", endpoint, transport=httpx2.MockTransport(upstream),
+                                        still_approved=lambda: True) as client:
+            assert (await client.post(endpoint.url, json={})).status_code == 200
+            assert (await client.post(endpoint.url, json={})).status_code == 200
+
+    anyio.run(go)
+    assert seen == ["8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8888"]
+
+
+def test_endpoint_connect_failure_surfaces_when_every_address_is_unreachable():
+    endpoint = ApprovedEndpoint("Fixture", "https://mcp.example.test/mcp", "8.8.4.4", ("2001:4860:4860::8888",))
+
+    def upstream(request):
+        raise httpx2.ConnectError("unreachable", request=request)
+
+    async def go():
+        async with approved_http_client(httpx2, "e", endpoint, transport=httpx2.MockTransport(upstream),
+                                        still_approved=lambda: True) as client:
+            with pytest.raises(httpx2.ConnectError):
+                await client.post(endpoint.url, json={})
+
+    anyio.run(go)
