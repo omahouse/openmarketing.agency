@@ -16,6 +16,7 @@ from cron.jobs import load_jobs, use_cron_store
 from cron.scheduler_oma import managed_job_result
 from hermes_cli import kanban_db as kb
 from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.kanban_db_dispatch import _lane_rows
 from hermes_cli.oma_campaigns import watchers, watchers_cron
 from hermes_yaml import safe_dump
 
@@ -181,6 +182,13 @@ def test_setup_cards_follow_the_connected_tools(home):
         "Set up the activity watcher for google-analytics", "Set up the activity watcher for listmonk"]
     body = watchers.setup_body("news", "listmonk", False)
     assert "activity-watcher-test news listmonk" in body and "activity-watcher-skip news listmonk" in body
+    assert "Never ask the owner to reconnect it or to grant more access" in body  # Read-only campaigns stay read-only.
+
+    # Watcher setup never starves the campaign's own work: a card queued later still runs first.
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=BOARD) as conn:
+        research = kb.create_task(conn, board=BOARD, assignee="news__orchestrator", title="Research the buyers")
+        assert [row["id"] for row in _lane_rows(conn, "ready")][0] == research  # Dispatch order.
+        assert {task.priority for task in kb.list_tasks(conn) if task.id != research} == {watchers.SETUP_PRIORITY}
 
     watchers.skip_watcher(home, "news", "listmonk", "Newsletters have no inbound messages.")
     watchers.save_watcher(home, "news", "google-analytics", GOOD)
