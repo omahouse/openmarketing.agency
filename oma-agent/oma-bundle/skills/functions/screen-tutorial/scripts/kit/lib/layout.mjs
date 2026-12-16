@@ -25,8 +25,10 @@ export function layoutOf(F) {
     'top-left': { x: C.x + 18, y: Math.max(6, C.y - 50), h: chH }, 'safe-top': { x: 65, y: 300, h: chH }, 'card-corner': { x: C.x + 16, y: C.y - 58, h: chH },
     'chrome-right': { right: C.x + C.w - 14, y: C.y + (ch - 38) / 2, h: 38 }, 'host-panel': { x: 500, y: 196, h: chH },
   }[F.chip] ?? null;
+  // foot (stack formats): the brand and the step dots under the card, so the frame under the app is not bare backdrop
+  const foot = F.foot ? { x: 65, y: C.y + cardH + 70, w: 823, h: 130 } : null;
   return { id: F.id, W, H, mode: F.mode, fit: F.fit ?? 'contain', card: { ...C }, chrome: ch,
-    view: { x: C.x, y: C.y + ch, w: C.w, h: C.h }, captions, capFont, chip, safe: H > W ? SAFE_V : null, tilt: !!F.tilt, host: !!F.host };
+    view: { x: C.x, y: C.y + ch, w: C.w, h: C.h }, captions, capFont, capStyle: F.captions, chip, foot, intro: F.intro, safe: H > W ? SAFE_V : null, tilt: !!F.tilt, host: !!F.host };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

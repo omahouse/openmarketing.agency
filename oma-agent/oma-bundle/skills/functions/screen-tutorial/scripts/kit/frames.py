@@ -7,11 +7,20 @@ Checks, per step:
  2. What the voice talks about stays in view and uncovered while the voice says it, and a zoom never holds on a target
     that a click has covered. Evidence: the take's DOM samples (log "seen", newer takes), else the video frames.
  3. The control in use is in the picture and not under a caption; on 9:16 it should be inside the safe box.
- 4. 9:16 layout: the app fills at least 70 % of the safe box, and no text is cut at the edge of the app view.
-Carousel renders have no camera: only check 1 runs. Low cost: one decode pass at 4 fps, short side 720 px, gray."""
+ 4. 9:16 layout: the app (with a caption band beside it) fills at least 70 % of the safe box, no band of the safe box
+    shows only the backdrop, and no text is cut at an edge of the app view.
+ 5. The step chip never sits on the app (a cut heading under a chip reads as a doubled heading).
+ 6. The intro title has left before the rising app card reaches it.
+ 7. Text colours reach their contrast on the backdrop and on the caption pill (from the render's camera.json).
+Carousel renders have no camera: only check 1 runs. Low cost: one decode pass at 4 fps, short side 720 px, gray,
+and one of the first 3.6 s at 8 fps for the intro."""
 import bisect, json, math, os, re, subprocess, sys
-import numpy as np, cv2
+import numpy as np, cv2, difflib
 
+# the tool paths setup.sh found (kit.env.json, e.g. OMA's own ffmpeg), and kit/bin (ffmpeg with a thread cap), first on PATH
+KIT = os.path.dirname(os.path.abspath(__file__))
+_kenv = json.load(open(os.path.join(KIT, 'kit.env.json'))) if os.path.exists(os.path.join(KIT, 'kit.env.json')) else {}
+os.environ['PATH'] = os.pathsep.join([os.path.join(KIT, 'bin'), *_kenv.get('path', []), os.environ.get('PATH', '')])
 args = sys.argv[1:]
 flag = lambda n, d=None: args[args.index('--' + n) + 1] if '--' + n in args else d
 vid, plan_path = args[0], args[1]
@@ -44,12 +53,15 @@ disp = []
 for s in plan['scenes']:
     for w in (s.get('say') or '').split():
         bare = re.sub(r"[^\w'-]", '', w); sp = say_map.get(bare, say_map.get(bare.lower(), bare))
-        disp.append({'w': w, 'scene': s['scene'], 'toks': [t for t in map(norm, re.split(r'[\s-]+', sp)) if t]})
+        # a respelled word ("say") is one heard word: the written word, its respelling or a close spelling of either
+        toks = [norm(bare)] if sp != bare else [t for t in map(norm, re.split(r'[\s-]+', sp)) if t]
+        disp.append({'w': w, 'scene': s['scene'], 'toks': toks, 'alt': {norm(bare), norm(sp)} if sp != bare else set()})
 flat = [[t, i, None, None] for i, d in enumerate(disp) for t in d['toks']]
 WN, j = [norm(w['w']) for w in words], 0
+heard_as = lambda wn, f: wn == f[0] or (disp[f[1]]['alt'] and any(difflib.SequenceMatcher(None, wn, a).ratio() >= 0.8 for a in disp[f[1]]['alt']))
 for f in flat:
     for k in range(j, min(len(WN), j + 6)):
-        if WN[k] == f[0]: f[2], f[3], j = words[k]['s'], words[k]['e'], k + 1; break
+        if heard_as(WN[k], f): f[2], f[3], j = words[k]['s'], words[k]['e'], k + 1; break
 narr_end = words[-1]['e'] if words else 0
 for i, f in enumerate(flat):
     if f[2] is None:
@@ -150,6 +162,8 @@ if camj:
     html = open(f'{rdir}/index.html').read() if os.path.exists(f'{rdir}/index.html') else ''
     m = re.search(r'^const CAM = (\[.*?\]);$', html, re.M)
     CAM = json.loads(m.group(1)) if m else None
+    if L and not all(k in L for k in ('intro', 'capStyle', 'chip')):  # a render from an older kit: the rest from the format
+        L = {**(json.loads(subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib', 'layout.mjs'), camj['format']], capture_output=True, text=True).stdout or '{}')), **L}
 CAMOK = bool(L and CAM and not L.get('tilt'))
 FPS = 4; snap = lambda t: round(t * FPS) / FPS
 frames = {}
@@ -181,12 +195,29 @@ if CAMOK:
                 tw = len(g['text']) * 0.56 * cf['fs']; lines = max(1, math.ceil(tw / max(1, cb['w'] - cf['pad'])))
                 w = min(cb['w'], tw + cf['pad']) * 1.1; h = min(cb['h'], lines * cf['fs'] * cf['lh'] + cf['pad'] / 2) * 1.1
                 cx, cy = cb['x'] + cb['w'] / 2, cb['y'] + cb['h'] / 2; r.append(('caption', (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)))
-        vert = H > W; cp = L.get('chip'); cw_ = 620 if vert else 520  # the chip's text sets its width: take the widest
-        if cp: r.append(('chip', (cp['x'], cp['y'], cp['x'] + cw_, cp['y'] + cp['h']) if 'x' in cp else (cp['right'] - cw_, cp['y'], cp['right'], cp['y'] + cp['h'])))
+        vert = H > W; ch_ = chip_at(t)
+        if ch_: r.append(('chip', ch_))
         for sp in speed:
             if sp['a'] - 0.1 <= t <= sp['b'] + 0.6:
                 rx = C['x'] + C['w'] - 24; r.append(('badge', (rx - (360 if vert else 280), C['y'] + 20, rx + 4, C['y'] + (90 if vert else 74))))
         return r
+    # the step chips: when each shows, and its box (its width follows its text, as in studio.mjs)
+    cp, chip_steps = L.get('chip'), []
+    if cp and not L.get('host'):
+        for s_ in plan['scenes']:
+            c_ = s_.get('chip')
+            if not c_ or s_['scene'] not in timing: continue
+            m_ = re.match(r'^(Step\s*\d+|Tip|Done)', c_, re.I); tag = m_.group(0) if m_ else ''
+            w_ = (52 + 11.5 * len(tag) + 12.5 * len(re.sub(r'^(Step\s*\d+|Tip|Done)\s*·\s*', '', c_, flags=re.I))) * (1.22 if H > W else 1)
+            x_ = cp['x'] if 'x' in cp else cp['right'] - w_
+            chip_steps.append((timing[s_['scene']] / 1000, (x_, cp['y'], x_ + w_, cp['y'] + cp['h'])))
+    chip_off = camj.get('chipHidden') or []
+    vw_ = L['view']; rest_view = (vw_['x'], vw_['y'], vw_['x'] + vw_['w'], vw_['y'] + vw_['h'])
+    chip_on_app_by_design = any(inter(b, rest_view) > 0.3 * area(b) for _, b in chip_steps)  # e.g. vertical-follow: the app fills the frame
+    def chip_at(t):
+        cur = [b for t0, b in chip_steps if t0 <= t]
+        if not cur or t > narr_end + 0.3 or any(a_ <= t <= b_ + 0.25 for a_, b_ in chip_off): return None
+        return cur[-1]
     # the frames the checks need
     need = set()
     def want(t):
@@ -206,7 +237,8 @@ if CAMOK:
 
     # ---------- one decode pass: keep the needed frames; sample the 9:16 layout and the app edges at 2 fps
     sa = min(1.0, 720 / min(VWID, VHEI)); AW, AH = int(VWID * sa) // 2 * 2, int(VHEI * sa) // 2 * 2; k_ = AW / W  # output px -> analysis px
-    safe = L.get('safe'); rows_empty, fill, cut_hits = None, [], {'left': [], 'right': []}
+    safe = L.get('safe'); rows_empty, fill, app_fill, cut_hits, chip_hits = None, [], [], {'left': [], 'right': [], 'top': [], 'bottom': []}, []
+    cbx = L.get('captions'); band_boxes = [(cbx['x'], cbx['y'], cbx['x'] + cbx['w'], cbx['y'] + cbx['h'])] if cbx and L.get('capStyle') in ('band-top', 'big-low') else []
     def cut_text(g):
         """Text-like ink that touches the left edge of a gray strip (a word cut by the edge) -> [its heights, output px].
         Text = a run of glyphs: several ink runs per row, unlike a line, an arrow or a box edge."""
@@ -221,6 +253,20 @@ if CAMOK:
                 runs = (np.diff(part.astype(np.int8), axis=1) == 1).sum(axis=1) + part[:, 0]
                 if runs[runs > 0].mean() >= 1.6: hs.append(h / k_)
         return hs
+    def cut_text_h(g):
+        """Text cut by the top edge of a gray strip -> [the heights left in view, output px]: ink as wide as a few letters
+        that touches the edge, whose rows cross several glyph stems (unlike a rule, a border or a box edge)."""
+        hs = []
+        for ink in (cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 21, 22),
+                    cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 21, -22)):
+            bw = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, round(9 * k_)), 1)))
+            _, lab, st, _ = cv2.connectedComponentsWithStats(bw, connectivity=8)
+            for i, (x, y, w, h, ar) in enumerate(st[1:], 1):
+                if not (y <= 1 and 6 * k_ <= h <= 110 * k_ and w >= max(12 * k_, 1.5 * h) and 0.15 <= ar / (w * h) <= 0.85): continue
+                part = (ink[y:y + h, x:x + w] > 0) & (lab[y:y + h, x:x + w] == i)
+                runs = (np.diff(part.astype(np.int8), axis=1) == 1).sum(axis=1) + part[:, 0]
+                if runs[runs > 0].mean() >= 2.0: hs.append(h / k_)
+        return hs
     p = subprocess.Popen(['ffmpeg', '-v', 'error', '-threads', '2', '-i', vid, '-vf', f'fps={FPS},scale={AW}:{AH},format=gray', '-f', 'rawvideo', '-'], stdout=subprocess.PIPE)
     fi = 0
     while True:
@@ -233,9 +279,13 @@ if CAMOK:
         if fi % 2: continue
         o, m_, port = view(t); win = window(t)
         if safe:
-            sb = (safe['x'], safe['y'], safe['x'] + safe['w'], safe['y'] + safe['h']); fill.append(inter(port, sb) / area(sb))
+            sb = (safe['x'], safe['y'], safe['x'] + safe['w'], safe['y'] + safe['h']); used = np.zeros((safe['h'] // 8, safe['w'] // 8), bool)
+            for b in [port] + band_boxes:  # the app view, and a caption band beside it (band-top, big-low)
+                used[max(0, int((b[1] - sb[1]) / 8)):max(0, int((b[3] - sb[1]) / 8)), max(0, int((b[0] - sb[0]) / 8)):max(0, int((b[2] - sb[0]) / 8))] = True
+            fill.append(float(used.mean())); app_fill.append(inter(port, sb) / area(sb))
             gm = np.abs(cv2.Sobel(g, cv2.CV_16S, 1, 0)) + np.abs(cv2.Sobel(g, cv2.CV_16S, 0, 1))
-            e = ((gm > 60).mean(axis=1) < 0.004).astype(int); rows_empty = e if rows_empty is None else rows_empty + e
+            e = ((gm > 60).mean(axis=1) < 0.004).astype(int); e[max(0, int(port[1] * k_)):max(0, int(port[3] * k_))] = 0  # a blank part of the app is not backdrop
+            rows_empty = e if rows_empty is None else rows_empty + e
         oc = occluders(t); y0, y1 = int((port[1] + 36) * k_), int((port[3] - 36) * k_); sw = max(8, int(120 * k_))
         for side in ('left', 'right'):
             if (win[0] if side == 'left' else VW - win[2]) < 6: continue  # the page is not cut on this side
@@ -246,7 +296,52 @@ if CAMOK:
                 if r[0] * k_ < x0 + sw and r[2] * k_ > x0: strip[max(0, int(r[1] * k_) - y0):max(0, int(r[3] * k_) - y0), :] = int(np.median(strip))
             hs = cut_text(strip if side == 'left' else strip[:, ::-1])
             if hs: cut_hits[side].append((t, max(hs), round(zoom_at(t), 2)))
+        for side in ('top', 'bottom'):
+            if (win[1] if side == 'top' else VH - win[3]) < 6: continue  # the page is not cut on this side
+            sh_ = max(8, int(70 * k_)); xa, xb = int((port[0] + 36) * k_), int((port[2] - 36) * k_)
+            y0_ = max(0, int(port[1] * k_) if side == 'top' else int(port[3] * k_) - sh_)
+            strip = g[y0_:y0_ + sh_, xa:xb].copy()
+            if strip.shape[0] < 8 or strip.shape[1] < 40: continue
+            for _, r in oc:  # blank what is drawn over the app
+                if r[1] * k_ < y0_ + sh_ and r[3] * k_ > y0_: strip[:, max(0, int(r[0] * k_) - xa):max(0, int(r[2] * k_) - xa)] = int(np.median(strip))
+            hs = cut_text_h(strip if side == 'top' else strip[::-1])
+            if hs: cut_hits[side].append((t, max(hs), round(zoom_at(t), 2)))
+        ch_ = chip_at(t)
+        if ch_ and not chip_on_app_by_design and inter(ch_, port) > 0.3 * area(ch_): chip_hits.append(t)
     p.wait()
+
+    # ---------- the intro: the title must be gone before the rising app card reaches it
+    intro_hits = []
+    if L.get('intro') in ('tilt-rise', 'hook-band') and not L.get('host'):
+        IF = 8; q = subprocess.run(['ffmpeg', '-v', 'error', '-threads', '2', '-t', '3.6', '-i', vid, '-vf', f'fps={IF},scale={AW}:{AH},format=gray', '-f', 'rawvideo', '-'], capture_output=True).stdout
+        fr_ = [np.frombuffer(q[i:i + AW * AH], np.uint8).reshape(AH, AW) for i in range(0, len(q) - AW * AH + 1, AW * AH)]
+        def card_top(g, ref=None):
+            """The app card's top edge: the topmost row with a horizontal edge across 40 % of the frame and, against the empty
+            backdrop of the first frame (ref), a solid changed block under it. A line of title letters has the edge, not the block."""
+            e = (np.abs(cv2.Sobel(g, cv2.CV_16S, 0, 1, ksize=3)) > 60).astype(np.uint8)
+            e = cv2.morphologyEx(e, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (15, 1)))
+            for y in range(int(0.06 * AH), AH - 14):
+                row = np.concatenate(([0], e[y], [0])); d = np.diff(row.astype(np.int8)); st_, en_ = np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]
+                if not len(st_) or (en_ - st_).max() < 0.4 * AW: continue
+                j = int(np.argmax(en_ - st_)); xa_, xb_ = st_[j], en_[j]
+                if ref is None or (cv2.absdiff(g[y + 3:y + 13, xa_:xb_], ref[y + 3:y + 13, xa_:xb_]) > 30).mean() >= 0.85: return y
+            return None
+        if len(fr_) > 20 and (peek := card_top(fr_[0])) is not None:
+            f0 = fr_[0]; tops = [peek] + [card_top(g_, f0) for g_ in fr_[1:]]
+            def title_ink(i):  # what changed from the empty first frame, above the card in that frame
+                m_ = (cv2.absdiff(fr_[i], f0) > 35).astype(np.uint8); m_[max(0, (tops[i] or peek) - 4):] = 0; return m_
+            full = max(range(int(0.6 * IF), int(1.6 * IF) + 1), key=lambda i: int(title_ink(i).sum()))  # the title at its fullest
+            m0 = title_ink(full); n0 = int(m0.sum())
+            if n0 > 400:
+                ys, xs = np.nonzero(m0); tb = (xs.min(), ys.min(), xs.max(), ys.max())
+                prev = tops[full] or peek
+                for i in range(full + 1, len(fr_)):
+                    ct = tops[i]
+                    if ct is None or ct > prev + 6 or ct <= tb[1]: break  # the edge is lost, or the card covers the whole title area
+                    prev = ct
+                    if (tb[3] - ct) / k_ < 8: continue  # the card is still below the title
+                    vis = int(title_ink(i)[max(0, tb[1] - int(140 * k_)):tb[3], tb[0]:tb[2] + 1].sum()) / n0
+                    if vis > 0.25: intro_hits.append((i / IF, round((tb[3] - ct) / k_)))
 
     def crop(t, b):
         """Gray crop of page box b at t, 128 px wide, and the mask of what is not drawn over it."""
@@ -344,17 +439,23 @@ if CAMOK:
         if safe and not (safe['x'] <= cx <= safe['x'] + safe['w'] and safe['y'] <= cy <= safe['y'] + safe['h']):
             warn(f'{where(a["scene"])}: the {label(a)} at {a["t"]:.1f} s is outside the 9:16 safe box (x 65-888, y 288-1248), where app buttons may cover it.')
     if safe:
-        fr = float(np.median(fill)) if fill else 0; res['checks']['app_fill_of_safe_box'] = round(fr, 2); band = ''
+        fr = float(np.median(fill)) if fill else 0; res['checks']['content_fill_of_safe_box'] = round(fr, 2)
+        res['checks']['app_fill_of_safe_box'] = round(float(np.median(app_fill)), 2) if app_fill else 0
+        bands = []  # bands of rows that show only the backdrop in most frames, longest first
         if rows_empty is not None:
-            empty = list(rows_empty >= 0.8 * max(1, len(fill))) + [False]; best, s0 = (0, 0), None
+            empty = list(rows_empty >= 0.8 * max(1, len(fill))) + [False]; s0 = None
             for i, e in enumerate(empty):
                 if e and s0 is None: s0 = i
-                if not e and s0 is not None:
-                    if i - s0 > best[1] - best[0]: best = (s0, i)
-                    s0 = None
-            y0, y1 = best[0] / k_, best[1] / k_
-            if y1 - y0 >= 0.12 * H: band = f'; y {y0:.0f}-{y1:.0f} ({(y1 - y0) / H:.0%} of the frame) shows only the backdrop'; res['checks']['empty_band_px'] = [round(y0), round(y1)]
-        if fr < 0.70: fail(f'layout: the app fills {fr:.0%} of the 9:16 safe box (want at least 70 %){band}. Fix: a format whose app view fills the safe box (vertical-follow), or a taller app card.')
+                if not e and s0 is not None: bands.append((s0 / k_, i / k_)); s0 = None
+            bands = sorted([b for b in bands if b[1] - b[0] >= 0.12 * H], key=lambda b: b[0] - b[1])
+            if bands: res['checks']['empty_band_px'] = [round(bands[0][0]), round(bands[0][1])]
+        sy0, sy1 = safe['y'], safe['y'] + safe['h']
+        inside = [b for b in bands if min(b[1], sy1) - max(b[0], sy0) >= 0.08 * H]
+        say_band = lambda b: f'y {b[0]:.0f}-{b[1]:.0f} ({(b[1] - b[0]) / H:.0%} of the frame) shows only the backdrop'
+        if fr < 0.70 or inside:
+            fail(f'layout: the app fills {fr:.0%} of the 9:16 safe box (want at least 70 %){"; " + say_band((inside or bands)[0]) if (inside or bands) else ""}. '
+                 'Fix: a format whose app view fills the safe box (vertical-follow), or a taller app card.')
+        elif bands: warn(f'layout: {say_band(bands[0])}, under the safe box where the platform draws its own text; fine on TikTok, plain elsewhere.')
     for side, hits in cut_hits.items():
         if not hits: continue
         spans, cur = [], [hits[0]]
@@ -369,8 +470,35 @@ if CAMOK:
             (fail if H > W else warn)(f'layout: text is cut at the {side} edge of the app view at {", ".join(f"{s[0][0]:.1f}-{s[-1][0]:.1f} s" for s in big[:4])}. '
                                       'Fix: zoom less there, or aim the zoom so whole lines stay in view.')
             marks_bad.extend((s[0][0] + 0.25, '') for s in big[:3])
+    if chip_hits:
+        spans, cur = [], [chip_hits[0]]
+        for t in chip_hits[1:]:
+            if t - cur[-1] <= 0.6: cur.append(t)
+            else: spans.append(cur); cur = [t]
+        spans = [s for s in spans + [cur] if s[-1] - s[0] >= 0.5]
+        if spans:
+            res['checks']['chip_on_app'] = [[s[0], s[-1]] for s in spans]
+            fail(f'layout: the step chip sits on the app at {", ".join(f"{s[0]:.1f}-{s[-1]:.1f} s" for s in spans[:4])}, over the app\'s own text (a heading under a chip reads as doubled). '
+                 'Fix: render again with this kit (studio.mjs hides the chip while a zoom covers its spot), or zoom less there.')
+            marks_bad.extend((s[0] + 0.25, '') for s in spans[:2])
+    if intro_hits:
+        res['checks']['intro_title_covered'] = intro_hits
+        fail(f'intro: the app card covers up to {max(h[1] for h in intro_hits)} px of the title at {intro_hits[0][0]:.2f}-{intro_hits[-1][0]:.2f} s while the title is still on screen. '
+             'Fix: render again with this kit (the title leaves before the card rises, or sits above it), or shorten the title.')
+        marks_bad.append((intro_hits[len(intro_hits) // 2][0], ''))
 elif not camj:
     warn(f'frame checks skipped: no camera.json in {rdir} (a carousel, or not a studio render); only voice vs action ran')
+# ---------- 7: text colours (studio.mjs records the lowest contrast of each kind of text in camera.json)
+if camj and camj.get('contrast') and L:
+    style = L.get('capStyle'); need_c = {'title': 3.0, 'kicker': 3.0, 'subtitle': 3.0}
+    if style in ('band', 'under-card', 'overlay'): need_c.update(caption=4.5, caption_highlight=4.5, caption_next=4.5)
+    if style in ('big', 'big-low'): need_c.update(big_highlight=4.5)
+    if style == 'band-top': need_c.update(band_next=3.0)
+    if L.get('host'): need_c = {k: v for k, v in need_c.items() if k.startswith('big')}
+    low = {k: camj['contrast'][k] for k, v in need_c.items() if k in camj['contrast'] and camj['contrast'][k] < v}
+    res['checks']['contrast'] = camj['contrast']
+    if low: fail(f'colours: {", ".join(f"{k.replace(chr(95), chr(32))} {v}:1 (want {need_c[k]})" for k, v in low.items())}: the text is faint on its background. '
+                 'Fix: a darker or lighter backdrop in the look (looks/<brand>/look.json), or a backdrop variant (--backdrop flat-dark).')
 elif L and L.get('tilt'):
     warn('frame checks skipped: the tilted format moves the whole card; only voice vs action ran')
 

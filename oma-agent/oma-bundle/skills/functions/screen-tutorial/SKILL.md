@@ -11,8 +11,10 @@ You make one tutorial video that teaches one task in a web app, in the brand's l
 ## Setup
 Paths in this file are relative to the kit's work folder unless they start with `scripts/` or `references/` (those are in this skill's folder).
 - Once per campaign, and again after an OMA upgrade: `bash scripts/setup.sh <campaign work folder>/tutorial-kit`. It copies the kit there, installs its packages into that folder, and keeps the work files (plans, looks, videos, voice). Add `--motion` when the campaign also makes motion films.
+- Setup uses OMA's own node, npm, ffmpeg and uv first, and starts the browser once. It writes the tool paths it found to `kit.env.json`; every kit command uses that file, so you do not set `PATH`, `LD_LIBRARY_PATH` or `TMPDIR` yourself. Never run `npm install` or `npx` in the kit: if a command says a package is not installed, run setup again.
 - Run every kit command from that work folder.
-- If setup prints a line that starts with `MISSING`, stop: mark the job blocked with that line. The machine that runs OMA needs Node.js 22+, ffmpeg 6+ and Python 3.10–3.13 (or uv). Never install system software yourself.
+- If setup prints a line that starts with `MISSING`, stop: mark the job blocked with that line. The machine that runs OMA needs Node.js 22+, ffmpeg 6+ with ffprobe, Python 3.10–3.13 (or uv) and the NSS libraries that Chromium needs. Never install system software yourself.
+- Memory: a render needs about 2 GB free. Setup warns below 12 GB. On a small machine, render one format at a time. The kit runs ffmpeg with 2 threads (`TUT_FFMPEG_THREADS`); do not raise it on a machine under 16 GB.
 - The first take downloads the speech models once (about 560 MB).
 
 ## Input
@@ -42,7 +44,8 @@ Pick from measurements, not taste. After the clean take (step 4), run:
 It measures the take and ranks the formats. The measures are: the view each step needs, read text size, target size, cursor jumps, steps, length, typing, waits, address changes and UI brightness. Each score has its reasons. It also picks the backdrop and writes `videos/<id>.pick.json`. Rules and the 22 worked cases: `references/format-fit.md`.
 
 - Render the top built format for each shape. A format marked "not built" tells you what to fix in the plan.
-- If the take has a real app wait of 3 s or more (the picker says so), run `node speed.mjs plans/<id>.json` first and render `plans/<id>-fast.json`. The wait plays fast under a badge that counts real seconds. Any format shows the badge; `speed-demo` (V11) is the vertical made for it.
+- If the take has a real app wait of 3 s or more (the picker says so), run `node speed.mjs plans/<id>.json` first and render every format, the slides too, from `plans/<id>-fast.json`. The wait plays fast under a badge that counts real seconds. Any format shows the badge; `speed-demo` (V11) is the vertical made for it.
+- `studio.mjs` and `carousel.mjs` stop (`STOP: the take waits …`) when the plan has a wait of 4 s or more and no speed pass. Add `--allow-waits` only when `speed.mjs` found no wait it could speed up.
 - Two rules no score may break:
   - A step must fit in the view. If a format cuts off the cause or the effect of a step, do not use it.
   - Read text must reach about 15 px in 16:9 and about 22 px in 9:16. If not, add zoom actions to the plan.
@@ -59,10 +62,11 @@ It measures the take and ranks the formats. The measures are: the view each step
    - Add a `zoom` action (`target` or `area`, `scale` 1.5–2.0) on the main control of a step. Clicks without a zoom get an automatic zoom of 1.6–2.2. Each step opens on the full view first.
    - The actions of a scene must fit inside its line plus 2 s. If they do not, split the scene.
    - A `zoom` does not pause the take: the next action runs at once. When the voice talks about something before the next click ("Check the previews. Then select Generate"), add a `wait` after the zoom, so the click comes when the voice names it.
-   - Use made-up, neutral data. Add spellings for the voice to `say` as `{"written": "spoken"}`. Captions always show the written form.
+   - Use made-up, neutral data. Add spellings for the voice to `say` as `{"written": "spoken"}`. Captions always show the written form. The transcript check accepts the written word, the respelling or a close spelling of either, so never change a respelling only to pass the check: change it when the voice says the name wrong.
 3. **Rehearse.** Run `node rehearse.mjs plans/<id>.json` and look at every screenshot. OK only means that no action threw an error.
    - Explore and rehearse change the app (a list made twice, a user added twice). Reset the app or its test data before the clean take.
-   - Wait for the app with `waitFor` on the result, not a fixed `wait`. The kit measures `waitFor` time; that is how it finds real waits.
+   - Wait for the app with `waitFor` on the result, not a fixed `wait`. The kit measures `waitFor` time; that is how it finds real waits. A `waitFor` gives up after 15 s; for a slow app step, add `"timeoutMs": 120000`.
+   - To give the app a file, use `{"do": "upload", "target": <the drop zone or button>, "file": "assets/<file>"}`. The cursor goes to the target, then the file goes in (no system file dialog shows). The file must be inside the kit work folder: make a small file with made-up, neutral content there. Add `"input": "<css>"` when the page has more than one file input.
 3b. **Voice (default: ElevenLabs through Composio; fallback: Kokoro).**
    - `node cloudvoice.mjs lines plans/<id>.json` prints the exact text of each line (respellings applied).
    - Use the brand's own ElevenLabs connection when it has one (any voice, its cloned voice). Otherwise make one clip per line with the Composio tool `ELEVENLABS_TEXT_TO_SPEECH` (`voice_id` from `look.voice`, `model_id` `eleven_multilingual_v2`, `seed` from `look.voice`). Save `voice/<run>/lines.json` as `[{scene, text, url}]` and run `node cloudvoice.mjs map plans/<id>.json voice/<run>` at once (the links expire in 1 hour). It sets one even pace (about 155 wpm) for the whole video.
@@ -77,7 +81,11 @@ It measures the take and ranks the formats. The measures are: the view each step
    - The thing the voice talks about is covered (a dialog, an overlay) or out of the picture while the voice says it.
    - A zoom holds on a target that another click has covered.
    - A caption covers the control in use, or the action happens outside the picture.
-   - On 9:16: the app fills less than 70 % of the safe box (x 65–888, y 288–1248), or text is cut at the edge of the app view for 1 s or more.
+   - On 9:16: the app (with a caption band beside it) fills less than 70 % of the safe box (x 65–888, y 288–1248), or a band of the safe box shows only the backdrop. On every format: text is cut at an edge of the app view (left, right, top or bottom) for 1 s or more; it is a `FAIL` on 9:16 and a `warn` on 16:9.
+   - The step chip sits on the app's own text (a heading under a chip reads as doubled).
+   - The intro: the app card covers the title while the title still shows.
+   - Colours: a kind of text is fainter than its contrast floor on its background (captions 4.5:1, titles and kickers 3:1). `studio.mjs` keeps the look's colours and makes them lighter or darker only as far as the floor needs; it writes the values to `camera.json`.
+   - The chip, intro and colour fails come from renders made before this kit version: render again. Since this version, `studio.mjs` hides the chip while a zoom covers its spot, lets the title leave before the card rises, and fits a long hook above the card.
    - Fix each `FAIL` line in the plan (timing, waits, zoom, wording) or change the format. Read the `warn` lines and fix them when the fix is cheap.
    - Put the frame sheet `videos/<id>.<format>.frames.jpg` on the approval card, next to the preview. It shows the start and the end of each step's line; a red frame failed. The owner looks at it; never write that you looked at frames you could not see.
    - A carousel has no camera: only the voice check runs on it.
