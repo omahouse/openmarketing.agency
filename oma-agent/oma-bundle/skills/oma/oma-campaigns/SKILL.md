@@ -34,6 +34,7 @@ From the default OMA profile, run campaign commands in `terminal` with the prefi
 | Campaign subcommand | Purpose |
 | --- | --- |
 | `list`, `status <id>` | Inspect installed or incomplete campaigns and verify the board and roster. |
+| `waiting <id>` | What the campaign waits for from its owner: `approvals` (drafts with go-live time and Approvals link) and `questions` (cards blocked on the owner, with the question and link). |
 | `validate <kind> <path>` | Validate a `brand`, `playbook`, `campaign`, or `agent` record without applying it. |
 | `integrations` | Suggest canonical IDs from brand evidence, and list OMA's local apps (`local_apps`) with the ones that fill a missing blog, newsletter or analytics. Does not verify account access or installation. |
 | `create <definition.yaml>` | Provision a new campaign, its team, and an empty Kanban board. Leaves it paused. Links each tool Composio already connects; `tools.connected` and `tools.not_connected` list the tools by name. Tell the user to connect only the `not_connected` ones. Trust `tools.connected`: never open a Composio connection for a tool listed there. An Instant toolkit (`instant: true` in the catalog, such as GetAnyAPI) needs no sign-in. |
@@ -120,7 +121,7 @@ Only when requested. Read back `status <id>` and verify the installation, board,
 - The examples are not installable templates. A play's role list, cadence, and prerequisites are drafting inputs, not new campaign fields.
 - Editing goals or plans does not authorize running work or changing the installed roster or schedules.
 - After adding or removing an installed campaign's tools, revise the plan steps and goals that depend on them with `plan-tools` and `plan-save` in the same turn, with a rewritten `flow`.
-- To answer a question about a campaign's state or tools, read `status`, `campaign-state`, `plan-tools` or `link-tools`. Do not write scripts or edit skills to answer a question; change a skill only when the person asks for that change.
+- To answer a question about a campaign's state or tools, read `status`, `campaign-state`, `plan-tools` or `link-tools`; for what the campaign needs from the person (drafts to approve, questions on cards), read `waiting <id>` and give its links. Do not write scripts, query the campaign's database or edit skills to answer a question; change a skill only when the person asks for that change.
 - A saved integration declaration is not a connection. Once an account is connected in **Campaign → Tools** or by `link-tools`, the campaign publishes to it under its mode; read-only access is enough to plan and save that work. Missing analytics limits what you can measure, not what you can write from verified facts.
 - Swipe-library copies are research evidence. Use cleared assets, obtain a cleared original independently, or make a new asset instead.
 
