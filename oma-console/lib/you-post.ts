@@ -16,11 +16,18 @@ export const readyToPost = (item: Delivered) => personPosts(item) && item.status
 /** Before approval, beside the draft. */
 export const youPostNote = "You post this one from your own account once you approve it. OMA doesn’t post it.";
 
-type Why = { platform: string; personReason?: "platform" | "not_connected"; connect?: "composio" | "own_app" };
+type Why = { platform: string; kind?: string; personReason?: "platform" | "not_connected"; connect?: "composio" | "own_app" };
+
+/** A change to the owner's own profile: they make it, so its button says so. */
+export const profileChange = (item: { kind?: string }) => item.kind === "profile-update";
+
+/** The approve button of a draft the owner acts on themselves. */
+export const approveWord = (item: { kind?: string }) => profileChange(item) ? "I’ll update it" : "Approve";
 
 /** Before approval: why the owner posts this one, so it never reads as OMA being careful. */
 export function youPostWhy(item: Why) {
   const name = platformName(item.platform);
+  if (profileChange(item)) return `${name} doesn’t let apps change a profile, so you make this change. OMA checks it afterwards.`;
   if (item.personReason === "platform") return `${name} doesn’t let apps post this, so you post it from your own account once you approve it.`;
   if (item.personReason === "not_connected") return item.connect === "own_app"
     ? `${name} isn’t connected yet, so you post this one for now. Add your ${name} app in Tools and OMA posts it.`

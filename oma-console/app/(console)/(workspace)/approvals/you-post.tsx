@@ -7,12 +7,13 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ArrowUpRight, Check, Copy } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Download } from "lucide-react";
 
 import { goesOutAt } from "@/lib/campaign-overview";
 import { draftShape } from "@/lib/draft-identity";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
+import { profileChange } from "@/lib/you-post";
 
 /** The two reasons to skip, as the learn step reads them. */
 export const skipReasons = ["Skip: not a good fit", "Skip: no time"] as const;
@@ -32,7 +33,63 @@ function where(item: CampaignPublication) {
   return { url: "", label: "" };
 }
 
-export function YouPost({ item, text, busy, dirty, now, run }: {
+type Steps = {
+  item: CampaignPublication;
+  /** The words as the card shows them now. */
+  text: string;
+  busy: boolean;
+  /** The words were changed on the card and not saved yet. */
+  dirty: boolean;
+  now: number | null;
+  run: (fields: Record<string, string>) => void;
+};
+
+/** The owner's steps once approved: a profile change, or a post or reply they send from their account. */
+export function YouPost(props: Steps) {
+  return profileChange(props.item) ? <ProfileSteps {...props} /> : <PostSteps {...props} />;
+}
+
+/** One field to copy into the profile's edit page. */
+function CopyField({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return <li className="yp-field"><span><strong>{label}</strong> {value}</span>
+    <button type="button" className="cb wh q-cush" onClick={copy}>
+      {copied ? <Check size={15} strokeWidth={2.8} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+      {copied ? "Copied" : `Copy ${label.toLowerCase()}`}</button></li>;
+}
+
+/** A profile change: open the edit page, copy each field, download each picture, then say it's done. */
+function ProfileSteps({ item, busy, run }: Steps) {
+  const name = platformName(item.platform);
+  const pictures = item.content.media.filter((media) => media.url);
+  return <div className="yp" aria-label="Update the profile yourself">
+    <ol className="yp-steps">
+      <li>{item.target?.url
+        ? <a className="cb wh q-cush" href={item.target.url} target="_blank" rel="noreferrer">Open your {name} profile settings<ArrowUpRight size={15} aria-hidden="true" /></a>
+        : <span>Open your {name} profile and choose Edit profile.</span>}</li>
+      {(item.content.fields ?? []).length > 0 && <li><ul className="yp-fields">
+        {(item.content.fields ?? []).map((field) => <CopyField key={field.label} label={field.label} value={field.value} />)}
+      </ul></li>}
+      {pictures.length > 0 && <li className="yp-pictures">{pictures.map((media) =>
+        <a key={media.assetId} className="cb wh q-cush" href={media.url} download>
+          <Download size={15} aria-hidden="true" />Download the {media.role === "banner" ? "header image" : media.role === "avatar" ? "profile picture" : "picture"}</a>)}</li>}
+      <li><button type="button" className="cb pri q-cush" disabled={busy} onClick={() => run({ operation: "posted" })}>
+        <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Saving…" : "I did it"}</button>
+        <span className="yp-tip">OMA then checks your profile from the outside.</span></li>
+    </ol>
+  </div>;
+}
+
+function PostSteps({ item, text, busy, dirty, now, run }: {
   item: CampaignPublication;
   /** The words as the card shows them now. */
   text: string;

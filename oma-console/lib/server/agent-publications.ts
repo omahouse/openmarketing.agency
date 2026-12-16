@@ -42,7 +42,7 @@ function reviewAccount(account: { id: string; name?: string; handle?: string; av
 }
 
 const publication = nativeCampaignPublication
-  .refine((value) => (value.content.text.trim() || value.content.media?.length) && (value.kind !== "reply" || value.target)
+  .refine((value) => (value.content.text.trim() || value.content.media?.length || value.content.fields?.length) && (value.kind !== "reply" || value.target)
     && (value.account || (value.account_choice === "choose" && value.account_options?.length) || value.delivery === "person"))
   .transform(({ account, account_options, account_choice, content, target, approval, result, ...value }) => ({
     id: value.id, revision: value.revision, status: value.status, platform: value.platform, kind: value.kind,
@@ -93,9 +93,9 @@ const publication = nativeCampaignPublication
     ...(value.delivery_waits && { platformWait: { waits: value.delivery_waits, reason: value.wait_reason ?? "" } }),
     ...(!submissionKinds.has(value.kind) && result && "error" in result && {
       deliveryIssue: { error: result.error, nextStep: result.next_step ?? null } }),
-    content: { text: content.text, ...(content.title && { title: content.title }), media: (content.media ?? []).map(({ asset_id, kind, url, alt_text, preview }) => ({
-      assetId: asset_id, kind, url: httpsLink(url), alt: alt_text ?? "", ...(preview && { preview }),
-    })) },
+    content: { text: content.text, ...(content.title && { title: content.title }), media: (content.media ?? []).map(({ asset_id, kind, url, alt_text, role, preview }) => ({
+      assetId: asset_id, kind, url: httpsLink(url), alt: alt_text ?? "", ...(role && { role }), ...(preview && { preview }),
+    })), ...(content.fields?.length && { fields: content.fields.map(({ label, value, current }) => ({ label, value, current: current ?? null })) }) },
     target: target ? { providerId: target.id, url: value.platform === "wordpress" ? cmsLink(target.url) : httpsLink(target.url),
       text: target.text ?? "", author: target.name || target.author_name || target.author_handle || "",
       authorName: target.author_name?.trim() ?? "", handle: handleOf(target.author_handle), avatar: httpsLink(target.author_avatar_url),
@@ -331,7 +331,7 @@ export async function postCampaignPublicationNow(campaignId: string, id: string,
 const calendarItem = z.object({
   campaign_id: workspaceId, campaign_name: z.string(), id: publicationId, revision: publicationRevision,
   status: z.enum(["draft", "pending_approval", "approved", "publishing", "published", "failed"]),
-  kind: z.enum(["post", "reply", "directory-listing", "product-launch", "pull-request"]), platform: z.string().nullish(),
+  kind: z.enum(["post", "reply", "directory-listing", "product-launch", "pull-request", "profile-update"]), platform: z.string().nullish(),
   account: z.object({ id: z.string(), name: z.string().optional(), handle: z.string().optional() }).nullish(),
   title: z.string().nullish(), excerpt: z.string(), media_count: z.number().int().nonnegative(),
   approval_source: z.enum(["human", "automatic"]).nullish(), url: z.string().nullish(), error: z.string().nullish(),

@@ -31,7 +31,7 @@ import {
   type ApprovalLevel, type FirstApproval, type FirstSessionState, type SessionCampaign, type TipName,
 } from "@/lib/first-session";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import { personPosts, youPostApproved, youPostNote, youPosted } from "@/lib/you-post";
+import { approveWord, personPosts, youPostApproved, youPostWhy, youPosted } from "@/lib/you-post";
 import { answerFailures } from "@/lib/action-failure";
 
 /** The server actions the blocks' buttons call. The page passes them in, so the blocks hold no server code. */
@@ -502,7 +502,7 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
       {head(item.platform, title, when)}
       <div className="cb-preview"><NativePreview item={item} /></div>
       <div className="cb-foot">
-        {person && <p className="cb-hint">{youPostNote}</p>}
+        {person && <p className="cb-hint">{youPostWhy(item)}</p>}
         {late && <p className="ds-warn">{late}</p>}
         {item.accountChoice === "choose"
           ? <Cushion asChild size="sm" tone="navy"><Link href={review}>Choose account</Link></Cushion>
@@ -514,7 +514,7 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
               <input type="hidden" name="status" value={item.status} />
               <Cushion type="submit" size="sm" tone="navy" disabled={approving}>
                 <Check size={15} strokeWidth={2.8} aria-hidden="true" />
-                {approving ? "Approving…" : late ? `Approve and ${verb} now` : "Approve"}
+                {approving ? "Approving…" : late ? `Approve and ${verb} now` : approveWord(item)}
               </Cushion>
             </form>
           )}

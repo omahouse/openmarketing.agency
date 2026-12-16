@@ -20,7 +20,7 @@ const statusLabels: Record<CalendarPublication["status"], string> = {
 };
 const kindLabels: Record<CalendarPublication["kind"], string> = {
   post: "Post", reply: "Reply", "directory-listing": "Directory listing", "product-launch": "Product launch",
-  "pull-request": "Pull request",
+  "pull-request": "Pull request", "profile-update": "Profile update",
 };
 const platformLabels: Record<string, string> = {
   x: "X", twitter: "X", linkedin: "LinkedIn", discord: "Discord", facebook: "Facebook", instagram: "Instagram", github: "GitHub",

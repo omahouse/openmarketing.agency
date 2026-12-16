@@ -65,6 +65,8 @@ _NO_DESTINATION = ("Name where this goes: its platform, one of the campaign's co
                    "one in Campaign → Tools.")
 # Who posts a publication: OMA's publisher, or the owner from their own account (OMA never posts that one).
 PERSON_DELIVERY = "person"
+# A change to the brand's own profile: fields and pictures the owner (or, where the API allows, OMA) sets.
+PROFILE_KIND = "profile-update"
 # What a person who skips a "you post" publication says, kept for the campaign's learn step.
 SKIPS = "skipped-publications.jsonl"
 _MAX_SKIP_REASON = 200
@@ -478,7 +480,7 @@ def _prepare_draft(draft: dict) -> tuple[str, bool, list[str]]:
         raise PublicationError(422, " ".join(errors))
     # A person posts from their own account, so no connected account is needed.
     has_account = "account" in draft or draft.get("account_choice") == "choose" or person_delivery(draft)
-    return payload, "platform" in draft and has_account and (draft["kind"] == "post" or "target" in draft), warnings
+    return payload, "platform" in draft and has_account and (draft["kind"] in ("post", PROFILE_KIND) or "target" in draft), warnings
 
 
 def _agent_campaign() -> tuple[Path, str, str]:
@@ -1564,7 +1566,8 @@ def person_posted(home: Path, campaign_id: str, publication_id: str, revision: i
         conn.execute("UPDATE publications SET status = 'published', result = ?, updated_at = ? WHERE id = ?",
                      (json.dumps(result), at, publication_id))
         view = _view(_row(conn, publication_id))
-    if not link:
+    # A profile change has no post to find.
+    if not link and view["kind"] != PROFILE_KIND:
         _try_ask_for_link(home, directory, config, view)
     return view
 

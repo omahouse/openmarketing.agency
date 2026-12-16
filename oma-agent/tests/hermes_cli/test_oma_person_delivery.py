@@ -219,3 +219,36 @@ def test_a_reply_the_platform_forbids_stays_with_the_person_even_when_connected(
     approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
                                                 schedule_version=saved["schedule_version"])
     assert approved["task_id"] is None
+
+
+def _profile(**extra) -> dict:
+    return {"kind": "profile-update", "platform": "x", "delivery": "person", "scheduled_at": publications._now(),
+            "target": {"id": "presentonai", "url": "https://x.com/settings/profile"},
+            "content": {"text": "Your X bio says 'AI decks'. This one names self-hosting, which your posts are about.",
+                        "fields": [{"label": "Bio", "value": "Open-source AI decks you can self-host.", "current": "AI decks"},
+                                   {"label": "Website", "value": "https://presenton.ai/?utm_campaign=founder-posts"}]},
+            **extra}
+
+
+def test_a_profile_change_is_approved_like_a_post_and_the_owner_makes_it(bundle, clock):
+    home = _campaign(bundle)
+    _connect(home, "x")
+    with pytest.raises(publications.PublicationError, match="doesn't let OMA change the profile"):
+        publications.save_publication(home, "demo", AUTHOR, {**_profile(), "delivery": "oma", "account": {"id": "1"}})
+    saved = publications.save_publication(home, "demo", AUTHOR, _profile())
+    assert saved["status"] == "pending_approval" and saved["content"]["fields"][0]["current"] == "AI decks"
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["delivery"] == "person" and listed["person_reason"] == "platform"
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                schedule_version=saved["schedule_version"])
+    assert approved["status"] == "approved" and approved["task_id"] is None
+    done = publications.person_posted(home, "demo", saved["id"], 1, "operator")
+    assert done["status"] == "published" and done["result"]["posted_by"] == "person"
+    assert [card for card in _cards() if card.assignee == PUBLISHER] == []
+
+
+def test_only_a_profile_change_carries_fields():
+    with pytest.raises(ValueError):
+        publications._draft_json({"kind": "post", "platform": "x", "content": {"text": "Hi", "fields": [{"label": "Bio", "value": "x"}]}})
+    with pytest.raises(ValueError):
+        publications._draft_json({"kind": "profile-update", "platform": "x", "delivery": "person", "content": {"text": "Nothing to change"}})

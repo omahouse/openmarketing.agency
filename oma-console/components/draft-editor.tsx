@@ -23,7 +23,7 @@ import { draftAboutPrefix } from "@/lib/draft-chat";
 import { draftHeadline, draftShape, shapeLabel, shapeWord, type DraftShape } from "@/lib/draft-identity";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import { personPosts, readyToPost, youPostApproved, youPostStatus, youPostWhy, youPosted } from "@/lib/you-post";
+import { approveWord, personPosts, readyToPost, youPostApproved, youPostStatus, youPostWhy, youPosted } from "@/lib/you-post";
 
 const numbers = new Intl.NumberFormat("en");
 const statusLabels: Partial<Record<string, string>> = {
@@ -216,7 +216,7 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
           {dirty && <button type="button" className="cb wh q-cush" disabled={busy || !text.trim()} onClick={() => run("edit")}>Save</button>}
           <button type="button" className="cb pri q-cush" disabled={busy || !text.trim() || (choosing && !account)}
             onClick={() => run(dirty ? "edit-approve" : "approve")}>
-            <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? (dirty ? "Saving…" : "Approving…") : dirty ? "Save and approve" : "Approve"}</button>
+            <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? (dirty ? "Saving…" : "Approving…") : dirty ? "Save and approve" : approveWord(item)}</button>
         </div>}
       </header>
       <div className="de-main">

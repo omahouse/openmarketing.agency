@@ -115,30 +115,31 @@ Correcting the brand's own facts where the brand owns the profile or listing is 
 
 Find each venue's correction channel yourself, in this order: its edit page signed in with the account OMA keeps or the connected account; its own claim or correction form; then its support address from the help pages, written to from the connected mailbox with the exact correction and the brand's evidence. Read every change back and record it. Only an action no connected tool or route can do (for example, an Instagram bio, which has no API) becomes a person step, with the exact text and the file to upload.
 
-Social profile fields (picture, banner, name, bio, link) on X, Reddit and Instagram are such actions through OMA's connectors ([X](x.md#profile), [Reddit](reddit.md#profile), [Instagram](instagram.md#profile)). Plan them as one person step from the start, [written as a to-do](#write-a-person-step-as-a-to-do-with-everything-in-it): the finished kit is the deliverable, so the card asks the person to update the profiles and carries each platform's name, bio, link and website text, the picture and banner files, and where to set them. Don't try the connectors first. Once the person says it's done, check each profile logged out and record the audit.
+Social profile fields (picture, banner, name, bio, link) are marked `profile` in `who_posts` in `hermes_cli/oma_campaigns/schemas/platform-rules.json`; on every platform today that is `person` ([X](x.md#profile), [Reddit](reddit.md#profile), [Instagram](instagram.md#profile), LinkedIn has no profile API). Don't try the connectors first, and never make a blocked card or a to-do for it.
 
-### The profile kit
+### The profile change
 
-Make the kit before the card, and publish it as the campaign preview `profile-kit` so Approvals shows it whole: every field ready to copy and every picture ready to download, on the card itself. A card without the kit's text and files is not a finished person step.
+Propose a profile change only when the profile is missing something the campaign needs (no link to the site, a bio that names the wrong product, no picture), never to restyle an account that works. On a founder's or another person's own profile, suggest only the link and the bio line about the product; never their name or photo. Save one publication per platform, which Approvals shows like the profile itself, and the owner approves with "I'll update it", then copies each field, downloads each picture and taps "I did it":
 
-1. The writer writes each platform's fields from the brand record: the display name, the bio at the platform's length, the link and any other field the platform has (category, pronouns, Reddit's About). Exact text, never a placeholder or "TBD".
-2. The designer makes the pictures at each platform's size (Instagram avatar 320 × 320 shown in a circle, X avatar 400 × 400 and header 1500 × 500, Reddit avatar 256 × 256 and banner 1920 × 384) as PNG or JPEG files, from the brand's logo and design system.
-3. Put them in one folder with a `kit.json` and an `index.html` that shows the same thing, and publish it: `hermes --run-module hermes_cli.oma_workspace.previews publish <campaign> profile-kit <folder> --title "Profile kit"`.
+1. The writer writes the fields from the brand record: the platform's own field names in the order its edit page shows them, each exact new value at the platform's length (never a placeholder or "TBD"), and the current value when known.
+2. The designer makes the pictures at each platform's size (Instagram avatar 320 × 320 shown in a circle, X avatar 400 × 400 and header 1500 × 500, Reddit avatar 256 × 256 and banner 1920 × 384, LinkedIn photo 400 × 400 and banner 1584 × 396) as PNG or JPEG, from the brand's logo and design system, and publishes them as a campaign preview.
+3. Save it with `publications save`: `kind: profile-update`, `delivery: person`, the platform and account, `target` with the edit page as `url` (for X `https://x.com/settings/profile`), `content.text` one or two sentences on what changes and why ("Your bio doesn't mention self-hosting, which every post points to"), `content.fields` and `content.media` with each picture's `role` (`avatar` or `banner`) and `preview`.
 
 ```json
-{"platforms": [
-  {"platform": "instagram", "account": "@precertly2026", "where": "Instagram app → Profile → Edit profile",
-   "fields": {"Name": "Precertly | Prior auth", "Bio": "Prior auth for 2-20 provider practices. A clinician signs every submission.", "Link": "https://www.precertly.site/"},
-   "avatar": "instagram-avatar.png"},
-  {"platform": "x", "account": "@precertly", "where": "x.com → Profile → Edit profile",
-   "fields": {"Name": "Precertly", "Bio": "…", "Location": "Remote", "Website": "https://www.precertly.site/"},
-   "avatar": "x-avatar.png", "banner": "x-header.png"}
-]}
+{"kind": "profile-update", "platform": "x", "delivery": "person", "account": {"id": "1690", "handle": "precertly"},
+ "target": {"id": "precertly", "url": "https://x.com/settings/profile"},
+ "content": {"text": "Your X bio is empty, and the posts send people to the site. This adds the one-line pitch and the tracked link.",
+             "fields": [{"label": "Bio", "value": "Prior auth for 2-20 provider practices. A clinician signs every submission.", "current": ""},
+                        {"label": "Website", "value": "https://www.precertly.site/?utm_source=x&utm_campaign=profile"}],
+             "media": [{"asset_id": "x-avatar", "kind": "image", "role": "avatar", "alt_text": "Precertly logo",
+                        "preview": {"name": "profile-pictures", "version": 1, "file": "x-avatar.png"}}]}}
 ```
 
-`fields` keeps the platform's own field names in the order its edit page shows them; `avatar` and `banner` are file paths inside the preview. Then block the card (`kind: needs_input`) with a reason that names the action and the kit's link from the publish output, for example "Update Precertly's profiles on Instagram and X with the profile kit: <link>". Approvals reads the `kit.json` of the preview the card links and lays it out per platform. A new version of `profile-kit` replaces the kit; link the version you mean.
+Once the owner taps "I did it", check the profile logged out and record the audit.
 
-The same format carries other hand-overs that are text a person posts or acts on, such as the notes a maker replies from where a venue bans AI-written text ([Product Hunt](product_hunt.md)). Give the kit a top-level `title` (up to 60 characters, for example "Reply notes"), which Approvals shows instead of "Profile kit", and give each item a `url` (HTTPS) for the exact place to act, such as the comment to reply under; up to 20 items a kit. A card that links the preview without a version always shows its newest version.
+### Hand-over kits
+
+A kit carries hand-overs that are text a person posts or acts on, such as the notes a maker replies from where a venue bans AI-written text ([Product Hunt](product_hunt.md)). Publish it as a campaign preview with a `kit.json` and an `index.html` that shows the same thing (`hermes --run-module hermes_cli.oma_workspace.previews publish <campaign> <name> <folder> --title "<title>"`), where `kit.json` is `{"title": ..., "platforms": [{"platform", "account", "where", "url", "fields": {"<field>": "<text>"}, "avatar", "banner"}]}` with file paths inside the preview, then block the card (`kind: needs_input`) with a reason that names the action and the kit's link; Approvals lays the kit out per item with Copy and Download. Give the kit a top-level `title` (up to 60 characters, for example "Reply notes"), which Approvals shows instead of "Profile kit", and give each item a `url` (HTTPS) for the exact place to act, such as the comment to reply under; up to 20 items a kit. A card that links the preview without a version always shows its newest version.
 
 The rules above never replace a destination the user named, a publication's approval, a pull request's merge decision, a payment, a password or other secret, or a play channel whose `fallback` is `none`. A write or send that needs an account that isn't connected keeps its draft. The work around them keeps moving.
 

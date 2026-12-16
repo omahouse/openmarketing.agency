@@ -38,7 +38,7 @@ import type { CampaignPublication } from "@/lib/server/agent-publications";
 import type { CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-workspace";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
-import { personPosts, youPostConnectHref, youPostWhy } from "@/lib/you-post";
+import { approveWord, personPosts, youPostConnectHref, youPostWhy } from "@/lib/you-post";
 import { answerFailures } from "@/lib/action-failure";
 
 type UpdatePublication = typeof updateCampaignPublicationAction;
@@ -565,7 +565,7 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
                 <input type="hidden" name="status" value={item.status} />
                 <Cushion type="submit" tone="navy" className="cmp-act" disabled={pending || approved}>
                   <Check size={16} strokeWidth={2.6} aria-hidden="true" />
-                  {pending ? "Approving…" : missed !== null ? `Approve and ${sendVerb(draftShape(item))} now` : "Approve"}
+                  {pending ? "Approving…" : missed !== null ? `Approve and ${sendVerb(draftShape(item))} now` : approveWord(item)}
                 </Cushion>
               </form>
             )}

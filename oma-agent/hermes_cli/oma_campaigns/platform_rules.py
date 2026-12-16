@@ -62,6 +62,9 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
     """The problems that stop this draft being saved for review, and advice that does not."""
     platform, kind = draft.get("platform"), draft.get("kind")
     rule = rules().get(platform) if isinstance(platform, str) else None
+    if rule is not None and kind == "profile-update" and person_only(draft) and draft.get("delivery") != "person":
+        return [f"{rule['name']} doesn't let OMA change the profile through its API. Set delivery to person so the "
+                f"owner makes the change (see {channel_file(platform)})."], []
     if rule is None or kind not in ("post", "reply"):
         return [], []
     limits = rule["post" if kind == "post" else "reply"]
