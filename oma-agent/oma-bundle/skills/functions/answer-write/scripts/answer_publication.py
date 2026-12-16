@@ -27,7 +27,8 @@ REDDIT_ID = re.compile(r"^[0-9a-z]{4,12}$")
 def who_posts(venues, venue):
     """oma or person for this site: the owner's choice, else the play's table, else the owner ("you post")."""
     site = venue.split(":", 1)[0]
-    chosen = (((venues or {}).get("listen") or {}).get("owner") or {}).get("delivery") or {}
+    chosen = (((venues or {}).get("listen") or {}).get("owner") or {}).get("delivery")
+    chosen = chosen if isinstance(chosen, dict) else {}  # a single word is from before delivery was set per site
     table = (venues or {}).get("delivery") or {}
     return chosen.get(site) or table.get(site) or table.get("default") or "person"
 

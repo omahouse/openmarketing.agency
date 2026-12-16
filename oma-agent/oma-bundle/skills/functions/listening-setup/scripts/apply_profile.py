@@ -81,7 +81,8 @@ def apply(profiles, venues, kind, leave_out=(), facebook_search=None):
     owner["leave_out"] = leave_out
     owner.setdefault("facebook_search", None)
     owner.setdefault("facebook_groups", None)
-    owner.setdefault("delivery", {})
+    if not isinstance(owner.get("delivery"), dict):
+        owner["delivery"] = {}  # a single word ("person") is from before delivery was set per site
     owner.setdefault("said", [])
     out["listen"] = {"type": kind, "sites": sites, "facebook_groups": groups, "facebook_search": fb, "budget": budget,
                      "research_budget": research_budget(profiles, fb, groups, budget),
@@ -156,7 +157,8 @@ def set_facebook_search(venues, plan, groups=None, profiles=None, date=None, sai
 def who_posts(venues, site):
     """Who posts an answer on this site: the owner's choice, else the play's table (`delivery` in venues.json), else the owner."""
     site = site.split(":", 1)[0]
-    chosen = ((venues.get("listen") or {}).get("owner") or {}).get("delivery") or {}
+    chosen = ((venues.get("listen") or {}).get("owner") or {}).get("delivery")
+    chosen = chosen if isinstance(chosen, dict) else {}
     table = venues.get("delivery") or {}
     return chosen.get(site) or table.get(site) or table.get("default") or "person"
 
@@ -167,7 +169,9 @@ def set_delivery(venues, choices, date=None, said=None):
     if "listen" not in out:
         raise ValueError("no listen block: apply a profile first")
     owner = out["listen"].setdefault("owner", {"leave_out": [], "facebook_search": None, "facebook_groups": None, "said": []})
-    chosen = owner.setdefault("delivery", {})
+    if not isinstance(owner.get("delivery"), dict):
+        owner["delivery"] = {}
+    chosen = owner["delivery"]
     for item in choices:
         site, _, who = item.partition("=")
         if site not in SITES | {"facebook"} or who not in DELIVERY:
