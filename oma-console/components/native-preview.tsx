@@ -13,7 +13,7 @@ import { blogs, draftShape, newsletters, threadParts } from "@/lib/draft-identit
 import { FeedLook } from "./native/feeds";
 import { InstagramLook } from "./native/instagram";
 import { MicroblogLook } from "./native/microblog";
-import { BlogLook, EmailLook, GenericLook, ListingLook, PinterestLook, PullRequestLook, ReviewReplyLook } from "./native/pages";
+import { BlogLook, EmailLook, GenericLook, ListingLook, PinterestLook, ProfileLook, PullRequestLook, ReviewReplyLook } from "./native/pages";
 import { linkPattern, type DraftEdit, type Item } from "./native/parts";
 import { RedditLook } from "./native/reddit";
 import { ChatLook, HackerNewsLook } from "./native/talk";
@@ -70,6 +70,7 @@ const looks: Record<string, (props: { item: Item; edit?: DraftEdit; full?: boole
 export function previewKind({ platform, kind }: Pick<Item, "platform" | "kind">) {
   if (submissions.has(kind)) return "listing";
   if (kind === "pull-request") return "pull-request";
+  if (kind === "profile-update") return "profile";
   if (newsletters.has(platform)) return "email";
   if (blogs.has(platform)) return "blog";
   return looks[platform] ? platform : "generic";
@@ -78,7 +79,7 @@ export function previewKind({ platform, kind }: Pick<Item, "platform" | "kind">)
 /** Whether the draft editor can change this draft's words in place, inside its platform's look. */
 export function editsInPlace(item: Pick<Item, "platform" | "kind">) {
   const kind = previewKind(item);
-  return kind !== "listing" && kind !== "pull-request";
+  return kind !== "listing" && kind !== "pull-request" && kind !== "profile";
 }
 
 /**
@@ -90,6 +91,7 @@ export function NativePreview({ item, edit, full }: { item: Item; edit?: DraftEd
   if (item.kind === "product-launch") return <LaunchPreview item={item} />;
   if (kind === "listing") return <ListingLook item={item} />;
   if (kind === "pull-request") return <PullRequestLook item={item} />;
+  if (kind === "profile") return <ProfileLook item={item} />;
   if (kind === "email") return <EmailLook item={item} edit={edit} />;
   if (kind === "blog") return <BlogLook item={item} edit={edit} />;
   if (draftShape(item) === "review-reply") return <ReviewReplyLook item={item} edit={edit} />;

@@ -20,7 +20,7 @@ import { goesOutAt, missedTime } from "@/lib/campaign-overview";
 import { draftEditorPath } from "@/lib/console-links";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import { youPostNote, youPosted } from "@/lib/you-post";
+import { youPostConnectHref, youPostWhy, youPosted } from "@/lib/you-post";
 
 import { markAsked } from "./asked";
 import { keylessRoutes } from "./blockers";
@@ -189,7 +189,8 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
       <a href={publication.launchUrl} target="_blank" rel="noreferrer">View the launch <ArrowUpRight size={13} aria-hidden="true" /></a></p>}
     {asked && pending && <p className="ap-note" data-tone="asked">You asked for changes to this version. The new one replaces it here when it’s ready.</p>}
 
-    {pending && person && <p className="ap-note">{youPostNote}</p>}
+    {pending && person && <p className="ap-note">{youPostWhy(publication)}{youPostConnectHref(publication, campaignId)
+      && <> <Link href={youPostConnectHref(publication, campaignId)}>Connect {platformName(publication.platform)}</Link></>}</p>}
     {editable && <p className="ap-hint"><Pencil size={13} strokeWidth={2.4} aria-hidden="true" />Click the text to correct it</p>}
     <NativePreview item={shown} edit={editable ? { setText, setTitle } : undefined} />
 

@@ -69,7 +69,7 @@ def test_yolo_approves_it_at_once_but_still_waits_for_the_person(bundle, clock):
 
 def test_a_reply_the_api_cannot_send_is_fine_when_a_person_posts_it():
     draft = {"kind": "reply", "platform": "tiktok", "content": {"text": "Thanks!"}, "target": {"id": "c1"}}
-    assert any("can't be sent through the API" in error for error in platform_rules.check(draft)[0])
+    assert any("doesn't let OMA send this reply through its API" in error for error in platform_rules.check(draft)[0])
     assert platform_rules.check({**draft, "delivery": "person"}) == ([], [])
 
 
@@ -173,3 +173,82 @@ def test_the_calendar_marks_it_as_one_the_person_posts(bundle, clock):
         home, "2034-12-31T00:00:00Z", "2035-01-31T00:00:00Z")["publications"]}
     assert items[mine["id"]]["delivery"] == "person" and items[mine["id"]]["post_by"] == "2035-01-02T00:00:00+00:00"
     assert "delivery" not in items[ours["id"]] and "post_by" not in items[ours["id"]]
+
+
+def _connect(home: Path, *platforms: str) -> None:
+    path = home / "oma/campaigns/demo/config.yaml"
+    atomic_config_write(path, {**read_mapping(path), "integration_connections": {
+        "composio": {"source": "composio", "integrations": list(platforms)}}})
+
+
+def test_every_platform_marks_who_sends_each_action():
+    actions = {"post", "reply", "reply_elsewhere", "message", "profile", "connect"}
+    for platform, rule in platform_rules.rules().items():
+        assert set(rule["who_posts"]) == actions, platform
+    reply = {"kind": "reply", "platform": "x", "target": {"id": "1"}}
+    assert platform_rules.action(reply) == "reply" and not platform_rules.person_only(reply)
+    elsewhere = {**reply, "target": {"id": "1", "elsewhere": True}}
+    assert platform_rules.action(elsewhere) == "reply_elsewhere" and platform_rules.person_only(elsewhere)
+    assert platform_rules.person_only({"kind": "reply", "platform": "linkedin", "target": {"id": "1", "type": "message"}})
+    assert platform_rules.connect_route("x") == "own_app" and platform_rules.connect_route("linkedin") == "composio"
+
+
+def test_a_you_post_draft_goes_to_the_publisher_once_its_platform_is_connected(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, _reply(target={**THREAD, "elsewhere": False}))
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["delivery"] == "person" and listed["person_reason"] == "not_connected" and listed["connect"] == "composio"
+
+    _connect(home, "reddit")
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["delivery"] == "oma" and listed["delivery_changed"] == "connected" and "post_by" not in listed
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                schedule_version=saved["schedule_version"])
+    assert approved["task_id"] and [card.assignee for card in _cards() if card.id == approved["task_id"]] == [PUBLISHER]
+
+
+def test_a_reply_the_platform_forbids_stays_with_the_person_even_when_connected(bundle, clock):
+    home = _campaign(bundle)
+    _connect(home, "x")
+    draft = {"kind": "reply", "platform": "x", "delivery": "person", "scheduled_at": publications._now(),
+             "target": {"id": "1", "url": "https://x.com/jane/status/1", "type": "post", "elsewhere": True},
+             "content": {"text": "We had the same problem; here is what worked."}}
+    saved = publications.save_publication(home, "demo", AUTHOR, draft)
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["delivery"] == "person" and listed["person_reason"] == "platform"
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                schedule_version=saved["schedule_version"])
+    assert approved["task_id"] is None
+
+
+def _profile(**extra) -> dict:
+    return {"kind": "profile-update", "platform": "x", "delivery": "person", "scheduled_at": publications._now(),
+            "target": {"id": "presentonai", "url": "https://x.com/settings/profile"},
+            "content": {"text": "Your X bio says 'AI decks'. This one names self-hosting, which your posts are about.",
+                        "fields": [{"label": "Bio", "value": "Open-source AI decks you can self-host.", "current": "AI decks"},
+                                   {"label": "Website", "value": "https://presenton.ai/?utm_campaign=founder-posts"}]},
+            **extra}
+
+
+def test_a_profile_change_is_approved_like_a_post_and_the_owner_makes_it(bundle, clock):
+    home = _campaign(bundle)
+    _connect(home, "x")
+    with pytest.raises(publications.PublicationError, match="doesn't let OMA change the profile"):
+        publications.save_publication(home, "demo", AUTHOR, {**_profile(), "delivery": "oma", "account": {"id": "1"}})
+    saved = publications.save_publication(home, "demo", AUTHOR, _profile())
+    assert saved["status"] == "pending_approval" and saved["content"]["fields"][0]["current"] == "AI decks"
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["delivery"] == "person" and listed["person_reason"] == "platform"
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                schedule_version=saved["schedule_version"])
+    assert approved["status"] == "approved" and approved["task_id"] is None
+    done = publications.person_posted(home, "demo", saved["id"], 1, "operator")
+    assert done["status"] == "published" and done["result"]["posted_by"] == "person"
+    assert [card for card in _cards() if card.assignee == PUBLISHER] == []
+
+
+def test_only_a_profile_change_carries_fields():
+    with pytest.raises(ValueError):
+        publications._draft_json({"kind": "post", "platform": "x", "content": {"text": "Hi", "fields": [{"label": "Bio", "value": "x"}]}})
+    with pytest.raises(ValueError):
+        publications._draft_json({"kind": "profile-update", "platform": "x", "delivery": "person", "content": {"text": "Nothing to change"}})

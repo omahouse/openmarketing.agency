@@ -31,9 +31,11 @@ const targetStats = z.object({ score: targetCount, comments: targetCount, shares
 export const nativeCampaignPublication = z.object({
   id: publicationId, revision: publicationRevision,
   status: z.enum(["pending_approval", "approved", "publishing", "published", "failed"]),
-  platform: z.string(), kind: z.enum(["post", "reply", "directory-listing", "product-launch", "pull-request"]),
+  platform: z.string(), kind: z.enum(["post", "reply", "directory-listing", "product-launch", "pull-request", "profile-update"]),
   // Who posts it: OMA's publisher, or the owner from their own account ("you post"); and until when it is worth it.
   delivery: z.enum(["oma", "person"]).optional(), post_by: z.string().optional(),
+  // Why the owner posts it: the platform doesn't let apps send it, or it isn't connected yet (and how to connect it).
+  person_reason: z.enum(["platform", "not_connected"]).optional(), connect: z.enum(["composio", "own_app"]).optional(),
   directory_terms_url: z.literal("https://shapelessai.com/ai-tools/terms").optional(),
   directory_state: z.enum(["prepared", "submitting", "awaiting-verification", "verifying", "ready-to-publish",
     "publishing-listing", "queued", "live",
@@ -52,8 +54,12 @@ export const nativeCampaignPublication = z.object({
     done_at: z.string().optional(), done_by: z.string().optional() }).optional(),
   content: z.object({ text: z.string(), title: z.string().optional(), media: z.array(z.object({
     asset_id: z.string(), kind: z.enum(["image", "video", "document"]), url: z.string().optional(), alt_text: z.string().optional(),
+    // In a profile update: the profile picture or the header image.
+    role: z.enum(["avatar", "banner"]).optional(),
     preview: z.object({ name: z.string(), version: z.number().int().positive(), file: z.string() }).optional(),
-  })).optional() }),
+  })).optional(),
+  // In a profile update: each field's new value, and the current one when the agent read it.
+  fields: z.array(z.object({ label: z.string(), value: z.string(), current: z.string().optional() })).max(20).optional() }),
   target: z.object({ id: z.string(), url: z.string().optional(), name: z.string().optional(), author_name: z.string().optional(),
     author_handle: z.string().optional(), author_avatar_url: z.string().optional(), text: z.string().optional(),
     // What the reply answers, and where: kept as plain strings, so a type a newer oma-agent adds never hides the draft.

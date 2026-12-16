@@ -179,6 +179,7 @@ export function rowSummary(row: Row) {
 
 /** What the Approve button says: what happens, and when. A time that has passed doesn't wait, so it says "now". */
 export function approveLabel(item: CampaignPublication, now: number) {
+  if (item.kind === "profile-update") return "I’ll update it";
   if (item.delivery === "person") return "Approve";
   const shape = draftShape(item);
   if (shape === "listing" || shape === "launch") return "Approve and submit";

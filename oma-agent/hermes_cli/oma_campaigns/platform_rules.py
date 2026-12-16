@@ -24,6 +24,35 @@ def channel_file(platform: str) -> str:
     return f"channels/{rule['channel']}.md" if rule else "channels/README.md"
 
 
+def action(draft: dict) -> str | None:
+    """Which of the platform's actions this draft is: post, reply (on the brand's own posts and messages),
+    reply_elsewhere (in someone else's thread), message or profile. None for kinds no platform rule covers."""
+    kind, target = draft.get("kind"), draft.get("target") or {}
+    if kind == "profile-update":
+        return "profile"
+    if kind == "post":
+        return "post"
+    if kind != "reply":
+        return None
+    if target.get("type") == "message":
+        return "message"
+    return "reply_elsewhere" if target.get("elsewhere") else "reply"
+
+
+def person_only(draft: dict) -> bool:
+    """Whether only a person can send this on its platform: the API can't, or the platform's rules forbid
+    automating it. A platform that isn't connected yet is a different case: connecting it lets OMA post."""
+    rule = rules().get(draft.get("platform")) if isinstance(draft.get("platform"), str) else None
+    step = action(draft)
+    return bool(rule and step and rule.get("who_posts", {}).get(step) == "person")
+
+
+def connect_route(platform: str) -> str | None:
+    """How a platform gets connected: composio (sign in) or own_app (the brand's developer app first)."""
+    rule = rules().get(platform)
+    return rule.get("who_posts", {}).get("connect") if rule else None
+
+
 def _either(kinds: list[str]) -> str:
     words = [_MEDIA_WORDS[kind] for kind in kinds]
     return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " or " + words[-1]
@@ -33,6 +62,9 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
     """The problems that stop this draft being saved for review, and advice that does not."""
     platform, kind = draft.get("platform"), draft.get("kind")
     rule = rules().get(platform) if isinstance(platform, str) else None
+    if rule is not None and kind == "profile-update" and person_only(draft) and draft.get("delivery") != "person":
+        return [f"{rule['name']} doesn't let OMA change the profile through its API. Set delivery to person so the "
+                f"owner makes the change (see {channel_file(platform)})."], []
     if rule is None or kind not in ("post", "reply"):
         return [], []
     limits = rule["post" if kind == "post" else "reply"]
@@ -42,9 +74,9 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
     name, guide = rule["name"], channel_file(platform)
     errors: list[str] = []
     warnings: list[str] = []
-    if limits.get("api") is False and draft.get("delivery") != "person":
-        errors.append(f"{name} {kind}s can't be sent through the API. Hand the copy to a person to send "
-                      f"from the app (see {guide}).")
+    if person_only(draft) and draft.get("delivery") != "person":
+        errors.append(f"{name} doesn't let OMA send this {action(draft).replace('_', ' ')} through its API. Set "
+                      f"delivery to person so the owner sends it from the app (see {guide}).")
         return errors, warnings
     if kind == "post":
         allowed = limits.get("media_kinds", [])

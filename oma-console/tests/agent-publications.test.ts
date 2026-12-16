@@ -190,3 +190,42 @@ test("projects native drafts and submits the displayed revision with the operato
     { method: "POST", path: base + "/" + id + "/post-now", body: { ...expected, approver: "operator" } },
   ]);
 });
+
+test("a profile change maps its fields and pictures, and the owner's button says they make it", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "oma-profile-"));
+  const socket = join(directory, "workspace.sock");
+  const original = process.env.OMA_WORKSPACE_SOCKET;
+  const profile = {
+    id: "1".repeat(32), revision: 1, approval: null, result: null, task_id: null, created_at: "test", updated_at: "test",
+    status: "pending_approval", platform: "x", kind: "profile-update", delivery: "person", person_reason: "platform",
+    account: { id: "1690", handle: "presentonai" }, target: { id: "presentonai", url: "https://x.com/settings/profile" },
+    content: { text: "Your bio doesn't mention self-hosting.",
+      fields: [{ label: "Bio", value: "Open-source AI decks you can self-host.", current: "AI decks" }, { label: "Website", value: "https://presenton.ai/" }],
+      media: [{ asset_id: "avatar", kind: "image", role: "avatar", url: "https://cdn.example/avatar.png" }] },
+  };
+  const server = createServer((_request, response) => {
+    response.end(JSON.stringify({ campaign_id: "demo", mode: "approve", publications: [profile], next_cursor: null }));
+  });
+  await new Promise<void>((resolve) => server.listen(socket, resolve));
+  process.env.OMA_WORKSPACE_SOCKET = socket;
+  t.after(async () => {
+    if (original === undefined) delete process.env.OMA_WORKSPACE_SOCKET;
+    else process.env.OMA_WORKSPACE_SOCKET = original;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(directory, { recursive: true, force: true });
+  });
+  const page = await listCampaignPublications("demo", 5);
+  const [item] = page.publications;
+  assert.equal(item.kind, "profile-update");
+  assert.deepEqual(item.content.fields, [
+    { label: "Bio", value: "Open-source AI decks you can self-host.", current: "AI decks" },
+    { label: "Website", value: "https://presenton.ai/", current: null }]);
+  assert.equal(item.content.media[0].role, "avatar");
+  const { approveWord, youPostWhy } = await import("../lib/you-post");
+  const { approveLabel } = await import("../app/(console)/(workspace)/approvals/queue");
+  const { draftHeadline } = await import("../lib/draft-identity");
+  assert.equal(approveWord(item), "I’ll update it");
+  assert.equal(approveLabel(item, Date.now()), "I’ll update it");
+  assert.match(youPostWhy(item), /doesn’t let apps change a profile/);
+  assert.equal(draftHeadline(item), "Update your X profile");
+});

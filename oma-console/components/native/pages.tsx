@@ -16,7 +16,7 @@ import { emailDocument, isHtmlEmail, plainWords } from "@/lib/email-html";
 import { platformName } from "@/lib/publication-labels";
 import { markdownText } from "@/lib/workspace-document";
 import { PlatformMark } from "./mark";
-import { Face, Folded, Media, OtherFace, Rich, Words, address, host, images, useAgo, who, type DraftEdit, type Item } from "./parts";
+import { Face, Folded, Media, OtherFace, Rich, Visual, Words, address, host, images, useAgo, who, type DraftEdit, type Item } from "./parts";
 
 const markdown = (text: string) => <MarkdownContent className="np-prose" text={text} />;
 
@@ -184,6 +184,36 @@ export function ListingLook({ item }: { item: Item }) {
       </div>
       <Folded lines={6} label="Show everything sent" className="np-listing-text"><pre>{item.content.text}</pre></Folded>
       <Media item={item} />
+    </article>
+  );
+}
+
+/** A profile change: why, then the profile as it will look, with each field's new value beside the current one. */
+export function ProfileLook({ item }: { item: Item }) {
+  const platform = platformName(item.platform);
+  const picture = (role: "avatar" | "banner") => item.content.media.find((media) => media.role === role && media.url);
+  const avatar = picture("avatar"), banner = picture("banner");
+  const fields = item.content.fields ?? [];
+  const handle = item.account?.handle ? `@${item.account.handle.replace(/^@/, "")}` : item.account?.displayName ?? "";
+  return (
+    <article className="np np-profile" aria-label={`Preview of the ${platform} profile`}>
+      {item.content.text && <p className="np-profile-why">{item.content.text}</p>}
+      <div className="np-profile-card">
+        <div className="np-profile-banner">{banner && <Visual media={{ ...banner, alt: banner.alt || `${platform} header` }} />}</div>
+        <div className="np-profile-head">
+          <span className="np-profile-avatar">{avatar
+            ? <Visual media={{ ...avatar, alt: avatar.alt || `${platform} profile picture` }} />
+            : <PlatformMark platform={item.platform} size={28} />}</span>
+          {handle && <span className="np-profile-handle">{handle}</span>}
+        </div>
+        <dl className="np-profile-fields">
+          {fields.map((field) => <div key={field.label}>
+            <dt>{field.label}</dt>
+            <dd>{field.value}{field.current !== null && field.current !== field.value
+              && <small>Now: {field.current || "empty"}</small>}</dd>
+          </div>)}
+        </dl>
+      </div>
     </article>
   );
 }

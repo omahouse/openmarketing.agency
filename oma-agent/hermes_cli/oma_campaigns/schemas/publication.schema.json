@@ -6,7 +6,7 @@
   "required": ["kind", "content"],
   "properties": {
     "platform": {"type": "string", "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*(?![\\s\\S])", "maxLength": 64},
-    "kind": {"enum": ["post", "reply", "directory-listing", "product-launch", "pull-request"]},
+    "kind": {"enum": ["post", "reply", "directory-listing", "product-launch", "pull-request", "profile-update"]},
     "delivery": {"enum": ["oma", "person"], "description": "Who posts it. oma (the default): OMA's publisher posts it after approval. person: the owner posts it from their own account and taps \"I posted it\"; OMA never posts it, and it needs no connected account (account, when given, names the owner's own account there)."},
     "post_by": {"$ref": "#/$defs/instant", "description": "For delivery person: the time after which it is no longer worth posting, such as when a thread goes cold."},
     "scheduled_at": {
@@ -34,6 +34,7 @@
             "properties": {
               "asset_id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["image", "video", "document"]},
               "url": {"$ref": "#/$defs/url"}, "alt_text": {"type": "string", "maxLength": 2000},
+              "role": {"enum": ["avatar", "banner"], "description": "In a profile-update: the profile picture or the header/banner image."},
               "preview": {
                 "type": "object", "additionalProperties": false, "required": ["name", "version", "file"],
                 "description": "A file in one of the campaign's published previews, uploaded at delivery where the platform takes files.",
@@ -43,6 +44,18 @@
                   "file": {"type": "string", "minLength": 1, "maxLength": 512}
                 }
               }
+            }
+          }
+        },
+        "fields": {
+          "type": "array", "maxItems": 20,
+          "description": "In a profile-update: each profile field to set, as the platform names it (Name, Bio, Website), with the exact new value and, when known, the current one.",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["label", "value"],
+            "properties": {
+              "label": {"type": "string", "minLength": 1, "maxLength": 60},
+              "value": {"type": "string", "minLength": 1, "maxLength": 2000},
+              "current": {"type": "string", "maxLength": 2000}
             }
           }
         }
@@ -63,7 +76,7 @@
           "description": "What a reply answers: a post (the reply is a comment on it), a comment (the reply goes under that comment), a chat message, or a review. OMA reads it from the platform's ID or link when it is left out."
         },
         "title": {"$ref": "#/$defs/title", "description": "The post's title, such as a Reddit, Hacker News or YouTube title."},
-        "community": {"$ref": "#/$defs/label", "description": "Where it was posted, as the platform names it: r/selfhosted, #ai-tools, a group or a page."},
+        "community": {"$ref": "#/$defs/label", "description": "Where it was posted, as the platform names it: r/selfhosted, #ai-tools, a group or a page."}, "elsewhere": {"type": "boolean", "description": "true when the reply goes in someone else's thread (a post, comment or video the brand did not make and was not asked in). Leave it out for answers on the brand's own posts, its mentions and its messages."},
         "posted_at": {"$ref": "#/$defs/instant"},
         "stats": {"$ref": "#/$defs/stats"},
         "parent": {
@@ -91,7 +104,7 @@
   "allOf": [
     {
       "if": {"properties": {"delivery": {"const": "person"}}, "required": ["delivery"]},
-      "then": {"properties": {"kind": {"enum": ["post", "reply"]}}},
+      "then": {"properties": {"kind": {"enum": ["post", "reply", "profile-update"]}}},
       "else": {"not": {"required": ["post_by"]}}
     },
     {
@@ -102,6 +115,16 @@
     {
       "if": {"properties": {"kind": {"const": "post"}}},
       "then": {"not": {"required": ["target"]}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "profile-update"}}},
+      "then": {
+        "required": ["platform"],
+        "description": "A change to the brand's own profile on a platform: content.text says what changes and why, content.fields the exact new values, content.media the pictures with their role. target.url, when given, is the page where the profile is edited.",
+        "properties": {"content": {"anyOf": [{"required": ["fields"], "properties": {"fields": {"minItems": 1}}},
+                                             {"required": ["media"], "properties": {"media": {"minItems": 1}}}]}}
+      },
+      "else": {"properties": {"content": {"not": {"required": ["fields"]}}}}
     },
     {
       "if": {"properties": {"kind": {"const": "directory-listing"}}},

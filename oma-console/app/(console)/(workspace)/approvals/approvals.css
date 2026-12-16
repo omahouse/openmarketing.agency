@@ -258,3 +258,10 @@
 .yp-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
 .yp-link label { width: 100%; font-size: 13px; }
 .yp-link .ds-input { flex: 1 1 260px; min-width: 0; }
+
+/* A profile change: one row per field to copy, then the pictures to download. */
+.yp-fields { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.yp-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.yp-field > span { min-width: 0; overflow-wrap: anywhere; }
+.yp-field > button { flex: none; }
+.yp-pictures { display: flex; flex-wrap: wrap; gap: 8px; }

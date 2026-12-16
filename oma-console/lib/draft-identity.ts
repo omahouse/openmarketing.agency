@@ -13,7 +13,7 @@ export type Draft = Pick<CampaignPublication, "platform" | "kind" | "content" | 
 type Person = { handle?: string; authorName?: string; author?: string };
 
 export type DraftShape = "post" | "thread" | "carousel" | "video" | "newsletter" | "article" | "comment" | "reply"
-  | "message" | "review-reply" | "listing" | "launch" | "pull-request";
+  | "message" | "review-reply" | "listing" | "launch" | "pull-request" | "profile";
 
 /** On these, a reply is itself a post that answers a post. */
 const microblogs = new Set(["x", "twitter", "threads", "bluesky", "mastodon"]);
@@ -36,6 +36,7 @@ export function draftShape(item: Draft): DraftShape {
   if (item.kind === "directory-listing") return "listing";
   if (item.kind === "product-launch") return "launch";
   if (item.kind === "pull-request") return "pull-request";
+  if (item.kind === "profile-update") return "profile";
   if (item.kind === "reply") {
     if (item.answers === "review") return "review-reply";
     if (item.answers === "message" || chats.has(item.platform)) return "message";
@@ -55,7 +56,7 @@ export function draftShape(item: Draft): DraftShape {
 const shapeWords: Record<DraftShape, string> = {
   post: "post", thread: "thread", carousel: "carousel", video: "video", newsletter: "newsletter", article: "article",
   comment: "comment", reply: "reply", message: "message", "review-reply": "reply to a review", listing: "listing",
-  launch: "launch", "pull-request": "pull request",
+  launch: "launch", "pull-request": "pull request", profile: "profile update",
 };
 
 /** What the draft is, as its platform calls it: "comment", "thread", "pin", "reply to a review". */
@@ -87,6 +88,7 @@ export function shapeLabel(item: Draft) {
     case "listing": return "Directory listing";
     case "launch": return "Product launch";
     case "pull-request": return "Pull request";
+    case "profile": return "Profile update";
     default: {
       const word = shapeWord(item);
       return word[0].toUpperCase() + word.slice(1);
@@ -135,6 +137,7 @@ export function draftPlace(item: Draft) {
   const platform = platformName(item.platform);
   if (shape === "listing" || shape === "launch") return platform;
   if (shape === "pull-request") return item.account.id || "GitHub";
+  if (shape === "profile") return ownAccount(item) || platform;
   if (shape === "newsletter") return item.account.displayName || "Newsletter";
   if (shape === "article") return host(item.target?.url) || item.account.displayName || platform;
   if (shape === "video") return ownAccount(item) || platform;
@@ -170,6 +173,7 @@ export function draftHeadline(item: Draft) {
     case "listing": return `Listing on ${platform}`;
     case "launch": return `Launch on ${platform}`;
     case "pull-request": return title || "Pull request";
+    case "profile": return `Update your ${platform} profile`;
     case "message": return community ? `Message in ${community}` : them ? `Reply to ${them}` : `Message on ${platform}`;
     case "review-reply": return them ? `Reply to ${them}’s review` : "Reply to a review";
     case "reply":

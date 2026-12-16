@@ -32,13 +32,12 @@ Two commitments:
 2. **Every element has a job.** The name field is *searchable*. The link is the *conversion
    mechanism*. The banner is *prime real estate*. "Filled in" isn't optimized.
 
-> Scope: this skill produces the **finished profile kit**: each field's exact text, the image files at
-> each platform's size, and where to set them. OMA's connectors can't set profile fields on X, Reddit
-> or Instagram (`channels/<platform>.md` § Profile), so the kit goes to a person as one to-do:
-> "Update the profiles on …", with everything on the card, then OMA checks the profiles logged out.
-> Publish the kit as the campaign preview `profile-kit` with a `kit.json` (each platform's fields and
-> picture files) and link it on the card, as `channels/README.md` in `oma-campaigns` (The profile kit)
-> describes; Approvals lays it out so the person can copy each field and download each picture.
+> Scope: this skill produces the **finished profile change**: each field's exact text, the image files at
+> each platform's size, and where to set them. OMA's connectors can't set profile fields
+> (`channels/<platform>.md` § Profile), so each platform's change is saved as one `profile-update`
+> publication, as `channels/README.md` in `oma-campaigns` (The profile change) describes. Approvals shows
+> it like the profile; the owner taps "I'll update it", copies each field, downloads each picture and
+> taps "I did it", then OMA checks the profile logged out. Never a Blocked card or a to-do.
 
 ## Step 0 — Read the foundation
 **OMA brand context:** Before asking for brand details, read the saved OMA records. In `terminal`, run `hermes -p default config path`; the printed file's parent directory is `<home>`. Use `read_file` on `<home>/oma/brand/config.yaml` and the knowledge base it names in `knowledge_base_file` (older records keep inline `knowledge_base`). Paths in the brand record are relative to `<home>/oma/brand/`: for visual work, also read the design system in `design_system.guidelines` (normally `design/DESIGN.md`) and `design/assets.md`; research such as `research/competitors.md` and `research/own/creatives.md` is there too. Read the `strategy` field of `<home>/oma/playbook/config.yaml` and, for campaign work, `<home>/oma/campaigns/<campaign-id>/config.yaml`. Ask only for what these records don't cover. Save lasting brand changes with `oma-brand` and strategy changes with `oma-playbook`, not in a separate context file.
