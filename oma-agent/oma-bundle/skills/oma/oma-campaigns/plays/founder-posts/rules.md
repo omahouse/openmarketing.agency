@@ -4,8 +4,8 @@
 Each week the founder gives five minutes of real material: what shipped, one number, one story or customer moment, one opinion. OMA turns it into posts that read like the founder wrote them, each built on one first-hand fact. The founder approves the week in one sitting, or gives a standing approval. Posts go out at planned times. In each post's first hours, OMA answers the comments in the founder's voice and brings leads and hard questions to the founder. Each Monday the founder gets three lines: signups, leads, the best post and one change. The plan changes only by what the numbers show.
 
 ## Rhythm
-1. Intake, weekly (orchestrator): ask the founder the four intake questions, and read the changelog, docs and product numbers since last week. Save each answer as a material item with an id, a kind, a source and a permission flag.
-2. Plan, weekly (orchestrator): one row for each post: account, function and version, job, angle, material ids, go-live time. Read the calendar first and keep the spacing limits.
+1. Intake, weekly (orchestrator): ask the founder the four intake questions, and read the changelog, docs and product numbers since last week. Read public numbers (stars, downloads, releases) from their source that day. Save each answer as a material item with an id, a kind, a source and a permission flag.
+2. Plan, weekly (orchestrator): one row for each post: account, function and version, job, angle, material ids, go-live time. Read the calendar first and keep the spacing limits. The first week starts on the start day: its first post goes live in the first good slot at least 12 hours after the start (time for the founder to approve), and the rest of the opening batch within the next 3 days. The usual weekday pattern starts the week after.
 3. Make (writer, designer): call the pinned function for each row (see "Calling a function"). Save the pick as an OMA publication with the second draft attached.
 4. Approve (founder), under the campaign's OMA approval mode: by default one sitting a week, where Approvals shows the week's posts together. Each edit the founder makes is saved as a voice note for the next drafts.
 5. Publish (publisher): each approved publication at its time.
@@ -22,6 +22,8 @@ These four jobs (intake, comment desk, daily read, Monday review) are the campai
 4. One opinion you hold about your market or your work, and why.
 
 The founder can answer in a voice note or a few lines. A missing answer is fine: the plan uses product material only that week. Never fill a gap with an invented story, customer or number.
+
+How to ask: one card a week, on the campaign board, assigned to the orchestrator and titled "Founder intake: week of <date>". Put the four questions in plain lines, then every other thing the founder must do or decide that week (a private number to approve, a profile link to paste, the signup form question). Create it with `kanban_create`, `initial_status: blocked` and the questions as `block_reason`: the owner sees it in Approvals with a box to answer, and the answer comes back on the card. Never put a founder question only in a note, a card comment or a file. Do not wait for the card: plan the week from product material, and an answer that comes later feeds the next free slot. This card is not an access request.
 
 ## The plan
 Which account gets which job:
@@ -106,7 +108,7 @@ For each comment:
 
 ## Non-negotiables
 - Every number, name, quote and event in a post comes from the intake or product data. No invented story, customer, result or number.
-- Customer names, customer words and the company's numbers go out only with permission recorded in the intake.
+- Customer names, customer words and the company's private numbers (revenue, customer counts, usage that is not published) go out only with permission recorded in the intake. A number that is already public (GitHub stars, public download counts, release notes, a published page) needs no permission: read it again from its source on the day the post is written, and save it as a material item with the source and the date. Never take a number from an older post; it is out of date.
 - A post goes out only when the campaign's OMA approval mode allows it. Nothing is posted around Approvals.
 - No hashtags. No requests for likes, reposts, follows or comment keywords.
 - On X, no replies or @mentions to people who did not reply to the founder's post or mention the founder.

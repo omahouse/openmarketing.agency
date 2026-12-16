@@ -114,7 +114,7 @@ Additions can't redefine existing values. For new channels, use `write_policy: a
 | `outcome` with slots filled | First entry in `goals` |
 | `plan` with slots filled | `plans` |
 | `deliverables` | Outcomes to ship in `plans` and outputs in the owning agent's SOUL |
-| `requires` (minus unused optional channels) | Declared connector IDs in `integrations`, catalog category labels in `integration_categories`, prerequisites in `plans` |
+| `requires` (minus unused optional channels) | Declared connector IDs in `integrations` (also each Composio toolkit a `requires` note names as the way to read or write, such as `getanyapi`), catalog category labels in `integration_categories`, prerequisites in `plans` |
 | `roster` | One existing agent record per role: verified toolsets and skill IDs, plus a SOUL with the role, per-run output, applicable rules and business limits, and saves path |
 | `jobs` | The owning agent's `jobs` list, drafted with `scripts/plays.py jobs` |
 | `kickoff` | The campaign's `kickoff` list, each task adapted and owned by its role; OMA queues it at the first start |
