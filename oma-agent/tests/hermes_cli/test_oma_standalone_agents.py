@@ -16,7 +16,7 @@ def _profile(path: Path, model, soul: str) -> Path:
     path.mkdir(parents=True, exist_ok=True)
     atomic_config_replace(path / "config.yaml", {
         "model": model, "agent": {"enabled_toolsets": BASE_TOOLSETS},
-        "tools": {"tool_search": {"enabled": "on", "eager_toolsets": ["file", "skills", "memory"]}},
+        "tools": {"tool_search": {"enabled": "on", "eager_toolsets": ["file", "terminal", "skills", "memory"]}},
         "mcp_servers": {"legacy": {"headers": {"Authorization": "fixture-private-value"}}},
     })
     (path / "SOUL.md").write_text(soul, encoding="utf-8")
@@ -444,7 +444,7 @@ def test_sync_applies_only_saved_settings_to_the_owning_profile(tmp_path, monkey
     assert applied["agent"]["disabled_toolsets"] == ["tts"]
     assert applied["agent"]["reasoning_effort"] == "high"
     assert applied["agent"]["service_tier"] == "fast"
-    assert applied["tools"]["tool_search"] == {"enabled": "on", "eager_toolsets": ["file", "skills", "memory"]}
+    assert applied["tools"]["tool_search"] == {"enabled": "on", "eager_toolsets": ["file", "terminal", "skills", "memory"]}
     assert (native / "SOUL.md").read_bytes() == b"Updated persona.\n"
     assert (untouched / "config.yaml").read_bytes() == untouched_bytes
     assert sync_standalone_agent(tmp_path, role)["updated"] == []

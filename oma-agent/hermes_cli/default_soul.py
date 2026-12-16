@@ -61,6 +61,7 @@ _PREVIOUS_OMA_SOUL_SHA256 = frozenset({
     "7347c07158b6a3f49be73e84f5d6f5a6fbcbc18e247e4e2fc25dc7d733bfa6a0",  # before planned edits of live pages
     "022c16e85de2e7fcc29f4e4f2c751c9a52cf57dd104800b9d1bfcf6ccd2ff5b9",  # before the owner's time zone
     "b42932dd45bbd6f1f5f431b8794853339ced4bae9144f3dbae1741a975bd7e98",  # before campaign comms
+    "034226913797af2c77ae9a66a190ef5bbb457ebca93411d5e891c8b14b686855",  # before the campaign overview
 })
 
 # Auto-seeded SOUL.md content that carries zero user intent, so a matching file is safe to upgrade
