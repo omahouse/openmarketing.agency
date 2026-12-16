@@ -187,7 +187,7 @@ async function TaskPanel({ board, id, filter, boardName }: { board: string; id: 
         <details className="task-detail-section" open>
           <summary><h3>Details</h3><ChevronRight className="task-chevron" size={16} aria-hidden="true" /></summary>
           <div className="task-detail-section-body">
-            {task.status === "blocked" && <div className="tasks-warning"><strong>Why it’s blocked</strong>
+            {task.status === "blocked" && <div className="tasks-warning"><strong>What it needs from you</strong>
               <MarkdownContent className="doc-compact" text={blocker || (userSummary?.trim() || body ? "The task below says what it needs." : "No reason was recorded.")} />
               <p><Link href={blockedTaskPath(board, id)}>Answer it in Approvals</Link></p>
             </div>}

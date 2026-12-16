@@ -36,7 +36,7 @@ function GuideCommands({ prefix }: { prefix: "/" | "!" }) {
   return (
     <dl className="channel-guide-commands" aria-label="Chat commands">
       <div><dt><code>{prefix}approval</code></dt><dd>Pending publications</dd></div>
-      <div><dt><code>{prefix}blockers</code></dt><dd>Blocked tasks</dd></div>
+      <div><dt><code>{prefix}blockers</code></dt><dd>Tasks that need you</dd></div>
     </dl>
   );
 }
@@ -54,7 +54,7 @@ function TextAlertReplies() {
   return (
     <>
       <p>Reply to an alert with <em>approve</em>, your comment, or your answer. For a command approval, reply <em>approve</em> to run it once or <em>deny</em> to stop it.</p>
-      <p>Reply to a blocker with <code>unblock</code> to resume the task, or use the command shown in the alert.</p>
+      <p>Reply to a task that needs you with <code>unblock</code> to resume the task, or use the command shown in the alert.</p>
     </>
   );
 }
@@ -69,7 +69,7 @@ export function ChannelSetupGuide({ platform }: { platform: PersonalChannel | "s
             <GuideCommands prefix="/" />
             <GuideHelp>
               <p>To get alerts in this chat, keep only your own ID in <strong>Allowed Telegram user IDs</strong> and tap <strong>Start</strong> in your bot chat.</p>
-              <p>On a blocker, tap <strong>Comment</strong> and reply to the bot’s prompt, or tap <strong>Unblock</strong> to resume the task.</p>
+              <p>On a task that needs you, tap <strong>Comment</strong> and reply to the bot’s prompt, or tap <strong>Unblock</strong> to resume the task.</p>
             </GuideHelp>
           </>
         }>
@@ -102,7 +102,7 @@ export function ChannelSetupGuide({ platform }: { platform: PersonalChannel | "s
       {platform === "whatsapp" && (
         <GuidePanel footer={
           <GuideHelp>
-            <p>Look for approval and blocker alerts in <strong>Message yourself</strong>.</p>
+            <p>Look for approval and needs-you alerts in <strong>Message yourself</strong>.</p>
             <TextAlertReplies />
             <p><strong>QR expired?</strong> Select <strong>Link WhatsApp</strong> again. If the device was unlinked, select <strong>Relink WhatsApp</strong>.</p>
           </GuideHelp>
@@ -138,7 +138,7 @@ export function ChannelSetupGuide({ platform }: { platform: PersonalChannel | "s
           <>
             <GuideCommands prefix="/" />
             <GuideHelp>
-              <p>Keep only your own ID in <strong>Allowed Discord user IDs</strong> to get alerts in your DM. On a blocker, select <strong>Comment</strong> to open a form or <strong>Unblock</strong> to resume the task.</p>
+              <p>Keep only your own ID in <strong>Allowed Discord user IDs</strong> to get alerts in your DM. On a task that needs you, select <strong>Comment</strong> to open a form or <strong>Unblock</strong> to resume the task.</p>
               <p>Use these commands in chats where your OMA Agent allows them. Use <code>/approve</code> when the agent asks you to approve a tool command.</p>
               <p><strong>Need a server?</strong> Select <strong>+ → Create My Own → For me and my friends</strong>, name it, and select <strong>Create</strong>.</p>
               <p><strong>Bot offline or missing?</strong> Check the two bot intents and the server you picked for the install. After saving the intents, disconnect and reconnect Discord in OMA. If <strong>Public Bot</strong> is off, use the <a href="https://hermes-agent.nousresearch.com/docs/user-guide/messaging/discord#option-b-manual-url" target="_blank" rel="noreferrer">manual invite link</a>.</p>
@@ -194,7 +194,7 @@ export function ChannelSetupGuide({ platform }: { platform: PersonalChannel | "s
             <>
               <GuideCommands prefix="!" />
               <GuideHelp>
-                <p>To get private alerts, enter only your own member ID. Use the buttons to approve or answer. On a blocker, select <strong>Comment</strong> to open a form or <strong>Unblock</strong> to resume the task.</p>
+                <p>To get private alerts, enter only your own member ID. Use the buttons to approve or answer. On a task that needs you, select <strong>Comment</strong> to open a form or <strong>Unblock</strong> to resume the task.</p>
                 <p><strong>Missing a token?</strong> Find <code>xoxb-</code> in <strong>OAuth &amp; Permissions</strong> and <code>xapp-</code> in <strong>Basic Information → App-Level Tokens</strong>. To generate an app-level token, select <strong>Generate Token and Scopes</strong>, add <code>connections:write</code>, and select <strong>Generate</strong>.</p>
                 <p><strong>No reply?</strong> Check your saved member ID and the <code>message.im</code> bot event. <a href="https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack#troubleshooting" target="_blank" rel="noreferrer">Slack troubleshooting</a></p>
               </GuideHelp>
