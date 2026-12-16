@@ -1,0 +1,4 @@
+# Python packages for words.py (word times), qa.py (the gate) and check_av.py. Install into .venv (setup.sh does it).
+faster-whisper>=1.2,<2
+opencv-python-headless>=4.10,<5   # OpenCV 5 has no CascadeClassifier (the host face check)
+numpy>=1.26

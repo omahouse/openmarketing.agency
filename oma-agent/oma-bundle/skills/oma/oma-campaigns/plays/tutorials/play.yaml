@@ -1,0 +1,150 @@
+id: tutorials
+version: 1
+name: Product Tutorials
+summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
+ideas: [26, 86, 87, 92]
+example: example.md
+
+fits:
+  product_types: [saas, devtool, b2b, consumer_app]
+  stages: [launch, early, growth]
+  best_when:
+    - The product is a web app that a browser can open, and users ask "how do I…" questions in support, docs search, forums or comments.
+    - The brand can give OMA a test account with sample data, or the product works without a login.
+  avoid_when:
+    - The product has no screen to show (an API with no console), or every useful screen needs real customer data.
+    - The product changes its screens every week and nobody will approve a re-recorded video.
+
+outcome: "{audience} learn to {task_examples} in {brand} from short tutorials of the real product, and go on to {conversion}."
+horizon: ongoing
+time_to_signal: Views and watch time from the first week; search views for how-to titles over 4 to 8 weeks; signups and activation from tutorial links over 4 to 12 weeks.
+
+requires:
+  - {channel: youtube, mode: write, fallback: assisted, note: "The master 16:9 tutorial and the 9:16 Short. OMA's YouTube post has no fields for chapters, a captions file or a thumbnail yet; the publisher adds them by hand in assisted mode until it does."}
+  - {channel: youtube, mode: read, fallback: research_only, optional: true, note: "Views, watch time and retention per video, through a collector the analyst writes once."}
+  - {channel: docs, mode: write, fallback: assisted, optional: true, note: "The written guide as a pull request to the docs repository, with the screenshots from the rehearsal."}
+  - {channel: blog, mode: write, fallback: assisted, optional: true, note: "The written guide as a blog post when there is no docs repository."}
+  - {channel: linkedin, mode: write, fallback: assisted, optional: true, note: "The slide version (document post) or the 16:9 video."}
+  - {channel: x, mode: write, fallback: assisted, optional: true}
+  - {channel: tiktok, mode: write, fallback: assisted, optional: true}
+  - {channel: instagram, mode: write, fallback: assisted, optional: true}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups from tutorial links (UTM per video)."}
+  - {channel: product_analytics, mode: read, fallback: research_only, optional: true, note: "Activation of the task a tutorial teaches, when the brand tracks it."}
+
+tools: [video_render]
+
+roster:
+  - role: orchestrator
+    does: Keeps the tutorial record (each live tutorial with its task, plan file, formats, URLs, the product version it shows, and its numbers). In the daily campaign review, picks the next tutorial job from the task list when no job is in progress, using the order in rules.md. Sends each re-record job from the weekly screen check to the producer. Runs the weekly review on the results the analyst saved.
+    per_run: One tutorial job (task, why now, channels, the host tier yes or no) queued as one card, or the review note with its plan changes.
+    toolsets: [file, web, skills, memory, session_search, kanban, integrations]
+    reads: [youtube, analytics, product_analytics]
+    untrusted_input: true
+    skills: [analytics-and-reporting]
+  - role: researcher
+    does: Builds and keeps the task list. Reads the product's docs, help pages, changelog and onboarding emails, and public questions about the product (forums, Reddit, YouTube and X comments, app store reviews). Saves each task as one line ("Make a flowchart"), with the words people use, where it was asked, how often, and the docs page that covers it. Marks tasks that a new release changed.
+    per_run: New or changed tasks, each with its sources and counts, or a note that a source could not be read.
+    toolsets: [file, web, browser, skills, memory, kanban]
+    untrusted_input: true
+  - role: producer
+    does: Sets up the tutorial kit in the campaign's work folder (screen-tutorial, Setup), makes the brand look once (brand-look), and makes every tutorial with the pinned functions. It explores the product off camera in its own browser, plans, rehearses, records one clean take, picks the formats from measurements (pick.mjs), styles each format, and runs the QA gate and the frame check. It signs in only with the vault test account, and it opens only the product URL from the slot. It uses the Higgsfield host tier only when the job says so, within the job's credit cap. Weekly, it replays every live tutorial's plan with no recording (the screen check).
+    per_run: The finished files for one job (one MP4 per format, a preview under 10 MB per MP4, the slide PDF, the plan, the QA and frame-check report), or a re-record, or the screen-check list of plans that broke.
+    toolsets: [file, terminal, browser, skills, memory, kanban, integrations]
+    untrusted_input: false
+    skills: [brand-look, screen-tutorial, motion-explainer]
+  - role: writer
+    does: Writes the words around each video from the plan and the take, never from guesses. YouTube title (a how-to search phrase, 100 characters at most), description with chapters from the step times, the captions file, the post text for each channel, and the written guide with the rehearsal screenshots. Runs the claim check on every claim.
+    per_run: The words for each publication of one job, and the written guide, saved as OMA publications that name the video file each one uses.
+    toolsets: [file, skills, memory, kanban]
+    untrusted_input: false
+  - role: publisher
+    does: Publishes each approved publication through its channel connection, reads it back, and records the URL. On YouTube, it adds the chapters, the captions file and the thumbnail. A re-record replaces the old video only where the platform allows it; otherwise it publishes the new video and unlists the old one after approval.
+    per_run: Every approved publication published with its URL recorded, or finished with its refusal kind and next step.
+    toolsets: [file, web, skills, memory, kanban, integrations]
+    writes: [youtube, docs, blog, linkedin, x, tiktok, instagram]
+    untrusted_input: false
+
+deliverables:
+  - {id: job, what: "The next tutorial job: the task, why now, the channels, and the host tier yes or no", cadence: per_event, owner: orchestrator, approval: none}
+  - {id: tasks, what: "The task list: tasks people ask about, with their words, sources and counts", cadence: weekly, owner: researcher, approval: none}
+  - {id: tutorial, what: "The 16:9 tutorial for YouTube and the site, in the format pick.mjs picked", cadence: 1/week, owner: producer, approval: per_item, standing_ok: true}
+  - {id: short, what: "The 9:16 cut of the same take for Shorts, Reels and TikTok", cadence: 1/week, owner: producer, approval: per_item, standing_ok: true}
+  - {id: slides, what: "The slide version for LinkedIn documents and docs pages", cadence: per_event, owner: producer, approval: per_item, standing_ok: true}
+  - {id: guide, what: "The written guide with screenshots, for docs or the blog", cadence: 1/week, owner: writer, approval: per_item, standing_ok: true}
+  - {id: host-video, what: "A Higgsfield host version (H1 short, H2 landscape) for a demo or a launch, within the job's credit cap", cadence: per_event, owner: producer, approval: per_item}
+  - {id: re-record, what: "A tutorial recorded again because the product's screens changed", cadence: per_event, owner: producer, approval: per_item, standing_ok: true}
+  - {id: weekly-review, what: "Watch time, retention, signups and activation per tutorial, with verdicts", cadence: weekly, owner: orchestrator, approval: none}
+
+jobs:
+  - id: campaign-review
+    owner: orchestrator
+    cadence: daily
+    checks:
+      - The tutorial job in progress, its card and its age; publications refused, waiting or failed since the last review, and the next step each needs
+      - When no job is in progress and fewer than 3 wait for approval, pick the next task from the task list (order in rules.md) and queue it as one card
+      - Blocked cards whose blocker its tools can check now, such as a test account that was missing
+    max_items: 30
+  - id: screen-check
+    owner: producer
+    cadence: weekly
+    checks:
+      - Replay the plan of every live tutorial with rehearse.mjs, with no recording
+      - "A plan whose step fails, or whose screen no longer matches the take: a re-record job for the orchestrator, with the step and the screenshot"
+    max_items: 40
+  - id: task-scout
+    owner: researcher
+    cadence: weekly
+    checks:
+      - New public questions about the product since last week, the changelog, and docs pages changed since last week
+      - Tasks that a release changed, marked for the screen check
+    max_items: 40
+  - id: weekly-review
+    owner: orchestrator
+    cadence: weekly
+    checks:
+      - "Saved results since last week: views, watch time, average view duration and retention per video; visits and signups from each tutorial link; activation of each tutorial's task where it is tracked"
+      - Each tutorial's first 28 days against the median of the others, by format and length
+      - Which formats and hooks to use more or less, written as plan changes
+    max_items: 40
+
+kpis:
+  leading: ["Live tutorials against the pace", "Average view duration and retention (YouTube)", "Search views of how-to titles"]
+  lagging: ["Signups from tutorial links", "Activation of the tasks the tutorials teach", "Support questions about covered tasks (when support is connected)"]
+  targets: after_baseline
+  baseline_weeks: 4
+
+limits:
+  jobs_in_progress: 1
+  max_jobs_waiting_for_approval: 3
+  max_new_tutorials_per_week: 2
+  max_shorts_per_day: 1
+  max_re_records_per_week: 2
+  max_host_credits_per_video: 300
+  max_tutorial_minutes: 5
+
+slots:
+  - {id: brand, required: true, source: brand, ask: "The product name, what it does in one line, and its site URL."}
+  - {id: product_url, required: true, source: research, ask: "The URL where the product's app opens in a browser (a staging URL is best)."}
+  - {id: test_account, required: false, source: user, ask: "A test account for the app with sample data, saved in OMA's vault. OMA never sees the password. Not needed when the app works without a login."}
+  - {id: audience, required: true, source: playbook, ask: "Who the tutorials are for, in one line."}
+  - {id: conversion, required: true, source: playbook, ask: "What a viewer should do next, such as start a trial."}
+  - {id: task_examples, required: false, source: research, ask: "Three tasks people ask how to do, in their words."}
+  - {id: look, required: true, source: brand, ask: "The brand's colours, fonts and logo (brand-look reads them from the brand folder)."}
+  - {id: host_tier, required: false, source: user, ask: "Use a generated host (Higgsfield) for demos and launches? If yes: the credit cap per video."}
+  - {id: sample_data, required: false, source: user, ask: "Names and numbers that are safe to show on screen, if the test account has none."}
+
+kickoff:
+  - {owner: producer, task: "Run brand-look on the brand folder and save look.json."}
+  - {owner: researcher, task: "Build the task list from the docs, help pages, changelog, onboarding emails and public questions; save each task with its words, sources and counts."}
+  - {owner: producer, task: "Open the product URL off camera with the test account; list the screens, the sign-in steps, any pop-ups to close and the sample data; save it as the product notes."}
+  - {owner: orchestrator, task: "Pick the first task (order in rules.md) and queue it as one card."}
+  - {owner: producer, task: "Make the first tutorial in the picked formats; the writer adds the words; save all for approval."}
+
+plan:
+  - Build the brand look, the task list and the product notes.
+  - "One tutorial job in progress at a time: the orchestrator picks the task, the producer records one take and styles each format, the writer adds the words and the guide, and the publisher publishes when the campaign's approval mode allows."
+  - "Pace: up to 2 new tutorials a week, each with a 16:9 film, a 9:16 cut and a written guide; slides for LinkedIn when it is connected."
+  - "Weekly screen check replays every live tutorial; a changed screen is a re-record job."
+  - "Weekly review counts watch time, signups and activation per tutorial and changes the mix of formats and lengths."
+
+rules: rules.md

@@ -1,0 +1,12 @@
+node_modules/
+.venv/
+videos/
+renders/
+.argo/
+demos/
+scratch/
+voice/
+hf/
+*.mp4
+*.wav
+testapps/**/test.env

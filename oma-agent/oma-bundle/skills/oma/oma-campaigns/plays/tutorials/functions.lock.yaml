@@ -1,0 +1,9 @@
+# Function versions that this play calls. A pin moves only after the new version passes its gates
+# (qa.py, the frame check, the claim check on the words) on 3 test apps, including one with a login.
+play: tutorials
+play_version: 1
+claim_check: 1
+functions:
+  brand-look: 1          # look.json from the brand folder
+  screen-tutorial: 3     # the tutorial kit is in its scripts/ (setup.sh): explore, plan, rehearse, record, pick, style, qa; host tier inside
+  motion-explainer: 2    # "how it works" films (HyperFrames) for launches and concepts
