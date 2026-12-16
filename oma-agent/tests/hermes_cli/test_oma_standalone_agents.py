@@ -501,6 +501,23 @@ def test_sync_updates_and_prunes_managed_packages_without_touching_unrelated_ski
     assert json.loads(skills_tool.skill_view("social-strategy", preprocess=False))["skill_dir"] == str(installed)
 
 
+def test_sync_drops_lead_only_skills_from_a_default_record_seeded_before_they_were_reserved(tmp_path, monkeypatch):
+    """Default records seeded while oma-learning was a starter keep syncing once only team leads may load it."""
+    from agent.skill_selection import OMA_LEAD_ONLY_SKILLS
+    from hermes_cli.oma_campaigns.standalone import seed_standalone_agents, sync_standalone_agent
+
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    _profile(tmp_path, "root-model", "Default persona")
+    seed_standalone_agents(tmp_path, install_dir=Path(__file__).resolve().parents[2])
+    record = tmp_path / "oma" / "agents" / "default" / "config.yaml"
+    config = read_mapping(record)
+    kept = config["oma_skills"]
+    atomic_config_replace(record, {**config, "oma_skills": [*kept, *sorted(OMA_LEAD_ONLY_SKILLS)]})
+
+    sync_standalone_agent(tmp_path, "default")
+    assert read_mapping(record)["oma_skills"] == kept
+
+
 def test_upgrade_adopts_and_refreshes_hermes_synced_starters(tmp_path, monkeypatch):
     """Older installs got the starters from Hermes' bundled sync at skills/oma/<name>, and a seeded-once bundle.
     Seed refreshes the bundle, adopts those copies in place, lists them in the record and ignores legacy claims."""

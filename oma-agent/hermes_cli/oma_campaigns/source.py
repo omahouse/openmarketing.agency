@@ -168,6 +168,11 @@ def with_lead_skills(agent_id: str, names: list[str]) -> list[str]:
     return [*names, *(name for name in sorted(OMA_LEAD_SKILLS) if name not in names)]
 
 
+def without_lead_only_skills(names: list[str]) -> list[str]:
+    """A standalone agent's ``oma_skills`` never list the team-lead-only skills; older default agents did."""
+    return [name for name in names if name not in OMA_LEAD_ONLY_SKILLS]
+
+
 def keeps_own_words(package: Path) -> bool:
     """A skill whose finished output passed its own checks says ``humanize: false``; a rewrite would undo them."""
     try:
