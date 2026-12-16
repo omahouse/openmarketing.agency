@@ -21,7 +21,10 @@ export function waitingForYou(publications: CampaignPublication[]) {
 /** A waiting draft's tab label and card title, such as "r/selfhosted" and "Reply in r/selfhosted". */
 export function draftLabels(publication: CampaignPublication) {
   const title = draftHeadline(publication);
-  if (answersSomeone(draftShape(publication))) return { tab: draftPlace(publication), title };
+  const shape = draftShape(publication);
+  if (answersSomeone(shape)) return { tab: draftPlace(publication), title };
+  // "Update your LinkedIn profile" is too long for a tab, and the platform name alone reads like a post.
+  if (shape === "profile") return { tab: "Profile update", title };
   return { tab: title.length <= 24 ? title : platformName(publication.platform), title };
 }
 

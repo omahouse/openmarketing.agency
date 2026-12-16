@@ -228,4 +228,14 @@ test("a profile change maps its fields and pictures, and the owner's button says
   assert.equal(approveLabel(item, Date.now()), "I’ll update it");
   assert.match(youPostWhy(item), /doesn’t let apps change a profile/);
   assert.equal(draftHeadline(item), "Update your X profile");
+  const { draftLabels } = await import("../lib/campaign-overview");
+  assert.equal(draftLabels(item).tab, "Profile update", "the tab says what it is, not just the platform");
+
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { ProfileLook } = await import("../components/native/pages");
+  const html = renderToStaticMarkup(createElement(ProfileLook, { item: item as never }));
+  assert.doesNotMatch(html, /np-profile-banner/, "no new header image, so no empty header");
+  assert.equal(html.match(/class="np-profile-copy"/g)?.length, 2, "every new value has its copy button on the card");
+  assert.match(html, /aria-label="Copy website"/);
 });
