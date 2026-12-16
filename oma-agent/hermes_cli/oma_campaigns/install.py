@@ -21,7 +21,7 @@ from hermes_cli.config_backend import require_file_tooling
 from hermes_cli.config_credential_values import refuse_redacted_env_value
 from hermes_cli.config_defaults import DEFAULT_CONFIG
 from hermes_cli.config_home import OMA_CAMPAIGN_SKILL
-from hermes_cli.oma_campaigns.kickoff import play_kickoff
+from hermes_cli.oma_campaigns.kickoff import campaign_play, play_dir, play_kickoff
 from hermes_cli.oma_campaigns.bundle import (
     HUMANIZER_SKILL, bundle_dir, seed_analytics_skills, seed_humanizer, seed_lead_skills,
 )
@@ -395,6 +395,24 @@ CONSOLE_LINK_GUIDANCE = (
 )
 
 
+def _play_soul_line(config_path: Path) -> str:
+    """Point the role at the live rules of the play the campaign runs, which win over older copies."""
+    try:
+        config = read_mapping(config_path) if config_path.is_file() else {}
+    except (OSError, ValueError):
+        config = {}
+    config = {"id": config_path.parent.name, **(config if isinstance(config, dict) else {})}
+    home = config_path.parents[3]
+    play = campaign_play(home, config)
+    folder = play_dir(home, play) if play else None
+    if folder is None:
+        return ""
+    return (f"- Play: this campaign runs the `{play}` play. Its current rules are in `{folder / 'rules.md'}`, and its "
+            "functions are in your skills. OMA updates both with each release. Where this soul, the campaign's goals, "
+            "plans or flow, a card or a saved note says something else about how to do the work (what to write, what "
+            "to say about the product, limits, who posts), follow the play's rules and the function's skill.\n")
+
+
 def _campaign_context_soul(config_path: Path) -> str:
     oma = config_path.parents[2]
     playbook = oma / "playbook" / "config.yaml"
@@ -402,6 +420,7 @@ def _campaign_context_soul(config_path: Path) -> str:
     return (
         "## Your campaign context\n\n"
         f"- Campaign: read `{config_path}` for your campaign's goals and plans.\n"
+        + _play_soul_line(config_path) +
         f"- Playbook: read `{playbook}` for the shared strategy.\n"
         f"- Brand: read `{brand}` for the shared brand context.\n"
         "- Design: before making a post, ad, image, or video, read the design system that the brand record "
@@ -699,7 +718,7 @@ def ensure_analyst(home: Path, config_path: Path, config: dict) -> dict:
 def create(home: Path, definition: Path) -> dict:
     """Create an installed, paused campaign from a definition outside the campaign registry."""
     config = read_mapping(_real_path(definition))
-    if "kickoff" not in config and (items := play_kickoff(home, str(config.get("id", "")))):
+    if "kickoff" not in config and (items := play_kickoff(home, str(config.get("play") or config.get("id", "")))):
         # A definition staged before kickoff existed (an older onboarding draft) still gets its play's first tasks.
         config = {**config, "kickoff": items}
     validate_record("campaign", config, definition)

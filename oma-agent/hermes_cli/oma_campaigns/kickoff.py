@@ -49,6 +49,32 @@ def queue_kickoff(home: Path, campaign: dict, board: str) -> dict:
     return {**campaign, "kickoff_queued_at": datetime.now(UTC).isoformat()}
 
 
+def play_dir(home: Path, play_id: str) -> Path | None:
+    """The folder of the play with this id: the owner's own play first, then the bundled one."""
+    if not play_id or "/" in play_id or play_id.startswith("."):
+        return None
+    for path in (home / "oma" / "plays" / play_id,
+                 home / "oma-bundle" / "skills" / "oma" / "oma-campaigns" / "plays" / play_id):
+        if (path / "play.yaml").is_file():
+            return path
+    return None
+
+
+def campaign_play(home: Path, config: dict) -> str | None:
+    """The play a campaign was made from: its ``play`` field, else a play whose id is the campaign's id,
+    with or without a trailing number (``buying-intent-listening-3`` came from ``buying-intent-listening``)."""
+    import re
+
+    named = str(config.get("play") or "")
+    if named:
+        return named if play_dir(home, named) else None
+    campaign_id = str(config.get("id") or "")
+    for candidate in (campaign_id, re.sub(r"-\d+$", "", campaign_id)):
+        if play_dir(home, candidate):
+            return candidate
+    return None
+
+
 def play_kickoff(home: Path, play_id: str) -> list[dict]:
     """The ``kickoff`` list of the play with this id: the owner's own play first, then the bundled one."""
     from hermes_cli.oma_campaigns.source import read_mapping
