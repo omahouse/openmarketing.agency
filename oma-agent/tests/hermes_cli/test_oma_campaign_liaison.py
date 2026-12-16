@@ -80,11 +80,65 @@ def test_a_team_lead_reads_other_campaigns_and_sees_its_own_state_in_plan_tools(
     assert code == 0 and listed["you"] == "demo"
     code, state = run(main, capsys, "campaign-state", "other")
     assert code == 0 and state["state"]["next"] == ["Newsletter relaunch on Jan 6."]
+    # Only its own campaign names the file it keeps.
+    assert "state_path" not in state
 
     (source / "campaigns/demo/state.yaml").write_text("done: []\ndoing: [Comparison pages.]\nnext: []\n", encoding="utf-8")
+    code, own = run(main, capsys, "campaign-state", "demo")
+    assert code == 0 and own["state"] == {"done": [], "doing": ["Comparison pages."], "next": []}
+    assert own["state_path"] == str(source / "campaigns/demo/state.yaml")
     code, read = run(main, capsys, "plan-tools")
     assert code == 0 and read["state"] == {"done": [], "doing": ["Comparison pages."], "next": []}
     assert read["state_path"] == str(source / "campaigns/demo/state.yaml") and "state_error" not in read
+
+
+def test_a_team_lead_saves_its_state_at_most_once_an_hour_and_oma_records_when(campaigns, capsys, monkeypatch):
+    import io
+    from datetime import timedelta
+
+    from hermes_cli.oma_campaigns import liaison
+
+    def save(text):
+        monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(text.encode())))
+        return run(main, capsys, "state-save")
+
+    home, source, main = campaigns
+    as_profile(monkeypatch, home, "demo__orchestrator")
+    code, status = run(main, capsys, "state-status")
+    assert code == 0 and status == {"state_updated_at": None, "state_update_due": True}
+
+    code, saved = save("done: []\ndoing: [Comparison pages.]\nnext: []\n")
+    assert code == 0 and saved["state"]["doing"] == ["Comparison pages."]
+    assert (source / "campaigns/demo/state.yaml").read_text(encoding="utf-8").startswith("done: []")
+    code, status = run(main, capsys, "state-status")
+    assert status["state_updated_at"] == saved["state_updated_at"] and status["state_update_due"] is False
+    assert status["state_update_after"] > saved["state_updated_at"]
+    code, listed = run(main, capsys, "campaigns")  # Everyone else sees when it last changed.
+    assert {item["id"]: item for item in listed["campaigns"]}["demo"]["state_updated_at"] == saved["state_updated_at"]
+
+    # Within the hour the save is refused and the file is untouched; an invalid save is refused before that.
+    code, error = save("done: []\ndoing: [Something else.]\nnext: []\n")
+    assert code == 1 and "update it again after" in error
+    code, error = save("done: [a, b, c]\ndoing: []\nnext: []\n")
+    assert code == 1 and "(maxItems)" in error
+    assert "Comparison pages." in (source / "campaigns/demo/state.yaml").read_text(encoding="utf-8")
+    # A file that no longer validates can be fixed at once; after the hour any update is due again.
+    (source / "campaigns/demo/state.yaml").write_text("done: [\n", encoding="utf-8")
+    code, status = run(main, capsys, "state-status")
+    assert status["state_update_due"] is True and "not valid YAML" in status["state_error"]
+    assert save("done: []\ndoing: [Fixed.]\nnext: []\n")[0] == 0
+    monkeypatch.setattr(liaison, "STATE_EVERY", timedelta(0))
+    assert save("done: [Fixed.]\ndoing: []\nnext: []\n")[0] == 0
+
+
+def test_only_a_team_lead_keeps_its_own_state(campaigns, capsys, monkeypatch):
+    home, _, main = campaigns
+    for argv in (["state-status"], ["state-save"]):
+        code, error = run(main, capsys, *argv)  # The default agent has no campaign of its own.
+        assert code == 1 and "Only a campaign's team lead keeps its state." in error
+    as_profile(monkeypatch, home, "demo__worker")
+    code, error = run(main, capsys, "state-status")
+    assert code == 1 and "default agent and campaign team leads" in error
 
 
 @pytest.mark.parametrize("text, problem", [
@@ -120,7 +174,7 @@ def test_drafts_unknown_and_malformed_ids_are_refused(campaigns, capsys, campaig
     assert code == 1 and error.startswith("OMA campaigns:")
 
 
-LEAD_SKILLS = ("oma-campaign-comms", "oma-learning")
+LEAD_SKILLS = ("oma-campaign-comms", "oma-campaign-state", "oma-learning")
 
 
 def _view(monkeypatch, home, profile, name):
@@ -141,10 +195,17 @@ def test_install_gives_only_the_team_lead_the_learning_and_comms_skills(campaign
         assert not set(LEAD_SKILLS) & set(read_mapping(agents / role / "config.yaml")["oma_skills"])
 
     assert "Learn and Adapt" in _view(monkeypatch, home, "demo__orchestrator", "oma-learning")["content"]
+    assert "state-save" in _view(monkeypatch, home, "demo__orchestrator", "oma-campaign-state")["content"]
     assert "campaign-state" in _view(monkeypatch, home, "demo__orchestrator", "oma-campaign-comms")["content"]
     for profile in ("demo__worker", "demo__publisher", "maintenance"):
         for name in LEAD_SKILLS:
             assert not _view(monkeypatch, home, profile, name)["success"]
+    # The default agent talks to campaigns too, but only a team lead keeps a campaign's state and learns.
+    from agent.skill_selection import OMA_DEFAULT_STARTER_SKILLS, profile_excluded_skills
+
+    assert "oma-campaign-comms" in OMA_DEFAULT_STARTER_SKILLS
+    assert {"oma-campaign-state", "oma-learning"} <= profile_excluded_skills(home)
+    assert "oma-campaign-comms" not in profile_excluded_skills(home)
 
 
 def test_sync_backfills_the_lead_skills_for_team_leads_installed_before_them(campaigns):

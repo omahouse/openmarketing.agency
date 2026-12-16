@@ -138,3 +138,32 @@ def connect_campaign_data(directory: Path, *, write: bool = False):
                     # The campaign agent that wrote the current revision, so a reviewer knows whom to ask.
                     conn.execute("ALTER TABLE publications ADD COLUMN author TEXT")
             yield conn
+
+
+# When the campaign last did something OMA paces (learned, updated its state), by name.
+_MARKS = "CREATE TABLE IF NOT EXISTS campaign_marks (name TEXT PRIMARY KEY, at TEXT NOT NULL)"
+
+
+def read_mark(directory: Path, name: str) -> str | None:
+    """The ISO time the campaign last recorded *name*, or None before the first."""
+    with connect_campaign_data(directory) as conn:
+        if conn is None or not conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'campaign_marks'").fetchone():
+            return None
+        row = conn.execute("SELECT at FROM campaign_marks WHERE name = ?", (name,)).fetchone()
+    return row[0] if row else None
+
+
+def swap_mark(conn: sqlite3.Connection, name: str, at: str) -> str | None:
+    """Record *name* at *at* inside the caller's write transaction; returns the time it replaced."""
+    conn.execute(_MARKS)
+    row = conn.execute("SELECT at FROM campaign_marks WHERE name = ?", (name,)).fetchone()
+    conn.execute("INSERT OR REPLACE INTO campaign_marks VALUES (?, ?)", (name, at))
+    return row[0] if row else None
+
+
+def peek_mark(conn: sqlite3.Connection, name: str) -> str | None:
+    """*name*'s time inside the caller's write transaction, without changing it."""
+    conn.execute(_MARKS)
+    row = conn.execute("SELECT at FROM campaign_marks WHERE name = ?", (name,)).fetchone()
+    return row[0] if row else None

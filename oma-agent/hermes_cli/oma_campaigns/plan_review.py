@@ -2,8 +2,9 @@
 
 The campaign records the tools ({id: source}) its plan was last reviewed against. A resume after they
 change queues one review card for the orchestrator; ``plan-tools`` and ``plan-save`` are its read and write.
-The orchestrator also revises the goals and plan with ``plan-save`` whenever evidence calls for it
-(``learning.LEARN_STEP``); each such revision states its reason and keeps what it replaced.
+The orchestrator also revises the goals and plan with ``plan-save`` when its daily learn step (in the day's first
+campaign review) learns from what happened (``learning.LEARN_STEP``); each such revision states its reason and keeps
+what it replaced.
 """
 
 from datetime import UTC, datetime
@@ -19,7 +20,7 @@ from hermes_cli.oma_campaigns.connection_state import PLAN_TOOLS, PLAN_TOOLS_AT,
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock
 from hermes_cli.oma_campaigns.integrations import integration_catalog
 from hermes_cli.oma_campaigns.learning import (
-    LEARN_STEP, LEARNINGS_FILE, checked_results_day, learnings, mark_results_learned, plan_changes, record_plan_change,
+    LEARNINGS_FILE, checked_results_day, learnings, mark_results_learned, plan_changes, record_plan_change,
     results_state,
 )
 from hermes_cli.oma_campaigns.liaison import STATE_FILE, read_state
@@ -80,7 +81,6 @@ def _card_body(changes: dict) -> str:
         f'`{CLI} plan-save --reviewed <tools_digest> --revision <plans_revision> --reason "<what changed and why>" '
         "< <file>` with the values from plan-tools. If it says the tools or the plan changed, run plan-tools again "
         "and redo the review.",
-        LEARN_STEP,
         "Reply with the steps you changed and why.",
     ])
 

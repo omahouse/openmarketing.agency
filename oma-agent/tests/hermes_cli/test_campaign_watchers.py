@@ -219,25 +219,40 @@ def test_the_watchers_job_never_reaches_a_model(home):
     assert early[0] is False and prompt is None
 
 
-def test_the_orchestrators_scheduled_jobs_recheck_blocked_cards_and_end_with_the_learning_step(home):
+def test_only_the_campaign_review_gets_steps_and_learns_on_its_first_fire_each_day(home):
+    from datetime import UTC, datetime, timedelta
+
     from cron.scheduler_prompt import _build_job_prompt
+    from hermes_cli.oma_campaigns.analytics import campaign_dir
     from hermes_cli.oma_campaigns.block_triage import RECHECK_STEP
-    from hermes_cli.oma_campaigns.learning import LEARN_STEP
+    from hermes_cli.oma_campaigns.learning import (
+        LEARN_STEP, claim_daily_learning, last_learned_at, learn_step,
+    )
 
     orchestrator, publisher = home / "profiles/news__orchestrator", home / "profiles/news__publisher"
     publisher.mkdir()
     review = {"id": "oma-1", "oma_job_id": "campaign-review", "name": "Review", "prompt": "Review new evidence."}
     early, extra = managed_job_result(review, review["id"], "Review", None, None, orchestrator, "SILENT")
-    assert early is None and extra == f"{RECHECK_STEP}\n\n{LEARN_STEP}"
-    # A person's one-off run context is kept, then the steps; the assembled prompt passes the injection scanner.
-    _, extra = managed_job_result(review, review["id"], "Review", "Focus on the pricing page.", None, orchestrator,
-                                  "SILENT")
-    assert extra == f"Focus on the pricing page.\n\n{RECHECK_STEP}\n\n{LEARN_STEP}"
+    # The first learning starts from the kickoff; OMA records when it ran.
+    assert early is None and extra == f"{RECHECK_STEP}\n\n{learn_step(None)}"
     built = _build_job_prompt(review, extra_prompt=extra)
     assert "Review new evidence." in built and RECHECK_STEP in built and LEARN_STEP in built
-    # Other scheduled orchestrator jobs (a weekly performance review) learn but leave blocked cards to the review.
+    assert "oma-campaign-state" not in built  # The team lead's SOUL decides when to update state, not the review.
+    directory = campaign_dir(home, "news")
+    learned = last_learned_at(directory)
+    assert learned and learned[:10] == datetime.now(UTC).date().isoformat()
+    # The day's later fires only re-check blocked cards; a person's one-off context is kept.
+    _, extra = managed_job_result(review, review["id"], "Review", "Focus on the pricing page.", None, orchestrator,
+                                  "SILENT")
+    assert extra == f"Focus on the pricing page.\n\n{RECHECK_STEP}"
+    assert last_learned_at(directory) == learned
+    # The next day's first fire learns again and is told when the campaign last learned.
+    assert claim_daily_learning(directory, datetime.now(UTC) + timedelta(days=1)) == (True, learned)
+    assert f"last learned at {learned}" in learn_step(learned)
+    # Other scheduled orchestrator jobs (a weekly performance review) run their own prompt: learning, blocked cards
+    # and state are the review's and the completion follow-ups'.
     weekly = {**review, "oma_job_id": "performance-review"}
-    assert managed_job_result(weekly, weekly["id"], "Weekly", None, None, orchestrator, "SILENT") == (None, LEARN_STEP)
+    assert managed_job_result(weekly, weekly["id"], "Weekly", None, None, orchestrator, "SILENT") == (None, None)
     # Teammates' jobs, and jobs a person added outside the campaign, run as written.
     assert managed_job_result(review, review["id"], "Review", None, None, publisher, "SILENT") == (None, None)
     own = {key: value for key, value in review.items() if key != "oma_job_id"}

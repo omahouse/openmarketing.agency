@@ -10,7 +10,7 @@ from pathlib import Path
 
 from agent.runtime_scope import bind_profile_scope
 from agent.secret_scope import load_env_file
-from agent.skill_selection import OMA_DEFAULT_ONLY_SKILLS, OMA_LEAD_SKILLS
+from agent.skill_selection import OMA_DEFAULT_ONLY_SKILLS, OMA_LEAD_ONLY_SKILLS, OMA_LEAD_SKILLS
 from agent.skill_utils import parse_config_string_list
 from hermes_cli import kanban_db
 from hermes_cli._startup_fast import project_root_str
@@ -194,7 +194,7 @@ def _readiness(agent: Agent, bundled: set[str]) -> dict:
                 raise ValueError(f"{agent.id}: skills.{field} must be a list of names")
     disabled = set(skills.get("disabled", [])) | {OMA_CAMPAIGN_SKILL}
     needed = set(agent.skills) | set(skills.get("auto_load", []))
-    reserved = OMA_DEFAULT_ONLY_SKILLS - (OMA_LEAD_SKILLS if agent.id.endswith("__orchestrator") else frozenset())
+    reserved = (OMA_DEFAULT_ONLY_SKILLS | OMA_LEAD_ONLY_SKILLS) - (OMA_LEAD_SKILLS if agent.id.endswith("__orchestrator") else frozenset())
     unavailable = (needed & (disabled | reserved)) | (needed - (bundled | set(agent.skills)))
     if skills.get("enabled") is not None:
         unavailable |= needed - set(skills["enabled"])
@@ -479,6 +479,19 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "unblocks a card to retry an unchanged condition. A card left blocked otherwise waits for the person.\n\n"
         if agent_id == orchestrator else ""
     )
+    lead_guidance = (
+        "## Campaign state, learning and other campaigns\n\n"
+        "- State: before you finish any run in which you queued, finished, blocked, dropped or rescheduled work, or "
+        "changed the goals or plan, run `hermes --run-module hermes_cli.oma_campaigns state-status` in `terminal`. "
+        "Only when it says `state_update_due` is true, load `oma-campaign-state` with `skill_view` and update the "
+        "campaign's state as it says. OMA allows one update an hour and records each one.\n"
+        "- Learning: you learn once a day, when OMA adds the learn step (it tells you when you last learned) to your "
+        "first campaign review of the day. Don't load `oma-learning` on any run without that step; when one shows "
+        "something worth learning, note it in your saved context so the next learn step finds it.\n"
+        "- Other campaigns: to see what they are doing and know, or to tell or ask their team leads something, load "
+        "`oma-campaign-comms` with `skill_view`. Check it before working on ground another campaign may cover.\n\n"
+        if agent_id == orchestrator else ""
+    )
     analyst_guidance = (
         "## Campaign analytics\n\n"
         "Load `ga4-analytics`, `google-search-analytics`, `social-media-analytics`, or `composio-analytics` "
@@ -577,7 +590,7 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
     return (
         f"{soul.rstrip()}\n\n{campaign_context}\n## Campaign Kanban board\n\n"
         f"Use only `{board}` for this campaign's Kanban work. {board_role}\n\n"
-        f"{OWNER_TIME_GUIDANCE}{blocker_guidance}{blocker_review}{CONSOLE_LINK_GUIDANCE}"
+        f"{OWNER_TIME_GUIDANCE}{blocker_guidance}{blocker_review}{lead_guidance}{CONSOLE_LINK_GUIDANCE}"
         f"{analyst_guidance}{humanizer_guidance}{authoring_guidance}{publisher_guidance}"
         "## Campaign scratch directory\n\n"
         f"Use `{scratch}` for this profile's temporary campaign files.\n\n"

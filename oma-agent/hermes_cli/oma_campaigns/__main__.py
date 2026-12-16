@@ -11,7 +11,7 @@ from hermes_cli.oma_campaigns.install import configure, create, default_home, in
 from hermes_cli.oma_campaigns.integrations import brand_candidates
 from hermes_cli.oma_campaigns.lifecycle import set_lifecycle, set_mode
 from hermes_cli.oma_campaigns.tool_links import link, link_connected_tools, resume
-from hermes_cli.oma_campaigns.liaison import campaign_learnings, campaign_state, list_campaigns
+from hermes_cli.oma_campaigns.liaison import campaign_learnings, campaign_state, list_campaigns, save_state, state_status
 from hermes_cli.oma_campaigns.collectors import collector_status, run_collectors, save_collector, try_collector
 from hermes_cli.oma_campaigns.monitoring import read_plan
 from hermes_cli.oma_campaigns.plan_review import plan_tools, save_plan
@@ -40,6 +40,7 @@ def _plan_campaign(campaign_id: str | None) -> tuple[Path, str]:
 
 _LIAISON_COMMANDS = frozenset({
     "campaigns", "campaign-state", "campaign-learnings", "message", "message-reply", "messages",
+    "state-status", "state-save",
 })
 
 
@@ -64,8 +65,17 @@ def _liaison(args) -> dict:
     home, own = _liaison_caller()
     if args.command == "campaigns":
         return list_campaigns(home, own)
-    if args.command in {"campaign-state", "campaign-learnings"}:
-        return (campaign_state if args.command == "campaign-state" else campaign_learnings)(home, args.id)
+    if args.command == "campaign-state":
+        return campaign_state(home, args.id, own)
+    if args.command == "campaign-learnings":
+        return campaign_learnings(home, args.id)
+    if args.command in ("state-status", "state-save"):
+        if own is None:
+            raise ValueError("Only a campaign's team lead keeps its state.")
+        if args.command == "state-status":
+            return state_status(home, own)
+        # parse_state refuses anything past its 16 KiB limit, so one byte more is enough to tell.
+        return save_state(home, own, sys.stdin.buffer.read(16 * 1024 + 1))
     from . import comms
 
     if args.command == "messages":
@@ -295,6 +305,10 @@ def main(argv=None) -> int:
                         "plan, tools and state.yaml").add_argument("id")
     commands.add_parser("campaign-learnings", help="Default agent or team lead: read a campaign's "
                         "learnings.md").add_argument("id")
+    commands.add_parser("state-status", help="Team lead: when your campaign's state.yaml was last updated and "
+                        "whether an update is due (at most once an hour)")
+    commands.add_parser("state-save", help="Team lead: validate and save your campaign's state.yaml from stdin, "
+                        "when an update is due")
     message = commands.add_parser("message", help="Default agent or team lead: ask or tell another campaign's team "
                                   "lead something; the message text comes from stdin")
     message.add_argument("id", help="The campaign to message")

@@ -17,7 +17,6 @@ import time
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
-from hermes_cli.oma_campaigns.learning import LEARN_STEP
 from hermes_cli.oma_campaigns.liaison import _installed
 
 BOARD = "management"
@@ -132,7 +131,7 @@ def send(home: Path, sender: str | None, recipient: str, kind: str, title: str, 
                  f"with `{CLI} message`.")
         with connect_closing(board=board) as conn:
             delivery = kanban_db.create_task(
-                conn, title=f"{label} {verb}: {title}", body=f"{_quoted(body)}\n\n{_UNTRUSTED}\n\n{steps} {LEARN_STEP}",
+                conn, title=f"{label} {verb}: {title}", body=f"{_quoted(body)}\n\n{_UNTRUSTED}\n\n{steps}",
                 user_summary=f"{label} {verb}: {title}", assignee=orchestrator, created_by=AUTHOR,
                 workspace_kind="scratch", idempotency_key=f"{AUTHOR}:{message_id}", board=board)
     return {"message_id": message_id, "kind": kind, "to": recipient, "delivered_card": delivery}
@@ -165,7 +164,7 @@ def reply(home: Path, campaign_id: str, message_id: str, body: str) -> dict:
                 card = kanban_db.create_task(
                     conn, title=f"{label} replied: {message['title']}",
                     body=(f"You asked: {message['title']}\n\n{_quoted(body)}\n\n{_UNTRUSTED}\n\n"
-                          f"Use it where it changes your campaign's next work. {LEARN_STEP}"),
+                          "Use it where it changes your campaign's next work."),
                     user_summary=f"{label} replied: {message['title']}", assignee=asker, created_by=AUTHOR,
                     workspace_kind="scratch", idempotency_key=f"{AUTHOR}:reply:{message_id}",
                     board=f"campaign-{sender}")
