@@ -7,5 +7,10 @@
   "devDependencies": {
     "@argo-video/cli": "^0.42.1",
     "kokoro-js": "^1.2.1"
+  },
+  "allowScripts": {
+    "onnxruntime-node": true,
+    "sharp": true,
+    "protobufjs": false
   }
 }

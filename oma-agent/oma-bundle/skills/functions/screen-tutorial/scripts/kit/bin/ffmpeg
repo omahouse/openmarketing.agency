@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# ffmpeg with a thread cap. lib/env.mjs puts this folder first on PATH for every kit command, so Argo's and HyperFrames'
+# ffmpeg runs go through it too. An x264 encode of the 3200x1800 take takes about 130 MB per thread, and ffmpeg starts
+# 1.5 threads per CPU; on a 4-CPU agent machine next to a dev console that was enough to get ffmpeg killed.
+# TUT_FFMPEG_THREADS sets the cap (default 2); a command that sets -threads itself keeps its own.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+real=""
+IFS=: read -r -a dirs <<< "$PATH"
+for d in "${dirs[@]}"; do
+  [ -n "$d" ] && [ -f "$d/ffmpeg" ] && [ -x "$d/ffmpeg" ] || continue
+  [ "$(cd "$d" && pwd -P)" = "$here" ] && continue
+  real="$d/ffmpeg"; break
+done
+[ -n "$real" ] || { echo "ffmpeg: not found on PATH (kit/bin/ffmpeg only adds a thread cap to the real one)" >&2; exit 127; }
+for a in "$@"; do
+  case "$a" in -threads|-version|-h|-help|--help|-buildconf|-formats|-codecs|-encoders|-decoders|-filters|-protocols|-pix_fmts|-hwaccels|-L) exec "$real" "$@" ;; esac
+done
+[ "$#" -ge 3 ] || exec "$real" "$@"
+n="${TUT_FFMPEG_THREADS:-2}"
+args=("$@"); last="${args[$(($# - 1))]}"; unset "args[$(($# - 1))]"
+out=(-filter_threads "$n" -filter_complex_threads "$n"); dec=0
+for a in "${args[@]}"; do
+  # decoder threads: before the first input; encoder threads: just before the output (the last argument)
+  if [ "$dec" = 0 ] && [ "$a" = "-i" ]; then out+=(-threads "$n"); dec=1; fi
+  out+=("$a")
+done
+exec "$real" "${out[@]}" -threads "$n" "$last"

@@ -5,6 +5,7 @@
 // It never cuts into a scene's voice: the saving is capped so the next scene still starts 0.3 s after this voice ends.
 // usage: node speed.mjs plans/<id>.json [--target 1.2]   ->  plans/<id>-fast.json + .argo/<id>-fast/ (+ speed.json for the badge)
 // then:  node studio.mjs plans/<id>-fast.json --format speed-demo --look looks/<brand>
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const plan = JSON.parse(fs.readFileSync(args[0], 'utf8')); const id = plan.id, fid = `${id}-fast`;
