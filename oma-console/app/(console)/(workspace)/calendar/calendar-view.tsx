@@ -10,6 +10,7 @@ import { OpenStepNote } from "@/components/open-step-note";
 import { approvalPath } from "@/lib/console-links";
 import type { OpenStep } from "@/lib/first-session";
 import type { CalendarPublication, PublicationCalendar } from "@/lib/server/agent-publications";
+import { personPosts, youPostApproved, youPostNote, youPostStatus } from "@/lib/you-post";
 import { CalendarSchedule } from "./calendar-schedule";
 import { shiftMonth } from "./calendar-range";
 
@@ -34,6 +35,8 @@ const serverZone = () => "UTC";
 
 const platformName = (platform: string) => platformLabels[platform] ?? (platform ? platform.replaceAll("-", " ") : "No destination");
 const headline = (item: CalendarPublication) => item.title || item.excerpt.split("\n")[0] || kindLabels[item.kind];
+/** Its status in a word or two. One the owner posts is never "Approved" to go out on its own: "You post it". */
+export const statusLabel = (item: CalendarPublication) => (personPosts(item) && youPostStatus(item.status)) || statusLabels[item.status];
 
 type Props = {
   month: string;
@@ -107,7 +110,7 @@ export function CalendarView({ month, days, campaigns, campaign, calendar, error
             <span className="calendar-date">{Number(day.slice(8))}</span>
             {items.map((item) => <button key={item.campaignId + item.id} type="button" className="calendar-item"
               data-status={item.status} aria-pressed={selected === item} onClick={() => select(item)}
-              title={`${headline(item)} · ${statusLabels[item.status]}`}>
+              title={`${headline(item)} · ${statusLabel(item)}`}>
               <time dateTime={item.at ?? undefined}>{formats.time.format(new Date(item.at!))}</time>
               <span>{platformName(item.platform)} · {headline(item)}</span>
             </button>)}
@@ -122,7 +125,7 @@ export function CalendarView({ month, days, campaigns, campaign, calendar, error
       {unscheduled.length ? <ul>
         {unscheduled.map((item) => <li key={item.campaignId + item.id}>
           <button type="button" className="calendar-item" data-status={item.status} aria-pressed={selected === item} onClick={() => select(item)}>
-            <span>{statusLabels[item.status]}</span>
+            <span>{statusLabel(item)}</span>
             <span>{platformName(item.platform)} · {headline(item)}</span>
             <span className="calendar-campaign-name">{item.campaignName}</span>
           </button>
@@ -132,31 +135,41 @@ export function CalendarView({ month, days, campaigns, campaign, calendar, error
   </div>;
 }
 
-function PublicationDetail({ item, zone, full, onClose }: {
+export function PublicationDetail({ item, zone, full, onClose }: {
   item: CalendarPublication; zone: string; full: Intl.DateTimeFormat; onClose: () => void;
 }) {
   const when = item.at ? full.format(new Date(item.at)) : "";
+  // The owner posts it from their own account: no release time, only when it is still worth posting.
+  const person = personPosts(item);
+  const by = person && item.postBy ? full.format(new Date(item.postBy)) : "";
   return <aside className="calendar-detail" aria-label="Publication">
     <div className="calendar-detail-heading">
-      <span className="calendar-status" data-status={item.status}>{statusLabels[item.status]}</span>
+      <span className="calendar-status" data-status={item.status}>{statusLabel(item)}</span>
       <button type="button" className="ds-icon-btn" aria-label="Close" onClick={onClose}><X size={17} strokeWidth={2.4} aria-hidden="true" /></button>
     </div>
     <h2>{headline(item)}</h2>
     <dl>
       <dt>Campaign</dt><dd>{item.campaignName}</dd>
       <dt>Where</dt><dd>{platformName(item.platform)} · {kindLabels[item.kind]}{item.account && ` · ${item.account}`}</dd>
-      <dt>{item.basis === "published" ? "Went live" : "Goes live"}</dt>
-      <dd>{when ? <time dateTime={item.at ?? undefined}>{when}</time> : "As soon as it is approved"}</dd>
+      {person ? item.basis === "published"
+        ? <><dt>You posted it</dt><dd>{when ? <time dateTime={item.at ?? undefined}>{when}</time> : "Yes"}</dd></>
+        : <><dt>Who posts it</dt><dd>You, from your own account{by && <> · by <time dateTime={item.postBy ?? undefined}>{by}</time></>}</dd></>
+        : <><dt>{item.basis === "published" ? "Went live" : "Goes live"}</dt>
+          <dd>{when ? <time dateTime={item.at ?? undefined}>{when}</time> : "As soon as it is approved"}</dd></>}
       {item.approvalSource && <><dt>Approval</dt><dd>{item.approvalSource === "human" ? "Approved by a person" : "Approved automatically"}</dd></>}
     </dl>
     {item.excerpt && <p className="calendar-excerpt">{item.excerpt}{item.excerpt.length >= 280 && "…"}</p>}
     {item.mediaCount > 0 && <p className="calendar-note">{item.mediaCount} media file{item.mediaCount === 1 ? "" : "s"}</p>}
     {item.error && <p className="ds-problem">{item.error}</p>}
     {item.status === "draft" && <p className="calendar-note">A draft still needs its exact destination before it can be approved.</p>}
-    {item.scheduleEditable && <CalendarSchedule key={`${item.id}:${item.scheduleVersion}`} publication={item} zone={zone} />}
+    {person && item.status === "pending_approval" && <p className="calendar-note">{youPostNote}</p>}
+    {person && item.status === "approved" && <p className="calendar-note">{youPostApproved}</p>}
+    {item.scheduleEditable && !person && <CalendarSchedule key={`${item.id}:${item.scheduleVersion}`} publication={item} zone={zone} />}
     <div className="calendar-detail-actions">
       {item.status === "pending_approval" && <Cushion asChild tone="navy" size="control"><Link href={approvalPath(item.campaignId, item.id)}>Review and approve</Link></Cushion>}
-      {item.status !== "draft" && item.status !== "pending_approval" && <Cushion asChild size="control">
+      {person && item.status === "approved" && <Cushion asChild tone="navy" size="control">
+        <Link href={approvalPath(item.campaignId, item.id)}>Post it yourself</Link></Cushion>}
+      {item.status !== "draft" && item.status !== "pending_approval" && !(person && item.status === "approved") && <Cushion asChild size="control">
         <Link href={approvalPath(item.campaignId, item.id)}>Open in Approvals</Link></Cushion>}
       {item.url && <Cushion asChild size="control"><a href={item.url} target="_blank" rel="noreferrer">View live <ArrowUpRight size={16} strokeWidth={2.4} aria-hidden="true" /></a></Cushion>}
     </div>

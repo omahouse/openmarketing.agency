@@ -17,6 +17,8 @@ export type ReplyPublication = {
   at: string | null;
   /** The live post, once there is one. */
   url: string | null;
+  /** The owner posts it from their own account; OMA never sends it. */
+  person?: true;
 };
 
 /** A task an agent stopped on that waits for the person: a question, a review, or a step only they can take. */
@@ -77,9 +79,10 @@ export function wentOut(data: ReplyData, period: PastPeriod, now: Date, campaign
   return within(sent, periodRange(period, now, false)).sort((a, b) => byTime(b, a));
 }
 
-/** What is approved and goes out in the period, soonest first. */
+/** What is approved and goes out in the period, soonest first. One the owner posts themselves never goes out on its own. */
 export function comingUp(data: ReplyData, period: NextPeriod, now: Date, campaign?: string) {
-  const going = data.publications.filter((item) => (item.status === "approved" || item.status === "publishing") && inCampaign(campaign)(item));
+  const going = data.publications.filter((item) => (item.status === "approved" || item.status === "publishing") && !item.person
+    && inCampaign(campaign)(item));
   return within(going, periodRange(period, now, true)).sort(byTime);
 }
 

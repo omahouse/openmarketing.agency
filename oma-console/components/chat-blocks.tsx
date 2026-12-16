@@ -13,10 +13,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import {
-  createContext, startTransition, useActionState, useContext, useEffect, useRef, useState,
+  createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, useTransition,
   type CSSProperties, type FormEvent, type ReactNode, type Ref,
 } from "react";
 
+import { YouPost } from "@/app/(console)/(workspace)/approvals/you-post";
 import type { closeTip, saveGroundRules } from "@/app/actions/home";
 import type { changeCampaignRunAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { ChannelMark, Cushion } from "@/components/design-system";
@@ -30,6 +31,7 @@ import {
   type ApprovalLevel, type FirstApproval, type FirstSessionState, type SessionCampaign, type TipName,
 } from "@/lib/first-session";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
+import { personPosts, youPostApproved, youPostNote, youPosted } from "@/lib/you-post";
 
 /** The server actions the blocks' buttons call. The page passes them in, so the blocks hold no server code. */
 export type ChatBlockActions = {
@@ -385,7 +387,16 @@ function wentOutAt(at: Date, now: number) {
  * and the browser's first render leave it out and agree. Approved by the person, it says so; let through by the ground
  * rules, it says it went out on its own and why.
  */
-function outLine({ status, at, sentAt, by }: Pick<FirstApproval, "status" | "at" | "sentAt" | "by">, now: number | null) {
+function outLine({ status, at, sentAt, by, person }: Pick<FirstApproval, "status" | "at" | "sentAt" | "by" | "person">,
+  now: number | null) {
+  // The owner posts this one from their own account: OMA never sends it, so it never "goes out".
+  if (person) {
+    if (status === "published") {
+      return sentAt ? `You posted it${now !== null ? " " + wentOutAt(new Date(sentAt), now) : ""}.` : "Approved.";
+    }
+    return by === "auto" ? `Approved on its own, as your ground rules allow. ${youPostApproved.replace(/^Approved\. /, "")}`
+      : youPostApproved;
+  }
   const own = by === "auto" ? " on its own" : "";
   const sentence = status === "published" ? `It went out${own}${sentAt && now !== null ? " " + wentOutAt(new Date(sentAt), now) : ""}`
     : status === "publishing" ? `It’s going out${own} now`
@@ -400,7 +411,7 @@ function outLine({ status, at, sentAt, by }: Pick<FirstApproval, "status" | "at"
 function justApproved(campaignId: string, item: CampaignPublication): FirstApproval {
   return {
     id: item.id, campaignId, title: draftLabels(item).title, platform: item.platform, at: item.scheduledAt ?? null,
-    status: "approved", sentAt: null, by: "person",
+    status: "approved", sentAt: null, by: "person", ...(personPosts(item) && { person: true as const }),
   };
 }
 
@@ -422,7 +433,31 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
   const item = session.draft?.campaignId === campaignId && session.draft.item.id === publicationId ? session.draft.item : null;
   // Kept once approved: read again, the workspace no longer lists the draft as waiting, and may name another first.
   const [mine, setMine] = useState<FirstApproval | null>(null);
-  if (approvedNow && item && mine?.id !== item.id) setMine(justApproved(campaignId, item));
+  // The draft as approved, for one the owner posts: its steps to post it stay on the card.
+  const [kept, setKept] = useState<CampaignPublication | null>(null);
+  if (approvedNow && item && mine?.id !== item.id) {
+    setMine(justApproved(campaignId, item));
+    setKept(personPosts(item) ? { ...item, status: "approved" } : null);
+  }
+  // What "I posted it" or a skip said, once the owner did one.
+  const [posted, setPosted] = useState("");
+  const [problem, setProblem] = useState("");
+  const [busy, startPosting] = useTransition();
+  function tell(fields: Record<string, string>) {
+    if (!kept) return;
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ revision: String(kept.revision), schedule_version: String(kept.scheduleVersion),
+      status: kept.status, ...fields })) form.set(key, value);
+    setProblem("");
+    startPosting(async () => {
+      const outcome = await actions.updatePublication(campaignId, kept.id, {}, form)
+        .catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
+      if (outcome.error) return setProblem(outcome.error);
+      setPosted(fields.operation === "posted" ? `${youPosted()} ${(outcome.message ?? "").replace(/^Thanks\. /, "")}`.trim()
+        : outcome.message ?? "Done.");
+      refresh();
+    });
+  }
   const out = (session.approved?.campaignId === campaignId && session.approved.id === publicationId ? session.approved : null) ?? mine;
   const head = (platform: string, title: string, when?: string) => (
     <header className="cb-head">
@@ -433,11 +468,20 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
     </header>
   );
   if (out) {
-    // Approved, or let out by the ground rules: nothing is left to approve, only when it goes out.
+    // Approved, or let out by the ground rules: nothing is left to approve, only when it goes out. One the owner posts
+    // waits for them: the steps to post it, or a way to them in Approvals.
+    const steps = out.person && out.status === "approved" && !posted;
     return (
       <section className="cb-card ds-card" aria-label={out.title}>
         {head(out.platform, out.title)}
-        <DoneLine line={doneLine}>{outLine(out, now)}</DoneLine>
+        <DoneLine line={doneLine}>{posted || outLine(out, now)}</DoneLine>
+        {steps && (kept?.id === out.id
+          ? <YouPost item={kept} text={kept.content.text} busy={busy} dirty={false} now={now} run={tell} />
+          : <div className="cb-foot"><Cushion asChild size="sm" tone="navy"><Link href={approvalPath(out.campaignId, out.id)}>
+            Post it yourself</Link></Cushion></div>)}
+        {!posted && out.person && out.status === "published" && out.url && <div className="cb-foot">
+          <Cushion asChild size="sm" tone="white"><a href={out.url} target="_blank" rel="noreferrer">See your post</a></Cushion></div>}
+        {problem && <p className="ds-problem" role="alert">{problem}</p>}
       </section>
     );
   }
@@ -448,13 +492,16 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
   const verb = sendVerb(draftShape(item));
   const late = missed !== null && now !== null
     ? `It was due ${wasDueAt(new Date(missed), new Date(now))}. ${verb[0].toUpperCase()}${verb.slice(1)} it now, or pick a new time.` : "";
-  const when = !late && item.scheduledAt && now !== null ? `goes out ${goesOutAt(new Date(item.scheduledAt), new Date(now))}` : "";
+  // One the owner posts from their own account has no time OMA sends it at.
+  const person = personPosts(item);
+  const when = !late && !person && item.scheduledAt && now !== null ? `goes out ${goesOutAt(new Date(item.scheduledAt), new Date(now))}` : "";
   const review = approvalPath(campaignId, item.id);
   return (
     <article className="cb-card ds-card cb-draft" aria-label={title}>
       {head(item.platform, title, when)}
       <div className="cb-preview"><NativePreview item={item} /></div>
       <div className="cb-foot">
+        {person && <p className="cb-hint">{youPostNote}</p>}
         {late && <p className="ds-warn">{late}</p>}
         {item.accountChoice === "choose"
           ? <Cushion asChild size="sm" tone="navy"><Link href={review}>Choose account</Link></Cushion>
@@ -486,7 +533,8 @@ const tipCopy: Record<TipName, { title: string; body: ReactNode }> = {
     title: "How approving works",
     body: <>
       <ul>
-        <li><strong>Approve</strong> sends it at its planned time, or soon if it has none or that time has passed.</li>
+        <li><strong>Approve</strong> sends it at its planned time, or soon if it has none or that time has passed. A draft
+          you post yourself waits for you to post it from your own account.</li>
         <li><strong>Ask for changes</strong> opens a chat with the agents about it.</li>
         <li><strong>Edit</strong> lets you fix the words yourself.</li>
       </ul>

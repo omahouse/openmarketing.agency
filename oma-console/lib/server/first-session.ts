@@ -46,6 +46,7 @@ function shortPublication(campaignId: string, item: CampaignPublication): ShortP
   return {
     id: item.id, campaignId, title: draftLabels(item).title, platform: item.platform, at: item.scheduledAt ?? null,
     status: item.status, sentAt: item.result?.publishedAt ?? null,
+    ...(item.delivery === "person" && { person: true as const }), ...(item.result?.url && { url: item.result.url }),
   };
 }
 
@@ -57,7 +58,7 @@ function keptApproval(value: string | undefined): FirstApproval | null {
     if (typeof kept.id !== "string" || typeof kept.campaignId !== "string" || typeof kept.title !== "string") return null;
     return {
       id: kept.id, campaignId: kept.campaignId, title: kept.title, platform: String(kept.platform ?? ""), at: null,
-      status: "published", sentAt: null, by: kept.by === "auto" ? "auto" : "person",
+      status: "published", sentAt: null, by: kept.by === "auto" ? "auto" : "person", ...(kept.person && { person: true as const }),
     };
   } catch {
     return null;
@@ -124,7 +125,9 @@ export async function readFirstSession(userId: string, { refresh = true } = {}):
     apps,
     tips: Object.keys(marks).flatMap((mark) => mark.startsWith("tip:") ? [mark.slice(4)] : []),
     today: (calendar?.publications ?? [])
-      .filter((item): item is typeof item & { status: ShortPublication["status"] } => sent.has(item.status) && Boolean(item.at))
+      // "Going out today" is what OMA sends: one the owner posts shows there only once they posted it.
+      .filter((item): item is typeof item & { status: ShortPublication["status"] } => sent.has(item.status) && Boolean(item.at)
+        && (item.delivery !== "person" || item.status === "published"))
       .map((item) => ({
         id: item.id, campaignId: item.campaignId, title: item.title || item.excerpt.slice(0, 80), platform: item.platform, at: item.at,
         status: item.status, sentAt: item.status === "published" ? item.at : null,
@@ -153,8 +156,8 @@ function firstApproval(
   if (!found) return null;
   const approval: FirstApproval = { ...shortPublication(found.campaignId, found.item), by: person ? "person" : "auto" };
   if (confirmed) {
-    const { id, campaignId, title, platform, by } = approval;
-    setUserMark(userId, approvalMark, JSON.stringify({ id, campaignId, title, platform, by }));
+    const { id, campaignId, title, platform, by, person } = approval;
+    setUserMark(userId, approvalMark, JSON.stringify({ id, campaignId, title, platform, by, person }));
   }
   return approval;
 }

@@ -14,6 +14,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { approveLabel, approvedLine, headLine, queueRows, readyToPost, rowTimes } from "../app/(console)/(workspace)/approvals/queue";
 import { postByLine } from "../app/(console)/(workspace)/approvals/you-post";
+import { comingUp, missedTime, publicationIssues } from "../lib/campaign-overview";
+import { comingUp as comingUpInChat, type ReplyData } from "../lib/reply-blocks";
+import type { CalendarPublication } from "../lib/server/agent-publications";
 import { deleteCampaignPublication, listCampaignPublications, markCampaignPublicationPosted, type CampaignPublication } from "../lib/server/agent-publications";
 
 const require = createRequire(import.meta.url);
@@ -32,6 +35,10 @@ for (const [path, exports] of Object.entries<Record<string, unknown>>({
 }
 const { ApprovalQueue } = require("../app/(console)/(workspace)/approvals/approval-queue.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/approval-queue");
+const { PublicationDetail, statusLabel } = require("../app/(console)/(workspace)/calendar/calendar-view.tsx") as
+  typeof import("../app/(console)/(workspace)/calendar/calendar-view");
+const { DraftEditor } = require("../components/draft-editor.tsx") as typeof import("../components/draft-editor");
+const { CampaignOverviewPanel } = require("../components/campaign-overview.tsx") as typeof import("../components/campaign-overview");
 
 function render(element: ReactElement) {
   const noop = () => {};
@@ -155,4 +162,79 @@ test("reads \"you post\" drafts with no account, sends I posted it with its link
   await deleteCampaignPublication("demo", id, { revision: 1, approver: "user", reason: "Skip: no time" });
   assert.deepEqual(calls.at(-1), { path: `/workspace/campaigns/demo/publications/${id}/delete`,
     body: { revision: 1, approver: "user", reason: "Skip: no time" } });
+});
+
+test("the campaign page never says OMA sends it, and counts an approved one as waiting for the owner", () => {
+  const pending = answer("pending_approval", { scheduledAt: "2035-01-01T08:00:00+00:00" });
+  assert.equal(missedTime(pending, clock!), null, "OMA never sends it, so its time can't pass");
+  assert.deepEqual(comingUp([answer("approved", { scheduledAt: "2035-01-01T12:00:00+00:00" })], [], {}, new Date(clock!)), [],
+    "nothing in Coming up goes out on its own");
+  const [ready] = publicationIssues([answer("approved")]);
+  assert.equal(ready.title, "Reply in r/consulting is ready for you to post");
+  assert.equal(ready.detail, "Approved. Post it from your account, then tap “I posted it”.");
+  assert.equal(ready.action, "Post it yourself");
+
+  const card = render(createElement(CampaignOverviewPanel, {
+    campaignId: "demo", publications: [pending], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
+    tasks: { answer: async () => ({}), operate: async () => ({}) }, crew: ["Team lead"], running: false,
+  }));
+  assert.match(card, /You post this one from your own account once you approve it\. OMA doesn’t post it\./);
+  assert.match(card, /<\/svg>Approve<\/button>/);
+  assert.doesNotMatch(card, /goes out|was due|Approve and|Pick a new time/);
+});
+
+test("the chat's Goes out lists leave out what the owner posts", () => {
+  const at = "2035-01-01T15:00:00+00:00";
+  const row = { campaignId: "demo", campaignName: "Buying intent", status: "approved" as const, platform: "reddit", title: "Reply", at, url: null };
+  const data: ReplyData = { campaigns: [], tasks: [], unreadCampaigns: [], incomplete: false,
+    publications: [{ ...row, id: "ours" }, { ...row, id: "mine", person: true }] };
+  assert.deepEqual(comingUpInChat(data, "today", new Date(clock!)).map(({ id }) => id), ["ours"]);
+});
+
+test("the calendar shows who posts it, never a release time OMA keeps", () => {
+  const item: CalendarPublication = {
+    campaignId: "demo", campaignName: "Buying intent", id: "p1", revision: 1, status: "approved", kind: "reply", platform: "reddit",
+    account: "", title: "", excerpt: "At your size you don’t need a full suite.", mediaCount: 0, approvalSource: "human", url: "", error: "",
+    scheduledAt: "2035-01-01T09:00:00+00:00", scheduleVersion: 1, scheduleEditable: true, at: "2035-01-01T09:00:00+00:00",
+    basis: "scheduled", delivery: "person", postBy: "2035-01-01T14:00:00+00:00",
+  };
+  const full = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+  const detail = (shown: CalendarPublication) => render(createElement(PublicationDetail, { item: shown, zone: "UTC", full, onClose: () => {} }));
+  assert.equal(statusLabel(item), "You post it");
+  const ready = detail(item);
+  assert.match(ready, /<dt>Who posts it<\/dt><dd>You, from your own account · by <time [^>]*>Jan 1, 2035, 2:00 PM<\/time><\/dd>/);
+  assert.match(ready, /Approved\. Post it from your account, then tap “I posted it”\./);
+  assert.match(ready, /href="\/approvals\/demo\/p1">Post it yourself<\/a>/);
+  assert.doesNotMatch(ready, /Goes live|Went live|release time|>Approved</, "no release time to move: OMA never sends it");
+
+  const posted = { ...item, status: "published" as const, basis: "published" as const, scheduleEditable: false };
+  assert.equal(statusLabel(posted), "You posted it");
+  assert.match(detail(posted), /<dt>You posted it<\/dt>/);
+  assert.doesNotMatch(detail(posted), /Went live|Published/);
+  assert.match(detail(answerless(item)), /Goes live/, "one OMA sends keeps its release time");
+});
+
+/** The same item, sent by OMA. */
+function answerless(item: CalendarPublication): CalendarPublication {
+  return { ...item, delivery: undefined, postBy: undefined };
+}
+
+test("the draft page says who posts it, and once approved shows the steps to post it", () => {
+  const editor = (item: CampaignPublication) => render(createElement(DraftEditor, {
+    campaign: { id: "demo", name: "Buying intent" }, item, from: "approvals", author: { name: "Responder", role: "responder" },
+    chat: createElement("output"),
+  }));
+  const pending = editor(answer("pending_approval"));
+  assert.match(pending, /<span class="de-pill" data-status="pending_approval">Waiting for you<\/span>/);
+  assert.match(pending, /You post this one from your own account once you approve it\. OMA doesn’t post it\./);
+
+  const ready = editor(answer("approved"));
+  assert.match(ready, /<span class="de-pill" data-status="approved">You post it<\/span>/);
+  assert.match(ready, />Open the thread/);
+  assert.match(ready, />Copy the text<\/button>/);
+  assert.match(ready, />I posted it<\/button>/);
+
+  const posted = editor(answer("published", { result: { providerId: "", url: "", publishedAt: "2035-01-01T11:00:00+00:00", postedByPerson: true } }));
+  assert.match(posted, /<span class="de-pill" data-status="published">You posted it<\/span>/);
+  assert.doesNotMatch(posted, /Went out|I posted it/);
 });

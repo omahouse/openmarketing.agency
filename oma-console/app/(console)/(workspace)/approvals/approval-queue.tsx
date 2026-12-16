@@ -21,6 +21,7 @@ import type { OpenStep } from "@/lib/first-session";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublicationGroup } from "@/lib/server/agent-publications";
 import type { BlockedTasks } from "@/lib/server/blocked-tasks";
+import { personPosts, youPostStatus } from "@/lib/you-post";
 
 import { useAsked } from "./asked";
 import { PublicationBlocker, TaskBlocker } from "./blockers";
@@ -61,7 +62,7 @@ function rowWhere(row: Row) {
 function rowTag(row: Row, asked: Record<string, number>) {
   if (row.type === "task") return row.task.stopped ? "Paused" : "";
   const { publication } = row.entry;
-  if (row.type === "draft" && row.linked) return statusWords[publication.status] ?? "";
+  if (row.type === "draft" && row.linked) return (personPosts(publication) && youPostStatus(publication.status)) || (statusWords[publication.status] ?? "");
   if (asked[row.key] === publication.revision) return row.type === "draft" ? "Changes asked" : "Sent";
   return "";
 }

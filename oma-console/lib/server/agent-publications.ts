@@ -336,6 +336,7 @@ const calendarItem = z.object({
   scheduled_at: publicationScheduleTimestamp.nullish(), schedule_version: publicationScheduleVersion,
   schedule_editable: z.boolean(), calendar_at: z.iso.datetime({ offset: true }).nullable(),
   calendar_basis: z.enum(["scheduled", "published", "unscheduled"]),
+  delivery: z.enum(["oma", "person"]).nullish(), post_by: z.string().nullish(),
 }).transform((item) => ({
   campaignId: item.campaign_id, campaignName: item.campaign_name, id: item.id, revision: item.revision,
   status: item.status, kind: item.kind, platform: item.platform ?? "",
@@ -344,6 +345,8 @@ const calendarItem = z.object({
   approvalSource: item.approval_source ?? null, url: cmsLink(item.url ?? undefined), error: item.error ?? "",
   scheduledAt: item.scheduled_at ?? null, scheduleVersion: item.schedule_version, scheduleEditable: item.schedule_editable,
   at: item.calendar_at, basis: item.calendar_basis,
+  /** "person": the owner posts it from their own account, worth posting by `postBy`; OMA never posts it. */
+  ...(item.delivery === "person" && { delivery: "person" as const, postBy: instant(item.post_by ?? undefined) ?? null }),
 }));
 const calendarPage = z.object({
   start: z.string(), end: z.string(), publications: z.array(z.unknown()), truncated: z.boolean(),
