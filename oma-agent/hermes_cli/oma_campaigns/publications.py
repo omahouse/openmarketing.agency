@@ -516,6 +516,29 @@ def review_pending_publication(home: Path, campaign_id: str, publication_id: str
         return _view(row)
 
 
+def _check_opening(home: Path, directory: Path, config: dict, scheduled_at: str | None, publication_id: str | None):
+    """A play's ``max_days_to_first_post``: while the campaign's opening window is open, its first post must go live
+    in it. A post set after the window is refused until some post of the campaign goes live inside it."""
+    from hermes_cli.oma_campaigns.kickoff import play_limit
+
+    started, days = config.get("kickoff_queued_at"), play_limit(home, str(config.get("id", "")), "max_days_to_first_post")
+    if not (scheduled_at and started and days):
+        return
+    deadline = datetime.fromisoformat(started) + timedelta(days=days)
+    if datetime.fromisoformat(_now()) >= deadline or datetime.fromisoformat(scheduled_at) <= deadline:
+        return
+    with connect_campaign_data(directory) as conn:
+        earlier = conn and conn.execute(
+            f"SELECT 1 FROM publications WHERE status IN ({','.join('?' for _ in _OPEN_STATUSES)}, 'published') "
+            "AND scheduled_at IS NOT NULL AND scheduled_at <= ? AND id IS NOT ? LIMIT 1",
+            (*_OPEN_STATUSES, deadline.astimezone(UTC).isoformat(), publication_id)).fetchone()
+    if earlier is None:
+        raise PublicationError(422, f"This campaign started {started[:16].replace('T', ' ')} UTC and its play wants the "
+                                    f"first post live within {days:g} days, by {deadline.astimezone(UTC):%Y-%m-%d %H:%M} "
+                                    "UTC. No post goes live by then yet. Set this post's scheduled_at in that window, "
+                                    "or first save the post that does: the usual weekday pattern starts the week after.")
+
+
 def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *,
                      publication_id: str | None = None, revision: int | None = None) -> dict:
     directory, config = _campaign(home, campaign_id)
@@ -530,6 +553,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
     payload, ready, warnings = _prepare_draft(draft)
+    _check_opening(home, directory, config, scheduled_at, publication_id)
     if not ready:
         # Saved work always enters approval or delivery; an unrouted copy would wait where no one acts on it.
         raise PublicationError(422, _NO_DESTINATION)
