@@ -35,6 +35,7 @@ import "@/components/native-preview.css";
 import "@/components/plan-flow.css";
 import "@/components/plan-page.css";
 import "@/components/workspace-document.css";
+import "@/components/block-questions-form.css";
 import "./campaign.css";
 
 type Props = {

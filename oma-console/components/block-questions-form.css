@@ -1,0 +1,13 @@
+/* A blocked task's form: one field per question, then Send answers. */
+.bqf { display: grid; gap: 14px; margin: 4px 0 8px; }
+.bqf-q { display: grid; gap: 6px; }
+.bqf-q > label { font-size: 15px; font-weight: 700; }
+.bqf-opt { color: var(--ds-body); font-weight: 600; }
+.bqf-hint { margin: 0; color: var(--ds-body); font-size: 13px; }
+.bqf-text { min-height: 56px; resize: vertical; }
+.bqf-yn { display: flex; gap: 8px; }
+.bqf-choice { padding: 8px 18px; border: 1.5px solid var(--ds-line, #d5d9dc); border-radius: 999px; background: #fff; font-weight: 700; cursor: pointer; }
+.bqf-choice[data-on] { border-color: currentColor; background: var(--ds-well); }
+.bqf-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.bqf-skip { padding: 0; border: 0; background: none; color: var(--ds-body); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.bqf-skip:hover { color: var(--ds-ink); text-decoration: underline; }

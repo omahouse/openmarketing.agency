@@ -220,6 +220,29 @@ KANBAN_BLOCK_SCHEMA = _schema(
                 "Omit when every answer is open-ended."
             ),
         },
+        "questions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+                "type": "object",
+                "required": ["label"],
+                "properties": {
+                    "label": {"type": "string", "maxLength": 200, "description": "The question, in plain words."},
+                    "type": {"type": "string", "enum": ["text", "yes_no", "link"],
+                             "description": "text (default): a few lines; yes_no: two buttons; link: a URL."},
+                    "hint": {"type": "string", "maxLength": 200, "description": "One short example or note under it."},
+                    "optional": {"type": "boolean", "description": "true when the person may leave it empty."},
+                },
+            },
+            "description": (
+                "Only with a needs_input blocker: when you ask the human two or more things, or one thing with "
+                "a fixed shape (yes/no, a link), list them here. The Console shows them as a form instead of one "
+                "reply box, and their answers reach you as one comment with a line per question: "
+                "'<label>: <answer>' (empty optional ones say 'skipped'). Keep the questions also in the "
+                "reason, in short."
+            ),
+        },
     },
     ["reason", "user_summary"],
 )
@@ -509,6 +532,29 @@ KANBAN_CREATE_SCHEMA = _schema(
                 "kanban_block. Their pick unblocks the card and reaches its worker only as a comment "
                 "'Chose: \"<label>\"', so every label must be a complete answer. Omit when every answer is "
                 "open-ended."
+            ),
+        },
+        "questions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+                "type": "object",
+                "required": ["label"],
+                "properties": {
+                    "label": {"type": "string", "maxLength": 200, "description": "The question, in plain words."},
+                    "type": {"type": "string", "enum": ["text", "yes_no", "link"],
+                             "description": "text (default): a few lines; yes_no: two buttons; link: a URL."},
+                    "hint": {"type": "string", "maxLength": 200, "description": "One short example or note under it."},
+                    "optional": {"type": "boolean", "description": "true when the person may leave it empty."},
+                },
+            },
+            "description": (
+                "Only with initial_status='blocked': when you ask the human two or more things, or one thing with "
+                "a fixed shape (yes/no, a link), list them here. The Console shows them as a form instead of one "
+                "reply box, and their answers reach you as one comment with a line per question: "
+                "'<label>: <answer>' (empty optional ones say 'skipped'). Keep the questions also in the "
+                "reason, in short."
             ),
         },
         "skills": {

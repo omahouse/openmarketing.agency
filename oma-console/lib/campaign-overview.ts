@@ -3,6 +3,7 @@
  * reviewer, the brand details its directory listings asked for, and the agents' recent work as a timeline.
  */
 
+import type { BlockQuestion } from "./block-questions";
 import { answersSomeone, draftHeadline, draftPlace, draftShape } from "./draft-identity";
 import { agentRole } from "./onboarding-progress";
 import { platformName } from "./publication-labels";
@@ -72,7 +73,7 @@ export type CampaignBlocker = {
   /** Raw text kept out of the card: the newest comment when it isn't plain, for the technical details. */
   technical?: string;
   /** The open blocker an answer must match, when it started and the answers its agent offered; absent when it couldn't be read. */
-  block?: { event: number; options: string[]; at?: number | null };
+  block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null };
 };
 
 /** A publication that can't go further without the reviewer, other than a post or reply to approve. */
