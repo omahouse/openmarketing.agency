@@ -39,7 +39,7 @@ Most readers see only post 1. It must work if nobody opens the thread.
 
 - **It holds the payoff:** the result, the event or the claim, and the strongest single fact from the units (a number, a time, a value). A reader who stops here has learned something.
 - **Every line carries a fact or the marker.** No line about who the thread is for, unless the reader group is the point. No promise about the form ("one line each", "short", "everything you need to know"). Say the count once.
-- 150 to 280 characters. A thread marker at the end ("A thread:", "How it works ↓", or a count such as "7 steps:"). No link in post 1. Ask for media in `media` for post 1.
+- 150 to 280 characters. Post 1 ends on a thread marker that ends with ":" or "↓" ("How it works ↓", or a count such as "7 steps:"). Never a bare "A thread" after a full stop. No link in post 1. Ask for media in `media` for post 1.
 
 ## Structure by job
 
@@ -55,6 +55,7 @@ Most readers see only post 1. It must work if nobody opens the thread.
 
 - **Truth.** Follow the Truth section of the contract. Every fact and every opinion in every post is held by a named item or by `brand`.
 - **Each later post earns its place.** Delete a post that repeats one before it.
+- **Correct English.** Read each sentence aloud before you keep it: a full sentence, with each product word used as the product uses it ("a generation", never "a generate"). A list joins its last item with one "and": "Firecrawl, TinyFish, Keenable and WebRouter".
 - **Exact numbers**, as the material writes them. A computed number goes into `derived`.
 - **No hashtags. No @mentions. No link before the last two posts**, and no link at all unless allowed.
 - **No bait**: never "RT the first post", "follow for more", "like if useful", or a keyword to comment.
