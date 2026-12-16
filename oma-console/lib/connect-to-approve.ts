@@ -11,9 +11,7 @@ export function connectToApprove(item: ConnectWait, campaignId: string) {
   const name = platformName(need.platform);
   return {
     label: `Connect ${name} to approve`,
-    why: need.connect === "own_app"
-      ? `${name} isn’t connected. Add your ${name} app in Tools, then approve and OMA posts it.`
-      : `${name} isn’t connected. Sign in to ${name} in Tools, then approve and OMA posts it.`,
+    why: `${name} isn’t connected. Connect it in Tools, then approve and OMA posts it.`,
     href: `/campaigns/${encodeURIComponent(campaignId)}?view=tools`,
   };
 }

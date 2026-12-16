@@ -12,11 +12,11 @@ const waiting = { platform: "x", needsConnection: { platform: "x", connect: "own
 test("a draft whose platform isn't connected shows a locked button that leads to Tools", () => {
   assert.deepEqual(connectToApprove(waiting, "founder-posts"), {
     label: "Connect X to approve",
-    why: "X isn’t connected. Add your X app in Tools, then approve and OMA posts it.",
+    why: "X isn’t connected. Connect it in Tools, then approve and OMA posts it.",
     href: "/campaigns/founder-posts?view=tools",
   });
   assert.match(connectToApprove({ platform: "reddit", needsConnection: { platform: "reddit", connect: "composio" } }, "c")!.why,
-    /Sign in to Reddit in Tools/);
+    /^Reddit isn’t connected\. Connect it in Tools/);
   assert.equal(connectToApprove({ platform: "x" }, "c"), null, "connected: the usual Approve button");
 
   const html = renderToStaticMarkup(createElement(ConnectToApprove, { item: waiting, campaignId: "founder-posts" }));
