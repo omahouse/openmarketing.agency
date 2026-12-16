@@ -27,6 +27,46 @@ export type PreviewVersion = z.infer<typeof version>;
 /** The sandbox shared by the file responses and the Console's iframe: scripts yes, the Console's origin no. */
 export const previewSandbox = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
 
+/**
+ * Headers on every preview file. A sandboxed page has an opaque origin ("null"), which is never same-site, so its
+ * images, videos and fonts load only when the files allow any origin. The signed path is the only credential and no
+ * cookie rides on these requests, so allowing every origin exposes nothing that the link itself doesn't.
+ */
+export const previewFileHeaders = {
+  "Cache-Control": "private, max-age=300",
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy": `sandbox ${previewSandbox}`,
+  "Referrer-Policy": "no-referrer",
+  "Cross-Origin-Resource-Policy": "cross-origin",
+  "Access-Control-Allow-Origin": "*",
+} as const;
+
+/** One preview file as a response, honouring a single `Range: bytes=…` request so video and audio can play and seek. */
+export function previewFileResponse(content: Uint8Array<ArrayBuffer>, mediaType: string, range?: string | null): Response {
+  const size = content.byteLength;
+  const headers = { ...previewFileHeaders, "Content-Type": mediaType, "Accept-Ranges": "bytes" };
+  const wanted = range?.trim().match(/^bytes=(\d*)-(\d*)$/);
+  if (!range || !wanted || (!wanted[1] && !wanted[2])) {
+    return new Response(content, { headers: { ...headers, "Content-Length": String(size) } });
+  }
+  let start: number;
+  let end: number;
+  if (!wanted[1]) {
+    start = Math.max(size - Number(wanted[2]), 0);
+    end = size - 1;
+  } else {
+    start = Number(wanted[1]);
+    end = wanted[2] ? Math.min(Number(wanted[2]), size - 1) : size - 1;
+  }
+  if (!size || start >= size || end < start) {
+    return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${size}` } });
+  }
+  return new Response(content.subarray(start, end + 1), {
+    status: 206,
+    headers: { ...headers, "Content-Length": String(end - start + 1), "Content-Range": `bytes ${start}-${end}/${size}` },
+  });
+}
+
 const tokenLifetimeSeconds = 12 * 60 * 60;
 
 export const validPreviewName = (value: unknown): value is string => slug.safeParse(value).success;
