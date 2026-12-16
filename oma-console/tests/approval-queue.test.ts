@@ -86,9 +86,9 @@ test("puts blockers up front in red, oldest first, and answers a task with the a
   const groups = [{ id: "launch", name: "Product Launch", skipped: 0, items: [xReply, failedPost, publication("p0", "published", "Already live")] }];
   const blocked = { items: [blockedTask("t1", "2035-01-01T06:00:00+00:00", ["Use the blue logo", "Use the green logo"])], more: 0 };
   const html = render(createElement(ApprovalQueue, { groups, blocked }));
-  assert.match(html, /<h1>Approvals<\/h1><p>1 draft to approve and 2 blockers\. Nothing goes out without you\.<\/p>/);
+  assert.match(html, /<h1>Approvals<\/h1><p>1 draft to approve and 2 things that need you\. Nothing goes out without you\.<\/p>/);
   assert.match(html, /aria-selected="false"><svg[^]*?<\/svg>To approve<span class="tb">1<\/span>/);
-  assert.match(html, /aria-selected="true" class="on"><svg[^]*?<\/svg>Blockers<span class="tb" data-tone="red">2<\/span>/,
+  assert.match(html, /aria-selected="true" class="on"><svg[^]*?<\/svg>Needs you<span class="tb" data-tone="red">2<\/span>/,
     "with something blocked, the page opens on the blockers");
   assert.doesNotMatch(html, /Already live/, "what went out waits on nobody");
   assert.equal(html.match(/data-blocked="true"/g)?.length, 2, "each blocker is a red row");
@@ -98,7 +98,7 @@ test("puts blockers up front in red, oldest first, and answers a task with the a
   assert.match(html, /<h2 class="q-h">Pick a logo for t1<\/h2><p class="q-p">Which logo should the launch post use\?<\/p>/);
   assert.match(html, /role="group" aria-label="Answers the agent offered">[^]*?<strong>Use the blue logo<\/strong><em>Choose this →<\/em>[^]*?<strong>Use the green logo<\/strong>/);
   assert.match(html, /placeholder="Or tell Writer something else"/, "or the person's own instructions");
-  assert.match(html, /<div class="ap-dh"><svg[^]*?<\/svg><strong>Blocked<\/strong><span class="cp">Product Launch<\/span>/,
+  assert.match(html, /<div class="ap-dh"><svg[^]*?<\/svg><strong>Needs you<\/strong><span class="cp">Product Launch<\/span>/,
     "a task's head says its state and campaign, not its agent");
   assert.match(html, /<div class="ap-by">[^]*?<b>Writer<\/b>/, "the agent is named once, on the line below");
   assert.doesNotMatch(html, />(Continue|Unblock)</, "a task carries on only with an answer");
@@ -127,8 +127,8 @@ test("puts blockers up front in red, oldest first, and answers a task with the a
   assert.match(paused, /<pre>[^<]*Last error:\npid 29627 exited with code 130/, "and only in the technical details");
 
   const more = render(createElement(ApprovalQueue, { groups: [], blocked: { ...blocked, more: 2 } }));
-  assert.match(more, /3 blockers\. Nothing goes out without you\./);
-  assert.match(more, /2 more blocked tasks\. Answer these first and the rest show up here\./);
+  assert.match(more, /3 things that need you\. Nothing goes out without you\./);
+  assert.match(more, /2 more tasks need you\. Answer these first and the rest show up here\./);
 });
 
 test("opens a draft's own link drawn as its platform shows it, with its checks, Edit and Approve", () => {
@@ -175,7 +175,7 @@ test("asks for what a held publication needs: answers, a browser step, a passwor
     groups: [{ id: "seo", name: "Listings", skipped: 0, items: [item] }], initial: { campaignId: "seo", publicationId: item.id } }));
 
   const questions = open({ ...listing, needsInput: { message: "Tracxn needs the founding date.", questions: ["Founding date (month and year)"] } });
-  assert.match(questions, /aria-selected="true" class="on"><svg[^]*?<\/svg>Blockers/);
+  assert.match(questions, /aria-selected="true" class="on"><svg[^]*?<\/svg>Needs you/);
   assert.match(questions, /has questions about your brand<\/h2>/);
   assert.match(questions, /<label[^>]*>Founding date \(month and year\)<\/label>/);
   assert.match(questions, /name="operation" value="answer"/);
@@ -239,7 +239,7 @@ test("orders the queue and says what Approve does and when", () => {
 
   assert.equal(headLine(0, 0), "Nothing waiting for you.");
   assert.equal(headLine(1, 0), "1 draft to approve. Nothing goes out without you.");
-  assert.equal(headLine(3, 1), "3 drafts to approve and 1 blocker. Nothing goes out without you.");
+  assert.equal(headLine(3, 1), "3 drafts to approve and 1 thing that needs you. Nothing goes out without you.");
 
   assert.equal(approveLabel(xReply, now), "Approve");
   assert.match(approveLabel(later, now), /^Approve and post /);

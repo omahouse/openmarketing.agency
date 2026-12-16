@@ -1,6 +1,6 @@
 /**
  * What Approvals lists and in what order. "To approve" holds the drafts that wait for the reviewer's yes, by when
- * they go out. "Blockers" holds what the agents can't finish without the reviewer, oldest first: tasks that stopped
+ * they go out. "Needs you" holds what the agents can't finish without the reviewer, oldest first: tasks that stopped
  * for an answer, and publications that need a password, questions answered, a step in the publisher's browser, or a
  * look at why they didn't go out.
  */
@@ -93,11 +93,11 @@ export const rowChannel = (row: Row) => row.type === "task" ? "none" : draftChan
 const channelNames: Record<string, string> = { email: "Email", web: "Website", directories: "Directories" };
 export const channelName = (channel: string) => channelNames[channel] ?? platformName(channel);
 
-/** The page's one line: "3 drafts to approve, 2 to post yourself and 1 blocker. Nothing goes out without you." */
+/** The page's one line: "3 drafts to approve, 2 to post yourself and 1 thing that needs you. Nothing goes out without you." */
 export function headLine(drafts: number, blockers: number, toPost = 0) {
   if (!drafts && !blockers && !toPost) return "Nothing waiting for you.";
   const parts = [drafts && `${drafts} ${drafts === 1 ? "draft" : "drafts"} to approve`, toPost && `${toPost} to post yourself`,
-    blockers && `${blockers} ${blockers === 1 ? "blocker" : "blockers"}`].filter(Boolean);
+    blockers && `${blockers} ${blockers === 1 ? "thing that needs you" : "things that need you"}`].filter(Boolean);
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
   return `${list}. Nothing goes out without you.`;
 }

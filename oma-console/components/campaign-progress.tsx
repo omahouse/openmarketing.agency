@@ -74,7 +74,7 @@ function TaskDetail({ path, refresh, agents }: { path: string; refresh: number; 
     {state.error && <p className="ds-problem" role="status">{state.error}</p>}
     {task && <>
       <KanbanBody body={task.body} userSummary={task.userSummary} className="doc-compact campaign-progress-text" originalLabel="Original task description" />
-      {task.blockReason && <p className="campaign-progress-warning"><strong>Blocked</strong> · {task.blockReason}</p>}
+      {task.blockReason && <p className="campaign-progress-warning"><strong>Needs you</strong> · {task.blockReason}</p>}
       {task.result && <div><h4>Result</h4><MarkdownContent className="doc-compact campaign-progress-text" text={task.result} /></div>}
       {task.runs.length > 0 && <div>
         <h4>Recent run attempts</h4>

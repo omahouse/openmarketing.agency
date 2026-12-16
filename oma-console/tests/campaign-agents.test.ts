@@ -60,7 +60,7 @@ test("says what each agent is doing from its tasks, schedule and the drafts wait
   assert.deepEqual(agentNow(writer, context), { status: "working", now: "Shortening the r/selfhosted reply" });
   assert.deepEqual(agentNow(scout, context), { status: "idle", now: "2 tasks queued" });
   assert.deepEqual(agentNow(publisher, context), { status: "waiting", now: "Holding 4 until you approve" });
-  assert.deepEqual(agentNow(analyst, context), { status: "stuck", now: "Blocked on “Weekly report”" });
+  assert.deepEqual(agentNow(analyst, context), { status: "stuck", now: "Needs you on “Weekly report”" });
   assert.match(agentNow(lead, context).now, /^Next run Wednesday/);
   assert.equal(agentNow(writer, { ...context, running: false }).status, "paused", "a paused campaign's agents are paused");
   assert.deepEqual(agentNow(scout, { ...context, snapshot: undefined }), { status: "idle", now: "Nothing queued" });

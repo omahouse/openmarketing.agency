@@ -59,7 +59,7 @@ export async function readCampaignBlockers(campaign: { id: string; board: string
   try {
     const found = campaignBoard(await load(), campaign);
     if (!found) return { items: [], more: 0 };
-    if (found.unavailable) return { items: [], more: 0, error: "Couldn’t read the campaign’s board, so blocked tasks may be missing." };
+    if (found.unavailable) return { items: [], more: 0, error: "Couldn’t read the campaign’s board, so some tasks that need you may be missing." };
     const blocked = found.tasks.filter(({ status }) => status === "blocked");
     const items = await Promise.all(blocked.slice(0, shown).map(async (task) => {
       const detail = await read(found.slug, task.id).catch(() => undefined);
@@ -70,6 +70,6 @@ export async function readCampaignBlockers(campaign: { id: string; board: string
     }));
     return { items, more: Math.max(0, blocked.length - shown) };
   } catch {
-    return { items: [], more: 0, error: "Couldn’t load the blocked tasks. Refresh to try again." };
+    return { items: [], more: 0, error: "Couldn’t load the tasks that need you. Refresh to try again." };
   }
 }

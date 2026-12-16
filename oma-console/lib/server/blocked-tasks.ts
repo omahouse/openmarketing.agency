@@ -88,7 +88,7 @@ export async function readBlockedTasks(campaigns: Campaigns, load = listWorkspac
   try {
     boards = await load();
   } catch {
-    return { items: [], more: 0, error: "Couldn’t load blocked tasks. Refresh to try again." };
+    return { items: [], more: 0, error: "Couldn’t load the tasks that need you. Refresh to try again." };
   }
   const owner = owners(boards, campaigns);
   const blocked = boards.flatMap((board) => board.tasks.filter(({ status }) => status === "blocked").map((task) => ({ board, task })))
@@ -98,6 +98,6 @@ export async function readBlockedTasks(campaigns: Campaigns, load = listWorkspac
   const unread = boards.filter(({ unavailable }) => unavailable).map(({ name }) => name);
   return {
     items, more: Math.max(0, blocked.length - shown),
-    ...(unread.length && { error: `Couldn’t read ${unread.join(", ")}, so blocked tasks may be missing.` }),
+    ...(unread.length && { error: `Couldn’t read ${unread.join(", ")}, so some tasks that need you may be missing.` }),
   };
 }

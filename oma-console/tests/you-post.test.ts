@@ -100,7 +100,7 @@ test("a late one says so, and a posted one leaves the queue", () => {
   const posted = answer("published", { result: { providerId: "", url: "", publishedAt: "2035-01-01T11:00:00+00:00", postedByPerson: true } });
   assert.equal(queueRows(groups(posted), []).drafts.length, 0);
   assert.equal(headLine(0, 0, 2), "2 to post yourself. Nothing goes out without you.");
-  assert.equal(headLine(3, 1, 2), "3 drafts to approve, 2 to post yourself and 1 blocker. Nothing goes out without you.");
+  assert.equal(headLine(3, 1, 2), "3 drafts to approve, 2 to post yourself and 1 thing that needs you. Nothing goes out without you.");
 });
 
 test("reads \"you post\" drafts with no account, sends I posted it with its link, and a skip with its reason", async (t) => {

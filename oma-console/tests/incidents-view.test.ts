@@ -25,7 +25,7 @@ test("Maintenance tasks remain an independent source with exact card links and a
       { id: "t_manual", title: "Manual card", status: "blocked", createdAt: null, assignee: "operator", commentCount: 0, summary: "", failure: "" },
     ] },
   } }));
-  assert.match(available, /Blocked/);
+  assert.match(available, /Needs you/);
   assert.match(available, /Manual card/);
   assert.match(available, /maintenance%2Ft_manual/);
   const unavailable = renderToStaticMarkup(createElement(MaintenanceTasksPanel, { result: { state: "unavailable" } }));
