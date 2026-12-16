@@ -1,5 +1,5 @@
 id: seo-blog-engine
-version: 5
+version: 6
 name: SEO Blog Engine
 summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
 ideas: [8, 11, 15, 18]
@@ -77,6 +77,7 @@ jobs:
     checks:
       - "Every item that a live article uses: read the source page again and save a new item when a fact changed"
       - Pages that could not be read, with the error
+      - "Each live article's title and description against its site record entry and its newest Wayback Machine snapshot: a change nobody recorded sets changed to today"
     max_items: 40
   - id: founder-questions
     owner: orchestrator
@@ -123,10 +124,10 @@ slots:
   - {id: signup_tracking, required: false, source: user, ask: "Where signups are counted, and does the signup form ask 'How did you hear about us?'"}
 
 kickoff:
-  - {owner: orchestrator, task: "Build the site record: every live blog article with its URL, title, dates and main query; save 3 months of Search Console rows by query and page as the baseline."}
+  - {owner: orchestrator, task: "Build the site record: every live blog article with its URL, title, dates, main query and the date it last changed (CMS modified date; newest Wayback Machine snapshot for a title or description change); save 3 months of Search Console rows by query and page as the baseline."}
   - {owner: writer, task: "Put each live article from before the play into the article format with no word changed, run gates_article.py on it, and save the result in the site record."}
   - {owner: researcher, task: "Read the product's own pricing, feature, docs, changelog and about pages, the founder's public posts, public reviews of the product, each named competitor's pricing page, and the 1- and 2-star reviews of each competitor; save each fact as a dated item with its URL."}
-  - {owner: orchestrator, task: "Run topic-pick for the first job and the find-first step for its requests. Send the founder a question only for a fact that was not found (3 at most)."}
+  - {owner: orchestrator, task: "When the site record is saved (with each page's changed date), run topic-pick for the first job and the find-first step for its requests. Send the founder a question only for a fact that was not found (3 at most)."}
   - {owner: writer, task: "Make the first job with its pinned function and save it for approval."}
 
 plan:
