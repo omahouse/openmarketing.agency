@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { SettingsNavigation } from "@/components/settings-navigation";
 import { StandaloneModelSettings } from "@/components/standalone-model-settings";
+import { TimeZoneSettings } from "@/components/time-zone-settings";
 import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { loadAgentWorkspace } from "@/lib/server/agent-workspace";
@@ -21,7 +22,10 @@ async function AgentSettings() {
       {error ?? "Start the full Open Marketing Agency stack to configure the default and maintenance agents."}
     </p>;
   }
-  return <StandaloneModelSettings models={records.standaloneModels} />;
+  return <>
+    <TimeZoneSettings />
+    <StandaloneModelSettings models={records.standaloneModels} />
+  </>;
 }
 
 export default function SettingsPage() {

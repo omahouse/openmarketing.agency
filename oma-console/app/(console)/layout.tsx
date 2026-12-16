@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { BrandSwitcherSlot } from "@/components/brand-switcher-slot";
 import { ConsoleShell } from "@/components/console-shell";
 import { Loading } from "@/components/ui";
+import { OwnerTimeZoneSeed } from "@/components/owner-time-zone-seed";
 import { chatMinimizedCookie } from "@/lib/chat-panel";
 import { requireUser } from "@/lib/dal";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
@@ -24,6 +25,7 @@ async function AuthenticatedConsole({ children, conversation }: Props) {
       brand={<Suspense fallback={null}><BrandSwitcherSlot /></Suspense>}
       conversation={<Suspense fallback={<Loading label="Loading chat…" />}>{conversation}</Suspense>}
     >
+      <OwnerTimeZoneSeed />
       {children}
     </ConsoleShell>
   );
