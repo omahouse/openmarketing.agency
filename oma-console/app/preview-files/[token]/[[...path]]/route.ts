@@ -4,23 +4,14 @@
  * or in a tab of its own. The signed token in the path authorizes it, since sandboxed requests carry no session.
  */
 import { WorkspaceRequestError } from "@/lib/server/agent-workspace";
-import { findPreview, loadPreviewFile, previewSandbox, readPreviewToken } from "@/lib/server/previews";
-
-const headers = {
-  "Cache-Control": "private, max-age=300",
-  "X-Content-Type-Options": "nosniff",
-  "Content-Security-Policy": `sandbox ${previewSandbox}`,
-  "Referrer-Policy": "no-referrer",
-  "Cross-Origin-Resource-Policy": "same-site",
-  // The sandboxed page's origin is opaque ("null"), so its fonts, which browsers always fetch with CORS, need this.
-  // The signed path is the only credential, and no cookie rides on these requests, so this exposes nothing new.
-  "Access-Control-Allow-Origin": "*",
-};
+import {
+  findPreview, loadPreviewFile, previewFileHeaders as headers, previewFileResponse, readPreviewToken,
+} from "@/lib/server/previews";
 
 const text = (status: number, body: string) =>
   new Response(body, { status, headers: { ...headers, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
-export async function GET(_request: Request, { params }: { params: Promise<{ token: string; path?: string[] }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ token: string; path?: string[] }> }) {
   const { token, path = [] } = await params;
   const target = readPreviewToken(token);
   if (!target) return text(404, "This preview link has expired. Open the preview again from the OMA Console.");
@@ -33,7 +24,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     }
     const file = await loadPreviewFile(target.campaign, target.name, target.version, path.join("/"));
     if (!file) return text(404, "This preview file is not available.");
-    return new Response(new Uint8Array(file.content), { headers: { ...headers, "Content-Type": file.mediaType } });
+    return previewFileResponse(new Uint8Array(file.content), file.mediaType, request.headers.get("range"));
   } catch (error) {
     if (!(error instanceof WorkspaceRequestError)) throw error;
     return text(error.status === 503 ? 503 : 502, "The agent workspace is unavailable.");
