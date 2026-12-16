@@ -164,8 +164,13 @@ When every comment on a card is answered, the orchestrator settles it: it commen
 unblocks the card so its agent closes it.
 
 ## The launch desk
-Each read is a researcher task: the live launch page in the agent browser, logged out (the MCP has no comment
-tools). It records the numbers and the new comments; new comments become a reply-notes kit on that task's card.
+The orchestrator switches the desk on: once the launch is submitted, it schedules the `launch-desk` job (play.yaml)
+to start at 12:01 a.m. Pacific on launch day, and moves it to `desk.py`'s `next_read_in_hours` after each read.
+
+Each read is a researcher task on the live launch page, logged out (the MCP has no comment tools). Read it with the
+web tools (`web_extract`, or Firecrawl where it is connected) first: Product Hunt's Cloudflare check often blocks a
+logged-out agent browser. Use the agent browser only when the web tools fail, and say in the read which route worked.
+It records the numbers and the new comments; new comments become a reply-notes kit on that task's card.
 The orchestrator runs `desk.py` on the reads, posts its `note` on the campaign every hour of launch day, and acts on
 its `actions`. When `fallback` turns on (not featured four hours after launch): stop talking about the rank; posts
 keep pointing people to the product and the offer; the maker keeps answering; the goal becomes signups and a lasting

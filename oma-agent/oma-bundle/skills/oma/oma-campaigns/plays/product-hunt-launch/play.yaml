@@ -23,7 +23,7 @@ time_to_signal: The account check, reach estimate and week plan in the first thr
 
 requires:
   - {channel: product_hunt, mode: write, fallback: none, note: "Product Hunt MCP, connected once in Campaign → Tools: the launch draft, its images, the preview and the scheduled submit."}
-  - {channel: product_hunt, mode: read, fallback: research_only, note: "Past launches and leaderboards through the MCP's research tools (get_leaderboard, search_launches, get_product_profile, find_alternatives, get_launch_context); the live launch page, its comments, upvotes, rank and featuring, read logged out in the agent browser."}
+  - {channel: product_hunt, mode: read, fallback: research_only, note: "Past launches and leaderboards through the MCP's research tools (get_leaderboard, search_launches, get_product_profile, find_alternatives, get_launch_context); the live launch page, its comments, upvotes, rank and featuring, read logged out with the web tools (web_extract or Firecrawl; the agent browser when those fail, since Product Hunt's Cloudflare check often blocks it)."}
   - {channel: x, mode: write, fallback: assisted, optional: true, note: "The maker's and the brand's accounts; the brand connects its own X app."}
   - {channel: x, mode: read, fallback: research_only, optional: true, note: "Followers and engagement on recent posts, for the reach estimate."}
   - {channel: linkedin, mode: write, fallback: assisted, optional: true, note: "The maker's profile and the company page."}
@@ -129,7 +129,7 @@ jobs:
   - id: launch-desk
     owner: orchestrator
     cadence: custom
-    schedule_note: "Off before launch day. Every 30 minutes from 12:01 a.m. Pacific on launch day for 24 hours, then every 3 hours for 2 days, then daily through the follow-up week (desk.py's next_read_in_hours)."
+    schedule_note: "Off before launch day. The orchestrator schedules it once the launch is submitted: every 30 minutes from 12:01 a.m. Pacific on launch day for 24 hours, then every 3 hours for 2 days, then daily through the follow-up week (desk.py's next_read_in_hours)."
     checks:
       - Queue one researcher read of the live launch page (numbers and new comments), unless one is still running
       - desk.py on the reads; the hourly note on launch day; the fallback when desk.py switches it on

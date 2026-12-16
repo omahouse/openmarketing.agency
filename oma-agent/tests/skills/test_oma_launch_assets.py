@@ -248,3 +248,6 @@ def test_recap_measures_the_share_for_the_next_launch(tmp_path):
     code, recap = _program(tmp_path, "launch-desk", "recap.py", data, "--md", tmp_path / "recap.md")
     assert code == 0 and recap["measured_share"] == 0.39 and recap["day"]["featured"]
     assert "41 supporters" in (tmp_path / "recap.md").read_text()
+    unmeasured = {**data, "results": {"visits": None, "signups": 3, "reviews": 0}}
+    _program(tmp_path, "launch-desk", "recap.py", unmeasured, "--md", tmp_path / "recap.md")
+    assert "visits not measured, 3 signups, 0 reviews" in (tmp_path / "recap.md").read_text()

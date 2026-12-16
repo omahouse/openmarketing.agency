@@ -51,15 +51,20 @@ def recap(inp):
     return out
 
 
+def count(value, noun):
+    """A result nobody measured (no analytics connected) is not a zero."""
+    return f"{noun} not measured" if value is None else f"{value} {noun}"
+
+
 def markdown(r):
-    f, d = r["first_four_hours"], r["day"]
+    f, d, res = r["first_four_hours"], r["day"], r["results"]
     lines = [f"# Product Hunt launch, {r['launch_day']}", "",
              f"- First four hours: {f['supporters']} supporters (target {f['target']}, estimated {f['estimated']}), "
              f"{f['comments']} comments.",
              f"- The day: {d['upvotes']} upvotes, {d['comments']} comments, best rank {d['best_rank'] or 'not ranked'}, "
              + ("featured." if d["featured"] else "not featured."),
-             f"- From Product Hunt: {r['results'].get('visits') or 0} visits, {r['results'].get('signups') or 0} signups, "
-             f"{r['results'].get('reviews') or 0} reviews.",
+             f"- From Product Hunt: {count(res.get('visits'), 'visits')}, {count(res.get('signups'), 'signups')}, "
+             f"{count(res.get('reviews'), 'reviews')}.",
              f"- {r['learning']}"]
     return "\n".join(lines) + "\n"
 
