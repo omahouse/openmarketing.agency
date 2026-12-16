@@ -49,19 +49,6 @@ def queue_kickoff(home: Path, campaign: dict, board: str) -> dict:
     return {**campaign, "kickoff_queued_at": datetime.now(UTC).isoformat()}
 
 
-def play_limit(home: Path, play_id: str, name: str) -> int | float | None:
-    """One number from the ``limits`` of the play with this id (the owner's own play first), or None."""
-    from hermes_cli.oma_campaigns.source import read_mapping
-
-    for path in (home / "oma" / "plays" / play_id / "play.yaml",
-                 home / "oma-bundle" / "skills" / "oma" / "oma-campaigns" / "plays" / play_id / "play.yaml"):
-        if path.is_file():
-            limits = read_mapping(path).get("limits")
-            value = limits.get(name) if isinstance(limits, dict) else None
-            return value if type(value) in (int, float) and value > 0 else None
-    return None
-
-
 def play_kickoff(home: Path, play_id: str) -> list[dict]:
     """The ``kickoff`` list of the play with this id: the owner's own play first, then the bundled one."""
     from hermes_cli.oma_campaigns.source import read_mapping

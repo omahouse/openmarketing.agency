@@ -78,7 +78,7 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 ## `kpis`, `limits`, `slots`, `kickoff`, `plan`
 
 - `kpis.targets`: `after_baseline` (with `baseline_weeks`) or `fixed` when the user gave a number. Never invent targets.
-- `limits`: snake_case names with numbers, such as `max_posts_per_platform_per_day: 2` or `vote_requests: 0`. OMA enforces `max_days_to_first_post`: after the campaign's first start, it refuses to save a post set later than that many days until one post goes live inside the window. Platform rules live in the channel files. Put business-specific limits in the existing campaign `plans` and relevant personas.
+- `limits`: snake_case names with numbers, such as `max_posts_per_platform_per_day: 2` or `vote_requests: 0`. Platform rules live in the channel files. Put business-specific limits in the existing campaign `plans` and relevant personas.
 - `slots`: `{id, required, source, ask}`. `source` says where to look first (`brand`, `playbook`, `research`, `user`, `integration`); `ask` says in plain words what the value is. When it can't be found, the campaign records it as missing (a need, or a first step in `plans`); campaigns are created without asking the user.
 - `kickoff`: `{owner, task}`, at least 2.
 

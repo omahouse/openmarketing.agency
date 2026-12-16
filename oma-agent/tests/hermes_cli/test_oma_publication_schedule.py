@@ -364,32 +364,28 @@ def test_the_workspace_serves_a_reviewers_delete(bundle, clock):
     assert publications.list_publications(home, "demo")["publications"] == []
 
 
-def test_a_play_keeps_the_first_post_inside_its_opening_window(bundle, clock, monkeypatch):
-    from hermes_cli.oma_campaigns import kickoff
+
+def test_the_first_post_goes_live_inside_the_opening_window(bundle, clock, monkeypatch):
     from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir
 
     home = setup_campaign(bundle, "approve")
     path = _campaign_config_path(_campaigns_dir(home), "demo")
     atomic_config_write(path, {**read_mapping(path), "kickoff_queued_at": "2035-01-01T00:00:00+00:00"})
-    monkeypatch.setattr(kickoff, "play_limit", lambda _home, play, name: 3 if name == "max_days_to_first_post" else None)
+    monkeypatch.setenv(publications.FIRST_POST_DAYS_ENV, "3")
 
-    with pytest.raises(publications.PublicationError, match="first post live within 3 days, by 2035-01-04 00:00 UTC"):
+    with pytest.raises(publications.PublicationError, match="first post must go live within 3 days, by 2035-01-04 00:00 UTC"):
         publications.save_publication(home, "demo", AUTHOR, {**POST, "scheduled_at": "2035-01-07T09:00:00Z"})
     publications.save_publication(home, "demo", AUTHOR, {**POST, "scheduled_at": "2035-01-02T09:00:00Z"})
     later = publications.save_publication(home, "demo", AUTHOR, {**POST, "scheduled_at": "2035-01-07T09:00:00Z"})
     assert later["scheduled_at"] == "2035-01-07T09:00:00+00:00", "once a post opens the window, later ones follow"
 
     clock[0] += timedelta(days=5)
-    monkeypatch.setattr(kickoff, "play_limit", lambda *_: 3)
     publications.save_publication(home, "demo", AUTHOR, {**POST, "scheduled_at": "2035-01-20T09:00:00Z"})
 
 
-def test_play_limit_reads_the_bundled_play(tmp_path):
-    from hermes_cli.oma_campaigns.kickoff import play_limit
-
-    play = tmp_path / "oma-bundle/skills/oma/oma-campaigns/plays/demo"
-    play.mkdir(parents=True)
-    (play / "play.yaml").write_text("id: demo\nlimits:\n  max_days_to_first_post: 3\n  hashtags_per_post: 0\n")
-    assert play_limit(tmp_path, "demo", "max_days_to_first_post") == 3
-    assert play_limit(tmp_path, "demo", "hashtags_per_post") is None
-    assert play_limit(tmp_path, "other", "max_days_to_first_post") is None
+def test_the_opening_window_is_seven_days_unless_set(monkeypatch):
+    monkeypatch.delenv(publications.FIRST_POST_DAYS_ENV, raising=False)
+    assert publications.first_post_days() == 7
+    for value, days in (("10", 10), ("1.5", 1.5), ("0", 7), ("soon", 7), ("9999", 7)):
+        monkeypatch.setenv(publications.FIRST_POST_DAYS_ENV, value)
+        assert publications.first_post_days() == days

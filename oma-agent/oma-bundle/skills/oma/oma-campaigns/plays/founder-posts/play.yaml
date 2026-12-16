@@ -116,7 +116,6 @@ limits:
   max_x_posts_with_a_link_per_week: 1
   hashtags_per_post: 0
   days_before_an_idea_repeats_on_one_account: 14
-  max_days_to_first_post: 3
 
 slots:
   - {id: founder, required: true, source: user, ask: "The founder who posts: name, LinkedIn profile and X handle."}
