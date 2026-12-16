@@ -343,7 +343,8 @@ export function WaitingBlock({ campaign }: { campaign?: string }) {
   return <OmaBlock label="Waiting for your OK" blocks={blocks} mayMiss={(data) => mayMiss(data, campaign)} done={row.done}
     rows={(data) => waitingForOk(data, campaign).slice(0, 6).flatMap((item) => {
       const key = item.campaignId + "/" + item.id;
-      const line = `${item.campaignName} · ${item.at ? "goes out " + when(item.at, now) : "no time yet"}`;
+      // One the owner posts from their own account has no time OMA sends it at.
+      const line = `${item.campaignName} · ${item.person ? "you post it" : item.at ? "goes out " + when(item.at, now) : "no time yet"}`;
       // Without a reader, as outside the chat, Review opens the draft in Approvals.
       const action: RowAction = read ? { label: "Review", open: row.open === key, toggle: () => row.toggle(key) }
         : { href: approvalPath(item.campaignId, item.id), label: "Review" };

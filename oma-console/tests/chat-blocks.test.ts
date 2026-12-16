@@ -361,3 +361,60 @@ test("the blocks' styles use the design system's colours, keep to their own card
   }
   assert.match(still, /\.cb-place \{ transition: none; \}/);
 });
+
+/** A draft the owner posts from their own account: OMA never sends it. */
+const mine: CampaignPublication = { ...draft, delivery: "person", postBy: "2035-01-01T18:00:00+00:00",
+  scheduledAt: "2035-01-01T10:00:00+00:00", scheduleVersion: 1 };
+
+test("a \"you post\" draft never says it goes out: Approve is just Approve, with who posts it", () => {
+  clock = Date.parse("2035-01-01T12:00:00Z");
+  try {
+    // Its time passed, which for one OMA sends means "Approve and post now"; the owner posts this one.
+    const html = render(createElement(DraftPreview, { campaignId: "buying-intent", publicationId: draftId }),
+      session({ campaigns: [connectedListening], draft: { campaignId: "buying-intent", item: mine } }));
+    shows(html, "You post this one from your own account once you approve it. OMA doesn’t post it.");
+    assert.match(html, />Approve<\/button>/);
+    assert.doesNotMatch(html, /goes out|going out|Approve and|was due|Pick a new time|ds-warn/);
+  } finally {
+    clock = null;
+  }
+});
+
+test("approving a \"you post\" draft in the chat shows the steps to post it, not that it goes out", () => {
+  clock = Date.parse("2035-01-01T12:00:00Z");
+  try {
+    const state = session({ campaigns: [connectedListening], draft: { campaignId: "buying-intent", item: mine } });
+    const html = withHooks(afterAction({ message: "Approved." }), () =>
+      render(createElement(DraftPreview, { campaignId: "buying-intent", publicationId: draftId }), state));
+    shows(html, "Approved. Post it from your account, then tap “I posted it”.");
+    assert.match(html, /href="https:\/\/www\.reddit\.com\/r\/selfhosted\/comments\/abc\/x\/"[^>]*>Open (the thread|Reddit)/);
+    assert.match(html, />Copy the text<\/button>/);
+    assert.match(html, />I posted it<\/button>/);
+    assert.match(html, />Skip: not a good fit<\/button>/);
+    assert.doesNotMatch(html, /goes out|going out|went out|few minutes/i);
+  } finally {
+    clock = null;
+  }
+});
+
+test("an approved \"you post\" draft read again links to its steps, and once posted says you posted it", () => {
+  clock = Date.parse("2035-01-01T12:00:00Z");
+  try {
+    const ready = approved({ person: true });
+    shows(ready, "Approved. Post it from your account, then tap “I posted it”.");
+    assert.match(ready, new RegExp(`<a data-tone="navy"[^>]*href="/approvals/buying-intent/${draftId}">Post it yourself</a>`));
+    assert.doesNotMatch(ready, /goes out|few minutes/);
+
+    const auto = approved({ person: true, by: "auto" });
+    shows(auto, "Approved on its own, as your ground rules allow. Post it from your account, then tap “I posted it”.");
+
+    const posted = approved({ person: true, status: "published", sentAt: "2035-01-01T09:40:00Z", url: "https://www.reddit.com/r/selfhosted/comments/abc/x/k1/" });
+    shows(posted, `You posted it at ${time("2035-01-01T09:40:00Z")}.`);
+    assert.match(posted, /href="https:\/\/www\.reddit\.com\/r\/selfhosted\/comments\/abc\/x\/k1\/"[^>]*>See your post</);
+    assert.doesNotMatch(posted, /went out|Post it yourself/i);
+    // Kept from long ago, with no record of the post: it only says it was approved.
+    assert.doesNotMatch(approved({ person: true, status: "published" }), /went out|You posted/i);
+  } finally {
+    clock = null;
+  }
+});

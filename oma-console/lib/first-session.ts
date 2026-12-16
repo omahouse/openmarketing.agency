@@ -40,6 +40,10 @@ export type ShortPublication = {
   status: CampaignPublication["status"];
   /** When it went out, once it has. */
   sentAt: string | null;
+  /** The owner posts it from their own account; OMA never posts it. */
+  person?: true;
+  /** The live post, once there is one. */
+  url?: string;
 };
 
 /** The first publication approved: by the person, or on its own because the ground rules let it go out unasked. */

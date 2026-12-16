@@ -8,6 +8,7 @@ import { agentRole } from "./onboarding-progress";
 import { platformName } from "./publication-labels";
 import type { CampaignPublication } from "./server/agent-publications";
 import type { CampaignActivityEntry } from "./server/campaign-activity";
+import { personPosts, readyToPost, youPostApproved } from "./you-post";
 
 const submissions = new Set(["directory-listing", "product-launch"]);
 
@@ -99,6 +100,9 @@ export function publicationIssues(publications: CampaignPublication[]): Publicat
     }
     if (item.personStep) {
       return [{ ...base, title: `${name} needs you in the publisher’s browser`, detail: item.personStep.reason, action: "Open browser" }];
+    }
+    if (readyToPost(item)) {
+      return [{ ...base, title: `${name} is ready for you to post`, detail: youPostApproved, action: "Post it yourself", stuck: false }];
     }
     if (listing && item.status === "pending_approval") {
       const what = item.kind === "product-launch" ? "launch" : "listing";
@@ -243,7 +247,8 @@ export function wasDueAt(at: Date, now = new Date()) {
 export function missedTime(item: CampaignPublication, now: number) {
   const at = validDate(item.scheduledAt)?.getTime() ?? null;
   const shape = draftShape(item);
-  if (item.status !== "pending_approval" || at === null || at > now) return null;
+  // One the owner posts is never sent by OMA, so it has no time to miss.
+  if (item.status !== "pending_approval" || at === null || at > now || personPosts(item)) return null;
   return shape === "listing" || shape === "launch" || shape === "pull-request" ? null : at;
 }
 
@@ -272,7 +277,7 @@ export type Upcoming = { key: string; what: string; when: string; at: number; pl
 export function comingUp(publications: CampaignPublication[], runs: ScheduledRun[], agents: Record<string, string>,
   now = new Date(), limit = 4): Upcoming[] {
   const posts = publications.flatMap((item) => {
-    const at = item.status === "approved" && !item.scheduledHold ? validDate(item.scheduledAt) : null;
+    const at = item.status === "approved" && !item.scheduledHold && !personPosts(item) ? validDate(item.scheduledAt) : null;
     return at && at > now ? [{ at, key: `post:${item.id}`, platform: item.platform, what: `${draftLabels(item).title} goes out` }] : [];
   });
   const scheduled = runs.flatMap((run) => {

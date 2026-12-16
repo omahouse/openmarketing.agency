@@ -20,6 +20,7 @@ import { goesOutAt, missedTime } from "@/lib/campaign-overview";
 import { draftEditorPath } from "@/lib/console-links";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
+import { youPostNote, youPosted } from "@/lib/you-post";
 
 import { markAsked } from "./asked";
 import { keylessRoutes } from "./blockers";
@@ -43,7 +44,7 @@ function standing(item: CampaignPublication, now: number) {
   const progress = isSubmission(item) ? directoryProgress(item, name, now) : null;
   if (progress) return `${progress.label}. ${progress.explanation}`;
   const at = item.scheduledAt ? Date.parse(item.scheduledAt) : NaN;
-  if (item.status === "published" && item.result?.postedByPerson) return `You posted it on ${name}.`;
+  if (item.status === "published" && item.result?.postedByPerson) return youPosted(name);
   if (readyToPost(item)) return "Approved. It waits for you to post it from your account.";
   if (item.status === "published") return item.kind === "pull-request" ? "The pull request is open. Merge it, or ask OMA to." : `It went out on ${name}.`;
   if (item.status === "approved" && Number.isFinite(at) && at > now) return `Approved. It goes out ${goesOutAt(new Date(at), new Date(now))}.`;
@@ -188,7 +189,7 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
       <a href={publication.launchUrl} target="_blank" rel="noreferrer">View the launch <ArrowUpRight size={13} aria-hidden="true" /></a></p>}
     {asked && pending && <p className="ap-note" data-tone="asked">You asked for changes to this version. The new one replaces it here when it’s ready.</p>}
 
-    {pending && person && <p className="ap-note">You post this one from your own account once you approve it. OMA doesn’t post it.</p>}
+    {pending && person && <p className="ap-note">{youPostNote}</p>}
     {editable && <p className="ap-hint"><Pencil size={13} strokeWidth={2.4} aria-hidden="true" />Click the text to correct it</p>}
     <NativePreview item={shown} edit={editable ? { setText, setTitle } : undefined} />
 

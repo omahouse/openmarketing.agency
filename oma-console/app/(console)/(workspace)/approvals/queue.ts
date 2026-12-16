@@ -12,6 +12,9 @@ import {
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication, CampaignPublicationGroup } from "@/lib/server/agent-publications";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
+import { readyToPost, youPostApproved } from "@/lib/you-post";
+
+export { readyToPost };
 
 export type Entry = { campaignId: string; campaignName: string; publication: CampaignPublication };
 export type Tab = "approve" | "blockers";
@@ -36,9 +39,6 @@ export function heldOnReviewer(item: CampaignPublication) {
   if (item.skipped || item.alreadyListed) return false;
   return Boolean(item.needsInput || item.needsPassword || item.personStep) || (item.status === "failed" && Boolean(item.deliveryIssue));
 }
-
-/** Approved, and the owner posts it from their own account: it waits for their "I posted it" (OMA never posts it). */
-export const readyToPost = (item: CampaignPublication) => item.delivery === "person" && item.status === "approved";
 
 /** In "To approve": drafts that wait for a yes, and approved "you post" ones that wait for the owner to post them. */
 export const toApprove = (item: CampaignPublication) =>
@@ -148,7 +148,8 @@ export function rowTimes(row: Row, now: number): { short: string; long: string }
     const since = waitingSince(row);
     return since ? { short: shortWait(since, now), long: `waiting for ${spelledWait(since, now)}` } : { short: "", long: "waiting" };
   }
-  const at = time(item.scheduledAt);
+  // One the owner posts has no time OMA sends it at.
+  const at = item.delivery === "person" ? null : time(item.scheduledAt);
   if (at !== null && at > now && toApprove(item)) {
     const shape = draftShape(item);
     const verb = shape === "newsletter" ? "goes to subscribers" : shape === "video" || shape === "article" ? "goes live" : "goes out";
@@ -222,7 +223,7 @@ export function sameTimeAhead(at: Date, now: number) {
 
 /** What the page says once a draft is approved. */
 export function approvedLine(item: CampaignPublication, now: number) {
-  if (item.delivery === "person") return "Approved. Post it from your account, then tap “I posted it”.";
+  if (item.delivery === "person") return youPostApproved;
   const shape = draftShape(item);
   const at = time(item.scheduledAt);
   if (at !== null && at > now) return `Approved. It goes out ${goesOutAt(new Date(at), new Date(now))}.`;

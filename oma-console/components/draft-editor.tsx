@@ -11,21 +11,28 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, useTransition, type ReactNode } from "react";
 import { ArrowLeft, Check, Pencil, RotateCcw, TriangleAlert } from "lucide-react";
 
+import { YouPost } from "@/app/(console)/(workspace)/approvals/you-post";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { CampaignChatContext, type CampaignChat } from "@/components/campaign-chat-context";
 import { NativePreview, PlatformMark, characterBudget, editsInPlace, titleBudget } from "@/components/native-preview";
 import { linkPattern } from "@/components/native/parts";
 import { PublicationEditor, canEditCopy } from "@/components/publication-editor";
+import { useNow } from "@/components/use-now";
 import { approvalPath, approvalsPath, campaignPath } from "@/lib/console-links";
 import { draftAboutPrefix } from "@/lib/draft-chat";
 import { draftHeadline, draftShape, shapeLabel, shapeWord, type DraftShape } from "@/lib/draft-identity";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
+import { personPosts, readyToPost, youPostApproved, youPostNote, youPostStatus, youPosted } from "@/lib/you-post";
 
 const numbers = new Intl.NumberFormat("en");
 const statusLabels: Partial<Record<string, string>> = {
   pending_approval: "Waiting for you", approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out",
 };
+
+/** The pill beside the headline. One the owner posts is never "Approved" to go out on its own. */
+export const statusLabel = (item: Pick<CampaignPublication, "status" | "delivery">) =>
+  (personPosts(item) && youPostStatus(item.status)) || (statusLabels[item.status] ?? item.status);
 
 /** Requests that suit what the draft is, to start the chat from. */
 const suggestionsFor: Partial<Record<DraftShape, string[]>> = {
@@ -100,7 +107,11 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
   const accountId = useId();
   const shape = draftShape(item);
   const pending = item.status === "pending_approval" && !done;
-  const editable = canEditCopy(item) && !done;
+  const person = personPosts(item);
+  // Approved, it waits for the owner to post it: the steps to post it, and its words stay open to correct until then.
+  const ready = readyToPost(item);
+  const now = useNow();
+  const editable = canEditCopy(item) && (!done || ready);
   const inPlace = editsInPlace(item);
   const dirty = text !== item.content.text || title !== (item.content.title ?? "");
   const shown = useMemo(() => ({ ...item, content: { ...item.content, text, ...(title || item.content.title ? { title } : {}) } }), [item, text, title]);
@@ -118,6 +129,23 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  /** "I posted it" or a skip, from the steps to post it. A skipped draft is gone, so the page goes back. */
+  function tell(fields: Record<string, string>) {
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ revision: String(item.revision), schedule_version: String(item.scheduleVersion),
+      status: item.status, ...fields })) form.set(key, value);
+    setError("");
+    setNotice("");
+    start(async () => {
+      const outcome = await updateCampaignPublicationAction(campaign.id, item.id, {}, form)
+        .catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
+      if (outcome.error) return setError(outcome.error);
+      if (fields.operation === "delete") return router.push(from === "approvals" ? approvalsPath() : campaignPath(campaign.id));
+      setNotice(`${youPosted()} ${(outcome.message ?? "").replace(/^Thanks\. /, "")}`.trim());
+      router.refresh();
+    });
+  }
 
   function run(operation: "approve" | "edit" | "edit-approve") {
     const form = new FormData();
@@ -137,7 +165,7 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
       if (operation === "edit") setNotice(pending ? "Saved. Approve it when it reads right." : "Saved. Post these words from your account.");
       else {
         setDone(true);
-        setNotice("Approved. The publisher takes it from here.");
+        setNotice(person ? youPostApproved : "Approved. The publisher takes it from here.");
       }
       router.refresh();
     });
@@ -171,7 +199,7 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
         <Link className="cb wh sm q-cush" href={back.href}><ArrowLeft size={15} strokeWidth={2.4} aria-hidden="true" />{back.label}</Link>
         <span className="de-logo"><PlatformMark platform={item.platform} size={26} /></span>
         <div className="de-title">
-          <h1>{draftHeadline(item)} <span className="de-pill" data-status={item.status}>{statusLabels[item.status] ?? item.status}</span></h1>
+          <h1>{draftHeadline(item)} <span className="de-pill" data-status={item.status}>{statusLabel(item)}</span></h1>
           <p>{platformName(item.platform)} · {shapeLabel(item).toLowerCase()} · by {author.name}</p>
         </div>
         {!pending && editable && dirty && <div className="de-acts">
@@ -201,6 +229,7 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
             </option>)}
           </select>
         </p>}
+        {pending && person && <p className="ap-note">{youPostNote}</p>}
         {error && <p className="ds-problem" role="alert">{error}</p>}
         {notice && <p className="flash" role="status"><Check size={18} strokeWidth={2.6} aria-hidden="true" />{notice}
           {done && <Link href={back.href}>Back to {back.label}</Link>}</p>}
@@ -222,6 +251,7 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
             {bad ? <TriangleAlert size={13} strokeWidth={2.6} aria-hidden="true" /> : <Check size={13} strokeWidth={3} aria-hidden="true" />}{label}</span>)}
           {!dirty && item.checks.map((check) => <span className="nck" key={check}><Check size={13} strokeWidth={3} aria-hidden="true" />{check}</span>)}
         </div>
+        {ready && <YouPost item={item} text={text} busy={busy} dirty={dirty} now={now} run={tell} />}
       </div>
       <aside className="de-chat" aria-label={`Edit with ${author.name}`}>
         <CampaignChatContext.Provider value={panel}>{chat}</CampaignChatContext.Provider>

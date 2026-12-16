@@ -42,6 +42,7 @@ export async function readReplyData(now = Date.now()): Promise<ReplyData> {
     publications: calendar.publications.map((item) => ({
       id: item.id, campaignId: item.campaignId, campaignName: item.campaignName, status: item.status, platform: item.platform,
       title: item.title || item.excerpt.slice(0, 120), at: item.at, url: item.url || null,
+      ...(item.delivery === "person" && { person: true as const }),
     })),
     tasks,
     unreadCampaigns: calendar.unavailableCampaigns,

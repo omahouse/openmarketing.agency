@@ -38,6 +38,7 @@ import type { CampaignPublication } from "@/lib/server/agent-publications";
 import type { CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-workspace";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
+import { personPosts, youPostNote } from "@/lib/you-post";
 
 type UpdatePublication = typeof updateCampaignPublicationAction;
 /** The Tasks page's own actions, passed in so this client component never loads the server modules. */
@@ -530,8 +531,10 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
   // Its time passed while it waited: Approve sends it at once, so the card says so and links to a new time in Approvals.
   const now = useNow();
   const missed = now === null ? null : missedTime(item, now);
+  // One the owner posts from their own account has no time OMA sends it at.
+  const person = personPosts(item);
   const when = missed !== null && now !== null ? `was due ${wasDueAt(new Date(missed), new Date(now))}`
-    : item.scheduledAt ? `goes out ${goesOutAt(new Date(item.scheduledAt))}` : "";
+    : item.scheduledAt && !person ? `goes out ${goesOutAt(new Date(item.scheduledAt))}` : "";
   return (
     <article className="cmp-dcard" aria-live="polite">
       <div className="cmp-dcard-head">
@@ -542,6 +545,7 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
       </div>
       <NativePreview item={item} />
       <div className="cmp-dcard-actions">
+        {person && <p className="cmp-note">{youPostNote}</p>}
         {result.error && !pending && <p className="cmp-problem" role="alert">{result.error}</p>}
         <span className="cmp-dcard-buttons">
           {/* The draft's own editor: its words changed in place, beside a chat with the agent that wrote it. */}

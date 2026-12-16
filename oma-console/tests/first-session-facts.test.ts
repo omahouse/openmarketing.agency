@@ -56,10 +56,12 @@ type World = {
   marks?: Record<string, string>;
   /** The revision the workspace has after the tool refresh saved a connection. */
   later?: string;
+  /** What the calendar holds for today. */
+  calendar?: object[];
 };
 
 /** Stubs the workspace the session reads: one confirmed campaign, its publications, and the person's marks. */
-function stubWorkspace(t: TestContext, { phase = "saved", lifecycle = "resumed", publications = [], marks = {}, later }: World = {}) {
+function stubWorkspace(t: TestContext, { phase = "saved", lifecycle = "resumed", publications = [], marks = {}, later, calendar = [] }: World = {}) {
   const campaign = (revision: string) => ({
     id: "buying-intent", name: "Buying-Intent Listening", installationState: "installed", lifecycleState: lifecycle,
     configuration: { revision, mode: "approve", replies: "approve" },
@@ -91,7 +93,7 @@ function stubWorkspace(t: TestContext, { phase = "saved", lifecycle = "resumed",
       if (publications instanceof Error) throw publications;
       return { publications, skipped: 0 };
     },
-    loadPublicationCalendar: async () => ({ publications: [], skipped: 0, truncated: false, unavailableCampaigns: [] }),
+    loadPublicationCalendar: async () => ({ publications: calendar, skipped: 0, truncated: false, unavailableCampaigns: [] }),
   });
   stub(t, "../lib/server/channels.ts", { ...real.channels, loadChannelSettings: async () => null });
   stub(t, "../lib/server/user-marks.ts", {
@@ -270,4 +272,19 @@ test("a rules block without the approvals choice changes no campaign, and a bad 
     assert.deepEqual(await save({ approvals: "all" }), { error: "Couldn’t reach your workspace. Try again." });
     assert.deepEqual(calls, []);
   });
+});
+
+test("a first approval the owner posts says so, and Going out today leaves it out until they posted it", async (t) => {
+  const day = { campaignId: "buying-intent", campaignName: "Buying-Intent Listening", revision: 1, kind: "reply", platform: "reddit",
+    title: "", excerpt: "Depends", at: "2035-01-01T15:00:00Z", basis: "scheduled" };
+  const { seen } = stubWorkspace(t, {
+    publications: [reply("mine", { status: "approved", delivery: "person", approval: byPerson("2035-01-01T09:00:00Z") })],
+    calendar: [{ ...day, id: "ours", status: "approved" }, { ...day, id: "mine", status: "approved", delivery: "person" },
+      { ...day, id: "done", status: "published", delivery: "person" }],
+  });
+  const state = await load(t).readFirstSession("owner");
+  assert.equal(state.approved?.person, true);
+  const kept = seen.writes.find(([, mark]) => mark === "first-approval");
+  assert.equal(JSON.parse(kept![2]).person, true, "kept with the rest, so the card stays true");
+  assert.deepEqual(state.today.map(({ id }) => id), ["ours", "done"]);
 });
