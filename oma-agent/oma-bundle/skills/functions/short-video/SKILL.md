@@ -48,5 +48,6 @@ Paths are relative to this skill's folder.
   `python3 -I scripts/launch_assets.py check SPEC.json OUT --input INPUT.json --seen <saves>/assets-seen.json`.
 - Claim check: `pack SPEC.json INPUT.json > PACK.json`, a fresh agent with `references/claim-check.md`, then `check` with
   `--claims VERDICT.json`.
-- Publish `short.mp4` with `cover.jpg` as a campaign preview and save the post with one `video` media item (the social
-  publishing guide's Reels steps). After approval, record it with `seen ... --used-in <publication id>`.
+- Publish `short.mp4` with `cover.jpg` as a campaign preview and save the post with one `video` media item and one
+  `image` media item with `role: cover` for `cover.jpg` (Instagram and YouTube show it; leave it out elsewhere; the
+  social publishing guide's Reels steps). After approval, record it with `seen ... --used-in <publication id>`.
