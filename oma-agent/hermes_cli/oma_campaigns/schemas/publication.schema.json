@@ -7,6 +7,8 @@
   "properties": {
     "platform": {"type": "string", "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*(?![\\s\\S])", "maxLength": 64},
     "kind": {"enum": ["post", "reply", "directory-listing", "product-launch", "pull-request"]},
+    "delivery": {"enum": ["oma", "person"], "description": "Who posts it. oma (the default): OMA's publisher posts it after approval. person: the owner posts it from their own account and taps \"I posted it\"; OMA never posts it, and it needs no connected account (account, when given, names the owner's own account there)."},
+    "post_by": {"$ref": "#/$defs/instant", "description": "For delivery person: the time after which it is no longer worth posting, such as when a thread goes cold."},
     "scheduled_at": {
       "type": "string",
       "description": "Optional release instant with explicit UTC or numeric offset (for example 2035-01-01T09:30:00+05:45)."
@@ -87,6 +89,11 @@
     }
   },
   "allOf": [
+    {
+      "if": {"properties": {"delivery": {"const": "person"}}, "required": ["delivery"]},
+      "then": {"properties": {"kind": {"enum": ["post", "reply"]}}},
+      "else": {"not": {"required": ["post_by"]}}
+    },
     {
       "if": {"properties": {"account_choice": {"const": "choose"}}, "required": ["account_choice"]},
       "then": {"required": ["account_options"], "not": {"required": ["account"]}},

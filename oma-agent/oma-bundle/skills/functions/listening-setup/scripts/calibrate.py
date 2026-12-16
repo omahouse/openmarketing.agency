@@ -3,13 +3,14 @@ answer cap, from counts. Used twice: after the research step (counts from the la
 answer) and at each recalibration (counts from the play's own logs: day 14, then every 30 days).
 
 Usage: python3 -I calibrate.py venues.json stats.json profiles.json --mode research|review --date 2026-12-15 [--out venues.json]
+       python3 -I calibrate.py due venues.json record.json --date 2026-12-29     is a recalibration due today?
 
 venues.json    the campaign's venue table, with the "listen" block that apply_profile.py wrote
 stats.json     {"days": 7,                       (the default window; any count may carry its own "days")
                 "sites": {"reddit": {"days": 30, "found": 480, "buyer_threads": 31, "too_old_when_found": 1}, ...},
                 "communities": {"reddit:r/candles": {"buyer_threads": 4}, ...},
                 "facebook_groups": {"facebook:candle makers uk": {"buyer_threads": 2}, ...},
-                "facebook_search": {"found": 95, "buyer_threads": 7},
+                "facebook_search": {"found": 95, "buyer_threads": 7, "calls": 6},   (calls: the searches made)
                 "cards": {"made": 12, "posted": 9, "skipped_at_cap": 6}}          (cards: review mode only)
 
 Each change comes with its reason, in listen.calibration.changes, for the review note. The model does not set these.
@@ -145,6 +146,10 @@ def calibrate(venues, stats, profiles, mode, date):
                 changes.append({"what": f"Facebook search: not researched, the {old} plan kept",
                                 "why": "no counts: OMA could not read it"})
         else:
+            cap = (L.get("research_budget") or {}).get("facebook_search_calls")
+            if mode == "research" and cap is not None and fs.get("calls", 0) > cap:
+                changes.append({"what": f"Facebook research made {fs['calls']} keyword searches, over its cap of {cap}",
+                                "why": f"about ${fs['calls'] * cfg['cost_per_search_usd']:.2f}; the cap is the plan's queries x 2 pages"})
             rate = fs.get("buyer_threads", 0) / wk(fs)
             want = next((plan for floor, plan in cfg["by_buyer_threads_per_week"] if rate >= floor), "off")
             why = f"{rate:.1f} buyer threads a week"
@@ -195,7 +200,39 @@ def calibrate(venues, stats, profiles, mode, date):
     return out
 
 
+FIRST_REVIEW_DAYS, REVIEW_EVERY_DAYS = 14, 30
+
+
+def due(venues, record, date):
+    """A recalibration is due 14 days after the first answer (or after the research, when no answer came yet),
+    then 30 days after the last review. Returns (due, why)."""
+    from datetime import date as D, timedelta
+    today = D.fromisoformat(date[:10])
+    cal = (venues.get("listen") or {}).get("calibration") or {}
+    runs = (cal.get("history") or []) + ([cal] if cal.get("mode") else [])
+    reviews = sorted(r["date"][:10] for r in runs if r.get("mode") == "review" and r.get("date"))
+    if reviews:
+        when = D.fromisoformat(reviews[-1]) + timedelta(days=REVIEW_EVERY_DAYS)
+        why = f"{REVIEW_EVERY_DAYS} days after the last recalibration ({reviews[-1]})"
+    else:
+        answers = sorted(a["at"][:10] for a in (record.get("answers") or []) if a.get("at"))
+        research = sorted(r["date"][:10] for r in runs if r.get("mode") == "research" and r.get("date"))
+        start = answers[0] if answers else (research[0] if research else None)
+        if start is None:
+            return False, "no research yet"
+        when = D.fromisoformat(start) + timedelta(days=FIRST_REVIEW_DAYS)
+        why = f"{FIRST_REVIEW_DAYS} days after the " + (f"first answer ({start})" if answers else f"research ({start}); no answer yet")
+    return today >= when, f"due on {when.isoformat()}: {why}"
+
+
 def main(argv):
+    if argv and argv[0] == "due":
+        ap = argparse.ArgumentParser(description="Is a recalibration due?")
+        ap.add_argument("cmd"); ap.add_argument("venues"); ap.add_argument("record"); ap.add_argument("--date", required=True)
+        a = ap.parse_args(argv)
+        ok, why = due(json.load(open(a.venues)), json.load(open(a.record)), a.date)
+        print(("due: " if ok else "not due: ") + why)
+        return 0
     ap = argparse.ArgumentParser(description="Calibrate the listening from counts.")
     ap.add_argument("venues"); ap.add_argument("stats"); ap.add_argument("profiles")
     ap.add_argument("--mode", choices=("research", "review"), required=True)

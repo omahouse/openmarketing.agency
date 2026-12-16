@@ -42,7 +42,7 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
     name, guide = rule["name"], channel_file(platform)
     errors: list[str] = []
     warnings: list[str] = []
-    if limits.get("api") is False:
+    if limits.get("api") is False and draft.get("delivery") != "person":
         errors.append(f"{name} {kind}s can't be sent through the API. Hand the copy to a person to send "
                       f"from the app (see {guide}).")
         return errors, warnings

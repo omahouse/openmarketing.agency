@@ -63,6 +63,11 @@ _MAX_EDIT_TITLE = 256
 _NO_DESTINATION = ("Name where this goes: its platform, one of the campaign's connected accounts as account, and the "
                    "target for a reply. If no connected account fits, block the card and ask the operator to connect "
                    "one in Campaign → Tools.")
+# Who posts a publication: OMA's publisher, or the owner from their own account (OMA never posts that one).
+PERSON_DELIVERY = "person"
+# What a person who skips a "you post" publication says, kept for the campaign's learn step.
+SKIPS = "skipped-publications.jsonl"
+_MAX_SKIP_REASON = 200
 # One wait for a person's step, inside the terminal tool's default 180-second limit; the publisher repeats it.
 PERSON_WAIT_SECONDS = 150
 _SELECT = """SELECT p.*, r.draft FROM publications p JOIN publication_revisions r
@@ -238,6 +243,11 @@ def _person_step(row: sqlite3.Row) -> dict | None:
 def _directory_terms(draft: dict) -> str:
     route = DIRECTORY_ROUTES.get(draft.get("platform")) if draft.get("kind") in SUBMISSION_KINDS else None
     return route.review_terms_url if route else ""
+
+
+def person_delivery(draft: dict) -> bool:
+    """The owner posts this one from their own account; OMA only shows it and records that it went out."""
+    return draft.get("delivery") == PERSON_DELIVERY
 
 
 def _needs_person(draft: dict) -> bool:
@@ -434,7 +444,8 @@ def _prepare_draft(draft: dict) -> tuple[str, bool, list[str]]:
     errors, warnings = platform_rules.check(draft)
     if errors:
         raise PublicationError(422, " ".join(errors))
-    has_account = "account" in draft or draft.get("account_choice") == "choose"
+    # A person posts from their own account, so no connected account is needed.
+    has_account = "account" in draft or draft.get("account_choice") == "choose" or person_delivery(draft)
     return payload, "platform" in draft and has_account and (draft["kind"] == "post" or "target" in draft), warnings
 
 
@@ -697,13 +708,17 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
     return {**record, "warnings": warnings} if warnings else record
 
 
-def delete_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str) -> dict:
+def delete_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
+                       reason: str | None = None) -> dict:
     """A reviewer's no: the publication and its revisions are deleted before anything of it goes out, and the
     publisher's card for it, when there is one, is archived so it never runs. Once the publisher has claimed it (it is
-    going out or went out) it stays."""
+    going out or went out) it stays. A reason ("Skip: no time") is kept in the campaign's skip log for the learn step."""
     directory, config = _campaign(home, campaign_id)
     if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
         raise PublicationError(422, "A valid approver is required.")
+    if reason is not None and (not isinstance(reason, str) or not reason.strip() or len(reason) > _MAX_SKIP_REASON
+                               or not reason.isprintable()):
+        raise PublicationError(422, f"Say why in at most {_MAX_SKIP_REASON} characters.")
     if not campaign_data_exists(directory):
         raise PublicationError(404, "Publication not found.")
     # Writers take the campaign lock before the board lock, and the publisher claims under the campaign lock, so no
@@ -718,18 +733,53 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
                 card = kanban_db.get_task(board, row["task_id"])
                 if card and card.status not in ("done", "archived"):
                     kanban_db.archive_task(board, row["task_id"])
+        skipped = _view(row) if reason else None
         conn.execute("DELETE FROM publication_revisions WHERE publication_id = ?", (publication_id,))
         conn.execute("DELETE FROM publications WHERE id = ?", (publication_id,))
+    if skipped:
+        _log_skip(directory, skipped, reason.strip(), approver)
     _LOG.info("Publication %s of campaign %s deleted by %s.", publication_id, campaign_id, approver)
     return {"id": publication_id, "revision": revision, "deleted": True}
+
+
+def _log_skip(directory: Path, view: dict, reason: str, approver: str) -> None:
+    """One line per skipped publication: where it would have gone and why, never its text."""
+    target = view.get("target") or {}
+    entry = {"at": _now(), "id": view["id"], "kind": view.get("kind"), "platform": view.get("platform"),
+             "delivery": view.get("delivery", "oma"), "community": target.get("community"), "url": target.get("url"),
+             "reason": reason, "by": approver}
+    try:
+        with (directory / SKIPS).open("a", encoding="utf-8") as log:
+            log.write(json.dumps({key: value for key, value in entry.items() if value is not None}) + "\n")
+    except OSError:
+        _LOG.warning("Could not log the skip of publication %s.", view["id"])
+
+
+def skipped_publications(home: Path, campaign_id: str, *, limit: int = 200) -> list[dict]:
+    """The latest skips with their reasons, newest first."""
+    directory, _config = _campaign(home, campaign_id)
+    try:
+        lines = (directory / SKIPS).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in reversed(lines):
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+        if len(out) >= limit:
+            break
+    return out
 
 
 def _edited_draft(row: sqlite3.Row, revision: int, text: str, title: str | None) -> dict:
     """The draft of *row* with the reviewer's wording, refused when it is stale, no longer pending or unchanged."""
     _check_revision(row, revision)
-    if row["status"] != "pending_approval":
-        raise PublicationError(409, "This publication is no longer awaiting approval.")
     draft = json.loads(row["draft"])
+    # A person may still change their own words after approval, until they post it.
+    if row["status"] != "pending_approval" and not (row["status"] == "approved" and person_delivery(draft)):
+        raise PublicationError(409, "This publication is no longer awaiting approval.")
     content = {**draft["content"], "text": text.strip()}
     if title is not None:
         if title.strip():
@@ -1025,7 +1075,8 @@ def _enqueue(home: Path, directory: Path, config: dict, publication_id: str, rev
         row = _row(conn, publication_id)
         _check_revision(row, revision)
         if (row["status"] != "approved" or row["task_id"] or not row["approved_at"]
-                or (not automatic_approval(config, _view(row)) and not row["approved_by"])):
+                or (not automatic_approval(config, _view(row)) and not row["approved_by"])
+                or person_delivery(json.loads(row["draft"]))):
             return _view(row)
         publisher, board = _publisher(home, config)
         view = _view(row)
@@ -1448,6 +1499,89 @@ def answer_account(home: Path, campaign_id: str, publication_id: str, revision: 
         record = _view(_row(conn, publication_id))
     return _try_enqueue(home, directory, config, record)
 
+def _check_link(url: object) -> str:
+    if not isinstance(url, str) or len(url) > 2048:
+        raise PublicationError(422, "Paste the link to your post.")
+    parts = urlsplit(url.strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+        raise PublicationError(422, "Paste the link to your post (it starts with https://).")
+    return url.strip()
+
+
+def person_posted(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
+                  url: str | None = None) -> dict:
+    """The owner says they posted an approved "you post" publication. It counts as published from now; without a
+    link, the publisher gets a card to find the post and record its link."""
+    directory, config = _campaign(home, campaign_id)
+    if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
+        raise PublicationError(422, "A valid approver is required.")
+    link = _check_link(url) if url not in (None, "") else None
+    if not campaign_data_exists(directory):
+        raise PublicationError(404, "Publication not found.")
+    with connect_campaign_data(directory, write=True) as conn:
+        row = _row(conn, publication_id)
+        _check_revision(row, revision)
+        if not person_delivery(json.loads(row["draft"])):
+            raise PublicationError(409, "OMA posts this one; it is not waiting for you to post it.")
+        if row["status"] == "pending_approval":
+            raise PublicationError(409, "Approve it before you post it.")
+        if row["status"] != "approved":
+            raise PublicationError(409, "This one is already recorded as posted.")
+        at = _now()
+        result = {"posted_by": "person", "by": approver, "published_at": at, **({"url": link} if link else {})}
+        conn.execute("UPDATE publications SET status = 'published', result = ?, updated_at = ? WHERE id = ?",
+                     (json.dumps(result), at, publication_id))
+        view = _view(_row(conn, publication_id))
+    if not link:
+        _try_ask_for_link(home, directory, config, view)
+    return view
+
+
+def _try_ask_for_link(home: Path, directory: Path, config: dict, view: dict) -> None:
+    """The publisher finds the post the person made and records its link, so OMA can track it."""
+    try:
+        publisher, board = _publisher(home, config)
+        target = view.get("target") or {}
+        where = target.get("url") or target.get("community") or view.get("platform", "the platform")
+        account = view.get("account") or {}
+        who = account.get("handle") or account.get("name") or "the owner"
+        with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
+            task_id = kanban_db.create_task(
+                board_conn, board=board, assignee=publisher, created_by="oma-publications",
+                title=f"Find the post {view['id']}",
+                body=(f"{who} posted publication {view['id']} revision {view['revision']} themselves, on "
+                      f"{view.get('platform')}: {where}. Read it with `hermes --run-module hermes_cli.oma_campaigns.publications show {view['id']}`. "
+                      "Find that post with a read-only tool and record its link with "
+                      f"`hermes --run-module hermes_cli.oma_campaigns.publications found {view['id']} {view['revision']}` and {{\"url\": \"...\"}} on stdin. "
+                      "Never post, reply or vote. If you cannot find it after 3 tries a day apart, complete the card "
+                      "and say so."),
+                user_summary="Find the post you made and keep its link, so OMA can track replies to it.",
+                idempotency_key=f"oma-publication-link:{view['id']}",
+            )
+        with connect_campaign_data(directory, write=True) as conn:
+            conn.execute("UPDATE publications SET task_id = ? WHERE id = ?", (task_id, view["id"]))
+    except (OSError, sqlite3.Error, PublicationError):
+        _LOG.warning("Could not ask the publisher to find the link of publication %s.", view["id"])
+
+
+def record_found_link(home: Path, campaign_id: str, agent_id: str, publication_id: str, revision: int,
+                      url: str) -> dict:
+    """The publisher records the link of a post a person made themselves."""
+    directory, config = _campaign(home, campaign_id)
+    if agent_id != _publisher(home, config)[0]:
+        raise PublicationError(403, "Only the campaign publisher can record the link.")
+    link = _check_link(url)
+    with connect_campaign_data(directory, write=True) as conn:
+        row = _row(conn, publication_id)
+        _check_revision(row, revision)
+        result = json.loads(row["result"]) if row["result"] else {}
+        if row["status"] != "published" or result.get("posted_by") != "person":
+            raise PublicationError(409, "Only a post a person made themselves waits for its link.")
+        conn.execute("UPDATE publications SET result = ?, updated_at = ? WHERE id = ?",
+                     (json.dumps({**result, "url": link}), _now(), publication_id))
+        return _view(_row(conn, publication_id))
+
+
 def _clear_person_step(conn: sqlite3.Connection, publication_id: str) -> None:
     if "person_step" in {entry[1] for entry in conn.execute("PRAGMA table_info(publications)")}:
         conn.execute("UPDATE publications SET person_step = NULL WHERE id = ?", (publication_id,))
@@ -1563,7 +1697,10 @@ def main(argv=None) -> int:
                "To publish to more than one account, submit a separate publication for each. Replies also require a target. "
                "A pull request is kind pull-request on platform github: account {id: owner/repo}, target {id: base "
                "branch, url: the repository page}, content.title the pull request title and content.text its "
-               "description with the exact change. OMA opens it only after approval.")
+               "description with the exact change. OMA opens it only after approval. "
+               "delivery person: the owner posts it from their own account (OMA never posts it); no connected account "
+               "is needed, post_by says until when it is worth posting, and the owner taps \"I posted it\" in "
+               "Approvals.")
     save.add_argument("--id")
     save.add_argument("--revision", type=int)
     commands.add_parser("show", help="Read a saved publication or draft by ID").add_argument("id")
@@ -1578,7 +1715,9 @@ def main(argv=None) -> int:
                             ("finish", "Record {claim_token, result} on stdin (publisher only)"),
                             ("retry", "Wait for a platform limit: {claim_token, retry_at, reason} on stdin (publisher only)"),
                             ("person-step", "Ask a person to solve a CAPTCHA in the open browser tab and wait: "
-                                            "{claim_token, url, reason} on stdin (publisher only)")):
+                                            "{claim_token, url, reason} on stdin (publisher only)"),
+                            ("found", "Record the link of a post the owner made themselves: {url} on stdin "
+                                      "(publisher only)")):
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("id")
         sub.add_argument("revision", type=int)
@@ -1603,6 +1742,11 @@ def main(argv=None) -> int:
             if not isinstance(data, dict) or set(data) != {"claim_token", "url", "reason"}:
                 raise PublicationError(422, "Supply {claim_token, url, reason} on stdin.")
             result = ask_person(*scope, args.id, args.revision, data["claim_token"], data["url"], data["reason"])
+        elif args.command == "found":
+            data = _input()
+            if not isinstance(data, dict) or set(data) != {"url"}:
+                raise PublicationError(422, "Supply {url} on stdin.")
+            result = record_found_link(*scope, args.id, args.revision, data["url"])
         elif args.command == "retry":
             data = _input()
             if not isinstance(data, dict) or set(data) != {"claim_token", "retry_at", "reason"}:

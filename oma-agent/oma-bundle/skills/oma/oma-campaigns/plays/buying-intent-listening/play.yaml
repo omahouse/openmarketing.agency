@@ -17,7 +17,7 @@ fits:
 
 outcome: "{audience} who ask for something like {brand} get a true, useful answer from {owner} while the thread is young, and some go on to {conversion}."
 horizon: ongoing
-time_to_signal: The research note and the first cards in the first 2 days; answers that get a reply from the asker in the first week; visits and signups that name a community within a month.
+time_to_signal: The research note and the first drafts in Approvals in the first 2 days; answers that get a reply from the asker in the first week; visits and signups that name a community within a month.
 
 requires:
   - {channel: hacker_news, mode: read, fallback: research_only, note: "The free Algolia search; no account needed."}
@@ -30,36 +30,36 @@ requires:
 
 roster:
   - role: orchestrator
-    does: Runs the setup (the business type and its profile, applied with apply_profile.py; the community research and calibrate.py before the first answer; product facts with ids from the site, docs and pricing page; the owner's voice from their past posts; queries; venues; the number of public Facebook groups the profile gives, each with a row from its rules), keeps the thread log, and runs the daily review, the weekly learn step and the recalibration with calibrate.py on day 14, then every 30 days. Gives each post the owner pastes in the chat to the scout as a pasted thread. Changes read intervals, groups and the daily cap only at a recalibration, through calibrate.py; queries and venue rows by the learn step's findings.
+    does: Runs the setup (the business type and its profile, applied with apply_profile.py; the community research and calibrate.py before the first answer; product facts with ids from the site, docs and pricing page; the owner's voice from their past posts; queries; venues; the number of public Facebook groups the profile gives, each with a row from its rules), keeps the thread log, and runs the daily review, the weekly learn step and the recalibration with calibrate.py on day 14, then every 30 days. Runs each post the owner pastes in the chat through intent-check, decide.py and the writer at once, so it ends in a draft in Approvals like a found one. Saves each choice the owner makes in the chat in listen.owner with apply_profile.py; notes are history, never settings. Changes read intervals, groups and the daily cap only at a recalibration, through calibrate.py; queries and venue rows by the learn step's findings.
     per_run: The setup done without questions where the site and the accounts hold the answer; on review days the review note; each week the learn step's lines in learnings.md.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [reddit, x, facebook, analytics]
     untrusted_input: true
     skills: [customer-research, listening-setup]
   - role: scout
-    does: Runs the query list on each site at the interval the profile gives it (listen.sites in venues.json), in the posting hours, reads the new posts of the Facebook groups as often as the profile says, keeps only threads in the service area when the profile says local_only, keeps paid reads within the X and paid-read caps, calls the intent-check function on each new thread, and runs decide.py with the venue table, the thread log and the answers log. Gives each "answer" to the writer, highest priority first, and logs every thread it read with the action and the reason. Closes each card whose thread is past its deadline, and gives the writer any question an asker put to the owner's answer.
-    per_run: Every new thread logged once with its intent check and decide.py's action, mode and reason, an answer task for each thread that decide.py passed, and no open card past its deadline.
+    does: Runs the query list on each site at the interval the profile gives it (listen.sites in venues.json), in the posting hours, reads the new posts of the Facebook groups as often as the profile says, keeps only threads in the service area when the profile says local_only, keeps paid reads within the X and paid-read caps, calls the intent-check function on each new thread, and runs decide.py with the venue table, the thread log and the answers log. Gives each "answer" to the writer, highest priority first, and logs every thread it read with the action and the reason. Gives the writer any question an asker put to the owner's answer.
+    per_run: Every new thread logged once with its intent check and decide.py's action, mode and reason, and an answer task for each thread that decide.py passed.
     toolsets: [file, web, skills, memory, kanban, integrations]
     reads: [hacker_news, reddit, x, threads, forums, facebook]
     untrusted_input: true
     skills: [intent-check]
   - role: writer
-    does: Writes each answer with the answer-write function from the thread, the intent check, decide.py's decision and the named product facts, runs gates_answer.py, writes once more after a failed gate with the reason, and puts a passed answer on a card for the owner with card_answer.py (the link, the text to post and the deadline). Never saves an answer as an OMA publication. Skips threads the product does not fit (product mode) or where it has nothing to add (help mode). Answers the asker's follow-up question once, the same way.
-    per_run: Each assigned thread with one card for the owner, or a skip with its reason in the thread log.
+    does: Writes each answer with the answer-write function from the thread, the intent check, decide.py's decision and the named product facts, runs gates_answer.py, writes once more after a failed gate with the reason, and saves a passed answer as a "you post" publication for the owner with answer_publication.py and publications save (delivery person, under the thread it answers, with the deadline). Never saves an answer that OMA would post. Skips threads the product does not fit (product mode) or where it has nothing to add (help mode). Answers the asker's follow-up question once, the same way.
+    per_run: Each assigned thread with one "you post" draft in Approvals, or a skip with its reason in the thread log.
     toolsets: [file, web, skills, memory, kanban]
     untrusted_input: true
     skills: [answer-write]
   - role: publisher
-    does: Posts nothing in this play. Takes over each card when the owner answers it. On "I posted it", finds the owner's reply in the thread by their user name, and records its link, its final text, the time, the venue, the community and the mode in the answers log. For a pasted post, the tap is the record. On a skip, records the reason. Checks each posted answer again after 48 hours and marks it up or removed.
-    per_run: Each answered card closed, with the answer's link in the answers log, or the skip and its reason; each 48-hour check marked up or removed.
+    does: Posts nothing in this play. When the owner taps "I posted it" without a link, OMA gives it a card to find the owner's reply in the thread by their user name; it records the link with publications found. Records each posted answer (its link, its final text, the time, the venue, the community and the mode) in the answers log; for a pasted post, the tap is the record. Checks each posted answer again after 48 hours and marks it up or removed.
+    per_run: Each posted answer in the answers log with its link, each link card done, and each 48-hour check marked up or removed.
     toolsets: [file, web, skills, memory, kanban, integrations]
     reads: [hacker_news, reddit, x, threads, forums, facebook]
     untrusted_input: true
     skills: []
 
 deliverables:
-  - {id: community-answer, what: "A card for the owner with the thread's link and the reply to post: the answer first; the product with a short tie where the community allows it, and help without the product where it does not", cadence: per_event, owner: writer, approval: none}
-  - {id: community-research, what: "Before the first answer: the communities where this business's buyers asked in the last 7 days, with buyer threads a week, their rules, the usual reply length and whether replies that name a product stay up; and the settings calibrate.py set from them, each with its reason", cadence: once, owner: orchestrator, approval: none}
+  - {id: community-answer, what: "A \"you post\" draft in Approvals, shown under the thread it answers, for the owner to post from their own account: the answer first; the product with a short tie where the community allows it, and help without the product where it does not", cadence: per_event, owner: writer, approval: none}
+  - {id: community-research, what: "Before the first answer: the communities where this business's buyers asked in the last 30 days (7 on X, Threads and Facebook), with buyer threads a week, their rules, the usual reply length and whether replies that name a product stay up; and the settings calibrate.py set from them, each with its reason", cadence: once, owner: orchestrator, approval: none}
   - {id: recalibration-note, what: "On day 14, then every 30 days: what changed in the read intervals, the communities, the groups and the daily cap, each with the numbers behind it", cadence: monthly, owner: orchestrator, approval: none}
   - {id: thread-log, what: "Every thread the scout read, with the intent check, the action, the mode and the reason", cadence: hourly, owner: scout, approval: none}
   - {id: learn-note, what: "The weekly learn step: answers, asker replies, removals, visits and signups by venue, community and mode, and the one change it makes", cadence: weekly, owner: orchestrator, approval: none}
@@ -71,7 +71,6 @@ jobs:
     checks:
       - "In the posting hours only: new threads on each site whose interval in the profile has passed, that match the query list, since that site's last read"
       - Threads already in the thread log are not read again
-      - Open cards whose thread is past its deadline
       - "Questions from askers under the owner's answers of the last 48 hours"
       - "Posts the owner pasted in the chat"
     max_items: 40
@@ -87,17 +86,18 @@ jobs:
     owner: orchestrator
     cadence: daily
     checks:
-      - Cards posted, skipped and expired since the last review, and answers that were removed
+      - "Drafts posted, skipped (skipped-publications.jsonl) and past their deadline since the last review, and answers that were removed"
       - "Answers marked posted with no link found yet"
       - Caps used per community and the product share per community, against the profile
       - X reads and paid posts used against the daily caps
     max_items: 30
   - id: recalibrate
     owner: orchestrator
-    cadence: custom
-    schedule_note: "Day 14 after the first answer, then every 30 days."
+    cadence: daily
+    schedule_note: "Runs each day; calibrate.py due says when a recalibration is due: day 14 after the first answer (or the research), then every 30 days. Not due: nothing to report."
     checks:
-      - "Counts since the last calibration from the thread log, the cards and the answers log: buyer threads and too-old threads by site, buyer threads by community and group, cards made, posted and skipped at the cap"
+      - "calibrate.py due: stop here when it is not due"
+      - "Counts since the last calibration from the thread log, the drafts and the answers log: buyer threads and too-old threads by site, buyer threads by community and group, drafts made, posted and skipped at the cap"
       - "A 7-day look back on sites calibrate.py stopped reading"
       - "calibrate.py --mode review on those counts; the recalibration note lists each change and its reason"
     max_items: 40
@@ -113,7 +113,7 @@ jobs:
     max_items: 40
 
 kpis:
-  leading: ["Share of cards the owner posted (answers log)", "Minutes from the question to the answer", "Answers the asker replied to (answer_outcome)"]
+  leading: ["Share of drafts the owner posted (answers log)", "Minutes from the question to the answer", "Answers the asker replied to (answer_outcome)"]
   lagging: ["Visits from answer links (community_visits)", "Signups from answer links or that name a community (community_signups)"]
   targets: after_baseline
   baseline_weeks: 4
@@ -148,12 +148,12 @@ slots:
 kickoff:
   - {owner: orchestrator, task: "Pick the business type from the site and apply its profile to venues.json with apply_profile.py (leaving out the sites the owner left out). Build the product facts with ids from the site, docs and pricing page; take the owner's voice and views from their past posts; build the query list; read the live rules of each community in the venue table and note any change; find the profile's number of public Facebook groups where the audience asks, and add a row for each from its rules. Set up the tracked links."}
   - {owner: orchestrator, task: "Find the venues before the research: from the setup, write the seeds (category words, problems, 2 to 5 competitors); find candidate subreddits (subreddit search, and where competitors were named in the last 90 days), public Facebook groups and web forums; count each candidate's buyer threads in 30 days, competitor mentions in 90 days, weekly active users and promotion rule; write listening/candidates.json and run discover.py."}
-  - {owner: orchestrator, task: "Community research before the first answer: run the queries over the last 30 days on the free sites (Reddit, Hacker News, Stack Exchange, web forums) and the last 7 days on X, Threads and Facebook, on each site of the profile and on the research targets from discover.py, on Facebook keyword search (unless the owner left Facebook out) and on the candidate Facebook groups (paid reads within research_max_paid_posts), run intent-check on the matches, count buyer threads by site, community and group, read each community's rules, the usual reply length, and whether replies that name a product stay up. Write the rows to venues.json, run calibrate.py --mode research, and post the research note."}
+  - {owner: orchestrator, task: "Community research before the first answer: first read the owner's choices (apply_profile.py --show-owner); they win over any note. Run the queries over the last 30 days on the free sites (Reddit, Hacker News, Stack Exchange, web forums) and the last 7 days on X, Threads and Facebook, on each site of the profile and on the research targets from discover.py, on Facebook keyword search (unless the owner left Facebook out) and on the candidate Facebook groups (within listen.research_budget: the plan's queries, 2 pages each, 10 pages a group), run intent-check on the matches, count buyer threads by site, community and group, read each community's rules, the usual reply length, and whether replies that name a product stay up. Write the rows to venues.json, run calibrate.py --mode research, and post the research note."}
   - {owner: scout, task: "After the research note: start the listening at the calibrated intervals and the Facebook group reads, and give the first answer tasks to the writer."}
 
 plan:
-  - "Day 1: setup from the site and the accounts; the business type picks the profile; the venue search finds the communities where buyers ask; the research of the last 30 days of posts (7 on paid sites) shows where buyers really ask and sets the intervals, the communities and the groups. Then listening starts, and the first cards reach the owner on day 1 or 2."
-  - "At each site's interval in the posting hours, and 1 or 2 times a day for the Facebook groups: listen, check intent, apply the venue table, and put an answer to each young buyer thread on a card for the owner, within the caps."
+  - "Day 1: setup from the site and the accounts; the business type picks the profile; the venue search finds the communities where buyers ask; the research of the last 30 days of posts (7 on paid sites) shows where buyers really ask and sets the intervals, the communities and the groups. Then listening starts, and the first drafts reach the owner in Approvals on day 1 or 2."
+  - "At each site's interval in the posting hours, and 1 or 2 times a day for the Facebook groups: listen, check intent, apply the venue table, and save an answer to each young buyer thread as a draft the owner posts, within the caps."
   - "Each day: review posted, skipped, expired and removed answers, follow-ups, and the caps per community."
   - "Each week: the learn step keeps the venues and queries that lead to replies and visits, and drops the ones that do not."
   - "Day 14, then every 30 days: recalibrate the read intervals, the communities, the groups and the daily cap from the play's own results."

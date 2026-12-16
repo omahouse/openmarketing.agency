@@ -1,0 +1,400 @@
+{
+ "about": "One profile per business type (the product_types in OMA's play vocabulary). At setup, apply_profile.py writes the chosen profile into the campaign's venues.json: which sites to read and how often, the Facebook groups, the caps and the paid-read budgets. These are first settings, not measured ones: the weekly learn step changes them from the results. Values above the ceilings are cut to the ceilings.",
+ "fields": {
+  "sites": "site -> read every N hours in the posting hours; a site that is not listed is not read. Sites: hn, reddit, x, threads, stackexchange",
+  "facebook_groups": "count = how many public groups to find at setup; reads_per_day = 1 or 2; count 0 = no groups",
+  "caps": "answers_per_day, answers_per_community_per_day, product_share (the share of answers in one community that may name the product, over 30 days)",
+  "budget": "max_x_reads_per_day, max_paid_posts_per_day, max_facebook_search_usd_per_month",
+  "where": "the communities to look for first, for the setup and the queries",
+  "queries": "the forms that buyers of this type write; the setup fills them with the product's words",
+  "facts": "the product facts that answers for this type need; the setup collects them with ids",
+  "local_only": "true = keep only threads in the service area",
+  "facebook_search": "first plan for Facebook keyword search: off, light, standard or full (see facebook_search_plans). The research step and each recalibration change it from buyer threads a week, within budget.max_facebook_search_usd_per_month. The owner can pin a plan in the chat."
+ },
+ "ceilings": {
+  "answers_per_day": 4,
+  "answers_per_community_per_day": 2,
+  "product_share": 0.5,
+  "max_x_reads_per_day": 200,
+  "max_paid_posts_per_day": 300,
+  "facebook_groups": 10,
+  "max_facebook_search_usd_per_month": 30
+ },
+ "profiles": {
+  "saas": {
+   "why": "Buyers ask on Reddit, Hacker News and X, by need and by a competitor's name. Threads there go cold in a day, so read the busy sites every hour.",
+   "sites": {
+    "hn": 1,
+    "reddit": 1,
+    "x": 1,
+    "threads": 3,
+    "stackexchange": 12,
+    "web": 24
+   },
+   "facebook_groups": {
+    "count": 3,
+    "reads_per_day": 1
+   },
+   "caps": {
+    "answers_per_day": 3,
+    "answers_per_community_per_day": 2,
+    "product_share": 0.33
+   },
+   "budget": {
+    "max_x_reads_per_day": 200,
+    "max_paid_posts_per_day": 100,
+    "max_facebook_search_usd_per_month": 4
+   },
+   "where": [
+    "r/SaaS, r/startups, r/smallbusiness and the subreddits of the job the product does",
+    "Ask HN",
+    "founder groups on Facebook"
+   ],
+   "queries": [
+    "alternative to <competitor>",
+    "looking for a tool that <job>",
+    "<category> for a small team",
+    "<competitor> too expensive"
+   ],
+   "facts": [
+    "features",
+    "plans and prices",
+    "free plan or trial",
+    "setup time",
+    "integrations",
+    "what it does not do"
+   ],
+   "facebook_search": "off"
+  },
+  "devtool": {
+   "why": "Developers ask on Hacker News, Reddit and Stack Exchange, mostly by problem. Answers must be exact; Facebook groups rarely matter.",
+   "sites": {
+    "hn": 1,
+    "reddit": 1,
+    "stackexchange": 3,
+    "x": 2,
+    "threads": 6,
+    "web": 24
+   },
+   "facebook_groups": {
+    "count": 0,
+    "reads_per_day": 1
+   },
+   "caps": {
+    "answers_per_day": 3,
+    "answers_per_community_per_day": 2,
+    "product_share": 0.33
+   },
+   "budget": {
+    "max_x_reads_per_day": 150,
+    "max_paid_posts_per_day": 50,
+    "max_facebook_search_usd_per_month": 0
+   },
+   "where": [
+    "the subreddits of the language or stack",
+    "Ask HN",
+    "Stack Overflow and Software Recommendations"
+   ],
+   "queries": [
+    "library for <job> in <language>",
+    "how do I <job> without <pain>",
+    "alternative to <competitor>",
+    "<competitor> vs"
+   ],
+   "facts": [
+    "languages and platforms",
+    "license and price",
+    "install steps",
+    "limits",
+    "what it does not do"
+   ],
+   "facebook_search": "off"
+  },
+  "oss": {
+   "why": "Like devtool. People welcome a free, open project, but a hosted plan pitched too often is removed.",
+   "sites": {
+    "hn": 1,
+    "reddit": 1,
+    "stackexchange": 3,
+    "x": 2,
+    "threads": 6,
+    "web": 24
+   },
+   "facebook_groups": {
+    "count": 2,
+    "reads_per_day": 1
+   },
+   "caps": {
+    "answers_per_day": 3,
+    "answers_per_community_per_day": 2,
+    "product_share": 0.33
+   },
+   "budget": {
+    "max_x_reads_per_day": 150,
+    "max_paid_posts_per_day": 50,
+    "max_facebook_search_usd_per_month": 4
+   },
+   "where": [
+    "r/selfhosted and the subreddits of the stack",
+    "Ask HN",
+    "Stack Exchange"
+   ],
+   "queries": [
+    "open source alternative to <competitor>",
+    "self-hosted <category>",
+    "free tool to <job>"
+   ],
+   "facts": [
+    "license",
+    "self-host steps",
+    "the hosted plan and its price",
+    "limits",
+    "what it does not do"
+   ],
+   "facebook_search": "light"
+  },
+  "b2b": {
+   "why": "Few buyers, high value. They ask for advice from peers on Reddit and X. Fewer answers, made with care, and fewer that name the product.",
+   "sites": {
+    "reddit": 2,
+    "x": 2,
+    "hn": 3,
+    "threads": 6,
+    "stackexchange": 24,
+    "web": 24
+   },
+   "facebook_groups": {
+    "count": 3,
+    "reads_per_day": 1
+   },
+   "caps": {
+    "answers_per_day": 2,
+    "answers_per_community_per_day": 1,
+    "product_share": 0.25
+   },
+   "budget": {
+    "max_x_reads_per_day": 100,
+    "max_paid_posts_per_day": 100,
+    "max_facebook_search_usd_per_month": 4
+   },
+   "where": [
+    "the subreddits of the buyer's job (r/sysadmin, r/sales, r/accounting and the like)",
+    "industry groups on Facebook"
+   ],
+   "queries": [
+    "how do you handle <job> at <company size>",
+    "vendor for <category>",
+    "alternative to <competitor>",
+    "<competitor> renewal price"
+   ],
+   "facts": [
+    "who it is for",
+    "what a rollout takes",
+    "pricing model",
+    "security and compliance",
+    "what it does not do"
+   ],
+   "facebook_search": "off"
+  },
+  "ecommerce": {
+   "why": "Shoppers ask in Facebook groups, hobby subreddits and on Threads: 'where can I buy', 'gift for', 'best under $X'. Posts stay useful for 1 to 2 days, so 2 to 3 hour reads are enough.",
+   "sites": {
+    "reddit": 2,
+    "threads": 2,
+    "x": 3,
+    "web": 24
+   },
+   "facebook_groups": {
+    "count": 8,
+    "reads_per_day": 2
+   },
+   "caps": {
+    "answers_per_day": 4,
+    "answers_per_community_per_day": 2,
+    "product_share": 0.33
+   },
+   "budget": {
+    "max_x_reads_per_day": 100,
+    "max_paid_posts_per_day": 300,
+    "max_facebook_search_usd_per_month": 10
+   },
+   "where": [
+    "hobby and niche subreddits (the craft, the sport, the pet)",
+    "r/BuyItForLife and gift subreddits",
+    "Facebook groups of the hobby or the buyer group"
+   ],
+   "queries": [
+    "where can I buy <product>",
+    "recommend a <product> for <use>",
+    "gift for <person> who likes <hobby>",
+    "best <product> under <price>",
+    "<product> that does not <pain>"
+   ],
+   "facts": [
+    "products and prices",
+    "sizes, materials and care",
+    "shipping countries, times and costs",
+    "returns",
+    "what it is not good for"
+   ],
+   "facebook_search": "light"
+  },
+  "consumer_app": {
+   "why": "People ask for apps on Reddit, X, Threads and in Facebook groups, often for a habit or a problem. Reads every 1 to 2 hours.",
+   "sites": {
+    "reddit": 1,
+    "x": 1,
+    "threads": 2,
+    "hn": 6,
+    "web": 24
+   },
+   "facebook_groups": {
+    "count": 5,
+    "reads_per_day": 2
+   },
+   "caps": {
+    "answers_per_day": 4,
+    "answers_per_community_per_day": 2,
+    "product_share": 0.33
+   },
+   "budget": {
+    "max_x_reads_per_day": 200,
+    "max_paid_posts_per_day": 250,
+    "max_facebook_search_usd_per_month": 4
+   },
+   "where": [
+    "the subreddits of the habit or problem",
+    "app recommendation subreddits",
+    "Facebook groups of the people it serves"
+   ],
+   "queries": [
+    "app for <job>",
+    "alternative to <competitor app>",
+    "is there an app that <job>",
+    "<competitor app> too expensive"
+   ],
+   "facts": [
+    "platforms (iOS, Android, web)",
+    "free and paid features",
+    "price",
+    "privacy",
+    "what it does not do"
+   ],
+   "facebook_search": "light"
+  },
+  "creator": {
+   "why": "People ask for courses, coaches and communities on Reddit, X, Threads and in Facebook groups. Self-promotion is often removed, so most answers help without the product.",
+   "sites": {
+    "reddit": 2,
+    "x": 2,
+    "threads": 2,
+    "web": 24
+   },
+   "facebook_groups": {
+    "count": 5,
+    "reads_per_day": 1
+   },
+   "caps": {
+    "answers_per_day": 3,
+    "answers_per_community_per_day": 2,
+    "product_share": 0.25
+   },
+   "budget": {
+    "max_x_reads_per_day": 100,
+    "max_paid_posts_per_day": 150,
+    "max_facebook_search_usd_per_month": 4
+   },
+   "where": [
+    "the subreddits of the skill",
+    "Facebook groups of the skill or the audience"
+   ],
+   "queries": [
+    "best course for <skill>",
+    "how did you learn <skill>",
+    "is <competitor course> worth it",
+    "<skill> community"
+   ],
+   "facts": [
+    "what the course, book or community covers",
+    "level",
+    "price and format",
+    "refund rules",
+    "who it is not for"
+   ],
+   "facebook_search": "light"
+  },
+  "local": {
+   "why": "Neighbours ask for recommendations in local Facebook groups and city subreddits, often for this week. Only threads in the service area count. Many local groups allow a business owner to answer once, plainly.",
+   "sites": {
+    "reddit": 1,
+    "threads": 6,
+    "web": 24
+   },
+   "facebook_groups": {
+    "count": 10,
+    "reads_per_day": 2
+   },
+   "caps": {
+    "answers_per_day": 3,
+    "answers_per_community_per_day": 1,
+    "product_share": 0.5
+   },
+   "budget": {
+    "max_x_reads_per_day": 0,
+    "max_paid_posts_per_day": 300,
+    "max_facebook_search_usd_per_month": 10
+   },
+   "where": [
+    "the city and neighbourhood subreddits of the service area",
+    "local community, parents' and buy-and-sell groups on Facebook"
+   ],
+   "queries": [
+    "recommend a <service> in <area>",
+    "anyone know a good <service>",
+    "need a <service> this week",
+    "<service> near <area>"
+   ],
+   "facts": [
+    "services and prices or price ranges",
+    "service area",
+    "opening hours and how to book",
+    "licences and insurance",
+    "what it does not do"
+   ],
+   "local_only": true,
+   "facebook_search": "standard"
+  }
+ },
+ "facebook_search_plans": {
+  "about": "Facebook keyword search through GetAnyAPI costs about $0.0104 a search (20 posts). A plan = how many queries, how often. usd_per_month = queries x (24 / every_hours) x 30 x cost_per_search.",
+  "cost_per_search_usd": 0.0104,
+  "plans": {
+   "light": {
+    "queries": 3,
+    "every_hours": 6
+   },
+   "standard": {
+    "queries": 8,
+    "every_hours": 6
+   },
+   "full": {
+    "queries": 8,
+    "every_hours": 2
+   }
+  },
+  "by_buyer_threads_per_week": [
+   [
+    14,
+    "full"
+   ],
+   [
+    7,
+    "standard"
+   ],
+   [
+    1,
+    "light"
+   ]
+  ]
+ }
+}

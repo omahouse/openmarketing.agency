@@ -1672,7 +1672,7 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
         raise WorkspaceError(503, "Campaign publications are unavailable in this agent image.")
     from hermes_cli.oma_campaigns.publications import (
         PublicationError, answer_publication, approve_publication, change_publication_schedule, delete_publication,
-        edit_publication, finish_person_step, list_publications, post_publication_now,
+        edit_publication, finish_person_step, list_publications, person_posted, post_publication_now,
     )
 
     try:
@@ -1690,8 +1690,12 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
                 return approve_publication(*scope, **request)
             if operation == "answer" and fields == {"revision", "approver", "answers"}:
                 return answer_publication(*scope, **request)
-            if operation in ("person-done", "delete") and fields == {"revision", "approver"}:
-                return (finish_person_step if operation == "person-done" else delete_publication)(*scope, **request)
+            if operation == "person-done" and fields == {"revision", "approver"}:
+                return finish_person_step(*scope, **request)
+            if operation == "delete" and fields - {"reason"} == {"revision", "approver"}:
+                return delete_publication(*scope, **request)
+            if operation == "posted" and fields - {"url"} == {"revision", "approver"}:
+                return person_posted(*scope, **request)
             if operation == "edit" and fields - {"title"} == {"revision", "approver", "text"}:
                 return edit_publication(*scope, **request)
             raise WorkspaceError(422, "Invalid publication update request.")
@@ -2865,7 +2869,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             else:
                 self.reply(202, result)
             return
-        approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|schedule|post-now|answer|person-done|edit|delete)", self.path)
+        approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|schedule|post-now|answer|person-done|posted|edit|delete)", self.path)
         preview_asset = re.fullmatch(r"/workspace/previews/([a-z0-9-]{1,64})/([a-z0-9-]{1,64})", self.path)
         live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/browser", self.path)
         listing_account = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/account", self.path)

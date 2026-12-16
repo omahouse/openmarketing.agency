@@ -1,0 +1,47 @@
+{
+  "about": "What a person may do in each venue when they answer a buyer's thread.",
+  "fields": {
+    "promotion": "allowed = an answer may name the product; limited = it may within a count (limit); banned = the community removes answers that name your own product, so the answer helps without it; check = no community rule found, the sitewide rules apply",
+    "tie": "top = the community asks for the tie in the first sentence; any = the writer puts it where it reads well. own: true marks the brand's own community or page, where no tie words are needed. Only answers that name the product carry a tie",
+    "link": "no = no link; if_asked = only when the person asks for one; ok = one relevant link is fine",
+    "aim_chars": "the usual length of the top replies there (library median of the top 3 replies)",
+    "max_chars": "the longest answer; with the link it must fit on a card of 1,000 characters",
+    "max_age_hours": "after this, the thread is too old to answer"
+  },
+  "caps": {
+    "answers_per_day": 3,
+    "answers_per_community_per_day": 2,
+    "product_share": 0.33,
+    "share_window_days": 30,
+    "share_min_answers": 3
+  },
+  "default": {"promotion": "check", "tie": "any", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA1", "RA4", "RA7", "RA9"],
+              "note": "No community rule found. Reddit sitewide: promotion is not spam by default; moderators decide. Read the community rules before the first answer there."},
+  "venues": {
+    "hn":            {"promotion": "allowed", "tie": "any", "link": "ok", "aim_chars": 700, "max_chars": 1400, "max_age_hours": 24, "rows": ["RB3", "RB11", "RB12", "RB14", "PB4"],
+                      "note": "Plain and specific; no sales words. One link to your own work, only when it is relevant."},
+    "web":           {"promotion": "check", "tie": "any", "link": "if_asked", "aim_chars": 300, "max_chars": 800, "max_age_hours": 72, "rows": [],
+                      "note": "Forums and communities on their own sites (Indie Hackers, Quora, vendor forums). Read each forum's rules before the first answer."},
+    "stackexchange": {"promotion": "allowed", "tie": "any", "link": "ok", "aim_chars": 500, "max_chars": 700, "max_age_hours": 168, "rows": ["RC1", "RC2", "RC4", "RC9"],
+                      "note": "The answer must be complete without the link. Say the tie in the answer when it names the product."},
+    "x":             {"promotion": "allowed", "tie": "any", "link": "if_asked", "aim_chars": 120, "max_chars": 280, "max_age_hours": 12, "rows": ["RD4", "RD5", "RD7"],
+                      "note": "Short. One reply, not several."},
+    "threads":       {"promotion": "check", "tie": "any", "link": "if_asked", "aim_chars": 150, "max_chars": 500, "max_age_hours": 12, "rows": ["RG4", "RG5", "RG6", "RG7"],
+                      "note": "Short, like a reply between people. One post holds 500 characters. The lengths are a first guess: the library has no Threads replies yet."},
+    "facebook":      {"promotion": "check", "tie": "any", "link": "no", "aim_chars": 250, "max_chars": 500, "max_age_hours": 48, "rows": ["RG1", "RG2", "RG3"],
+                      "note": "Public groups only. Each group sets its own rules: read them at setup and add a row 'facebook:<group>'. If they cannot be read, that row gets promotion 'banned'. Only members can comment. The lengths are a first guess: the library has no Facebook replies yet."},
+    "reddit:r/saas":        {"promotion": "limited", "limit": {"mentions": 1, "days": 60}, "tie": "top", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA26", "RA27", "RA28", "RA31"],
+                             "note": "1 product mention in 60 days, tie at the start. Never name a reply tool or a lead tool."},
+    "reddit:r/startups":    {"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA32", "RA33", "RA34"], "note": "Promotion only in the stickied thread."},
+    "reddit:r/entrepreneur":{"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA36", "RA38"], "note": "No promotion, no links, no 'DM me'."},
+    "reddit:r/smallbusiness":{"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA39", "RA40"], "note": "Since June 2026, promotional product mentions are removed."},
+    "reddit:r/webdev":      {"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA41", "RA42", "RA43"], "note": "No commercial promotion."},
+    "reddit:r/devops":      {"promotion": "allowed", "tie": "top", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA44", "RA45"],
+                             "note": "The tie in full at the top. Not for promotion only."},
+    "reddit:r/sysadmin":    {"promotion": "allowed", "tie": "any", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA48", "RA49", "RA50"],
+                             "note": "Vendors may join an existing discussion and say the tie."},
+    "reddit:r/selfhosted":  {"promotion": "allowed", "tie": "any", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA51"], "note": "Mention your own service only when it is relevant. Do not over-promote."},
+    "reddit:r/marketing":   {"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA52", "RA53"], "note": "Zero tolerance for self-promotion."},
+    "reddit:r/sales":       {"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA57", "RA58", "RA60"], "note": "Vendors may not answer recommendation requests with a product. Advice only."}
+  }
+}

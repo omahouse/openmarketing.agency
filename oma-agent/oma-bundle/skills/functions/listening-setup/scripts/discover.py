@@ -9,7 +9,9 @@ candidates.json  {"seeds": {"category": ["slide deck generator", ...], "problems
                      "buyer_threads_30d": 3, "competitor_mentions_90d": 5, "weekly_active": 41000,
                      "promotion": "limited", "rules_checked": "2026-12-15", "rules_note": "1 product mention a month",
                      "evidence": ["reddit:1abc2de", "reddit:1abd3ef"]},
+                    {"key": "facebook:2403721346759140", "site": "facebook", "name": "Consultants Toolbox", ...},
                     {"key": "web:indiehackers.com", "site": "web", ...}]}
+                 A Facebook group's key is its id; give its "name" too, so cards can say where to answer.
 
 A candidate is kept for the research step when it shows buyers or competitor talk and is alive. The score:
 3 for each buyer thread in 30 days, 1 for each competitor mention in 90 days (at most 10), up to 2 for size, halved
@@ -82,6 +84,8 @@ def discover(venues, cands, date, keep=KEEP):
                 base["note"] = c["rules_note"]
             if c.get("rules_checked"):
                 base["rules_checked"] = c["rules_checked"]
+            if c.get("name"):
+                base["name"] = c["name"]          # the name people know it by; the card title uses it
             base["source"] = "discovery " + date
             rows[k["key"]] = base
             added.append(k["key"])

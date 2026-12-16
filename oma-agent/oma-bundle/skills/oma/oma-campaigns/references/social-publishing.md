@@ -12,6 +12,10 @@ The agent chooses the destination before saving. OMA delivers only to the accoun
 
 Plans, jobs and personas name the platform ("the connected Instagram account") or a verified, specified target, not a handle copied from brand research. The publisher verifies write access to the exact approved account and sends only the approved revision unchanged.
 
+## When the owner posts it ("you post")
+
+Where the owner posts from their own account, for example answers in communities where only a person may post, save the publication with `"delivery": "person"`. It needs no connected account; `account`, when given, names the owner's own account there. Add `post_by`, the time after which it is no longer worth posting. Approvals shows it the way the platform shows it, where the owner can correct the words, approve it, open the thread, copy the text and tap "I posted it" (with the link if they have it), or skip it with a reason. OMA never posts it. Without a link, the publisher gets a card to find the owner's post with a read-only tool and record it with `publications found <id> <revision>`. Skips and their reasons are in `skipped-publications.jsonl` in the campaign folder.
+
 ## When it goes live
 
 Every `publications save` needs `scheduled_at`, including updates with `--id`/`--revision`. It is the exact go-live time as an ISO-8601 timestamp with an explicit offset, for example `2035-01-01T09:30:00+05:45`. OMA refuses a save without it, or with a time more than 15 minutes in the past.
