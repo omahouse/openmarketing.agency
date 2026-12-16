@@ -1,13 +1,15 @@
 """Build the publication for one gated answer: the draft to pass to `publications save` on stdin.
 
-Usage: python3 -I answer_publication.py thread.json check.json decision.json answer.json --now 2035-01-01T09:00:00Z
-                                        [--venues venues.json] [--account <the connected account's user name>]
+Usage: python3 -I answer_publication.py thread.json check.json decision.json answer.json --input INPUT.json
+                                        --now 2035-01-01T09:00:00Z [--venues venues.json] [--account <the connected account's user name>]
                                         [--handle <the owner's user name there>] [--followup]
 
 Who posts depends on the site (`delivery` in venues.json; the owner's choice in listen.owner.delivery wins):
 - oma: OMA posts it as a reply through the campaign's connected account (`--account`) once it is approved, or at once in
   yolo mode. Without `--account` it falls back to "you post", and says so on stderr.
 - person ("you post"): the owner posts it from their own account; OMA never does. `post_by` is the thread's deadline.
+It runs the answer gates (`gates_answer.py`) on the answer and the function input itself, and builds nothing when a
+gate fails, whoever runs it: an answer reaches Approvals only through the gates.
 Approvals shows it the way the site shows it, under the thread it answers. The text is the gated text, character for
 character.
 """
@@ -119,10 +121,26 @@ def build(thread, check, decision, answer, now, handle=None, venues=None, follow
     return draft
 
 
+def gate(inp, decision, answer):
+    """The FAIL lines of the answer gates, or [] when the answer passes. A skip has nothing to build."""
+    import os
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from gates_answer import check_answer
+    body = inp.get("input", inp)
+    if answer.get("status") != "ok":
+        return ["the answer is a skip; there is nothing to save"]
+    mine = body.get("decision") or {}
+    differ = [k for k in ("mode", "tie") if decision.get(k) is not None and mine.get(k) != decision.get(k)]
+    if differ:
+        return [f"INPUT.json's decision differs from decide.py's on {', '.join(differ)}"]
+    return check_answer(inp, answer)["fail"]
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description="Build the publication for one gated answer (OMA posts it, or you post it).")
     for name in ("thread", "check", "decision", "answer"):
         ap.add_argument(name)
+    ap.add_argument("--input", required=True, help="the answer-write function input (INPUT.json) the answer was written from")
     ap.add_argument("--now", required=True)
     ap.add_argument("--handle")
     ap.add_argument("--account")
@@ -130,6 +148,12 @@ def main(argv):
     ap.add_argument("--followup", action="store_true")
     a = ap.parse_args(argv)
     files = [json.load(open(f)) for f in (a.thread, a.check, a.decision, a.answer)]
+    failed = gate(json.load(open(a.input)), files[2], files[3])
+    if failed:
+        print("answer_publication: the answer did not pass the gates; nothing was built:", file=sys.stderr)
+        for line in failed:
+            print(f"FAIL {line}", file=sys.stderr)
+        return 1
     try:
         venues = json.load(open(a.venues)) if a.venues else None
         print(json.dumps(build(*files, a.now, a.handle, venues, a.followup, a.account), indent=1, ensure_ascii=False))

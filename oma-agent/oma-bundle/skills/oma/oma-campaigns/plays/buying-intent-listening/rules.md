@@ -136,7 +136,7 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 
 ## Pasted posts
 - The owner can paste any post into the campaign chat, with its link if they have one. Use this for private Facebook groups and for any place OMA cannot read.
-- The orchestrator logs it as a thread with `pasted: true` and runs it through the same steps at once: intent-check, decide.py, the writer, the draft in Approvals. It does not wait for the next listening run. decide.py does not apply the seen check, the age limit or the daily caps to it: the owner chose it. A post that is not a buyer thread gets help mode, not a skip.
+- The orchestrator logs it as a thread with `pasted: true` and runs it through the same steps at once: intent-check, decide.py, then a card for the writer, and the draft in Approvals. The orchestrator and the chat never write an answer themselves; `answer_publication.py` builds nothing that did not pass the writer's gates. It does not wait for the next listening run. decide.py does not apply the seen check, the age limit or the daily caps to it: the owner chose it. A post that is not a buyer thread gets help mode, not a skip.
 - A pasted post always ends in a draft in Approvals, also when the chat already wrote the text with the owner: the writer then gates that text and saves it. The chat says it is in Approvals; it does not leave the text only in the chat, because "I posted it" is the record.
 - Without a link, Approvals says to go back to the post. OMA cannot see a reply in a private group, so the owner's tap is the record.
 
