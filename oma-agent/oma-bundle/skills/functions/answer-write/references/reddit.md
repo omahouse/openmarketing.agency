@@ -21,26 +21,26 @@ Based on 6,774 top-level replies in 395 threads in 30 subreddits where someone a
 - Makers who scored 5 or more had fewer links (22%), answered the question first, or gave credit to another tool. Makers who scored 0 or less had links in 62% and lists in 25%. They opened with "check it out" plus a link, gave a feature list, or ended with "DM me" or "I'm around for feedback".
 - The subreddit matters a lot. In r/selfhosted, makers scored higher than everyone else (median 16 against 6). In r/nocode and r/ProductivityApps, where makers are 15% of the replies, maker replies get about 1 point. In crowded subreddits, the product must come with a real answer, or the reply should be in help mode.
 
-## How a maker reply that works is built
+## How a reply that names the product works
 
-1. **The answer to their exact question, in 1 or 2 sentences**, from experience. It can name another tool when that tool fits part of the problem ("last.fm's recommendations are probably what you want for discovery").
-2. **The product in one sentence, with the tie as part of that sentence**, the way people say it on Reddit:
-   - "I made X for exactly this", "I run X, so I'm biased, but…", "(full disclosure, I'm the dev)";
-   - or the tie as a credential, before the advice: "I work at an MSP that runs all of these, and…".
-   Use only words that are true for `account.role`. Do not use the same words in every reply.
-3. **One honest limit or a fit check**: "it's iOS only", "overkill if you only need X".
-4. **A link only when `decision.link` allows it and it helps them act.** Put it once, at the end, as a bare URL or Markdown `[name](url)`. Never open with a link. Never "check it out".
+1. **React to their post first**, in 1 or 2 sentences, from what they wrote: their numbers, their use, what they already tried. It can give another tool fair credit ("cal.com is the obvious one but…").
+2. **The product in passing, in one sentence**, the way someone who knows it drops a name: "presenton does that", "there's an open source one called X that…". Do not say it is yours (only `decision.tie` `top` asks for that), and do not invent having used it.
+3. **One honest limit or a fit check** when it matters: "it's ios only", "overkill if you only need X".
+4. **A link only when `decision.link` allows it and they asked.** Never open with a link. Never "check it out".
+
+The makers' numbers above are why: the replies that scored looked like everyone else's, short, answer first, no feature list.
 
 ## Form
 
 - Markdown works on Reddit, but top replies seldom use it. One paragraph is normal and 2 or 3 are the most. Use a list only for real steps, and with at most 4 items. Use no headings, and bold at most once.
-- Lowercase, contractions and short fragments are fine. Do not make it neat.
+- Lowercase, contractions and short fragments are fine. Do not make it neat. A typo-free but slightly loose sentence is the target; a polished one gives it away.
+- The written tells the gate fails: an "X, not Y" contrast, a colon or semicolon, 3 or more features in one sentence, a slogan as the first sentence, marketing words, more than 2 product facts, more than twice `aim_chars`.
 - Never: "Great question", "Hope this helps", "check it out", "DM me", "I'm around if you have feedback", emoji strings, or a sign-off.
 - No sales words: "best", "powerful", "seamless", "all-in-one", "game-changer".
 
 ## Length
 
-Aim for `decision.aim_chars`; for most subreddits that is 200, with a maximum of 600. A product reply needs room for the answer, the product and the limit, so 250 to 450 is normal. Go longer only when the reply is a real comparison of several tools you know.
+Aim for `decision.aim_chars`; for most subreddits that is 200, with a maximum of 600. A product reply needs room for the reaction, the product and maybe a limit, so 200 to 350 is normal. Go longer only when the reply is a real comparison of several tools you know.
 
 ## When to skip
 
@@ -52,23 +52,29 @@ Aim for `decision.aim_chars`; for most subreddits that is 200, with a maximum of
 Thread in r/selfhosted: "Anything like Calendly I can host myself? Just me and 2 others." Items: Slotbox is open source, runs as one Docker image with Postgres, has round-robin, has no payments yet.
 
 ```
-Cal.com is the obvious one but it's a lot of moving parts for 3 people. I made Slotbox for basically this, one docker image + postgres, round robin works. No payments yet though, so if you charge for calls stick with Cal.
+cal.com is the obvious one but it's a lot of moving parts for 3 people. slotbox is way lighter, one docker image + postgres and round robin works. no payments yet tho so if you charge for calls stick with cal
 ```
 
-Why it works: it is short, it answers the team-size point first, it gives the known option fair credit, the tie is part of the sentence, and it says the limit. There is no link, because the asker can search the name.
+Why it works: it reacts to "just me and 2 others", gives the known option fair credit, names the product in passing, and says the limit. No link, the asker can search the name.
 
 Thread in r/smallbusiness: "How do you all keep track of who owes you money? Spreadsheet is getting out of hand."
 
 ```
-Have you tried just splitting it into 2 tabs, open and paid, and sorting open by due date? That alone fixed it for me. I run a small invoicing app (Billpad), so I'm biased, but honestly the spreadsheet is fine until you're past 30ish clients.
+have you tried just splitting it into 2 tabs, open and paid, and sorting open by due date? honestly the spreadsheet is fine until you're past 30ish clients
 ```
 
-Why it works: a question back and a fix they can do today. The product comes after the help, with "I'm biased", and it says when they do not need it.
+Why it works: help mode (this subreddit removes product mentions). A question back and a fix they can do today.
 
-**Bad (made up):**
+**Bad (made up), an ad:**
 
 ```
 Check out Billpad! It's the best all-in-one invoicing tool with automated reminders, recurring invoices, payment links and more. https://billpad.example DM me if you have questions!
 ```
 
-Why it fails: it opens with "check out", it is a feature list with sales words, it has no tie, the link is the point, and it ends with "DM me". This is the pattern that scores 0 or gets removed.
+**Bad (made up), sounds written:**
+
+```
+The real win comes from a workflow you control. I work on Billpad: it turns your sheet into reminders that keep amounts, dates and clients in sync, and the free plan is enough. Invoices are real PDFs, not screenshots.
+```
+
+Why it fails: a slogan opener, it says it is theirs unasked, a colon, a feature list and an "X, not Y" contrast. It reacts to nothing the asker wrote.

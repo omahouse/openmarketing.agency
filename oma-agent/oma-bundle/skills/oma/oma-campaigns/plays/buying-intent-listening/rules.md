@@ -76,7 +76,7 @@ The `recalibrate` job runs each day and asks `calibrate.py due`. It is due 14 da
 4. **Write** (writer, `answer-write`): the reply as it will be posted. Run `gates_answer.py`; a reply that fails is written once more with the reason, then dropped and logged.
 5. **Save the answer** (writer, `answer_publication.py`, then `publications save`): the gated answer as a reply under the thread it answers. Who posts it depends on the site (see "Who posts"): on a site where OMA posts, it is a normal publication from the campaign's connected account; elsewhere it is a "you post" publication (`delivery: person`) with the deadline as `post_by`. It waits in Approvals, drawn the way the site shows it.
 6. **Post it:** where OMA posts, the publisher posts the reply once it is approved (in yolo mode at once), reads it back and records its link. Where the owner posts, they correct the words if they like, approve it, open the thread, post it from their own account and tap "I posted it" (with the link if they have it), or skip it with a reason.
-7. **Record:** a published answer has its link (OMA's read-back, or the owner's link). Without a link, OMA gives the publisher a card to find the owner's reply and record it (`publications found`). The publisher adds every posted answer to the answers log and checks it again after 48 hours.
+7. **Record:** the answers log is `answers` in `listening/record.json`: one entry per answer with `venue_key`, `at`, `mode`, `text` (the text that was posted) and `url` once known. A published answer has its link (OMA's read-back, or the owner's link). Without a link, OMA gives the publisher a card to find the owner's reply and record it (`publications found`). The publisher adds every posted answer to the answers log and checks it again after 48 hours.
 8. **Follow up** (writer): when the asker replies to the answer with a question, save one more draft the same way, under their reply (`--followup`).
 9. **Review** (daily) and **learn** (weekly): below.
 
@@ -141,9 +141,10 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 - Without a link, Approvals says to go back to the post. OMA cannot see a reply in a private group, so the owner's tap is the record.
 
 ## The answer
-- **Product mode:** the answer to their exact question first, then the fact for each constraint they state, the price when an item holds it, and what the product does not do when it matters to them. The product is named once. In that sentence or the next, a few natural words show it is the owner's, from their real role and the venue's tone ("full disclosure, it's mine", "I work on it"), unless the reader can already see it (`tie: clear`). Where the venue says `tie: top`, that sentence comes first.
-- **Help mode:** a useful answer without the product: no name, no site, no hint, no link. No tie.
-- **Voice:** the owner's, from their past posts. The length of the top replies there (`aim_chars`). Plain text: no headings, no bold, no greeting, no sign-off, no stock phrases.
+- **Product mode:** react to their exact question first, then the one or two facts that answer it, and what the product does not do when it matters to them. The product is named once, in passing, the way someone who knows it would ("presenton does that"). The answer never says the product is the owner's, unless the community's rule asks makers to say so (`tie: top`); then in the first sentence, in as few words as the rule allows. It never invents having used the product.
+- **Help mode:** a useful answer without the product: no name, no site, no hint, no link.
+- **Voice:** a person in that community typing on their phone, in the owner's voice from their past posts, at the length of the top replies there (`aim_chars`). No written tells: no "X, not Y" contrast, no slogan opener, no colon or semicolon, no feature list, no marketing words, no tidy last line. `gates_answer.py` fails them on Reddit, X, Threads and Facebook.
+- **A natural progression:** one account posts all the answers, so they must read like one person over weeks. The writer gets the account's last 8 replies on the site (`recent`, from the answers log) and never repeats a phrase, an opener or the same product fact from them; the gate fails a repeated 5-word run or opener. About 2 in 3 answers help without the product (`product_share`).
 - **One answer per thread,** plus one follow-up to the asker. Do not argue with other vendors.
 
 ## Who posts
@@ -156,7 +157,7 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 
 - **Where OMA posts:** the campaign's mode decides when. Approve mode: the answer waits in Approvals and OMA posts it when the owner approves it. Yolo mode: OMA posts it at once. Give `answer_publication.py` the connected account's user name (`--account`, from the connector's read-only account tool). With no account connected that can post, the answer is saved as "you post" and the daily review says to connect one.
 - **The publisher posts** with the connector's reply tool to the thread's id (`t3_…` for a post, `t1_…` for a comment), reads the reply back logged out, and records its link. A reply removed by moderators is not posted again. "You're doing that too much": wait the minutes Reddit gives, then retry.
-- The same caps, modes and ties hold whoever posts.
+- The same caps, modes and voice rules hold whoever posts.
 
 ## The draft in Approvals
 `answer_publication.py` builds it from the gated answer, so the text in Approvals is exactly the text that passed the gates. `publications save` takes it on stdin. Approvals says who posts it.
@@ -209,10 +210,10 @@ The analyst collects these, and the orchestrator reads them with `analytics-read
 - Every thread the scout read is in the thread log once, with its action, mode and reason.
 - Every answer passed the gates and reached Approvals as one publication (OMA's or "you post"), or is logged as dropped.
 - Every draft ends as posted or skipped; one past its deadline is counted as late in the daily review.
-- Every posted answer is in the answers log with its link and its 48-hour check.
+- Every posted answer is in the answers log with its text, its link and its 48-hour check.
 
 ## Non-negotiables
-- OMA posts only answers, only on the sites where it posts ("Who posts"), and only as the campaign's mode allows. It never votes, sends messages or follows. Everywhere else an answer is a "you post" publication (`delivery: person`), and approving it never makes OMA post it.
+- OMA posts only answers, only on the sites where it posts ("Who posts"), and only as the campaign's mode allows. It never votes, sends messages or follows. It never posts to test a connection: the first post on a site is an answer that passed the gates and the campaign's mode. Everywhere else an answer is a "you post" publication (`delivery: person`), and approving it never makes OMA post it.
 - One account per venue: the owner's own. No second accounts, no made-up people, no bought votes.
 - OMA never signs in as the owner to read Facebook or Threads, and never reads a private group by itself. Private groups come only through posts the owner pastes.
 - An answer that names the product says it is the owner's. Never pose as a customer or as neutral.

@@ -10,7 +10,7 @@ thread.json  {"id", "venue", "community", "created_at", "url", "pasted"} (more f
 venues.json  the play's venue table, with its caps
 record.json  optional: {"seen": [thread ids],
                         "post_venues": ["reddit", "x"],        venues where a connected account can post; missing = all
-                        "answers": [{"venue_key": "reddit:r/saas", "at": "2026-11-02T…", "mode": "product" | "help"}]}
+                        "answers": [{"venue_key": "reddit:r/saas", "at": "2026-11-02T…", "mode": "product" | "help", "text": "…", "url": "…"}]}
 
 Every rule is here, in order. The first rule that matches decides. The model does not decide the action.
 """
@@ -68,7 +68,7 @@ def decide(check, thread, venues, record, now):
         return out
 
     def answer(mode, reason):
-        out.update(action='answer', mode=mode, reason=reason, tie=(('clear' if rule.get('own') else 'top' if rule.get('tie') == 'top' else 'any') if mode == 'product' else 'none'),
+        out.update(action='answer', mode=mode, reason=reason, tie=(('clear' if rule.get('own') else 'top' if rule.get('tie') == 'top' else 'none') if mode == 'product' else 'none'),
                    priority='now' if (check.get('intent') == 'buyer_now' and age_h <= PRIORITY_NOW_HOURS) else 'today')
         return out
 
