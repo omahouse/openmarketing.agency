@@ -24,11 +24,13 @@ doing it (real captures and clips), then what to do. Captions are burned in: mos
 |---|---|
 | `kind` | `card` (a capture or the logo with words; slow zoom) or `clip` (a captured clip with a caption band) |
 | `capture` | A capture id; `clip` beats need a `"kind": "clip"` capture |
+| `focus` | On a `card`: the part of the capture the words are about, `[x, y, w, h]` as fractions of it (for example `[0.55, 0.1, 0.4, 0.6]`). Without it the whole capture is shown, small on a tall card |
 | `text` or `headline` + `sub` | The words on screen: 8 words or fewer on a beat |
 | `seconds` | Beat 1: 3 or less. The whole video: 15 to 30 |
 
-`audio`: `{"file": null}` for a silent video (the platform's own sound can be added when posting), or a file the
-brand owns or licences, with `license` naming it. Music from the `cinetic` skill's licensed shortlist is fine.
+`audio`: `{"file": null}` for a silent video (platforms don't let apps add their music library when posting, so it
+goes out silent), or a file the brand owns or licences, with `license` naming it. Music from the `cinetic` skill's
+licensed shortlist is fine.
 
 ## Steps
 

@@ -283,6 +283,7 @@ html, body {{ width: {w}px; height: {h}px; overflow: hidden; background: {bg}; c
   font-family: -apple-system, "Inter", "Helvetica Neue", Arial, sans-serif; }}
 .shot {{ border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.18); background: #fff; }}
 .shot img {{ width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }}
+.shot img.whole {{ object-fit: contain; object-position: center; }}
 h1 {{ font-weight: 800; letter-spacing: -0.02em; line-height: 1.08; }}
 p {{ line-height: 1.3; opacity: .78; }}
 .accent {{ color: {s['accent']}; }}
@@ -344,10 +345,28 @@ def card(s, w, h, item, shots, n=None, total=None, transparent=False):
             + (f'<p style="font-size:{int(w * (0.036 if story else 0.028))}px">{sub}</p>' if sub else "") + "</div>")
     if shot:
         body += (f'<div class="shot" style="position:absolute;left:{pad}px;right:{pad}px;top:{pad + text_h + int(h * 0.04)}px;'
-                 f'bottom:{pad}px"><img src="{uri(shot["path"])}"></div>')
+                 f'bottom:{pad}px">{framed(shot, item.get("focus"))}</div>')
     else:
         body += f'<div style="position:absolute;left:{pad}px;bottom:{pad}px">{logo_html(s, int(w * 0.05))}</div>'
     return page(w, h, s, body)
+
+
+def framed(shot, focus):
+    """The capture in a card's box: the `focus` part of it ([x, y, w, h] as fractions) filling the box, or, without
+    one, the whole capture fitted, so a wide screen in a tall box is never cut to its left side."""
+    if valid_focus(focus):
+        x, y, fw, fh = (float(v) for v in focus)
+        box = f"inset({y * 100:.2f}% {(1 - x - fw) * 100:.2f}% {(1 - y - fh) * 100:.2f}% {x * 100:.2f}%)"
+        return f'<img style="object-view-box:{box};object-position:center" src="{uri(shot["path"])}">'
+    return f'<img class="whole" src="{uri(shot["path"])}">'
+
+
+def valid_focus(focus):
+    if not (isinstance(focus, list) and len(focus) == 4
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in focus)):
+        return False
+    x, y, fw, fh = focus
+    return 0 <= x < 1 and 0 <= y < 1 and 0 < fw <= 1 and 0 < fh <= 1 and x + fw <= 1.0001 and y + fh <= 1.0001
 
 
 def marked(png):
@@ -639,6 +658,9 @@ def gate_short(g, spec, outdir, shots, seen, base):
         g.F("complete", "spec", "no beats")
     elif float(beats[0].get("seconds") or 0) > 3 or not (beats[0].get("text") or "").strip():
         g.F("place", "beat 1", "the hook: beat 1 has words on screen and lasts 3 seconds or less")
+    for i, b in enumerate(beats, 1):
+        if "focus" in b and not valid_focus(b["focus"]):
+            g.F("place", f"beat {i}", "focus is [x, y, w, h]: fractions of the capture, inside it")
     check_captures_used(g, spec, shots)
     audio = spec.get("audio") or {}
     if audio.get("file") and not (audio.get("license") or "").strip():

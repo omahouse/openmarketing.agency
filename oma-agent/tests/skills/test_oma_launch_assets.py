@@ -149,6 +149,26 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     assert "never shows the product working" in "\n".join(_check(no_product, out)["fails"])
 
 
+def test_a_short_names_the_part_of_a_wide_capture_its_words_are_about(tmp_path):
+    """A 16:10 screen in a tall card lost its right half; `focus` frames the part the beat is about, and a
+    focus outside the capture is refused before anything is rendered."""
+    sys.path.insert(0, str(TOOL.parent))
+    try:
+        import launch_assets
+    finally:
+        sys.path.remove(str(TOOL.parent))
+    shots = {"s1": {"id": "s1", "path": "/x/s1.png"}}
+    style = launch_assets.style_of({}, str(tmp_path))
+    focused = launch_assets.card(style, 1080, 1920, {"headline": "Pick", "capture": "s1", "focus": [0.5, 0, 0.5, 1]}, shots)
+    assert "object-view-box:inset(0.00% 0.00% 0.00% 50.00%)" in focused
+    assert 'class="whole"' in launch_assets.card(style, 1080, 1920, {"headline": "Pick", "capture": "s1"}, shots)
+    _captures(tmp_path)
+    beats = [{"n": 1, "kind": "card", "capture": "s1", "text": "Decisions get lost", "seconds": 2.5,
+              "focus": [0.7, 0, 0.5, 1]}]
+    spec = _spec(tmp_path, "v", function="short-video", platform="reels", audio={"file": None}, beats=beats)
+    assert "focus is [x, y, w, h]" in "\n".join(_check(spec, tmp_path)["fails"])
+
+
 @needs_ffmpeg
 def test_rendered_cards_and_short_video_use_omas_chromium_and_pass_their_gates(tmp_path):
     chromium = _chromium()
