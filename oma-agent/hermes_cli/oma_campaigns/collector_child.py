@@ -1,8 +1,8 @@
 """Run one campaign collector in its own process and print its rows as one JSON line.
 
 Reads {code, measure, campaign_id, servers, publications} on stdin. The collector's only way out is ctx.tool,
-which calls one of the analyst profile's MCP routes; publications is the campaign's own record, passed in for
-a publications measure. Restricted builtins back up the parent's code check.
+which calls one of the analyst profile's MCP routes; publications is the campaign's own record, without content.
+Restricted builtins back up the parent's code check.
 """
 
 import builtins
@@ -84,19 +84,14 @@ class Tools:
 
 
 class Context:
-    """What a collector sees: its campaign, its measure, the time, the profile's tools and, for a measure of the
-    campaign's own publications, their records."""
+    """What a collector sees: its campaign, its measure, the time, the profile's tools and its campaign's own
+    publications."""
 
     def __init__(self, campaign_id: str, measure: dict, tools: Tools, publications: list[dict] | None = None):
         self.campaign_id, self.measure, self.now = campaign_id, dict(measure), datetime.now(UTC)
         self.servers = tools.names
         self.tool = lambda server, name, arguments=None: tools.call(server, name, arguments or {})
-
-        def read_publications() -> list[dict]:
-            if publications is None:
-                raise ValueError("ctx.publications() is only for oma-publications measures; use ctx.tool here.")
-            return [dict(item) for item in publications]
-        self.publications = read_publications
+        self.publications = lambda: [dict(item) for item in publications or []]
 
 
 def _import(name, globals=None, locals=None, fromlist=(), level=0):

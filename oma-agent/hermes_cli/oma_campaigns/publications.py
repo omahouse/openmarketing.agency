@@ -1,6 +1,7 @@
 """Campaign publication records and the publisher's Kanban handoff (no provider calls)."""
 
 import argparse
+from collections import Counter
 from contextlib import ExitStack, closing
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -174,14 +175,18 @@ _METRIC_LIMIT = 5000
 
 
 def metric_records(directory: Path) -> list[dict]:
-    """The campaign's publications as facts a data collector can count, newest first: never their content,
-    accounts or delivery tokens."""
+    """The campaign's publications as facts a data collector can count or look up, newest first: never their
+    content, accounts or delivery tokens. ``provider_id`` is the platform's ID for the published post and ``media``
+    counts its files by kind, so a collector can find the campaign's own posts on a brand account and check each
+    one's format with the platform."""
     with connect_campaign_data(directory) as conn:
         rows = conn.execute(_SELECT + " ORDER BY p.seq DESC LIMIT ?", (_METRIC_LIMIT,)).fetchall() if conn else []
     records = []
     for row in rows:
         draft, result = json.loads(row["draft"]), json.loads(row["result"]) if row["result"] else {}
         published = row["status"] == "published"
+        media = Counter(item.get("kind") for item in (draft.get("content") or {}).get("media") or []
+                        if isinstance(item, dict))
         records.append({
             **{key: row[key] for key in ("id", "revision", "status", "created_at", "updated_at", "approved_at")},
             "kind": draft.get("kind"), "platform": draft.get("platform"), "author": _column(row, "author"),
@@ -189,6 +194,8 @@ def metric_records(directory: Path) -> list[dict]:
             "scheduled_at": _schedule(row),
             "published_at": (result.get("published_at") or row["updated_at"]) if published else None,
             "url": result.get("url"),
+            "provider_id": result.get("provider_id"),
+            "media": {kind: media[kind] for kind in ("image", "video", "document")},
         })
     return records
 

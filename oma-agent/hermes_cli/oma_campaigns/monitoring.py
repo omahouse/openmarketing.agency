@@ -257,11 +257,15 @@ def _task_body(plan: dict, campaign_id: str) -> str:
         "- Reach providers only with `ctx.tool(server, tool_name, arguments)`: one of your MCP servers "
         "(`ctx.servers` lists them) and a tool on it. Find the exact tool and arguments with your own tools "
         "first; the collector repeats that call. It returns the tool's JSON.",
-        f"- A `{PUBLICATIONS}` measure counts this campaign's own publications instead: `ctx.publications()` returns "
-        "them newest first, each {id, revision, status, kind, platform, author, created_at, updated_at, "
-        "approved_at, approval, scheduled_at, published_at, url}, with ISO timestamps and null when not reached "
-        "(status is draft, pending_approval, approved, publishing, published or failed; approval is human or "
-        "automatic). It has no ctx.tool calls to make.",
+        f"- `ctx.publications()` returns this campaign's own publications, newest first, each {{id, revision, status, "
+        "kind, platform, author, created_at, updated_at, approved_at, approval, scheduled_at, published_at, url, "
+        "provider_id, media}, with ISO timestamps and null when not reached (status is draft, pending_approval, "
+        "approved, publishing, published or failed; approval is human or automatic; provider_id is the platform's "
+        "ID for the published post; media counts its files as {image, video, document}). A `"
+        f"{PUBLICATIONS}` measure counts them and makes no ctx.tool calls. A platform measure uses provider_id (or "
+        "url) to tell this campaign's posts from the rest of the account, and asks the platform for each post's "
+        "real format (for example Instagram's media_type and media_product_type, or a YouTube Short's /shorts/ link "
+        "or length): media only says what OMA sent.",
         "- Imports: json, math, statistics, re, datetime, collections, itertools, functools, decimal, "
         "urllib.parse, zoneinfo. No files, network, eval or private attributes.",
         "- Each row is exactly {source, account, metric, period_start, period_end, value, unit, dimensions}, with "
