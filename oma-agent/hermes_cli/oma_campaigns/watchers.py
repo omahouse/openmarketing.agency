@@ -39,6 +39,8 @@ MAX_ITEMS, MAX_CHECKPOINT, MAX_SUMMARY, MAX_OUTPUT, TIMEOUT = 50, 16_000, 500, 1
 REPLAY_HOURS, REPLAY_RUNS, QUIET_RUNS, QUIET_BUDGET = 24, 30, 2, 10
 SEEN, PARALLEL = 500, 4
 SETUP_AUTHOR, ACTIVITY_AUTHOR, REPAIR_AUTHOR = "oma-activity-setup", "oma-activity", "oma-activity-repair"
+# The board dispatches by priority, then age: setup cards wait behind the campaign's own work (priority 0).
+SETUP_PRIORITY = -1
 
 
 class WatcherError(ValueError):
@@ -511,6 +513,10 @@ def setup_body(campaign_id: str, tool: str, changed: bool) -> str:
         f"Otherwise explore `{tool}` with your own tools: find its read tools for incoming activity and look at real "
         "responses (field names, timestamp format, pagination, how it reports errors) before writing code. Only read; "
         "never send, reply or change anything.",
+        f"Use the connection for `{tool}` as it is. Never ask the owner to reconnect it or to grant more access (write, "
+        "post or private-message scopes) for a watcher: many campaigns only read a platform, and their connection "
+        "must stay read-only. Watch what the connection can read now and name what it can't see in your reply; if it "
+        "can read nothing people send to the campaign, skip it with that plain reason.",
         f"Write `def check(ctx):` and save it with `{save} [--every MINUTES] < watcher.py` ({MIN_EVERY}-{MAX_EVERY} "
         f"minutes, default {DEFAULT_EVERY}; longer for tools with tight rate limits).",
         "",
@@ -581,6 +587,6 @@ def queue_setup(home: Path, campaign_id: str, *, ask: bool = True) -> list[str]:
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
         return [kanban_db.create_task(
             conn, board=board, assignee=config["orchestrator"], created_by=SETUP_AUTHOR, workspace_kind="scratch",
-            title=f"Set up the activity watcher for {tool}", body=setup_body(campaign_id, tool, changed),
+            priority=SETUP_PRIORITY, title=f"Set up the activity watcher for {tool}", body=setup_body(campaign_id, tool, changed),
             user_summary=f"Let the campaign notice new messages and comments on {tool} within minutes.",
             idempotency_key=f"{SETUP_AUTHOR}:{campaign_id}:{tool}:{binding}") for tool, binding, changed in needed]
