@@ -3,6 +3,7 @@
 The footer tells the model (and user) when a claimed file mutation did not land; the explainer
 summarises why a turn ended without a final answer. Every method resolves through ``AIAgent``'s MRO.
 """
+import json
 import os
 import re
 from contextlib import suppress
@@ -79,6 +80,17 @@ def _file_stat_signature(identity: str) -> Optional[tuple]:
     return (st.st_mtime_ns, st.st_size)
 
 
+def _is_stale_write_refusal(result: Any) -> bool:
+    """True for write_file's stale-overwrite refusal (``stale_write_blocked``): nothing was written."""
+    if not isinstance(result, str):
+        return False
+    try:
+        data = json.loads(result.strip())
+    except ValueError:
+        return False
+    return isinstance(data, dict) and data.get("stale_write_blocked") is True
+
+
 def _display_flag_enabled(agent, *, env_var: str, config_key: str, cache_attr: str) -> bool:
     """``display.<config_key>`` (default True), cached per agent on ``cache_attr``.
 
@@ -147,6 +159,12 @@ class TurnExplainersMixin:
                         with suppress(Exception):
                             mgr.record_agent_write(_p)
         if is_error and not landed:
+            if _is_stale_write_refusal(result):
+                # The overwrite guard refused before touching the file, and said so. The agent
+                # then usually reaches its goal another way (a terminal heredoc piped to a
+                # command, a new file name) that leaves this path as it was, so the entry
+                # would report a failed edit for work that was done.
+                return
             # Keep the FIRST error per path unless a later success replaces it.
             preview = _extract_error_preview(result)
             for path in targets:

@@ -13,7 +13,7 @@ from hermes_cli.default_soul import _normalize_soul, is_legacy_template_soul, st
 # Every persona OMA shipped before the current one, oldest first. A stock copy of any of them upgrades.
 SHIPPED = ("before-paused-create", "before-generated-assets", "before-public-files", "before-marketing-voice",
            "before-status-layout", "before-plain-words", "before-chat-layouts", "before-composio-files",
-           "before-planned-edits")
+           "before-planned-edits", "before-owner-time-zone")
 
 
 @pytest.mark.parametrize("shipped", SHIPPED)
@@ -46,7 +46,7 @@ def test_upgrades_previous_stock_oma_profile_opening(tmp_path, monkeypatch):
 
 # The persona this build ships. An edit to SOUL.md changes it: add the old text as a fixture in SHIPPED and its
 # fingerprint to _PREVIOUS_OMA_SOUL_SHA256 first, or every stock install keeps the old persona for good.
-CURRENT = "022c16e85de2e7fcc29f4e4f2c751c9a52cf57dd104800b9d1bfcf6ccd2ff5b9"
+CURRENT = "238130a46cebbda8440d66491efa280d6fb9e7b6cca9c04567a9847bb49afd74"
 
 
 def test_a_persona_edit_keeps_installs_upgrading():

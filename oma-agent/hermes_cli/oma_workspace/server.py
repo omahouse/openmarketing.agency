@@ -46,7 +46,7 @@ from .channels import ChannelSettingsError, read_channel_settings, update_channe
 from .custom_mcp import MCPCheckError, check_tools
 from . import integration_bindings as bindings
 from . import composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
-from . import default_tools, plan_flow, previews, task_trace, uploads, wordpress_brand
+from . import default_tools, owner_time, plan_flow, previews, task_trace, uploads, wordpress_brand
 from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
 from .kanban_projection import progress_content, progress_task, progress_text, progress_timestamp
@@ -2613,6 +2613,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             return external_mcp.serve_admin(self)
         if self.path == default_tools.PATH:
             return default_tools.serve(self)
+        if self.path == owner_time.PATH:
+            return owner_time.serve(self)
         if self.path in (model_catalog.PATH, model_catalog.PATH + "?refresh=1"):
             refresh = self.path.endswith("?refresh=1")
             return reply_with(self, lambda: model_catalog.catalog(self.server.root.parent, refresh=refresh))
@@ -2840,6 +2842,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             external_mcp.ADMIN_PATH: lambda: external_mcp.serve_admin(
                 self, lambda: default_tools.reconcile_external(self.server.root, self.server.edit_lock)),
             default_tools.PATH: lambda: default_tools.serve(self),
+            owner_time.PATH: lambda: owner_time.serve(self),
             provider_auth.PATH: lambda: reply_with(self, lambda: provider_auth.update(
                 self.server.root.parent, self.read_update(1024))),
             **uploads.post_routes(self),

@@ -289,7 +289,7 @@ def test_default_settings_sync_reaches_campaign_records_with_legacy_cached_mcp_r
     sync still asks for the retired section to be removed."""
     from hermes_cli.config import atomic_config_replace, read_user_config_raw
     from hermes_cli.oma_campaigns.source import read_mapping
-    from hermes_cli.oma_campaigns.sync import _sync_default_inheritance, sync_campaign
+    from hermes_cli.oma_campaigns.sync import sync_default_inheritance, sync_campaign
 
     home, source, main = bundle
     assert main(["install", "demo"]) == 0
@@ -300,7 +300,7 @@ def test_default_settings_sync_reaches_campaign_records_with_legacy_cached_mcp_r
     atomic_config_replace(worker, {**clean, "effective": legacy})
     atomic_config_replace(home / "config.yaml", {"mcp_servers": {"shared": {"url": "https://root.invalid/mcp"}}})
 
-    assert _sync_default_inheritance(home) == ["demo"]
+    assert sync_default_inheritance(home) == ["demo"]
     native = read_user_config_raw(home / "profiles" / "demo__worker" / "config.yaml")
     assert native["mcp_servers"]["shared"] == {"url": "https://root.invalid/mcp"}
     assert "old" not in native["mcp_servers"]
@@ -310,4 +310,4 @@ def test_default_settings_sync_reaches_campaign_records_with_legacy_cached_mcp_r
     # Anything else under `effective` is not tolerated by inheritance either.
     atomic_config_replace(worker, {**clean, "effective": {**legacy, "model": {"default": "x"}}})
     with pytest.raises(ValueError, match="retired generated section"):
-        _sync_default_inheritance(home)
+        sync_default_inheritance(home)

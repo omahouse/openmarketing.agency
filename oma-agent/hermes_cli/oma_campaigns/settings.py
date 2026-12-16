@@ -232,6 +232,11 @@ def apply_profile_settings(native: dict, record: dict, defaults: dict, context: 
         if value is not _OMITTED and value != cfg_get(native, *path, default=_OMITTED):
             native = _write_toolset_leaf(native, path, value, context)
             changed.append(".".join(path))
+    zone = defaults.get("timezone") if campaign else None
+    if isinstance(zone, str) and zone and native.get("timezone") != zone:
+        # A role follows the owner's time zone, so its dates and job times match the owner's day.
+        native = {**native, "timezone": zone}
+        changed.append("timezone")
     native, toolsets = apply_toolset_settings(
         native, record, context, orchestrator=orchestrator, campaign_id=record.get("campaign_id") if campaign else None,
     )

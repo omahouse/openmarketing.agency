@@ -97,6 +97,14 @@ When Search Console or Bing Webmaster Tools is connected but no property covers 
 
 Until the property verifies, keep the dated public sample and carry on; a property that can't be added this way is a note in the review, not a Blocked card.
 
+### A Composio tool error is about that one tool
+
+Some Composio toolkits run on Composio's shared account (Instant) with no account to connect, but only some of their tools do.
+
+- **"Not available" means that tool only.** An error that a tool is not available on the shared or Instant account, or a 403 from it, says nothing about the site. Find another tool for the same site with `COMPOSIO_SEARCH_TOOLS` (for example a toolkit's own search tool for X or Threads) and use it. Write a site off only when no tool that runs can read it, and name the tools you tried.
+- **Don't call a contract or pricing tool to learn a price.** A tool's text may say to call a contract tool (such as `GETANYAPI_GET_API_CONTRACT`) before you set `max_cost_usd`. When the play, the card or an earlier result gives the price, skip that call: it may not run on the shared account.
+- **Set `max_cost_usd` yourself** on every paid call, from the known price and the campaign's read cap, for example `"0.02"` for one search page.
+
 ## Corrections to the brand's own profiles and listings
 
 Correcting the brand's own facts where the brand owns the profile or listing is authorized by the campaign's plan, so apply it without asking when all three hold:
