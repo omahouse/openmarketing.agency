@@ -1,7 +1,7 @@
 // Generic tutorial runner: plays a plan (scenes with actions) inside an Argo demo.
 import { zoomTo, resetCamera } from '@argo-video/cli';
 import type { Page, Locator } from '@playwright/test';
-import fs from 'node:fs';
+import fs from 'node:fs'; import path from 'node:path';
 
 type Target = { testid?: string; role?: string; name?: string; text?: string; label?: string; placeholder?: string; css?: string; x?: number; y?: number; nth?: number; exact?: boolean };
 type Area = { x: number; y: number; w: number; h: number };
@@ -18,7 +18,8 @@ type Action =
   | { do: 'scroll'; dy: number }
   | { do: 'zoom'; target?: Target; area?: Area; scale?: number; holdMs?: number }
   | { do: 'wait'; ms: number }
-  | { do: 'waitFor'; target: Target };
+  | { do: 'waitFor'; target: Target; timeoutMs?: number }
+  | { do: 'upload'; target?: Target; input?: string; file: string };
 export type Scene = { scene: string; say?: string; chip?: string; actions?: Action[] };
 export type Plan = { id: string; title: string; subtitle?: string; kicker?: string; url: string; setup?: Action[]; scenes: Scene[] };
 
@@ -50,6 +51,21 @@ async function point(page: Page, t: Target) {
   if (b.width > 360) { const tx = await l.evaluate((e: Element) => { const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return q.width > 4 && q.height > 4 ? q.left + Math.min(q.width, 320) / 2 : null; }).catch(() => null);
     if (tx != null && tx > b.x + 4 && tx < b.x + b.width - 4) return { x: tx, y: b.y + b.height / 2, w: Math.min(Math.round(b.width), 320), h: Math.round(b.height) }; }
   return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: Math.round(b.width), h: Math.round(b.height) };
+}
+// upload: the file must be a file inside the kit folder (a plan never sends other files to an app)
+function uploadPath(f: string) {
+  const kit = fs.realpathSync(process.cwd()); let fp: string;
+  try { fp = fs.realpathSync(path.resolve(f)); } catch { throw new Error('upload: no file ' + f); }
+  if (!fp.startsWith(kit + path.sep) || !fs.statSync(fp).isFile()) throw new Error('upload: the file must be a file inside the kit folder: ' + f);
+  return fp;
+}
+// the page's file input (the plan's "input" css, else the only one), or the file picker that the target opens
+async function setFile(page: Page, a: { input?: string; file: string }, p: { x: number; y: number } | null) {
+  const fp = uploadPath(a.file); const inp = page.locator(a.input ?? 'input[type=file]');
+  if (await inp.count()) return inp.first().setInputFiles(fp);
+  if (!p) throw new Error('upload: no file input on the page; give "input" (css) or a "target" that opens the file picker');
+  const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.mouse.click(p.x, p.y)]);
+  await fc.setFiles(fp);
 }
 const CLEAN = process.env.TUT_CLEAN === '1';
 const LOG: any = { moves: [], clicks: [], zooms: [], typing: [], marks: [], ui: [], waits: [], acts: [], seen: [], vw: 0 };
@@ -109,7 +125,12 @@ async function act(page: Page, a: Action, narration?: any) {
     }
     case 'wait': await page.waitForTimeout(a.ms); return;
     case 'select': await (await pick(page, a.target)).selectOption({ label: (a as any).option }); await page.waitForTimeout(300); return;
-    case 'waitFor': { const w0 = now(); await loc(page, a.target).first().waitFor({ state: 'visible', timeout: 15000 }); LOG.waits.push({ t: w0, ms: now() - w0 }); return; }
+    case 'waitFor': { const w0 = now(); await loc(page, a.target).first().waitFor({ state: 'visible', timeout: a.timeoutMs ?? 15000 }); LOG.waits.push({ t: w0, ms: now() - w0 }); return; }
+    case 'upload': { // the cursor goes to the drop zone, a click mark, then the file goes in (no system file dialog on screen)
+      const p = a.target ? await point(page, a.target) : null;
+      if (p) { await glide(page, p.x, p.y); await page.waitForTimeout(250); LOG.clicks.push({ t: now(), x: p.x, y: p.y, upload: true }); }
+      await setFile(page, a, p); await page.waitForTimeout(400); return;
+    }
   }
 }
 
