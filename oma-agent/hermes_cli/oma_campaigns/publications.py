@@ -370,6 +370,8 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
         "url": result.get("url"), "error": result.get("error"),
         "schedule_editable": bool(view.get("schedule_editable")),
         "calendar_at": at, "calendar_basis": "published" if published else "scheduled" if at else "unscheduled",
+        # The owner posts this one from their own account: the calendar must not show it as a post OMA sends.
+        **({"delivery": PERSON_DELIVERY, "post_by": view.get("post_by")} if person_delivery(view) else {}),
     }
 
 

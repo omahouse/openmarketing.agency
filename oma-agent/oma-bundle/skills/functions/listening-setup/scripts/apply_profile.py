@@ -28,6 +28,7 @@ SITES = {"hn", "reddit", "x", "threads", "stackexchange", "web"}
 CAP_KEYS = ("answers_per_day", "answers_per_community_per_day", "product_share")
 BUDGET_KEYS = ("max_x_reads_per_day", "max_paid_posts_per_day", "max_facebook_search_usd_per_month")
 PLANS = ("off", "light", "standard", "full")
+DELIVERY = ("oma", "person")   # who posts the answers on a site: OMA through the connected account, or the owner ("you post")
 SEARCH_PAGES = 2          # research: pages per Facebook keyword query (relevance order: the best matches come first)
 GROUP_PAGES = 10          # research: pages per candidate group (about 30 posts)
 GROUP_PAGE_USD = 0.0012
@@ -80,6 +81,7 @@ def apply(profiles, venues, kind, leave_out=(), facebook_search=None):
     owner["leave_out"] = leave_out
     owner.setdefault("facebook_search", None)
     owner.setdefault("facebook_groups", None)
+    owner.setdefault("delivery", {})
     owner.setdefault("said", [])
     out["listen"] = {"type": kind, "sites": sites, "facebook_groups": groups, "facebook_search": fb, "budget": budget,
                      "research_budget": research_budget(profiles, fb, groups, budget),
@@ -151,6 +153,31 @@ def set_facebook_search(venues, plan, groups=None, profiles=None, date=None, sai
     return out
 
 
+def who_posts(venues, site):
+    """Who posts an answer on this site: the owner's choice, else the play's table (`delivery` in venues.json), else the owner."""
+    site = site.split(":", 1)[0]
+    chosen = ((venues.get("listen") or {}).get("owner") or {}).get("delivery") or {}
+    table = venues.get("delivery") or {}
+    return chosen.get(site) or table.get(site) or table.get("default") or "person"
+
+
+def set_delivery(venues, choices, date=None, said=None):
+    """The owner says who posts on a site ("OMA posts on Reddit", "I post on Facebook"): record it in listen.owner."""
+    out = json.loads(json.dumps(venues))
+    if "listen" not in out:
+        raise ValueError("no listen block: apply a profile first")
+    owner = out["listen"].setdefault("owner", {"leave_out": [], "facebook_search": None, "facebook_groups": None, "said": []})
+    chosen = owner.setdefault("delivery", {})
+    for item in choices:
+        site, _, who = item.partition("=")
+        if site not in SITES | {"facebook"} or who not in DELIVERY:
+            raise ValueError(f"--delivery takes site=oma or site=person, sites: {', '.join(sorted(SITES | {'facebook'}))}")
+        chosen[site] = who
+    what = "Who posts: " + ", ".join(f"{s} {'OMA' if w == 'oma' else 'the owner'}" for s, w in sorted(chosen.items()))
+    owner.setdefault("said", []).append({"date": date, "what": what, **({"said": said} if said else {})})
+    return out
+
+
 def show_owner(venues):
     """The owner's choices in plain lines."""
     L = venues.get("listen") or {}
@@ -167,6 +194,10 @@ def show_owner(venues):
     if r:
         lines.append(f"- Facebook research: at most {r['facebook_search_calls']} keyword searches ({r['facebook_search_queries']} queries x 2 pages)"
                      f" and {r['pages_per_group']} pages for each of {r['candidate_groups']} candidate groups, about ${r['usd']}")
+    sites = sorted(SITES | {"facebook"})
+    oma = [s for s in sites if who_posts(venues, s) == "oma"]
+    lines.append(f"- OMA posts on: {', '.join(oma) or 'no site'}; the owner posts on the rest (\"you post\")" +
+                 (" (the owner chose some of it)" if o.get("delivery") else ""))
     for x in o.get("said") or []:
         lines.append(f"- {x.get('date') or ''} {x['what']}" + (f": \"{x['said']}\"" if x.get("said") else ""))
     return "\n".join(lines)
@@ -178,16 +209,19 @@ def main(argv):
     ap.add_argument("--leave-out", default=""); ap.add_argument("--facebook-search"); ap.add_argument("--out")
     ap.add_argument("--only-facebook-search", action="store_true"); ap.add_argument("--facebook-groups", type=int)
     ap.add_argument("--date"); ap.add_argument("--said"); ap.add_argument("--show-owner", action="store_true")
+    ap.add_argument("--delivery", default="", help="who posts, e.g. reddit=oma,facebook=person (the owner's choice)")
     a = ap.parse_args(argv)
     if a.show_owner:
         print(show_owner(json.load(open(a.venues))))
         return 0
     try:
-        if a.only_facebook_search:
+        if a.delivery and not a.type and not a.only_facebook_search:
+            res = set_delivery(json.load(open(a.venues)), [x for x in a.delivery.split(",") if x], a.date, a.said)
+        elif a.only_facebook_search:
             res = set_facebook_search(json.load(open(a.venues)), a.facebook_search or "auto", a.facebook_groups,
                                       json.load(open(a.profiles)), a.date, a.said)
         elif not a.type:
-            raise ValueError("give the business type, or --only-facebook-search")
+            raise ValueError("give the business type, --only-facebook-search or --delivery")
         else:
             res = apply(json.load(open(a.profiles)), json.load(open(a.venues)), a.type, a.leave_out.split(","), a.facebook_search)
     except ValueError as err:

@@ -1,11 +1,15 @@
-"""Build the "you post" publication for one gated answer: the draft to pass to `publications save` on stdin.
+"""Build the publication for one gated answer: the draft to pass to `publications save` on stdin.
 
 Usage: python3 -I answer_publication.py thread.json check.json decision.json answer.json --now 2035-01-01T09:00:00Z
-                                        [--handle <the owner's user name there>] [--venues venues.json] [--followup]
+                                        [--venues venues.json] [--account <the connected account's user name>]
+                                        [--handle <the owner's user name there>] [--followup]
 
-The owner posts it from their own account; OMA never posts it (delivery person). Approvals shows it the way the site
-shows it, under the thread it answers, with the steps to post it and "I posted it". The text is the gated text,
-character for character. `post_by` is the thread's deadline from decide.py.
+Who posts depends on the site (`delivery` in venues.json; the owner's choice in listen.owner.delivery wins):
+- oma: OMA posts it as a reply through the campaign's connected account (`--account`) once it is approved, or at once in
+  yolo mode. Without `--account` it falls back to "you post", and says so on stderr.
+- person ("you post"): the owner posts it from their own account; OMA never does. `post_by` is the thread's deadline.
+Approvals shows it the way the site shows it, under the thread it answers. The text is the gated text, character for
+character.
 """
 import argparse
 import json
@@ -17,6 +21,26 @@ PLATFORMS = {"hn": "hacker-news", "reddit": "reddit", "x": "x", "threads": "thre
              "facebook": "facebook", "web": "web"}
 INSTANT = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,6})?)?(?:Z|[+-][0-9]{2}:[0-9]{2})$")
 URL = re.compile(r"^https?://[^/\s?#]+\S*$")
+REDDIT_ID = re.compile(r"^[0-9a-z]{4,12}$")
+
+
+def who_posts(venues, venue):
+    """oma or person for this site: the owner's choice, else the play's table, else the owner ("you post")."""
+    site = venue.split(":", 1)[0]
+    chosen = (((venues or {}).get("listen") or {}).get("owner") or {}).get("delivery") or {}
+    table = (venues or {}).get("delivery") or {}
+    return chosen.get(site) or table.get(site) or table.get("default") or "person"
+
+
+def thing_id(venue, raw, followup):
+    """The id the site's API replies to. Reddit: t3_<id> for a post, t1_<id> for a comment."""
+    raw = str(raw)
+    if venue != "reddit":
+        return raw
+    bare = raw.split(":", 1)[-1]
+    if bare.startswith(("t1_", "t3_")):
+        return bare
+    return ("t1_" if followup else "t3_") + bare if REDDIT_ID.match(bare) else raw
 
 
 def cut(text, limit):
@@ -36,7 +60,7 @@ def community(thread, venues=None):
     return "" if not bare or bare.isdigit() else bare
 
 
-def build(thread, check, decision, answer, now, handle=None, venues=None, followup=False):
+def build(thread, check, decision, answer, now, handle=None, venues=None, followup=False, account=None):
     text = (answer.get("text") or "").strip()
     if answer.get("status") != "ok" or not text:
         raise ValueError("no answer to save: the writer skipped this thread")
@@ -45,7 +69,12 @@ def build(thread, check, decision, answer, now, handle=None, venues=None, follow
         raise ValueError(f"unknown venue {thread['venue']!r}")
     if not INSTANT.match(now):
         raise ValueError("--now must be an ISO-8601 time with its offset, such as 2035-01-01T09:00:00Z")
-    target = {"id": str(thread["id"]), "type": "comment" if followup else "post"}
+    delivery = who_posts(venues, thread["venue"])
+    if delivery == "oma" and not (account or "").strip():
+        print(f"answer_publication: OMA posts on {venue}, but no --account was given (the campaign's connected "
+              f"{venue} account): saved as a \"you post\" draft instead", file=sys.stderr)
+        delivery = "person"
+    target = {"id": thing_id(venue, thread["id"], followup), "type": "comment" if followup else "post"}
     if thread.get("url") and URL.match(thread["url"]):
         target["url"] = thread["url"]
     if thread.get("title"):
@@ -65,31 +94,39 @@ def build(thread, check, decision, answer, now, handle=None, venues=None, follow
     checks.append("Says it’s yours" if mode == "product" else "Helps without the product")
     if thread.get("pasted"):
         checks.append("From a post you pasted")
+    checks.append("OMA posts it" if delivery == "oma" else "You post it from your account")
     why = answer.get("why") or check.get("ask") or ""
-    draft = {"kind": "reply", "platform": PLATFORMS[venue], "delivery": "person", "scheduled_at": now,
+    draft = {"kind": "reply", "platform": PLATFORMS[venue], "scheduled_at": now,
              "content": {"text": text}, "target": target, "checks": checks}
     if why.strip():
         draft["rationale"] = cut(why, 600)
+    if delivery == "oma":
+        name = account.strip().lstrip("@").removeprefix("u/")
+        draft["account"] = {"id": name, "handle": name}
+        return draft
+    draft["delivery"] = "person"
     if decision.get("deadline") and INSTANT.match(decision["deadline"]):
         draft["post_by"] = decision["deadline"]
     if handle and handle.strip():
-        draft["account"] = {"id": handle.strip().lstrip("@"), "handle": handle.strip().lstrip("@")}
+        name = handle.strip().lstrip("@").removeprefix("u/")
+        draft["account"] = {"id": name, "handle": name}
     return draft
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(description="Build the you-post publication for one gated answer.")
+    ap = argparse.ArgumentParser(description="Build the publication for one gated answer (OMA posts it, or you post it).")
     for name in ("thread", "check", "decision", "answer"):
         ap.add_argument(name)
     ap.add_argument("--now", required=True)
     ap.add_argument("--handle")
+    ap.add_argument("--account")
     ap.add_argument("--venues")
     ap.add_argument("--followup", action="store_true")
     a = ap.parse_args(argv)
     files = [json.load(open(f)) for f in (a.thread, a.check, a.decision, a.answer)]
     try:
         venues = json.load(open(a.venues)) if a.venues else None
-        print(json.dumps(build(*files, a.now, a.handle, venues, a.followup), indent=1, ensure_ascii=False))
+        print(json.dumps(build(*files, a.now, a.handle, venues, a.followup, a.account), indent=1, ensure_ascii=False))
     except (ValueError, KeyError) as err:
         print(f"answer_publication: {err}", file=sys.stderr)
         return 1

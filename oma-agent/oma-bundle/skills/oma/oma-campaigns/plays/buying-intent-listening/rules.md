@@ -74,9 +74,9 @@ The `recalibrate` job runs each day and asks `calibrate.py due`. It is due 14 da
 2. **Check intent** (`intent-check`, pinned in `functions.lock.yaml`): buyer now, researching or not buying, with exact quotes as proof.
 3. **Decide** (`decide.py`, a program): the venue table (`venues.json`), the thread's age, the caps, the answers log and the drafts waiting in Approvals give "answer" in product or help mode, or "skip", with the reason. The model never decides this.
 4. **Write** (writer, `answer-write`): the reply as it will be posted. Run `gates_answer.py`; a reply that fails is written once more with the reason, then dropped and logged.
-5. **Draft for the owner** (writer, `answer_publication.py`, then `publications save`): the gated answer as a "you post" publication (`delivery: person`), under the thread it answers, with the deadline as `post_by`. It waits in Approvals, drawn the way the site shows it.
-6. **The owner posts it:** they correct the words on the card if they like, approve it, open the thread, post it from their own account and tap "I posted it" (with the link if they have it), or skip it with a reason. OMA does not post.
-7. **Record:** "I posted it" marks the publication published. Without a link, OMA gives the publisher a card to find the owner's reply and record its link (`publications found`). The publisher adds it to the answers log and checks it again after 48 hours.
+5. **Save the answer** (writer, `answer_publication.py`, then `publications save`): the gated answer as a reply under the thread it answers. Who posts it depends on the site (see "Who posts"): on a site where OMA posts, it is a normal publication from the campaign's connected account; elsewhere it is a "you post" publication (`delivery: person`) with the deadline as `post_by`. It waits in Approvals, drawn the way the site shows it.
+6. **Post it:** where OMA posts, the publisher posts the reply once it is approved (in yolo mode at once), reads it back and records its link. Where the owner posts, they correct the words if they like, approve it, open the thread, post it from their own account and tap "I posted it" (with the link if they have it), or skip it with a reason.
+7. **Record:** a published answer has its link (OMA's read-back, or the owner's link). Without a link, OMA gives the publisher a card to find the owner's reply and record it (`publications found`). The publisher adds every posted answer to the answers log and checks it again after 48 hours.
 8. **Follow up** (writer): when the asker replies to the answer with a question, save one more draft the same way, under their reply (`--followup`).
 9. **Review** (daily) and **learn** (weekly): below.
 
@@ -146,13 +146,26 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 - **Voice:** the owner's, from their past posts. The length of the top replies there (`aim_chars`). Plain text: no headings, no bold, no greeting, no sign-off, no stock phrases.
 - **One answer per thread,** plus one follow-up to the asker. Do not argue with other vendors.
 
+## Who posts
+`delivery` in `venues.json` says who posts the answers on each site. The owner's choice in `listen.owner.delivery` wins (`apply_profile.py --delivery reddit=oma,facebook=person`).
+
+| Site | Who posts | Why |
+|---|---|---|
+| Reddit | OMA, through the campaign's connected Reddit account | Reddit's API posts replies; the campaign's approval mode applies |
+| Hacker News, Facebook groups, X, Threads, Stack Exchange, web forums | The owner ("you post") | No API reply for OMA here yet, or the owner keeps them |
+
+- **Where OMA posts:** the campaign's mode decides when. Approve mode: the answer waits in Approvals and OMA posts it when the owner approves it. Yolo mode: OMA posts it at once. Give `answer_publication.py` the connected account's user name (`--account`, from the connector's read-only account tool). With no account connected that can post, the answer is saved as "you post" and the daily review says to connect one.
+- **The publisher posts** with the connector's reply tool to the thread's id (`t3_…` for a post, `t1_…` for a comment), reads the reply back logged out, and records its link. A reply removed by moderators is not posted again. "You're doing that too much": wait the minutes Reddit gives, then retry.
+- The same caps, modes and ties hold whoever posts.
+
 ## The draft in Approvals
-`answer_publication.py` builds it from the gated answer, so the text in Approvals is exactly the text that passed the gates. `publications save` takes it on stdin.
+`answer_publication.py` builds it from the gated answer, so the text in Approvals is exactly the text that passed the gates. `publications save` takes it on stdin. Approvals says who posts it.
 
 - **How it looks:** the thread as the site shows it (title, community, the asker's words), with the answer under it as the owner's reply. The checks it passed show under it.
 - **Before approval:** the owner can click the words and correct them, ask for a new version, approve it or reject it.
-- **After approval:** open the thread, copy the text, post it, tap "I posted it", with the link if they have it. Or "Skip: not a good fit" or "Skip: no time": OMA keeps the reason in `skipped-publications.jsonl` in the campaign folder for the learn step.
-- **Deadline:** `post_by` is the thread's deadline from decide.py. After it, Approvals says the thread may have gone cold.
+- **After approval, where the owner posts:** open the thread, copy the text, post it, tap "I posted it", with the link if they have it. Or "Skip: not a good fit" or "Skip: no time": OMA keeps the reason in `skipped-publications.jsonl` in the campaign folder for the learn step.
+- **After approval, where OMA posts:** OMA posts it; Approvals shows the link when it is up.
+- **Deadline ("you post"):** `post_by` is the thread's deadline from decide.py. After it, Approvals says the thread may have gone cold.
 - One draft per thread. Never send a reminder. The owner's own account names the account when the setup knows it (`--handle`); none is needed.
 - The owner may change the text. The publication keeps the text they approved and posted.
 
@@ -162,7 +175,8 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 - `product_share_percent`: in each community, after 3 answers, the share of answers that name the product over 30 days stays under the profile's share (1 in 3 for most types). Above it, decide.py gives help mode. An account that only names its own product gets removed.
 - The venue table's own limits (for example r/SaaS: 1 product mention in 60 days) come first.
 - `max_x_reads_per_day`: the X search budget, from the profile. At the cap, X listening stops until the next day.
-- A total spend limit from the owner: paid reads stop when the paid reads so far reach it. Until then, every site and plan runs as set.
+- Record each paid call once, right after it: `hermes --run-module hermes_cli.oma_campaigns spend-record <tool> <cost_usd> --key <the call's idempotency_key>`. Read the totals with `hermes --run-module hermes_cli.oma_campaigns spend` (today, this month, lifetime). Never count spend from the play's own files: they can be reset.
+- A total spend limit from the owner: paid reads stop when the lifetime total from `spend` reaches it. Until then, every site and plan runs as set.
 - `max_paid_posts_per_day`: the budget for paid reads on Facebook and Threads. A call costs about $0.0012 (a page of about 3 group posts, or a search of about 20 posts). The group reads come first. At the cap, paid reads stop until the next day.
 
 ## Daily review
@@ -193,12 +207,12 @@ The analyst collects these, and the orchestrator reads them with `analytics-read
 
 ## Definition of done
 - Every thread the scout read is in the thread log once, with its action, mode and reason.
-- Every answer passed the gates and reached the owner as one "you post" draft, or is logged as dropped.
+- Every answer passed the gates and reached Approvals as one publication (OMA's or "you post"), or is logged as dropped.
 - Every draft ends as posted or skipped; one past its deadline is counted as late in the daily review.
 - Every posted answer is in the answers log with its link and its 48-hour check.
 
 ## Non-negotiables
-- OMA does not post, vote, message or follow in these communities. An answer is saved only as a "you post" publication (`delivery: person`), so approving it never makes OMA post it.
+- OMA posts only answers, only on the sites where it posts ("Who posts"), and only as the campaign's mode allows. It never votes, sends messages or follows. Everywhere else an answer is a "you post" publication (`delivery: person`), and approving it never makes OMA post it.
 - One account per venue: the owner's own. No second accounts, no made-up people, no bought votes.
 - OMA never signs in as the owner to read Facebook or Threads, and never reads a private group by itself. Private groups come only through posts the owner pastes.
 - An answer that names the product says it is the owner's. Never pose as a customer or as neutral.
