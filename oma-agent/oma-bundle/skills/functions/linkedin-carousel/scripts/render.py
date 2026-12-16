@@ -6,7 +6,8 @@ Usage:
 Before the PDF, it checks that the text of each page fits above the footer. A page that does not fit
 stops the render (exit 2) and is named, so the function can shorten it.
 --png DIR also writes one PNG for each page, for a person or a judge to look at.
-Uses the local Google Chrome in headless mode. No network access.
+Uses OMA's own Chromium in headless mode: the browser in CHROME_PATH, which OMA sets for every command an
+agent runs. It never starts an installed browser (Google Chrome, Edge, Safari). No network access.
 """
 import argparse
 import html
@@ -17,7 +18,8 @@ import subprocess
 import sys
 import tempfile
 
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+NO_BROWSER = ("CHROME_PATH is not set: run this from an OMA agent's terminal, which points it at OMA's own "
+              "Chromium. The installed browsers are never used.")
 
 CSS = """
 @page { size: 1080px 1350px; margin: 0; }
@@ -82,7 +84,7 @@ def doc(sections, color, script=""):
 
 
 def chrome(args, timeout=120):
-    return subprocess.run([CHROME, "--headless", "--disable-gpu", "--hide-scrollbars"] + args,
+    return subprocess.run([os.environ["CHROME_PATH"], "--headless", "--disable-gpu", "--hide-scrollbars"] + args,
                           capture_output=True, text=True, timeout=timeout)
 
 
@@ -94,6 +96,9 @@ def main():
     ap.add_argument("--color", default="#1f4e79")
     ap.add_argument("--png", help="folder for one PNG for each page")
     a = ap.parse_args()
+    if not os.environ.get("CHROME_PATH"):
+        print(NO_BROWSER, file=sys.stderr)
+        return 1
     out = json.load(open(a.output))
     d = next(x for x in out["drafts"] if x.get("label") == out.get("pick")) if out.get("drafts") else None
     if not d:

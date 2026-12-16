@@ -70,7 +70,7 @@ For a page shown in a real window, the tool's description gives the formula from
 
 `scripts/capture.mjs` captures a web page in a browser with no window: a screenshot loop at twice the display scale (2560×1440 from a 1280×720 viewport, about 20 frames a second, enough for an interface), encoded to an H.264 MP4 at 30 fps, plus the pointer log in video time. Twice the scale is what keeps text sharp under a 1.5× to 2.2× zoom.
 
-**Requirements.** Node 18 or later; Playwright (`playwright` or `playwright-core`) installed where the script can find it; ffmpeg on the PATH; Chrome, Edge or Playwright's own Chromium. The script checks each one and says what is missing. Install nothing without the user's agreement; ask, then for instance `npm install --no-save playwright` in the working directory, or `npx playwright install chromium` when no Chrome or Edge is installed.
+**Requirements.** Node 18 or later; Playwright (`playwright` or `playwright-core`) installed where the script can find it; ffmpeg on the PATH; a Chromium: `CAPTURE_BROWSER_PATH`, else `CHROME_PATH` (OMA sets it to its own Chromium in every agent command), else Playwright's own Chromium. It never falls back to an installed Chrome or Edge. The script checks each one and says what is missing. Install nothing without the user's agreement; ask, then for instance `npm install --no-save playwright` in the working directory, or `npx playwright install chromium` when no Chromium is set.
 
 **Run it**, from the working directory:
 
