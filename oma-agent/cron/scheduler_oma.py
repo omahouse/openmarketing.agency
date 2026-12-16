@@ -3,27 +3,47 @@
 - The campaign analytics job (analyst profile): refreshes OMA's own publication counts, then runs the tested
   collectors instead of a model turn; until there are any, the analyst's managed turn collects by hand.
 - The activity watchers job (orchestrator profile): runs the tested activity watchers and never reaches a model.
-- The orchestrator's own scheduled jobs: each fire ends with the learning step its cards carry, so its scheduled
-  reviews also record what they taught and revise the goals or plan; the campaign review (at least daily) also
-  re-checks blocked cards whose blocker may have gone. Added per fire, so stored jobs and authored prompts never
-  change.
+- The orchestrator's own scheduled jobs: only the campaign review (at least daily) gets steps. Every fire re-checks
+  blocked cards whose blocker may have gone; the first fire of each UTC day also learns (``LEARN_STEP``), so a review
+  that runs many times a day still learns once. ``state.yaml`` is kept by completion follow-ups, not here. Added per
+  fire, so stored jobs and authored prompts never change.
 """
 
+from datetime import UTC, datetime
+import logging
 from pathlib import Path
+import sqlite3
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 _RunResult = tuple[bool, str, str, Optional[str]]
 _REVIEW_JOB = "campaign-review"
 
 
-def _with_learning(job: dict, home: Path, extra_prompt: Optional[str]) -> Optional[str]:
+def _todays_learn_step(home: Path) -> str | None:
+    """The learn step for the day's first review fire (with when the campaign last learned), else None."""
+    from hermes_cli.oma_campaigns.analytics import campaign_dir
+    from hermes_cli.oma_campaigns.learning import claim_daily_learning, learn_step
+
+    try:
+        directory = campaign_dir(home.parent.parent, home.name.partition("__")[0])
+        learns, previous = claim_daily_learning(directory, datetime.now(UTC))
+    except (OSError, ValueError, sqlite3.Error):
+        # The review still runs; the next fire claims the day.
+        logger.warning("Could not record today's learning for %s", home.name, exc_info=True)
+        return None
+    return learn_step(previous) if learns else None
+
+
+def _with_review_steps(job: dict, home: Path, extra_prompt: Optional[str]) -> Optional[str]:
     from hermes_cli.oma_campaigns.block_triage import RECHECK_STEP
-    from hermes_cli.oma_campaigns.learning import LEARN_STEP
     from hermes_cli.oma_campaigns.watchers_cron import orchestrator_profile
 
-    if not job.get("oma_job_id") or not orchestrator_profile(home):
+    if job.get("oma_job_id") != _REVIEW_JOB or not orchestrator_profile(home):
         return extra_prompt
-    steps = f"{RECHECK_STEP}\n\n{LEARN_STEP}" if job["oma_job_id"] == _REVIEW_JOB else LEARN_STEP
+    learn = _todays_learn_step(home)
+    steps = "\n\n".join([RECHECK_STEP, *([learn] if learn else [])])
     return f"{extra_prompt}\n\n{steps}" if extra_prompt else steps
 
 
@@ -37,7 +57,7 @@ def managed_job_result(job: dict, job_id: str, job_name: str, extra_prompt: Opti
         # Tested activity watchers are plain code: this job never reaches a model, whatever its fields say.
         return run_scheduled(home, job, job_name, silent), None
     if job_id != JOB_ID:
-        return None, _with_learning(job, home, extra_prompt)
+        return None, _with_review_steps(job, home, extra_prompt)
     from hermes_cli.oma_campaigns.analytics import AnalyticsError
 
     try:

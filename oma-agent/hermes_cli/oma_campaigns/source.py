@@ -7,7 +7,7 @@ from typing import Literal
 
 import hermes_yaml as yaml
 from agent.skill_selection import (
-    OMA_ANALYST_SKILLS, OMA_DEFAULT_ONLY_SKILLS, OMA_LEAD_SKILLS, OMA_MAINTENANCE_ONLY_SKILLS,
+    OMA_ANALYST_SKILLS, OMA_DEFAULT_ONLY_SKILLS, OMA_LEAD_ONLY_SKILLS, OMA_LEAD_SKILLS, OMA_MAINTENANCE_ONLY_SKILLS,
 )
 from hermes_constants import PROFILE_ID_RE
 from hermes_cli.oma_campaigns.bundle import HUMANIZER_SKILL, bundle_dir
@@ -162,7 +162,7 @@ def _job_ids(value: object, context: str) -> list[str]:
 
 
 def with_lead_skills(agent_id: str, names: list[str]) -> list[str]:
-    """A team lead's ``oma_skills`` always include the skills for learning and talking to other campaigns."""
+    """A team lead's ``oma_skills`` always include the skills for its state, learning and other campaigns."""
     if not agent_id.endswith("__orchestrator"):
         return names
     return [*names, *(name for name in sorted(OMA_LEAD_SKILLS) if name not in names)]
@@ -189,7 +189,7 @@ def resolve_agent_skills(names: object, agent_id: str, index: dict[str, list[Pat
             len(index.get(name, [])) == 1 and keeps_own_words(index[name][0]) for name in authored):
         defaults = tuple(name for name in defaults if name != HUMANIZER_SKILL)
     # Sync reserves the analytics skills for the analyst profile; refuse them here too, before install.
-    excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS
+    excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_LEAD_ONLY_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS
     if not agent_id.endswith("__analyst"):
         excluded |= OMA_ANALYST_SKILLS
     if agent_id.endswith("__orchestrator"):

@@ -1,13 +1,19 @@
 """Let a campaign's team lead learn from what happens and adapt the goals and plan.
 
-There is no review schedule. Every card OMA queues for the orchestrator (a teammate's finished work, a blocked
-card, changed tools) and every scheduled orchestrator run ends with ``LEARN_STEP``, so each run records what it
-taught in the campaign's ``learnings.md`` and revises the goals or plan with ``plan-save`` when the evidence says so.
+Learning happens once a day, inside the orchestrator's scheduled ``campaign-review``: the first review fire of each
+UTC day ends with ``LEARN_STEP`` (``claim_daily_learning`` records the day), and the day's other fires don't. No card
+and no other scheduled job learns; the team lead's SOUL (``install.campaign_soul``) says so, so it doesn't load the
+skill on other runs. The team lead loads ``oma-learning``
+and explores what happened since it last learned (the campaign's history and board, its results, other campaigns,
+changes in the world it works in). No code decides what counts as new; the team lead judges whether any of it teaches
+something, and only then records it in ``learnings.md`` and revises the goals or plan with ``plan-save``.
 ``plan-save`` keeps what each revision replaced, and why, in ``plan_changes.json`` for the Console.
 
+``state.yaml`` (done, doing, next) has no step on any card or job. The team lead's SOUL tells it to update the file
+with the small ``oma-campaign-state`` skill before finishing any run that moved work or changed the plan.
+
 Saving results queues nothing. ``plan-tools`` reports the latest saved day (``results_through``) next to the day the
-team lead last learned from (``results_learned_through``), so a run reads results only when newer ones exist, and
-``plan-save --results-through`` records that it did.
+team lead last learned from (``results_learned_through``), and ``plan-save --results-through`` records that it did.
 """
 
 from datetime import UTC, date, datetime
@@ -17,7 +23,7 @@ from pathlib import Path
 import sqlite3
 
 from hermes_cli.oma_campaigns.source import _member
-from hermes_cli.oma_campaigns.storage import connect_campaign_data
+from hermes_cli.oma_campaigns.storage import connect_campaign_data, peek_mark, read_mark, swap_mark
 from utils import atomic_write_text
 
 logger = logging.getLogger(__name__)
@@ -25,6 +31,7 @@ logger = logging.getLogger(__name__)
 LEARNINGS_FILE = "learnings.md"
 CHANGES_FILE = "plan_changes.json"
 PUBLICATIONS_SOURCE = "oma-publications"
+LEARNED_MARK = "learned"
 _KEPT_CHANGES = 20
 # Under the workspace's 256 KiB read limit, so the Console can always show the history.
 _MAX_CHANGES_BYTES = 200 * 1024
@@ -32,10 +39,21 @@ _MAX_LEARNINGS = 64 * 1024
 _WATERMARK = "CREATE TABLE IF NOT EXISTS analytics_learning (id INTEGER PRIMARY KEY CHECK (id = 1), through TEXT NOT NULL)"
 
 LEARN_STEP = (
-    "Before you finish, load the `oma-learning` skill with `skill_view` and follow its Learn and Adapt steps: "
-    "keep what the campaign knows in `learnings.md` and what it did, is doing and will do next in `state.yaml`, and "
-    "when the evidence says the goals or the plan should change, change them with `plan-save`."
+    "Learn from what happened since the campaign last learned: load the `oma-learning` skill with `skill_view` and "
+    "follow its Learn and Adapt steps. Look wherever it matters (the campaign's history, its results, other "
+    "campaigns, changes in the world it works in), and decide yourself whether any of it teaches something."
 )
+
+
+def learn_step(last_learned_at: str | None) -> str:
+    """``LEARN_STEP`` with where this learning starts: the previous learn step, or the campaign's start."""
+    since = (f"The campaign last learned at {last_learned_at} (UTC): start from there." if last_learned_at
+             else "This is the campaign's first learning: start from its kickoff.")
+    return f"{LEARN_STEP} {since}"
+
+
+def last_learned_at(directory: Path) -> str | None:
+    return read_mark(directory, LEARNED_MARK)
 
 
 def learnings(directory: Path) -> str:
@@ -114,3 +132,18 @@ def mark_results_learned(directory: Path, through: str) -> str:
         conn.execute(_WATERMARK)
         conn.execute("INSERT OR REPLACE INTO analytics_learning VALUES (1, ?)", (day,))
     return day
+
+
+def claim_daily_learning(directory: Path, now: datetime) -> tuple[bool, str | None]:
+    """(whether this review fire learns, when the campaign last learned before it).
+
+    The first fire on *now*'s UTC day records *now* as the learn time and learns; the day's later fires don't. The
+    check and the record are one write transaction, so two fires on the same day can't both learn.
+    """
+    at = now.astimezone(UTC).isoformat(timespec="seconds")
+    with connect_campaign_data(directory, write=True) as conn:
+        previous = peek_mark(conn, LEARNED_MARK)
+        if previous is not None and previous[:10] >= at[:10]:
+            return False, previous
+        swap_mark(conn, LEARNED_MARK, at)
+    return True, previous

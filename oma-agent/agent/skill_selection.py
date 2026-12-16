@@ -15,14 +15,16 @@ logger = logging.getLogger(__name__)
 OMA_RETIRED_SKILLS = frozenset({"oma-brands", "oma-playbooks", "omactl"})
 OMA_DEFAULT_STARTER_SKILLS = frozenset({
     "oma-agents", "oma-brand", "oma-campaign-comms", "oma-campaigns", "oma-competitors", "oma-creatives",
-    "oma-learning", "oma-onboarding", "oma-playbook",
+    "oma-onboarding", "oma-playbook",
     # Not an OMA skill: shipped at oma-bundle/skills/ui/openui and kept outside the oma/ folder.
     "openui",
 })
 OMA_DEFAULT_ONLY_SKILLS = OMA_RETIRED_SKILLS | OMA_DEFAULT_STARTER_SKILLS
-# Default-only skills a campaign's team lead also gets: keeping the campaign's learnings and state, and reading
-# other campaigns.
-OMA_LEAD_SKILLS = frozenset({"oma-campaign-comms", "oma-learning"})
+# Only a campaign's team lead keeps its state and learns; the default agent reads both with oma-campaign-comms.
+OMA_LEAD_ONLY_SKILLS = frozenset({"oma-campaign-state", "oma-learning"})
+# What a campaign's team lead gets beyond its teammates: talking to other campaigns (which the default agent shares),
+# keeping the campaign's state and learning.
+OMA_LEAD_SKILLS = frozenset({"oma-campaign-comms"}) | OMA_LEAD_ONLY_SKILLS
 OMA_MAINTENANCE_ONLY_SKILLS = frozenset({"oma-operations"})
 OMA_ANALYST_SKILLS = frozenset({
     "analytics-dataset", "ga4-analytics", "google-search-analytics", "composio-analytics", "social-media-analytics",
@@ -62,13 +64,13 @@ def profile_excluded_skills(home: Path | None = None, *, include_pruned: bool = 
     root = get_default_hermes_root(home=home).resolve()
     resolved = home.resolve()
     if resolved == root:
-        excluded = OMA_RETIRED_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS | OMA_ANALYST_SKILLS
+        excluded = OMA_RETIRED_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS | OMA_ANALYST_SKILLS | OMA_LEAD_ONLY_SKILLS
         starters = OMA_DEFAULT_STARTER_SKILLS
     elif resolved == root / "profiles" / "maintenance":
-        excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_ANALYST_SKILLS
+        excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_ANALYST_SKILLS | OMA_LEAD_ONLY_SKILLS
         starters = OMA_MAINTENANCE_ONLY_SKILLS
     else:
-        excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS
+        excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS | OMA_LEAD_ONLY_SKILLS
         if resolved.parent == root / "profiles" and resolved.name.endswith("__orchestrator"):
             excluded -= OMA_LEAD_SKILLS
         if resolved.name.endswith("__analyst"):

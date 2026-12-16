@@ -15,7 +15,6 @@ from hermes_cli.config import atomic_config_write
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.analytics import save_observations
 from hermes_cli.oma_campaigns.block_triage import queue_block_triage
-from hermes_cli.oma_campaigns.learning import LEARN_STEP
 from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_workspace import server
 from tests import oma_campaign_fixtures
@@ -181,8 +180,8 @@ def test_saved_results_queue_no_card_and_each_run_reads_only_newer_ones(campaign
     assert orchestrator_cards("oma-new-results") == []
 
 
-def test_every_card_oma_queues_for_the_team_lead_asks_it_to_learn(campaign, capsys):
-    _, _, main = campaign
+def test_no_card_carries_learning_or_state_and_only_the_team_lead_soul_says_when_to(campaign, capsys):
+    home, _, main = campaign
     assert main(["lifecycle", "demo", "resumed"]) == 0
     with connect_closing(board="campaign-demo") as conn:
         done = kanban_db.create_task(conn, title="Draft", assignee="demo__worker", created_by="test")
@@ -190,6 +189,13 @@ def test_every_card_oma_queues_for_the_team_lead_asks_it_to_learn(campaign, caps
         kanban_db.complete_task(conn, done, result="Drafted.")  # queues the completion follow-up
         conn.execute("UPDATE tasks SET status = 'blocked' WHERE id = ?", (blocked,))
         queue_block_triage(conn, blocked)
-    cards = orchestrator_cards()
-    assert {card.created_by for card in cards} >= {"oma-completion-follow-up", "oma-block-triage"}
-    assert all(LEARN_STEP in card.body for card in cards if card.created_by.startswith(("oma-completion", "oma-block")))
+    cards = {card.created_by: card.body or "" for card in orchestrator_cards()
+             if (card.created_by or "").startswith(("oma-completion", "oma-block"))}
+    assert set(cards) >= {"oma-completion-follow-up", "oma-block-triage"}
+    assert not any(skill in body for body in cards.values() for skill in ("oma-learning", "oma-campaign-state"))
+    # The rules live in the team lead's code-managed SOUL section, which sync rewrites for every campaign.
+    lead = (home / "profiles/demo__orchestrator/SOUL.md").read_text(encoding="utf-8")
+    assert "## Campaign state, learning and other campaigns" in lead
+    assert all(name in lead for name in ("state-status", "oma-campaign-state", "oma-learning", "oma-campaign-comms"))
+    worker = (home / "profiles/demo__worker/SOUL.md").read_text(encoding="utf-8")
+    assert "## Campaign state, learning and other campaigns" not in worker

@@ -5,7 +5,6 @@ import sqlite3
 from hermes_cli import kanban_db
 from hermes_cli.oma_campaigns.block_triage import TRIAGE_AUTHOR
 from hermes_cli.oma_campaigns.board_team import board_team
-from hermes_cli.oma_campaigns.learning import LEARN_STEP
 from hermes_cli.oma_campaigns.plan_flow_card import queue_flow_card
 
 _FOLLOW_UP_AUTHOR = "oma-completion-follow-up"
@@ -98,7 +97,7 @@ def _create_follow_up(conn: sqlite3.Connection, task_id: str, orchestrator: str)
               "by side, each on its own card: never one at a time or a weekly count, and an open check on one venue "
               "parks only that venue, even where an older plan limits listings that way. "
               "If nothing is due or existing work covers it, say why. Do not approve or send a publication here; "
-              "use the normal OMA publication workflow. " + LEARN_STEP),
+              "use the normal OMA publication workflow."),
         assignee=orchestrator, created_by=_FOLLOW_UP_AUTHOR, workspace_kind="scratch",
         parents=(task_id,), inherit_parent_notifications=False,
     )

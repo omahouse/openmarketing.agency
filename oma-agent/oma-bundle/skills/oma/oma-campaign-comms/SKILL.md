@@ -8,7 +8,7 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, coordination, messaging]
-    related_skills: [oma-learning, oma-campaigns]
+    related_skills: [oma-campaign-state, oma-learning, oma-campaigns]
 ---
 
 # OMA Campaign Comms Skill
@@ -30,8 +30,9 @@ changes another campaign: a message is advice the other team weighs against its 
 - The default agent is asked what the campaigns are doing, what they have learned or whether they clash, or to pass
   a person's request or news to a campaign.
 
-Don't use for: your own campaign's memory, state or plan (`oma-learning`, which reads them through `plan-tools`),
-routine runs that touch nothing another campaign works on, or handing your own work to another team.
+Don't use for: your own campaign's state (`oma-campaign-state`) or memory and plan (`oma-learning`, which reads them
+through `plan-tools`), routine runs that touch nothing another campaign works on, or handing your own work to another
+team.
 
 ## Prerequisites
 
@@ -46,7 +47,7 @@ the caller's identity from the active profile. `<id>` is a campaign id from `cam
 | Command | What it gives you |
 | --- | --- |
 | `campaigns` | `you`: the caller's own campaign id (`null` for the default agent). `campaigns`: every installed campaign with `id`, `name`, `description`, `lifecycle_state`, `mode`, `goals`, `state_updated_at` and `learnings_updated_at` (`null` when the file was never written). Drafts and incomplete installs are left out. |
-| `campaign-state <id>` | Everything in `campaigns` for one campaign, plus its `plans`, its `tools` (each with `connected`) and `state`: its `state.yaml` as `done` (finished recently), `doing` (in progress, with the accounts, audiences and schedules in use) and `next` (coming up, with dates), or `null` when it has none. `state_error` says why OMA couldn't read the file. |
+| `campaign-state <id>` | Everything in `campaigns` for one campaign, plus its `plans`, its `tools` (each with `connected`) and `state`: its `state.yaml` as `done` (finished recently), `doing` (in progress, with the accounts, audiences and schedules in use) and `next` (coming up, with dates), or `null` when it has none. `state_error` says why OMA couldn't read the file. For your own campaign it also gives `state_path`, the file you keep (`oma-campaign-state`). |
 | `campaign-learnings <id>` | `learnings`, the text of its `learnings.md` (what it knows about its audience, channels, content and access), and `learnings_updated_at`. |
 | `message <id> --kind ask\|share --title "<one line>" < <file>` | Sends the file's plain text (at most 4000 characters; title at most 120) to that campaign's team lead. `ask` needs a reply; `share` takes none. Answers with `message_id`, `kind`, `to` and `delivered_card`. |
 | `message-reply <message_id> < <file>` | Team lead only: answers a question sent to your campaign, once. Answers with `message_id`, `reply_id` and `delivered_card` (the "replied" card on an asking team lead's board; `null` when the default agent asked). |
@@ -104,13 +105,12 @@ that none touched the decision.
 
 ### Handle a delivered message
 
-The delivered card quotes the message, says how to reply and ends with the learn step.
+The delivered card quotes the message and says how to reply.
 
 - **Question:** check it against your own goals, plan and evidence. Write the answer (what you know, what you are
   doing about it, or that you can't help) and run the `message-reply <message_id> < <file>` the card names. You
-  answer once: if your answer changes later, send a `share`. Then complete the card and follow the learn step.
-- **Share:** decide whether it changes your next work, through the learn step (`oma-learning`). It takes no reply;
-  ask with `message` if you need more.
+  answer once: if your answer changes later, send a `share`. Then complete the card.
+- **Share:** decide whether it changes your next work. It takes no reply; ask with `message` if you need more.
 - **Reply to your question:** a "replied" card on your board quotes it. Use it where it changes your next work.
 - **Default agent:** replies to you arrive as no card. Read them with `messages` and pass them to the person. To
   relay a person's request or news, send it as an ask when the person wants an answer and a share otherwise, and
