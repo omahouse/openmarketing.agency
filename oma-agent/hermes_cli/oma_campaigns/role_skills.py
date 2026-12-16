@@ -117,6 +117,33 @@ def plan_role_skills(home: Path, profile: Path, names: list[str] | None):
     return root, inventory, changes, {"owned": next_owned, "pruned": sorted(next_pruned)}
 
 
+def plan_refresh_role_skills(home: Path, profile: Path):
+    """Bring the copies a profile's inventory owns up to the bundle, choosing no skill and dropping none.
+
+    Skills a role made itself are not in the inventory and stay as they are. A managed copy follows
+    the bundle, as a full sync makes it; a skill the bundle no longer ships keeps its copy until sync.
+    """
+    root = _member(profile, "skills")
+    inventory = _member(root, OMA_SKILL_INVENTORY)
+    owned, pruned = _read_inventory(inventory)
+    if not owned:
+        return None
+    bundled = _bundled(home)
+    changes = {}
+    for name, relative in owned.items():
+        packages = bundled.get(name, [])
+        if len(packages) != 1:
+            continue
+        if any(path.is_symlink() or not (path.is_file() or path.is_dir()) for path in packages[0].rglob("*")):
+            continue
+        target = _destination(root, relative)
+        if target.is_dir() and not same_package(packages[0], target):
+            changes[target] = packages[0]
+    if not changes:
+        return None
+    return root, inventory, changes, {"owned": owned, "pruned": sorted(pruned)}
+
+
 def plan_initial_role_skill(home: Path, profile: Path, name: str) -> tuple[bool, tuple | None]:
     """Seed a new record only when it would not claim or prune existing local state."""
     root = _member(profile, "skills")

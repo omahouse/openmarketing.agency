@@ -167,9 +167,19 @@ def seed_standalone_agents(home: Path, *, install_dir: Path | None = None) -> di
     for agent_id in _AGENTS:
         if _seed_record(home, agent_id):
             seeded.append(agent_id)
+    result = {"seeded": seeded}
     if install_dir is not None:
         _refresh_default_skills(home)
-    return {"seeded": seeded}
+        from hermes_cli.oma_campaigns.sync import refresh_role_skills
+
+        # Campaign roles keep their own skill copies; an update must reach them without a Console save.
+        try:
+            refreshed = refresh_role_skills(home)
+        except (ValueError, OSError) as exc:
+            refreshed = {"error": str(exc)}
+        if refreshed != {"updated": {}, "skipped": {}}:
+            result["role_skills"] = refreshed
+    return result
 
 
 def sync_standalone_agent(

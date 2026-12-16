@@ -18,6 +18,8 @@ OPENUI_SKILL = "openui"
 OPENSCREEN_SKILLS = ("openscreen-demo", "openscreen-capture")
 # Bundle category of the default profile's OMA skills; also their folder in that profile.
 OMA_SKILL_CATEGORY = "oma"
+# Bundle category of the plays' pinned function skills; OMA owns them as it owns skills/oma/.
+FUNCTION_SKILL_CATEGORY = "functions"
 _HUMANIZER_PACKAGE = Path("writing") / HUMANIZER_SKILL
 # Packages added to existing bundles on upgrade, by path under skills/.
 SHARED_PACKAGES = (
@@ -113,6 +115,7 @@ def seed_bundle(source: Path, home: Path) -> None:
         seed_analytics_skills(source, home)
         seed_seo_skills(source, home)
         refresh_oma_skills(home, shipped_oma_skills(source))
+        refresh_function_skills(source, home)
         return
     # Stage on the home filesystem so a failed copy never leaves a partial bundle.
     with tempfile.TemporaryDirectory(prefix=".oma-bundle-", dir=home) as staging:
@@ -128,6 +131,7 @@ def seed_bundle(source: Path, home: Path) -> None:
             seed_analytics_skills(source, home)
             seed_seo_skills(source, home)
             refresh_oma_skills(home, shipped_oma_skills(source))
+            refresh_function_skills(source, home)
 
 
 def seed_analytics_skills(source: Path, home: Path) -> None:
@@ -193,17 +197,33 @@ def same_package(source: Path, target: Path) -> bool:
     return True
 
 
-def shipped_oma_skills(source: Path) -> list[Path]:
-    """The OMA-owned packages a bundle source ships under ``skills/oma/``."""
-    shipped = source / "skills" / OMA_SKILL_CATEGORY
+def shipped_oma_skills(source: Path, category: str = OMA_SKILL_CATEGORY) -> list[Path]:
+    """The OMA-owned packages a bundle source ships under ``skills/<category>/``."""
+    shipped = source / "skills" / category
     return sorted(p for p in shipped.iterdir() if (p / "SKILL.md").is_file()) if shipped.is_dir() else []
 
 
-def refresh_oma_skills(home: Path, packages: list[Path]) -> None:
+def refresh_function_skills(source: Path, home: Path) -> None:
+    """Add and update the plays' function skills; a new one waits while another bundle skill has its name."""
+    skills = bundle_dir(home) / "skills"
+    if skills.is_symlink():
+        raise ValueError("Refusing a symlinked OMA skill destination")
+    destination = skills / FUNCTION_SKILL_CATEGORY
+    taken = {
+        read_skill_name(path, "") for path in skills.rglob("SKILL.md")
+        if path.is_file() and not path.is_symlink() and destination not in path.parents
+        and not any(part.startswith(".") for part in path.relative_to(skills).parts)
+    } if skills.is_dir() else set()
+    packages = [package for package in shipped_oma_skills(source, FUNCTION_SKILL_CATEGORY)
+                if (destination / package.name).exists() or read_skill_name(package / "SKILL.md", "") not in taken]
+    refresh_oma_skills(home, packages, category=FUNCTION_SKILL_CATEGORY)
+
+
+def refresh_oma_skills(home: Path, packages: list[Path], *, category: str = OMA_SKILL_CATEGORY) -> None:
     """Make the bundle's OMA-owned packages match this install: they change with every release."""
     if not packages:
         return
-    destination = bundle_dir(home) / "skills" / OMA_SKILL_CATEGORY
+    destination = bundle_dir(home) / "skills" / category
     if destination.is_symlink() or destination.parent.is_symlink():
         raise ValueError("Refusing a symlinked OMA skill destination")
     destination.mkdir(mode=0o700, parents=True, exist_ok=True)
