@@ -189,3 +189,19 @@ def test_sync_can_read_the_app_inventory_but_not_provision(home, monkeypatch, tm
     assert seen["OMA_APP_MANAGER_URL"] == "http://127.0.0.1:8644"
     assert seen["OMA_APP_MANAGER_INVENTORY_KEY_FILE"] == "/keys/inventory.key"
     assert "OMA_APP_MANAGER_PROVISION_KEY_FILE" not in seen
+
+
+def test_route_headers_use_the_profiles_own_key_over_the_gateways(home, monkeypatch):
+    # The gateway runs scheduled collectors and watchers with the default agent's environment.
+    profile = home / "profiles/news__analyst"
+    (profile / "config.yaml").write_text(safe_dump({"mcp_servers": {"blog": {
+        "url": "http://127.0.0.1:18643/mcp/news/blog/key",
+        "headers": {"Authorization": "Bearer ${OMA_MCP_KEY}", "X-Api-Key": "${COMPOSIO_API_KEY}"}}}}),
+        encoding="utf-8")
+    (profile / ".env").write_text("OMA_MCP_KEY=campaign-key\n", encoding="utf-8")
+    monkeypatch.setenv("OMA_MCP_KEY", "default-agent-key")
+    monkeypatch.setenv("COMPOSIO_API_KEY", "shared-key")
+
+    headers = collectors._servers(profile)["blog"]["headers"]
+
+    assert headers == {"Authorization": "Bearer campaign-key", "X-Api-Key": "shared-key"}
