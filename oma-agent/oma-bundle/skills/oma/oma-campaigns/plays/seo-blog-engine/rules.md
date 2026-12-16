@@ -4,10 +4,10 @@
 Each article answers one buying question better than the pages that rank for it now. It carries first-hand proof (found by OMA, or given by the founder) and dated facts from each product's own pages. One blog job is in progress at a time. Every fact on a live page stays true: when a competitor changes a price, the page changes in every place that uses it. The blog grows by pages that buyers need, never by sets of near-identical pages. The review counts signups and non-brand clicks, not pages or words. Citations in AI answers are not measured here; the ai-search-citations play measures them.
 
 ## Rhythm
-1. **Site record (orchestrator):** one entry for each live article: URL, title, query, page type, published, updated, and the items it uses with their dates. Update it after each publish and each refresh.
+1. **Site record (orchestrator):** one entry for each live article: URL, title, query, page type, published, updated, `changed` (see "When a page last changed"), and the items it uses with their dates. Update it after each publish and each refresh.
 2. **Item watch, weekly (researcher):** read again the source page of every item that a live article uses. Save a new item when a fact changed, and a "same facts" item when it did not. A changed price or plan is a refresh job for every live page that uses it.
 3. **Find first, then ask (researcher, orchestrator):** OMA looks for each missing fact itself. Only a fact it cannot find becomes a founder question, at most 3 a week. See "Finding first-hand facts".
-4. **Pick (orchestrator, in the daily campaign review, when no job is in progress):** call topic-pick. Queue its pick as one card.
+4. **Pick (orchestrator, in the daily campaign review, when no job is in progress):** call topic-pick. Queue its pick as one card. Never before the site record is saved: until then the review starts no job.
 5. **Items (researcher):** read the competitor pages that the pick needs and save the items.
 6. **Make (writer):** call the pinned function. See "Calling a function".
 7. **Approve:** under the campaign's OMA approval mode. See "Approvals".
@@ -38,11 +38,19 @@ For each request from topic-pick or a function, look in this order and stop when
 - Ask at most 3 questions a week, the one that unblocks the next job first. Do not ask the same question again within 30 days.
 - Questions are optional and never stop the play. While one is open, topic-pick picks a job that the found items can carry.
 
+## When a page last changed
+Search Console counts a page under the title, description and text it had during the window. A page changed a few days ago still shows the numbers of the old page, so judging it on them repeats a change that has had no time to work. Each site record entry has `changed`: the last date a reader or a search engine could see a change of the title, the description, the H1 or the text, with the kind of change and how it is known.
+
+- OMA's own change: the publisher writes the date and the kind (title fix, refresh, rewrite) after each read-back. This is exact.
+- A text change by someone else: the CMS's own modified date (for example the WordPress `modified` field).
+- A title or description change by someone else, which the CMS often does not date: when the site record is built and at each item watch, read the newest Wayback Machine snapshot of the page. When it shows a different title or description than the live page, the change came after that snapshot: `changed` is the day OMA first saw the new title, kind `title, found`. A snapshot with the same title, no snapshot, or a Wayback Machine that does not answer means no known change; note it and go on.
+
 ## Picking the next job
 Call the pinned `topic-pick` with the contract 5 input:
 - `site.pages` from the site record.
 - `plan`: the pace (`titles_per_month` from `max_title_fixes_per_month`) and this month's counts of new pages, comparison pages, refreshes and title fixes.
 - `search`: the saved `query_rows` and `question_rows` of the last 28 days against the 28 days before. Question rows carry `pull: "questions"`. When Search Console is not connected, `search.source` is `null`.
+- Leave out of `search` the rows of every page whose `changed` is fewer than 42 days before today (one 28-day window, Search Console's delay, and a margin). Their numbers mix the old page and the new one. Save in the site record that these pages wait, and until which date. A wrong fact on such a page is still a refresh: that pick needs no rows. The weekly review and the analyst keep all rows.
 - `ideas`: questions from buyer material, Search Console rows that no live page claims, and keyword-tool ideas only when the brand already pays for the tool. Tool volumes are rough guides,; never pick from volume alone.
 - `material`: all usable items.
 
@@ -75,7 +83,7 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 - Proof slots: use an image from the product's own site or docs, or one the founder gave. A slot with no image is left out.
 - A refresh updates the same post in place: same URL, same slug.
 - Before publishing, check the date of each competitor item in `uses`. An item older than 90 days sends the job back to the researcher and the function.
-- Read the page back: title, description, byline, dates, schema types and every source link. Record the live URL. Update the site record.
+- Read the page back: title, description, byline, dates, schema types and every source link. Record the live URL. Update the site record, with `changed` set to today and the kind of change.
 - The sitemap's `lastmod` for the page changes only with a real change of the page.
 - Submit the new or changed URL to Bing once: check `BING_WEBMASTER_TOOLS_GET_SUBMISSION_QUOTAS`, then `BING_WEBMASTER_TOOLS_SUBMIT_URLS`. A submission cannot be taken back, so do not retry an unclear result. When Bing Webmaster Tools is not connected, record the submission as skipped; the sitemap carries the URL. Bing does not reach Google.
 - Links: the new page links to the live pages that the function chose. The site record marks the new page as a link target, and the next refresh of a related page adds one link to it.
