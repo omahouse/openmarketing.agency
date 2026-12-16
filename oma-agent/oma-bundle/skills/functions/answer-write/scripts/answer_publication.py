@@ -121,6 +121,27 @@ def build(thread, check, decision, answer, now, handle=None, venues=None, follow
     return draft
 
 
+def _site(venue):
+    return (venue or "").split(":")[0]
+
+
+def recent_from(record, thread, n=8):
+    """The account's last answers on the thread's site, newest first, without this thread: the gates' `recent`."""
+    site = _site(thread.get("venue"))
+    rows = [a for a in record.get("answers", []) if _site(a.get("venue_key")) == site and a.get("thread") != thread.get("id")]
+    rows.sort(key=lambda a: a.get("at") or "", reverse=True)
+    return [{"at": a.get("at"), "community": a.get("venue_key"), "mode": a.get("mode"), "move": a.get("move"),
+             "text": a.get("text") or ""} for a in rows[:n]]
+
+
+def log_answer(record, thread, decision, answer, now):
+    """Write the saved answer to the answers log, once per thread (a rewrite replaces its entry)."""
+    entry = {"thread": thread.get("id"), "venue_key": (thread.get("venue") or "").lower(), "at": now,
+             "mode": decision.get("mode") or answer.get("mode"), "move": answer.get("move"), "text": answer.get("text")}
+    answers = [a for a in record.get("answers", []) if a.get("thread") != entry["thread"]]
+    record["answers"] = answers + [entry]
+
+
 def gate(inp, decision, answer):
     """The FAIL lines of the answer gates, or [] when the answer passes. A skip has nothing to build."""
     import os
@@ -141,6 +162,8 @@ def main(argv):
     for name in ("thread", "check", "decision", "answer"):
         ap.add_argument(name)
     ap.add_argument("--input", required=True, help="the answer-write function input (INPUT.json) the answer was written from")
+    ap.add_argument("--record", help="listening/record.json: the answers log. Its last answers on the site are the "
+                    "gates' `recent`, and the saved answer is written to it")
     ap.add_argument("--now", required=True)
     ap.add_argument("--handle")
     ap.add_argument("--account")
@@ -148,7 +171,12 @@ def main(argv):
     ap.add_argument("--followup", action="store_true")
     a = ap.parse_args(argv)
     files = [json.load(open(f)) for f in (a.thread, a.check, a.decision, a.answer)]
-    failed = gate(json.load(open(a.input)), files[2], files[3])
+    inp = json.load(open(a.input))
+    record = json.load(open(a.record)) if a.record else None
+    if record is not None:
+        body = inp.get("input", inp)
+        body["recent"] = recent_from(record, files[0])  # the log decides, not what the input says
+    failed = gate(inp, files[2], files[3])
     if failed:
         print("answer_publication: the answer did not pass the gates; nothing was built:", file=sys.stderr)
         for line in failed:
@@ -156,7 +184,12 @@ def main(argv):
         return 1
     try:
         venues = json.load(open(a.venues)) if a.venues else None
-        print(json.dumps(build(*files, a.now, a.handle, venues, a.followup, a.account), indent=1, ensure_ascii=False))
+        draft = build(*files, a.now, a.handle, venues, a.followup, a.account)
+        if record is not None:
+            log_answer(record, files[0], files[2], files[3], a.now)
+            with open(a.record, "w") as fh:
+                json.dump(record, fh, indent=1, ensure_ascii=False)
+        print(json.dumps(draft, indent=1, ensure_ascii=False))
     except (ValueError, KeyError) as err:
         print(f"answer_publication: {err}", file=sys.stderr)
         return 1
