@@ -34,6 +34,8 @@ export const nativeCampaignPublication = z.object({
   platform: z.string(), kind: z.enum(["post", "reply", "directory-listing", "product-launch", "pull-request"]),
   // Who posts it: OMA's publisher, or the owner from their own account ("you post"); and until when it is worth it.
   delivery: z.enum(["oma", "person"]).optional(), post_by: z.string().optional(),
+  // Why the owner posts it: the platform doesn't let apps send it, or it isn't connected yet (and how to connect it).
+  person_reason: z.enum(["platform", "not_connected"]).optional(), connect: z.enum(["composio", "own_app"]).optional(),
   directory_terms_url: z.literal("https://shapelessai.com/ai-tools/terms").optional(),
   directory_state: z.enum(["prepared", "submitting", "awaiting-verification", "verifying", "ready-to-publish",
     "publishing-listing", "queued", "live",

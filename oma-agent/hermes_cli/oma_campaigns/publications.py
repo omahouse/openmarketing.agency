@@ -250,6 +250,36 @@ def person_delivery(draft: dict) -> bool:
     return draft.get("delivery") == PERSON_DELIVERY
 
 
+def _connected_platforms(config: dict) -> set[str]:
+    from hermes_cli.oma_campaigns.connection_state import saved_bindings
+
+    try:
+        return set(saved_bindings(config))
+    except ValueError:
+        return set()
+
+
+def person_sends(config: dict, draft: dict) -> bool:
+    """Whether the owner sends this draft, decided now rather than when it was written: a "you post" draft goes
+    to OMA's publisher once its platform is connected and the platform lets OMA send that action."""
+    if not person_delivery(draft):
+        return False
+    return platform_rules.person_only(draft) or draft.get("platform") not in _connected_platforms(config)
+
+
+def _with_delivery(config: dict, view: dict) -> dict:
+    """The view as Approvals shows it: who sends it now and, for the owner, why OMA can't."""
+    if not person_delivery(view):
+        return view
+    if not person_sends(config, view):
+        view = {key: value for key, value in view.items() if key not in ("delivery", "post_by")}
+        return {**view, "delivery": "oma", "delivery_changed": "connected"}
+    if platform_rules.person_only(view):
+        return {**view, "person_reason": "platform"}
+    return {**view, "person_reason": "not_connected",
+            "connect": platform_rules.connect_route(str(view.get("platform") or "")) or "composio"}
+
+
 def _needs_person(draft: dict) -> bool:
     """A person approves this draft in every campaign mode: directory terms to accept, or a product launch."""
     return bool(_directory_terms(draft)) or draft.get("kind") == LAUNCH_KIND
@@ -278,7 +308,7 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
             " ORDER BY p.seq DESC LIMIT ?",
             (before, before, id, id, limit + 1),
         ).fetchall() if conn else []
-    publications = [_view(row) for row in rows[:limit]]
+    publications = [_with_delivery(config, _view(row)) for row in rows[:limit]]
     mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
     relevant = [item["task_id"] for item in publications if item["task_id"] and (
         item["status"] == "publishing" or (item["status"] == "approved" and item["scheduled_at"]))]
@@ -371,7 +401,7 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
         "schedule_editable": bool(view.get("schedule_editable")),
         "calendar_at": at, "calendar_basis": "published" if published else "scheduled" if at else "unscheduled",
         # The owner posts this one from their own account: the calendar must not show it as a post OMA sends.
-        **({"delivery": PERSON_DELIVERY, "post_by": view.get("post_by")} if person_delivery(view) else {}),
+        **({"delivery": PERSON_DELIVERY, "post_by": view.get("post_by")} if person_sends(config, view) else {}),
     }
 
 
@@ -1078,7 +1108,7 @@ def _enqueue(home: Path, directory: Path, config: dict, publication_id: str, rev
         _check_revision(row, revision)
         if (row["status"] != "approved" or row["task_id"] or not row["approved_at"]
                 or (not automatic_approval(config, _view(row)) and not row["approved_by"])
-                or person_delivery(json.loads(row["draft"]))):
+                or person_sends(config, json.loads(row["draft"]))):
             return _view(row)
         publisher, board = _publisher(home, config)
         view = _view(row)
@@ -1155,13 +1185,13 @@ def claim_publication(home: Path, campaign_id: str, agent_id: str, publication_i
         if is_listing and row["status"] == "publishing":
             # The active task may recover a claim interrupted before directory reservation.
             _active_publisher_task(home, board, publisher, row)
-            return {**_view(row), "claim_token": row["claim_token"]}
+            return {**_with_delivery(config, _view(row)), "claim_token": row["claim_token"]}
         if row["status"] != "approved":
             raise PublicationError(409, "This revision is not available to publish.")
         if is_listing or _schedule_version(row):
             _active_publisher_task(home, board, publisher, row)
         token = _claim(conn, row)
-        return {**_view(_row(conn, publication_id)), "claim_token": token}
+        return {**_with_delivery(config, _view(_row(conn, publication_id))), "claim_token": token}
 
 
 def linked_publication_task(directory: Path, task_id: str, *, require_human: bool = False,

@@ -1,9 +1,11 @@
 {
   "description": "What each social and community platform accepts in a post or reply. OMA checks saved publications against the post and reply limits; the rest guides the agents and is explained in the channel's rules file. Platform IDs are integration IDs; channel names the rules file in skills/oma/oma-campaigns/channels/.",
-  "checked": "2026-12-04",
+  "checked": "2026-12-16",
+  "who_posts": "Who sends each action once the platform is connected: api (OMA posts it through the connected account) or person (the API can't, or the platform's rules forbid automating it; the owner posts it). reply answers on the brand's own posts and messages; reply_elsewhere answers in someone else's thread; message is a direct message; profile is the account's name, bio, link and pictures. connect: composio (signing in through Composio is enough) or own_app (the brand adds its own developer app in Composio first). A person step is only for an action marked person, or a platform not connected yet.",
   "platforms": {
     "instagram": {
       "name": "Instagram", "channel": "instagram",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "person", "message": "api", "profile": "person", "connect": "composio"},
       "post": {"media": "required", "media_kinds": ["image", "video"], "max_media": 10, "max_text": 2200,
                "max_hashtags": 30, "public_media_url": true, "media_upload": true,
                "formats": "Feed image, carousel of 2 to 10 images or videos, or a Reel. Stories through the API have no stickers."},
@@ -13,6 +15,7 @@
     },
     "facebook": {
       "name": "Facebook Page", "channel": "facebook",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "person", "message": "api", "profile": "person", "connect": "composio"},
       "post": {"media": "optional", "media_kinds": ["image", "video"], "max_media": 10, "max_text": 63206,
                "formats": "Text, link, photos, video or Reel on a Page. No personal profiles and no Groups through the API."},
       "reply": {"max_text": 8000},
@@ -21,6 +24,7 @@
     },
     "x": {
       "name": "X", "channel": "x",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "person", "message": "api", "profile": "person", "connect": "own_app"},
       "post": {"media": "optional", "media_kinds": ["image", "video"], "max_media": 4, "soft_max_text": 280,
                "max_text": 25000, "soft_max_text_note": "Over 280 characters needs X Premium on the connected account.",
                "thread": true,
@@ -31,51 +35,57 @@
     },
     "linkedin": {
       "name": "LinkedIn", "channel": "linkedin",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "person", "message": "person", "profile": "person", "connect": "composio"},
       "post": {"media": "optional", "media_kinds": ["image", "video", "document"], "max_media": 20, "max_text": 3000,
                "formats": "Text, images, one video, or a PDF document shown as a carousel, from a member or a company page."},
       "reply": {"max_text": 1250},
       "links": "clickable",
-      "messages": {"api": false}
+      "messages": {}
     },
     "tiktok": {
       "name": "TikTok", "channel": "tiktok",
+      "who_posts": {"post": "api", "reply": "person", "reply_elsewhere": "person", "message": "person", "profile": "person", "connect": "own_app"},
       "post": {"media": "required", "media_kinds": ["image", "video"], "max_media": 35, "max_text": 2200,
                "single_video": true, "public_media_url": true,
                "formats": "One vertical video, or a photo post of up to 35 images."},
-      "reply": {"api": false},
+      "reply": {},
       "links": "not_clickable",
-      "messages": {"api": false}
+      "messages": {}
     },
     "youtube": {
       "name": "YouTube", "channel": "youtube",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "api", "message": "person", "profile": "person", "connect": "composio"},
       "post": {"media": "required", "media_kinds": ["video"], "max_media": 1, "max_text": 5000,
                "title": "required", "max_title": 100,
                "formats": "One video with a title; a Short is vertical and at most 3 minutes."},
       "reply": {"max_text": 10000},
       "links": "not_clickable_in_shorts",
-      "messages": {"api": false}
+      "messages": {}
     },
     "threads": {
       "name": "Threads", "channel": "threads",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "api", "message": "person", "profile": "person", "connect": "own_app"},
       "post": {"media": "optional", "media_kinds": ["image", "video"], "max_media": 20, "max_text": 500,
                "public_media_url": true, "media_upload": true,
                "thread": true,
                "formats": "Text, an image, a video or a carousel; a chain is one publication with a line holding only --- between posts."},
       "reply": {"max_text": 500},
       "links": "clickable",
-      "messages": {"api": false}
+      "messages": {}
     },
     "pinterest": {
       "name": "Pinterest", "channel": "pinterest",
+      "who_posts": {"post": "api", "reply": "person", "reply_elsewhere": "person", "message": "person", "profile": "person", "connect": "composio"},
       "post": {"media": "required", "media_kinds": ["image", "video"], "max_media": 5, "max_text": 500,
                "title": "optional", "max_title": 100, "public_media_url": true, "media_upload": true,
                "formats": "A pin with an image or a video on a board, with a destination link."},
-      "reply": {"api": false},
+      "reply": {},
       "links": "clickable",
-      "messages": {"api": false}
+      "messages": {}
     },
     "reddit": {
       "name": "Reddit", "channel": "reddit",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "api", "message": "api", "profile": "person", "connect": "composio"},
       "post": {"media": "optional", "media_kinds": ["image", "video"], "max_media": 20, "max_text": 40000,
                "title": "required", "max_title": 300,
                "formats": "A text, link, image or video post in a subreddit that allows that type."},
@@ -85,6 +95,7 @@
     },
     "discord": {
       "name": "Discord", "channel": "discord_server",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "api", "message": "api", "profile": "person", "connect": "composio"},
       "post": {"media": "optional", "media_kinds": ["image", "video", "document"], "max_media": 10, "max_text": 2000,
                "formats": "A channel message, with attachments."},
       "reply": {"max_text": 2000},
@@ -93,6 +104,7 @@
     },
     "telegram": {
       "name": "Telegram", "channel": "telegram",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "api", "message": "api", "profile": "person", "connect": "composio"},
       "post": {"media": "optional", "media_kinds": ["image", "video", "document"], "max_media": 10, "max_text": 4096,
                "max_text_with_media": 1024,
                "formats": "A channel message, or media with a caption."},
@@ -102,6 +114,7 @@
     },
     "whatsapp": {
       "name": "WhatsApp", "channel": "whatsapp",
+      "who_posts": {"post": "person", "reply": "api", "reply_elsewhere": "person", "message": "api", "profile": "person", "connect": "composio"},
       "post": {"media": "optional", "media_kinds": ["image", "video", "document"], "max_media": 1, "max_text": 4096,
                "max_text_with_media": 1024,
                "formats": "A message to people who opted in; outside 24 hours only an approved template."},
@@ -111,11 +124,12 @@
     },
     "google-business-profile": {
       "name": "Google Business Profile", "channel": "business_profile",
+      "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "person", "message": "person", "profile": "person", "connect": "composio"},
       "post": {"media": "optional", "media_kinds": ["image"], "max_media": 1, "max_text": 1500,
                "formats": "An update, offer or event on a location's profile."},
       "reply": {"max_text": 4096},
       "links": "clickable",
-      "messages": {"api": false}
+      "messages": {}
     }
   }
 }

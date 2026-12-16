@@ -49,6 +49,8 @@ const publication = nativeCampaignPublication
     /** "person": the owner posts it from their own account and taps "I posted it"; OMA never posts it. */
     ...(value.delivery === "person" && { delivery: "person" as const }),
     ...(value.delivery === "person" && instant(value.post_by) && { postBy: instant(value.post_by) as string }),
+    ...(value.delivery === "person" && value.person_reason && { personReason: value.person_reason }),
+    ...(value.delivery === "person" && value.connect && { connect: value.connect }),
     ...(value.directory_state && { directoryState: value.directory_state }),
     ...(value.directory_detail && { directoryDetail: value.directory_detail }),
     ...(value.directory_sent_at && { directorySentAt: value.directory_sent_at }),

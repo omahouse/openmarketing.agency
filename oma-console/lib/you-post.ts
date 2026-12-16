@@ -3,6 +3,8 @@
  * Every screen that shows one says the same few things, from here, so none of them says it "goes out" on its own.
  */
 
+import { platformName } from "./publication-labels";
+
 type Delivered = { delivery?: "oma" | "person" | null; status: string };
 
 /** The owner posts this one from their own account. */
@@ -13,6 +15,22 @@ export const readyToPost = (item: Delivered) => personPosts(item) && item.status
 
 /** Before approval, beside the draft. */
 export const youPostNote = "You post this one from your own account once you approve it. OMA doesn’t post it.";
+
+type Why = { platform: string; personReason?: "platform" | "not_connected"; connect?: "composio" | "own_app" };
+
+/** Before approval: why the owner posts this one, so it never reads as OMA being careful. */
+export function youPostWhy(item: Why) {
+  const name = platformName(item.platform);
+  if (item.personReason === "platform") return `${name} doesn’t let apps post this, so you post it from your own account once you approve it.`;
+  if (item.personReason === "not_connected") return item.connect === "own_app"
+    ? `${name} isn’t connected yet, so you post this one for now. Add your ${name} app in Tools and OMA posts it.`
+    : `${name} isn’t connected yet, so you post this one for now. Connect ${name} and OMA posts it.`;
+  return youPostNote;
+}
+
+/** Where the owner connects the platform, when connecting it lets OMA post. */
+export const youPostConnectHref = (item: Why, campaignId: string) =>
+  item.personReason === "not_connected" ? `/campaigns/${encodeURIComponent(campaignId)}?view=tools` : "";
 
 /** Once approved. */
 export const youPostApproved = "Approved. Post it from your account, then tap “I posted it”.";

@@ -23,7 +23,7 @@ import { draftAboutPrefix } from "@/lib/draft-chat";
 import { draftHeadline, draftShape, shapeLabel, shapeWord, type DraftShape } from "@/lib/draft-identity";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import { personPosts, readyToPost, youPostApproved, youPostNote, youPostStatus, youPosted } from "@/lib/you-post";
+import { personPosts, readyToPost, youPostApproved, youPostStatus, youPostWhy, youPosted } from "@/lib/you-post";
 
 const numbers = new Intl.NumberFormat("en");
 const statusLabels: Partial<Record<string, string>> = {
@@ -229,7 +229,7 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
             </option>)}
           </select>
         </p>}
-        {pending && person && <p className="ap-note">{youPostNote}</p>}
+        {pending && person && <p className="ap-note">{youPostWhy(item)}</p>}
         {error && <p className="ds-problem" role="alert">{error}</p>}
         {notice && <p className="flash" role="status"><Check size={18} strokeWidth={2.6} aria-hidden="true" />{notice}
           {done && <Link href={back.href}>Back to {back.label}</Link>}</p>}

@@ -238,3 +238,14 @@ test("the draft page says who posts it, and once approved shows the steps to pos
   assert.match(posted, /<span class="de-pill" data-status="published">You posted it<\/span>/);
   assert.doesNotMatch(posted, /Went out|I posted it/);
 });
+
+test("the you-post note says why the owner posts it and offers the connection when that is the reason", async () => {
+  const { youPostConnectHref, youPostWhy } = await import("../lib/you-post");
+  const forbidden = { platform: "x", personReason: "platform" as const };
+  assert.match(youPostWhy(forbidden), /doesn’t let apps post this/);
+  assert.equal(youPostConnectHref(forbidden, "posts"), "");
+  const notConnected = { platform: "x", personReason: "not_connected" as const, connect: "own_app" as const };
+  assert.match(youPostWhy(notConnected), /isn’t connected yet.*Add your .* app in Tools and OMA posts it/);
+  assert.equal(youPostConnectHref(notConnected, "founder-posts"), "/campaigns/founder-posts?view=tools");
+  assert.match(youPostWhy({ platform: "linkedin", personReason: "not_connected", connect: "composio" }), /Connect .* and OMA posts it/);
+});

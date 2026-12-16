@@ -63,7 +63,7 @@
           "description": "What a reply answers: a post (the reply is a comment on it), a comment (the reply goes under that comment), a chat message, or a review. OMA reads it from the platform's ID or link when it is left out."
         },
         "title": {"$ref": "#/$defs/title", "description": "The post's title, such as a Reddit, Hacker News or YouTube title."},
-        "community": {"$ref": "#/$defs/label", "description": "Where it was posted, as the platform names it: r/selfhosted, #ai-tools, a group or a page."},
+        "community": {"$ref": "#/$defs/label", "description": "Where it was posted, as the platform names it: r/selfhosted, #ai-tools, a group or a page."}, "elsewhere": {"type": "boolean", "description": "true when the reply goes in someone else's thread (a post, comment or video the brand did not make and was not asked in). Leave it out for answers on the brand's own posts, its mentions and its messages."},
         "posted_at": {"$ref": "#/$defs/instant"},
         "stats": {"$ref": "#/$defs/stats"},
         "parent": {

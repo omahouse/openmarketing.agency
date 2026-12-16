@@ -38,7 +38,7 @@ import type { CampaignPublication } from "@/lib/server/agent-publications";
 import type { CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-workspace";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
-import { personPosts, youPostNote } from "@/lib/you-post";
+import { personPosts, youPostConnectHref, youPostWhy } from "@/lib/you-post";
 import { answerFailures } from "@/lib/action-failure";
 
 type UpdatePublication = typeof updateCampaignPublicationAction;
@@ -546,7 +546,8 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
       </div>
       <NativePreview item={item} />
       <div className="cmp-dcard-actions">
-        {person && <p className="cmp-note">{youPostNote}</p>}
+        {person && <p className="cmp-note">{youPostWhy(item)}{youPostConnectHref(item, campaignId)
+          && <> <Link href={youPostConnectHref(item, campaignId)}>Connect {platformName(item.platform)}</Link></>}</p>}
         {result.error && !pending && <p className="cmp-problem" role="alert">{result.error}</p>}
         <span className="cmp-dcard-buttons">
           {/* The draft's own editor: its words changed in place, beside a chat with the agent that wrote it. */}
