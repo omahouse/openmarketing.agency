@@ -196,14 +196,16 @@ def _ctx_parent_results(lines: list[str], conn: sqlite3.Connection, task_id: str
 
 def _ctx_role_history(lines: list[str], conn: sqlite3.Connection, task: Task, now: int) -> None:
     """The assignee's 5 most recent completed runs on OTHER tasks — implicit
-    role continuity without wiring anything into SOUL.md / MEMORY.md."""
+    role continuity without wiring anything into SOUL.md / MEMORY.md. Archived
+    cards are left out: archiving is how an operator retires old work, so a
+    fresh start must not see it again here."""
     if not task.assignee:
         return
     role_rows = conn.execute(
         "SELECT t.id, t.title, r.summary, r.ended_at "
         "FROM task_runs r JOIN tasks t ON r.task_id = t.id "
         "WHERE r.profile = ? AND r.task_id != ? "
-        "  AND r.outcome = 'completed' "
+        "  AND r.outcome = 'completed' AND t.status != 'archived' "
         "ORDER BY r.ended_at DESC LIMIT 5", (task.assignee, task.id),
     ).fetchall()
     if not role_rows:
