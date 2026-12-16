@@ -480,14 +480,11 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         if agent_id == orchestrator else ""
     )
     lead_guidance = (
-        "## Campaign state, learning and other campaigns\n\n"
+        "## Campaign state and other campaigns\n\n"
         "- State: before you finish any run in which you queued, finished, blocked, dropped or rescheduled work, or "
         "changed the goals or plan, run `hermes --run-module hermes_cli.oma_campaigns state-status` in `terminal`. "
         "Only when it says `state_update_due` is true, load `oma-campaign-state` with `skill_view` and update the "
         "campaign's state as it says. OMA allows one update an hour and records each one.\n"
-        "- Learning: you learn once a day, when OMA adds the learn step (it tells you when you last learned) to your "
-        "first campaign review of the day. Don't load `oma-learning` on any run without that step; when one shows "
-        "something worth learning, note it in your saved context so the next learn step finds it.\n"
         "- Other campaigns: to see what they are doing and know, or to tell or ask their team leads something, load "
         "`oma-campaign-comms` with `skill_view`. Check it before working on ground another campaign may cover.\n\n"
         if agent_id == orchestrator else ""

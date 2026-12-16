@@ -2,8 +2,7 @@
 
 Learning happens once a day, inside the orchestrator's scheduled ``campaign-review``: the first review fire of each
 UTC day ends with ``LEARN_STEP`` (``claim_daily_learning`` records the day), and the day's other fires don't. No card
-and no other scheduled job learns; the team lead's SOUL (``install.campaign_soul``) says so, so it doesn't load the
-skill on other runs. The team lead loads ``oma-learning``
+and no other scheduled job carries the step. The team lead loads ``oma-learning``
 and explores what happened since it last learned (the campaign's history and board, its results, other campaigns,
 changes in the world it works in). No code decides what counts as new; the team lead judges whether any of it teaches
 something, and only then records it in ``learnings.md`` and revises the goals or plan with ``plan-save``.
