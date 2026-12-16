@@ -12,6 +12,7 @@ import { useEffect, useId, useMemo, useState, useTransition, type ReactNode } fr
 import { ArrowLeft, Check, Pencil, RotateCcw, TriangleAlert } from "lucide-react";
 
 import { YouPost } from "@/app/(console)/(workspace)/approvals/you-post";
+import { ConnectToApprove } from "@/components/connect-to-approve";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { CampaignChatContext, type CampaignChat } from "@/components/campaign-chat-context";
 import { NativePreview, PlatformMark, characterBudget, editsInPlace, titleBudget } from "@/components/native-preview";
@@ -214,9 +215,10 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
             onClick={() => { setText(item.content.text); setTitle(item.content.title ?? ""); }}>
             <RotateCcw size={14} aria-hidden="true" />Undo changes</button>}
           {dirty && <button type="button" className="cb wh q-cush" disabled={busy || !text.trim()} onClick={() => run("edit")}>Save</button>}
-          <button type="button" className="cb pri q-cush" disabled={busy || !text.trim() || (choosing && !account)}
+          {item.needsConnection ? <ConnectToApprove item={item} campaignId={campaign.id} className="cb wh q-cush" />
+            : <button type="button" className="cb pri q-cush" disabled={busy || !text.trim() || (choosing && !account)}
             onClick={() => run(dirty ? "edit-approve" : "approve")}>
-            <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? (dirty ? "Saving…" : "Approving…") : dirty ? "Save and approve" : approveWord(item)}</button>
+            <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? (dirty ? "Saving…" : "Approving…") : dirty ? "Save and approve" : approveWord(item)}</button>}
         </div>}
       </header>
       <div className="de-main">

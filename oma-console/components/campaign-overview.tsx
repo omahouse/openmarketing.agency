@@ -15,6 +15,7 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil
 import type { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import type { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
+import { ConnectToApprove } from "@/components/connect-to-approve";
 import { CrewAvatar, Cushion, objects } from "@/components/design-system";
 import { CampaignChatContext, type ChatAbout } from "@/components/campaign-chat-context";
 import { RunView } from "@/components/campaign-run-view";
@@ -560,7 +561,9 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
             <Pencil size={15} aria-hidden="true" />Edit</Link></Cushion>
           {onAsk && <Cushion type="button" tone="white" className="cmp-act" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</Cushion>}
           {missed !== null && <Cushion asChild tone="white" className="cmp-act"><Link href={review}>Pick a new time</Link></Cushion>}
-          {item.accountChoice === "choose"
+          {item.needsConnection
+            ? <ConnectToApprove item={item} campaignId={campaignId} />
+            : item.accountChoice === "choose"
             ? <Cushion asChild tone="navy" className="cmp-act"><Link href={review}>Choose account</Link></Cushion>
             : (
               <form action={action}>

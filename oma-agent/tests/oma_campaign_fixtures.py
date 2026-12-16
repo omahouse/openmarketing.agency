@@ -16,6 +16,13 @@ def bundle(tmp_path, monkeypatch):
     from hermes_cli.oma_campaigns import __main__ as cli
 
     monkeypatch.setattr(default_plugins, "spawn_install", lambda _path: True)
+    from hermes_cli.oma_campaigns import platform_rules, publications
+
+    # Approval waits for the platform's connection. A test campaign that saved none counts every social platform as
+    # connected; a test that writes its own integration_connections gets the real answer.
+    connected = publications._connected_platforms
+    monkeypatch.setattr(publications, "_connected_platforms", lambda config: connected(config)
+                        if "integration_connections" in config else set(platform_rules.rules()))
     home = tmp_path / ".hermes"
     home.mkdir()
     monkeypatch.setenv("HERMES_HOME", str(home))

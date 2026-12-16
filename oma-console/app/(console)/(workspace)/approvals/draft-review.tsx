@@ -30,6 +30,7 @@ import { directoryProgress } from "./directory-progress";
 import { ListingSignIn } from "./listing-account";
 import { approveLabel, approvedLine, entryKey, isSubmission, missedTimeLine, readyToPost, sameTimeAhead, type Entry } from "./queue";
 import { sendDraftNote } from "./send-note";
+import { ConnectToApprove } from "@/components/connect-to-approve";
 import { YouPost } from "./you-post";
 
 const numbers = new Intl.NumberFormat("en");
@@ -235,10 +236,11 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
         <Pencil size={15} aria-hidden="true" />Edit</Link>}
       {content.text && <button type="button" className={"cb wh q-cush" + (canEditCopy(publication) && !dirty ? "" : " ml")} onClick={() => setAsking(!asking)}
         aria-expanded={asking}><MessageSquare size={15} aria-hidden="true" />Ask for changes</button>}
-      <button type="button" className="cb pri q-cush" disabled={busy || !text.trim() || (choosing && !account)}
+      {publication.needsConnection ? <ConnectToApprove item={publication} campaignId={campaignId} className="cb wh q-cush" />
+        : <button type="button" className="cb pri q-cush" disabled={busy || !text.trim() || (choosing && !account)}
         onClick={() => run({ operation: dirty ? "edit-approve" : "approve", ...(dirty && words), ...(choosing && { account_id: account }) }, () => undefined)}>
         <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Approving…" : dirty ? "Save and approve"
-          : now === null ? "Approve" : approveLabel(publication, now)}</button>
+          : now === null ? "Approve" : approveLabel(publication, now)}</button>}
     </div>}
     {ready && <YouPost item={publication} text={text} busy={busy} dirty={dirty} now={now} run={(fields) => run(fields, () => undefined)} />}
     {!pending && !ready && canDelete(publication) && <div className="ap-acts">

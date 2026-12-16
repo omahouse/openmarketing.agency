@@ -61,7 +61,7 @@ def _campaign(bundle, mode: str = "approve", brand: dict | None = None) -> Path:
      "exactly one video"),
     (_post("telegram", "x" * 1100, media=[IMAGE]), "captions with media are at most 1,024"),
     ({"kind": "reply", "platform": "tiktok", "content": {"text": "Thanks!"}, "target": {"id": "c1"}},
-     "can't be sent through the API"),
+     "doesn't let OMA send this reply through its API"),
 ])
 def test_drafts_that_a_platform_would_refuse_are_named_before_review(draft, problem):
     errors, _ = platform_rules.check(draft)

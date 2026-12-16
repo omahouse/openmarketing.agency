@@ -262,24 +262,47 @@ def _connected_platforms(config: dict) -> set[str]:
 
 
 def person_sends(config: dict, draft: dict) -> bool:
-    """Whether the owner sends this draft, decided now rather than when it was written: a "you post" draft goes
-    to OMA's publisher once its platform is connected and the platform lets OMA send that action."""
+    """Whether the owner sends this draft, decided now rather than when it was written. Only an action the platform
+    keeps from apps stays with the owner. A missing connection is never a reason: on a platform OMA can connect to,
+    the draft waits for that connection (:func:`needs_connection`) and OMA sends it."""
     if not person_delivery(draft):
         return False
-    return platform_rules.person_only(draft) or draft.get("platform") not in _connected_platforms(config)
+    if platform_rules.person_only(draft):
+        return True
+    platform = draft.get("platform")
+    if isinstance(platform, str) and platform_rules.connect_route(platform):
+        return False
+    return platform not in _connected_platforms(config)
+
+
+def needs_connection(config: dict, draft: dict) -> str | None:
+    """The platform to connect before this draft can be approved, because OMA sends it through that connection.
+    None when the platform is connected, has no connection to make, or keeps this action for a person."""
+    platform = draft.get("platform")
+    if not isinstance(platform, str) or not platform_rules.connect_route(platform) or platform_rules.person_only(draft):
+        return None
+    return None if platform in _connected_platforms(config) else platform
+
+
+def _connect_first(platform: str) -> str:
+    name = platform_rules.rules()[platform]["name"]
+    return (f"{name} isn't connected. Connect it in the campaign's Tools, then approve: OMA posts this through "
+            "that connection.")
 
 
 def _with_delivery(config: dict, view: dict) -> dict:
-    """The view as Approvals shows it: who sends it now and, for the owner, why OMA can't."""
-    if not person_delivery(view):
-        return view
-    if not person_sends(config, view):
+    """The view as Approvals shows it: who sends it now, why the owner sends it, or the connection approval waits on."""
+    if person_delivery(view):
+        if person_sends(config, view):
+            if platform_rules.person_only(view):
+                return {**view, "person_reason": "platform"}
+            return {**view, "person_reason": "not_connected",
+                    "connect": platform_rules.connect_route(str(view.get("platform") or "")) or "composio"}
         view = {key: value for key, value in view.items() if key not in ("delivery", "post_by")}
-        return {**view, "delivery": "oma", "delivery_changed": "connected"}
-    if platform_rules.person_only(view):
-        return {**view, "person_reason": "platform"}
-    return {**view, "person_reason": "not_connected",
-            "connect": platform_rules.connect_route(str(view.get("platform") or "")) or "composio"}
+        view = {**view, "delivery": "oma"}
+    if platform := needs_connection(config, view):
+        return {**view, "needs_connection": {"platform": platform, "connect": platform_rules.connect_route(platform)}}
+    return view
 
 
 def _needs_person(draft: dict) -> bool:
@@ -290,7 +313,7 @@ def _needs_person(draft: dict) -> bool:
 def automatic_approval(config: dict, draft: dict) -> bool:
     """Whether OMA approves this draft itself: anything in yolo mode, and replies in approve mode when the campaign
     lets replies go out automatically (``replies: auto``). Never what a person must approve, never in control mode."""
-    if _needs_person(draft):
+    if _needs_person(draft) or needs_connection(config, draft):
         return False
     mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
     return mode == "yolo" or (mode == "approve" and draft.get("kind") == "reply" and config.get("replies") == "auto")
@@ -652,6 +675,8 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
         _check_revision(row, revision)
         if row["status"] == "draft":
             raise PublicationError(409, "Set the publication's exact destination before approving it.")
+        if row["status"] == "pending_approval" and (platform := needs_connection(config, json.loads(row["draft"]))):
+            raise PublicationError(409, _connect_first(platform))
         picked = _account_pick(row, account_id) if row["status"] == "pending_approval" else None
         if picked is not None:
             conn.execute("UPDATE publications SET chosen_account = ? WHERE id = ?",
@@ -1145,7 +1170,7 @@ def _enqueue(home: Path, directory: Path, config: dict, publication_id: str, rev
         _check_revision(row, revision)
         if (row["status"] != "approved" or row["task_id"] or not row["approved_at"]
                 or (not automatic_approval(config, _view(row)) and not row["approved_by"])
-                or person_sends(config, json.loads(row["draft"]))):
+                or person_sends(config, json.loads(row["draft"])) or needs_connection(config, json.loads(row["draft"]))):
             return _view(row)
         publisher, board = _publisher(home, config)
         view = _view(row)

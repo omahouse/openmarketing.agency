@@ -715,11 +715,16 @@ def create(home: Path, definition: Path) -> dict:
 
 
 def _unconnectable_tools(config: dict) -> list[str]:
-    """Return the declared tools an operator can't connect, unless the campaign already routes them."""
+    """Return the declared tools an operator can't connect, unless the campaign already routes them. A social platform
+    the brand connects with its own developer app (X, Threads, TikTok) can be connected in Campaign → Tools, so the
+    campaign plans it from the start and its posts wait in Approvals for that connection."""
+    from hermes_cli.oma_campaigns import platform_rules
+
     catalog = integration_catalog()
     routed = {key for key, binding in saved_bindings(config).items() if binding}
     return [key for key in selected_ids(config)
-            if key not in routed and not (key in catalog and connectable(catalog[key]))]
+            if key not in routed and not (key in catalog and connectable(catalog[key]))
+            and platform_rules.connect_route(key) != "own_app"]
 
 
 def install(home: Path, campaign_id: str) -> dict:

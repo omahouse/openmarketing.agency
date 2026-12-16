@@ -164,7 +164,7 @@ A measure that no connected tool can give goes under the plan's gaps; the review
 ## Fallbacks
 | Failure | Action |
 |---|---|
-| X not connected | The X drafts are saved as "you post"; Approvals offers the founder the X connection, and once X is connected OMA posts every X draft approved after that itself. Until then the founder posts the approved text and the publisher records the URL. |
+| X not connected | Plan and draft X posts as usual. Until X is connected, their Approve button is locked and leads the founder to Campaign → Tools; then the founder approves and OMA posts them. Never drop X from the plan and never save an X post as "you post" for this reason. |
 | LinkedIn not connected, or the founder's token ended (60 days) | Assisted for that week; ask the founder to sign in again. Warn 7 days before day 60. |
 | A LinkedIn document fails, or the connector cannot post one | Post the pages as images (2 to 20), or the founder uploads the PDF. |
 | X refuses a post as a duplicate | Write it again; never send the same request again. |

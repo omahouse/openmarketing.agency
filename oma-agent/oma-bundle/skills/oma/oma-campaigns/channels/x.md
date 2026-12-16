@@ -23,8 +23,7 @@ Checked 2026-11-23.
 
 ## Connection
 Composio has no managed sign-in for X, so the brand connects its own app once: an X developer app (a Web App, Automated App or Bot with OAuth 2.0), on an X API access level that allows the posting and reading the plan needs, added in Composio as a custom auth config ([setup](https://docs.composio.dev/toolkits/twitter)), then signed in from **Campaign → Tools**. After that, posting is as automatic as on any other connected channel.
-- Until it's connected, leave X out of `integrations` (campaign creation refuses it) and say in the campaign proposal, once, that X starts when the brand adds its app in Campaign → Tools. Put the effort on connected channels meanwhile; never create a card or a person step for the connection.
-- When a later review finds X connected and added to the campaign, start its plan step then.
+- Declare X in `integrations` whenever the plan posts there, connected or not, and plan and draft X posts like any other channel's. Until X is connected, each X draft's Approve button is locked and leads the owner to Campaign → Tools; once X is connected, the owner approves and OMA posts. Never drop X from the plan, never save an X draft as "you post" because X isn't connected, and never create a card or a person step for the connection.
 
 ## Profile
 - Name, bio, location, website, profile picture and header are set only through X's v1.1 profile endpoints (`account/update_profile`, `account/update_profile_image`, `account/update_profile_banner`), which need OAuth 1.0a user keys. Composio's X toolkit connects with OAuth 2.0 only and has no profile action, so these calls return 403 "You are not permitted to use OAuth2 on this endpoint" and no reconnect changes that (checked 2026-12-09).
