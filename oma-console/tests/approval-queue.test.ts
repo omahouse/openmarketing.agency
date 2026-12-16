@@ -23,7 +23,7 @@ const require = createRequire(import.meta.url);
 // The reader's clock: null as on the server, unless a test sets the minute it reads the page at.
 let clock: number | null = null;
 for (const [path, exports] of Object.entries<Record<string, unknown>>({
-  "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}) },
+  "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) },
   "../app/actions/tasks.ts": { answerBlockedTask: async () => ({}) },
   "../app/actions/chat.ts": { sendChatMessage: async () => ({ ok: true }) },
   "../components/use-now.ts": { useNow: () => clock },
@@ -403,4 +403,24 @@ test("a Reel shows as a playable vertical video, and a carousel can mix pictures
   assert.match(html, /<video class="np-ig-photo" src="\/preview-files\/t\/reel\.mp4" aria-label="The decision clock, beat by beat" controls=""/);
   assert.match(html, /<span class="np-ig-count" aria-hidden="true">Reel<\/span>/);
   assert.doesNotMatch(html, /has no preview yet/);
+});
+
+test("a failed sign-in check waits in Blockers with the form that saves another account", () => {
+  const login = { url: "https://app.tallyloop.example", why: "The tutorials record your app.", noSignIn: false,
+    saved: { id: "vault_1", origin: "https://app.tallyloop.example", identifier: "demo@tallyloop.example", state: "failed" as const,
+      note: "It asks for a code by email." } };
+  const check = { ...blockedTask("t5", "2035-01-01T06:00:00+00:00", []), title: "Check the app sign-in", assignee: "launch__producer",
+    summary: "It asks for a code by email." };
+  const html = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [check], more: 0 }, appLogins: { launch: login } }));
+  assert.match(html, /<h2 class="q-h">Check the app sign-in<\/h2><p class="q-p">It asks for a code by email\.<\/p><div class="app-login-fix">/);
+  assert.match(html, /name="identifier" value="demo@tallyloop\.example"/);
+  assert.match(html, />Save and try again</);
+  assert.match(html, /placeholder="Tell Producer what to do"/, "the person can still answer in words");
+
+  // Another campaign's product, or another task, gets no form.
+  const other = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [check], more: 0 }, appLogins: {} }));
+  assert.doesNotMatch(other, /app-login-fix/);
+  const task = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [blockedTask("t6", "2035-01-01T06:00:00+00:00", [])], more: 0 },
+    appLogins: { launch: login } }));
+  assert.doesNotMatch(task, /app-login-fix/);
 });

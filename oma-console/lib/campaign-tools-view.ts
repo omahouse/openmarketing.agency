@@ -158,6 +158,14 @@ export function needsAppLogin(login: { noSignIn: boolean; saved: object | null }
   return Boolean(login && !login.saved && !login.noSignIn);
 }
 
+/** The title OMA gives the card that tries a saved account; blocked, it means the sign-in failed. */
+export const appLoginCheckTitle = "Check the app sign-in";
+
+/** What the owner must still do about the product's sign-in: add an account, or replace one that failed. */
+export function appLoginProblem(login: { noSignIn: boolean; saved: { state: string } | null } | undefined) {
+  return needsAppLogin(login) ? "missing" as const : login?.saved?.state === "failed" ? "failed" as const : undefined;
+}
+
 /** How a tool can be connected: through Composio, or on the user's own server. */
 export type ToolWay = "connect" | "self";
 

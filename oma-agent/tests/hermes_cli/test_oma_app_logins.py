@@ -54,7 +54,7 @@ def _campaign(home):
 
 def _cards(home):
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=BOARD) as conn:
-        return [task for task in kb.list_tasks(conn) if task.created_by == app_logins.AUTHOR]
+        return [task for task in kb.list_tasks(conn, include_archived=True) if task.created_by == app_logins.AUTHOR]
 
 
 def _save(home, **changes):
@@ -114,6 +114,19 @@ def test_saving_for_a_campaign_that_has_not_started_queues_no_card_and_reports_n
     assert [login["identifier"] for login in app_logins.list_logins(home)] == ["other"]
 
 
+def test_a_failed_check_waits_in_approvals_until_a_new_account_replaces_it(home):
+    _save(home)
+    [first] = _cards(home)
+    assert first.title == app_logins.CHECK_TITLE and "kanban_block" in first.body and "needs_input" in first.body
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=BOARD) as conn:
+        assert kb.block_task(conn, first.id, reason="It asks for a code by email.", kind="needs_input")
+    _save(home, identifier="second@tallyloop.example")
+    by_id = {card.id: card for card in _cards(home)}
+    assert by_id[first.id].status == "archived", "the old account's question is closed"
+    [new] = [card for card in by_id.values() if card.id != first.id]
+    assert new.status != "archived" and "second@tallyloop.example" in new.body
+
+
 def test_a_new_account_replaces_the_old_one_and_starts_unchecked(home):
     _save(home)
     app_logins.record_check(home, APP, "failed", "Wrong password.")
@@ -122,7 +135,7 @@ def test_a_new_account_replaces_the_old_one_and_starts_unchecked(home):
     [login] = app_logins.list_logins(home)
     assert (login["app"], login["origin"], login["identifier"]) == (APP, "https://auth.tallyloop.example", "demo")
     assert app_logins.status(home, _campaign(home))["state"] == "pending"
-    assert len(_cards(home)) == 2
+    assert [card.status for card in _cards(home)].count("archived") == 1 and len(_cards(home)) == 2
 
     app_logins.remove(home, login["id"])
     assert app_logins.status(home, _campaign(home))["state"] == "missing"

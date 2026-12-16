@@ -6,9 +6,9 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { AppLoginSettings } from "../components/app-login";
+import { AppLoginAlert, AppLoginFix, AppLoginSettings } from "../components/app-login";
 import { CampaignConnect } from "../components/campaign-connect";
-import { toolConnected, unconnectedTools } from "../lib/campaign-tools-view";
+import { appLoginProblem, toolConnected, unconnectedTools } from "../lib/campaign-tools-view";
 import { readToolsLaterCookie, toolsLaterCampaigns, toolsLaterCookieValue } from "../lib/tools-later";
 import type { CampaignToolConnections, ToolIntegration } from "../lib/server/agent-workspace";
 
@@ -145,4 +145,25 @@ test("the Setup tab shows whether the account works, and never its password", ()
   assert.match(render({ ...product, saved: { ...account, state: "failed", note: "It asks for a code by email." } }),
     /role="alert">demo@tallyloop\.example · OMA couldn’t sign in: It asks for a code by email\./);
   assert.match(render({ ...product, noSignIn: true }), /Opens without a sign-in<\/span>/);
+});
+
+test("the Overview warns while the account is missing or failed, and Approvals offers the form to fix it", () => {
+  const failed = { ...product, saved: { ...account, state: "failed" as const, note: "It asks for a code by email." } };
+  assert.equal(appLoginProblem(product), "missing");
+  assert.equal(appLoginProblem(failed), "failed");
+  assert.equal(appLoginProblem({ ...product, saved: account }), undefined, "a saved account waits for its check quietly");
+  assert.equal(appLoginProblem({ ...product, noSignIn: true }), undefined);
+
+  const alert = (login: ComponentProps<typeof AppLoginAlert>["login"]) =>
+    renderToStaticMarkup(createElement(AppLoginAlert, { login, href: "/campaigns/launch?view=settings#app-sign-in" }));
+  assert.match(alert(product), /<strong>app\.tallyloop\.example needs a test account<\/strong>[^]*>Add account<\/a>/);
+  assert.match(alert(failed), /<strong>OMA couldn’t sign in to app\.tallyloop\.example<\/strong><span>It asks for a code by email\. Save another account, and OMA tries again\.<\/span>[^]*href="\/campaigns\/launch\?view=settings#app-sign-in"[^>]*>Fix account</);
+  assert.equal(alert({ ...product, saved: { ...account, state: "works" } }), "");
+
+  const fix = renderToStaticMarkup(createElement(AppLoginFix, { campaignId: "launch", login: failed, update: async () => ({}), onSaved: () => {} }));
+  assert.match(fix, /OMA closes this question and tries the new one\./);
+  assert.match(fix, /name="identifier" value="demo@tallyloop\.example"/, "the saved email is filled in");
+  assert.match(fix, /type="password"[^>]*name="password"/);
+  assert.doesNotMatch(fix, /value="[^"]*w0rd/);
+  assert.match(fix, />Save and try again</);
 });

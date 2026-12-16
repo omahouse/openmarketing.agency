@@ -42,6 +42,10 @@ CHECKS = "checks.json"
 _OPEN = "no_sign_in"
 #: Ahead of the kickoff tasks: a wrong password should show before the work that needs it.
 CHECK_PRIORITY = 10
+#: The Console knows the check card by this title: blocked, it shows the account form in Approvals.
+CHECK_TITLE = "Check the app sign-in"
+#: Open check cards a new account replaces. A running one finishes with the account it started with.
+_SUPERSEDED = {"todo", "ready", "blocked", "triage"}
 _CLOSED = {"done", "archived"}
 _MAX_NOTE = 300
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -241,8 +245,11 @@ def _check_body(origin: str, identifier: str) -> str:
         "can't pass, or refuses the account, the sign-in failed.",
         f"4. Save the result: `{CLI} app-login checked {origin} works`, or "
         f"`{CLI} app-login checked {origin} failed --note \"<what the page showed, in one plain sentence>\"`.",
+        "5. If it worked, complete this card. If it failed, block this card with `kanban_block`, kind `needs_input`, and "
+        "the same sentence as its user summary: the owner sees it in Approvals with the form to save another account, "
+        "and saving one queues a new check.",
         "",
-        "Change nothing in the account. In your result, say whether it worked, and what a person must do if it did not.",
+        "Change nothing in the account.",
     ])
 
 
@@ -252,12 +259,17 @@ def _queue_check(home: Path, campaign: dict, *, origin: str, identifier: str, lo
         if installed["state"] != "installed" or not installed.get("kanban_board"):
             return None  # `queue_check_at_start` asks once the campaign has a board
         board = installed["kanban_board"]
+        key = f"{AUTHOR}:{campaign['id']}:{login_id}"
         with connect_closing(board=board) as conn:
+            # The account the other cards check is gone, so they would only ask the owner again.
+            for task in kanban_db.list_tasks(conn):
+                if task.created_by == AUTHOR and task.status in _SUPERSEDED and task.idempotency_key != key:
+                    kanban_db.archive_task(conn, task.id)
             return kanban_db.create_task(
                 conn, board=board, assignee=_signs_in(campaign, home), created_by=AUTHOR, priority=CHECK_PRIORITY,
-                title="Check the app sign-in", body=_check_body(origin, identifier), workspace_kind="scratch",
+                title=CHECK_TITLE, body=_check_body(origin, identifier), workspace_kind="scratch",
                 user_summary=f"Sign in to {urlsplit(origin).hostname} once with the test account you saved.",
-                idempotency_key=f"{AUTHOR}:{campaign['id']}:{login_id}")
+                idempotency_key=key)
 
 
 def queue_check_at_start(home: Path, campaign: dict) -> None:

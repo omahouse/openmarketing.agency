@@ -6,11 +6,13 @@
 
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
+import Link from "next/link";
 import { Check, KeyRound } from "lucide-react";
 
 import { updateAppLoginAction, type AppLoginResult } from "@/app/actions/workspace";
-import { Cushion } from "@/components/design-system";
+import { Cushion, objects } from "@/components/design-system";
+import { appLoginProblem } from "@/lib/campaign-tools-view";
 import type { CampaignAppLogin } from "@/lib/server/agent-workspace";
 
 export type UpdateAppLogin = typeof updateAppLoginAction;
@@ -30,13 +32,16 @@ export function appLoginState({ state, note }: NonNullable<CampaignAppLogin["sav
       : "OMA tries it once when the campaign runs";
 }
 
-function AppLoginForm({ campaignId, login, update, submit }: {
+export function AppLoginForm({ campaignId, login, update, submit, onSaved }: {
   campaignId: string; login: CampaignAppLogin; update: UpdateAppLogin; submit: string;
+  /** After a save: OMA queued a new sign-in check. */
+  onSaved?: () => void;
 }) {
   const id = useId();
   const [url, setUrl] = useState(login.saved?.origin ?? login.url);
   const [identifier, setIdentifier] = useState(login.saved?.identifier ?? "");
   const [result, action, pending] = useActionState<AppLoginResult, FormData>(update.bind(null, campaignId), {});
+  useEffect(() => { if (result.done) onSaved?.(); }, [result, onSaved]);
   return (
     <form action={action} className="app-login-form">
       <label htmlFor={`${id}-url`}>Sign-in page
@@ -48,8 +53,8 @@ function AppLoginForm({ campaignId, login, update, submit }: {
       <label htmlFor={`${id}-password`}>Password
         <input className="ds-input" id={`${id}-password`} name="password" type="password" required maxLength={256}
           autoComplete="new-password" /></label>
-      <Cushion type="submit" tone="navy" className="cnx-go" disabled={pending}>{pending ? "Saving…" : submit}</Cushion>
-      {result.error && !pending && <p className="cnx-card-problem" role="alert">{result.error}</p>}
+      <Cushion type="submit" tone="navy" className="app-login-save" disabled={pending}>{pending ? "Saving…" : submit}</Cushion>
+      {result.error && !pending && <p className="ds-problem" role="alert">{result.error}</p>}
     </form>
   );
 }
@@ -64,7 +69,7 @@ function AppLoginChoice({ campaignId, update, operation, login, label, className
       <input type="hidden" name="operation" value={operation} />
       {login && <input type="hidden" name="login" value={login} />}
       <button type="submit" className={className} disabled={pending}>{label}</button>
-      {result.error && !pending && <p className="cnx-card-problem" role="alert">{result.error}</p>}
+      {result.error && !pending && <p className="ds-problem" role="alert">{result.error}</p>}
     </form>
   );
 }
@@ -92,6 +97,40 @@ export function AppLoginCard({ campaignId, login, update }: {
         <AppLoginChoice campaignId={campaignId} update={update} operation="open" label="It opens without a sign-in" className="cnx-remove" />
       </>}
     </article>
+  );
+}
+
+/**
+ * On the campaign's Overview: the account is missing (the owner chose to set it up later) or OMA couldn't sign in
+ * with it. The work that opens the product waits for it.
+ */
+export function AppLoginAlert({ login, href }: { login: CampaignAppLogin; href: string }) {
+  const problem = appLoginProblem(login);
+  if (!problem) return null;
+  const host = appHost(login.url);
+  return (
+    <section className="cmp-alert" role="alert">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="ds-wake" src={objects.lifebuoy.src ?? undefined} alt="" aria-hidden="true" />
+      <div>
+        <strong>{problem === "missing" ? `${host} needs a test account` : `OMA couldn’t sign in to ${host}`}</strong>
+        <span>{problem === "missing" ? `${login.why || "The team opens your product."} Add a test account with sample data, not your own.`
+          : `${login.saved?.note || "The saved account didn’t work."} Save another account, and OMA tries again.`}</span>
+      </div>
+      <Cushion asChild tone="navy" className="cmp-alert-go"><Link href={href}>{problem === "missing" ? "Add account" : "Fix account"}</Link></Cushion>
+    </section>
+  );
+}
+
+/** In Approvals, under the blocked sign-in check: why it failed, and the form to save another account. */
+export function AppLoginFix({ campaignId, login, update, onSaved }: {
+  campaignId: string; login: CampaignAppLogin; update: UpdateAppLogin; onSaved: () => void;
+}) {
+  return (
+    <div className="app-login-fix">
+      <p className="set-fine">Save another test account for {appHost(login.url)}. OMA closes this question and tries the new one.</p>
+      <AppLoginForm campaignId={campaignId} login={login} update={update} submit="Save and try again" onSaved={onSaved} />
+    </div>
   );
 }
 

@@ -1,0 +1,7 @@
+/* The product's test account, wherever it is asked: the connect step, the Setup tab, Approvals. */
+.app-login-form { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.app-login-form label { display: flex; flex-direction: column; gap: 5px; color: var(--ds-body); font-size: 13px; font-weight: 700; }
+.app-login-form label input { font-weight: 400; }
+.app-login-form .app-login-save.ds-cushion { height: 44px; padding: 0 16px; border-radius: 13px; font-size: 14px; font-weight: 800; }
+.app-login-form .ds-problem { margin: 0; }
+.app-login-fix { display: flex; flex-direction: column; gap: 10px; max-width: 520px; }
