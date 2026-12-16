@@ -92,7 +92,12 @@ def build(thread, check, decision, answer, now, handle=None, venues=None, follow
         target["posted_at"] = thread["created_at"]
     mode = decision.get("mode") or ("product" if answer.get("fit") not in (None, "none") else "help")
     checks = ["Passed the answer checks"]
-    checks.append("Says it’s yours" if mode == "product" else "Helps without the product")
+    if mode != "product":
+        checks.append("Helps without the product")
+    elif decision.get("tie") == "top":
+        checks.append("Says it’s yours, as this community asks")
+    else:
+        checks.append("Names the product in passing")
     if thread.get("pasted"):
         checks.append("From a post you pasted")
     checks.append("OMA posts it" if delivery == "oma" else "You post it from your account")
