@@ -37,16 +37,24 @@ export function heldOnReviewer(item: CampaignPublication) {
   return Boolean(item.needsInput || item.needsPassword || item.personStep) || (item.status === "failed" && Boolean(item.deliveryIssue));
 }
 
-export const toApprove = (item: CampaignPublication) => item.status === "pending_approval" && !heldOnReviewer(item);
+/** Approved, and the owner posts it from their own account: it waits for their "I posted it" (OMA never posts it). */
+export const readyToPost = (item: CampaignPublication) => item.delivery === "person" && item.status === "approved";
+
+/** In "To approve": drafts that wait for a yes, and approved "you post" ones that wait for the owner to post them. */
+export const toApprove = (item: CampaignPublication) =>
+  (item.status === "pending_approval" && !heldOnReviewer(item)) || readyToPost(item);
 
 const time = (value: string | null | undefined) => {
   const at = value ? Date.parse(value) : NaN;
   return Number.isFinite(at) ? at : null;
 };
 
+/** When it goes out, or for one the owner posts, the time it is worth posting by. */
+const dueAt = (item: CampaignPublication) => item.delivery === "person" ? item.postBy ?? item.scheduledAt : item.scheduledAt;
+
 /** Drafts that go out as soon as they're approved come first, oldest first; then the rest by when they go out. */
 function byGoingOut(a: Entry, b: Entry) {
-  const [first, second] = [time(a.publication.scheduledAt), time(b.publication.scheduledAt)];
+  const [first, second] = [time(dueAt(a.publication)), time(dueAt(b.publication))];
   if (first === null || second === null) {
     if (first !== second) return first === null ? -1 : 1;
     return (time(a.publication.createdAt) ?? 0) - (time(b.publication.createdAt) ?? 0);
@@ -85,12 +93,13 @@ export const rowChannel = (row: Row) => row.type === "task" ? "none" : draftChan
 const channelNames: Record<string, string> = { email: "Email", web: "Website", directories: "Directories" };
 export const channelName = (channel: string) => channelNames[channel] ?? platformName(channel);
 
-/** The page's one line: "3 drafts to approve and 1 blocker. Nothing goes out without you." */
-export function headLine(drafts: number, blockers: number) {
-  if (!drafts && !blockers) return "Nothing waiting for you.";
-  const parts = [drafts && `${drafts} ${drafts === 1 ? "draft" : "drafts"} to approve`,
+/** The page's one line: "3 drafts to approve, 2 to post yourself and 1 blocker. Nothing goes out without you." */
+export function headLine(drafts: number, blockers: number, toPost = 0) {
+  if (!drafts && !blockers && !toPost) return "Nothing waiting for you.";
+  const parts = [drafts && `${drafts} ${drafts === 1 ? "draft" : "drafts"} to approve`, toPost && `${toPost} to post yourself`,
     blockers && `${blockers} ${blockers === 1 ? "blocker" : "blockers"}`].filter(Boolean);
-  return `${parts.join(" and ")}. Nothing goes out without you.`;
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
+  return `${list}. Nothing goes out without you.`;
 }
 
 /** "5 minutes", "3 hours", "2 days". */
@@ -129,6 +138,12 @@ export function rowTimes(row: Row, now: number): { short: string; long: string }
     return { short: shortWait(since, now), long: `${stopped ? "paused" : "stuck"} for ${spelledWait(since, now)}` };
   }
   const item = row.entry.publication;
+  // One the owner posts: how long it is still worth posting.
+  const by = item.delivery === "person" && row.type === "draft" ? time(item.postBy) : null;
+  if (by !== null) {
+    if (by <= now) return { short: "late", long: "its thread may have gone cold" };
+    return { short: `${shortWait(now, by)} left`, long: `post it ${goesOutAt(new Date(by), new Date(now))} at the latest` };
+  }
   if (row.type === "issue") {
     const since = waitingSince(row);
     return since ? { short: shortWait(since, now), long: `waiting for ${spelledWait(since, now)}` } : { short: "", long: "waiting" };
@@ -163,6 +178,7 @@ export function rowSummary(row: Row) {
 
 /** What the Approve button says: what happens, and when. A time that has passed doesn't wait, so it says "now". */
 export function approveLabel(item: CampaignPublication, now: number) {
+  if (item.delivery === "person") return "Approve";
   const shape = draftShape(item);
   if (shape === "listing" || shape === "launch") return "Approve and submit";
   if (shape === "pull-request") return "Approve and open it";
@@ -206,6 +222,7 @@ export function sameTimeAhead(at: Date, now: number) {
 
 /** What the page says once a draft is approved. */
 export function approvedLine(item: CampaignPublication, now: number) {
+  if (item.delivery === "person") return "Approved. Post it from your account, then tap “I posted it”.";
   const shape = draftShape(item);
   const at = time(item.scheduledAt);
   if (at !== null && at > now) return `Approved. It goes out ${goesOutAt(new Date(at), new Date(now))}.`;

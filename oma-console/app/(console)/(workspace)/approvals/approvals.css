@@ -247,3 +247,14 @@
   color: var(--ds-link); font: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: 0; text-transform: none; cursor: pointer; }
 .kit-copy:hover { background: var(--ds-well); }
 .kit-files { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+
+/* Corrections on the card itself, and the steps for a draft the owner posts from their own account. */
+.ap-hint { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ds-body); font-size: 13px; font-weight: 700; }
+.yp { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--ds-well); }
+.yp-steps { display: flex; flex-direction: column; gap: 12px; margin: 0; padding-left: 22px; font-size: 14px; font-weight: 700; }
+.yp-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.yp-steps li::marker { color: var(--ds-body); }
+.yp-tip { color: var(--ds-body); font-size: 13px; font-weight: 600; }
+.yp-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.yp-link label { width: 100%; font-size: 13px; }
+.yp-link .ds-input { flex: 1 1 260px; min-width: 0; }

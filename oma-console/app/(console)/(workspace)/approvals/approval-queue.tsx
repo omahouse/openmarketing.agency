@@ -28,7 +28,7 @@ import { CaughtUp } from "./caught-up";
 import { ByLine, DetailHead, type Pager } from "./detail-parts";
 import { DraftReview } from "./draft-review";
 import {
-  channelName, entryKey, headLine, isSubmission, queueRows, rowChannel, rowSummary, rowTimes, type Row, type Tab,
+  channelName, entryKey, headLine, isSubmission, queueRows, readyToPost, rowChannel, rowSummary, rowTimes, type Row, type Tab,
 } from "./queue";
 
 const statusWords: Partial<Record<string, string>> = {
@@ -90,6 +90,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
   const tasks = blocked?.items;
   const { drafts, blockers } = useMemo(() => queueRows(groups, tasks ?? [], initial), [groups, tasks, initial]);
   const waitingDrafts = drafts.filter((row) => !(row.type === "draft" && row.linked)).length;
+  const toPost = drafts.filter((row) => row.type === "draft" && !row.linked && readyToPost(row.entry.publication)).length;
   const moreTasks = blocked?.more ?? 0;
   const campaigns = groups.map(({ id, name }) => ({ id, name }));
 
@@ -216,7 +217,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
         {/* A decorative object from public/; next/image would add nothing here. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="ds-bob" src={objects.boat.src ?? undefined} alt="" aria-hidden="true" />
-        <div><h1>Approvals</h1><p>{headLine(waitingDrafts, blockers.length + moreTasks)}</p></div>
+        <div><h1>Approvals</h1><p>{headLine(waitingDrafts - toPost, blockers.length + moreTasks, toPost)}</p></div>
       </header>
       {error && <p role="alert" className="ds-problem">{error}</p>}
       {blocked?.error && <p role="alert" className="ds-problem">{blocked.error}</p>}
