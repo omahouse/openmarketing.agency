@@ -13,6 +13,7 @@ import { Cushion } from "@/components/design-system";
 import { launchFormFields } from "@/components/launch-preview";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { fieldCount, nameKey, submissionData, submissionFields, submissionText, type EditField } from "@/lib/submission-fields";
+import { answerFailures } from "@/lib/action-failure";
 
 /** The publication schema's limits, as the agent checks them. */
 const limits = { text: 16000, title: 256 } as const;
@@ -45,7 +46,7 @@ export function PublicationEditor(props: EditorProps) {
 
 /** The save action; it reports a save once, and the refresh that follows re-renders the card with the new revision. */
 function useSave({ campaignId, item, update, onSaved }: EditorProps) {
-  const [result, action, pending] = useActionState(update.bind(null, campaignId, item.id), {});
+  const [result, action, pending] = useActionState(answerFailures(update.bind(null, campaignId, item.id)), {});
   const saved = useRef(false);
   useEffect(() => {
     if (!result.message || result.error || saved.current) return;

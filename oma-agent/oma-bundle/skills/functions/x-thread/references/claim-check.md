@@ -45,6 +45,7 @@ The pack also has `author` (the byline: name and role are facts it holds), `read
    - the same number, as written, or a `derived` number whose sum is right;
    - the same group, the same time, the same place ("2 cafés" is not "our cafés");
    - no stronger word: "first", "only", "most", "best", "never", "always", "every", "all" need the item to say it;
+   - a word in front of a list covers every member: "keyless A, B, C and D" needs the items to call each of the four keyless; when they say it of only some, the claim is `unsupported`;
    - no result or effect that the item does not state ("saves hours", "fewer calls", "teams love it");
    - a paraphrase that keeps the meaning is fine; a date said as "last October" for "Oct 2025" is fine.
 3. **Opinions and lessons** are `supported` when a `founder` item states the view, or when the view reads directly from an event in the items and adds no fact: no number, no result, no claim about other people or the market.

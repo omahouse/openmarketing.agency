@@ -36,7 +36,7 @@ Which account gets which job:
 | proof | yes | yes | yes, with permission |
 | story | yes | only a short form | no |
 
-- One idea feeds at most two posts, written separately for each platform, on different days. An idea that an account posted in the last 14 days does not go on that account again; check last week's posts first.
+- One idea feeds at most two posts, one for each platform, on different days. On one account, two posts never share their main news. An idea that an account posted in the last 14 days does not go on that account again; check last week's posts first.
 - The plan names the angle for each post from the angle list in the functions' contract. No angle twice in a row on one account.
 - Cadence tiers (the founder picks one; play.yaml lists standard):
 
@@ -53,8 +53,8 @@ Which account gets which job:
 ## Calling a function
 Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
-1. Build the input from the contract: `brand`, `account` (with `x_subscription`), `voice` (the samples and the voice notes from the founder's edits), `brief` (job, idea, angle, material ids, `link_allowed`), `material`, `limits`.
-2. `link_allowed` is true only for a launch, and only once a week on X.
+1. Build the input from the contract: `brand`, `account` (with `x_subscription`), `voice` (the samples and the voice notes from the founder's edits), `brief` (job, idea, angle, material ids, `link_allowed`, `utm_campaign: founder-posts`), `material`, `limits`.
+2. `link_allowed` is true only for a launch, and only once a week on X. Every link carries the tracking tags from "Measuring" (`utm_content` is the publication id); the gate fails a link without `utm_campaign=founder-posts`.
 3. Check the gates in two steps: `gates.py` on the output, then the claim check. The claim check is a fresh agent with the function skill's `references/claim-check.md` as its prompt; it sees only `brand`, the named items and the drafts with their `claims`. A draft that fails either step goes back to the function once, with the reason. If it fails again, drop the post and tell the orchestrator.
 4. `needs_input`: send the `needs` list to the orchestrator. It goes into the next intake, or the post is swapped for one the material can carry.
 5. Do not edit the function's words to make them "better" before the founder sees them. Edits come from the founder.
@@ -71,6 +71,8 @@ Where comments are read, in this order:
 3. The founder pastes comments into the OMA chat, only when neither of these works.
 
 Watchers: when OMA asks for a watcher for LinkedIn or X, the orchestrator writes one that reports comments, replies and mentions on the founder's posts. X reads cost money: set the watcher to every 30 to 60 minutes. When the connected account cannot read comments, the orchestrator records the skip with the reason, and the desk reads them through the paid read API (see below).
+
+The opening audit (the first review after the start) reads the founder's existing posts and sends to the desk only the comments from the last 14 days that ask something, bring a lead, a price question, a complaint or a correction, or start a real conversation. Older comments and noise (emoji only, "CFBR" or "commenting for reach", single characters, link dumps, sales pitches) go in the audit note only, with no reply.
 
 For each comment:
 1. Look for its id in the desk log. A comment in the log is done: never answer it twice.

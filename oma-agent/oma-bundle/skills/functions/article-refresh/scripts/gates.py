@@ -253,6 +253,12 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             for rx, why in BAIT:
                 if rx.search(t):
                     F("place", f"{lab} {where}", f"bait: {why}: {rx.search(t).group(0)!r}")
+        utm = brief.get("utm_campaign")
+        if utm:
+            for where, t in texts:
+                for url in re.findall(r"https?://\S+", t):
+                    if f"utm_campaign={utm}" not in url:
+                        F("place", f"{lab} {where}", f"link without utm_campaign={utm}: {url[:80]!r}")
         if fn in ("x-post", "x-thread"):
             for where, t in texts:
                 if MENTION_RE.search(t):

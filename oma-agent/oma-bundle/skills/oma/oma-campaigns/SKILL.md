@@ -36,7 +36,7 @@ From the default OMA profile, run campaign commands in `terminal` with the prefi
 | `list`, `status <id>` | Inspect installed or incomplete campaigns and verify the board and roster. |
 | `validate <kind> <path>` | Validate a `brand`, `playbook`, `campaign`, or `agent` record without applying it. |
 | `integrations` | Suggest canonical IDs from brand evidence, and list OMA's local apps (`local_apps`) with the ones that fill a missing blog, newsletter or analytics. Does not verify account access or installation. |
-| `create <definition.yaml>` | Provision a new campaign, its team, and an empty Kanban board. Leaves it paused. Links each tool Composio already connects; `tools.connected` and `tools.not_connected` list the tools by name. Tell the user to connect only the `not_connected` ones. |
+| `create <definition.yaml>` | Provision a new campaign, its team, and an empty Kanban board. Leaves it paused. Links each tool Composio already connects; `tools.connected` and `tools.not_connected` list the tools by name. Tell the user to connect only the `not_connected` ones. Trust `tools.connected`: never open a Composio connection for a tool listed there. An Instant toolkit (`instant: true` in the catalog, such as GetAnyAPI) needs no sign-in. |
 | `install <id>` | Provision a legacy saved definition as a paused campaign. |
 | `configure <id>` | Fill missing routing on a verified installation; does not change its roster. |
 | `lifecycle <id> resumed` | Resume an installed campaign using its saved model. First links each tool Composio already connects and gives the roles those tools. Does not block on a tool that isn't connected. If the tools changed since the plan was last reviewed, OMA queues one plan-review card for the orchestrator. |

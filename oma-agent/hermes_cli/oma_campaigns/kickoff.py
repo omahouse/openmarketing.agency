@@ -47,3 +47,16 @@ def queue_kickoff(home: Path, campaign: dict, board: str) -> dict:
                 parents=(previous,) if previous else (),
                 idempotency_key=f"{AUTHOR}:{campaign_id}:{number}")
     return {**campaign, "kickoff_queued_at": datetime.now(UTC).isoformat()}
+
+
+def play_kickoff(home: Path, play_id: str) -> list[dict]:
+    """The ``kickoff`` list of the play with this id: the owner's own play first, then the bundled one."""
+    from hermes_cli.oma_campaigns.source import read_mapping
+
+    for path in (home / "oma" / "plays" / play_id / "play.yaml",
+                 home / "oma-bundle" / "skills" / "oma" / "oma-campaigns" / "plays" / play_id / "play.yaml"):
+        if path.is_file():
+            items = read_mapping(path).get("kickoff")
+            return [dict(item) for item in items if isinstance(item, dict) and item.get("owner") and item.get("task")] \
+                if isinstance(items, list) else []
+    return []

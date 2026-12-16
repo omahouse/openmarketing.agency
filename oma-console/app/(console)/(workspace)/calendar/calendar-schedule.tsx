@@ -6,6 +6,7 @@ import { useActionState, useId, useState } from "react";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { Cushion } from "@/components/design-system";
 import type { CalendarPublication } from "@/lib/server/agent-publications";
+import { answerFailures } from "@/lib/action-failure";
 
 function localInput(instant: Date) {
   const local = new Date(instant.getTime() - instant.getTimezoneOffset() * 60_000);
@@ -17,7 +18,7 @@ export function CalendarSchedule({ publication, zone }: { publication: CalendarP
   const inputId = useId();
   const [localTime, setLocalTime] = useState(() => scheduledAt ? localInput(new Date(scheduledAt)) : "");
   const [inputError, setInputError] = useState("");
-  const [result, action, pending] = useActionState(updateCampaignPublicationAction.bind(null, campaignId, id), {});
+  const [result, action, pending] = useActionState(answerFailures(updateCampaignPublicationAction.bind(null, campaignId, id)), {});
   return <form className="calendar-schedule" action={(form) => {
     const date = new Date(localTime);
     if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {

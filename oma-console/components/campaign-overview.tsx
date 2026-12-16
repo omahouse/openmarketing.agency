@@ -39,6 +39,7 @@ import type { CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-wor
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
 import { personPosts, youPostNote } from "@/lib/you-post";
+import { answerFailures } from "@/lib/action-failure";
 
 type UpdatePublication = typeof updateCampaignPublicationAction;
 /** The Tasks page's own actions, passed in so this client component never loads the server modules. */
@@ -516,7 +517,7 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
   onAsk?: (item: CampaignPublication) => void;
 }) {
   const router = useRouter();
-  const [result, action, pending] = useActionState(update.bind(null, campaignId, item.id), {});
+  const [result, action, pending] = useActionState(answerFailures(update.bind(null, campaignId, item.id)), {});
   const approved = Boolean(result.message) && !result.error;
   // Move on once per approval; the refresh it triggers re-renders this card with a new onDone.
   const handled = useRef(false);
