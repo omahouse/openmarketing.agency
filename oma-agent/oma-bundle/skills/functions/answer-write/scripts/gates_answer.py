@@ -29,6 +29,8 @@ MOVES = {"problem-step", "verdict", "depends", "fair-fork", "free-first", "spec-
          "joke-first", "callback", "name-reason"}
 SHORT_SITES = ("x", "threads")          # where the name may come first (name-reason) and the asker wants names
 SERIOUS_SITES = ("hn", "stackexchange")  # no jokes
+RECAP = re.compile(r"^(so |ok so |it sounds like |sounds like )?(you're|you are|you want|you need|you'd like|"
+                   r"you're looking|as an? |being an? )\b", re.I)
 PUSH = ["check out", "check it out", "you should try", "you should use", "it's perfect", "its perfect", "highly recommend",
         "give it a try", "give it a shot", "game changer", "must-have", "look no further"]
 STOCK = ["great question", "hope this helps", "happy to help", "feel free to", "i'd recommend checking out", "game-changer",
@@ -192,6 +194,9 @@ def check_answer(inp, out, exp=None):
                 and dec.get("tie") != "top":
             F.append("the product is in the first sentence; start with the asker (their words, their situation) "
                      "and bring the product in later")
+        if sents and RECAP.match(sents[0].strip()) and "?" not in sents[0] and site not in SHORT_SITES:
+            F.append("the first sentence recaps their post; react instead: a take, a question or a fact about "
+                     "their situation that they did not say")
         for w in PUSH:
             if w in low:
                 F.append(f"pushes the product: {w!r}; give the reason it fits them instead")

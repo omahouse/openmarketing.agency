@@ -6,7 +6,7 @@ A good reply solves the asker's problem, and the product turns up as part of the
 
 ## The four rules every move keeps
 
-1. **The first sentence is about the asker:** their words, their numbers, their situation. The product is not in it, unless the asker named it or the site is X or Threads (see `x.md`).
+1. **The first sentence is about the asker, and it reacts instead of recapping:** a take on their situation, a question, or a fact they did not say. Never a summary of their post ("you're a lawyer and want slides that…"); they know what they wrote. The product is not in it, unless the asker named it or the site is X or Threads (see `x.md`).
 2. **The product comes with a reason tied to them:** a condition in their words ("if the deck already exists…"), a credit to another tool, or an honest limit. Never alone, never as praise.
 3. **Never say it is yours** (unless `decision.tie` is `top` or `light`, see below), and **never invent having used it.** Talk about what it does.
 4. **One move per reply, and not the move of the last two product replies in `recent`.** Put its id in `move` in the output.
@@ -64,6 +64,7 @@ Each move has one made-up example. Do not reuse their words; they show the shape
 ## Never
 
 - The product in the first sentence when the asker did not name it (outside X and Threads).
+- A first sentence that recaps their post ("you're looking for…", "as a consultant you want…").
 - Praise plus an order: "check out", "you should try", "it's perfect for this", "highly recommend".
 - The product as the only option on Reddit or HN when the thread already names others; give them credit.
 - A feature list, a link nobody asked for, "DM me".
