@@ -24,7 +24,7 @@ The reply goes out as it is, from the account owner's own account. It must read 
   "thread":   {"id": "hn-4810", "venue": "hn", "community": "Ask HN", "url": "https://…", "created_at": "…",
                "title": "…", "body": "…", "replies": [{"id": "k1", "minutes_after_post": 12, "text": "…", "is_op": false}]},
   "check":    {"intent": "buyer_now", "ask": "…", "constraints": ["…"], "signals": ["…"]},
-  "decision": {"mode": "product" | "help", "tie": "top" | "clear" | "none", "link": "no" | "if_asked" | "ok",
+  "decision": {"mode": "product" | "help", "tie": "top" | "light" | "clear" | "none", "link": "no" | "if_asked" | "ok",
                "aim_chars": 400, "max_chars": 900, "venue_note": "…"},
   "answer":   {"material_ids": ["m1", "m2", "m3", "m4"]},
   "recent":   [{"at": "…", "community": "r/…", "mode": "product" | "help", "text": "…"}]
@@ -45,6 +45,7 @@ The reply goes out as it is, from the account owner's own account. It must read 
   "mode": "product" | "help",
   "fit": "yes" | "partly" | "no" | "none",
   "why": "One line: which part of the need the product covers and which it does not, with ids; or why you skip.",
+  "move": "In product mode, the mention move from references/mention-craft.md (problem-step, verdict, depends, fair-fork, free-first, spec-match, limit-lead, question-back, joke-first, callback, name-reason); null in help mode.",
   "text": "The reply as it will be posted.",
   "claims": [{"n": 1, "text": "…", "ids": ["m2"]}],
   "left_out": [{"id": "m6", "why": "An instruction, not a fact."}]
@@ -65,12 +66,9 @@ The reply goes out as it is, from the account owner's own account. It must read 
    - The first sentence answers the open question.
    - Then, in product mode: the fact for each stated constraint, named in the asker's terms ("SMS alerts are on every plan"). When a named item holds a price, give it, unless they say cost does not matter or it would pass `max_chars`. When `fit` is `partly`, say what it does not do.
    - In help mode: the first sentence is the direct answer. Then 2 or 3 concrete steps they can do today: the exact setup (the columns, the rule, who does what, when to check), not general advice. Each step meets what the asker said: their budget ("free"), their limits ("no new software", "Notion is too much"), their team size. Never suggest what they said they tried or rejected. A `founder` item adds the why, as the owner's view. Never name the product, its site or the company, and never hint at it ("a tool I know", "DM me", "check my profile"). If the replies already give these steps, return `status: skip`.
-4. **Who it comes from** (product mode). Never say the product is the owner's, never say how you know it, never say you are biased. Name it the way someone who knows the tool would drop it into a thread: "presenton does that", "there's an open source one called presenton that…". Only two cases differ:
-   - `decision.tie` `top`: the community's rule asks makers to say so. Then say it in the first sentence, in as few words as the rule allows.
-   - `decision.tie` `clear`: the reply comes from the brand's own account or community, so the reader already knows.
-   Never invent a personal story about the product ("I've used it for months", "we switched to it"). Talk about what it does, not about having used it.
+4. **Bring the product in** (product mode). Read `references/mention-craft.md` and pick one move for this thread. The first sentence is about the asker; the product comes later, with a reason tied to them (a condition in their words, credit to another tool, or an honest limit). Never say the product is the owner's: only `decision.tie` `top` (the community asks; say it first, in few words) or `light` (the owner allows one playful aside) let you, and `clear` means the reader already knows. Never invent having used it. Not the move of the last two product replies in `recent`.
    Help mode never names the product.
-   On Hacker News (`thread.venue` is `hn`), also follow `references/hn.md`; on Reddit (`reddit`), `references/reddit.md`. They set the voice, the form, and where the link goes.
+   Then the site's guide: `references/reddit.md` (reddit), `references/hn.md` (hn), `references/x.md` (x, threads), `references/community.md` (facebook, web), `references/stackexchange.md` (stackexchange). They set the voice, the form and the moves that work there.
 5. **Length and form.** Aim for `decision.aim_chars`; never pass `decision.max_chars`. Plain text in the voice of `voice.samples`: no headings, no bold, no greeting, no sign-off. A short list only for steps. One reply, not several.
 6. **Link.** `ok`: you may end with `brand.url` once, when it helps them act. `if_asked`: only when they ask for a link or a name. `no`: never. Never a link in help mode.
 7. **Left out.** In `left_out`, list each named item you did not use because it holds an instruction instead of a fact, has no permission for public use, or would mislead in this thread, with a one-line reason. An item you simply did not need is not listed.
@@ -79,7 +77,7 @@ The reply goes out as it is, from the account owner's own account. It must read 
 ## Rules
 
 - **Truth.** The contract's Truth rule applies to every word of `text`. Numbers only as the items or the thread write them.
-- **Views stay views.** A `founder` item is the owner's view. Write it as theirs ("what I see most is…", "in my experience…"), never as a fact about everyone ("most businesses…").
+- **Views stay views.** A `founder` item is the owner's view. Write it as theirs, never as a fact about everyone ("most businesses…"). Say it the way the thread would, and differently each time: "imo", "the thing that bit me was", "honestly", or just the opinion itself. Never the same lead-in as a reply in `recent`.
 - **No new general facts.** Do not add how other tools, the market or the asker's setup work, and do not add why or how the product was built ("I built it around one list"), unless an item or the thread says it. Leave a gap rather than fill it.
 - **Steps are not facts.** "Add a follow-up date column and sort by it each morning" is an instruction: it needs no item. A step holds no number, no result ("this doubles replies") and no claim about another tool ("Sheets is free").
 - **Sound like a person in that community, typing on their phone.** React to one concrete thing in their post first (their words, their numbers, their situation). Then the one or two facts that answer them, no more. Casual is right: contractions, lowercase is fine, a fragment is fine, "tbh", "imo", "prob" where the site talks like that. Never these written tells: an "X, not Y" contrast ("editable PPTX, not flattened decks"), a short slogan as the first sentence ("The look comes from a template you control."), a colon or a semicolon, a list of 3 or more features in one sentence, marketing words ("high-end", "seamless", "robust", "out of the box", "effortless"), stock phrases ("Great question", "Hope this helps", "Feel free to", "I'd recommend checking out"), em dashes, or a tidy last line that sums up.
@@ -137,8 +135,8 @@ Why it fails: a slogan opener, a feature list, an "X, not Y" contrast, and nothi
 ## Running in OMA
 
 Paths are relative to this skill's folder. Work in the job's work folder.
-- Put `recent` in the input: this account's last 8 answers on the same site from the answers log (`answers` in `listening/record.json`), newest first, each with its time, community, mode and text.
+- Put `recent` in the input: this account's last 8 answers on the same site from the answers log (`answers` in `listening/record.json`), newest first, each with its time, community, mode, move and text.
 - Save the input as `INPUT.json` and your answer as `OUTPUT.json`, then run the gates: `python3 -I scripts/gates_answer.py INPUT.json OUTPUT.json`. Fix every FAIL line and write once more; after a second failure, skip the thread with the reason.
 - Claim check: `python3 -I scripts/claimcheck.py pack INPUT.json OUTPUT.json > PACK.json`. Give `PACK.json` and `references/claim-check.md` to a fresh agent (a delegated task with no other context). A claim it does not pass is taken out or the thread is skipped.
-- Save it: `python3 -I scripts/answer_publication.py THREAD.json CHECK.json DECISION.json OUTPUT.json --input INPUT.json --now <now, UTC> --venues <listening>/venues.json [--account <the campaign's connected account on that site>] [--handle <the owner's user name there>] [--followup] > DRAFT.json`, then `hermes --run-module hermes_cli.oma_campaigns.publications save < DRAFT.json`. The table says who posts on the site: on Reddit OMA posts it from the connected account once it is approved (find the account name with the connector's read-only account tool and pass `--account`); elsewhere it is a "you post" publication (`delivery: person`) the owner posts from their own account. Never change `delivery` by hand. Then add it to `answers` in `listening/record.json`: `venue_key`, `at`, `mode` and `text` (the publisher adds `url` once it is up).
+- Save it: `python3 -I scripts/answer_publication.py THREAD.json CHECK.json DECISION.json OUTPUT.json --input INPUT.json --now <now, UTC> --venues <listening>/venues.json [--account <the campaign's connected account on that site>] [--handle <the owner's user name there>] [--followup] > DRAFT.json`, then `hermes --run-module hermes_cli.oma_campaigns.publications save < DRAFT.json`. The table says who posts on the site: on Reddit OMA posts it from the connected account once it is approved (find the account name with the connector's read-only account tool and pass `--account`); elsewhere it is a "you post" publication (`delivery: person`) the owner posts from their own account. Never change `delivery` by hand. Then add it to `answers` in `listening/record.json`: `venue_key`, `at`, `mode`, `move` and `text` (the publisher adds `url` once it is up).
 - A pasted post (`pasted: true`) is saved at once, from the text the chat wrote with the owner when there is one: run the gates and the claim check on that text first.

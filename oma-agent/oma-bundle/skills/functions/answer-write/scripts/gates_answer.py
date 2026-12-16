@@ -25,6 +25,12 @@ CONTRAST = re.compile(r"(,|;|\u2014|\s-)\s*not (a |an |the )?\w|\bnot just\b|\bn
 SLOP = ["high-end", "out of the box", "streamline", "effortless", "level up", "leverage", "whether you're", "elevate",
         "unlock", "empower", "hassle-free", "in today's", "look no further", "worth noting", "at the end of the day"]
 CASUAL_SITES = ("reddit", "x", "threads", "facebook")
+MOVES = {"problem-step", "verdict", "depends", "fair-fork", "free-first", "spec-match", "limit-lead", "question-back",
+         "joke-first", "callback", "name-reason"}
+SHORT_SITES = ("x", "threads")          # where the name may come first (name-reason) and the asker wants names
+SERIOUS_SITES = ("hn", "stackexchange")  # no jokes
+PUSH = ["check out", "check it out", "you should try", "you should use", "it's perfect", "its perfect", "highly recommend",
+        "give it a try", "give it a shot", "game changer", "must-have", "look no further"]
 STOCK = ["great question", "hope this helps", "happy to help", "feel free to", "i'd recommend checking out", "game-changer",
          "game changer", "seamless", "robust", "delve", "in summary", "—"]
 
@@ -92,7 +98,7 @@ def check_answer(inp, out, exp=None):
                     F.append("product mode: no tie where the product is first named (that sentence or the next)")
                 elif 0 not in tied:
                     F.append("tie top: the community wants the tie in the first sentence")
-            elif tied:
+            elif tied and dec.get("tie") != "light":  # light: the owner allows one playful aside
                 F.append("says the product is the owner's where no community rule asks for it: " + sents[tied[0]][:60])
         if fit == "partly" and not re.search(r"\b(no|not|doesn't|does not|won't|can't|cannot|isn't|without)\b", low):
             F.append("fit partly: the reply must say what it does not do")
@@ -169,6 +175,26 @@ def check_answer(inp, out, exp=None):
             F.append(f"sounds like an ad: {len(facts)} product facts; give the 1 or 2 that answer them")
         if len(text) > 2 * dec["aim_chars"]:
             F.append(f"too long for this site: {len(text)} characters (aim {dec['aim_chars']})")
+    # how the product comes in (references/mention-craft.md)
+    if status == "ok" and dec["mode"] == "product":
+        move = out.get("move")
+        if move not in MOVES:
+            F.append(f"move: name the mention move from references/mention-craft.md, not {move!r}")
+        elif move == "name-reason" and site not in SHORT_SITES:
+            F.append("move: name-reason is for X and Threads only")
+        elif move == "joke-first" and site in SERIOUS_SITES:
+            F.append("move: no joke-first on Hacker News or Stack Exchange")
+        else:
+            last = [r.get("move") for r in inp.get("recent") or [] if r.get("mode") == "product"][:2]
+            if move in last:
+                F.append(f"move: {move} was used in one of the last two product replies; pick another move")
+        if sents and brand_re.search(sents[0].lower()) and site not in SHORT_SITES and not brand_re.search(th.lower()) \
+                and dec.get("tie") != "top":
+            F.append("the product is in the first sentence; start with the asker (their words, their situation) "
+                     "and bring the product in later")
+        for w in PUSH:
+            if w in low:
+                F.append(f"pushes the product: {w!r}; give the reason it fits them instead")
     # natural progression: the account's own recent replies (answers log) are not repeated
     if status == "ok":
         words = re.findall(r"[a-z0-9']+", low)

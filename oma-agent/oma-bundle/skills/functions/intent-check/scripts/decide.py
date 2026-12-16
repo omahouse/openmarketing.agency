@@ -62,13 +62,15 @@ def decide(check, thread, venues, record, now):
     if pasted:
         out['pasted'] = True
     answers = record.get('answers', [])
+    # the owner may allow one playful aside that the product is theirs (listen.owner.tie: light); default none
+    owner_tie = 'light' if (((venues.get('listen') or {}).get('owner') or {}).get('tie') == 'light') else 'none'
 
     def skip(reason):
         out.update(action='skip', reason=reason, mode=None, tie=None, priority=None)
         return out
 
     def answer(mode, reason):
-        out.update(action='answer', mode=mode, reason=reason, tie=(('clear' if rule.get('own') else 'top' if rule.get('tie') == 'top' else 'none') if mode == 'product' else 'none'),
+        out.update(action='answer', mode=mode, reason=reason, tie=(('clear' if rule.get('own') else 'top' if rule.get('tie') == 'top' else owner_tie) if mode == 'product' else 'none'),
                    priority='now' if (check.get('intent') == 'buyer_now' and age_h <= PRIORITY_NOW_HOURS) else 'today')
         return out
 

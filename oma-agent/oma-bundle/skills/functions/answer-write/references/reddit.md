@@ -23,12 +23,14 @@ Based on 6,774 top-level replies in 395 threads in 30 subreddits where someone a
 
 ## How a reply that names the product works
 
-1. **React to their post first**, in 1 or 2 sentences, from what they wrote: their numbers, their use, what they already tried. It can give another tool fair credit ("cal.com is the obvious one but…").
-2. **The product in passing, in one sentence**, the way someone who knows it drops a name: "presenton does that", "there's an open source one called X that…". Do not say it is yours (only `decision.tie` `top` asks for that), and do not invent having used it.
-3. **One honest limit or a fit check** when it matters: "it's ios only", "overkill if you only need X".
-4. **A link only when `decision.link` allows it and they asked.** Never open with a link. Never "check it out".
+Pick the move from `mention-craft.md`. On Reddit the reply that wins puts the asker first and brings the product in as part of the solution: `problem-step`, `verdict`, `depends`, `fair-fork`, `spec-match` and `limit-lead` carry most of them. A product named in the first sentence does worst.
 
-The makers' numbers above are why: the replies that scored looked like everyone else's, short, answer first, no feature list.
+By subreddit type:
+- Help and how-to subs: `free-first`, `problem-step`, `spec-match`.
+- Self-hosted and dev subs: `spec-match` (license, docker, memory), `limit-lead`, `fair-fork` against the well-known tool.
+- Business and founder subs: `problem-step` with numbers from the thread, `depends`. They spot a pitch at once.
+- Professional subs (consulting, marketing): `limit-lead`, dry tone, no enthusiasm.
+- Hobby and local subs: `joke-first`, `callback`, `question-back`. No business voice.
 
 ## Form
 

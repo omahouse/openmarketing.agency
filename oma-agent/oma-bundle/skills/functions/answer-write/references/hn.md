@@ -17,7 +17,7 @@ Based on 4,938 top-level replies in 413 Ask HN threads that ask for a tool. "Top
 ## How a maker reply that ranks is built
 
 1. **Answer their problem first**, from experience. It can name the tools that fit, even other people's tools, with one honest line on each. When another tool is the better fit for part of the problem, say so ("for a plain website, X is the better pick").
-2. **Then the product, named in passing**, the way someone who knows it would: "Presenton does this", "there's an open source one, X, that…". Do not say it is yours unless `decision.tie` is `top`, and do not invent having used it.
+2. **Then the product, as part of the answer** (`problem-step`, `fair-fork` or `limit-lead` from `mention-craft.md`): explain how this kind of tool works, compare the known options fairly, and say the product's weak spot before readers find it. Do not say it is yours unless `decision.tie` is `top` or `light`, and do not invent having used it.
 3. **Specifics about how it works**: the stack, how it runs ("one Go binary", "Docker image", "self-host or $10/month hosted"), what it does not do yet, and what is next. HN readers trust a stated limit more than a claim.
 4. **How it makes money**, when the price is in an item. "Open source; the hosted version is $X/month" reads as honest on HN.
 5. **The link last**, as a bare URL or a footnote: `[1] https://…`. Prefer the repo or the docs page to the marketing home page when an item has one.
