@@ -1,0 +1,250 @@
+"""Behaviour contracts of the Product Hunt launch asset and program functions.
+
+The asset gates measure real files: ffmpeg makes the pictures and videos here, and OMA's own Chromium renders
+cards when it is installed. The launch programs (plan, ready, desk, recap) run on made-up launches.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+
+FUNCTIONS = Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "functions"
+ASSETS = ("product-capture", "ph-gallery", "social-visual", "short-video", "launch-film")
+TOOL = FUNCTIONS / "ph-gallery" / "scripts" / "launch_assets.py"
+FFMPEG = shutil.which("ffmpeg")
+needs_ffmpeg = pytest.mark.skipif(FFMPEG is None, reason="ffmpeg is not installed")
+
+
+def _chromium():
+    if os.environ.get("CHROME_PATH"):  # set in agent terminals; the test env may not resolve pm's Chromium
+        return os.environ["CHROME_PATH"]
+    try:
+        from hermes_cli.browser_runtime import chromium_executable
+        return chromium_executable(allow_override=False)
+    except Exception:
+        return None
+
+
+def _run(*args, env=None, cwd=None):
+    return subprocess.run([sys.executable, "-I", *map(str, args)], capture_output=True, text=True, timeout=300,
+                          env=env, cwd=cwd)
+
+
+def _ffmpeg(*args):
+    subprocess.run([FFMPEG or "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], check=True, timeout=120)
+
+
+def _png(path, w, h, source="testsrc2"):
+    _ffmpeg("-f", "lavfi", "-i", f"{source}=size={w}x{h}", "-frames:v", "1", str(path))
+
+
+def _check(spec_path, outdir, *extra):
+    run = _run(TOOL, "check", spec_path, outdir, "--json", *extra)
+    verdict = json.loads(run.stdout)
+    assert run.returncode == (0 if verdict["pass"] else 1)
+    return verdict
+
+
+def _captures(tmp_path, checked=True):
+    cap = tmp_path / "captures"
+    cap.mkdir()
+    _png(cap / "s1.png", 2560, 1600)
+    _png(cap / "s2.png", 2560, 1600, source="mandelbrot")
+    manifest = {"site": "https://tidewell.example", "shots": [
+        {"id": sid, "url": f"https://app.tidewell.example/{sid}", "file": f"{sid}.png", "kind": "screen",
+         "source": "camofox", "pii_checked": checked} for sid in ("s1", "s2")]}
+    (cap / "manifest.json").write_text(json.dumps(manifest))
+    return cap
+
+
+def _spec(tmp_path, name, **fields):
+    spec = {"version": 1, "contract": 7, "status": "ok", "captures": "captures/manifest.json", "uses": ["m1"],
+            "claims": [{"n": 1, "text": "Each decision becomes a Linear issue", "ids": ["m1"]}], **fields}
+    path = tmp_path / f"{name}.json"
+    path.write_text(json.dumps(spec))
+    return path
+
+
+def test_asset_functions_ship_the_same_contract_and_program():
+    for name in ("scripts/launch_assets.py", "references/contract-7.md", "references/claim-check.md"):
+        assert len({(FUNCTIONS / f / name).read_bytes() for f in ASSETS}) == 1, f"{name} differs"
+
+
+@needs_ffmpeg
+def test_captures_must_be_the_brands_own_checked_and_sharp(tmp_path):
+    cap = _captures(tmp_path, checked=False)
+    manifest = json.loads((cap / "manifest.json").read_text())
+    manifest["shots"].append({"id": "x1", "url": "https://competitor.example/", "file": "s1.png", "kind": "screen",
+                              "pii_checked": True})
+    _png(cap / "small.png", 800, 500)
+    manifest["shots"].append({"id": "s3", "url": "https://tidewell.example/p", "file": "small.png", "pii_checked": True})
+    _ffmpeg("-f", "lavfi", "-i", "color=c=white:size=2560x1600", "-frames:v", "1", str(cap / "blank.png"))
+    manifest["shots"].append({"id": "s4", "url": "https://tidewell.example/b", "file": "blank.png", "pii_checked": True})
+    (cap / "manifest.json").write_text(json.dumps(manifest))
+    fails = "\n".join(_check(_spec(tmp_path, "cap", function="product-capture", site="https://tidewell.example"), cap)["fails"])
+    for reason in ("not checked for personal data", "not on the brand's site", "capture at twice the scale",
+                   "blank or nearly one colour"):
+        assert reason in fails
+
+
+@needs_ffmpeg
+def test_gallery_gates_measure_sizes_and_demand_a_real_first_slide(tmp_path):
+    _captures(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    _png(out / "thumbnail.png", 240, 240)
+    _png(out / "slide-01.png", 1270, 760)
+    _png(out / "slide-02.png", 1270, 760, source="mandelbrot")
+    slides = [{"n": 1, "role": "product-working", "capture": "s1", "headline": "Every decision, filed in Linear"},
+              {"n": 2, "role": "feature", "capture": "s2", "headline": "A log of this week's decisions"}]
+    good = _check(_spec(tmp_path, "g", function="ph-gallery", slides=slides), out)
+    assert good["pass"], good["fails"]
+    _png(out / "slide-02.png", 1200, 800)
+    bad_slides = [{"n": 1, "role": "offer", "headline": "Please upvote us today"},
+                  {"n": 2, "role": "feature", "capture": "s9", "headline": "A log of this week's decisions"}]
+    fails = "\n".join(_check(_spec(tmp_path, "b", function="ph-gallery", slides=bad_slides), out)["fails"])
+    for reason in ("slide 1 shows the product working", "it must be 1270x760", "not in the captures manifest",
+                   "vote ask or a rank"):
+        assert reason in fails
+
+
+@needs_ffmpeg
+def test_a_social_card_already_used_by_the_campaign_fails_as_not_new(tmp_path):
+    _captures(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    _png(out / "card-01.png", 1080, 1350)
+    spec = _spec(tmp_path, "s", function="social-visual", platform="instagram",
+                 cards=[{"n": 1, "capture": "s1", "headline": "Who decided, and when"}])
+    seen = tmp_path / "seen.json"
+    assert _check(spec, out, "--seen", seen)["pass"]
+    assert _run(TOOL, "seen", seen, out / "card-01.png", "--used-in", "pub-1").returncode == 0
+    fails = "\n".join(_check(spec, out, "--seen", seen)["fails"])
+    assert "already used in pub-1" in fails
+
+
+@needs_ffmpeg
+def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
+    _captures(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    _ffmpeg("-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30", "-t", "24", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            str(out / "film.mp4"))
+    beats = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 4},
+             {"n": 2, "job": "product", "captures": ["s1", "s2"], "words": "Each decision becomes a Linear issue", "seconds": 20}]
+    spec = _spec(tmp_path, "f", function="launch-film", beats=beats)
+    fails = "\n".join(_check(spec, out)["fails"])
+    assert "CREDITS.md" in fails and "film-9x16.mp4" in fails
+    (out / "CREDITS.md").write_text("# Credits\nNo music or sound.\n")
+    assert _run(TOOL, "vertical", out / "film.mp4", out / "film-9x16.mp4").returncode == 0
+    verdict = _check(spec, out)
+    assert verdict["pass"], verdict["fails"]
+    no_product = _spec(tmp_path, "f2", function="launch-film", beats=beats[:1])
+    assert "never shows the product working" in "\n".join(_check(no_product, out)["fails"])
+
+
+@needs_ffmpeg
+def test_rendered_cards_and_short_video_use_omas_chromium_and_pass_their_gates(tmp_path):
+    chromium = _chromium()
+    if not chromium:
+        pytest.skip("OMA's Chromium is not installed")
+    env = {**os.environ, "CHROME_PATH": chromium, "TMPDIR": str(tmp_path)}
+    _captures(tmp_path)
+    beats = [{"n": 1, "kind": "card", "capture": "s1", "text": "Decisions get lost after calls", "seconds": 2.5},
+             {"n": 2, "kind": "card", "capture": "s2", "headline": "Each one becomes a Linear issue", "seconds": 13}]
+    spec = _spec(tmp_path, "v", function="short-video", platform="reels", audio={"file": None}, beats=beats)
+    out = tmp_path / "out"
+    out.mkdir()
+    run = _run(TOOL, "assemble", spec, out / "short.mp4", env=env)
+    assert run.returncode == 0, run.stderr
+    verdict = _check(spec, out)
+    assert verdict["pass"], verdict["fails"]
+    words = "Incomprehensibilities internationalization counterrevolutionaries electroencephalographically"
+    long = _spec(tmp_path, "o", function="social-visual", platform="x",
+                 cards=[{"n": 1, "capture": "s1", "headline": words}])
+    run = _run(TOOL, "render", long, tmp_path / "over", env=env)
+    assert run.returncode == 2 and "does not fit" in run.stderr
+
+
+def test_render_refuses_without_omas_chromium(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k != "CHROME_PATH"}
+    spec = _spec(tmp_path, "s", function="social-visual", platform="x", cards=[{"n": 1, "headline": "Hi"}])
+    run = _run(TOOL, "render", spec, tmp_path / "out", env=env)
+    assert run.returncode == 1 and "CHROME_PATH is not set" in run.stderr
+
+
+def _board(start="2026-10-19", eighth=None):
+    eighth = eighth or {0: 190, 1: 200, 2: 210, 3: 180, 4: 150, 5: 80, 6: 90}
+    d0 = date.fromisoformat(start)
+    return [{"date": (d0 + timedelta(days=i)).isoformat(), "top": 600, "eighth": eighth[(d0 + timedelta(days=i)).weekday()]}
+            for i in range(56)]
+
+
+def _program(tmp_path, function, script, data, *extra):
+    (tmp_path / "in.json").write_text(json.dumps(data))
+    run = _run(FUNCTIONS / function / "scripts" / script, tmp_path / "in.json", *extra)
+    return run.returncode, json.loads(run.stdout)
+
+
+@pytest.mark.parametrize("engaged,weeks", [(120, 2), (60, 3), (20, 4)])
+def test_plan_length_follows_the_estimated_supporters(tmp_path, engaged, weeks):
+    data = {"today": "2026-12-16", "maker_tz": "Europe/Madrid", "account": {"exists": True, "age_days": 900},
+            "reach": {"channels": [{"name": "x", "median_engagements": engaged}]}, "leaderboard": _board(),
+            "maker_days": ["Tue", "Wed", "Thu"]}
+    code, plan = _program(tmp_path, "launch-plan", "plan.py", data)
+    assert code == 0 and plan["weeks_before"] == weeks
+    day = date.fromisoformat(plan["launch_day"])
+    assert day >= date(2026, 12, 16) + timedelta(weeks=weeks)
+    assert plan["weekday"] == "Thu"  # the maker's weekday with the lowest median eighth place
+    assert [w["pacific"][11:] for w in plan["waves"] if w["n"]] == ["00:01", "06:00", "11:00", "17:00"]
+    assert plan["waves"][0]["maker"][11:] == "09:01"  # 12:01 a.m. Pacific in Madrid
+
+
+def test_plan_says_no_go_for_a_recent_launch_without_an_update(tmp_path):
+    data = {"today": "2026-12-16", "account": {"exists": True, "last_launch": "2026-10-01", "real_update_since": False},
+            "reach": {"channels": []}, "leaderboard": _board()}
+    code, plan = _program(tmp_path, "launch-plan", "plan.py", data)
+    assert code == 1 and not plan["go"] and "no real update" in plan["blockers"][0]
+
+
+def test_ready_refuses_an_incomplete_page_and_a_late_film(tmp_path):
+    page = {"name": "Tidewell", "tagline": "Meeting notes that turn decisions into Linear issues", "description": "x",
+            "topics": ["Meetings"], "pricing": "free", "thumbnail_url": "https://t.example/t.png",
+            "gallery_urls": ["a", "b", "c", "d"], "video_url": "https://youtu.be/x"}
+    data = {"stage": "schedule", "now": "2027-01-05T09:00:00Z", "launch_day": "2027-01-12", "account": {"eligible": True},
+            "signup_works": True, "page": page, "approved": {"page": True, "gallery": True, "film": True},
+            "youtube": True, "film_live_at": "2027-01-11T22:00:00Z"}
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", data)
+    assert code == 1 and any("less than 12 hours" in f for f in ready["fails"])
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", {**data, "film_live_at": "2027-01-10T09:00:00Z"})
+    assert code == 0 and ready["go"]
+    launch = {**data, "stage": "launch", "film_live_at": "2027-01-10T09:00:00Z", "maker_ready": True,
+              "waves": [{"n": 1, "planned": 4, "scheduled": 3}]}
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", launch)
+    assert code == 1 and any("Wave 1: 3 of 4" in f for f in ready["fails"])
+
+
+def test_desk_switches_to_the_fallback_when_not_featured_after_four_hours(tmp_path):
+    reads = [{"at": "2027-01-12T09:00:00Z", "upvotes": 20, "comments": 6, "rank": 9, "featured": False},
+             {"at": "2027-01-12T12:30:00Z", "upvotes": 38, "comments": 14, "rank": 8, "featured": False}]
+    data = {"launch_day": "2027-01-12", "now": "2027-01-12T12:40:00Z", "target": 50, "reads": reads, "answered": 10}
+    _, desk = _program(tmp_path, "launch-desk", "desk.py", data)
+    assert desk["fallback"] and desk["comments_waiting"] == 4 and desk["next_read_in_hours"] == 0.5
+    featured = [dict(r, featured=True) for r in reads]
+    _, desk = _program(tmp_path, "launch-desk", "desk.py", {**data, "reads": featured})
+    assert not desk["fallback"] and "featured" in desk["note"]
+
+
+def test_recap_measures_the_share_for_the_next_launch(tmp_path):
+    reads = [{"at": "2027-01-12T10:00:00Z", "upvotes": 41, "comments": 15, "rank": 5, "featured": True}]
+    data = {"launch_day": "2027-01-12", "estimate": {"engaged": 104, "share": 0.5, "supporters": 52, "target": 50},
+            "reads": reads, "results": {"visits": 900, "signups": 60, "reviews": 2}}
+    code, recap = _program(tmp_path, "launch-desk", "recap.py", data, "--md", tmp_path / "recap.md")
+    assert code == 0 and recap["measured_share"] == 0.39 and recap["day"]["featured"]
+    assert "41 supporters" in (tmp_path / "recap.md").read_text()
