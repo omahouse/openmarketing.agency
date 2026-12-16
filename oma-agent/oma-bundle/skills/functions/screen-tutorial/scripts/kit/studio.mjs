@@ -5,6 +5,7 @@ import { planCamera, frameCard, frameInner } from './lib/camera.mjs';
 import { FORMATS } from './formats.mjs';
 import { hostSpans, hostParts } from './lib/host.mjs';
 import { captionGroups } from './lib/captions.mjs';
+import { layoutOf } from './lib/layout.mjs';
 
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const planPath = args[0]; const plan = JSON.parse(fs.readFileSync(planPath, 'utf8')); const id = plan.id;
@@ -99,15 +100,8 @@ cam.clicks.forEach((t, i) => sfx.push(`<audio id="sfxc${i}" src="assets/click.wa
 const whooshT = []; cam.segs.forEach(s => { if (s.a >= 1.3) { whooshT.push(s.t0 / 1000); whooshT.push(s.t1 / 1000); } });
 whooshT.sort((a, b) => a - b).filter((t, i, a) => i === 0 || t - a[i - 1] > 0.7).forEach((t, i) => sfx.push(`<audio id="sfxw${i}" src="assets/whoosh.wav" data-start="${r2(Math.max(0, t - 0.05))}" data-duration="0.6" data-track-index="${22 + (i % 2)}" data-volume="0.16"></audio>`));
 
-const capCss = {
-  band: `#caps{position:absolute;left:0;right:0;top:${C.y + cardH + 24}px;height:${H - C.y - cardH - 40}px;display:flex;align-items:center;justify-content:center}`,
-  'under-card': `#caps{position:absolute;left:${C.x}px;width:${C.w}px;top:${C.y + cardH + 26}px;height:${H - C.y - cardH - 50}px;display:flex;align-items:center;justify-content:center}`,
-  overlay: `#caps{position:absolute;left:0;right:0;bottom:56px;height:120px;display:flex;align-items:center;justify-content:center}`,
-  big: `#caps{position:absolute;left:65px;width:823px;top:1010px;height:230px;display:flex;align-items:center;justify-content:center}`,
-  'big-low': `#caps{position:absolute;left:65px;width:823px;top:${C.y + C.h + 40}px;height:${1248 - C.y - C.h - 40}px;display:flex;align-items:center;justify-content:center}`,
-  'band-top': `#caps{position:absolute;left:65px;width:823px;top:290px;height:240px;display:flex;align-items:center;justify-content:center}`,
-  host: '',
-}[F.captions];
+const LAYOUT = layoutOf(F); const CB = LAYOUT.captions; // caption box (lib/layout.mjs); frames.py checks against the same box
+const capCss = CB ? `#caps{position:absolute;left:${CB.x}px;width:${CB.w}px;top:${CB.y}px;height:${CB.h}px;display:flex;align-items:center;justify-content:center}` : '';
 const capStyle = F.captions === 'host' ? '' : big
   ? (F.captions === 'band-top'
     ? `.cgi{font-family:${fd};font-weight:800;font-size:80px;line-height:1.06;color:${FG};text-align:center;letter-spacing:-0.015em} .cgi span{opacity:.6} .cgi span.on,.cgi span.done{opacity:1} .cgi span.on{color:${HL}}`
@@ -240,7 +234,7 @@ tl.seek(0);
 </script>
 </body></html>`;
 fs.writeFileSync(`${out}/index.html`, html);
-fs.writeFileSync(`${out}/camera.json`, JSON.stringify({ format: fmtName, D, segs: cam.segs, off: cam.off, groups: capG.map(g => ({ s: r2(g.s), e: r2(g.e), text: g.words.map(w => w.w).join(' ') })) }, null, 1));
+fs.writeFileSync(`${out}/camera.json`, JSON.stringify({ format: fmtName, D, segs: cam.segs, off: cam.off, layout: LAYOUT, groups: capG.map(g => ({ s: r2(g.s), e: r2(g.e), text: g.words.map(w => w.w).join(' ') })) }, null, 1));
 console.log('project', out, 'duration', D, 'frames', cam.frames.length, 'zoom segments', cam.segs.length, 'caption groups', capG.length);
 
 function compactCam() {

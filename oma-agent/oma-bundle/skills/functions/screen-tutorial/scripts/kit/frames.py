@@ -1,0 +1,407 @@
+"""Frame check: what the viewer sees and hears, step by step, with no person looking. qa.py runs it; it also runs alone.
+usage: .venv/bin/python -I frames.py <video.mp4> <plan.json> [--render renders/<id>/<format>] [--json]
+   -> <video>.frames.json and <video>.frames.jpg (the checked frames; a red frame failed); exit 1 on fail.
+Reads the take log (.argo/<id>.input.json), the word times (.argo/<id>/words.json) and the render's camera.json + index.html.
+Checks, per step:
+ 1. Voice vs action: the voice names a control before or while it is used, not after (voice_after_action_s <= 0.5).
+ 2. What the voice talks about stays in view and uncovered while the voice says it, and a zoom never holds on a target
+    that a click has covered. Evidence: the take's DOM samples (log "seen", newer takes), else the video frames.
+ 3. The control in use is in the picture and not under a caption; on 9:16 it should be inside the safe box.
+ 4. 9:16 layout: the app fills at least 70 % of the safe box, and no text is cut at the edge of the app view.
+Carousel renders have no camera: only check 1 runs. Low cost: one decode pass at 4 fps, short side 720 px, gray."""
+import bisect, json, math, os, re, subprocess, sys
+import numpy as np, cv2
+
+args = sys.argv[1:]
+flag = lambda n, d=None: args[args.index('--' + n) + 1] if '--' + n in args else d
+vid, plan_path = args[0], args[1]
+plan = json.load(open(plan_path)); pid = plan['id']; A = f'.argo/{pid}'
+res = {'video': vid, 'checks': {}, 'fails': [], 'warns': []}
+fail, warn = res['fails'].append, res['warns'].append
+load = lambda p, d=None: json.load(open(p)) if os.path.exists(p) else d
+log = json.load(open(f'.argo/{pid}.input.json'))
+timing, words = load(f'{A}/.timing.json', {}), load(f'{A}/words.json', [])
+speed = (load(f'{A}/speed.json', {}) or {}).get('ramps', [])
+base = re.sub(r'(\.preview)?\.mp4$', '', os.path.basename(vid))
+rdir = flag('render') or f"renders/{pid}/{base[len(pid) + 1:] if base.startswith(pid + '.') else base.rsplit('.', 1)[-1]}"
+camj = load(f'{rdir}/camera.json')
+probe = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', vid], capture_output=True, text=True).stdout)
+VWID, VHEI, DUR = probe['streams'][0]['width'], probe['streams'][0]['height'], float(probe['format']['duration'])
+VW, VH = 1600, 900  # the clean take's page, CSS px
+
+# ---------- clocks: log ms -> video s (median offset of the scene marks, as the camera does)
+offs = sorted(timing[m['scene']] - m['t'] for m in log['marks'] if m['scene'] in timing)
+off = camj['off'] if camj and 'off' in camj else (offs[len(offs) // 2] if offs else 0)
+vt = lambda ms: (ms + off) / 1000
+steps = plan['scenes'][1:]
+step_no = {s['scene']: i + 1 for i, s in enumerate(steps)}
+where = lambda sc: f'step {step_no.get(sc, 0)} "{sc}"'
+
+# ---------- the plan's words, timed by the whisper words (the alignment of lib/captions.mjs)
+norm = lambda w: re.sub(r"[^a-z0-9']", '', w.lower())
+say_map = plan.get('say', {})
+disp = []
+for s in plan['scenes']:
+    for w in (s.get('say') or '').split():
+        bare = re.sub(r"[^\w'-]", '', w); sp = say_map.get(bare, say_map.get(bare.lower(), bare))
+        disp.append({'w': w, 'scene': s['scene'], 'toks': [t for t in map(norm, re.split(r'[\s-]+', sp)) if t]})
+flat = [[t, i, None, None] for i, d in enumerate(disp) for t in d['toks']]
+WN, j = [norm(w['w']) for w in words], 0
+for f in flat:
+    for k in range(j, min(len(WN), j + 6)):
+        if WN[k] == f[0]: f[2], f[3], j = words[k]['s'], words[k]['e'], k + 1; break
+narr_end = words[-1]['e'] if words else 0
+for i, f in enumerate(flat):
+    if f[2] is None:
+        a = i - 1
+        while a >= 0 and flat[a][2] is None: a -= 1
+        b = i + 1
+        while b < len(flat) and flat[b][2] is None: b += 1
+        t0 = flat[a][3] if a >= 0 else 0; t1 = flat[b][2] if b < len(flat) else narr_end; n = b - a
+        f[2], f[3] = t0 + (t1 - t0) * (i - a) / n - 0.02, t0 + (t1 - t0) * (i - a + 1) / n - 0.04
+for i, d in enumerate(disp):
+    ts = [f for f in flat if f[1] == i]
+    d['s'], d['e'] = (min(f[2] for f in ts), max(f[3] for f in ts)) if ts else (None, None)
+said = {s['scene']: [d for d in disp if d['scene'] == s['scene'] and d['s'] is not None] for s in plan['scenes']} if words else {}
+
+STOP = set('the a an to in on of and or for with your you it its is then from at by this that here there new all any each my our be are can now click select choose open press tap pick button'.split())
+stem = lambda w: w[:-1] if len(w) > 4 and w.endswith('s') else w
+tokens = lambda t: [norm(x) for x in re.split(r'[\s&/·-]+', t) if norm(x)]
+def phrase(scene, name, after=0):
+    """Where the voice talks about `name` in this step: the clause that names it -> {s, e, text, strong, i} or None.
+    strong = the control's whole name is said; weak = one content word of it ("slide" for "Slide 1")."""
+    ws = said.get(scene) or []; tw = [norm(d['w']) for d in ws]; nt = tokens(name)
+    if not ws or not nt: return None
+    hit, strong = None, True
+    for lo in (after, 0):
+        hit = next((i for i in range(lo, len(tw) - len(nt) + 1) if tw[i:i + len(nt)] == nt), None)
+        if hit is not None: break
+    if hit is None:
+        strong, key = False, {stem(t) for t in nt if len(t) >= 4 and t not in STOP and not t.isdigit()}
+        for lo in (after, 0):
+            hit = next((i for i in range(lo, len(tw)) if stem(tw[i]) in key), None)
+            if hit is not None: break
+    if hit is None: return None
+    a = hit
+    while a > 0 and not re.search(r'[.,;:!?]$', ws[a - 1]['w']) and tw[a] != 'then': a -= 1
+    b = hit
+    while b < len(ws) - 1 and not re.search(r'[.,;:!?]$', ws[b]['w']): b += 1
+    return {'s': ws[a]['s'], 'e': ws[b]['e'], 'text': ' '.join(d['w'] for d in ws[a:b + 1]).rstrip('.,;:!?'), 'strong': strong, 'i': a}
+
+# ---------- the plan's actions, timed from the take log (LOG.acts in newer takes; else the logged events in order, per step)
+q = {'click': [c for c in log['clicks'] if not (c.get('drag') or c.get('release') or c.get('upload') or c.get('double'))],
+     'dblclick': [c for c in log['clicks'] if c.get('double')], 'upload': [c for c in log['clicks'] if c.get('upload')],
+     'drag': [c for c in log['clicks'] if c.get('drag')], 'zoom': list(log['zooms']), 'typing': list(log['typing'])}
+logacts = {(a['scene'], a['k']): a for a in log.get('acts', [])}
+def take(kind, lo, hi):
+    e = next((e for e in q[kind] if lo <= e.get('t', e.get('t0')) < hi), None)
+    if e: q[kind].remove(e)
+    return e
+names = lambda t: (t or {}).get('name') or (t or {}).get('text') or (t or {}).get('label') or (t or {}).get('placeholder')  # what the voice may say
+def what(t):  # how a fail line names a target
+    t = t or {}
+    return names(t) or t.get('testid') or (t.get('css') and f"css {t['css']}") or ('x' in t and f"point {t['x']},{t['y']}") or 'the page'
+mk_ = [m['scene'] for m in log['marks']]
+acts = []
+for s in plan['scenes']:
+    if s['scene'] not in mk_: continue
+    i = mk_.index(s['scene']); lo, hi = log['marks'][i]['t'], (log['marks'][i + 1]['t'] if i + 1 < len(mk_) else 1e12)
+    for k, a in enumerate(s.get('actions') or []):
+        la = logacts.get((s['scene'], k)); wlo, whi = (la['t0'], la['t1'] + 1) if la else (lo, hi)
+        d, t, box, tgt = a['do'], None, None, a.get('target') or a.get('from')
+        if d in ('click', 'dblclick', 'upload', 'drag') or (d == 'type' and tgt):
+            e = take(d if d in q else 'click', wlo, whi)
+            if e: t, box = e['t'], ((e['x'] - e['w'] / 2, e['y'] - e['h'] / 2, e['w'], e['h']) if e.get('w') else (e['x'] - 60, e['y'] - 20, 120, 40))
+            if d == 'type': ty = take('typing', wlo, whi); t = ty['t0'] if ty else t
+        elif d == 'type':
+            e = take('typing', wlo, whi)
+            if e: t, box = e['t0'], (e['x'] - 100, e['y'] - 20, 200, 40)
+            prev = next((b for b in reversed(acts) if b['scene'] == s['scene'] and b['do'] in ('click', 'type') and b['key']), None)
+            if prev: tgt = json.loads(prev['key'])  # typing goes into the control the last click focused
+        elif d == 'zoom':
+            e = take('zoom', wlo, whi)
+            if e and e.get('box'): t, b = e['t'], e['box']; box = (b['x'], b['y'], b['width'], b['height'])
+        if la and la.get('box'): box = (la['box']['x'], la['box']['y'], la['box']['w'], la['box']['h'])
+        acts.append({'scene': s['scene'], 'k': k, 'do': d, 't': vt(t) if t is not None else None, 'box': box, 'name': names(tgt), 'what': what(tgt) if tgt else None, 'text': a.get('text'),
+                     'key': json.dumps(tgt, sort_keys=True) if tgt else None, 'hold': a.get('holdMs', 3000) / 1000 if d == 'zoom' else 0,
+                     'look': d in ('zoom', 'hover'), 'change': d in ('click', 'dblclick', 'upload', 'drag', 'type', 'select', 'fill', 'press')})
+def label(a):
+    if a['do'] == 'type' and not a['what']: return f'typing of "{a["text"]}"'
+    return {'zoom': 'zoom on', 'upload': 'file drop on', 'type': 'typing in', 'dblclick': 'double-click on'}.get(a['do'], a['do'] + ' on') + f' "{a["what"]}"'
+timed = [a for a in acts if a['t'] is not None]
+movers = lambda a, t0, t1: [b for b in timed if t0 < b['t'] < t1 and b['change'] and b['key'] != a['key']]
+
+# ---------- what each action's words are, and when the thing they name must be on screen
+after = {}
+for a in timed:
+    if not a['name']: continue
+    a['ph'] = ph = phrase(a['scene'], a['name'], after.get(a['scene'], 0))
+    if not ph: continue
+    after[a['scene']] = ph['i']
+    own = [b for b in timed if b['t'] > a['t'] + 0.05 and b['key'] == a['key'] and b['change']]
+    # a look target (zoom, hover) or a control named before it is used must stay visible until the words end or it is used
+    if a['look'] or (a['change'] and ph['e'] < a['t']):
+        a['win'] = (ph['s'], min(ph['e'], own[0]['t'] if own else ph['e']))
+
+# ---------- camera + layout (styled renders only)
+L = CAM = None
+if camj:
+    L = camj.get('layout') or json.loads(subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib', 'layout.mjs'), camj['format']], capture_output=True, text=True).stdout or 'null')
+    html = open(f'{rdir}/index.html').read() if os.path.exists(f'{rdir}/index.html') else ''
+    m = re.search(r'^const CAM = (\[.*?\]);$', html, re.M)
+    CAM = json.loads(m.group(1)) if m else None
+CAMOK = bool(L and CAM and not L.get('tilt'))
+FPS = 4; snap = lambda t: round(t * FPS) / FPS
+frames = {}
+if CAMOK:
+    W, H, C, CH = L['W'], L['H'], L['card'], L['chrome']
+    camT = [c[0] for c in CAM]
+    T_IN, T_OUT = 3.6, camj.get('D', DUR) - 3.3  # the intro and the outro move the whole rig: check the steps only
+    def view(t):
+        """-> (origin, scale, port): output px = origin + scale * page px; port = the visible app rect in output px."""
+        x, y, s = CAM[max(0, bisect.bisect_right(camT, t) - 1)][1:]
+        if L['mode'] == 'card':
+            o = (C['x'] + x, C['y'] + y + s * CH); m_ = s * C['w'] / VW; p = (o[0], o[1], o[0] + s * C['w'], o[1] + s * C['h'])
+        else:
+            o = (C['x'] + x, C['y'] + CH + y); m_ = s; p = (C['x'], C['y'] + CH, C['x'] + C['w'], C['y'] + CH + C['h'])
+        return o, m_, (max(0, p[0]), max(0, p[1]), min(W, p[2]), min(H, p[3]))
+    def window(t):  # the part of the page in view, page px
+        o, m_, p = view(t); return ((p[0] - o[0]) / m_, (p[1] - o[1]) / m_, (p[2] - o[0]) / m_, (p[3] - o[1]) / m_)
+    def to_out(t, b):
+        o, m_, _ = view(t); return (o[0] + m_ * b[0], o[1] + m_ * b[1], o[0] + m_ * (b[0] + b[2]), o[1] + m_ * (b[1] + b[3]))
+    kb = C['w'] / VW if L['mode'] == 'card' else (max if L['fit'] == 'cover' else min)(C['w'] / VW, C['h'] / VH)
+    zoom_at = lambda t: view(t)[1] / kb
+    inter = lambda a, b: max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    area = lambda r: max(0, r[2] - r[0]) * max(0, r[3] - r[1])
+    def occluders(t):
+        """What is drawn over the app at t (output px): the caption (estimated from its text), the step chip, the speed badge."""
+        r, cb, cf = [], L.get('captions'), L.get('capFont')
+        for g in camj.get('groups', []):
+            if cb and cf and g['s'] - 0.1 <= t <= g['e'] + 0.1:
+                tw = len(g['text']) * 0.56 * cf['fs']; lines = max(1, math.ceil(tw / max(1, cb['w'] - cf['pad'])))
+                w = min(cb['w'], tw + cf['pad']) * 1.1; h = min(cb['h'], lines * cf['fs'] * cf['lh'] + cf['pad'] / 2) * 1.1
+                cx, cy = cb['x'] + cb['w'] / 2, cb['y'] + cb['h'] / 2; r.append(('caption', (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)))
+        vert = H > W; cp = L.get('chip'); cw_ = 620 if vert else 520  # the chip's text sets its width: take the widest
+        if cp: r.append(('chip', (cp['x'], cp['y'], cp['x'] + cw_, cp['y'] + cp['h']) if 'x' in cp else (cp['right'] - cw_, cp['y'], cp['right'], cp['y'] + cp['h'])))
+        for sp in speed:
+            if sp['a'] - 0.1 <= t <= sp['b'] + 0.6:
+                rx = C['x'] + C['w'] - 24; r.append(('badge', (rx - (360 if vert else 280), C['y'] + 20, rx + 4, C['y'] + (90 if vert else 74))))
+        return r
+    # the frames the checks need
+    need = set()
+    def want(t):
+        t = snap(t)
+        if T_IN <= t <= T_OUT: need.add(t)
+        return t
+    for a in timed:
+        if not a['box']: continue
+        nx = movers(a, a['t'] + 0.05, 1e9)
+        a['ref'] = want(min(a['t'] + 0.45, nx[0]['t'] + 0.25) if nx else a['t'] + 0.45)  # how it looks when surely on screen
+        if a['change']: a['tc'] = want(a['t'] + 0.15)
+        mw = a.get('win') and a['look'] and next(iter(movers(a, a['win'][0] - 0.2, a['win'][1] - 0.3)), None)
+        if mw: a['wt'] = sorted({want(t) for t in (mw['t'] + 0.6, a['win'][1] - 0.15) if a['ref'] < t <= a['win'][1]})  # after another action changed the screen
+        if a['do'] == 'zoom':
+            mv = movers(a, a['t'] + 0.05, a['t'] + a['hold'] - 0.4)
+            if mv: a['hold_mover'], a['hold_t'] = mv[0], want(min(a['t'] + a['hold'] - 0.2, mv[0]['t'] + 1.0))
+
+    # ---------- one decode pass: keep the needed frames; sample the 9:16 layout and the app edges at 2 fps
+    sa = min(1.0, 720 / min(VWID, VHEI)); AW, AH = int(VWID * sa) // 2 * 2, int(VHEI * sa) // 2 * 2; k_ = AW / W  # output px -> analysis px
+    safe = L.get('safe'); rows_empty, fill, cut_hits = None, [], {'left': [], 'right': []}
+    def cut_text(g):
+        """Text-like ink that touches the left edge of a gray strip (a word cut by the edge) -> [its heights, output px].
+        Text = a run of glyphs: several ink runs per row, unlike a line, an arrow or a box edge."""
+        hs = []
+        for ink in (cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 21, 22),
+                    cv2.adaptiveThreshold(g, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 21, -22)):
+            bw = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (max(3, round(9 * k_)), 1)))
+            _, lab, st, _ = cv2.connectedComponentsWithStats(bw, connectivity=8)
+            for i, (x, y, w, h, ar) in enumerate(st[1:], 1):
+                if not (x <= 1 and 12 * k_ <= h <= 110 * k_ and w >= max(4, 0.6 * h) and 0.2 <= ar / (w * h) <= 0.85): continue
+                part = (ink[y:y + h, x:x + w] > 0) & (lab[y:y + h, x:x + w] == i)
+                runs = (np.diff(part.astype(np.int8), axis=1) == 1).sum(axis=1) + part[:, 0]
+                if runs[runs > 0].mean() >= 1.6: hs.append(h / k_)
+        return hs
+    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-threads', '2', '-i', vid, '-vf', f'fps={FPS},scale={AW}:{AH},format=gray', '-f', 'rawvideo', '-'], stdout=subprocess.PIPE)
+    fi = 0
+    while True:
+        buf = p.stdout.read(AW * AH)
+        if len(buf) < AW * AH: break
+        t = fi / FPS; fi += 1
+        if not T_IN <= t <= T_OUT: continue
+        g = np.frombuffer(buf, np.uint8).reshape(AH, AW)
+        if t in need: frames[t] = g.copy()
+        if fi % 2: continue
+        o, m_, port = view(t); win = window(t)
+        if safe:
+            sb = (safe['x'], safe['y'], safe['x'] + safe['w'], safe['y'] + safe['h']); fill.append(inter(port, sb) / area(sb))
+            gm = np.abs(cv2.Sobel(g, cv2.CV_16S, 1, 0)) + np.abs(cv2.Sobel(g, cv2.CV_16S, 0, 1))
+            e = ((gm > 60).mean(axis=1) < 0.004).astype(int); rows_empty = e if rows_empty is None else rows_empty + e
+        oc = occluders(t); y0, y1 = int((port[1] + 36) * k_), int((port[3] - 36) * k_); sw = max(8, int(120 * k_))
+        for side in ('left', 'right'):
+            if (win[0] if side == 'left' else VW - win[2]) < 6: continue  # the page is not cut on this side
+            x0 = max(0, int(port[0] * k_) if side == 'left' else int(port[2] * k_) - sw)
+            strip = g[y0:y1, x0:x0 + sw].copy()
+            if strip.size == 0: continue
+            for _, r in oc:  # blank what is drawn over the app
+                if r[0] * k_ < x0 + sw and r[2] * k_ > x0: strip[max(0, int(r[1] * k_) - y0):max(0, int(r[3] * k_) - y0), :] = int(np.median(strip))
+            hs = cut_text(strip if side == 'left' else strip[:, ::-1])
+            if hs: cut_hits[side].append((t, max(hs), round(zoom_at(t), 2)))
+    p.wait()
+
+    def crop(t, b):
+        """Gray crop of page box b at t, 128 px wide, and the mask of what is not drawn over it."""
+        g = frames.get(t)
+        if g is None: return None, None
+        r = to_out(t, b); x0, y0, x1, y1 = [int(round(v * k_)) for v in r]
+        if x1 - x0 < 6 or y1 - y0 < 4: return None, None
+        cw = 128; chh = max(16, min(128, round(cw * b[3] / max(1, b[2]))))
+        im = cv2.resize(g[max(0, y0):y1, max(0, x0):x1], (cw, chh), interpolation=cv2.INTER_AREA)
+        mk = np.ones((chh, cw), np.uint8)
+        for _, o_ in occluders(t):
+            fx0, fy0 = (o_[0] - r[0]) / (r[2] - r[0]) * cw, (o_[1] - r[1]) / (r[3] - r[1]) * chh
+            fx1, fy1 = (o_[2] - r[0]) / (r[2] - r[0]) * cw, (o_[3] - r[1]) / (r[3] - r[1]) * chh
+            mk[max(0, int(fy0)):max(0, math.ceil(fy1)), max(0, int(fx0)):max(0, math.ceil(fx1))] = 0
+        return cv2.GaussianBlur(im, (5, 5), 0).astype(np.int16), mk
+    def visible(a, t):
+        """Is the action's target in view and uncovered at t, compared with how it looked at a['ref']? -> (True|False|None, why)"""
+        bx = a['box']
+        if t not in frames or a.get('ref') not in frames: return None, ''
+        w1, w2 = window(a['ref']), window(t); br = (bx[0], bx[1], bx[0] + bx[2], bx[1] + bx[3])
+        if inter(br, w2) < 0.3 * min(area(br), area(w2)): return False, 'out of the picture'
+        cb = (max(br[0], w1[0], w2[0]), max(br[1], w1[1], w2[1]), min(br[2], w1[2], w2[2]), min(br[3], w1[3], w2[3]))
+        if area(cb) < min(0.5 * area(br), 6000): return None, ''  # a big target may not fit the view: compare the part in view both times
+        cbx = (cb[0], cb[1], cb[2] - cb[0], cb[3] - cb[1])
+        i1, m1 = crop(a['ref'], cbx); i2, m2 = crop(t, cbx)
+        if i1 is None or i2 is None: return None, ''
+        mk = (m1 & m2).astype(bool)
+        if mk.mean() < 0.4: return None, ''
+        d = float(np.abs(i1 - i2)[mk].mean()); lum = float(i2[mk].mean()) / max(1.0, float(i1[mk].mean()))
+        a.setdefault('diffs', {})[t] = round(d, 1)
+        return (False, 'covered') if d > 24 or lum < 0.8 else (True, '')
+
+# ---------- DOM evidence (newer takes): was the target on top between t0 and t1? -> (ok, first time it was not) or None
+seen = [(vt(e['t']), e['scene'], e['on']) for e in log.get('seen', [])]
+def dom_on(a, t0, t1):
+    ss = [(t, on[str(a['k'])]) for t, sc, on in seen if sc == a['scene'] and str(a['k']) in on]
+    states = ([(t0, v) for t, v in ss if t <= t0][-1:]) + [(t, v) for t, v in ss if t0 < t <= t1]
+    if not states: return None
+    off_at = next((t for t, v in states if not v), None)
+    return (off_at is None, off_at)
+
+# ---------- 1 + 2: voice vs action, and what the voice names stays on screen
+lags, vva, marks_bad = {}, [], []
+FIX_KEEP = 'Fix: keep it on screen until the sentence ends (add a wait before the next action, or split the step).'
+for a in timed:
+    ph = a.get('ph')
+    if not ph: continue
+    if a['change']:
+        lag = round(ph['s'] - a['t'], 2)
+        vva.append({'step': a['scene'], 'action': label(a), 'at_s': round(a['t'], 2), 'words': ph['text'], 'words_s': round(ph['s'], 2), 'lag_s': lag, 'match': 'name' if ph['strong'] else 'word'})
+        lags[a['scene']] = max(lags.get(a['scene'], -99), lag)
+        if lag > 0.5:
+            (fail if ph['strong'] else warn)(f'{where(a["scene"])}: the voice says "{ph["text"]}" at {ph["s"]:.1f} s, {lag:.1f} s after the {label(a)} ({a["t"]:.1f} s). '
+                f'The viewer sees it happen before hearing it. Fix: add {{"do": "wait", "ms": {int(round((lag - 0.2) * 10)) * 100}}} before that action, or say it earlier in the line.')
+            if ph['strong']: marks_bad.append((a['t'] + 0.4, a['scene']))
+        elif a['t'] > ph['e'] + 3.0:
+            warn(f'{where(a["scene"])}: the voice names "{a["name"]}" {a["t"] - ph["e"]:.1f} s before the {label(a)}; the viewer waits.')
+    if not a.get('win') or a['win'][1] - a['win'][0] < 0.3: continue
+    t0, t1 = a['win']; mv = next(iter(movers(a, t0 - 0.2, t1 - 0.3)), None)
+    said_txt = f'the voice says "{ph["text"]}" ({ph["s"]:.1f}-{ph["e"]:.1f} s), but'
+    by = f' (after the {label(mv)} at {mv["t"]:.1f} s)' if mv else ''
+    dom = dom_on(a, max(t0, a['t']), t1)
+    if dom is not None:
+        if not dom[0]: fail(f'{where(a["scene"])}: {said_txt} "{a["name"]}" is covered or gone from {dom[1]:.1f} s{by}. {FIX_KEEP}'); marks_bad.append((dom[1] + 0.3, a['scene']))
+        continue
+    if CAMOK and a.get('wt'):
+        bad = next(((t, why) for t in a['wt'] for ok, why in [visible(a, t)] if ok is False), None)
+        if bad:
+            sure = ph['strong'] or bad[1] == 'out of the picture' or a.get('diffs', {}).get(bad[0], 0) > 40
+            (fail if sure else warn)(f'{where(a["scene"])}: {said_txt} at {bad[0]:.1f} s "{a["name"]}" is {bad[1]}{by}. {FIX_KEEP}')
+            marks_bad.append((bad[0], a['scene'])); continue
+    if mv and a['look']: warn(f'{where(a["scene"])}: the {label(mv)} at {mv["t"]:.1f} s comes while the voice still says "{ph["text"]}" (until {ph["e"]:.1f} s); check that "{a["name"]}" stays in view.')
+res['checks']['voice_after_action_s'] = {k: round(v, 2) for k, v in lags.items()}
+res['checks']['voice_vs_action'] = vva
+
+# ---------- 2b + 3 + 4: zoom holds, the control in use, the 9:16 layout
+if CAMOK:
+    for a in timed:
+        if not a.get('hold_mover'): continue
+        mv, end = a['hold_mover'], a['t'] + a['hold']
+        dom = dom_on(a, mv['t'], end); ok = dom[0] if dom is not None else visible(a, a['hold_t'])[0]
+        msg = f'{where(a["scene"])}: the {label(a)} holds until {end:.1f} s, but the {label(mv)} at {mv["t"]:.1f} s changes the screen inside it'
+        if ok is False:
+            fail(msg + '; the zoom then shows a covered page. Fix: add a wait after the zoom so the next action comes after it, or end the zoom earlier (holdMs).')
+            marks_bad.append((a['hold_t'], a['scene']))
+        elif ok is None: warn(msg + '; check the zoom frames.')
+    for a in timed:
+        if a.get('tc') not in frames or not a['box']: continue
+        t = a['tc']; r = to_out(t, a['box']); port = view(t)[2]; cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+        if not (port[0] <= cx <= port[2] and port[1] <= cy <= port[3]):
+            fail(f'{where(a["scene"])}: the {label(a)} at {a["t"]:.1f} s happens outside the picture. Fix: zoom less or aim the camera at it.'); marks_bad.append((t, a['scene'])); continue
+        if max((inter(r, o_) for kind, o_ in occluders(t) if kind == 'caption'), default=0) > 0.25 * area(r):
+            fail(f'{where(a["scene"])}: the caption covers "{a["what"]}" when it is used ({a["t"]:.1f} s). Fix: zoom less or aim higher, so the control stays above the caption.')
+            marks_bad.append((t, a['scene']))
+        if safe and not (safe['x'] <= cx <= safe['x'] + safe['w'] and safe['y'] <= cy <= safe['y'] + safe['h']):
+            warn(f'{where(a["scene"])}: the {label(a)} at {a["t"]:.1f} s is outside the 9:16 safe box (x 65-888, y 288-1248), where app buttons may cover it.')
+    if safe:
+        fr = float(np.median(fill)) if fill else 0; res['checks']['app_fill_of_safe_box'] = round(fr, 2); band = ''
+        if rows_empty is not None:
+            empty = list(rows_empty >= 0.8 * max(1, len(fill))) + [False]; best, s0 = (0, 0), None
+            for i, e in enumerate(empty):
+                if e and s0 is None: s0 = i
+                if not e and s0 is not None:
+                    if i - s0 > best[1] - best[0]: best = (s0, i)
+                    s0 = None
+            y0, y1 = best[0] / k_, best[1] / k_
+            if y1 - y0 >= 0.12 * H: band = f'; y {y0:.0f}-{y1:.0f} ({(y1 - y0) / H:.0%} of the frame) shows only the backdrop'; res['checks']['empty_band_px'] = [round(y0), round(y1)]
+        if fr < 0.70: fail(f'layout: the app fills {fr:.0%} of the 9:16 safe box (want at least 70 %){band}. Fix: a format whose app view fills the safe box (vertical-follow), or a taller app card.')
+    for side, hits in cut_hits.items():
+        if not hits: continue
+        spans, cur = [], [hits[0]]
+        for h in hits[1:]:
+            if h[0] - cur[-1][0] <= 0.6: cur.append(h)
+            else: spans.append(cur); cur = [h]
+        spans.append(cur)
+        spans = [s for s in spans if len(s) >= 2]
+        res['checks'][f'text_cut_{side}'] = [[s[0][0], s[-1][0], round(max(h[1] for h in s))] for s in spans]
+        big = [s for s in spans if max(h[1] for h in s) >= 16 and s[-1][0] - s[0][0] >= 1.0]  # a cut that stays at least 1 s
+        if big:
+            (fail if H > W else warn)(f'layout: text is cut at the {side} edge of the app view at {", ".join(f"{s[0][0]:.1f}-{s[-1][0]:.1f} s" for s in big[:4])}. '
+                                      'Fix: zoom less there, or aim the zoom so whole lines stay in view.')
+            marks_bad.extend((s[0][0] + 0.25, '') for s in big[:3])
+elif not camj:
+    warn(f'frame checks skipped: no camera.json in {rdir} (a carousel, or not a studio render); only voice vs action ran')
+elif L and L.get('tilt'):
+    warn('frame checks skipped: the tilted format moves the whole card; only voice vs action ran')
+
+# ---------- frame sheet for the approval card: the start and end of each step's line, plus each failed moment (red)
+def sheet():
+    pts = [(ws[0]['s'] + 0.3, s['scene'], 'start') for s in steps for ws in [said.get(s['scene'])] if ws] \
+        + [(ws[-1]['e'] - 0.2, s['scene'], 'end') for s in steps for ws in [said.get(s['scene'])] if ws]
+    bad = {}
+    for t, sc in marks_bad: bad.setdefault(round(t, 1), sc)
+    pts = sorted(pts + [(t, sc, 'FAIL') for t, sc in bad.items()])[:24]
+    if not pts: return None
+    vert = VHEI > VWID; tw = 240 if vert else 400; th = round(tw * VHEI / VWID) // 2 * 2; tiles = []
+    for t, sc, kind in pts:
+        im = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{max(0, t):.2f}', '-i', vid, '-frames:v', '1', '-vf', f'scale={tw}:{th}', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'], capture_output=True).stdout
+        if len(im) < tw * th * 3: continue
+        im = np.frombuffer(im, np.uint8)[:tw * th * 3].reshape(th, tw, 3).copy(); red = kind == 'FAIL'
+        cv2.rectangle(im, (0, 0), (tw - 1, th - 1), (40, 40, 230) if red else (200, 200, 200), 5 if red else 1)
+        cv2.rectangle(im, (0, th - 22), (tw, th), (0, 0, 0), -1)
+        cv2.putText(im, f'{t:.1f}s  {step_no.get(sc, "")} {sc} {kind}'[:36], (5, th - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (255, 255, 255), 1, cv2.LINE_AA)
+        tiles.append(im)
+    cols = 6 if vert else 4; grid = np.full((math.ceil(len(tiles) / cols) * (th + 6), cols * (tw + 6), 3), 255, np.uint8)
+    for i, im in enumerate(tiles): r_, c_ = divmod(i, cols); grid[r_ * (th + 6):r_ * (th + 6) + th, c_ * (tw + 6):c_ * (tw + 6) + tw] = im
+    out = re.sub(r'\.mp4$', '.frames.jpg', vid); cv2.imwrite(out, grid, [cv2.IMWRITE_JPEG_QUALITY, 82]); return out
+res['sheet'] = sheet()
+if '--debug' in args: res['acts'] = [{k: v for k, v in a.items() if k not in ('key', 'hold_mover')} for a in acts]
+res['pass'] = not res['fails']
+json.dump(res, open(re.sub(r'\.mp4$', '.frames.json', vid), 'w'), indent=1)
+if '--json' in args: print(json.dumps(res))
+else:
+    print('PASS' if res['pass'] else 'FAIL', 'frames', os.path.basename(vid), json.dumps({k: v for k, v in res['checks'].items() if k != 'voice_vs_action'}))
+    for m_ in res['fails']: print('FAIL', m_)
+    for m_ in res['warns']: print('warn', m_)
+    if res['sheet']: print('sheet', res['sheet'])
+sys.exit(0 if res['pass'] else 1)

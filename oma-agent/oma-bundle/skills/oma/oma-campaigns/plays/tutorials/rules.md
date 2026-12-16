@@ -39,7 +39,7 @@ Take the first task that matches, in this order:
   - Read text must reach about 15 px in 16:9 and about 22 px in 9:16.
 - Explore and rehearse change the product's data. Reset the test account's sample data before the clean take, or the take shows duplicates.
 - A real wait of 3 s or more plays fast (`speed.mjs`), never cut silently: the badge counts the real seconds and says how much faster.
-- A video passes `qa.py` and the frame check before it goes on a card. Fix and repeat at most 3 rounds; then the card goes to the founder as blocked, with the reasons.
+- A video passes `qa.py` before it goes on a card; `qa.py` runs the frame check (`frames.py`) and makes the frame sheet. Fix and repeat at most 3 rounds; then the card goes to the founder as blocked, with the reasons.
 - Every MP4 gets a preview under 10 MB (`preview.mjs`), because OMA's approval card cannot play bigger files.
 
 ## Host tier (Higgsfield)

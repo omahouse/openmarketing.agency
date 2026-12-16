@@ -1,11 +1,13 @@
 """Machine gate for styled tutorial videos (studio.mjs / carousel.mjs output).
 usage: .venv/bin/python -I qa.py <video.mp4> <plan.json>   -> <video>.qa.json + exit 1 on fail
 Checks: audio present, loudness -16 +-1.5 LUFS and true peak <= -1 dBTP, no black frames, no still stretch over 4 s
-(outside the last 3.5 s), voice-to-action offset per scene <= 0.5 s, transcript vs script >= 0.95, wpm <= 170.
+(outside the last 3.5 s), transcript vs script >= 0.95, wpm <= 170, and the frame check (frames.py): the voice names each
+control before it is used (voice_after_action_s <= 0.5), what the voice talks about stays in view and uncovered, the control
+in use is not under a caption, and on 9:16 the app fills the safe box with no text cut at its edge.
 Host videos (a plan scene has host full/split): a face is found in each host-visible scene (>= 80% of samples, 2 per s);
 warns on two faces, a face size jump inside a scene, or a face in an 'off' scene. Haar frontal-face finds a missing or
 badly broken face, not a subtly wrong one.
-A pass here is necessary, not enough: a fresh reviewer still reads the frame sheet."""
+A pass here is necessary, not enough: the frame sheet (<video>.frames.jpg) goes on the approval card for the owner."""
 import json, os, re, subprocess, sys, difflib
 
 vid, plan_path = sys.argv[1], sys.argv[2]
@@ -37,11 +39,7 @@ res["checks"]["still_spans"] = still
 for a, d in still:
     (res["fails"] if d > 4 else res["warns"]).append(f"nothing moves for {d} s at {a} s")
 
-timing = json.load(open(f"{A}/.timing.json")); rep = json.load(open(f"{A}/scene-report.json"))
-offs = {s["scene"]: round((s["startMs"] - timing.get(s["scene"], s["startMs"])) / 1000, 2) for s in rep["scenes"]}
-res["checks"]["voice_after_action_s"] = offs
-for k, o in offs.items():
-    if abs(o) > 0.5: res["fails"].append(f"voice starts {o} s after the action in '{k}'")
+rep = json.load(open(f"{A}/scene-report.json"))
 
 say = plan.get("say", {})
 script = " ".join(s["say"] for s in plan["scenes"] if s.get("say"))
@@ -88,7 +86,20 @@ if hosts:
     except ImportError:
         res["warns"].append("face check skipped: opencv-python-headless is not installed")
 
+# ---- frame check (frames.py): voice vs action, covered targets, captions over controls, 9:16 layout
+fp = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "frames.py"), vid, plan_path, "--json"], capture_output=True, text=True)
+try:
+    fr = json.loads(fp.stdout.strip().splitlines()[-1])
+    res["checks"]["voice_after_action_s"] = fr["checks"].pop("voice_after_action_s", {})
+    res["checks"]["frames"] = {k: v for k, v in fr["checks"].items() if k != "voice_vs_action"}
+    res["fails"] += fr["fails"]; res["warns"] += fr["warns"]; res["sheet"] = fr.get("sheet")
+except Exception:
+    res["fails"].append("the frame check did not run: " + ((fp.stderr or fp.stdout).strip().splitlines() or ["no output"])[-1][:300])
+
 res["pass"] = not res["fails"]
 out = re.sub(r"\.mp4$", ".qa.json", vid); json.dump(res, open(out, "w"), indent=1)
-print(("PASS" if res["pass"] else "FAIL"), os.path.basename(vid), json.dumps(res["checks"]), res["fails"], res["warns"])
+print(("PASS" if res["pass"] else "FAIL"), os.path.basename(vid), json.dumps({k: v for k, v in res["checks"].items() if k != "frames"}))
+for m in res["fails"]: print("FAIL", m)
+for m in res["warns"]: print("warn", m)
+if res.get("sheet"): print("frame sheet", res["sheet"])
 sys.exit(0 if res["pass"] else 1)

@@ -58,6 +58,7 @@ const log1 = {
   zooms: log.zooms.map(e => ({ ...e, t: L1(e.t) })), typing: log.typing.map(e => ({ ...e, t0: L1(e.t0), t1: L1(e.t1) })),
   marks: log.marks.map(e => ({ ...e, t: L1(e.t) })), ui: (log.ui ?? []).map(e => ({ ...e, t: L1(e.t) })),
   waits: (log.waits ?? []).map(e => ({ ...e, t: L1(e.t), ms: L1(e.t + e.ms) - L1(e.t), realMs: e.ms })),
+  acts: (log.acts ?? []).map(e => ({ ...e, t0: L1(e.t0), t1: L1(e.t1) })), seen: (log.seen ?? []).map(e => ({ ...e, t: L1(e.t) })),
 };
 fs.writeFileSync(`.argo/${fid}.input.json`, JSON.stringify(log1));
 // badge spans, new video seconds; the counter shows real seconds since the wait began

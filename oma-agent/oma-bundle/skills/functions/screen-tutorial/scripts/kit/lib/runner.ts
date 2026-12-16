@@ -45,14 +45,15 @@ async function pick(page: Page, t: Target): Promise<Locator> {
 async function point(page: Page, t: Target) {
   if (t.x !== undefined && t.y !== undefined && !t.testid && !t.role && !t.text && !t.css && !t.label && !t.placeholder) return { x: t.x, y: t.y };
   const l = await pick(page, t); await l.waitFor({ state: 'visible', timeout: 10000 });
-  const b = (await l.boundingBox())!;
+  const b = (await l.boundingBox())!; BOX = { x: b.x, y: b.y, w: b.width, h: b.height };
   // a wide target (a list row, a full-width option): aim at its label, where a person clicks and where the camera must look
   if (b.width > 360) { const tx = await l.evaluate((e: Element) => { const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return q.width > 4 && q.height > 4 ? q.left + Math.min(q.width, 320) / 2 : null; }).catch(() => null);
     if (tx != null && tx > b.x + 4 && tx < b.x + b.width - 4) return { x: tx, y: b.y + b.height / 2, w: Math.min(Math.round(b.width), 320), h: Math.round(b.height) }; }
   return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: Math.round(b.width), h: Math.round(b.height) };
 }
 const CLEAN = process.env.TUT_CLEAN === '1';
-const LOG: any = { moves: [], clicks: [], zooms: [], typing: [], marks: [], ui: [], waits: [], vw: 0 };
+const LOG: any = { moves: [], clicks: [], zooms: [], typing: [], marks: [], ui: [], waits: [], acts: [], seen: [], vw: 0 };
+let BOX: { x: number; y: number; w: number; h: number } | null = null; // the target box of the action that runs now (for LOG.acts)
 // what the viewer must read: visible text sizes, control count, address (for the format picker)
 const UI_PROBE = `(() => { const vw = innerWidth, vh = innerHeight, sz = []; const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n, k = 0;
   while ((n = tw.nextNode()) && k < 5000) { k++; if ((n.textContent || '').trim().length < 2) continue; const el = n.parentElement; if (!el) continue; const r = el.getBoundingClientRect();
@@ -103,7 +104,7 @@ async function act(page: Page, a: Action, narration?: any) {
     case 'scroll': await page.mouse.wheel(0, a.dy); await page.waitForTimeout(600); return;
     case 'zoom': {
       const box = a.area ? { boundingBox: async () => ({ x: a.area!.x, y: a.area!.y, width: a.area!.w, height: a.area!.h }) } : await pick(page, a.target!);
-      if (CLEAN) { const b = await (box as any).boundingBox(); LOG.zooms.push({ t: now(), box: b, scale: a.scale ?? 1.8, holdMs: a.holdMs ?? 3000 }); return; }
+      if (CLEAN) { const b = await (box as any).boundingBox(); if (b) BOX = { x: b.x, y: b.y, w: b.width, h: b.height }; LOG.zooms.push({ t: now(), box: b, scale: a.scale ?? 1.8, holdMs: a.holdMs ?? 3000 }); return; }
       await zoomTo(page, box as any, { scale: a.scale ?? 1.6, duration: 700, holdMs: a.holdMs ?? 3000, narration }); return;
     }
     case 'wait': await page.waitForTimeout(a.ms); return;
@@ -122,6 +123,21 @@ async function titleCard(page: Page, plan: Plan, on: boolean) {
   }, [on, (plan.kicker ?? 'TUTORIAL').toUpperCase(), plan.title, plan.subtitle ?? ''] as const);
 }
 
+// DOM evidence for the frame check (frames.py): is each target of this step on screen and on top (no dialog or overlay over it)?
+// Sampled at the step start, after each action and while the line plays, so a check can tell when a target was covered.
+const hasLocator = (t: Target) => !!(t.testid || t.role || t.text || t.label || t.placeholder || t.css);
+async function seenNow(page: Page, scene: string, targets: [number, Target][]) {
+  if (!CLEAN || !targets.length) return;
+  const on: Record<string, boolean> = {};
+  for (const [k, t] of targets) {
+    let v = false;
+    try { const all = t.nth !== undefined ? [loc(page, t).nth(t.nth)] : (await loc(page, t).all()).slice(0, 6);
+      for (const el of all) if (await el.isVisible().catch(() => false) && await el.evaluate(onTop, undefined, { timeout: 300 } as any).catch(() => false)) { v = true; break; } } catch { /* a target that is gone counts as not seen */ }
+    on[k] = v;
+  }
+  LOG.seen.push({ t: now(), scene, on });
+}
+
 export async function runPlan(page: Page, narration: any, plan: Plan) {
   const log: any[] = [];
   // the clean take lays the page out at 1600x900 CSS (captured at 2x = 3200x1800); every log coordinate and the studio camera use that space
@@ -137,12 +153,21 @@ export async function runPlan(page: Page, narration: any, plan: Plan) {
     if (CLEAN) { try { LOG.ui.push({ scene: s.scene, t: now(), ...(await page.evaluate(UI_PROBE)) }); } catch { /* probe is optional */ } }
     const t0 = Date.now();
     if (i === 0) await page.waitForTimeout(Math.max(0, narration.durationFor(s.scene) - 300));
-    try { for (const a of s.actions ?? []) await act(page, a, narration); log.push({ scene: s.scene, ok: true }); }
+    const targets = (s.actions ?? []).flatMap((a: any, k) => { const t = a.target ?? a.from; return t && hasLocator(t) ? [[k, t] as [number, Target]] : []; });
+    await seenNow(page, s.scene, targets);
+    try {
+      for (const [k, a] of (s.actions ?? []).entries()) {
+        const a0 = now(); BOX = null; await act(page, a, narration);
+        LOG.acts.push({ scene: s.scene, k, do: a.do, t0: a0, t1: now(), box: BOX }); await seenNow(page, s.scene, targets);
+      }
+      log.push({ scene: s.scene, ok: true });
+    }
     catch (e: any) { log.push({ scene: s.scene, ok: false, error: String(e.message ?? e).slice(0, 300) }); fs.writeFileSync(`.argo/${plan.id}.actions.json`, JSON.stringify(log, null, 2)); throw e; }
     if (i === 0 && !CLEAN) await titleCard(page, plan, false);
     const used = Date.now() - t0;
     // durationFor() already returns the time LEFT until this line ends (Argo), so do not subtract `used` again
-    await page.waitForTimeout(s.say ? Math.max(300, narration.durationFor(s.scene) + 250) : Math.max(300, 1200 - used));
+    const until = Date.now() + (s.say ? Math.max(300, narration.durationFor(s.scene) + 250) : Math.max(300, 1200 - used));
+    while (Date.now() < until) { await page.waitForTimeout(Math.min(700, until - Date.now())); if (until - Date.now() > 150) await seenNow(page, s.scene, targets); }
   }
   await resetCamera(page);
   fs.mkdirSync('.argo', { recursive: true });
