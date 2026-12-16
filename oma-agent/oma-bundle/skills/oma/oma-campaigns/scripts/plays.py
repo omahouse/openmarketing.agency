@@ -823,7 +823,9 @@ def build_prompt(cid: str, job: dict, owner_is_orchestrator: bool, cfg_path: Pat
     text = (
         f"Run the {job['id']} job for campaign {cid}. Read {cfg_path}, your relevant saves notes, "
         f"and the {job['id']} entry under jobs in {play_path} ({play_ref}), then do the checks listed there "
-        f"on these verified sources: {sources}. Read new activity since your last successful checkpoint, "
+        f"on these verified sources: {sources}. Read only the sources the campaign still has connected: one removed "
+        f"since this job was written is skipped, and one of the same kind connected since is read too. "
+        f"Read new activity since your last successful checkpoint, "
         f"not just access or totals, and handle at most {job['max_items']} items. Keep a checkpoint for each "
         f"source in your saves; if a source can't be read, report what wasn't checked and don't advance its "
         f"checkpoint. Compare what you find with the campaign goals, plans and open tasks on {board}. "

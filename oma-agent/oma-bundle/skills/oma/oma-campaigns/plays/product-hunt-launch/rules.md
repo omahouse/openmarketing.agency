@@ -145,6 +145,11 @@ own Chromium (`CHROME_PATH`), never an installed browser. After approval, each i
   their wave.
 - Every post asks one thing: try it and say what you think, with the one thing the maker wants feedback on. Never
   "upvote", "support us", "help us reach #1" or any words that mean it.
+- A post added outside the plan (a person asks for one, an extra Reel) moves the account's later unapproved build-up
+  posts, so two posts of one account never land within a day of each other. An approved post keeps its time.
+- A finished image or video in a preview is not waiting for approval: only a saved post reaches Approvals. The video
+  maker's and designer's summaries name the post that carries the asset and who saves it ("the writer saves it as
+  the Dec 22 YouTube post for approval"), never "ready for approval".
 
 ## What the maker does, and the kits that make it a minute
 OMA writes nothing that is posted on Product Hunt. The maker writes the first comment, every reply and the Forums
@@ -162,6 +167,10 @@ exact place), linked from one blocked card (`kind: needs_input`) whose first lin
 
 When every comment on a card is answered, the orchestrator settles it: it comments that they are answered and
 unblocks the card so its agent closes it.
+
+When the maker's answer changes what a kit says (which Product Hunt account launches, a link, the launch day), the
+writer rewrites every open kit and its card in the same run; a card never asks the maker to act on a choice they
+have replaced.
 
 ## The launch desk
 The orchestrator switches the desk on: once the launch is submitted, it schedules the `launch-desk` job (play.yaml)
