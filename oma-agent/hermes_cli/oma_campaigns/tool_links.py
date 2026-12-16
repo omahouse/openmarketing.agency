@@ -54,3 +54,47 @@ def resume(home: Path, campaign_id: str) -> dict:
         if not routing_applied(read_mapping(_campaign_config_path(_campaigns_dir(home), campaign_id))):
             sync_campaign(home, campaign_id)
     return set_lifecycle(home, campaign_id, "resumed")
+
+
+def _work_running(home: Path, campaign_id: str) -> bool:
+    """Whether a role of the campaign is working now, so a stop would interrupt it."""
+    from hermes_cli import kanban_db
+    from hermes_cli.kanban_db_connect import connect_closing
+
+    board = read_mapping(_campaign_config_path(_campaigns_dir(home), campaign_id)).get("kanban_board")
+    if not board:
+        return False
+    with connect_closing(board=board) as conn:
+        return bool(kanban_db.list_tasks(conn, status="running"))
+
+
+def link(home: Path, campaign_id: str) -> dict:
+    """The chat's Check again: link the tools Composio connects now, and bring new links to the roles.
+
+    A stopped campaign is synced. A running campaign is stopped, synced and started again, but only while no
+    role is working; otherwise nothing is stopped and ``applied`` is false, so the chat can try again later.
+    """
+    from hermes_cli.oma_campaigns.lifecycle import set_lifecycle
+    from hermes_cli.oma_campaigns.sync import sync_campaign
+
+    result = link_connected_tools(home, campaign_id)
+    if "error" in result:
+        return {**result, "applied": False}
+    if routing_applied(read_mapping(_campaign_config_path(_campaigns_dir(home), campaign_id))):
+        return {**result, "applied": True}
+    status = installed(home, campaign_id)[0]
+    if status["state"] != "installed":
+        return {**result, "applied": False, "reason": "The campaign is not installed yet."}
+    if status["lifecycle_state"] == "paused":
+        sync_campaign(home, campaign_id)
+        return {**result, "applied": True}
+    if _work_running(home, campaign_id):
+        return {**result, "applied": False,
+                "reason": "A role is working now. Run link-tools again when its card is done."}
+    if set_lifecycle(home, campaign_id, "paused").get("state") != "paused":
+        set_lifecycle(home, campaign_id, "resumed")
+        return {**result, "applied": False,
+                "reason": "The campaign could not stop cleanly. Run link-tools again in a few minutes."}
+    sync_campaign(home, campaign_id)
+    set_lifecycle(home, campaign_id, "resumed")
+    return {**result, "applied": True}

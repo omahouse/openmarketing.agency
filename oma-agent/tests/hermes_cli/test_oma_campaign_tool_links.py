@@ -71,3 +71,34 @@ def test_resume_syncs_new_links_into_the_roles_of_a_stopped_campaign(tmp_path, m
     state["lifecycle_state"] = "resumed"
     tool_links.resume(home, "test")
     assert calls == [("resumed", "test")]
+
+
+def test_link_tools_brings_a_tool_connected_after_the_start_to_a_running_campaign(tmp_path, monkeypatch):
+    home, path = _campaign(tmp_path, ["linkedin"], lifecycle_state="resumed")
+    state = {"lifecycle_state": "resumed"}
+    calls = []
+    busy = [False]
+    monkeypatch.setattr(tool_links, "installed", lambda _home, _id: [{"state": "installed", **state}])
+    monkeypatch.setattr(tool_links, "_work_running", lambda _home, _id: busy[0])
+    monkeypatch.setattr(server, "query_campaign_composio", lambda _root, slugs, **_: (True, dict.fromkeys(slugs, True), None))
+    monkeypatch.setattr(sync, "sync_campaign", lambda _home, campaign_id: calls.append(("sync", campaign_id)))
+    monkeypatch.setattr(lifecycle, "set_lifecycle",
+                        lambda _home, campaign_id, target: calls.append((target, campaign_id)) or {"state": target})
+
+    # A role is working: nothing is stopped, and the chat is told to try again.
+    busy[0] = True
+    result = tool_links.link(home, "test")
+    assert result["connected"] == ["LinkedIn"] and result["applied"] is False and "working" in result["reason"]
+    assert calls == []
+    assert safe_load(path.read_text())["integration_connections"]["composio"]["integrations"] == ["linkedin"]
+
+    # No role is working: stop, sync, start again.
+    busy[0] = False
+    assert tool_links.link(home, "test")["applied"] is True
+    assert calls == [("paused", "test"), ("sync", "test"), ("resumed", "test")]
+
+    # A stopped campaign is only synced.
+    calls.clear()
+    state["lifecycle_state"] = "paused"
+    assert tool_links.link(home, "test")["applied"] is True
+    assert calls == [("sync", "test")]
