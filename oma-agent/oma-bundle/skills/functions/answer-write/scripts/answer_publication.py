@@ -136,7 +136,11 @@ def recent_from(record, thread, n=8):
 
 def log_answer(record, thread, decision, answer, now):
     """Write the saved answer to the answers log, once per thread (a rewrite replaces its entry)."""
-    entry = {"thread": thread.get("id"), "venue_key": (thread.get("venue") or "").lower(), "at": now,
+    venue = (thread.get("venue") or "").lower()
+    community = (thread.get("community") or "").strip().lower()
+    if ":" not in venue and community and venue in ("reddit", "facebook"):  # decide.py GROUP_VENUES
+        venue = f"{venue}:{community}"  # the key decide.py counts the per-community cap by
+    entry = {"thread": thread.get("id"), "venue_key": venue, "at": now,
              "mode": decision.get("mode") or answer.get("mode"), "move": answer.get("move"), "text": answer.get("text")}
     answers = [a for a in record.get("answers", []) if a.get("thread") != entry["thread"]]
     record["answers"] = answers + [entry]
