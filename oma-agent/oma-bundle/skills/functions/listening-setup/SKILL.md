@@ -45,4 +45,7 @@ The job runs each day. First: `python3 -I scripts/calibrate.py due <campaign fol
 - A plan the owner names in the chat ("use the full plan", "turn Facebook search off", "auto"), or "add Facebook": change only the Facebook settings, so the calibration stays, and the choice is saved in `listen.owner`:
   `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --only-facebook-search --facebook-search <plan> [--facebook-groups <N>] --date <today> --said "<the owner's words>" --out <campaign folder>/listening/venues.json`
   Say what the plan costs a month. When Facebook was not read before, do the research step for Facebook only (keyword search and the candidate groups, last 7 days), add its counts to `stats.json` and run step 6 again.
+- Who posts on a site ("OMA can post on Reddit", "I'll post on Reddit myself"): `delivery` in venues.json says it (Reddit: OMA; the rest: the owner). Save the owner's change in `listen.owner`:
+  `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --delivery reddit=oma --date <today> --said "<the owner's words>" --out <campaign folder>/listening/venues.json`
+  OMA posts on a site only through a connection that can post there; without one the answers stay "you post".
 - Never run step 3 again on a calibrated table: it resets the read intervals.

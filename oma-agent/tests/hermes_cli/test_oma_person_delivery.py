@@ -161,3 +161,15 @@ def test_the_console_operations_reach_posted_and_skip(bundle, clock):
     gone = server.campaign_publications(root, "demo", publication_id=other["id"], operation="delete",
                                         request={"revision": 1, "approver": "operator", "reason": "Skip: not a good fit"})
     assert gone["deleted"] is True
+
+
+def test_the_calendar_marks_it_as_one_the_person_posts(bundle, clock):
+    home = _campaign(bundle)
+    mine = publications.save_publication(home, "demo", AUTHOR, _reply())
+    ours = publications.save_publication(home, "demo", AUTHOR, {
+        "kind": "post", "platform": "x", "account": {"id": "fixture", "name": "Demo"}, "content": {"text": "Exact copy"},
+        "scheduled_at": publications._now()})
+    items = {item["id"]: item for item in publications.calendar_publications(
+        home, "2034-12-31T00:00:00Z", "2035-01-31T00:00:00Z")["publications"]}
+    assert items[mine["id"]]["delivery"] == "person" and items[mine["id"]]["post_by"] == "2035-01-02T00:00:00+00:00"
+    assert "delivery" not in items[ours["id"]] and "post_by" not in items[ours["id"]]

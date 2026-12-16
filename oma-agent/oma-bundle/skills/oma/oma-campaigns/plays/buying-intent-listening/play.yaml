@@ -1,7 +1,7 @@
 id: buying-intent-listening
 version: 8
 name: Buying-Intent Listening
-summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. The owner posts it from their own account; OMA does not post. It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product with a short tie only where the community allows it, and helps without the product where it does not.
+summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product with a short tie only where the community allows it, and helps without the product where it does not.
 ideas: [2, 99, 16, 44]
 example: example.md
 
@@ -21,7 +21,8 @@ time_to_signal: The research note and the first drafts in Approvals in the first
 
 requires:
   - {channel: hacker_news, mode: read, fallback: research_only, note: "The free Algolia search; no account needed."}
-  - {channel: reddit, mode: read, fallback: research_only, optional: true, note: "Search, full posts and comments through the owner's connected Reddit account, reading only. Subreddit rules through ScrapeCreators on Composio's shared account."}
+  - {channel: reddit, mode: read, fallback: research_only, optional: true, note: "Search, full posts and comments through the owner's connected Reddit account. Subreddit rules through ScrapeCreators on Composio's shared account."}
+  - {channel: reddit, mode: write, fallback: assisted, optional: true, note: "The publisher posts the approved answers as replies from the same connected Reddit account. Without a connection that can post, Reddit answers become \"you post\" drafts."}
   - {channel: x, mode: read, fallback: research_only, optional: true, note: "Search through GetAnyAPI on Composio's shared account (no X app needed); the brand's own X app when it has one. Within the X read cap."}
   - {channel: threads, mode: read, fallback: research_only, optional: true, note: "Keyword search through GetAnyAPI on Composio's shared account (about 20 posts a search, no next page); the brand's Threads app when Meta has approved it for public search. Within the paid-read cap."}
   - {channel: facebook, mode: read, fallback: research_only, optional: true, note: "Public posts only, through GetAnyAPI on Composio's shared account: keyword search over Facebook posts (it finds posts in public groups) and the new posts of chosen public groups. No Facebook login. Private groups only through posts the owner pastes. Within the paid-read cap."}
@@ -44,21 +45,22 @@ roster:
     untrusted_input: true
     skills: [intent-check]
   - role: writer
-    does: Writes each answer with the answer-write function from the thread, the intent check, decide.py's decision and the named product facts, runs gates_answer.py, writes once more after a failed gate with the reason, and saves a passed answer as a "you post" publication for the owner with answer_publication.py and publications save (delivery person, under the thread it answers, with the deadline). Never saves an answer that OMA would post. Skips threads the product does not fit (product mode) or where it has nothing to add (help mode). Answers the asker's follow-up question once, the same way.
-    per_run: Each assigned thread with one "you post" draft in Approvals, or a skip with its reason in the thread log.
+    does: Writes each answer with the answer-write function from the thread, the intent check, decide.py's decision and the named product facts, runs gates_answer.py, writes once more after a failed gate with the reason, and saves a passed answer with answer_publication.py and publications save, under the thread it answers. On a site where OMA posts (delivery in venues.json, Reddit) it is a reply from the campaign's connected account (--account); elsewhere it is a "you post" publication (delivery person, with the deadline). Skips threads the product does not fit (product mode) or where it has nothing to add (help mode). Answers the asker's follow-up question once, the same way.
+    per_run: Each assigned thread with one answer in Approvals (OMA's or "you post"), or a skip with its reason in the thread log.
     toolsets: [file, web, skills, memory, kanban]
     untrusted_input: true
     skills: [answer-write]
   - role: publisher
-    does: Posts nothing in this play. When the owner taps "I posted it" without a link, OMA gives it a card to find the owner's reply in the thread by their user name; it records the link with publications found. Records each posted answer (its link, its final text, the time, the venue, the community and the mode) in the answers log; for a pasted post, the tap is the record. Checks each posted answer again after 48 hours and marks it up or removed.
-    per_run: Each posted answer in the answers log with its link, each link card done, and each 48-hour check marked up or removed.
+    does: Posts each approved Reddit answer as a reply from the campaign's connected Reddit account (the connector's reply tool, to the thread's t3_/t1_ id), reads it back logged out and records its link; never posts again what moderators removed, and waits when Reddit says to. Posts nothing on the other sites. When the owner taps "I posted it" without a link, OMA gives it a card to find the owner's reply in the thread by their user name; it records the link with publications found. Records each posted answer (its link, its final text, the time, the venue, the community and the mode) in the answers log; for a pasted post, the tap is the record. Checks each posted answer again after 48 hours and marks it up or removed.
+    per_run: Each approved Reddit answer posted and read back, each posted answer in the answers log with its link, each link card done, and each 48-hour check marked up or removed.
     toolsets: [file, web, skills, memory, kanban, integrations]
     reads: [hacker_news, reddit, x, threads, forums, facebook]
+    writes: [reddit]
     untrusted_input: true
     skills: []
 
 deliverables:
-  - {id: community-answer, what: "A \"you post\" draft in Approvals, shown under the thread it answers, for the owner to post from their own account: the answer first; the product with a short tie where the community allows it, and help without the product where it does not", cadence: per_event, owner: writer, approval: none}
+  - {id: community-answer, what: "An answer in Approvals, shown under the thread it answers: on Reddit OMA posts it from the connected account as the campaign's mode allows; elsewhere a \"you post\" draft the owner posts from their own account: the answer first; the product with a short tie where the community allows it, and help without the product where it does not", cadence: per_event, owner: writer, approval: none}
   - {id: community-research, what: "Before the first answer: the communities where this business's buyers asked in the last 30 days (7 on X, Threads and Facebook), with buyer threads a week, their rules, the usual reply length and whether replies that name a product stay up; and the settings calibrate.py set from them, each with its reason", cadence: once, owner: orchestrator, approval: none}
   - {id: recalibration-note, what: "On day 14, then every 30 days: what changed in the read intervals, the communities, the groups and the daily cap, each with the numbers behind it", cadence: monthly, owner: orchestrator, approval: none}
   - {id: thread-log, what: "Every thread the scout read, with the intent check, the action, the mode and the reason", cadence: hourly, owner: scout, approval: none}
