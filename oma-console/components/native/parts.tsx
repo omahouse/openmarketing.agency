@@ -97,18 +97,23 @@ export function OtherFace({ name, avatar, size, square }: { name: string; avatar
 }
 
 export function images(item: Item) {
-  return item.content.media.filter(({ kind, url }) => kind === "image" && url);
+  return item.content.media.filter(({ kind, url, role }) => kind === "image" && url && role !== "cover");
 }
 
-/** The pictures and videos a reviewer can see, in the post's order. */
+/** The image a video post shows before it plays (an Instagram Reel's cover, a YouTube thumbnail). */
+export function cover(item: Item) {
+  return item.content.media.find(({ kind, url, role }) => kind === "image" && url && role === "cover")?.url;
+}
+
+/** The pictures and videos a reviewer can see, in the post's order; a video's cover shows on its video. */
 export function visuals(item: Item) {
-  return item.content.media.filter(({ kind, url }) => (kind === "image" || kind === "video") && url);
+  return item.content.media.filter(({ kind, url, role }) => (kind === "image" || kind === "video") && url && role !== "cover");
 }
 
 /** One picture or video as it shows in the post; a video plays muted in place, as the feed plays it. */
-export function Visual({ media, className }: { media: Item["content"]["media"][number]; className?: string }) {
+export function Visual({ media, className, poster }: { media: Item["content"]["media"][number]; className?: string; poster?: string }) {
   if (media.kind === "video") {
-    return <video className={className} src={media.url} aria-label={media.alt || "Video"} controls muted loop playsInline preload="metadata" />;
+    return <video className={className} src={media.url} poster={poster} aria-label={media.alt || "Video"} controls muted loop playsInline preload="metadata" />;
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img className={className} src={media.url} alt={media.alt} referrerPolicy="no-referrer" />;
@@ -116,11 +121,12 @@ export function Visual({ media, className }: { media: Item["content"]["media"][n
 
 export function Media({ item, className, limit = 4 }: { item: Item; className?: string; limit?: number }) {
   const shown = visuals(item).slice(0, limit);
-  const files = item.content.media.length - shown.length;
+  const poster = cover(item);
+  const files = item.content.media.filter(({ role }) => role !== "cover").length - shown.length;
   if (!shown.length && !files) return null;
   return <>
     {shown.length > 0 && <div className={"np-media" + (className ? " " + className : "")} data-count={shown.length}>
-      {shown.map((media) => <Visual key={media.assetId + media.url} media={media} />)}
+      {shown.map((media) => <Visual key={media.assetId + media.url} media={media} poster={poster} />)}
     </div>}
     {files > 0 && <p className="np-files">{files} {files === 1 ? "attachment" : "attachments"} without a preview</p>}
   </>;
