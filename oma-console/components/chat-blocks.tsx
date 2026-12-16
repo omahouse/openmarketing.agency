@@ -32,6 +32,7 @@ import {
 } from "@/lib/first-session";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { personPosts, youPostApproved, youPostNote, youPosted } from "@/lib/you-post";
+import { answerFailures } from "@/lib/action-failure";
 
 /** The server actions the blocks' buttons call. The page passes them in, so the blocks hold no server code. */
 export type ChatBlockActions = {
@@ -416,7 +417,7 @@ function justApproved(campaignId: string, item: CampaignPublication): FirstAppro
 }
 
 function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; campaignId: string; publicationId: string }) {
-  const [result, approve, approving] = useActionState(data.actions.updatePublication.bind(null, campaignId, publicationId), {});
+  const [result, approve, approving] = useActionState(answerFailures(data.actions.updatePublication.bind(null, campaignId, publicationId)), {});
   const now = useNow();
   const approvedNow = Boolean(result.message) && !result.error && !approving;
   const handled = useRef(false);

@@ -10,7 +10,7 @@ from hermes_cli.oma_campaigns.analytics_cron import analyst_profile, analytics_s
 from hermes_cli.oma_campaigns.install import configure, create, default_home, install, installed
 from hermes_cli.oma_campaigns.integrations import brand_candidates
 from hermes_cli.oma_campaigns.lifecycle import set_lifecycle, set_mode
-from hermes_cli.oma_campaigns.tool_links import link_connected_tools, resume
+from hermes_cli.oma_campaigns.tool_links import link, link_connected_tools, resume
 from hermes_cli.oma_campaigns.liaison import campaign_learnings, campaign_state, list_campaigns
 from hermes_cli.oma_campaigns.collectors import collector_status, run_collectors, save_collector, try_collector
 from hermes_cli.oma_campaigns.monitoring import read_plan
@@ -271,6 +271,8 @@ def main(argv=None) -> int:
     breakdown.add_argument("--metric")
     breakdown.add_argument("--before", type=int)
     breakdown.add_argument("--limit", type=int, default=50)
+    commands.add_parser("link-tools", help="Link the tools Composio connects now and bring them to the campaign's "
+                        "roles (the chat's Check again)").add_argument("id")
     lifecycle = commands.add_parser("lifecycle", help="Pause or resume an installed campaign")
     lifecycle.add_argument("id")
     lifecycle.add_argument("state", choices=("paused", "resumed"))
@@ -349,6 +351,7 @@ def main(argv=None) -> int:
             "campaign_id": args.id, "results": [], "note": "No tested collectors yet."},
         "analytics-plan": lambda home, args: read_plan(home, args.id) or {
             "campaign_id": args.id, "plan": None, "note": "No monitoring plan is saved yet; collect what the goals ask for."},
+        "link-tools": lambda home, args: link(home, args.id),
         "lifecycle": lambda home, args: resume(home, args.id) if args.state == "resumed" else set_lifecycle(home, args.id, args.state),
         "mode": lambda home, args: set_mode(home, args.id, args.mode),
         "replies": _replies,

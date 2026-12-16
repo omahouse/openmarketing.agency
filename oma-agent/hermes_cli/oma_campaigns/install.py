@@ -21,6 +21,7 @@ from hermes_cli.config_backend import require_file_tooling
 from hermes_cli.config_credential_values import refuse_redacted_env_value
 from hermes_cli.config_defaults import DEFAULT_CONFIG
 from hermes_cli.config_home import OMA_CAMPAIGN_SKILL
+from hermes_cli.oma_campaigns.kickoff import play_kickoff
 from hermes_cli.oma_campaigns.bundle import (
     HUMANIZER_SKILL, bundle_dir, seed_analytics_skills, seed_humanizer, seed_lead_skills,
 )
@@ -685,6 +686,9 @@ def ensure_analyst(home: Path, config_path: Path, config: dict) -> dict:
 def create(home: Path, definition: Path) -> dict:
     """Create an installed, paused campaign from a definition outside the campaign registry."""
     config = read_mapping(_real_path(definition))
+    if "kickoff" not in config and (items := play_kickoff(home, str(config.get("id", "")))):
+        # A definition staged before kickoff existed (an older onboarding draft) still gets its play's first tasks.
+        config = {**config, "kickoff": items}
     validate_record("campaign", config, definition)
     managed = {"installation_state", "lifecycle_state", "kanban_board", "kanban_board_name", "all-keys", "available-keys"}
     if fields := managed & config.keys():
