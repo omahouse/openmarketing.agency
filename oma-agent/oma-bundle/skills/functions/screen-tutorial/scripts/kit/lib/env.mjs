@@ -15,7 +15,7 @@ const first = dirs => { dirs = dirs.filter(Boolean); E.PATH = [...dirs, ...(E.PA
 
 let K = {};
 try { K = JSON.parse(fs.readFileSync(path.join(KIT, 'kit.env.json'), 'utf8')); } catch { /* setup.sh writes it; without it PATH stays as it is */ }
-if (Array.isArray(K.path)) first(K.path);
+if (Array.isArray(K.path)) first(K.path.filter(d => fs.existsSync(d))); // an OMA upgrade moves its tools: run setup.sh again
 if (K.ldLibraryPath && !(E.LD_LIBRARY_PATH ?? '').split(':').includes(K.ldLibraryPath)) E.LD_LIBRARY_PATH = [K.ldLibraryPath, E.LD_LIBRARY_PATH].filter(Boolean).join(':');
 if (K.browsers) E.PLAYWRIGHT_BROWSERS_PATH = K.browsers; // the Chromium setup.sh installed and started (not OMA's own folder)
 first([path.join(KIT, 'bin')]);

@@ -29,7 +29,9 @@ if [ -z "$tools" ]; then  # no hermes on PATH: the tools folder of OMA's npm, or
 fi
 newest() { ls -d $1 2>/dev/null | sort -V | tail -1; }
 if [ -n "$tools" ] && [ "${#kit_path[@]}" = 0 ]; then
-  for pat in "$tools/ffmpeg-*" "$tools/npm-*/bin" "$tools/node-*/bin"; do d="$(newest "$pat")"; [ -z "$d" ] || kit_path+=("$d"); done
+  for t in ffmpeg npm node; do  # the tool is in <tool>-<version>/bin, or (ffmpeg on macOS) in the folder itself
+    for pat in "$tools/$t-*/bin" "$tools/$t-*"; do d="$(newest "$pat")"; [ -n "$d" ] && [ -x "$d/$t" ] && { kit_path+=("$d"); break; }; done
+  done
 fi
 # uv makes the Python 3.11 venv when the system Python is too new (3.14) or missing; OMA ships it but not on PATH
 uv_at="$(command -v uv 2>/dev/null || true)"
