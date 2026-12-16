@@ -160,7 +160,7 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
         assert _get_platform_tools(maintenance_config, "cli") == {
             "file", "terminal", "skills", "memory", "session_search", "web", "browser", "camofox", "kanban",
         }
-        assert maintenance_config["tools"]["tool_search"]["eager_toolsets"] == ["file", "skills", "memory"]
+        assert maintenance_config["tools"]["tool_search"]["eager_toolsets"] == ["file", "terminal", "skills", "memory"]
         assert maintenance_config["tools"]["tool_search"]["listing"] == "off"
         assert maintenance_config["kanban"]["profile_board"] == "maintenance"
         assert maintenance_config["approvals"]["cron_mode"] == "approve"
@@ -190,7 +190,7 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
             assert {"kanban_list", "kanban_show", "kanban_block", "kanban_complete"} <= kanban_names
             assert not (disclosed_names & kanban_names)
             assert disclosed_names == {
-                "read_file", "write_file", "search_files", "patch",
+                "read_file", "write_file", "search_files", "patch", "terminal", "process_manage",
                 "skills_list", "skills_search", "skill_view", "skill_manage", "memory",
             } | BRIDGE_TOOL_NAMES
     else:
@@ -201,7 +201,7 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
     path = home / "config.yaml"
     content = path.read_text(encoding="utf-8")
     enabled = ["file", "terminal", "web", "skills", "memory", "session_search", "browser", "camofox"]
-    eager = ["file", "skills", "memory"]
+    eager = ["file", "terminal", "skills", "memory"]
     if entry == "install":
         enabled.extend(["clarify", "kanban"])
 
@@ -260,8 +260,8 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
     assert approval_context._get_cron_approval_mode() == "approve"
     assert approval_context._get_single_query_approval_mode() == "approve"
     assert approval_context._get_unattended_approval_mode() == "approve"
-    direct = {"read_file", "skills_list", "skill_view", "skill_manage", "memory"}
-    deferred = {"terminal", "process_manage", "browser_navigate", "web_search", "session_search"}
+    direct = {"read_file", "terminal", "process_manage", "skills_list", "skill_view", "skill_manage", "memory"}
+    deferred = {"browser_navigate", "web_search", "session_search"}
     available = [{"type": "function", "function": {"name": name}} for name in sorted(direct | deferred)]
     result = assemble_tool_defs(available)
     assert result.activated and result.deferred_count == len(deferred)

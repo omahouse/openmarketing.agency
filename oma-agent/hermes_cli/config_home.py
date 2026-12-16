@@ -9,7 +9,7 @@ from hermes_constants import get_default_hermes_root, mkdir_under_hermes_home
 
 OMA_CAMPAIGN_SKILL = "oma-campaigns"
 OMA_BASE_TOOLSETS = ("file", "terminal", "web", "skills", "memory", "session_search", "browser")
-OMA_EAGER_TOOLSETS = ("file", "skills", "memory")
+OMA_EAGER_TOOLSETS = ("file", "terminal", "skills", "memory")
 # `approvals.deny` globs that keep OMA agents off the operator's own browsers. Agents browse with OMA's packaged
 # Chromium (`browser_exec`); an installed browser started from `terminal` runs under the profile's HOME, which has no
 # keychain, so macOS interrupts the operator with a "Keychain Not Found" dialog on every launch. The globs match
