@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report builder (kit fixture)</title>
+<!-- Kit test fixture, not a real product: a page with one real wait (the build takes 9 s), to test speed.mjs (V11). -->
+<style>
+*{box-sizing:border-box;margin:0} body{font:15px/1.5 system-ui,-apple-system,sans-serif;background:#F5F6FA;color:#1B1F2A}
+header{height:56px;background:#fff;border-bottom:1px solid #E3E6EE;display:flex;align-items:center;padding:0 28px;font-weight:700;font-size:17px}
+main{max-width:980px;margin:48px auto;background:#fff;border:1px solid #E3E6EE;border-radius:14px;padding:36px 40px}
+h1{font-size:24px;margin-bottom:22px} label{display:block;font-weight:600;margin:14px 0 6px}
+input,select{width:100%;font:inherit;padding:10px 12px;border:1px solid #C9CEDA;border-radius:8px}
+button{margin-top:22px;font:inherit;font-weight:700;color:#fff;background:#2F6FEB;border:0;border-radius:8px;padding:11px 22px;cursor:pointer}
+#busy{display:none;margin-top:26px;align-items:center;gap:12px;color:#5A6172} .sp{width:22px;height:22px;border:3px solid #D5DAE6;border-top-color:#2F6FEB;border-radius:50%;animation:r 0.8s linear infinite} @keyframes r{to{transform:rotate(360deg)}}
+#bar{height:6px;background:#E8EBF2;border-radius:3px;margin-top:10px;width:320px;overflow:hidden} #bar i{display:block;height:100%;width:0;background:#2F6FEB;transition:width .3s}
+#out{display:none;margin-top:28px} #out h2{font-size:19px;margin-bottom:14px} .bars{display:flex;align-items:flex-end;gap:18px;height:180px;padding:12px;border:1px solid #E3E6EE;border-radius:10px}
+.bars div{flex:1;background:#2F6FEB;border-radius:6px 6px 0 0} .bars span{display:block;text-align:center;font-size:13px;color:#5A6172}
+</style></head><body>
+<header>Report builder</header>
+<main><h1>New report</h1>
+<label for="name">Report name</label><input id="name" placeholder="e.g. Weekly sales">
+<label for="range">Date range</label><select id="range"><option>Last 7 days</option><option>Last 30 days</option><option>Last quarter</option></select>
+<button id="go">Build report</button>
+<div id="busy"><div class="sp"></div><div>Building your report… <div id="bar"><i></i></div></div></div>
+<div id="out"><h2 id="title"></h2><div class="bars"><div style="height:40%"></div><div style="height:65%"></div><div style="height:52%"></div><div style="height:88%"></div><div style="height:74%"></div></div>
+<div style="display:flex;gap:18px;padding:6px 12px"><span style="flex:1">Mon</span><span style="flex:1">Tue</span><span style="flex:1">Wed</span><span style="flex:1">Thu</span><span style="flex:1">Fri</span></div></div>
+</main>
+<script>
+document.getElementById('go').onclick = () => {
+  const busy = document.getElementById('busy'), bar = document.querySelector('#bar i'); busy.style.display = 'flex';
+  const t0 = Date.now(), MS = 9000; const iv = setInterval(() => { bar.style.width = Math.min(100, (Date.now() - t0) / MS * 100) + '%'; }, 200);
+  setTimeout(() => { clearInterval(iv); busy.style.display = 'none'; document.getElementById('title').textContent = (document.getElementById('name').value || 'Report') + ' is ready'; document.getElementById('out').style.display = 'block'; }, MS);
+};
+</script></body></html>

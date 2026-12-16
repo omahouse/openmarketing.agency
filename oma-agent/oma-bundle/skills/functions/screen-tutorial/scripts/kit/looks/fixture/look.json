@@ -1,0 +1,77 @@
+{
+ "brand": "Report builder",
+ "site": "127.0.0.1",
+ "mode": "light",
+ "palette": {
+  "ground": "#F4F6FA",
+  "surface": "#FFFFFF",
+  "ink": "#1B1F2A",
+  "ink_strong": "#0E1220",
+  "primary": "#2F6FEB",
+  "brand": "#0047B3",
+  "accent": "#5C9DFF",
+  "highlight": "#9CC3FF",
+  "gradient": [
+   "#0B1E4A",
+   "#0055D4"
+  ],
+  "dark_ground": "#0E1220",
+  "border": "#E1E5EE"
+ },
+ "fonts": {
+  "display": {
+   "family": "Inter",
+   "weight": 800
+  },
+  "body": {
+   "family": "Inter",
+   "weight": 600
+  }
+ },
+ "logo": {
+  "text": "Report builder"
+ },
+ "backgrounds": [],
+ "backdrop": {
+  "type": "mesh",
+  "base": [
+   "#0B1E4A",
+   "#123A8C"
+  ],
+  "blobs": [
+   "#2F7BFF",
+   "#5FD0FF",
+   "#7A6BFF"
+  ],
+  "grain": 0.07
+ },
+ "backdrops": {
+  "flat-light": {
+   "type": "flat",
+   "base": [
+    "#EEF2F8",
+    "#EEF2F8"
+   ],
+   "grain": 0.03
+  },
+  "flat-dark": {
+   "type": "flat",
+   "base": [
+    "#0E1220",
+    "#0E1220"
+   ],
+   "grain": 0.05
+  }
+ },
+ "voice": {
+  "engine": "kokoro",
+  "voice": "af_heart",
+  "speed": 0.9
+ },
+ "say": {},
+ "cta": {
+  "text": "Kit fixture: not a product",
+  "url": "test output only"
+ },
+ "source": "Kit test fixture look (copy of the listmonk look). Test output only."
+}

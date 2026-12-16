@@ -1,0 +1,11 @@
+{
+  "name": "oma-tutorial-kit",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Records and styles narrated screen tutorials for the screen-tutorial function. See ../../SKILL.md.",
+  "license": "MIT",
+  "devDependencies": {
+    "@argo-video/cli": "^0.42.1",
+    "kokoro-js": "^1.2.1"
+  }
+}

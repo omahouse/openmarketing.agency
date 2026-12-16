@@ -1,0 +1,77 @@
+{
+ "id": "fixture-slow-report",
+ "kicker": "kit fixture",
+ "title": "Build a weekly report",
+ "subtitle": "3 steps",
+ "hook": "A weekly report in 3 steps",
+ "url": "http://127.0.0.1:9012/",
+ "say": {},
+ "scenes": [
+  {
+   "scene": "intro",
+   "say": "This is a test of the speed pass, on a report page with a real wait."
+  },
+  {
+   "scene": "name",
+   "chip": "Step 1 \u00b7 Name the report",
+   "say": "Type a name for the report.",
+   "actions": [
+    {
+     "do": "click",
+     "target": {
+      "role": "textbox",
+      "name": "Report name"
+     }
+    },
+    {
+     "do": "type",
+     "target": {
+      "role": "textbox",
+      "name": "Report name"
+     },
+     "text": "Weekly sales"
+    }
+   ]
+  },
+  {
+   "scene": "range",
+   "chip": "Step 2 \u00b7 Pick the dates",
+   "say": "Pick the last thirty days.",
+   "actions": [
+    {
+     "do": "select",
+     "target": {
+      "role": "combobox",
+      "name": "Date range"
+     },
+     "option": "Last 30 days"
+    }
+   ]
+  },
+  {
+   "scene": "build",
+   "chip": "Step 3 \u00b7 Build it",
+   "say": "Click Build report. It takes a few seconds.",
+   "actions": [
+    {
+     "do": "click",
+     "target": {
+      "role": "button",
+      "name": "Build report"
+     }
+    },
+    {
+     "do": "waitFor",
+     "target": {
+      "text": "Weekly sales is ready"
+     }
+    }
+   ]
+  },
+  {
+   "scene": "done",
+   "chip": "Done \u00b7 Your report is ready",
+   "say": "And your report is ready."
+  }
+ ]
+}

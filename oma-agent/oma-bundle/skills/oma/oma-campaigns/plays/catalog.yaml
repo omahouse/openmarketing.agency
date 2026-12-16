@@ -72,3 +72,31 @@ plays:
     human_posted: []
     api_posts_only: []
     path: plays/seo-blog-engine/play.yaml
+  - id: tutorials
+    version: 1
+    name: Product Tutorials
+    summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
+    product_types:
+      - saas
+      - devtool
+      - b2b
+      - consumer_app
+    stages:
+      - launch
+      - early
+      - growth
+    horizon: ongoing
+    core_channels:
+      - youtube
+    optional_channels:
+      - docs
+      - blog
+      - linkedin
+      - x
+      - tiktok
+      - instagram
+      - analytics
+      - product_analytics
+    human_posted: []
+    api_posts_only: []
+    path: plays/tutorials/play.yaml

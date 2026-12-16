@@ -1,0 +1,10 @@
+{
+  "name": "oma-tutorial-kit-motion",
+  "version": "2.0.0",
+  "private": true,
+  "description": "HyperFrames for the motion-explainer function.",
+  "license": "MIT",
+  "devDependencies": {
+    "hyperframes": "^0.10.45"
+  }
+}

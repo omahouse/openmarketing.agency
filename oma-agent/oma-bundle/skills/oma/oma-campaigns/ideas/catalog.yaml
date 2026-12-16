@@ -869,7 +869,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: null
+  example: tutorials
 - id: 87
   name: Faceless explainer channel
   what: AI-voiced explainers on a fixed schedule.
@@ -879,7 +879,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: null
+  example: tutorials
   note: Label realistic AI content where the platform requires it.
 - id: 88
   name: Long video into Shorts
@@ -928,7 +928,7 @@ ideas:
   for:
   - SaaS
   section: YouTube
-  example: null
+  example: tutorials
   note: Label AI voices where the platform requires it.
 - id: 93
   name: Weekly live Q&A
