@@ -104,3 +104,41 @@ def test_options_are_refused_unless_they_are_a_short_needs_input_list(worker, ex
     assert "error" in _block(**extra)
     with kbc.connect_closing() as conn:
         assert kb.get_task(conn, worker).status == "running"
+
+
+INTAKE = [{"label": "What did you ship this week?", "hint": "A changelog link is enough"},
+          {"label": "One private number, such as revenue or users", "optional": True},
+          {"label": "May we publish that number?", "type": "yes_no", "optional": True}]
+
+
+def test_a_blocker_can_ask_a_form_and_the_answers_reach_the_worker_as_lines(worker):
+    assert "error" not in _block(kind="needs_input", questions=INTAKE)
+    _, shown = _detail(worker)
+    assert shown["block"]["questions"] == [
+        {"label": "What did you ship this week?", "type": "text", "hint": "A changelog link is enough", "optional": False},
+        {"label": "One private number, such as revenue or users", "type": "text", "hint": "", "optional": True},
+        {"label": "May we publish that number?", "type": "yes_no", "hint": "", "optional": True}]
+    body = "What did you ship this week?: Docker image v0.9.13\nOne private number, such as revenue or users: skipped"
+    answered = update_workspace_task(BOARD, worker, {
+        "action": "answer", "author": "me@x.com", "body": body, "blockEvent": shown["block"]["event"]})
+    assert answered["status"] == "ready"
+    with kbc.connect_closing() as conn:
+        assert "Docker image v0.9.13" in kb.build_worker_context(conn, worker)
+
+
+def test_questions_are_checked(worker):
+    assert "error" in _block(kind="needs_input", questions=[{"label": "Pick", "type": "colour"}])
+    assert "error" in _block(kind="needs_input", questions=[{"label": "Same"}, {"label": "same"}])
+    assert "error" in _block(kind="dependency", questions=INTAKE)
+
+
+def test_a_card_created_blocked_carries_its_form(worker):
+    made = json.loads(registry.dispatch("kanban_create", {
+        "title": "Founder intake: week of 21 Dec", "assignee": "test-worker", "initial_status": "blocked", "user_summary": "Asks the founder this week's questions.",
+        "block_reason": "Four questions for this week's posts.", "questions": INTAKE}))
+    assert "error" not in made, made
+    shown = _detail(made["task_id"])[1]
+    assert [question["label"] for question in shown["block"]["questions"]] == [item["label"] for item in INTAKE]
+    refused = json.loads(registry.dispatch("kanban_create", {
+        "title": "No form here", "assignee": "test-worker", "user_summary": "No form.", "questions": INTAKE}))
+    assert "error" in refused

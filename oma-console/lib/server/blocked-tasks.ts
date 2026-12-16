@@ -3,6 +3,7 @@
  * plain words, the agent's summary of its question or why OMA stopped it, as the campaign's Overview does.
  */
 
+import type { BlockQuestion } from "@/lib/block-questions";
 import { blockedReason, type TaskBoard } from "../tasks";
 import { blockerText, campaignBoard } from "./campaign-blockers";
 import { readTaskPreviews, type TaskPreview } from "./task-previews";
@@ -34,7 +35,7 @@ export type BlockedTask = {
   /** Campaign previews the task links, read whole: a profile kit's fields and pictures, or another preview's files. */
   previews?: TaskPreview[];
   /** The open blocker an answer must still match, and when it started; absent when the task's detail couldn't be read. */
-  block?: { event: number; options: string[]; at?: number | null };
+  block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null };
   createdAt: number | null;
 };
 

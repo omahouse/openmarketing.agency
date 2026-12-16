@@ -38,6 +38,7 @@ oma-agent-shared:
   PYTHONPYCACHEPREFIX: # Writable bytecode cache at ./.oma/agent/.cache/hermes-pycache.
   OMA_GATEWAY_PORT:    # The bootstrap uses this to write API_SERVER_PORT into the Agent's .env.
   OMA_EXTERNAL_MCP_ENDPOINTS_FILE: # Optional administrator-owned endpoint registry at ./.oma/external-mcp-endpoints.json; shared by Workspace and MCP runtimes.
+  OMA_FIRST_POST_MAX_DAYS: # Optional. Days after a campaign's first start by which its first post must go live; OMA refuses to save a later first post. Default 7. Set it here or in ./.oma/agent/.env.
   PYTHONPATH:          # The packaged launcher sets this to the bundled Agent source and site-packages.
   HERMES_SITE:         # The packaged launcher uses this to load the bundled site-packages and .pth files.
 

@@ -26,8 +26,20 @@ def blocker(task: dict, result: dict) -> dict:
     event_id, options, at = result.get("block_event_id"), result.get("block_options"), result.get("block_at")
     block = {"event": event_id, "at": at if type(at) is int and at > 0 else None,
              "options": [progress_content(item, 80) for item in options if isinstance(item, str)]
-             if isinstance(options, list) else []} if type(event_id) is int else None
+             if isinstance(options, list) else [],
+             "questions": _questions(result.get("block_questions"))} if type(event_id) is int else None
     return {"blockReason": task_block_reason(task, result), "block": block}
+
+
+def _questions(value) -> list[dict]:
+    """The open blocker's form: each question's label, type, hint and whether it may stay empty."""
+    out = []
+    for item in value if isinstance(value, list) else []:
+        if isinstance(item, dict) and isinstance(item.get("label"), str) and item["label"].strip():
+            kind = item.get("type") if item.get("type") in ("text", "yes_no", "link") else "text"
+            out.append({"label": progress_content(item["label"], 200), "type": kind,
+                        "hint": progress_content(item.get("hint") or "", 200), "optional": item.get("optional") is True})
+    return out[:8]
 
 
 def task_block_reason(task: dict, result: dict) -> str:

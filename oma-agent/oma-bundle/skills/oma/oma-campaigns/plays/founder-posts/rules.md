@@ -5,7 +5,7 @@ Each week the founder gives five minutes of real material: what shipped, one num
 
 ## Rhythm
 1. Intake, weekly (orchestrator): ask the founder the four intake questions, and read the changelog, docs and product numbers since last week. Read public numbers (stars, downloads, releases) from their source that day. Save each answer as a material item with an id, a kind, a source and a permission flag.
-2. Plan, weekly (orchestrator): one row for each post: account, function and version, job, angle, material ids, go-live time. Read the calendar first and keep the spacing limits. The first week starts on the start day: its first post goes live in the first good slot at least 12 hours after the start (time for the founder to approve), and the rest of the opening batch within the next 3 days. The usual weekday pattern starts the week after.
+2. Plan, weekly (orchestrator): one row for each post: account, function and version, job, angle, material ids, go-live time. Read the calendar first and keep the spacing limits. The first week starts on the start day: its first post goes live in the first good slot at least 12 hours after the start (time for the founder to approve), and the rest of the opening batch within the next 3 days. The usual weekday pattern starts the week after. Never move the opening batch to the usual weekday slots: OMA refuses a first post later than its opening window after the start (`OMA_FIRST_POST_MAX_DAYS`, 7 days by default).
 3. Make (writer, designer): call the pinned function for each row (see "Calling a function"). Save the pick as an OMA publication with the second draft attached.
 4. Approve (founder), under the campaign's OMA approval mode: by default one sitting a week, where Approvals shows the week's posts together. Each edit the founder makes is saved as a voice note for the next drafts.
 5. Publish (publisher): each approved publication at its time.
@@ -17,13 +17,23 @@ These four jobs (intake, comment desk, daily read, Monday review) are the campai
 
 ## The intake (five minutes, four questions)
 1. What did you ship or change this week? (A link to the changelog entry, a screenshot or a clip is enough.)
-2. One number from this week, and may we publish it? (Customers, revenue, usage, time saved, a cost.)
+2. One private number from this week, and may we publish it? (Revenue, customers, signups, time saved, a cost.) Never ask about public numbers such as stars, downloads or followers: OMA reads those itself.
 3. One moment: a customer conversation, a mistake, a decision, something that surprised you. When, where, who, and may we name them?
 4. One opinion you hold about your market or your work, and why.
 
 The founder can answer in a voice note or a few lines. A missing answer is fine: the plan uses product material only that week. Never fill a gap with an invented story, customer or number.
 
-How to ask: one card a week, on the campaign board, assigned to the orchestrator and titled "Founder intake: week of <date>". Put the four questions in plain lines, then every other thing the founder must do or decide that week (a private number to approve, a profile link to paste, the signup form question). Create it with `kanban_create`, `initial_status: blocked` and the questions as `block_reason`: the owner sees it in Approvals with a box to answer, and the answer comes back on the card. Never put a founder question only in a note, a card comment or a file. Do not wait for the card: plan the week from product material, and an answer that comes later feeds the next free slot. This card is not an access request.
+How to ask: one card a week, on the campaign board, assigned to the orchestrator and titled "Founder intake: week of <date>". Create it with `kanban_create`, `initial_status: blocked`, a one-line `block_reason` ("Four questions for this week's posts. Skip any of them.") and the questions as `questions`, so the owner gets a form with one field per question. Every question is `optional: true`. Split a question that asks permission: the yes/no part is its own `yes_no` question. Add any other thing the founder must decide that week (a profile link to paste, the signup form question) as one more question. The answers come back on the card as one line per question; "skipped" means no answer.
+
+Example `questions` for week one:
+```json
+[{"label": "What did you ship or change this week?", "hint": "A changelog link or a screenshot is enough", "optional": true},
+ {"label": "One private number from this week", "hint": "Revenue, customers, signups, time saved, a cost", "optional": true},
+ {"label": "May we publish that number?", "type": "yes_no", "optional": true},
+ {"label": "One moment: a customer talk, a mistake, a decision", "hint": "When, where, who", "optional": true},
+ {"label": "May we name the people in it?", "type": "yes_no", "optional": true},
+ {"label": "One opinion you hold about your market, and why", "optional": true}]
+``` Never put a founder question only in a note, a card comment or a file. Do not wait for the card: plan the week from product material, and an answer that comes later feeds the next free slot. This card is not an access request.
 
 ## The plan
 Which account gets which job:

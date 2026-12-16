@@ -344,7 +344,7 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
     .map(([, attrs, label]) => [label ?? "", /data-blocked="true"/.test(attrs)]);
   assert.deepEqual(tabs, [["Write the comparison page", true], ["IndieLineup", true], ["G2", false], ["r/selfhosted", false]],
     "what holds things up comes first, red; a listing to check and the drafts after");
-  assert.match(html, /<strong>Pia<\/strong><span>stuck 3 h<\/span><span class="cmp-pager">/, "how long the task has waited");
+  assert.match(html, /<strong>Pia<\/strong><span>asks you · 3 h<\/span><span class="cmp-pager">/, "how long the task has waited");
   assert.match(html, /<h3 id="[^"]+" class="cmp-bq-h">Write the comparison page<\/h3><p class="cmp-bq-p">I need the brand&#x27;s pricing page URL before I can write the comparison\.<\/p>/);
   assert.match(html, /<p class="cmp-bq-latest"><strong>Latest<\/strong> No edits were made yet\.[^<]*<\/p><button type="button" class="cmp-bq-more">Show all<\/button>/,
     "a long Latest is clamped, and Show all opens it");
@@ -363,7 +363,7 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   assert.match(held, /<strong>IndieLineup<\/strong><span>needs you<\/span>[^]*?<h3 class="cmp-bq-h">IndieLineup needs its password<\/h3><p class="cmp-bq-p">The saved password was refused\.<\/p>[^]*?href="\/approvals\/launch\/l-pw"[^>]*>Add password</);
 
   const older = { ...blocker, block: { event: 7, options: [] } };
-  assert.match(render([], [], { items: [older], more: 0 }), /<strong>Pia<\/strong><span>blocked<\/span>[^]*?placeholder="Reply to Pia: answer, or say what to do instead"/,
+  assert.match(render([], [], { items: [older], more: 0 }), /<strong>Pia<\/strong><span>asks you<\/span>[^]*?placeholder="Reply to Pia: answer, or say what to do instead"/,
     "an agent that doesn't say when the task stopped, and a task with no offered answers");
 
   const crash = "pid 32586 exited with code 130 [owner admission settled interrupted]";

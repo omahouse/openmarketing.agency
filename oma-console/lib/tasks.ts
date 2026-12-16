@@ -18,6 +18,9 @@ export const taskDetail = z.object({
   /** The open blocker an answer must still match, and the answers its agent offered. */
   block: z.object({
     event: z.number().int(), options: z.array(z.string().max(80)).max(5),
+    /** The form the agent asks the person to fill in; older agents leave it out. */
+    questions: z.array(z.object({ label: z.string().min(1).max(200), type: z.enum(["text", "yes_no", "link"]),
+      hint: z.string().max(200), optional: z.boolean() })).max(8).optional(),
     /** When the task started waiting, in seconds; older agents leave it out. */
     at: timestamp.optional(),
   }).nullish(),

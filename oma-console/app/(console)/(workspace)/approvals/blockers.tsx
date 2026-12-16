@@ -12,6 +12,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, CalendarClock, Check, Coins, KeyRound, Plug, RotateCcw, SkipForward, Upload, X } from "lucide-react";
 
 import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
+import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { NativePreview } from "@/components/native-preview";
 import { agentDisplayName } from "@/lib/agent-name";
 import { taskPath } from "@/lib/console-links";
@@ -69,6 +70,7 @@ export function TaskBlocker({ task, head, onDone }: { task: BlockedTask; head: R
   const [error, setError] = useState("");
   const { board, id, title, summary, stopped, reason, details, previews, latest, technical, block, assignee } = task;
   const options = stopped ? [] : block?.options ?? [];
+  const questions = stopped ? [] : block?.questions ?? [];
   const agent = assignee ? agentDisplayName({ id: assignee, name: assignee }) : "the agent";
 
   async function settle(key: string, send: () => Promise<TaskActionResult>, done: string) {
@@ -111,8 +113,11 @@ export function TaskBlocker({ task, head, onDone }: { task: BlockedTask; head: R
         <em>{busy === `option-${index}` ? "Sending…" : "Choose this →"}</em>
       </button>)}
     </div>}
+    {questions.length > 0 && <BlockQuestionsForm questions={questions} busy={Boolean(busy)}
+      onSend={(body, skipped) => answer("form", { body }, skipped ? `Skipped. ${agent} carries on without the answers.`
+        : `Sent your answers to ${agent}.`)} />}
     <AskBox label={`Tell ${agent} something else`} placeholder={stopped ? `Or tell ${agent} what to do differently`
-      : options.length ? `Or tell ${agent} something else` : `Tell ${agent} what to do`}
+      : options.length || questions.length ? `Or tell ${agent} something else` : `Tell ${agent} what to do`}
       busy={Boolean(busy)} maxLength={maxTaskComment}
       onSend={(body) => answer("note", { body }, `Sent to ${agent}. It’s off your list until they reply.`)} />
     {error && <p className="ds-problem" role="alert">{error}</p>}
