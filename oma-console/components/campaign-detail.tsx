@@ -7,8 +7,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bot, ChartNoAxesColumn, LayoutGrid, Map as MapIcon, Pause, Play, Settings } from "lucide-react";
 
-import { changeCampaignRunAction, syncCampaignAgentsAction } from "@/app/actions/workspace";
+import { changeCampaignRunAction, syncCampaignAgentsAction, updateAppLoginAction } from "@/app/actions/workspace";
 import { campaignWord } from "@/app/onboarding/campaign-look";
+import { AppLoginSettings } from "@/components/app-login";
 import { CampaignAgentSync, CampaignPlanEditor } from "@/components/campaign-editors";
 import { CampaignProgress } from "@/components/campaign-progress";
 import { CampaignModeSettings } from "@/components/campaign-mode-settings";
@@ -193,6 +194,7 @@ export function CampaignDetail({
       {(view === "tools" || view === "settings") && (
         <div className="set-page">
           <CampaignTools key={campaign.id} campaign={campaign} disabled={pausing || runPending || blocked} />
+          {campaign.appLogin && <AppLoginSettings campaignId={campaign.id} login={campaign.appLogin} update={updateAppLoginAction} />}
           {configuration ? <>
             <CampaignSettings key={configuration.mode ?? "approve"} campaignId={campaign.id} configuration={configuration}
               firstStart={!installed} canStart={!runBlocked && !runPending} running={running} />

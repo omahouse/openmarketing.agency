@@ -363,4 +363,6 @@ test("a started campaign, running or paused, opens without the connect step, wha
   assert.equal(needsConnectStep({ started: true, later: false, unconnected: 2 }), false, "started: straight to the campaign");
   assert.equal(needsConnectStep({ started: false, later: true, unconnected: 2 }), false, "the person chose to continue without them");
   assert.equal(needsConnectStep({ started: false, later: false, unconnected: 0 }), false, "everything is connected");
+  assert.equal(needsConnectStep({ started: false, later: false, unconnected: 0, appLogin: true }), true, "the product needs a test account");
+  assert.equal(needsConnectStep({ started: true, later: false, unconnected: 0, appLogin: true }), false, "a started campaign always opens");
 });

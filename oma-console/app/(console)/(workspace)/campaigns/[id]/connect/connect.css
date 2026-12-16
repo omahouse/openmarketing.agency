@@ -212,6 +212,10 @@
 }
 .cnx-remove:hover:not(:disabled) { color: #a33a1a; text-decoration: underline; text-underline-offset: 3px; }
 .cnx-remove:disabled { cursor: default; opacity: 0.6; }
+/* The product's test account: three fields where a tool has one button. */
+.app-login-form { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.app-login-form label { display: flex; flex-direction: column; gap: 5px; color: var(--ds-body); font-size: 13px; font-weight: 700; }
+.app-login-form label input { font-weight: 400; }
 .cnx-card-problem { margin: 0; color: #a33a1a; font-size: 13px; font-weight: 700; line-height: 1.4; }
 
 /* One pebble per tool, filled when it's connected. */

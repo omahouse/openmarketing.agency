@@ -3,7 +3,7 @@
 A made-up business, to show the play producing real work. Don't copy its details into a real campaign.
 
 ## Business
-Tallyloop is shared expense tracking for small teams: $8 per user a month after a 14-day trial. Its app runs at app.tallyloop.example, with a staging copy at staging.tallyloop.example. The help center has 40 articles and no videos. Support gets the same three questions every week: how to split a bill unevenly, how to export to CSV, and how to invite a teammate. YouTube and the docs repository are connected. The brand saved a test account with sample data in OMA's vault.
+Tallyloop is shared expense tracking for small teams: $8 per user a month after a 14-day trial. Its app runs at app.tallyloop.example, with a staging copy at staging.tallyloop.example. The help center has 40 articles and no videos. Support gets the same three questions every week: how to split a bill unevenly, how to export to CSV, and how to invite a teammate. YouTube and the docs repository are connected. The owner added a test account with sample data when the campaign asked for it, before the first start.
 
 ## Why this idea
 Ideas 26 (docs that rank), 86 (search-first tutorials) and 92 (product walkthrough series). People already ask how to do the tasks, the app works in a browser, and a test account exists.
@@ -17,11 +17,12 @@ orchestrator: tutorials__orchestrator
 agents: [tutorials__orchestrator, tutorials__researcher, tutorials__producer, tutorials__writer, tutorials__publisher]
 integrations: [youtube, github, google-analytics]
 integration_categories: ["video & audio", "developer tools", analytics]
+app_login: {url: "https://staging.tallyloop.example", why: "The tutorials record your app."}
 goals:
   - Team admins learn the three most-asked tasks from tutorials and start a trial; track signups from tutorial links and the "split unevenly" activation event, with targets after a 4-week baseline.
 plans:
   - "Pace: up to 2 tutorials a week, each with a 16:9 film, a 9:16 Short and a docs guide."
-  - "Record on staging with the vault test account and its sample data only."
+  - "Record on staging with the saved test account and its sample data only."
   - "No host tier: the slot says no."
 ```
 

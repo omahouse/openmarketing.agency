@@ -454,6 +454,48 @@ def campaign_change_snapshot(root, campaign_id):
         raise WorkspaceError(404, "Campaign or agent records were not found.") from None
 
 
+def campaign_app_login(home, data):
+    """The test account this campaign needs for the product, and the one saved for it."""
+    from hermes_cli.oma_campaigns import app_logins
+
+    try:
+        wanted = app_logins.product(data)
+        if wanted is None:
+            return {}
+        login = app_logins.find(home, wanted["origin"])
+    except (ValueError, OSError):  # an unreadable vault never hides the campaign
+        login = None
+    no_sign_in = not login and wanted["origin"] in app_logins.open_apps(home)
+    return {"appLogin": {"url": wanted["url"], "why": wanted["why"], "noSignIn": no_sign_in, "saved": login and {
+        "id": login["id"], "origin": login["origin"], "identifier": login["identifier"],
+        "state": login["check"]["state"], "note": login["check"].get("note", ""),
+    }}}
+
+
+def update_campaign_app_login(root, campaign_id, request):
+    """Save the test account for a campaign's product, remove it, or note that the product needs none. The password is
+    never sent back."""
+    from hermes_cli.oma_campaigns import app_logins
+
+    if not valid_id(campaign_id):
+        raise WorkspaceError(404, "Campaign not found.")
+    try:
+        if isinstance(request, dict) and set(request) == {"remove"}:
+            app_logins.remove(root.parent, request["remove"])
+            return {}
+        if request == {"no_sign_in": True}:
+            app_logins.mark_open(root.parent, campaign_id)
+            return {}
+        if not isinstance(request, dict) or set(request) != {"url", "identifier", "password"}:
+            raise WorkspaceError(422, "Enter the sign-in page, the email or username, and the password.")
+        app_logins.save(root.parent, campaign_id, **request)
+        return {}
+    except app_logins.AppLoginError as error:
+        raise WorkspaceError(422, str(error)) from None
+    except ValueError:
+        raise WorkspaceError(503, "Could not save the sign-in.") from None
+
+
 def project(collection, source, directory, record_id=None, *, home):
     data = parse_record(source, record_id)
     record_id = data["id"]
@@ -484,6 +526,7 @@ def project(collection, source, directory, record_id=None, *, home):
             "board": string(data.get("kanban_board_name")) or string(data.get("kanban_board")),
             "installationState": installation, "model": model_name(data.get("model")),
             "mode": string(data.get("mode"), "approve"), "lifecycleState": lifecycle,
+            **campaign_app_login(home, data),
         }
     jobs = data.get("jobs")
     return {
@@ -2890,12 +2933,13 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         connection = re.fullmatch(r"/workspace/campaigns/([^/]+)/integration-connection", self.path)
         integrations = re.fullmatch(r"/workspace/campaigns/([^/]+)/integrations", self.path)
         activity = re.fullmatch(r"/workspace/campaigns/([^/]+)/activity", self.path)
+        app_login = re.fullmatch(r"/workspace/campaigns/([^/]+)/app-login", self.path)
         path = re.fullmatch(r"/workspace/(campaigns|agents)/([^/]+)/(sync|deploy|plan-chat|tool-connections)", self.path)
         shared_model = self.path == "/workspace/agents/model"
         selection_import = self.path == "/workspace/tool-selections/import"
         task = self.task_path.fullmatch(self.path)
         if not (shared_model or selection_import or approval or connection or integrations
-                or task or activity or preview_asset or live_browser or listing_account or directory_browser) and (
+                or task or activity or preview_asset or live_browser or listing_account or directory_browser or app_login) and (
             not path or (path[1] == "agents" and path[3] != "sync")
         ):
             self.reply(404, {"message": "Unknown workspace request."})
@@ -2903,7 +2947,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         try:
             connection_refresh = path and path[3] == "tool-connections"
             if (approval or connection or integrations or connection_refresh or live_browser
-                    or listing_account or directory_browser) and self.headers.get_content_type() != "application/json":
+                    or listing_account or directory_browser or app_login) and self.headers.get_content_type() != "application/json":
                 raise WorkspaceError(415, "This update requires a JSON request.")
             if (task or preview_asset) and self.headers.get_content_type() != "application/json":
                 raise WorkspaceError(415, "Task updates require a JSON request.")
@@ -2911,7 +2955,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                                        else 16 * 1024 if approval and approval[3] == "answer"
                                        else 2048 if live_browser or listing_account or directory_browser
                                        else 1024 if approval or connection_refresh
-                                       else 4096 if connection or integrations else 32 * 1024 if task else MAX_FILE_SIZE)
+                                       else 4096 if connection or integrations or app_login else 32 * 1024 if task else MAX_FILE_SIZE)
             if integrations:
                 result = update_campaign_integrations(self.server.root, integrations[1], request, self.server.edit_lock)
             elif connection:
@@ -2939,6 +2983,9 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             elif directory_browser:
                 with self.server.edit_lock:
                     result = campaign_directory_browser(self.server.root, directory_browser[1], request)
+            elif app_login:
+                with self.server.edit_lock:
+                    result = update_campaign_app_login(self.server.root, app_login[1], request)
             elif approval:
                 with self.server.edit_lock:
                     campaign_id, publication_id, operation = approval.groups()

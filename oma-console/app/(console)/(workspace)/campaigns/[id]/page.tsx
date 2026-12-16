@@ -18,7 +18,7 @@ import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { agentRole } from "@/lib/onboarding-progress";
 import { listingAsk, publicationIssues, waitingForYou } from "@/lib/campaign-overview";
-import { needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
+import { needsAppLogin, needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
 import { campaignPath } from "@/lib/console-links";
 import { listCampaignPublications, type CampaignPublication } from "@/lib/server/agent-publications";
 import { readDocumentLayout } from "@/lib/server/document-layout";
@@ -74,7 +74,9 @@ async function Detail({ params, searchParams }: Props) {
   // Before it first starts, the connect step stands in front of the campaign while a tool isn't connected, until the
   // person chooses to continue without it. A started campaign, running or paused, always opens.
   const started = saved.installationState === "installed";
-  if (tools && needsConnectStep({ started, later, unconnected: unconnectedTools(tools).length })) redirect(`/campaigns/${id}/connect`);
+  if (tools && needsConnectStep({
+    started, later, unconnected: unconnectedTools(tools).length, appLogin: needsAppLogin(saved.appLogin),
+  })) redirect(`/campaigns/${id}/connect`);
 
   const [kanban, published, blockers] = await Promise.all([
     readCampaignKanbanStatus(saved), readPublications(saved.id), readCampaignBlockers(saved)]);

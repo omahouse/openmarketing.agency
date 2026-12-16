@@ -15,7 +15,7 @@ Write the full definition to `oma/staging/{campaign}.yaml` using the existing ca
 
 For founder posts and buying-intent answers, X, TikTok and Threads have no one-click sign-in: when the brand uses one that isn't connected, say once in the proposal that it starts when the brand adds its own app in Campaign → Tools (`channels/<platform>.md`, Connection). Name platforms without assuming brand-research handles are connected.
 
-For the tutorials campaign, follow the `tutorials` rules: one tutorial job in progress at a time, the kit set up first (a missing tool blocks the job and names the tool), and recording only from the product URL, with the vault test account when the app needs a login.
+For the tutorials campaign, follow the `tutorials` rules: one tutorial job in progress at a time, the kit set up first (a missing tool blocks the job and names the tool), and recording only from the product URL. When the app needs a sign-in, set `app_login: {url, why}` so OMA asks the owner for a test account before the first start; leave it out for an app that opens without one, or an open-source app the team can run itself.
 
 For the SEO campaign, follow the `seo-blog-engine` rules: one blog job in progress at a time, a dated baseline from Search Console, and targets only after the baseline. When the foundation lists a host that no Search Console property covers, make confirming that property an early step.
 

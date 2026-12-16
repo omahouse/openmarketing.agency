@@ -47,7 +47,7 @@ roster:
     toolsets: [file, web, browser, skills, memory, kanban]
     untrusted_input: true
   - role: producer
-    does: Sets up the tutorial kit in the campaign's work folder (screen-tutorial, Setup), makes the brand look once (brand-look), and makes every tutorial with the pinned functions. It explores the product off camera in its own browser, plans, rehearses, records one clean take, picks the formats from measurements (pick.mjs), styles each format, and runs the QA gate and the frame check. It signs in only with the vault test account, and it opens only the product URL from the slot. It uses the Higgsfield host tier only when the job says so, within the job's credit cap. Weekly, it replays every live tutorial's plan with no recording (the screen check).
+    does: Sets up the tutorial kit in the campaign's work folder (screen-tutorial, Setup), makes the brand look once (brand-look), and makes every tutorial with the pinned functions. It explores the product off camera in its own browser, plans, rehearses, records one clean take, picks the formats from measurements (pick.mjs), styles each format, and runs the QA gate and the frame check. It signs in only with the saved test account (screen-tutorial, Sign in), and it opens only the product URL from the slot. It uses the Higgsfield host tier only when the job says so, within the job's credit cap. Weekly, it replays every live tutorial's plan with no recording (the screen check).
     per_run: The finished files for one job (one MP4 per format, a preview under 10 MB per MP4, the slide PDF, the plan, the QA and frame-check report), or a re-record, or the screen-check list of plans that broke.
     toolsets: [file, terminal, browser, skills, memory, kanban, integrations]
     untrusted_input: false
@@ -125,7 +125,7 @@ limits:
 slots:
   - {id: brand, required: true, source: brand, ask: "The product name, what it does in one line, and its site URL."}
   - {id: product_url, required: true, source: research, ask: "The URL where the product's app opens in a browser (a staging URL is best)."}
-  - {id: test_account, required: false, source: user, ask: "A test account for the app with sample data, saved in OMA's vault. OMA never sees the password. Not needed when the app works without a login."}
+  - {id: test_account, required: false, source: user, ask: "A test account for the app with sample data. Set the campaign's app_login to the product URL, and OMA asks the owner for it before the first start. Not needed when the app works without a login, or when it is open source and the team can record its own copy."}
   - {id: audience, required: true, source: playbook, ask: "Who the tutorials are for, in one line."}
   - {id: conversion, required: true, source: playbook, ask: "What a viewer should do next, such as start a trial."}
   - {id: task_examples, required: false, source: research, ask: "Three tasks people ask how to do, in their words."}
@@ -136,7 +136,7 @@ slots:
 kickoff:
   - {owner: producer, task: "Run brand-look on the brand folder and save look.json."}
   - {owner: researcher, task: "Build the task list from the docs, help pages, changelog, onboarding emails and public questions; save each task with its words, sources and counts."}
-  - {owner: producer, task: "Open the product URL off camera with the test account; list the screens, the sign-in steps, any pop-ups to close and the sample data; save it as the product notes."}
+  - {owner: producer, task: "Open the product URL off camera, with the saved test account when it needs a sign-in; list the screens, the sign-in steps, any pop-ups to close and the sample data; save it as the product notes."}
   - {owner: orchestrator, task: "Pick the first task (order in rules.md) and queue it as one card."}
   - {owner: producer, task: "Make the first tutorial in the picked formats; the writer adds the words; save all for approval."}
 

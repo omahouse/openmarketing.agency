@@ -1,6 +1,6 @@
 /**
- * The step before a campaign first starts: connect every tool the campaign needs, or remove the ones it shouldn't use.
- * Once they're all connected, or once the campaign has started (running or paused), it goes on to the campaign, which
+ * The step before a campaign first starts: connect every tool the campaign needs, or remove the ones it shouldn't use,
+ * and give it the test account for the product when it opens one. Once that's done, or once the campaign has started (running or paused), it goes on to the campaign, which
  * connects tools from its Setup tab.
  */
 
@@ -8,10 +8,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { changeCampaignRunAction, saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
+import { changeCampaignRunAction, saveCampaignIntegrationConnectionAction, updateAppLoginAction, updateCampaignToolAction } from "@/app/actions/workspace";
 import { CampaignConnect } from "@/components/campaign-connect";
 import { Loading } from "@/components/ui";
-import { unconnectedTools } from "@/lib/campaign-tools-view";
+import { needsAppLogin, unconnectedTools } from "@/lib/campaign-tools-view";
 import { requireUser } from "@/lib/dal";
 import {
   loadAgentWorkspace, refreshCampaignToolConnections, workspaceId, type CampaignToolConnections,
@@ -47,10 +47,10 @@ async function Connect({ params }: Props) {
   } catch {
     // The page checks again in the browser, and offers a retry if the agent can't answer.
   }
-  if (tools && !unconnectedTools(tools).length) redirect(`/campaigns/${id}`);
+  if (tools && !unconnectedTools(tools).length && !needsAppLogin(campaign.appLogin)) redirect(`/campaigns/${id}`);
 
   return (
-    <CampaignConnect key={id} initial={tools}
+    <CampaignConnect key={id} initial={tools} appLogin={campaign.appLogin} updateAppLogin={updateAppLoginAction}
       campaign={{
         id, name: campaign.name, revision: campaign.configuration?.revision,
         // A started campaign went on to its page above.

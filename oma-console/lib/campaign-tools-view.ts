@@ -145,8 +145,17 @@ export function unconnectedTools(status: CampaignToolConnections) {
  * unconnected and the person hasn't chosen to continue without it. A started campaign, running or paused, opens
  * straight away; its Overview says what isn't connected and its Setup tab connects it.
  */
-export function needsConnectStep({ started, later, unconnected }: { started: boolean; later: boolean; unconnected: number }) {
-  return !started && !later && unconnected > 0;
+export function needsConnectStep({ started, later, unconnected, appLogin = false }: {
+  started: boolean; later: boolean; unconnected: number;
+  /** The campaign opens the product and has no test account for it yet. */
+  appLogin?: boolean;
+}) {
+  return !started && !later && (unconnected > 0 || appLogin);
+}
+
+/** Whether the owner still has to say how the campaign signs in to their product. */
+export function needsAppLogin(login: { noSignIn: boolean; saved: object | null } | undefined) {
+  return Boolean(login && !login.saved && !login.noSignIn);
 }
 
 /** How a tool can be connected: through Composio, or on the user's own server. */

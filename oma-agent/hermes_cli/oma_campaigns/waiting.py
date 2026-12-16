@@ -41,9 +41,21 @@ def _questions(home: Path, board: str) -> list[dict]:
     return out
 
 
+def app_login(home: Path, campaign: dict) -> dict | None:
+    """The test account the owner still has to add or correct, with the page that takes it."""
+    from hermes_cli.oma_campaigns.app_logins import status
+    from hermes_cli.oma_workspace.links import campaign_path, link
+
+    login = status(home, campaign)
+    if login is None or login["state"] not in {"missing", "failed"}:
+        return None
+    return {**login, "form": link(campaign_path(campaign["id"], "settings") + "#app-sign-in", home)}
+
+
 def waiting(home: Path, campaign_id: str) -> dict:
     if campaign_id not in {item["id"] for item in installed(home)}:
         return {"error": f"No installed campaign {campaign_id!r}."}
-    board = read_mapping(_campaign_config_path(_campaigns_dir(home), campaign_id)).get("kanban_board")
+    campaign = read_mapping(_campaign_config_path(_campaigns_dir(home), campaign_id))
+    board, login = campaign.get("kanban_board"), app_login(home, campaign)
     return {"campaign_id": campaign_id, "approvals": _approvals(home, campaign_id),
-            "questions": _questions(home, board) if board else []}
+            "questions": _questions(home, board) if board else [], **({"app_login": login} if login else {})}

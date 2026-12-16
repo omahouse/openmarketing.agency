@@ -16,10 +16,17 @@ Paths in this file are relative to the kit's work folder unless they start with 
 - The first take downloads the speech models once (about 560 MB).
 
 ## Input
-- `url`, `topic` (a job: "Make a flowchart"), optional `login` (names of environment variables only; use them only through `fill {"secret": "APP_PASSWORD"}` in `setup`). The kit reads the value from the recorder's environment. If a variable is not set, mark the job blocked ("the test account is not available to the recorder"). Never ask for the value in chat.
+- `url`, `topic` (a job: "Make a flowchart"), optional `login` (the app needs a sign-in; see Sign in).
 - `look`: a folder with `look.json` made by `brand-look` (palette, fonts, logo, backdrop, voice, name spellings, CTA).
 - `channel`: one or more of `youtube`, `help`, `linkedin`, `x`, `shorts`.
 - `recent`: the formats and hooks of this brand's last 5 videos (may be empty).
+
+## Sign in
+The owner saves one test account for the app in OMA. You use it without seeing the password:
+- `hermes --run-module hermes_cli.oma_campaigns app-login list` shows the saved accounts and whether they work. If there is none for this app, or its check failed, mark the job blocked with that reason. Never ask for a password, and never type one.
+- Run each kit command that opens the app (`explore.mjs`, `rehearse.mjs`, `make.mjs`) through OMA, which sets `APP_EMAIL`, `APP_USERNAME` and `APP_PASSWORD` for that command only and masks the password in its output:
+  `hermes --run-module hermes_cli.oma_campaigns app-login run <app url> -- node explore.mjs <url> <id>-signin.json --out <id>-0`
+- In the plan's `setup` (off camera), fill the form by name: `{"do": "fill", "target": {"label": "Email"}, "secret": "APP_EMAIL"}`, then the same with `"secret": "APP_PASSWORD"`. Never write the value in a plan, a file or a report.
 
 ## Output
 - One MP4 per format: `videos/<id>.<format>.mp4`, and its `renders/<id>/<format>/camera.json`.
