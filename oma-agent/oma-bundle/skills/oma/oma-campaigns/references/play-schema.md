@@ -23,7 +23,7 @@ A play is a folder with a `play.yaml`, a `rules.md` and an `example.md`. Bundled
 | `kpis` | yes | `leading`, `lagging`, `targets` and, for `after_baseline`, `baseline_weeks`. |
 | `limits` | yes | Numeric caps, such as posts per day. An enforcement layer can read them, and agents must respect them. |
 | `slots` | yes | Business-specific inputs to fill before install. |
-| `kickoff` | yes | First tasks, queued for the orchestrator after install so day one has visible work. They follow [how a campaign starts](review-signals.md#how-a-campaign-starts). |
+| `kickoff` | yes | First tasks, copied into the campaign's `kickoff` field; OMA queues them in order at the campaign's first start so day one has visible work. They follow [how a campaign starts](review-signals.md#how-a-campaign-starts). |
 | `plan` | yes | 2 to 6 ordered steps. They become the campaign's `plans` once slots are filled. |
 | `rules` | yes | Execution rules file inside the play folder, normally `rules.md`. Must contain `## Definition of done` and `## Non-negotiables`. |
 | `ideas` | no | Catalog numbers from `ideas/catalog.yaml` that this play shows. Each must exist in the catalog. |
@@ -117,4 +117,4 @@ Additions can't redefine existing values. For new channels, use `write_policy: a
 | `requires` (minus unused optional channels) | Declared connector IDs in `integrations`, catalog category labels in `integration_categories`, prerequisites in `plans` |
 | `roster` | One existing agent record per role: verified toolsets and skill IDs, plus a SOUL with the role, per-run output, applicable rules and business limits, and saves path |
 | `jobs` | The owning agent's `jobs` list, drafted with `scripts/plays.py jobs` |
-| `kickoff` | One kickoff task for the orchestrator after install |
+| `kickoff` | The campaign's `kickoff` list, each task adapted and owned by its role; OMA queues it at the first start |

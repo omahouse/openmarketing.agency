@@ -44,6 +44,25 @@
     "flow": {
       "$ref": "#/$defs/plan_flow"
     },
+    "kickoff": {
+      "type": "array",
+      "description": "The first tasks of a campaign made from a play: its play's kickoff list. OMA queues them on the campaign board, in this order, at the campaign's first start. owner is a role (orchestrator, scout) or an agent ID in agents.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["owner", "task"],
+        "properties": {
+          "owner": {"$ref": "#/$defs/text"},
+          "task": {"$ref": "#/$defs/text"},
+          "title": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "kickoff_queued_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true
+    },
     "integrations": {
       "type": "array",
       "uniqueItems": true,

@@ -8,7 +8,7 @@ from agent.runtime_scope import bind_profile_scope
 from cron.executions import latest_executions
 from cron.extra_fire import RESTORE_KEY, queued
 from cron.jobs import (_jobs_lock, _parse_aware, cancel_job_run, compute_next_run, is_job_runnable, list_jobs,
-                       load_jobs, resume_job, save_jobs, trigger_job, update_job, use_cron_store)
+                       load_jobs, pause_job, resume_job, save_jobs, trigger_job, update_job, use_cron_store)
 from cron.quota_hold import hold_active
 from gateway.control_socket import rescan_gateway_profiles
 from gateway.status import resolve_gateway_liveness
@@ -16,6 +16,8 @@ from hermes_cli import kanban_db
 from hermes_cli.config import atomic_config_write, read_user_config_raw
 from hermes_cli.config_backend import require_file_tooling
 from hermes_cli.kanban_db_connect import _dispatch_tick_lock, connect_closing
+from hermes_cli.oma_campaigns.kickoff import queue_kickoff
+from hermes_cli.oma_campaigns.kickoff import pending as kickoff_pending
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock, _status, ensure_analyst
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
 from hermes_cli.oma_campaigns.plan_review import on_resume as review_plan_on_resume
@@ -23,6 +25,24 @@ from hermes_cli.oma_campaigns.role_jobs import AWAITING_ACTIVATION
 from hermes_cli.oma_campaigns.schema import validate_record
 from hermes_cli.oma_campaigns.source import DEFAULT_CAMPAIGN_MODE, _member, campaign_role_id, read_mapping
 from utils.files import atomic_json_write
+
+# Marks the jobs a campaign pause stopped, so its resume restarts them and leaves jobs paused for other reasons alone.
+CAMPAIGN_PAUSED = "Paused with its campaign."
+
+
+def _set_jobs_paused(profiles: list[Path], *, paused: bool) -> None:
+    for profile in profiles:
+        if not _member(_member(profile, "cron"), "jobs.json").is_file():
+            continue
+        with bind_profile_scope(profile), use_cron_store(profile):
+            for job in list_jobs(include_disabled=True):
+                if paused and is_job_runnable(job):
+                    pause_job(job["id"], reason=CAMPAIGN_PAUSED)
+                elif not paused and job.get("paused_reason") == CAMPAIGN_PAUSED:
+                    # Keep the stored slot: a missed one stays due and _prepare_recurring_jobs decides what runs.
+                    update_job(job["id"], {"enabled": True, "state": "scheduled", "paused_at": None,
+                                           "paused_reason": None, "next_run_at": job.get("next_run_at")
+                                           or compute_next_run(job["schedule"], timezone=job.get("timezone"))})
 
 
 def _stop_work(home: Path, board: str, profiles: list[Path]) -> bool:
@@ -49,16 +69,16 @@ def _stop_work(home: Path, board: str, profiles: list[Path]) -> bool:
     return not pending and not any(state.running or state.probe_error for state in states)
 
 
-def _prepare_recurring_jobs(profiles: list[Path]) -> None:
+def _prepare_recurring_jobs(profiles: list[Path], *, first_runs: bool = True) -> None:
     now = datetime.now(UTC)
     for profile in profiles:
         if not _member(_member(profile, "cron"), "jobs.json").is_file():
             continue
         with bind_profile_scope(profile), use_cron_store(profile), _jobs_lock():
-            _prepare_profile_schedule(now)
+            _prepare_profile_schedule(now, first_runs=first_runs)
 
 
-def _prepare_profile_schedule(now: datetime) -> None:
+def _prepare_profile_schedule(now: datetime, *, first_runs: bool = True) -> None:
     jobs = [job for job in list_jobs() if is_job_runnable(job)
             and job["schedule"].get("kind") in {"cron", "interval"}]
     # An interrupted attempt may have started without stamping jobs.json.
@@ -67,9 +87,10 @@ def _prepare_profile_schedule(now: datetime) -> None:
         if hold_active(job, now):
             continue
         last_run = job.get("last_run_at") or started.get(job["id"], {}).get("started_at")
-        if not last_run:
+        if not last_run and (first_runs or not job.get("oma_job_id")):
             if not queued(job):
                 # First work starts on resume, even after a schedule edit; the schedule takes over after it.
+                # A play's kickoff cards are the first work instead: role jobs then wait for their own slot.
                 trigger_job(job["id"])
             continue
         due = _parse_aware(job.get("next_run_at"))
@@ -149,6 +170,9 @@ def set_mode(home: Path, campaign_id: str, mode: str) -> dict:
             _control_cron(profiles, park=True, discard_queued=config.get("mode") != "control")
         else:
             _control_cron(profiles, park=False)
+            if status["state"] == "installed":
+                # Jobs parked while the campaign ran come back active; the campaign is paused, so they are too.
+                _set_jobs_paused(profiles, paused=True)
             if config.get("mode") == "control" and status["state"] == "installed":
                 from hermes_cli.oma_campaigns.analytics_cron import ensure_job
 
@@ -190,6 +214,7 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
         if target == "paused" or current == "pausing":
             config = {**config, "lifecycle_state": "pausing"}
             atomic_config_write(path, config)
+            _set_jobs_paused(profiles, paused=True)
             if not _stop_work(home, status["kanban_board"], profiles):
                 return {**result, "state": "pausing"}
             config["lifecycle_state"] = "paused"
@@ -212,10 +237,14 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
             _control_cron(profiles, park=False)
         if analyst in profiles:
             ensure_job(analyst)
+        _set_jobs_paused(profiles, paused=False)
+        # Queue a play's kickoff before any job can act on a campaign that isn't set up yet.
+        first_start = kickoff_pending(config)
+        config = queue_kickoff(home, config, status["kanban_board"])
         if mode != "control":
             if mode in ("yolo", "approve"):
                 _activate_new_jobs(profiles)
-            _prepare_recurring_jobs(profiles)
+            _prepare_recurring_jobs(profiles, first_runs=not first_start)
         config = review_plan_on_resume(home, config, status["kanban_board"])
         ask_for_flow(home, config, status["kanban_board"])
         atomic_config_write(path, {**config, "lifecycle_state": "resumed"})

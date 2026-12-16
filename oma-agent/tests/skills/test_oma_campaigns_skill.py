@@ -279,13 +279,14 @@ def test_campaign_resume_requires_saved_model_but_not_connected_integrations(bun
     assert record["integration_categories"] == suggested
 
 
-def test_campaign_pause_blocks_gateway_cron_and_kanban_without_editing_job_state(bundle, capsys):
+def test_campaign_pause_blocks_gateway_cron_and_kanban_and_pauses_its_jobs(bundle, capsys):
     from agent.runtime_scope import bind_profile_scope
     from cron.executions import create_execution, finish_execution, mark_execution_running
     from cron.jobs import create_job, get_due_jobs, list_jobs, mark_job_run, use_cron_store
     from hermes_cli import kanban_db, profiles
     from hermes_cli.config import atomic_config_write
     from hermes_cli.kanban_db_connect import connect_closing
+    from hermes_cli.oma_campaigns.lifecycle import CAMPAIGN_PAUSED
     from hermes_cli.oma_campaigns.source import read_mapping
 
     home, source, main = bundle
@@ -325,6 +326,13 @@ def test_campaign_pause_blocks_gateway_cron_and_kanban_without_editing_job_state
         assert kanban_db.claim_task(conn, task_id) is None
     with use_cron_store(role):
         assert get_due_jobs() == []
+        # The jobs show as paused while their campaign is; one paused on its own keeps its own reason.
+        assert {j["id"]: (j["enabled"], j["paused_reason"]) for j in list_jobs(include_disabled=True)} == {
+            recurring["id"]: (False, CAMPAIGN_PAUSED), disabled["id"]: (False, "Created paused; awaiting operator approval."),
+            previous["id"]: (False, CAMPAIGN_PAUSED), interrupted["id"]: (False, CAMPAIGN_PAUSED),
+        }
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    with use_cron_store(role):
         assert {j["id"]: j["enabled"] for j in list_jobs(include_disabled=True)} == {
             recurring["id"]: True, disabled["id"]: False, previous["id"]: True, interrupted["id"]: True,
         }
