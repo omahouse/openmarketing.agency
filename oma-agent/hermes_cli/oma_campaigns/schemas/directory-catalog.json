@@ -1954,7 +1954,7 @@
       "niche": "Software reviews",
       "accepts": "Software",
       "access_tier": "account",
-      "cost": "free",
+      "cost": "free_with_badge",
       "domain_rating": 70,
       "sign_in": [
         "Google",
@@ -1971,11 +1971,15 @@
       "agent_api": null,
       "paid_upgrades": false,
       "review": null,
-      "notes": "Listing stated as free. Sign-in needed first (Google, LinkedIn, or email code). No captcha seen.",
+      "notes": "Free listing, no badge or payment, but the submit form opens only for a verified company; Gmail refused, so verification is a site token (meta tag, /.well-known file) or DNS TXT. Goes with the badge pull request.",
       "evidence": {
         "checked_on": "2026-12-03",
         "url": "https://toolradar.com/login?callbackUrl=%2Fcompany%2Fsubmit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "requires": "a verified company: Gmail refused, so a token on the product's site (homepage meta tag or /.well-known/toolradar-verify.txt) or DNS",
+        "checked_on": "2026-12-17"
       }
     },
     {

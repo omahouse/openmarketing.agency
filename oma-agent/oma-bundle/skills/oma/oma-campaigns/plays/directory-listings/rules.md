@@ -134,6 +134,11 @@ a question: `report.py` lists them with their price each week, and OMA never pay
   the writer saves ONE pull request titled "Add directory badges" with every badge in the site's footer or "featured
   on" strip; once it is merged and live, each listing is submitted and verified. A directory whose listing then fails
   for good gets its badge removed in a later pull request.
+- A directory that verifies the company through the site itself (a meta tag on the homepage or a file such as
+  `/.well-known/<directory>-verify.txt`, because it refuses a Gmail inbox) joins the badge batch: its token goes in
+  the same pull request, never as a DNS change, which OMA can't make. The form read records it with
+  `directory-existing skip <id> --reason not_a_fit --detail "site verification: <how>"` only when the site has no
+  repository OMA can reach.
 - Without GitHub, badge directories wait and the report says so; nothing else waits for them.
 - The brand-images pull request only when the site serves no logo or screenshots at public links.
 
