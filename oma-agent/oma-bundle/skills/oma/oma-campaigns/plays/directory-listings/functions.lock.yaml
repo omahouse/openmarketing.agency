@@ -5,7 +5,7 @@ play: directory-listings
 play_version: 1
 claim_check: 1
 functions:
-  listing-copy: 1       # contract 8, gates_listing.py, claim check
+  listing-copy: 2       # contract 8, gates_listing.py, claim check; v2: form questions answered from items only
   listing-kit: 1        # contract 8, listing_kit.py
   product-capture: 1    # contract 7, launch_assets.py capture
   listing-desk: 1       # shortlist.py, linkcheck.py, report.py

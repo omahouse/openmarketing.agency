@@ -1,6 +1,6 @@
 ---
 name: listing-copy
-version: 1
+version: 2
 contract: 8
 description: >-
   Writes a product's directory listings from named inputs: once, the copy deck every listing draws from (name,
@@ -66,6 +66,11 @@ every listing worth reading.
 5. `content`: `title` is the deck's `name`; `text` is the fields as plain text (`directory.format: text`), or a JSON
    object of the fields (`format: json`, for routes that take JSON).
 6. `claims` name `deck` for facts the deck holds, or the item ids.
+7. **Questions the form asks** (a maker or founder story, why it was built, what was hard, what's next): answer only
+   from the deck's `about` and the items, in their words. Leave an optional question no item answers empty. Never
+   give the team motives, a history or a "we chose not to" that no item states: the claim check fails them, and a
+   whole-product claim from a line about one feature ("we left out publishing" from "you decide where to publish the
+   video") is the usual slip.
 
 ## Sample (made up)
 
