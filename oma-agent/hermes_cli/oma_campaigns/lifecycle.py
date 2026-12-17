@@ -247,6 +247,10 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
         # Queue a play's kickoff before any job can act on a campaign that isn't set up yet.
         first_start = kickoff_pending(config)
         config = queue_kickoff(home, config, status["kanban_board"])
+        if first_start:
+            from hermes_cli.oma_campaigns.app_logins import queue_check_at_start
+
+            queue_check_at_start(home, config)
         if mode != "control":
             if mode in ("yolo", "approve"):
                 _activate_new_jobs(profiles)

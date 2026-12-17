@@ -64,7 +64,11 @@ const answerTones = ["lemon", "mint", "sand"] as const;
  * A task that stopped until someone answers it. The card says in plain words what the agent asks, or why OMA paused
  * it; a worker's error output, ids and raw comments stay in the technical details.
  */
-export function TaskBlocker({ task, head, onDone }: { task: BlockedTask; head: ReactNode; onDone: (message: string) => void }) {
+export function TaskBlocker({ task, head, onDone, fix }: {
+  task: BlockedTask; head: ReactNode; onDone: (message: string) => void;
+  /** A form that answers the task by fixing its cause, such as a new account for a failed sign-in. */
+  fix?: ReactNode;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState("");
@@ -95,6 +99,7 @@ export function TaskBlocker({ task, head, onDone }: { task: BlockedTask; head: R
     <h2 className="q-h">{title}</h2>
     <p className="q-p">{summary}</p>
     {details && <p className="q-details">{details}</p>}
+    {fix}
     {previews && previews.length > 0 && <TaskPreviews previews={previews} />}
     {latest && <p className="q-latest"><strong>Latest</strong> {latest}</p>}
     {stopped && <div className="ap-acts">

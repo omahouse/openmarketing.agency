@@ -147,6 +147,14 @@ const campaign = record.extend({
   requiredIntegrations: z.array(campaignIntegration).optional(),
   integrationCategories: strings.optional(),
 
+  /** The product the campaign signs in to, and the test account saved for it; never its password. */
+  appLogin: z.object({
+    url: z.string(), why: z.string(), noSignIn: z.boolean(),
+    saved: z.object({
+      id: z.string(), origin: z.string(), identifier: z.string(), state: z.enum(["pending", "works", "failed"]), note: z.string(),
+    }).nullable(),
+  }).optional(),
+
   installationState: z.string().optional(), model: z.string().optional(),
   lifecycleState: z.string().optional(), mode: campaignMode.optional(),
   configuration: campaignConfiguration.optional(),
@@ -208,6 +216,7 @@ export type WorkspaceEdit = "brands" | "playbooks" | "brand-knowledge";
 export type SavedPlaybook = z.infer<typeof playbook>;
 export type CampaignConfiguration = z.infer<typeof campaignConfiguration>;
 export type SavedCampaign = z.infer<typeof campaign>;
+export type CampaignAppLogin = NonNullable<SavedCampaign["appLogin"]>;
 export type RequiredIntegration = NonNullable<SavedCampaign["requiredIntegrations"]>[number];
 
 export type SavedAgent = z.infer<typeof agent>;
@@ -770,6 +779,21 @@ export async function searchCampaignIntegrations(query: string, instantOnly = fa
 const campaignIntegrationsUpdate = z.strictObject({
   revision, integration_id: workspaceId, action: z.enum(["add", "remove"]),
 });
+
+const appLoginUpdate = z.union([
+  z.object({ url: z.string().trim().min(1).max(2048), identifier: z.string().trim().min(1).max(254), password: z.string().min(1).max(256) }).strict(),
+  z.object({ remove: z.string().min(1).max(64) }).strict(),
+  z.object({ no_sign_in: z.literal(true) }).strict(),
+]);
+
+/** Save the test account for the campaign's product, remove it, or note that the product opens without one. */
+export async function updateCampaignAppLogin(id: string, input: unknown) {
+  const parsed = appLoginUpdate.safeParse(input);
+  if (!workspaceId.safeParse(id).success || !parsed.success) {
+    throw new WorkspaceRequestError(422, "Enter the sign-in page, the email or username, and the password.");
+  }
+  await workspaceRequest(`/workspace/campaigns/${id}/app-login`, parsed.data, "POST");
+}
 
 /** Add a Composio toolkit to the campaign's tools, or remove a tool and its saved source. */
 export async function updateCampaignIntegrations(id: string, input: unknown): Promise<CampaignConfigurationResult> {

@@ -14,6 +14,7 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil
 
 import type { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import type { updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { AppLoginAlert } from "@/components/app-login";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { CrewAvatar, Cushion, objects } from "@/components/design-system";
 import { CampaignChatContext, type ChatAbout } from "@/components/campaign-chat-context";
@@ -36,7 +37,7 @@ import { platformName } from "@/lib/publication-labels";
 import { maxTaskComment } from "@/lib/tasks";
 import { useCampaignToolsContext, type CampaignToolsState } from "@/lib/use-campaign-tools-state";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import type { CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-workspace";
+import type { CampaignAppLogin, CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-workspace";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
 import { approveWord, personPosts, youPostConnectHref, youPostWhy } from "@/lib/you-post";
@@ -58,7 +59,7 @@ export function draftAbout(item: CampaignPublication, key: number): ChatAbout {
   return { key, label: draftLabels(item).title, prefix: draftAboutPrefix(item) };
 }
 
-export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, agents, update, blockers, taskCounts, tasks, chat, crew = noCrew, askDraft, running = false, approves = true, teamState }: {
+export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, appLogin, agents, update, blockers, taskCounts, tasks, chat, crew = noCrew, askDraft, running = false, approves = true, teamState }: {
   campaignId: string;
   /** What the team did, is doing and will do next, from its team lead's `state.yaml`. */
   teamState?: SavedCampaign["state"];
@@ -72,6 +73,8 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
   missingTools: { id: string; name: string }[];
   /** Where Connect goes: the connect step before the campaign runs, its Setup tab once it does. */
   connectHref?: string;
+  /** The product's test account, when the campaign opens the product, and where to add or fix it. */
+  appLogin?: { login: CampaignAppLogin; href: string };
   agents: Record<string, string>;
   update: UpdatePublication;
   /** The blocked tasks on the campaign's board, and how many more there are than shown. */
@@ -129,6 +132,7 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
     <div className="cmp-overview">
       {missing.length > 0 && <ToolsAlert href={connectHref ?? `/campaigns/${campaignId}/connect`} tools={missing}
         held={tools?.notice?.kind === "waiting" ? tools : undefined} />}
+      {appLogin && <AppLoginAlert login={appLogin.login} href={appLogin.href} />}
       <ToolSyncFailed />
       <section className="cmp-waiting" aria-labelledby="cmp-waiting-h">
         <div className="cmp-section-head">

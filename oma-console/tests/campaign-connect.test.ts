@@ -6,8 +6,9 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { AppLoginAlert, AppLoginFix, AppLoginSettings } from "../components/app-login";
 import { CampaignConnect } from "../components/campaign-connect";
-import { toolConnected, unconnectedTools } from "../lib/campaign-tools-view";
+import { appLoginProblem, toolConnected, unconnectedTools } from "../lib/campaign-tools-view";
 import { readToolsLaterCookie, toolsLaterCampaigns, toolsLaterCookieValue } from "../lib/tools-later";
 import type { CampaignToolConnections, ToolIntegration } from "../lib/server/agent-workspace";
 
@@ -47,7 +48,8 @@ function renderConnect(props: Partial<ComponentProps<typeof CampaignConnect>> & 
     value: { back: noop, forward: noop, refresh: noop, push: noop, replace: noop, prefetch: noop, bfcacheId: "test" },
   }, createElement(CampaignConnect, {
     campaign: { id: "launch", name: "Feature Tutorials", revision: "a".repeat(64), installed: false, running: false },
-    save: async () => ({ staged: true }), remove: async () => ({ staged: true }), startRun: async () => ({}), ...props,
+    save: async () => ({ staged: true }), remove: async () => ({ staged: true }), startRun: async () => ({}),
+    updateAppLogin: async () => ({ done: true }), ...props,
   })));
 }
 
@@ -107,4 +109,61 @@ test("remembers each campaign the user continued without its tools", () => {
   assert.deepEqual(toolsLaterCampaigns(both), ["launch", "social"]);
   assert.deepEqual(toolsLaterCampaigns(toolsLaterCookieValue(both, "launch").split(";")[0].split("=")[1]), ["social", "launch"]);
   assert.deepEqual(toolsLaterCampaigns("launch.Bad!.<x>.social"), ["launch", "social"], "only campaign IDs are read back");
+});
+
+const product = { url: "https://app.tallyloop.example/dashboard", why: "The tutorials record your app.", noSignIn: false, saved: null };
+const account = { id: "vault_1", origin: "https://app.tallyloop.example", identifier: "demo@tallyloop.example", state: "pending", note: "" } as const;
+
+test("asks for the product's test account beside the tools, and keeps Start shut until it has one", () => {
+  const html = renderConnect({ initial: status([wordpress]), appLogin: product });
+  assert.match(html, /app\.tallyloop\.example<\/strong><p class="cnx-caption">The tutorials record your app\. Give it a test account with sample data, not your own\.<\/p>/);
+  assert.match(html, /type="url"[^>]*name="url" value="https:\/\/app\.tallyloop\.example\/dashboard"/);
+  assert.match(html, /type="password"[^>]*autoComplete="new-password" name="password"/);
+  assert.match(html, />It opens without a sign-in<\/button>/);
+  assert.match(html, /<span>1 of 2 ready<\/span>/);
+  assert.match(html, /cnx-start-idle/);
+
+  for (const appLogin of [{ ...product, saved: account }, { ...product, noSignIn: true }]) {
+    const ready = renderConnect({ initial: status([wordpress]), appLogin });
+    assert.match(ready, /<span>All set<\/span>/);
+    assert.doesNotMatch(ready, /type="password"/);
+    assert.match(ready, />Start campaign/);
+  }
+  // A campaign that needs no tools still asks for the account.
+  assert.match(renderConnect({ initial: status([]), appLogin: product }), /<span>0 of 1 ready<\/span>/);
+});
+
+test("the Setup tab shows whether the account works, and never its password", () => {
+  const render = (login: ComponentProps<typeof AppLoginSettings>["login"]) => renderToStaticMarkup(
+    createElement(AppLoginSettings, { campaignId: "launch", login, update: async () => ({}) }));
+  const missing = render(product);
+  assert.match(missing, /<section class="set-section" id="app-sign-in"/, "OMA's chat links to this section");
+  assert.match(missing, /name="password"/, "open on the form while the account is missing");
+  const works = render({ ...product, saved: { ...account, state: "works" } });
+  assert.match(works, /demo@tallyloop\.example · OMA signed in with it/);
+  assert.doesNotMatch(works, /name="password"/);
+  assert.match(render({ ...product, saved: { ...account, state: "failed", note: "It asks for a code by email." } }),
+    /role="alert">demo@tallyloop\.example · OMA couldn’t sign in: It asks for a code by email\./);
+  assert.match(render({ ...product, noSignIn: true }), /Opens without a sign-in<\/span>/);
+});
+
+test("the Overview warns while the account is missing or failed, and Approvals offers the form to fix it", () => {
+  const failed = { ...product, saved: { ...account, state: "failed" as const, note: "It asks for a code by email." } };
+  assert.equal(appLoginProblem(product), "missing");
+  assert.equal(appLoginProblem(failed), "failed");
+  assert.equal(appLoginProblem({ ...product, saved: account }), undefined, "a saved account waits for its check quietly");
+  assert.equal(appLoginProblem({ ...product, noSignIn: true }), undefined);
+
+  const alert = (login: ComponentProps<typeof AppLoginAlert>["login"]) =>
+    renderToStaticMarkup(createElement(AppLoginAlert, { login, href: "/campaigns/launch?view=settings#app-sign-in" }));
+  assert.match(alert(product), /<strong>app\.tallyloop\.example needs a test account<\/strong>[^]*>Add account<\/a>/);
+  assert.match(alert(failed), /<strong>OMA couldn’t sign in to app\.tallyloop\.example<\/strong><span>It asks for a code by email\. Save another account, and OMA tries again\.<\/span>[^]*href="\/campaigns\/launch\?view=settings#app-sign-in"[^>]*>Fix account</);
+  assert.equal(alert({ ...product, saved: { ...account, state: "works" } }), "");
+
+  const fix = renderToStaticMarkup(createElement(AppLoginFix, { campaignId: "launch", login: failed, update: async () => ({}), onSaved: () => {} }));
+  assert.match(fix, /OMA closes this question and tries the new one\./);
+  assert.match(fix, /name="identifier" value="demo@tallyloop\.example"/, "the saved email is filled in");
+  assert.match(fix, /type="password"[^>]*name="password"/);
+  assert.doesNotMatch(fix, /value="[^"]*w0rd/);
+  assert.match(fix, />Save and try again</);
 });

@@ -37,5 +37,7 @@ export async function loadApprovalQueue({ campaign, before, publication }: {
   }));
   const notFound = campaign && !campaigns.some(({ id }) => id === campaign) ? "Campaign not found."
     : missing ? "This approval link doesn’t match a publication in the campaign anymore." : undefined;
-  return { groups, blocked: await blocked, error: error ?? notFound };
+  // A blocked sign-in check shows the form to save another account, so the queue needs each campaign's product.
+  const appLogins = Object.fromEntries(campaigns.flatMap(({ id, appLogin }) => appLogin ? [[id, appLogin]] : []));
+  return { groups, blocked: await blocked, appLogins, error: error ?? notFound };
 }
