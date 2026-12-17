@@ -47,7 +47,7 @@ function standing(item: CampaignPublication, now: number) {
   const at = item.scheduledAt ? Date.parse(item.scheduledAt) : NaN;
   if (item.status === "published" && item.result?.postedByPerson) return youPosted(name);
   if (readyToPost(item)) return "Approved. It waits for you to post it from your account.";
-  if (item.status === "published") return item.kind === "pull-request" ? "The pull request is open. Merge it, or ask OMA to." : `It went out on ${name}.`;
+  if (item.status === "published") return item.kind === "pull-request" ? "The pull request is open. Review it and merge it on GitHub." : `It went out on ${name}.`;
   if (item.status === "approved" && Number.isFinite(at) && at > now) return `Approved. It goes out ${goesOutAt(new Date(at), new Date(now))}.`;
   if (item.platformWait) return `Approved. It waits for ${name}’s limit (${item.platformWait.waits} of 3): ${item.platformWait.reason}`;
   if (item.status === "approved" || item.status === "publishing") return "Approved. The publisher is sending it.";
