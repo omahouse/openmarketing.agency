@@ -17,6 +17,8 @@ import pytest
 FUNCTIONS = Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "functions"
 ASSETS = ("product-capture", "ph-gallery", "social-visual", "short-video", "launch-film")
 TOOL = FUNCTIONS / "ph-gallery" / "scripts" / "launch_assets.py"
+# The look checks of launch-film's references/look-check.md, as the fresh judge answers them.
+LOOK_CHECKS = ("readable", "one_thing", "no_wrap", "no_ghost", "brand", "product_by_3s", "story", "end_card", "clean")
 FFMPEG = shutil.which("ffmpeg")
 needs_ffmpeg = pytest.mark.skipif(FFMPEG is None, reason="ffmpeg is not installed")
 
@@ -142,7 +144,8 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     (out / "review").mkdir()
     for n in (1, 2, 3):
         (out / "review" / f"beat-{n}.png").write_bytes(b"png")
-    looked = {"rounds": [{"score": 13, "fixes": ["tags too small: pushed in"]}, {"score": 18, "fixes": []}],
+    looked = {"judge": "fresh", "checks": dict.fromkeys(LOOK_CHECKS, True), "fixes": [],
+              "rounds": [{"score": 13, "fixes": ["tags too small: pushed in"]}, {"score": 18, "fixes": []}],
               "score": 18, "open_bugs": [], "stills": [f"review/beat-{n}.png" for n in (1, 2, 3)]}
     spec = _spec(tmp_path, "f", function="launch-film", beats=beats, review=looked)
     fails = "\n".join(_check(spec, out)["fails"])
@@ -168,10 +171,12 @@ def test_a_film_ships_only_after_its_maker_looked_at_it_and_it_scored(tmp_path):
     for reason in ("no `review`", "show it by 3 s", "held 3 s or more"):
         assert reason in fails
     weak = {"rounds": [{"score": 12, "fixes": []}], "score": 12, "open_bugs": ["tag text cut at the right"],
-            "stills": ["review/missing.png"]}
+            "stills": ["review/missing.png"], "checks": {"readable": False, "no_wrap": True}}
     fails = "\n".join(_check(_spec(tmp_path, "w", function="launch-film", beats=late, review=weak), out)["fails"])
-    for reason in ("12/20", "fix every cut text", "1 stills for 3 beats", "is not a file"):
+    for reason in ("12/20", "fix every cut text", "1 stills for 3 beats", "is not a file",
+                   "judged by a fresh agent", "review.checks.readable: failed", "review.checks.story: missing"):
         assert reason in fails
+    assert "review.checks.no_wrap" not in fails
 
 
 def test_a_short_names_the_part_of_a_wide_capture_its_words_are_about(tmp_path):

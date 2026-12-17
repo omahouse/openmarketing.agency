@@ -1,17 +1,17 @@
 ---
 name: launch-film
-version: 2
+version: 3
 contract: 7
 description: >-
   Makes a Product Hunt launch film (30 to 45 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
-  real product: the model writes the storyboard, cinetic builds it as a designed film, the maker looks at
-  every beat and fixes what it sees until the film scores 17 of 20, and a program checks the files, the
-  look and the credits. Returns the spec and the files, or missing inputs. It does not upload or show the
-  roadmap as shipped.
+  real product: the model writes the storyboard, cinetic builds it as a designed film, a fresh agent judges
+  stills of every beat against the look check, the maker fixes what it names until every check passes at 17
+  of 20, and a program checks the files, the judge's answer and the credits. Returns the spec and the files,
+  or missing inputs. It does not upload or show the roadmap as shipped.
 humanize: false
 ---
 
-# Launch film (v2)
+# Launch film (v3)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 
@@ -30,20 +30,27 @@ read with the sound off, and the address and offer held at the end. Its craft (s
 | `beats[].words` | The words on screen, from the named items; read by the claim check |
 | `beats[].seconds` | All beats together: 20 to 60 seconds; 30 to 45 is the target |
 | `music` | `{"source", "license"}` from cinetic's licensed shortlist, or `{"source": "none"}` |
-| `review` | The look, after the last render: `rounds` (each `{"score", "fixes"}`), `score`, `open_bugs` (empty), `stills` (one full-size still per beat, paths in OUT) |
+| `review` | The fresh judge's answer on the last render, kept as is: `judge: "fresh"`, `checks` (every look check `true`), `score`, `fixes`, `open_bugs` (empty), `rounds` (each round's `{"score", "fixes"}`), `stills` (one full-size still per beat, paths in OUT) |
 
 ## The product, large and real
 
 A full screenshot shrunk into a window is unreadable at gallery size and is the slideshow look. For every product
 and feature beat pick the one component the beat is about (the ad's tags, the idea card, the A/B result) and show it
-large: either the capture cropped to that region and pushed in until its text is at least 28 px tall in the 1080 p
-frame, or that component rebuilt with cinetic's UI pieces from the capture, faithfully (the same labels, data,
-colours, icons and layout as the capture; nothing invented). Show the real capture at least once, so the viewer sees
-it is the real app. Blur or dim everything around the subject, set the UI on the brand's ground with depth (a tilted
-plane, a soft shadow), and move the camera to the next component instead of cutting to another screenshot.
+large: at least half the frame's width, with its smallest text about 28 px tall or more at 1080 p. Either crop the
+capture to that region and push in, or rebuild that component with cinetic's UI pieces from the capture, faithfully
+(the same labels, data, colours, icons and layout; nothing invented). Show the real capture at least once, so the
+viewer sees it is the real app. Move the camera to the next component instead of cutting to another screenshot.
 
-Use the brand's face and colours from `design/DESIGN.md` (for Adlume, DM Sans and its blue) and its wordmark with the
-mark in the end card, never a system font.
+What rounds of real films got wrong, so don't:
+- **No ghosts.** Never put a faint, blurred or half-transparent screenshot or photo behind the subject. Depth comes
+  from the designed ground, light and a soft shadow, not from a washed-out copy of the app.
+- **No broken labels.** A rebuilt button, chip or tab keeps its label on one line (`white-space: nowrap`, and the box
+  as wide as its label); "Detail s" is a bug.
+- **The brand's colour, with contrast.** Set the ground in the brand's colour or a deep tone of it, or a clean light
+  ground with the colour as a strong accent on the subject; a pale grey wash with the colour only in the address is
+  off-brand. The brand's face (for Adlume, DM Sans) everywhere; the mark with the wordmark on the end card.
+- **End on the payoff.** The last 10 seconds before the end card show what the product does for the viewer at its
+  best. Limits, pricing questions and FAQ answers belong on the launch page, not in the film's climax.
 
 ## Steps
 
@@ -54,12 +61,13 @@ mark in the end card, never a system font.
    its `public/` folder and follow its default path in order (brief, story, concept, devices and beats, world, build).
    Take moves, turns, type and UI pieces from its library; do not hand-build what the library has.
 4. The look (required, after every render). Export a full-size still of every beat (`frames.mjs still --frame N
-   --full`) and every join (`frames.mjs joins`), open each with `vision_analyze`, and score cinetic's 20-point rubric
-   (`references/taste.md`) from what you see: can every word be read at phone size, is anything cut, overlapping or
-   off the brand, is the product on screen by 3 s, does the end hold the address. List each problem as a fix, fix
-   it, render again. At most 3 rounds; at 17 or more with no open bug the film is done. If it still scores under 17
-   after 3 rounds, return `needs_input` with the stills and what still fails. Copy the final round's stills to
-   `OUT/review/` and record the rounds in `review`.
+   --full`), every join (`frames.mjs joins`) and the end card, and look at each yourself with `vision_analyze`; fix
+   what you see first. Then hand only those stills and the brand's face and colours to a fresh agent (a delegated
+   task with no other context) with `references/look-check.md`; a maker judging its own film passes what it meant to
+   make, not what is on screen. Fix every check it fails and every fix it names, render again, and judge again.
+   At most 3 rounds; the film is done when every check is `true` and it scores 17 or more. If not after 3 rounds,
+   return `needs_input` with the stills and the judge's last answer. Copy the final round's stills to `OUT/review/`
+   and put the judge's last answer in `review` with `judge: "fresh"`, the rounds and the stills.
 5. Copy the final to `OUT/film.mp4` and cinetic's credits to `OUT/CREDITS.md` (music, sound, logos, pictures, with their
    licences). Make the vertical cut: `python3 -I scripts/launch_assets.py vertical OUT/film.mp4 OUT/film-9x16.mp4`,
    and look at it the same way.
@@ -71,7 +79,7 @@ Paths are relative to this skill's folder.
 - `python3 -I scripts/launch_assets.py check SPEC.json OUT --input INPUT.json --seen <saves>/assets-seen.json`. It fails
   a film that is not 1920 x 1080 H.264, outside 20 to 60 seconds, without `CREDITS.md`, with sound the credits don't
   name, without the 9:16 cut, with a product beat that shows no capture, with the product later than 3 s, without a
-  3 s `cta` end, or without a passing `review` and its stills.
+  3 s `cta` end, or without a fresh judge's `review` that passes every look check at 17 or more, with its stills.
 - Claim check: `pack SPEC.json INPUT.json > PACK.json`, a fresh agent with `references/claim-check.md`, then `check` with
   `--claims VERDICT.json`.
 - The film goes up as a YouTube `post` publication at least 12 hours before the launch, and its link goes into the

@@ -18,7 +18,7 @@ functions:
   ph-gallery: 1
   social-visual: 1
   short-video: 1
-  launch-film: 2        # cinetic for the render, then the look until it scores 17 of 20
+  launch-film: 3        # cinetic for the render, then a fresh judge on every round until it passes
   launch-plan: 1        # plan.py, ready.py
   launch-desk: 1        # desk.py, recap.py
 programs:

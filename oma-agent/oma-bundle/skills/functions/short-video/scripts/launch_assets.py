@@ -47,6 +47,7 @@ FILM_PRODUCT_BY = 3.0  # seconds: the product is on screen by then
 FILM_END_HOLD = 3.0  # seconds the address and offer hold at the end
 REVIEW_PASS = 17  # cinetic's 20-point rubric; an open bug caps a film at 14
 REVIEW_ROUNDS = 3  # render, look, fix: at most this many before the film goes back as needs_input
+LOOK_CHECKS = ("readable", "one_thing", "no_wrap", "no_ghost", "brand", "product_by_3s", "story", "end_card", "clean")
 SAME_IMAGE_BITS = 12  # of 256: fingerprints this close are the same picture
 
 VOTE_RE = re.compile(r"\bup-?vot\w*|\bvot(e|es|ed|ing)\b|\bsupport (us|our launch)\b|\bproduct of the (day|week)\b|"
@@ -698,8 +699,8 @@ def check_review(g, spec, outdir):
     checked only by measurements ships unreadable screens, so a film without a passing look is not finished."""
     review = spec.get("review")
     if not isinstance(review, dict):
-        g.F("look", "spec", "no `review`: look at full-size stills of every beat with the vision tool, score cinetic's "
-                            "rubric and record it (see SKILL.md, The look)")
+        g.F("look", "spec", "no `review`: hand full-size stills of every beat to a fresh agent with "
+                            "references/look-check.md and record its answer (see SKILL.md, step 4)")
         return
     rounds = review.get("rounds")
     rounds = rounds if isinstance(rounds, list) else []
@@ -714,6 +715,17 @@ def check_review(g, spec, outdir):
         g.F("look", "review.score", f"{score:g}/20; a film ships at {REVIEW_PASS} or more: fix what the look found")
     if review.get("open_bugs"):
         g.F("look", "review.open_bugs", "fix every cut text, overlap, clipped screen or unreadable word first")
+    if review.get("judge") != "fresh":
+        g.F("look", "review.judge", "the look is judged by a fresh agent with references/look-check.md, not by the "
+                                    "maker: set `judge` to \"fresh\" with its answer")
+    checks = review.get("checks")
+    checks = checks if isinstance(checks, dict) else {}
+    for name in LOOK_CHECKS:
+        if checks.get(name) is not True:
+            g.F("look", f"review.checks.{name}", "missing" if name not in checks else
+                "failed: fix what the judge named for it and render again")
+    if review.get("fixes"):
+        g.W("look", "review.fixes", f"{len(review['fixes'])} fixes the judge still names; fix them if time allows")
     stills = review.get("stills")
     stills = stills if isinstance(stills, list) else []
     beats = spec.get("beats") or []
