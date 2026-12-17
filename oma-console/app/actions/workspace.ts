@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow } from "@/lib/server/agent-publications";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
-import { saveCampaignIntegrationConnection, updateCampaignAppLogin, updateCampaignIntegrations, type IntegrationBinding } from "@/lib/server/agent-workspace";
+import { saveCampaignInstructions, saveCampaignIntegrationConnection, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import { prepareCampaignDashboard } from "@/lib/server/analytics";
 import { changeCampaignRunState, saveCampaignPlan, syncCampaignAgents, workspaceId, approveWorkspacePublication, listWorkspacePublications, publicationRevision, brandUpdate, knowledgeUpdate, playbookUpdate, saveCampaignConfiguration, saveCampaignMode, saveStandaloneModel, saveWorkspaceRecord, WorkspaceRequestError, type CampaignConfigurationResult, type StandaloneModelResult, type WorkspaceEdit } from "@/lib/server/agent-workspace";
@@ -107,6 +107,28 @@ export async function updateAppLoginAction(id: string, _previous: AppLoginResult
     return { done: true };
   } catch (error) {
     return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t save the sign-in. Try again." };
+  } finally {
+    refreshCampaign(id);
+  }
+}
+
+export type InstructionsResult = { error?: string; saved?: CampaignInstructions };
+
+/** Save the owner's instructions for a campaign; a change asks its team lead to apply them. */
+export async function saveCampaignInstructionsAction(
+  id: string, _previous: InstructionsResult, form: FormData,
+): Promise<InstructionsResult> {
+  const user = await requireUser();
+  requireAgentSetup(user.id);
+  const text = form.get("text");
+  try {
+    // A browser sends a textarea's line breaks as CRLF; the counter and the agent count them as one character.
+    const saved = await saveCampaignInstructions(id, {
+      revision: form.get("revision"), text: typeof text === "string" ? text.replace(/\r\n?/g, "\n") : text,
+    });
+    return { saved };
+  } catch (error) {
+    return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t save the instructions. Try again." };
   } finally {
     refreshCampaign(id);
   }

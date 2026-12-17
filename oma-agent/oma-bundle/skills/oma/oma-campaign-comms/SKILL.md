@@ -8,7 +8,7 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, coordination, messaging]
-    related_skills: [oma-campaign-state, oma-learning, oma-campaigns]
+    related_skills: [oma-campaign-state, oma-campaign-learning, oma-campaigns]
 ---
 
 # OMA Campaign Comms Skill
@@ -30,7 +30,7 @@ changes another campaign: a message is advice the other team weighs against its 
 - The default agent is asked what the campaigns are doing, what they have learned or whether they clash, or to pass
   a person's request or news to a campaign.
 
-Don't use for: your own campaign's state (`oma-campaign-state`) or memory and plan (`oma-learning`, which reads them
+Don't use for: your own campaign's state (`oma-campaign-state`) or memory and plan (`oma-campaign-learning`, which reads them
 through `plan-tools`), routine runs that touch nothing another campaign works on, or handing your own work to another
 team.
 

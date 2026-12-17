@@ -108,7 +108,23 @@ test("grounds visual quotes and numerical comparisons in their source even throu
   const quote = (line: string, name: string) => `root = Stack([PullQuote("${line}", "${name}")])`;
   assert.equal(validateDocumentLayout(quote("Keep it simple,", "Robin"), text), quote("Keep it simple,", "Robin"));
   assert.throws(() => validateDocumentLayout(quote("Keep things simple.", "Robin"), text), /exact passage/);
-  assert.throws(() => validateDocumentLayout(quote("Keep it simple,", "Jordan"), text), /attribution/);
+});
+
+test("keeps a quote attribution the source names and drops one it doesn't, without failing the page", () => {
+  const text = '## Interviews\n\n“Keep it simple,” said **Robin**.';
+  const quote = (line: string, name?: string) => `root = Stack([PullQuote("${line}"${name === undefined ? "" : `, "${name}"`})])`;
+  for (const mode of ["generate", "read"] as const) {
+    assert.equal(validateDocumentLayout(quote("Keep it simple,", "Robin"), text, mode), quote("Keep it simple,", "Robin"));
+    assert.equal(validateDocumentLayout(quote("Keep it simple,", "— Robin"), text, mode), quote("Keep it simple,", "Robin"));
+    assert.equal(validateDocumentLayout(quote("Keep it simple,", "Jordan"), text, mode), quote("Keep it simple,"));
+    assert.equal(validateDocumentLayout(quote("Keep it simple,", "—"), text, mode), quote("Keep it simple,"));
+    assert.throws(() => validateDocumentLayout(quote("Keep things simple.", "Jordan"), text, mode), /exact passage/);
+  }
+  // A caption given through a named value is removed along with its now-unused statement; a shared one stays.
+  const named = 'root = Stack([voice, other])\nvoice = PullQuote(line, who)\nother = PullQuote(line, robin)\nline = "Keep it simple,"\nrobin = "“Robin”"\nwho = speaker\nspeaker = "Jordan"';
+  assert.equal(validateDocumentLayout(named, text), 'root = Stack([voice, other])\nvoice = PullQuote(line)\nother = PullQuote(line, "Robin")\nline = "Keep it simple,"');
+  const shared = 'root = Stack([voice, note])\nvoice = PullQuote("Keep it simple,", who)\nnote = TextContent(who)\nwho = "Jordan"';
+  assert.equal(validateDocumentLayout(shared, text, "read"), 'root = Stack([voice, note])\nvoice = PullQuote("Keep it simple,")\nnote = TextContent(who)\nwho = "Jordan"');
 });
 
 test("reports every incompatible chart in a single repair response, including mixed goals and their aggregate", () => {

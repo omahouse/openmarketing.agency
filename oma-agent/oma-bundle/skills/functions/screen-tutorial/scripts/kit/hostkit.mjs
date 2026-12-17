@@ -3,6 +3,7 @@
 //   node hostkit.mjs prep  plans/<id>.json hf/<run>   reads hf/<run>/takes.json [{scene, url}] -> takes/, clips/, audio-map.json, prep.json
 //   node hostkit.mjs track plans/<id>.json hf/<run>   after `TUT_CLEAN=1 TUT_VOICE=hf TUT_AUDIO_MAP=… node make.mjs` -> hf/<run>/host.mp4
 //   node hostkit.mjs music hf/<run> <src.mp3>         -> hf/<run>/music.wav (bed at -30 LUFS, fades)
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 const [mode, a1, a2, a3] = process.argv.slice(2);
 const sh = (c, a) => execFileSync(c, a, { stdio: ['ignore', 'pipe', 'pipe'] }).toString();

@@ -4,8 +4,8 @@ version: 1
 description: >-
   Sizes a Product Hunt launch and decides go or no-go with two programs: plan.py turns the maker's account,
   the brand's measured reach and 8 weeks of leaderboards into the plan's length (2 to 4 weeks before
-  launch), the launch day and the launch-day waves; ready.py checks the page, assets, posts and the maker
-  before scheduling and the day before. The model gathers the inputs; the programs decide.
+  launch), the launch day and the launch-day waves; ready.py checks the page, assets, the social hand-off and the
+  maker before scheduling and the day before. The model gathers the inputs; the programs decide.
 humanize: false
 ---
 
@@ -48,6 +48,8 @@ Run `python3 -I scripts/ready.py READY_INPUT.json` twice:
   read from Product Hunt, gallery (4 or more), thumbnail, film on YouTube 12 hours before launch, all approved,
   signup working, the day within 30 days. Product Hunt's editors can read a scheduled page early: never schedule
   a page with missing parts.
-- `stage: launch`, the day before: also every wave's posts approved and scheduled, and the maker's confirmation.
+- `stage: launch`, the day before: also the maker's confirmation and the drafted first comment. It warns, never
+  fails, when no campaign posts on the brand's social accounts or that campaign hasn't said what it posts on launch
+  day: those posts are the social campaign's, and the launch never waits on them.
 
 A no-go lists what to finish (exit 1). It never moves the launch day; the team lead does, with the person.

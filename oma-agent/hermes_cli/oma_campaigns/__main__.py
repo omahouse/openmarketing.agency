@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -127,6 +128,112 @@ def _stdin_code() -> str:
     if len(code) > 20_000:
         raise ValueError("Code exceeds 20,000 characters.")
     return code
+
+
+def _analytics_lead(args) -> dict:
+    """The team lead (or the default agent naming the campaign) asks for fresh data; the analyst revises the plan.
+
+    The team lead never changes what is measured: it assigns that to the analyst on Kanban. The default agent's
+    saved plan queues the analyst's cards; the analyst writes and tests the collectors in the task it is working.
+    """
+    if args.command == "analytics-refresh":
+        from .analytics_cron import refresh_analytics
+
+        return refresh_analytics(*_orchestrator_campaign(
+            args.id, "Only the campaign's orchestrator asks for an analytics refresh."))
+    return _save_monitoring_plan(*_plan_author(args.id))
+
+
+def _plan_author(campaign_id: str) -> tuple[Path, str, bool]:
+    """(home, campaign, by_analyst): the default agent naming the campaign, or that campaign's installed analyst."""
+    profile = get_hermes_home().resolve()
+    home = get_default_hermes_root(home=profile).resolve()
+    if profile == home:
+        return default_home(), campaign_id, False
+    own = profile.name.partition("__")[0]
+    if profile.parent == home / "profiles" and profile.name == campaign_role_id(own, "orchestrator"):
+        raise ValueError("Assign analytics changes to the campaign's analyst on Kanban; the analyst revises the plan.")
+    if (profile.name != campaign_role_id(campaign_id, "analyst") or profile.parent != home / "profiles"
+            or not analyst_profile(profile)):
+        raise ValueError("Only the campaign's analyst revises its analytics plan.")
+    return home, campaign_id, True
+
+
+def _save_monitoring_plan(home: Path, campaign_id: str, by_analyst: bool) -> dict:
+    from . import monitoring
+
+    limit = 64 * 1024
+    payload = sys.stdin.read(limit + 1)
+    if len(payload.encode("utf-8")) > limit:
+        raise ValueError("The monitoring plan exceeds 64 KiB.")
+    try:
+        plan = json.loads(payload)
+    except (ValueError, RecursionError):
+        raise ValueError('Supply the plan as JSON on stdin: '
+                         '{"summary": "...", "measures": [...], "gaps": [...]}.') from None
+    ctx = monitoring.context(home, campaign_id)
+    saved = monitoring.save_plan(home, campaign_id, monitoring.validate(plan, ctx), monitoring.context_digest(ctx))
+    if by_analyst:
+        # The analyst's own card covers the collectors; recording it keeps a later start from queuing them again.
+        current = os.environ.get("HERMES_KANBAN_TASK")
+        return {"campaign_id": campaign_id, "saved": True, "task_id": None,
+                "plan": monitoring.mark_queued(home, campaign_id, saved, current) if current else saved,
+                "note": "Plan saved. Write and test a collector for each new or changed measure in this task with "
+                        "analytics-collector-save and analytics-collector-test."}
+    try:
+        # The key includes the new plan's created_at, so every revision gets its own pair of analyst cards.
+        task_id = monitoring.queue_task(home, campaign_id, saved)
+    except monitoring.MonitoringError as error:
+        return {"campaign_id": campaign_id, "saved": True, "task_id": None, "plan": saved,
+                "note": f"{error} The plan is saved; OMA queues the analyst's cards when the campaign starts."}
+    return {"campaign_id": campaign_id, "saved": True, "task_id": task_id,
+            "plan": monitoring.mark_queued(home, campaign_id, saved, task_id),
+            "note": "The analyst was asked to write and test a collector for each measure."}
+
+
+def _instructions(args) -> dict:
+    """The team lead reads the owner's instructions, rewrites its team's SOULs, and records what it applied."""
+    from . import instructions
+
+    if args.command == "soul-save":
+        home, campaign_id = _orchestrator_campaign(
+            args.agent_id.partition("__")[0], "Only a campaign's team lead rewrites the SOULs of its own team.")
+        return instructions.save_soul(home, campaign_id, args.agent_id, args.revision, sys.stdin.read(32 * 1024 + 1))
+    home, campaign_id = _orchestrator_campaign(args.id, "Only the campaign's team lead applies its owner's instructions.")
+    if args.command == "instructions":
+        return instructions.instructions(home, campaign_id)
+    return instructions.mark_applied(home, campaign_id, args.revision, args.summary)
+
+
+def _add_plan_commands(commands) -> None:
+    """The team lead's commands for the campaign's plan and the owner's instructions."""
+    commands.add_parser("plan-tools", help="Read the campaign's tools, what changed since its plan was reviewed, "
+                        "and the plan").add_argument("id", nargs="?")
+    plan_save = commands.add_parser("plan-save", help="Save the revised goals, plan and flow from stdin "
+                                    "({\"goals\": [...], \"plans\": [...], \"flow\": {...}} or {})")
+    plan_save.add_argument("id", nargs="?")
+    plan_save.add_argument("--reviewed", required=True, help="tools_digest from plan-tools")
+    plan_save.add_argument("--revision", required=True, help="plans_revision from plan-tools")
+    plan_save.add_argument("--reason", help="What changed in the goals or plan, and the evidence for it")
+    plan_save.add_argument("--results-through", help="results_through from plan-tools, once you learned from the "
+                           "results up to it")
+    commands.add_parser("instructions", help="Team lead: read the owner's instructions, what you last applied, and "
+                        "each role's SOUL with its revision").add_argument("id", nargs="?")
+    soul_save = commands.add_parser("soul-save", help="Team lead: save a role's whole rewritten SOUL from stdin and "
+                                    "bring it to the role's profile")
+    soul_save.add_argument("agent_id", help="A role of your own campaign, yourself included")
+    soul_save.add_argument("--revision", required=True, help="The role's soul_revision from instructions")
+    applied = commands.add_parser("instructions-applied", help="Team lead: record that the team's SOULs (and the "
+                                  "plan, where needed) now follow the owner's instructions")
+    applied.add_argument("id", nargs="?")
+    applied.add_argument("--revision", required=True, help="revision from instructions")
+    applied.add_argument("--summary", required=True, help="What you changed, per role, in a sentence or two")
+
+
+# Commands whose caller (and campaign) comes from the active profile rather than the default home.
+_CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
+                    **dict.fromkeys(("analytics-plan-save", "analytics-refresh"), _analytics_lead),
+                    **dict.fromkeys(("instructions", "soul-save", "instructions-applied"), _instructions)}
 
 
 def _save_analytics(home: Path, campaign_id: str) -> dict:
@@ -277,6 +384,11 @@ def main(argv=None) -> int:
     read.add_argument("--before", type=int)
     read.add_argument("--limit", type=int, default=50)
     commands.add_parser("analytics-plan", help="Read the campaign's saved monitoring plan").add_argument("id")
+    commands.add_parser("analytics-plan-save", help="Analyst: save the whole revised monitoring plan from stdin "
+                        "({\"summary\": ..., \"measures\": [...], \"gaps\": [...]}); from the default profile it also "
+                        "queues the analyst's collector cards").add_argument("id")
+    commands.add_parser("analytics-refresh", help="Orchestrator: refresh the campaign's analytics now, or queue the "
+                        "analyst").add_argument("id")
     plan_gap = commands.add_parser("analytics-plan-gap", help="Move a planned measure its source can't give to the plan's gaps")
     plan_gap.add_argument("id")
     plan_gap.add_argument("measure")
@@ -320,16 +432,7 @@ def main(argv=None) -> int:
     mode = commands.add_parser("mode", help="Change the automation policy of a stopped campaign")
     mode.add_argument("id")
     mode.add_argument("mode", choices=("yolo", "approve", "control"))
-    commands.add_parser("plan-tools", help="Read the campaign's tools, what changed since its plan was reviewed, "
-                        "and the plan").add_argument("id", nargs="?")
-    plan_save = commands.add_parser("plan-save", help="Save the revised goals, plan and flow from stdin "
-                                    "({\"goals\": [...], \"plans\": [...], \"flow\": {...}} or {})")
-    plan_save.add_argument("id", nargs="?")
-    plan_save.add_argument("--reviewed", required=True, help="tools_digest from plan-tools")
-    plan_save.add_argument("--revision", required=True, help="plans_revision from plan-tools")
-    plan_save.add_argument("--reason", help="What changed in the goals or plan, and the evidence for it")
-    plan_save.add_argument("--results-through", help="results_through from plan-tools, once you learned from the "
-                           "results up to it")
+    _add_plan_commands(commands)
     commands.add_parser("campaigns", help="Default agent or team lead: list the installed campaigns, their goals, "
                         "and when their state and learnings last changed")
     commands.add_parser("campaign-state", help="Default agent or team lead: read a campaign's lifecycle, goals, "
@@ -600,8 +703,8 @@ def main(argv=None) -> int:
         if args.command.startswith("activity-"):
             print(json.dumps(_activity(args), indent=2, ensure_ascii=False))
             return 0
-        if args.command in _LIAISON_COMMANDS:
-            print(json.dumps(_liaison(args), indent=2, ensure_ascii=False))
+        if args.command in _CALLER_COMMANDS:
+            print(json.dumps(_CALLER_COMMANDS[args.command](args), indent=2, ensure_ascii=False))
             return 0
         writes = ("analytics-save", "analytics-collector-save", "analytics-collector-test", "analytics-collect",
                   "analytics-plan-gap")

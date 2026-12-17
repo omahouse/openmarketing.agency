@@ -132,6 +132,8 @@ const campaignConfiguration = z.object({
 const toolkitSlug = z.string().regex(/^(?=[a-z0-9]|_[0-9])[a-z0-9_-]{1,128}$/);
 // Integrations with a Composio toolkit are connected in Composio; the others need a custom MCP endpoint.
 const campaignIntegration = z.object({ id: workspaceId, name: z.string(), slug: toolkitSlug.nullable() });
+/** The owner's instructions the team lead last applied to the team: their revision, when, and what it changed. */
+const instructionsApplied = z.object({ revision, at: z.string(), summary: z.string() });
 
 const campaign = record.extend({
   playbookId: z.string(), version: z.string(), orchestrator: z.string(), agentIds: strings,
@@ -159,6 +161,8 @@ const campaign = record.extend({
   installationState: z.string().optional(), model: z.string().optional(),
   lifecycleState: z.string().optional(), mode: campaignMode.optional(),
   configuration: campaignConfiguration.optional(),
+  /** The owner's instructions: their current revision, and whether the team lead has applied it yet. */
+  instructions: z.object({ revision, applied: instructionsApplied.nullable(), pending: z.boolean() }).optional(),
 });
 const savedAgentJob = z.object({
   name: z.string(), schedule: z.string(), timezone: z.string().optional(), repeat: z.number().int().positive().optional(),
@@ -794,6 +798,47 @@ export async function updateCampaignAppLogin(id: string, input: unknown) {
     throw new WorkspaceRequestError(422, "Enter the sign-in page, the email or username, and the password.");
   }
   await workspaceRequest(`/workspace/campaigns/${id}/app-login`, parsed.data, "POST");
+}
+
+const campaignInstructions = z.object({
+  text: z.string(), revision, applied: instructionsApplied.nullable(), pending: z.boolean(),
+  /** The newest card that asks the team lead to apply them, and where it is on the board. */
+  card: z.object({ id: z.string(), status: z.string() }).nullable(),
+  /** A campaign that hasn't started has no board: its team lead applies them when it starts. */
+  started: z.boolean(), maxLength: z.number().int().positive(),
+});
+export type CampaignInstructions = z.infer<typeof campaignInstructions>;
+const instructionsUpdate = z.strictObject({ revision, text: z.string().max(8000) });
+
+function instructionsError(error: unknown, fallback: string): WorkspaceRequestError {
+  if (error instanceof WorkspaceRequestError && [409, 413, 422, 503].includes(error.status)) return error;
+  if (error instanceof WorkspaceRequestError && [404, 405].includes(error.status)) {
+    return new WorkspaceRequestError(error.status, "Update oma-agent to write campaign instructions.");
+  }
+  return new WorkspaceRequestError(502, fallback);
+}
+
+/** The owner's standing instructions for a campaign, and how far the team lead got applying them. */
+export async function readCampaignInstructions(id: string): Promise<CampaignInstructions> {
+  if (!workspaceId.safeParse(id).success) throw new WorkspaceRequestError(404, "Campaign not found.");
+  try {
+    return campaignInstructions.parse(await workspaceRequest(`/workspace/campaigns/${id}/instructions`));
+  } catch (error) {
+    throw instructionsError(error, "Couldn’t load the campaign’s instructions. Refresh to try again.");
+  }
+}
+
+/** Save the owner's instructions; a stale revision is refused, and a change asks the team lead to apply them. */
+export async function saveCampaignInstructions(id: string, input: unknown): Promise<CampaignInstructions> {
+  const parsed = instructionsUpdate.safeParse(input);
+  if (!workspaceId.safeParse(id).success || !parsed.success) {
+    throw new WorkspaceRequestError(422, "Keep the instructions under 8,000 characters and reload if the page is old.");
+  }
+  try {
+    return campaignInstructions.parse(await workspaceRequest(`/workspace/campaigns/${id}/instructions`, parsed.data, "PUT"));
+  } catch (error) {
+    throw instructionsError(error, "Couldn’t confirm the instructions were saved. Reload them before trying again.");
+  }
 }
 
 /** Add a Composio toolkit to the campaign's tools, or remove a tool and its saved source. */

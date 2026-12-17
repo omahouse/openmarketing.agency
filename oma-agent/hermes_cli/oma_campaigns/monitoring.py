@@ -314,6 +314,9 @@ def _task_body(plan: dict, campaign_id: str) -> str:
         f"OMA saves `{PUBLICATIONS}` {' and '.join(f'`{name}`' for name in BUILTIN_METRICS[PUBLICATIONS])} itself, "
         "so those aren't listed here.",
         _gap_line(campaign_id),
+        "A tool that isn't connected is never a blocker: never block this card or open a card asking the person to "
+        "connect it, since Campaign → Tools already shows them every tool that isn't connected; the measure is "
+        "written once the tool is.",
         f"Read the plan with `{CLI} analytics-plan {campaign_id}`. The next card tests your collectors.",
     ]
     return "\n".join(lines)
@@ -335,7 +338,8 @@ def _test_body(plan: dict, campaign_id: str) -> str:
         f"`{CLI} analytics-collectors {campaign_id}` lists each collector's state; its `missing` list must be "
         "empty when you finish.",
         _gap_line(campaign_id),
-        "Reply with what passed, what you fixed, and which measures moved to gaps and why.",
+        "Reply with what passed, what you fixed, and which measures moved to gaps and why. A measure missing only "
+        "because its tool isn't connected never blocks this card or asks the person to connect it.",
     ])
 
 
@@ -352,7 +356,10 @@ def _analyst_board(home: Path, campaign_id: str) -> tuple[str, str]:
 def queue_task(home: Path, campaign_id: str, plan: dict) -> str:
     """Hand the plan to the campaign's analyst as two cards: write the collectors, then test them."""
     analyst, board = _analyst_board(home, campaign_id)
-    key = f"oma-monitoring:{campaign_id}:{plan['context']}:{plan['created_at']}"
+    # A revised plan gets its own cards, even one saved within the same second as the plan it replaced.
+    content = sha256(json.dumps([plan["summary"], plan["measures"], plan["gaps"]], sort_keys=True,
+                                ensure_ascii=False).encode()).hexdigest()[:12]
+    key = f"oma-monitoring:{campaign_id}:{plan['context']}:{plan['created_at']}:{content}"
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
         write = kanban_db.create_task(
             conn, board=board, assignee=analyst, created_by="oma-monitoring",

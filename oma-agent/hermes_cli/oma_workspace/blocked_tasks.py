@@ -11,7 +11,7 @@ import json
 from hermes_cli import kanban_db
 
 from .errors import WorkspaceError
-from .kanban_projection import progress_content
+from .kanban_projection import progress_content, progress_excerpt
 
 _AUTHOR_LIMIT = 254
 _ANSWER_LIMIT = 4000
@@ -45,13 +45,14 @@ def _questions(value) -> list[dict]:
 def task_block_reason(task: dict, result: dict) -> str:
     if task.get("status") != "blocked":
         return ""
+    # The reason is often the person's step-by-step instructions, so it gets an answer's room.
     if "block_reason" in result:
-        return progress_content(result["block_reason"], 1000)
+        return progress_excerpt(result["block_reason"], _ANSWER_LIMIT)
     events = result.get("events")
     for event in reversed(events if isinstance(events, list) else []):
         payload = event.get("payload") if isinstance(event, dict) and event.get("kind") == "blocked" else None
         if isinstance(payload, dict):
-            return progress_content(payload.get("reason"), 1000)
+            return progress_excerpt(payload.get("reason"), _ANSWER_LIMIT)
     return ""
 
 

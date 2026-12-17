@@ -2,6 +2,7 @@
 // script.json: { "say": {"written":"spoken"}, "voice"?: "af_heart", "speed"?: 0.9, "gapMs"?: 350,
 //                "lines": [ { "id": "hook", "text": "…" }, … ] }
 // Writes <outDir>/narration.wav (mono 24 kHz) and <outDir>/timeline.json [{id,text,start,end}] in seconds.
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import { KokoroTTS } from 'kokoro-js'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const [sp, outDir] = process.argv.slice(2); const sc = JSON.parse(fs.readFileSync(sp, 'utf8'));
 fs.mkdirSync(`${outDir}/lines`, { recursive: true });

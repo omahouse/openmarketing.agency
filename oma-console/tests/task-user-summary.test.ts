@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { KanbanBody } from "../components/kanban-body";
+import { TaskComments } from "../components/task-thread";
 import { readCampaignTaskActivity } from "../lib/server/campaign-progress";
 import { readWorkspaceTask } from "../lib/server/workspace-tasks";
 
@@ -77,4 +78,20 @@ test("renders the existing body directly when there is no usable summary", () =>
   const html = renderToStaticMarkup(createElement(KanbanBody, { body: "", userSummary, originalLabel: "Original task description" }));
   assert.match(html, /Please check the draft/);
   assert.doesNotMatch(html, /<details/);
+});
+
+test("expanded, shows the summary and then the full body, with no fold, and the body once when it repeats the summary", () => {
+  const both = renderToStaticMarkup(createElement(KanbanBody, { body, userSummary, originalLabel: "Original task description", expanded: true }));
+  assert.equal(both, '<p class="kanban-summary">Please check the draft.</p><div class="doc-prose"><p><strong>Original task instructions</strong></p></div>');
+  const same = renderToStaticMarkup(createElement(KanbanBody, { body: " Please check the draft. ", userSummary, originalLabel: "x", expanded: true }));
+  assert.equal(same, '<p class="kanban-summary">Please check the draft.</p>', "a body that only repeats the summary shows once");
+  const bodyOnly = renderToStaticMarkup(createElement(KanbanBody, { body, userSummary: null, originalLabel: "x", expanded: true }));
+  assert.equal(bodyOnly, '<div class="doc-prose"><p><strong>Original task instructions</strong></p></div>');
+
+  // The task page's list keeps its fold; a blocked task's card, already folded, shows both texts at once.
+  const folded = renderToStaticMarkup(createElement(TaskComments, { comments: [comment] }));
+  assert.match(folded, /<strong title="writer">Writer<\/strong><\/div><p class="doc-compact task-detail-text">The draft is ready\.<\/p><details class="doc-compact task-detail-text"><summary[^>]*>Original comment<\/summary>/);
+  const open = renderToStaticMarkup(createElement(TaskComments, { comments: [comment], expanded: true }));
+  assert.match(open, /<p class="kanban-summary doc-compact task-detail-text">The draft is ready\.<\/p><div class="doc-prose doc-compact task-detail-text"><p>Original comment<\/p><\/div>/);
+  assert.doesNotMatch(open, /<details/);
 });

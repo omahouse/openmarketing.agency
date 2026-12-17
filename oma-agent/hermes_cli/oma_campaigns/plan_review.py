@@ -18,6 +18,7 @@ from hermes_cli.config import atomic_config_replace
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.connection_state import PLAN_TOOLS, PLAN_TOOLS_AT, effective_sources, plan_review_fields
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock
+from hermes_cli.oma_campaigns.instructions import saved_text as read_instructions
 from hermes_cli.oma_campaigns.integrations import integration_catalog
 from hermes_cli.oma_campaigns.learning import (
     LEARNINGS_FILE, checked_results_day, learnings, mark_results_learned, plan_changes, record_plan_change,
@@ -119,6 +120,7 @@ def plan_tools(home: Path, campaign_id: str) -> dict:
     path, config = _campaign(home, campaign_id)
     names = integration_catalog()
     sources = effective_sources(config)
+    instructions, instructions_revision = read_instructions(home, campaign_id)
     return {
         "campaign_id": campaign_id,
         "tools": [{"id": key, "name": names.get(key, {}).get("name", key), "source": source}
@@ -130,6 +132,9 @@ def plan_tools(home: Path, campaign_id: str) -> dict:
         "plans": config.get("plans", []),
         "plans_revision": _revision(config),
         "flow": None if retired_flow(config.get("flow")) else config.get("flow"),
+        # The owner's instructions win over the play; planning reads them beside the plan they may change.
+        "instructions": instructions,
+        "instructions_revision": instructions_revision,
         "learnings_path": str(path.parent / LEARNINGS_FILE),
         "learnings": learnings(path.parent),
         "state_path": str(path.parent / STATE_FILE),

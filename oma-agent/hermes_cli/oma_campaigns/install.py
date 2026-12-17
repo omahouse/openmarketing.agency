@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
 import logging
+import re
 import shutil
 import sqlite3
 from pathlib import Path
@@ -413,7 +414,8 @@ CONSOLE_LINK_GUIDANCE = (
 
 
 def _play_soul_line(config_path: Path) -> str:
-    """Point the role at the live rules of the play the campaign runs, which win over older copies."""
+    """Point the role at the live rules of the play the campaign runs, which win over older copies but not over the
+    owner's instructions in the soul."""
     try:
         config = read_mapping(config_path) if config_path.is_file() else {}
     except (OSError, ValueError):
@@ -427,7 +429,10 @@ def _play_soul_line(config_path: Path) -> str:
     return (f"- Play: this campaign runs the `{play}` play. Its current rules are in `{folder / 'rules.md'}`, and its "
             "functions are in your skills. OMA updates both with each release. Where this soul, the campaign's goals, "
             "plans or flow, a card or a saved note says something else about how to do the work (what to write, what "
-            "to say about the product, limits, who posts), follow the play's rules and the function's skill.\n")
+            "to say about the product, limits, who posts), follow the play's rules and the function's skill. The one "
+            "exception is this soul's \"Owner's instructions\" section: the campaign owner wrote those, and they win "
+            "over the play. No instruction lifts OMA's own gates: publication approval, the campaign's mode and your "
+            "permissions stay as they are.\n")
 
 
 def _campaign_context_soul(config_path: Path) -> str:
@@ -528,7 +533,13 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "Only when it says `state_update_due` is true, load `oma-campaign-state` with `skill_view` and update the "
         "campaign's state as it says. OMA allows one update an hour and records each one.\n"
         "- Other campaigns: to see what they are doing and know, or to tell or ask their team leads something, load "
-        "`oma-campaign-comms` with `skill_view`. Check it before working on ground another campaign may cover.\n\n"
+        "`oma-campaign-comms` with `skill_view`. Check it before working on ground another campaign may cover.\n"
+        "- Activity watchers: to add, retune, fix, re-test, skip or remove the watcher that brings new messages and "
+        "comments from a connected tool to you, load `oma-activity-watchers` with `skill_view`.\n"
+        "- Analytics: to read the campaign's results or ask for fresh numbers, load `oma-campaign-analytics` with "
+        "`skill_view`. For any change to what is measured or how (add, drop or redefine a measure, fix a collector), "
+        f"assign a Kanban task to the campaign's analyst (`{analyst_id}`) saying what to change and why; "
+        "never change it yourself.\n\n"
         if agent_id == orchestrator else ""
     )
     analyst_guidance = (
@@ -540,6 +551,12 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         f"Save verified new observations with `hermes --run-module hermes_cli.oma_campaigns analytics-save {campaign_id}` "
         f"(JSON array on stdin). These commands use `{campaign_config.parent / 'data.sqlite3'}`; don't edit it directly. "
         "Load `analytics-dataset` for the format and save/read workflow. The hourly refresh only counts local OMA publications. "
+        "When a task asks to change what the campaign measures, read `analytics-plan`, save the whole revised plan "
+        f"with `hermes --run-module hermes_cli.oma_campaigns analytics-plan-save {campaign_id} < plan.json`, then write "
+        "and test a collector for each new or changed measure (`analytics-collector-save`, `analytics-collector-test`); "
+        "give a measure whose meaning changes a new id. A planned measure its source can't give moves to the plan's "
+        f"gaps with `hermes --run-module hermes_cli.oma_campaigns analytics-plan-gap {campaign_id} <measure-id> "
+        "--reason \"<what is missing>\"`. "
         "Report the metrics and periods you can verify. If the required property or metric cannot be read, report it as "
         "unavailable, not zero. If there is no usable MCP source for the required data, block only the work that needs it "
         "and name the property or read access needed.\n\n"
@@ -745,12 +762,43 @@ def create(home: Path, definition: Path) -> dict:
     managed = {"installation_state", "lifecycle_state", "kanban_board", "kanban_board_name", "all-keys", "available-keys"}
     if fields := managed & config.keys():
         raise ValueError(f"Campaign creation manages these fields: {', '.join(sorted(fields))}")
+    if guessed := _gendered_words(home, config):
+        raise ValueError(
+            "OMA doesn't know anyone's pronouns, so a campaign never guesses them from a name. Write the person's "
+            f"name or \"they\" in place of: {'; '.join(guessed[:8])}.")
     if blocked := _unconnectable_tools(config):
         raise ValueError(
             f"The operator can't connect {', '.join(blocked)}: each is neither an OMA local app nor a Composio "
             "toolkit with one-click sign-in, no sign-in, or Instant. Remove them from `integrations` and plan those steps "
             "with a connectable or native tool.")
     return _install(home, config["id"], definition=config)
+
+
+_GENDERED = re.compile(r"\b(he|him|his|himself|she|her|hers|herself)\b", re.IGNORECASE)
+_AUTHORED_FIELDS = ("name", "description", "goals", "plans", "flow")
+
+
+def _gendered_words(home: Path, config: dict) -> list[str]:
+    """Each gendered pronoun in the campaign text and its roles' personas, as "where: word"."""
+    found: list[str] = []
+
+    def scan(where: str, value: object) -> None:
+        if isinstance(value, str):
+            found.extend(f"{where}: {match.group(0)!r}" for match in _GENDERED.finditer(value))
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                scan(where, item)
+        elif isinstance(value, list):
+            for item in value:
+                scan(where, item)
+
+    for field in _AUTHORED_FIELDS:
+        scan(field, config.get(field))
+    for agent_id in config.get("agents") or []:
+        soul = home / "oma" / "agents" / str(agent_id) / "SOUL.md"
+        if soul.is_file():
+            scan(f"{agent_id} SOUL.md", soul.read_text(encoding="utf-8-sig"))
+    return found
 
 
 def _unconnectable_tools(config: dict) -> list[str]:

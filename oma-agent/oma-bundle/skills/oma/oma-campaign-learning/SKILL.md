@@ -1,5 +1,5 @@
 ---
-name: oma-learning
+name: oma-campaign-learning
 description: In a campaign's daily review, explore what happened since it last learned and, when it teaches something, keep learnings.md current and revise the goals and plan with plan-save.
 version: 0.2.0
 author: Open Marketing Agency (OMA)
@@ -8,10 +8,10 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, learning, memory]
-    related_skills: [oma-campaign-comms, oma-campaign-state, oma-campaigns, oma-agents]
+    related_skills: [oma-campaign-comms, oma-campaign-state, oma-campaign-analytics, oma-campaigns, oma-agents]
 ---
 
-# OMA Learning Skill
+# OMA Campaign Learning Skill
 
 A campaign's team lead owns its goals and plan and keeps them true to what the campaign finds out. Learning happens
 once a day, in the day's first campaign review. There is no fixed checklist for what counts as new: look at what has happened since you

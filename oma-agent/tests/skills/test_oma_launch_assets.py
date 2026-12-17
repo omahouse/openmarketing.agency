@@ -17,6 +17,8 @@ import pytest
 FUNCTIONS = Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "functions"
 ASSETS = ("product-capture", "ph-gallery", "social-visual", "short-video", "launch-film")
 TOOL = FUNCTIONS / "ph-gallery" / "scripts" / "launch_assets.py"
+# The look checks of launch-film's references/look-check.md, as the maker records them.
+LOOK_CHECKS = ("readable", "one_thing", "no_wrap", "no_ghost", "brand", "product_early", "story", "end_card", "clean")
 FFMPEG = shutil.which("ffmpeg")
 needs_ffmpeg = pytest.mark.skipif(FFMPEG is None, reason="ffmpeg is not installed")
 
@@ -93,6 +95,15 @@ def test_asset_functions_ship_the_same_contract_and_program():
         assert len({(FUNCTIONS / f / name).read_bytes() for f in ASSETS}) == 1, f"{name} differs"
 
 
+def test_every_function_render_keeps_out_of_the_macos_keychain():
+    """A headless Chrome started without these flags asks the person for their login keychain on macOS."""
+    renderers = [path for path in FUNCTIONS.glob("*/scripts/*.py") if '"--headless"' in path.read_text()]
+    assert renderers
+    for path in renderers:
+        text = path.read_text()
+        assert '"--use-mock-keychain"' in text and '"--password-store=basic"' in text, path
+
+
 @needs_ffmpeg
 def test_captures_must_be_the_brands_own_checked_and_sharp(tmp_path):
     cap = _captures(tmp_path, checked=False)
@@ -159,7 +170,8 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     (out / "review").mkdir()
     for n in (1, 2, 3):
         (out / "review" / f"beat-{n}.png").write_bytes(b"png")
-    looked = {"rounds": [{"score": 13, "fixes": ["tags too small: pushed in"]}, {"score": 18, "fixes": []}],
+    looked = {"checks": dict.fromkeys(LOOK_CHECKS, True), "fixes": [],
+              "rounds": [{"score": 13, "fixes": ["tags too small: pushed in"]}, {"score": 18, "fixes": []}],
               "score": 18, "open_bugs": [], "stills": [f"review/beat-{n}.png" for n in (1, 2, 3)]}
     spec = _spec(tmp_path, "f", function="launch-film", beats=beats, review=looked)
     fails = "\n".join(_check(spec, out)["fails"])
@@ -174,21 +186,23 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
 
 def test_a_film_ships_only_after_its_maker_looked_at_it_and_it_scored(tmp_path):
     """A film measured but never looked at shipped unreadable screens; the gates want the maker's scored look, the
-    product by 3 s and the address held at the end."""
+    product by 6 s and the address held at the end."""
     _captures(tmp_path)
     out = tmp_path / "out"
     out.mkdir()
-    late = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 6},
+    late = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 8},
             {"n": 2, "job": "product", "captures": ["s1"], "words": "Each decision becomes a Linear issue", "seconds": 20},
             {"n": 3, "job": "cta", "words": "tidewell.app", "seconds": 1}]
     fails = "\n".join(_check(_spec(tmp_path, "l", function="launch-film", beats=late), out)["fails"])
-    for reason in ("no `review`", "show it by 3 s", "held 3 s or more"):
+    for reason in ("no `review`", "show it by 6 s", "held 4 s or more"):
         assert reason in fails
     weak = {"rounds": [{"score": 12, "fixes": []}], "score": 12, "open_bugs": ["tag text cut at the right"],
-            "stills": ["review/missing.png"]}
+            "stills": ["review/missing.png"], "checks": {"readable": False, "no_wrap": True}}
     fails = "\n".join(_check(_spec(tmp_path, "w", function="launch-film", beats=late, review=weak), out)["fails"])
-    for reason in ("12/20", "fix every cut text", "1 stills for 3 beats", "is not a file"):
+    for reason in ("12/20", "fix every cut text", "1 stills for 3 beats", "is not a file",
+                   "review.checks.readable: failed", "review.checks.story: missing"):
         assert reason in fails
+    assert "review.checks.no_wrap" not in fails
 
 
 def test_a_short_names_the_part_of_a_wide_capture_its_words_are_about(tmp_path):
@@ -286,10 +300,19 @@ def test_ready_refuses_an_incomplete_page_and_a_late_film(tmp_path):
     assert code == 1 and any("less than 12 hours" in f for f in ready["fails"])
     code, ready = _program(tmp_path, "launch-plan", "ready.py", {**data, "film_live_at": "2027-01-10T09:00:00Z"})
     assert code == 0 and ready["go"]
-    launch = {**data, "stage": "launch", "film_live_at": "2027-01-10T09:00:00Z", "maker_ready": True,
-              "waves": [{"n": 1, "planned": 4, "scheduled": 3}]}
+    launch = {**data, "stage": "launch", "film_live_at": "2027-01-10T09:00:00Z", "maker_ready": True}
     code, ready = _program(tmp_path, "launch-plan", "ready.py", launch)
-    assert code == 1 and any("Wave 1: 3 of 4" in f for f in ready["fails"])
+    # The first comment is drafted for the maker, so a page without one is not ready.
+    assert code == 1 and any("no first comment" in f for f in ready["fails"])
+    # Social posts are the social campaign's: missing or unanswered, they warn and never hold the launch.
+    launch["page"] = {**page, "first_comment": "I'm Ana and I built Tidewell. What do you re-decide most?"}
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", launch)
+    assert code == 0 and any("No campaign posts on the brand's social accounts" in w for w in ready["warns"])
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", {**launch, "social": {"campaign": "tidewell-social"}})
+    assert code == 0 and any("tidewell-social campaign hasn't said" in w for w in ready["warns"])
+    code, ready = _program(tmp_path, "launch-plan", "ready.py",
+                           {**launch, "social": {"campaign": "tidewell-social", "confirmed": True}})
+    assert code == 0 and not any("social" in w for w in ready["warns"])
 
 
 def test_desk_switches_to_the_fallback_when_not_featured_after_four_hours(tmp_path):

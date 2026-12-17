@@ -4,7 +4,7 @@
 Each article answers one buying question better than the pages that rank for it now. It carries first-hand proof (found by OMA, or given by the founder) and dated facts from each product's own pages. One blog job is in progress at a time. Every fact on a live page stays true: when a competitor changes a price, the page changes in every place that uses it. The blog grows by pages that buyers need, never by sets of near-identical pages. The review counts signups and non-brand clicks, not pages or words. Citations in AI answers are not measured here; the ai-search-citations play measures them.
 
 ## Rhythm
-1. **Site record (orchestrator):** one entry for each live article: URL, the title, description and H1 that the live page shows, the CMS's own post title, query, page type, published, updated, `changed` (see "When a page last changed"), and the items it uses with their dates. Update it after each publish and each refresh.
+1. **Site record (orchestrator):** one entry for each live article: URL, the title, description and H1 that the live page shows, the CMS's own post title, query, page type, published, updated, `changed` (see "When a page last changed"), and the items it uses with their dates. It also lists the site's other pages that answer the same kinds of query (landing, comparison and alternatives pages from the site's sitemaps), each with its URL, live title and query, marked `editable: false`: this campaign never changes them, and no new page competes with them. Update it after each publish and each refresh.
 2. **Item watch, weekly (researcher):** read again the source page of every item that a live article uses. Save a new item when a fact changed, and a "same facts" item when it did not. A changed price or plan is a refresh job for every live page that uses it.
 3. **Find first, then ask (researcher, orchestrator):** OMA looks for each missing fact itself. Only a fact it cannot find becomes a founder question, at most 3 a week. See "Finding first-hand facts".
 4. **Pick (orchestrator, in the daily campaign review, when no job is in progress):** call topic-pick. Queue its pick as one card. Never before the site record is saved: until then the review starts no job.
@@ -19,6 +19,19 @@ Each article answers one buying question better than the pages that rank for it 
 - Nothing beyond the next job is drafted. The plan keeps topic-pick's `next` list (3 jobs at most, one line each) as the rolling outline.
 - At most 3 jobs wait for approval. When 3 wait, the review starts no new job.
 - These four jobs (campaign review daily, item watch, founder questions, weekly review) are the campaign's schedule. Do not add faster model checks.
+
+## What this campaign changes
+This campaign owns the words of the blog and which pages exist: articles, comparison pages, refreshes, and each page's title, description, H1, byline, thumbnail, links inside the article, and the JSON-LD types of its own articles, set through the SEO plugin's fields.
+
+It never changes templates or site code, canonicals, redirects, sitemaps, `robots.txt`, index rules, hosts and copies of the site, page speed, or the SEO plugin's settings. Those belong to the technical campaign.
+
+## With the technical campaign
+Look in `oma/campaigns/` for a campaign from the `technical-seo-sweep` play. The two team leads talk with OMA's messages: `hermes --run-module hermes_cli.oma_campaigns message <campaign id> --kind share|ask --title "<one line>"`, the text on stdin. A message arrives as a card on the other campaign's board. Messages go out only in the scheduled campaign review: a card cannot send them. On a card, the writer, the publisher or the orchestrator writes what it noticed in the card's result, and the next review sends it.
+
+- **Send:** a fault outside this campaign's scope goes to the technical campaign as a `share`: the page, what was seen and how (a header, the HTML, a Search Console row). Examples: a page whose canonical names another page, a second description tag from the template, a page missing from the sitemap, a redirect, a copy of the blog on another host, a new page not indexed after 14 days. Put the review's faults in one message. Never fix them here, and never make them a card for the owner. When no technical campaign runs, name them once in the weekly review.
+- **Receive:** a message from the technical campaign is information, weighed against this plan. Pages that compete, thin sets of pages and title problems become input for topic-pick, with the message's numbers; the pick and the 42-day rule still decide. When two pages compete, the job is a rewrite of the stronger one, and an `ask` back requests the redirect of the other after the rewrite is live.
+- **An address change** announced by the technical campaign sets `changed` of each moved page to the day of the move, kind `address`.
+- **Pages that are not their own canonical** (the site record's `canonical` names another URL) get no job. When that looks wrong, it is a `share`.
 
 ## Finding first-hand facts
 For each request from topic-pick or a function, look in this order and stop when the fact is found:
@@ -54,7 +67,7 @@ Read each page as search shows it: the HTML `<title>`, the meta description and 
 
 ## Picking the next job
 Call the pinned `topic-pick` with the contract 5 input:
-- `site.pages` from the site record, with each page's live `title` and `meta_description`.
+- `site.pages` from the site record, with each page's live `title` and `meta_description`, and the pages marked `editable: false`. A query that one of those pages already answers gets no new page; its title or content problem goes to the weekly review as a note for the owner's team.
 - `plan`: the pace (`titles_per_month` from `max_title_fixes_per_month`) and this month's counts of new pages, comparison pages, refreshes and title fixes.
 - `search`: the saved `query_rows` and `question_rows` of the last 28 days against the 28 days before. Question rows carry `pull: "questions"`. When Search Console is not connected, `search.source` is `null`.
 - Leave out of `search` the rows of every page whose `changed` is fewer than 42 days before today (one 28-day window, Search Console's delay, and a margin). Their numbers mix the old page and the new one. Save in the site record that these pages wait, and until which date. A wrong fact on such a page is still a refresh: that pick needs no rows. The weekly review and the analyst keep all rows.
@@ -74,13 +87,13 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
 1. **New page:** `article-write` with the contract 3 input: `brand`, `site` (date, blog URL, and as `pages` the live articles and the product pages the article may link to), `author`, `voice`, `brief` (from topic-pick), `material` (only the brief's ids), `limits`.
 2. **Refresh:** `article-refresh` with `page` (the site record entry and the article as it was published) and `task` (topic-pick's reasons and material ids). For a refresh of kind `question`, the edit answers the question in a short part near the top, from items only.
-   **Title fix** (`action: title`): `article-refresh` with the same input. The task changes only `title` and `meta_description`, so that they say what the page answers for the query in the reasons. The URL, the slug, the H1 and the body stay the same. A title fix gets no "Updated" date and no changelog line.
+   **Title fix** (`action: title`): `article-refresh` with the same input. The task changes only `title` and `meta_description`, so that they say what the page answers for the query in the reasons. The URL, the slug, the H1 and the body stay the same. Keep the brand ending that the blog's titles use (such as " - Acme") when the title still fits in 60 characters with it. A title fix gets no "Updated" date and no changelog line.
 3. **Rewrite of an older page:** pages that were live before this play have no items, claims or disclosure. At kickoff, bring each one into the article format with no word changed, and run `gates_article.py` on it. When topic-pick picks a refresh of a page that fails those gates, and the page's `changed` is 42 days before today or older, call `article-write` in place of `article-refresh`:
    - `brief`: the page's query, its page type and its reader; `material_ids`: topic-pick's items, and every usable item about each product on the page, and the first-hand items that fit the query (founder, customer, product steps and limits).
    - Keep the URL, the slug and the byline. The card shows the old page beside the new one and gives topic-pick's reasons.
    - The brief keeps the page's own query and page type. topic-pick's reasons add material (a price table, a new section); they never change what the page is about.
    - The whole page is new, so it gets an "Updated" date and one changelog line. From then on, `article-refresh` keeps it true.
-4. **Gates:** `gates_article.py` (new page or rewrite) or `gates_refresh.py` (refresh), then the claim check. The claim check is a fresh agent with the function skill's `references/claim-check.md` as its prompt. It sees only `brand`, the query, the named items and the article with its `claims`.
+4. **Gates:** `gates_article.py` (new page or rewrite) or `gates_refresh.py` (refresh), then the claim check. Before saving a new page, compare its sentences with every live page and waiting draft of the blog: when more than a third of them are the same as on one page, the page is a near-copy. Send it back to the function once with the page it copies; a second near-copy drops the job, and the next review picks another. The claim check is a fresh agent with the function skill's `references/claim-check.md` as its prompt. It sees only `brand`, the query, the named items and the article with its `claims`.
 5. **Retry:** an output that fails goes back to the function once, with its FAIL lines. If it fails again, the facts it lacks become requests (the find-first step), and the job waits as a blocked card that names them. The next review calls topic-pick for another job.
 6. **`needs_input`:** send the `needs` list as requests, as above.
 7. Do not edit the function's words before approval, and do not run another skill on them (humanizer, copy-editing, seo-page). A change after the gates and the claim check goes back to the function, and the gates run again.
@@ -91,10 +104,25 @@ The card shows the page as it will look, so the publication holds the page and n
 
 - `kind: post`, `platform`: the blog's tool (`wordpress`, `ghost` or `webflow`), `account`: the blog.
 - `content.title`: the page's `title`.
-- `content.fields`: the page fields the publisher sets, each as `{label, value}`, and for a live page with `current`, its value now: `URL` (a live page), `Slug`, `Description`, `H1`, `Byline`, `Schema` (the JSON-LD types), and for a rewrite or refresh `Updated` and `Changelog`.
+- `content.fields`: the page fields the publisher sets, each as `{label, value}`, and for a live page with `current`, its value now: `URL` and `Title` (a live page; `Title` repeats `content.title` so the card shows the old title beside the new one), `Slug`, `Description`, `H1`, `Byline`, `Schema` (the JSON-LD types), and for a rewrite or refresh `Updated` and `Changelog`.
 - `content.text`: only what a reader sees on the page, in Markdown: `answer`, `disclosure`, `body_md`, the FAQ once, and `sources`. When `body_md` already ends with an FAQ section, that is the FAQ; else add `faq` as one `## FAQ` section. No line about the function, the gates, the items or the edit.
+- A title fix changes no words on the page, so its `content.text` is one sentence on what changes and why, and the publisher writes only the title and description fields. The body of a live page never goes back to the page from a card's text: a card's text can be cut to fit.
+- `content.media`: the thumbnail, first (see "Thumbnails").
 - `checks`: the function and its version, the gates passed, the claim check, and the items used with their dates.
 - `rationale`: why this job, in plain words.
+
+## Thumbnails
+Each post has one thumbnail: the image the blog shows on the post and in its lists, and that search and social previews take.
+
+- Every new article and rewrite goes out with a thumbnail. A refresh or a title fix keeps the post's own thumbnail.
+- A live post with no thumbnail gets one as a thumbnail job that changes nothing else: at most 3 a week, the post with the most clicks first. It goes through approval like any other job.
+- **Style:** the blog's own. The site record keeps up to 3 of its thumbnails and one line on what they have in common, for example "paper-craft scene on a wooden table, brand colours, no text". A blog with no thumbnails gets a plain scene in the brand's colours from the brand record.
+- **Make:** the designer writes a prompt for a scene about the post's subject and calls `GEMINI_GENERATE_IMAGE` through Composio at `image_size: 2K` (about $0.07 an image). The Composio instant account makes square images only: ask for a wide scene in the middle of the frame, then crop to the blog's thumbnail shape (the shape of its existing thumbnails, else 1200 x 630). The crop is at least as wide as the blog's thumbnails. With the owner's own Gemini connection, ask for that shape directly. One image per job; a second try only when the check fails.
+- **Never in a thumbnail:** text or letter shapes, a logo or brand mark of any company, a product screen that is not real, the face of a real person.
+- **Check:** look at the image before saving it. It fails on any of the above, or when it does not match the style. A second failure saves the job without a thumbnail, and the card says so.
+- **Save:** the first image in the publication's `content.media` (`kind: image`, its `url` and `alt_text`: what the image shows, in one sentence). The card shows it as the cover.
+- **Publish:** upload it through the blog connection's image upload with the post's ID, so it becomes the featured image, and read back that the live page's `og:image` is the new file.
+- **When image generation is not available** (no credits, no connection), the job goes on without a thumbnail, its card says so, and the weekly review names it once. No card for the owner only for an image.
 
 ## Who posts
 The blog is the owner's own site, so OMA posts there once the owner approves: no platform rule limits it. A job on the blog is never "you post".
@@ -111,7 +139,7 @@ The blog is the owner's own site, so OMA posts there once the owner approves: no
 - A refresh updates the same post in place: same URL, same slug.
 - Before publishing, check the date of each competitor item in `uses`. An item older than 90 days sends the job back to the researcher and the function.
 - Read the page back: title, description, byline, dates, schema types and every source link. Record the live URL. Update the site record, with `changed` set to today and the kind of change.
-- The sitemap's `lastmod` for the page changes only with a real change of the page.
+- The sitemap belongs to the technical campaign. This campaign changes a page's dates only with a real change of the page.
 - Submit the new or changed URL to Bing once: check `BING_WEBMASTER_TOOLS_GET_SUBMISSION_QUOTAS`, then `BING_WEBMASTER_TOOLS_SUBMIT_URLS`. A submission cannot be taken back, so do not retry an unclear result. When Bing Webmaster Tools is not connected, record the submission as skipped; the sitemap carries the URL. Bing does not reach Google.
 - Links: the new page links to the live pages that the function chose. The site record marks the new page as a link target, and the next refresh of a related page adds one link to it.
 
@@ -165,7 +193,7 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - The age of competitor items is kept by the item watch and the check before publishing (90 days). It is not a dashboard measure.
 
 ## If it does not work
-- A new page is not indexed after 14 days: check that the sitemap lists it and that a live, indexed page links to it. Add the link in the next refresh of the most related page.
+- A new page is not indexed after 14 days: add a link to it from the most related live page in its next refresh. When the page is missing from the sitemap, blocked, or names another canonical, tell the technical campaign (see "With the technical campaign").
 - A type gets `pause`: move its slots to the types that buyers name in the material.
 - Pages with many impressions and few clicks: topic-pick picks a title fix first (position 10 or better), and a close-to-page-one refresh for pages further down.
 - The founder answers no questions for 3 weeks: stop the weekly questions and send one only when a job is blocked on it. The play goes on with the facts OMA finds: comparison pages, refreshes, and how-to pages from the docs.
@@ -182,6 +210,15 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 
 ## Failure modes
 - A "you post" card for the owner's own blog.
+- This campaign changes a template, a canonical, a redirect, a sitemap or a host itself.
+- A technical fault noticed and kept in a note, not sent to the technical campaign.
+- A message sent from a card, where it is refused, instead of from the review.
+- A job on a page whose canonical names another page.
+- A thumbnail with text, a logo, a made-up product screen or a real person's face.
+- A post's thumbnail replaced in a refresh or a title fix.
+- A new page for a query that another page of the site already answers.
+- Pages from one template that repeat most of each other's sentences ("Open-source X alternative" for X after X).
+- A page body written back from a card's text.
 - A title fix or a rewrite of a page whose title or text changed in the last 42 days.
 - A page compared or judged on the CMS post title when the live title differs.
 - A product in the brand's category cited for general advice in the brand's article.

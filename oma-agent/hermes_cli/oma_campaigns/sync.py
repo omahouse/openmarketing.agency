@@ -483,13 +483,14 @@ def refresh_agent_skills(home: Path, agents: list[str]) -> list[str]:
     return updated
 
 
-def refresh_role_souls(home: Path, campaign_id: str) -> list[str]:
+def refresh_role_souls(home: Path, campaign_id: str, agents: list[str] | None = None) -> list[str]:
     """Render each role's SOUL again from its record, so roles made before an OMA update get the update's fixed
-    sections (the play's live rules, for example). Only SOUL.md changes; jobs, tools and settings are left alone.
-    The caller holds the campaign's install lock."""
+    sections (the play's live rules, for example), and a SOUL the team lead rewrote reaches its profile. Only SOUL.md
+    changes; jobs, tools and settings are left alone. *agents* limits it to those roles. The caller holds the
+    campaign's install lock."""
     campaign = _load_installed(home, _campaign_config_path(_campaigns_dir(home), campaign_id), campaign_id)
     changed = []
-    for agent_id in campaign.status["agents"]:
+    for agent_id in campaign.status["agents"] if agents is None else agents:
         source = _read_soul(_member(record_dir(home, agent_id), "SOUL.md"))
         if source is None or not source.strip():
             continue  # a legacy role keeps the soul in its profile; a full sync handles it

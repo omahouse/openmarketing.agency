@@ -215,7 +215,7 @@ ideas:
   for:
   - All
   section: Website, SEO and blog
-  example: null
+  example: technical-seo-sweep
   note: See references/seo-capabilities.md for the Technical SEO & Site Health workstreams.
 - id: 22
   name: AI search and citations

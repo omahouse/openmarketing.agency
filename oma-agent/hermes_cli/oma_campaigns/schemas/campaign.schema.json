@@ -132,6 +132,18 @@
       "format": "date-time",
       "readOnly": true
     },
+    "instructions_applied": {
+      "type": "object",
+      "description": "The revision of the owner's instructions (instructions.md beside this record) that the team lead last applied to the team's SOULs, when, and what it changed. Written by instructions-applied.",
+      "additionalProperties": false,
+      "required": ["revision", "at", "summary"],
+      "properties": {
+        "revision": {"type": "string", "pattern": "^[a-f0-9]{64}(?![\\s\\S])"},
+        "at": {"type": "string", "format": "date-time"},
+        "summary": {"$ref": "#/$defs/text"}
+      },
+      "readOnly": true
+    },
     "integration_categories": {
       "type": "array",
       "uniqueItems": true,

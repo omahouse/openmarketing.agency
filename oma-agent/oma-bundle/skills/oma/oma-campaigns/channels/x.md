@@ -1,6 +1,6 @@
 # X: channel rules
 
-Checked 2026-11-23.
+Checked 2026-12-17.
 
 ## Who posts
 - The publisher uses the official API for original posts, threads, and supported replies or messages that satisfy X's automation rules.
@@ -20,6 +20,7 @@ Checked 2026-11-23.
 - Text, up to 4 images, or 1 video or GIF. A thread is several posts: save it as one publication with a line containing only `---` between posts, and the publisher posts the opener and replies to each previous post in order. A link meant for the first reply goes after a `---` line too.
 - Posts over 280 characters need X Premium on the connected account; OMA warns when a draft is longer.
 - Links reduce reach: put the link in a reply to your own post.
+- Video ranks highest. Since 2026-12-15, X's open ranking code gives a viewer's predicted engagement with a post's video a weight of 25, the highest positive weight (a copy-link share 20, a quote 7, a like about 0.5), and also rewards videos watched to the end (`completion`, for videos of 30 seconds or more) ([xai-org/x-algorithm](https://github.com/xai-org/x-algorithm), `home-mixer/params/param.rs`, commit 613091db). It rewards a video that people watch, not a video that is only attached: give a video to each post that shows something, and keep it short and watchable without sound (captions).
 
 ## Connection
 Composio has no managed sign-in for X, so the brand connects its own app once: an X developer app (a Web App, Automated App or Bot with OAuth 2.0), on an X API access level that allows the posting and reading the plan needs, added in Composio as a custom auth config ([setup](https://docs.composio.dev/toolkits/twitter)), then signed in from **Campaign → Tools**. After that, posting is as automatic as on any other connected channel.

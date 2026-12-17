@@ -15,6 +15,7 @@ from . import connection_state, directory_ledger as ledger, publications
 from .directory_provider import DirectoryProviderError
 from .directory_routes import DIRECTORY_ROUTES
 from .launch_catalog import SUBMISSION_KINDS, check_platform, submission_label
+from .launch_producthunt import maker_handle
 from .source import _member, read_mapping
 from .storage import connect_campaign_data
 
@@ -169,7 +170,9 @@ def start_submission(home: Path, campaign_id: str, agent_id: str, publication_id
     _check_brand(home, host)
     _check_tools(home, config, agent_id, platform)
     provider = _provider(home, platform) if provider is None else provider
-    connected = provider.mailbox(mailbox)
+    # A Product Hunt launch names the account that launches it; with several sign-ins, only that one is used.
+    handle = maker_handle(draft["content"]["text"]) if platform == "product-hunt" else None
+    connected = provider.mailbox(mailbox, handle=handle) if handle else provider.mailbox(mailbox)
     claim = publications.claim_publication(home, campaign_id, agent_id, publication_id, revision, directory_listing=True)
     reservation = {"campaign_id": campaign_id, "publication_id": publication_id, "revision": revision, "product_url": url,
                    "product_key": host, "mailbox": mailbox, "claim_token": claim["claim_token"],

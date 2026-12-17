@@ -66,22 +66,22 @@ def test_a_pull_request_waits_for_a_person_before_the_publisher_opens_it(bundle,
     opened = publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 1, claim["claim_token"], receipt)
     assert opened["status"] == "published" and opened["result"]["url"].endswith("/pull/42")
 
-    # The person is asked to merge it, or to let OMA merge it, once, even when the receipt is replayed.
+    # The person is asked to merge it on GitHub, once, even when the receipt is replayed. OMA never offers to merge.
     publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 1, claim["claim_token"], receipt)
     with connect_closing(board="campaign-demo") as conn:
         merges = [task for task in kanban_db.list_tasks(conn) if task.created_by == publications.MERGE_AUTHOR]
         assert len(merges) == 1
         [merge] = merges
         assert merge.status == "blocked" and merge.block_kind == "needs_input" and merge.assignee == PUBLISHER
-        assert merge.title == "Merge pull request #42" and merge.body and "Never merge without" in merge.body
+        assert merge.title == "Merge pull request #42" and merge.body and "Only the person merges" in merge.body
         event = kanban_db.latest_block_event(conn, merge.id)
         assert event is not None and "https://github.com/acme/site/pull/42" in event["payload"]
-        assert json.loads(event["payload"])["options"] == [publications.MERGE_FOR_ME, publications.MERGED_ON_GITHUB]
+        assert json.loads(event["payload"])["options"] == ["I merged it on GitHub", "I will not merge it"]
     [alert] = [item for item in read_attention(home, "blocker")[0] if item.key[1] == merge.id]
     assert "https://github.com/acme/site/pull/42" in alert.reason and alert.needs_input
 
-    # Replying "merge it" and unblocking hands the card to the publisher once it has finished opening the pull
-    # request, in control mode too: only a person unblocks it.
+    # The person's own "merge it" hands the card to the publisher once it has finished opening the pull request, in
+    # control mode too: only a person unblocks it.
     with connect_closing(board="campaign-demo") as conn:
         assert kanban_db.complete_task(conn, approved["task_id"], result="Opened pull request 42.")
         kanban_db.add_comment(conn, merge.id, "operator", "merge it yourself")

@@ -93,6 +93,18 @@ def test_a_single_complete_answer_can_be_offered(worker):
     assert _detail(worker)[1]["block"]["options"] == ["Keep the brand byline"]
 
 
+STEPS = "\n".join(f"{n}. Open **Search Console** and verify the Journal property, step {n} of 40." for n in range(1, 41))
+
+
+@pytest.mark.parametrize(("reason", "shown"), [
+    (STEPS, STEPS),
+    ("Journal " * 700, ("Journal " * 499).rstrip() + "…"),
+], ids=["whole", "cut"])
+def test_step_by_step_instructions_reach_the_card_whole_and_a_cut_ends_on_a_word(worker, reason, shown):
+    assert "error" not in _block(kind="needs_input", reason=reason)
+    assert _detail(worker)[1]["blockReason"] == shown
+
+
 @pytest.mark.parametrize("extra", [
     {"kind": "dependency", "options": CHOICES},
     {"kind": "needs_input", "options": []},

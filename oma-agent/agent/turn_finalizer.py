@@ -522,6 +522,19 @@ def _apply_output_hooks(
     return final_response, transformed, pre_transform
 
 
+def _repair_console_links(text, logger):
+    """Models re-type Console links and can drop a letter from the host; put the real host back.
+    Not a ``transform_llm_output`` rewrite: ``transformed`` stays as the hooks left it."""
+    if not isinstance(text, str):
+        return text
+    try:
+        from hermes_cli.oma_workspace.links import repair_console_links
+        return repair_console_links(text)
+    except Exception:
+        logger.warning("console link repair failed", exc_info=True)
+        return text
+
+
 def apply_llm_output_transform(
     agent, final_response, *, turn_id, platform=None, logger=None,
 ) -> tuple[Any, bool, Optional[Any]]:
@@ -542,7 +555,7 @@ def apply_llm_output_transform(
     recorded = getattr(agent, "_llm_output_transform", None)
     if isinstance(recorded, tuple) and len(recorded) == 3 and recorded[0] == turn_id:
         _, transformed, pre_transform = recorded
-        return final_response, transformed, pre_transform
+        return _repair_console_links(final_response, logger), transformed, pre_transform
     if not final_response:
         return final_response, False, None
     if platform is None:
@@ -560,7 +573,8 @@ def apply_llm_output_transform(
     if rewrite:
         pre_transform, final_response, transformed = final_response, rewrite, True
     agent._llm_output_transform = (turn_id, transformed, pre_transform)
-    return final_response, transformed, pre_transform
+    # Before the first persist, so the saved row (what the Console shows after a reload) has the fixed link.
+    return _repair_console_links(final_response, logger), transformed, pre_transform
 
 
 HELD_TRANSFORM_FAILED_REPLY = "This reply was withheld: the plugin that rewrites replies in this session failed."
@@ -821,6 +835,7 @@ def finalize_turn(
     # the conversation loop, so every delivery surface receives valid Unicode.
     if isinstance(final_response, str):
         final_response = _sanitize_surrogates(final_response)
+        final_response = _repair_console_links(final_response, logger)
 
     result = {
         "final_response": final_response,

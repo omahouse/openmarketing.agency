@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from hermes_cli.oma_campaigns.integrations import integration_catalog
+from hermes_cli.oma_campaigns.source import PUBLICATION_APPROVAL_GUIDANCE
 
 from tests import oma_campaign_fixtures
 
@@ -552,7 +553,8 @@ def test_campaign_souls_separate_authoring_publishing_and_analytics(bundle, caps
     assert "OMA assigns delivery only after the exact revision is approved" in soul
     assert "Do not request another approval" in soul
     assert not {"yolo", "approve", "control"} & set(soul.lower().split())
-    assert "wordpress" not in soul.lower()
+    # WordPress shows up only as the API tool example for OMA-managed apps, never as guidance of its own.
+    assert soul.lower().count("wordpress") == soul.count("`wordpress_api`") == 1
     assert "Do not create a publication record or request publication approval for that edit" in soul
     assert "verify only the exact saved destination" in soul
     assert "publish the saved content immediately and unchanged" in soul
@@ -577,7 +579,8 @@ def test_campaign_souls_separate_authoring_publishing_and_analytics(bundle, caps
         assert "use the best available authorized resources and campaign context" in producer_soul
         assert "Do not block publication creation because a resource is missing" in producer_soul
         assert "A missing or ambiguous destination blocks the handoff, not the save" in producer_soul
-        assert "approval" not in producer_soul.lower()
+        # Every role may name the Approvals page and its links; only the publisher gets the approval rules.
+        assert PUBLICATION_APPROVAL_GUIDANCE not in producer_soul and "approval mode" not in producer_soul.lower()
         assert "yolo" not in producer_soul.lower()
         assert "control mode" not in producer_soul.lower()
     path.write_text(soul + "\n## Campaign publications\n\nStale generated authoring guidance.\n", encoding="utf-8")
@@ -1367,7 +1370,7 @@ def test_campaign_sync_reconciles_only_oma_jobs_and_skills(bundle, capsys):
     assert updated["id"] != managed["id"] and managed["name"] not in by_name
     assert (updated["enabled"], updated["timezone"], updated["prompt"], updated["repeat"]["completed"]) == (
         True, "UTC", "Check new evidence.", 0)
-    assert updated["next_run_at"] and not updated.get("last_run_at")
+    assert updated["next_run_at"] and updated.get("last_run_at")  # a changed job keeps its last run
     assert not by_name["Second review"]["enabled"]
 
     atomic_config_replace(record, {**read_mapping(record), "jobs": [], "oma_skills": []})
@@ -1679,7 +1682,8 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
         job = jobs[job_id]["job"]
         assert parse_schedule(job["schedule"])["kind"] == "cron"
         assert "Verified LinkedIn comments" in job["prompt"]
-        assert "Do not post or send messages" in job["prompt"]
+        assert "Do not post, or send messages to people" in job["prompt"]
+        assert "team message to another OMA campaign's team lead (`message`) is fine" in job["prompt"]
         assert "OMA publication workflow" in job["prompt"]
         assert "publication mode" not in job["prompt"]
     assert jobs["campaign-review"]["job"]["schedule"].split()[2:] == ["*"] * 3  # the team lead reviews daily

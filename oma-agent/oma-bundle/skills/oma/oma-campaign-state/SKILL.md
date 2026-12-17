@@ -8,7 +8,7 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, state]
-    related_skills: [oma-learning, oma-campaign-comms]
+    related_skills: [oma-campaign-learning, oma-campaign-comms]
 ---
 
 # OMA Campaign State Skill
@@ -23,7 +23,7 @@ update an hour (any time while the file is missing or invalid) and records when 
   `state-status` says `state_update_due: true`. Your SOUL tells you to check that first; when it isn't due, don't
   load this skill.
 
-Don't use for: what the campaign learned (`oma-learning`) or another campaign's state (`oma-campaign-comms`).
+Don't use for: what the campaign learned (`oma-campaign-learning`) or another campaign's state (`oma-campaign-comms`).
 
 ## Procedure
 

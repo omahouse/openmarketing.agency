@@ -1,0 +1,102 @@
+# Fix recipes
+
+Each one is a start. The site's own files and headers decide.
+
+Code for WordPress goes in its own small file in `wp-content/mu-plugins/`, never in the theme's `functions.php`: a theme update deletes it there, and an error in the theme editor can lock the owner out. The undo is to delete the file.
+
+When the WordPress tool is connected, list its abilities before you choose the owner's steps. Some sites let it set the canonical and the robots value of one page, change the SEO plugin's sitemap settings, or save a code snippet that stays off until someone turns it on. Use an ability that writes exactly the setting you need. Never use one that writes more than that, such as the whole page for one field.
+
+## One address form (`canonical-redirects`, `sitemap-redirects`, `two-addresses`)
+The cause is two systems with different rules. Change the one that is wrong, not the one that serves the most pages.
+
+**WordPress behind another app (the app removes the last slash, WordPress adds it).** Choices, smallest first:
+1. WordPress → Settings → Permalinks → Custom structure: take the last `/` off (`/blog/%postname%/` becomes `/blog/%postname%`). Canonicals, the sitemap and the links follow this setting, with Yoast and with Rank Math. Check first how the app asks WordPress for a page: after the change WordPress redirects an address with a slash to the one without. When the app asks with a slash, change that in the app in the same step, or the pages loop.
+2. A filter in the SEO plugin for the canonical and the sitemap only, when the app asks WordPress with the slash. The two hooks do not get the same thing: the canonical is a text, a Rank Math sitemap entry is a list with the address in `loc`. One function for both stops the sitemap with a fatal error. Rank Math:
+```php
+<?php
+// wp-content/mu-plugins/addresses-without-slash.php
+add_filter( 'rank_math/frontend/canonical', function ( $url ) {
+	return is_string( $url ) ? untrailingslashit( $url ) : $url;
+} );
+add_filter( 'rank_math/sitemap/entry', function ( $entry ) {
+	if ( is_array( $entry ) && ! empty( $entry['loc'] ) ) {
+		$entry['loc'] = untrailingslashit( $entry['loc'] );
+	}
+	return $entry;
+} );
+```
+Yoast: `wpseo_canonical` and `wpseo_xml_sitemap_post_url` both get a text. The home page of the site keeps its slash in both.
+3. `trailingSlash: true` in `next.config.js` changes the address of every page of the app. Only when the app's own pages should have the slash too.
+
+**Next.js alone.** `trailingSlash` decides the redirect. `alternates.canonical`, `metadataBase` and `sitemap.ts` must use the same form.
+
+**Expect.** Google treats 308 and 301 as permanent and usually picks the address that opens, so pages stay in search. Google can need two weeks or more to agree on the new canonical. Say "cleaner signals". Do not say "more traffic".
+
+## A copy on another host (`open-copy`)
+robots.txt is never the fix: a blocked address can still be indexed, and the block hides a noindex from the crawler.
+
+**First ask if it needs a fix.** When the copy is a platform's own address (a docs platform, a deploy host) and its pages already name the real site as the main one, search engines usually follow that. Fix it only when the platform has a switch for it. With no switch, return `not_mine` with `send_to: owner`: one line on why it can stay. Never send the owner to a support desk for it.
+
+1. **Redirect each address of the copy to the same address on the real site (301).** The first choice, also when a tool still uses the host: the rule leaves the tool's addresses open, and nothing else has to change.
+2. **A password on the copy.** For staging and preview hosts.
+3. **`X-Robots-Tag: noindex` for that host name only.** When people must open the copy. It works only for crawlers that robots.txt lets in.
+
+Look who answers for the copy's robots.txt before you ask anyone to change it: the same response headers as the pages mean a file in the site, and only the hosting company's headers mean a file that the owner cannot edit. Leave that one as it is, and use the redirect.
+
+Google's Removals tool only hides pages for about six months. It is not a step of the fix.
+
+**The trap: the real site can load its pages from that host.** The rule must apply only when the visitor asked for the temporary host name. Test with the `Host` header. Except what still needs the host: `/wp-json/`, `/wp-admin`, `/wp-login.php`, `/wp-cron.php`, `/wp-content/`, and the tool that OMA itself uses to write to the blog. After the change, open three pages of the real site before anything else.
+
+Apache or LiteSpeed (`.htaccess`, above the WordPress lines):
+```
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^old-name\.example-host\.com$ [NC]
+RewriteCond %{REQUEST_URI} !^/(wp-json|wp-admin|wp-login\.php|wp-cron\.php|wp-content|wp-includes)
+RewriteRule ^(.*)$ https://www.rotafox.com/$1 [R=301,L]
+```
+The noindex, when the copy must stay open:
+```
+SetEnvIfNoCase Host ^old-name\.example-host\.com$ COPY_HOST
+Header always set X-Robots-Tag "noindex" env=COPY_HOST
+```
+Vercel: a redirect with `has: [{"type": "host", "value": "rotafox-web.vercel.app"}]`, or Deployment Protection. Netlify: a `_redirects` line that starts with the full temporary address, and `301!`.
+
+**Expect.** Bing and AI crawlers see it at their next visit. Google's index drops the copy in some weeks.
+
+## Noindex and robots.txt (`key-page-noindex`, `key-page-blocked`, `robots-unavailable`)
+Find the switch, not the tag: WordPress → Settings → Reading → "Discourage search engines"; the SEO plugin's page setting; `robots` in Next.js metadata that depends on an environment value; an `X-Robots-Tag` in the CDN. Fix the condition so that production can never get the staging value. **Expect.** Pages come back in days after Google reads them again.
+
+## Wrong canonicals (`canonical-other-host`, `canonical-all-home`, `bot-gets-other-canonical`)
+Next.js: a canonical in the root layout applies to every page with none of its own; set it per page and keep only `metadataBase` in the layout. A catch-all rewrite to `index.html` gives each address the home page's head. WordPress behind a proxy: the site address (`home`) decides the host.
+
+## Metadata that bots do not get (`metadata-not-in-head`)
+Next.js 15.2 and later can send metadata after the head when `generateMetadata` is slow. Make it static, or add the missing bots to `htmlLimitedBots`, with the default list kept. A page that sets its title in the browser needs server rendering.
+
+## Visited pages that are gone or in no sitemap (`visited-page-down`, `sitemap-missing`)
+A page that is gone and still gets visits: a 301 to the page that answers the same need, or bring it back. In no sitemap: find the page type or folder that the sitemap leaves out (a custom post type in the SEO plugin's sitemap settings, a route that `sitemap.ts` does not list) and add the type, not the single pages. **Expect.** Search engines find changes to those pages sooner. Pages that already get visits keep them.
+
+## Sitemaps
+One sitemap lists only addresses that open, can be indexed and are their own main address. Yoast and Rank Math: take page types and single pages out in the plugin's sitemap settings. Next.js: build `sitemap.ts` from the same source as the pages. Never edit a generated file by hand.
+
+## Old docs versions (`old-version-indexable`)
+Point the canonical of each old page to the same page in the current version, when it exists. Do not use noindex for old versions: search engines can keep the old page and drop the current one. Mintlify: `canonical` in the page's front matter, or the old version in its own folder with the setting there. Docusaurus: `noIndex` only for versions with no current page.
+
+## Large sets of similar pages (`templated-set`)
+This is a question for the owner, not a fault. Such pages can bring many visits, each a few. Return `not_mine` with `send_to: owner` and give the numbers: how many pages, their visits and impressions in 28 days, what share of all visits that is, and how many pages get any visit. Then the choices, with your advice first:
+1. Keep them all. The right one when they bring visits.
+2. Take out only the pages with no impression in the last 90 days, by a rule in the code that keeps every page people reach.
+3. Make the pages differ more (title, first lines), which is work for the content campaign.
+
+Never advise to take out the whole set because it is large.
+
+## Theme parts (`theme-part-indexable`)
+Set the plugin's page type to noindex and take it out of the sitemap (Yoast → Settings → Content types, Rank Math → Titles & Meta). One setting for all of them.
+
+## AI search bots (`ai-search-blocked`, `bot-refused`)
+A block can be the owner's choice. Ask before you change it, in one line: "Claude's search cannot read your site, so it cannot cite you. Open it?" robots.txt in the repository, the "block AI bots" switch in Cloudflare, the firewall rules in Vercel. Blocking a training bot does not take the site out of that company's search.
+
+## Moved and broken pages (`broken-link`, `redirect-chain`, `temporary-redirect`)
+Change the link when the page moved. Add a 301 or 308 from an address that other sites link to. Never send every missing page to the home page.
+
+## After each fix
+Send the changed addresses to Bing with IndexNow or the URL submission tool when one is connected. Submit the sitemap again in Search Console when it changed. Google's Indexing API is not for these pages.

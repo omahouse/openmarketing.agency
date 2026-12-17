@@ -32,6 +32,19 @@ export const taskDetail = z.object({
 export type TaskBoard = z.infer<typeof board>;
 export type TaskDetail = z.infer<typeof taskDetail>;
 export type TaskActionResult = { error?: string; message?: string };
+export type TaskComment = TaskDetail["comments"][number];
+/**
+ * A task's original description and its comments, oldest first, as a blocked task's card shows them. `commentsOmitted`
+ * counts the older comments left out, so the card can say they exist and link to the task.
+ */
+export type TaskThread = {
+  /** The task's original description, in the agent's Markdown. */
+  body?: string;
+  /** The agent's plain summary of the task. */
+  bodySummary?: string;
+  comments: TaskComment[];
+  commentsOmitted: number;
+};
 
 /**
  * Why a blocked task stopped, in words a person can read. Kanban records some blocks with a code instead of a reason,

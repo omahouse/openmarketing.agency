@@ -1,0 +1,7 @@
+# Function versions that this play calls. A pin moves only after the new version passes its tests
+# (site-health: tests/test_site_health.py and a crawl of a healthy site with no findings; site-fix: gates_fix.py).
+play: technical-seo-sweep
+play_version: 2
+functions:
+  site-health: 1       # scripts/site_health.py: discover, crawl, merge, check, mark, report
+  site-fix: 1          # gates_fix.py; recipes by issue

@@ -29,7 +29,7 @@ A linked completion follow-up is separate from a recurring review. Use the [comp
 
 Replace the channel and account with the campaign's own verified targets:
 
-> On the connected account `example` on LinkedIn, check new comments and replies on our posts, @mentions, and posts tagging the brand since the last successful check. Record the links or item IDs and keep a checkpoint for each source in your saves notes. If a source can't be read, report what wasn't checked and don't advance its checkpoint. Compare actionable items with the campaign goals, plan, and open Kanban tasks. Queue only new follow-up work; route authorized replies or edits to the publisher. Do not post or send messages from this review. Record material decisions and stop.
+> On the connected account `example` on LinkedIn, check new comments and replies on our posts, @mentions, and posts tagging the brand since the last successful check. Record the links or item IDs and keep a checkpoint for each source in your saves notes. If a source can't be read, report what wasn't checked and don't advance its checkpoint. Compare actionable items with the campaign goals, plan, and open Kanban tasks. Queue only new follow-up work; route authorized replies or edits to the publisher. Do not post, or send messages to people, from this review. A team message to another OMA campaign's team lead (`message`) is fine. Record material decisions and stop.
 
 ## How often the team lead reviews
 
@@ -40,7 +40,7 @@ The orchestrator's `campaign-review` keeps the board on the plan's pace, so its 
 - Count from the plan as saved; when the plan's pace changes, change the schedule with it.
 - Directory listings are not slots ([pace](directory-listings.md#pace-five-to-start-then-three-a-day)): a listings campaign reviews twice a day, since the `directory-listings` play's `shortlist.py` keeps their pace and card completions wake the team lead in between.
 
-This applies only to the orchestrator's `campaign-review`. Activity checks keep their own cadence (hourly for social and community), and weekly performance reviews stay weekly.
+This applies only to the orchestrator's `campaign-review`. Activity checks keep their own cadence (the watchers every few minutes, a model fallback at most daily), and weekly performance reviews stay weekly.
 
 Each `campaign-review` also re-checks a few of the oldest blocked cards whose blocker its connected tools can verify now, such as a pull request merged or a tool connected, and unblocks those whose reason no longer holds, with the evidence in a comment. Cards waiting on a person's decision or a secret stay blocked, and nothing else re-checks a blocked card after its first triage.
 
@@ -79,4 +79,4 @@ Weekly performance comparisons stay weekly; only production keeps to the 24-hour
 
 ## Prompts drafted from a play
 
-`scripts/plays.py jobs <campaign-id> --play <play-id> --agent <role> --sources "the campaign's connected social accounts (now LinkedIn page Acme, X @acme)"` drafts prompts for one role from an explicitly selected reference. Review the verified sources and specific checks before saving. Name sources by kind first and the accounts connected now in brackets: a saved job keeps its prompt when the campaign's tools change, so a job that names only platforms keeps reading a removed one and misses a newly connected one. For active social channels, check new activity hourly and compare broad performance weekly. Check the drafted `campaign-review` schedule against [how often the team lead reviews](#how-often-the-team-lead-reviews) before saving it.
+`scripts/plays.py jobs <campaign-id> --play <play-id> --agent <role> --sources "the campaign's connected social accounts (now LinkedIn page Acme, X @acme)"` drafts prompts for one role from an explicitly selected reference. Review the verified sources and specific checks before saving. Name sources by kind first and the accounts connected now in brackets: a saved job keeps its prompt when the campaign's tools change, so a job that names only platforms keeps reading a removed one and misses a newly connected one. For active social channels, the watchers bring new activity within minutes; a model check for what they miss runs at most daily, and broad performance is compared weekly. Check the drafted `campaign-review` schedule against [how often the team lead reviews](#how-often-the-team-lead-reviews) before saving it.

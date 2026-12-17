@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { LaunchPreview, fieldProblem, launchDay } from "../components/launch-preview";
+import { LaunchPreview, fieldProblem, launchDay, youtubeId } from "../components/launch-preview";
 import { NativePreview } from "../components/native-preview";
 import type { CampaignPublication } from "../lib/server/agent-publications";
 
@@ -28,33 +28,39 @@ const productHunt = {
   topics: ["Invoicing", "Freelance"],
   thumbnail_url: "https://ledgerkit.app/logo.png",
   gallery_urls: ["https://ledgerkit.app/one.png", "https://ledgerkit.app/two.png"],
-  first_comment: "Hi Product Hunt, I'm Priya.",
+  video_url: "https://www.youtube.com/watch?v=F0n6HjBkfPU",
+  additional_links: ["https://ledgerkit.app/pricing"],
+  first_comment: "Hi Product Hunt, I'm Priya.\n\nWhat do you bill for first?",
   launch_date: "2035-01-15",
 };
 
-test("draws a Product Hunt launch as Product Hunt's form, with its sections, limits, choices and images", () => {
-  const html = renderToStaticMarkup(createElement(NativePreview, { item: launch("product-hunt", productHunt) }));
-  assert.match(html, /aria-label="Product Hunt submission form, filled in"/);
-  assert.match(html, /aria-label="Main info"[^]*aria-label="Images and media"[^]*aria-label="Makers"[^]*aria-label="Extras"[^]*aria-label="Launch"/,
-    "sections follow the form's order");
-  assert.match(html, /Name of the launch[^]*9\/40[^]*Ledgerkit/);
-  assert.match(html, /Tagline[^]*29\/60[^]*Invoices that send themselves/);
-  assert.match(html, /<li>Invoicing<\/li><li>Freelance<\/li>/);
-  assert.match(html, /role="radio" aria-checked="true" data-on="true">[^]*Paid \(with a free trial or plan\)/, "the chosen pricing is checked");
-  assert.match(html, /role="radio" aria-checked="true" data-on="true">[^]*I worked on this product/, "the maker is added unless the draft says not");
-  assert.match(html, /<img src="https:\/\/ledgerkit.app\/one.png" alt="Gallery image 1"/);
-  assert.match(html, /Launch date[^]*Monday, January 15, 2035[^]*12:01 a\.m\. Pacific/);
-  assert.doesNotMatch(html, /Video|X account of the launch/, "optional fields the draft leaves empty aren't drawn");
+test("draws a Product Hunt launch as its launch page, with the film first and the first comment pinned", () => {
+  const html = renderToStaticMarkup(createElement(NativePreview, { item: launch("product-hunt", productHunt,
+    { account: { id: "maker@ledgerkit.app", displayName: "Priya Nair", handle: "", avatar: "" } }) }));
+  assert.match(html, /aria-label="Product Hunt launch page, as it will look"/);
+  assert.match(html, /<img src="https:\/\/ledgerkit.app\/logo.png" alt="Ledgerkit thumbnail"/);
+  assert.match(html, /<h3>Ledgerkit [^]*Launching Monday, January 15, 2035[^]*Invoices that send themselves/);
+  assert.match(html, /aria-label="Gallery"><li data-video=""><iframe src="https:\/\/www.youtube-nocookie.com\/embed\/F0n6HjBkfPU"[^]*one.png[^]*two.png/,
+    "the film plays first in the gallery, then the images in order");
+  assert.match(html, /Free Options[^]*Launch tags:[^]*Invoicing · Freelance/);
+  assert.match(html, /aria-label="Your first comment, pinned"[^]*<strong>Priya Nair<\/strong>[^]*Maker[^]*aria-label="Pinned"[^]*Hi Product Hunt, I&#x27;m Priya\./);
+  assert.match(html, /Company Info[^]*ledgerkit.app[^]*ledgerkit.app\/pricing/);
+  assert.doesNotMatch(html, /Fix before approving/, "a complete launch has nothing to fix");
   assert.doesNotMatch(html, /&quot;tagline&quot;/, "the raw JSON isn't shown");
 });
 
-test("flags a field that is empty or outside the board's limits before the reviewer approves", () => {
+test("lists what Product Hunt would refuse above the launch page", () => {
   const over = { ...productHunt, tagline: "x".repeat(65) };
   const missing = Object.fromEntries(Object.entries(over).filter(([key]) => key !== "thumbnail_url"));
   const html = renderToStaticMarkup(createElement(LaunchPreview, { item: launch("product-hunt", missing) }));
-  assert.match(html, /data-problem=""[^]*Tagline[^]*data-over="true">65\/60[^]*5 over the limit/);
-  assert.match(html, /Thumbnail[^]*Not filled in/);
+  assert.match(html, /aria-label="Fix before approving"[^]*Tagline: 5 over the limit[^]*Thumbnail: Not filled in/);
   assert.equal(fieldProblem({ key: "d", label: "D", kind: "long", limit: [50, 500] }, "short"), "45 short of the minimum");
+});
+
+test("reads a YouTube watch, short or embed link as the film's id", () => {
+  for (const link of ["https://www.youtube.com/watch?v=F0n6HjBkfPU", "https://youtu.be/F0n6HjBkfPU",
+    "https://www.youtube.com/embed/F0n6HjBkfPU", "https://youtube.com/shorts/F0n6HjBkfPU"]) assert.equal(youtubeId(link), "F0n6HjBkfPU");
+  for (const link of ["http://youtu.be/F0n6HjBkfPU", "https://vimeo.com/123", "https://youtu.be/bad", undefined]) assert.equal(youtubeId(link), undefined);
 });
 
 test("gives every launch board its own form", () => {
@@ -87,5 +93,7 @@ test("shows the booked launch day once the board confirms it, and the first open
   assert.equal(launchDay("2035-01-15"), "Monday, January 15, 2035");
   const booked = renderToStaticMarkup(createElement(LaunchPreview, { item: launch("product-hunt", { ...productHunt, launch_date: "next-open" },
     { launchDate: "2035-01-22" }) }));
-  assert.match(booked, /class="np-launch-day">[^]*Monday, January 22, 2035/);
+  assert.match(booked, /class="np-ph-badge">[^]*Launching Monday, January 22, 2035/);
+  const tiny = renderToStaticMarkup(createElement(LaunchPreview, { item: launch("tinylaunch", { launch_date: "2035-01-15" }) }));
+  assert.match(tiny, /class="np-launch-day">[^]*Monday, January 15, 2035/, "other boards keep their form's launch day");
 });

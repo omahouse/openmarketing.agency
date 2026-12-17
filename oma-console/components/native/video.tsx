@@ -14,7 +14,8 @@ import { Face, OtherFace, Rich, Visual, Words, count, cover, images, useAgo, who
 function Player({ item, poster }: { item?: Item; poster?: string }) {
   const still = poster ?? (item ? cover(item) ?? images(item)[0]?.url : undefined);
   const film = item?.content.media.find(({ kind, url }) => kind === "video" && url);
-  if (film) return <div className="np-yt-player"><Visual media={film} poster={item && cover(item)} /></div>;
+  // The player takes the video's shape: wide in the 16:9 player, vertical or square as a Short.
+  if (film) return <div className="np-yt-player" data-film=""><Visual media={film} poster={item && cover(item)} /></div>;
   return <div className="np-yt-player" aria-hidden="true">
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {still && <img src={still} alt="" referrerPolicy="no-referrer" />}
@@ -101,11 +102,13 @@ function YouTubeLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
 
 function TikTokLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   const { name, handle } = who(item);
+  const film = item.content.media.find(({ kind, url }) => kind === "video" && url);
   const still = images(item)[0]?.url;
   return <article className="np np-tt" aria-label="Preview on TikTok">
-    <div className="np-tt-phone">
+    {/* The video plays whole on the phone; a wide one shows with bars above and below, as TikTok shows it. */}
+    <div className="np-tt-phone" data-film={film ? "" : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {still && <img src={still} alt="" referrerPolicy="no-referrer" />}
+      {film ? <Visual media={film} poster={cover(item)} /> : still && <img src={still} alt="" referrerPolicy="no-referrer" />}
       <span className="np-tt-side" aria-hidden="true"><Face item={item} size={40} /><Heart size={26} fill="currentColor" /><MessageCircle size={26} />
         <Share2 size={26} /></span>
       <div className="np-tt-caption">

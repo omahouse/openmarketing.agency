@@ -26,7 +26,8 @@ def test_new_campaign_profiles_install_humanizer_on_demand(bundle, tmp_path, cap
     assert main(command) == 0, capsys.readouterr().err
 
     for role, expected in {
-        "orchestrator": ["shared", "humanizer", "oma-campaign-comms", "oma-campaign-state", "oma-learning"],
+        "orchestrator": ["shared", "humanizer", "oma-activity-watchers", "oma-campaign-analytics",
+                         "oma-campaign-comms", "oma-campaign-instructions", "oma-campaign-learning", "oma-campaign-state"],
         "worker": ["humanizer"],
         "publisher": ["humanizer", "shared"], "analyst": ["humanizer"],
     }.items():

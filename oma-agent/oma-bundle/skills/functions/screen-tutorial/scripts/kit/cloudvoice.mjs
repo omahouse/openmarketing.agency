@@ -1,19 +1,32 @@
 // Cloud narration for a tutorial: ElevenLabs through Composio is the default voice; Kokoro (the kit's local TTS) is the
 // fallback when this step is skipped or fails. The agent makes the clips with its Composio tool, one
 // ELEVENLABS_TEXT_TO_SPEECH call per line ({voice_id, text, model_id, seed}); this script does the rest.
-//   node cloudvoice.mjs lines plans/<id>.json                -> prints [{scene, text}]: the exact text to send, one call per line
+//   node cloudvoice.mjs lines plans/<id>.json [--look looks/<brand>]  -> prints the exact text to send, one call per line;
+//        with --look, the whole Composio call for each line (tool slug and arguments), so no tool search is needed
 //   node cloudvoice.mjs map   plans/<id>.json voice/<run> [--wpm 155]   reads voice/<run>/lines.json [{scene, text, url | file}]
 //        -> voice/<run>/src/*.mp3, clips/*.wav (float32 24 kHz mono, no metadata: Argo's export needs this), audio-map.json
 //   then: TUT_CLEAN=1 TUT_VOICE=<run> TUT_AUDIO_MAP=$PWD/voice/<run>/audio-map.json node make.mjs plans/<id>.json
 // The screen take then follows the cloud voice's own timing, the same way the host tier follows the presenter.
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
-const argv = process.argv.slice(2); const [mode, planPath, run] = argv;
+const argv = process.argv.slice(2);
+const [mode, planPath, run] = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
 const WPM = parseFloat(argv[argv.indexOf('--wpm') + 1] || '') || 155; // tutorial pace; cloud voices often read at 170-230
 const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
 const say = plan.say ?? {}; const spoken = t => Object.entries(say).reduce((a, [w, s]) => a.split(w).join(s), t); // same as make.mjs
 const lines = plan.scenes.filter(s => s.say).map(s => ({ scene: s.scene, text: spoken(s.say) }));
 
-if (mode === 'lines') { console.log(JSON.stringify(lines, null, 1)); console.log(`chars ${lines.reduce((n, l) => n + l.text.length, 0)}`); process.exit(0); }
+if (mode === 'lines') {
+  const li = argv.indexOf('--look'), v = li >= 0 ? JSON.parse(fs.readFileSync(path.join(argv[li + 1], 'look.json'), 'utf8')).voice : null;
+  if (v?.voice_id) { // the exact call for each line: the agent sends these and keeps each returned url, nothing else to look up
+    for (const l of lines) console.log(`${l.scene}: ELEVENLABS_TEXT_TO_SPEECH ${JSON.stringify({ voice_id: v.voice_id, text: l.text, model_id: v.model ?? 'eleven_multilingual_v2', ...(v.seed != null ? { seed: v.seed } : {}) })}`);
+  } else {
+    if (li >= 0) console.log('NOTE: the look has no cloud voice (voice.voice_id): use Kokoro, look.voice.fallback');
+    console.log(JSON.stringify(lines, null, 1));
+  }
+  console.log(`chars ${lines.reduce((n, l) => n + l.text.length, 0)}; then save voice/<run>/lines.json as [{"scene", "text", "url"}] and run: node cloudvoice.mjs map ${planPath} voice/<run>`);
+  process.exit(0);
+}
 if (mode !== 'map' || !run) { console.error('usage: node cloudvoice.mjs lines|map plans/<id>.json [voice/<run>]'); process.exit(2); }
 
 const got = JSON.parse(fs.readFileSync(`${run}/lines.json`, 'utf8'));

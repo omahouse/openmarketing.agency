@@ -1,0 +1,128 @@
+id: technical-seo-sweep
+version: 2
+name: Technical SEO
+summary: Read every host of the site the way search engines and AI crawlers do, every day; keep one list of the faults that take pages out of search or confuse it; fix each cause in the source (a pull request, a setting in a connected tool, or exact steps for the owner); and count a fix only when the live page is right and Google agrees.
+ideas: [21]
+example: example.md
+
+fits:
+  product_types: [saas, devtool, b2b, ecommerce, oss, consumer_app, creator, local]
+  stages: [launch, early, growth]
+  best_when:
+    - Search brings customers, or another campaign publishes pages for search.
+    - The site has more than one system or host, such as an app, a blog and docs.
+  avoid_when:
+    - There are no public pages yet.
+
+outcome: "{audience} and the search tools they use reach every page of {site} that leads to {conversion}, at one address, with no copy of it in the way."
+horizon: ongoing
+time_to_signal: The first issue list on day one. A fix shows on the live site the day it is applied, and in Google after 1 to 4 weeks. Blocked pages win visits back in days; clean-up of mixed signals usually shows no change in visits.
+
+requires:
+  - {channel: site, mode: write, fallback: assisted, note: "A change of the site's code as a pull request (github), or a setting through the connected CMS, docs or hosting tool (wordpress, mintlify, vercel, cloudflare, hostinger). With neither, the owner gets exact steps and OMA tests the result. List the tools the site really runs on in the campaign's integrations from the start, connected or not."}
+  - {channel: search_console, mode: read, fallback: research_only, note: "Clicks by page to rank the issues, and URL Inspection to confirm the fixes. Without it, issues are ranked by page kind, and a fix ends at live."}
+
+roster:
+  - role: orchestrator
+    does: Owns the issue list. Asks for the setup once, at the start. Queues one fix at a time, in the order of the list, and shares content issues with the content campaign's team lead. Tells the owner at once about a P0. In the daily campaign review it moves each issue to its next state, and once a month it writes the proof note.
+    per_run: The next fix queued as one card, or the review note with the issue counts by state, or the monthly proof note.
+    toolsets: [file, web, skills, memory, session_search, kanban, integrations]
+    reads: [search_console]
+    untrusted_input: true
+    skills: [site-health, seo-google]
+  - role: auditor
+    does: Runs the pinned site-health function. Builds the site record with every host that serves the site or a copy of it, runs the daily watch and the weekly crawl, updates the issue list, and finds the cause of each new issue with its proof. Tests every fix on the live site. Opens only the owner's own hosts.
+    per_run: The updated issue list with what is new, back and gone, the proven cause of each new issue, or the pass or fail of one fix.
+    toolsets: [file, terminal, web, skills, memory, kanban, integrations]
+    reads: [search_console]
+    untrusted_input: false
+    skills: [site-health, seo-google, seo-technical]
+  - role: engineer
+    does: Writes one fix for one proven cause with the pinned site-fix function, from the site's own files and settings as they are now, runs its gates, and saves it for approval as a pull request, as new values for a connected tool, or as the owner's steps.
+    per_run: One fix saved for approval with its proof, its risk, its undo and its pass test, or the one thing that is missing.
+    toolsets: [file, terminal, web, skills, memory, kanban, integrations]
+    reads: [search_console]
+    untrusted_input: false
+    skills: [site-fix, seo-technical, schema]
+  - role: publisher
+    does: Opens each approved pull request and leaves the merge to the owner, or writes the approved values through the connected tool, after it saved the old values. Reads the live result back, and sends the changed addresses and sitemaps to the search engines that take them.
+    per_run: Each approved fix applied with its link and the old values saved, or finished with its refusal kind and next step.
+    toolsets: [file, web, skills, memory, kanban, integrations]
+    writes: [site]
+    untrusted_input: false
+    skills: [seo-technical]
+
+deliverables:
+  - {id: site-record, what: "Every host that serves the site or a copy of it, the key pages, and who can change what", cadence: once, owner: auditor, approval: none}
+  - {id: alert, what: "A fault that takes key pages out of search or opens a copy of the site, told to the owner at once with its fix", cadence: per_event, owner: orchestrator, approval: none}
+  - {id: issue-list, what: "The issue list after a full crawl: what is new, back and gone, with causes", cadence: weekly, owner: auditor, approval: none}
+  - {id: fix, what: "One fix for one cause: a pull request, new values in a connected tool, or exact steps", cadence: per_event, owner: engineer, approval: per_item}
+  - {id: proof-note, what: "Fixes by state, what Google confirmed, and the visits of the fixed pages next to pages nobody touched", cadence: monthly, owner: orchestrator, approval: none}
+
+jobs:
+  - id: campaign-review
+    owner: orchestrator
+    cadence: daily
+    checks:
+      - "The issue list: each issue that can move to its next state, and the one fix in progress with its age"
+      - Pull requests that were merged or closed, and owner's steps that were done, since the last review
+      - Messages from other campaigns on this board, each checked on the live site before it counts
+      - "Card results since the last review that name something for another campaign: send them in one message"
+      - "When no fix is being written and fewer than 3 wait for the owner, queue the next one from the top of the list"
+    max_items: 30
+  - id: site-watch
+    owner: auditor
+    cadence: daily
+    checks:
+      - "site-health crawl in watch mode: key pages, robots.txt, sitemaps, copies of the site and bots; when nothing is new, back or gone, finish with one line"
+    max_items: 80
+  - id: site-crawl
+    owner: auditor
+    cadence: weekly
+    checks:
+      - "site-health crawl in full mode with the last 28 days of Search Console page rows, and the cause of each new issue"
+      - "URL Inspection of the key pages and of pages from each issue that is live and not confirmed"
+    max_items: 600
+  - id: proof-note
+    owner: orchestrator
+    cadence: monthly
+    checks:
+      - "Issues by state, the days from found to live and to confirmed, and the search visits of the fixed pages next to pages nobody touched"
+    max_items: 40
+
+kpis:
+  leading: ["Open P0 issues (target: none)", "Issues live, by the script's own test", "Share of sitemap pages that open and are their own main address"]
+  lagging: ["Fixes confirmed by Google", "Key pages in Google's index", "Search visits to pages that were blocked before"]
+  targets: after_baseline
+  baseline_weeks: 2
+
+limits:
+  fixes_in_progress: 1
+  max_fixes_waiting_for_approval: 3
+  full_crawls_per_week: 1
+  max_urls_per_crawl: 600
+  days_between_fix_and_google_check: 7
+  owner_questions_at_setup: 1
+
+slots:
+  - {id: site, required: true, source: brand, ask: "The site's main address."}
+  - {id: audience, required: true, source: playbook, ask: "Who should reach the site through search."}
+  - {id: conversion, required: true, source: playbook, ask: "What a visitor from search should do next."}
+  - {id: key_pages, required: true, source: research, ask: "The 5 to 20 pages that bring customers: home, pricing, signup, the main product pages, the docs start page."}
+  - {id: systems, required: true, source: research, ask: "What the app, the blog and the docs run on, and where they are hosted. Read it from the headers and the HTML first."}
+  - {id: repository, required: false, source: integration, ask: "The repository of the site and the docs, when it is connected."}
+  - {id: hidden_hosts, required: false, source: research, ask: "The temporary and staging addresses of the site, such as a hosting company's own address for the blog."}
+
+kickoff:
+  - {owner: auditor, task: "Build the site record with site-health: every host, the key pages and the systems behind them. Look for copies of the site on the hosting companies' own addresses."}
+  - {owner: auditor, task: "Run the first full crawl with the Search Console page rows, make the issue list, and prove the cause of each P0 issue and of the first three P1 issues."}
+  - {owner: orchestrator, task: "Send the owner one setup note: what was found, and the connections that would let OMA make the fixes itself. Tell them each P0 at once. Queue the first fix."}
+  - {owner: engineer, task: "Write the first fix with site-fix and save it for approval."}
+
+plan:
+  - Build the site record with every host, run the first crawl and prove the causes.
+  - "Clean up: one fix at a time in the order of the list, P0 first, each tested on the live site."
+  - "Guard: a daily watch that speaks only when something breaks, and a full crawl each week."
+  - "Prove: check each fix with Google after 7 days, and once a month show what was fixed, what Google confirmed and what it changed."
+
+rules: rules.md

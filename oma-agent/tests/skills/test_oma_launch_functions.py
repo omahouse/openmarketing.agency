@@ -1,8 +1,8 @@
 """Behaviour contracts of the Product Hunt launch functions in oma-bundle/skills/functions.
 
 Each function's gates run as the agents run them (``python3 -I scripts/<gates>.py``) on made-up inputs:
-a clean draft passes, and the drafts that break a launch rule (a vote ask, a rank promise, notes the maker
-could paste, a list that never opted in) fail with the reason.
+a clean draft passes, and the drafts that break a launch rule (a vote ask, a rank promise, a comment left half
+written or about the maker's own product, a list that never opted in) fail with the reason.
 """
 
 import json
@@ -107,6 +107,28 @@ def test_launch_page_refuses_vote_asks_ranks_guessed_topics_and_a_first_comment_
         _gates(tmp_path, "launch-page", _input(moment="page", material_ids=["m1", "m2", "o1", "o2"]), out))
 
 
+def test_a_first_comment_is_complete_as_drafted(tmp_path):
+    # A note left for the maker inside the comment would be posted as it is; the draft writes the line in full.
+    ids = ["m1", "m2", "o1", "o2"]
+    holes = ("[Ana: two lines on the moment you started. Replace this line before you approve.]",
+             "Here's why I built it: TODO.", "Tell the story in your own words here.")
+    for hole in holes:
+        out = _output("launch-page", [_page("Your call's decisions, filed in Linear",
+                                            first_comment=f"I'm Ana.\n\n{hole}\n\nWhat does your team keep re-deciding?"),
+                                      _page("Meeting notes that turn decisions into Linear issues")])
+        assert "a placeholder or note to the maker" in _fails(_gates(tmp_path, "launch-page", _input(moment="page",
+                                                                                              material_ids=ids), out))
+    # A Markdown link is not a placeholder, and a long comment is only a warning.
+    linked = _page("Your call's decisions, filed in Linear", first_comment=(
+        "I'm Ana. Our decisions got lost after every call, so I built Tidewell: it writes each one into Linear. "
+        "[Try it free](https://tidewell.example/?ref=producthunt). " + "It files the owner and the date. " * 60
+        + "What does your team keep re-deciding?"))
+    verdict = _gates(tmp_path, "launch-page", _input(moment="page", material_ids=ids),
+                     _output("launch-page", [linked, _page("Meeting notes that turn decisions into Linear issues")]))
+    assert verdict["pass"], verdict["fails"]
+    assert any("strong first comments run 150 to 250" in w for w in verdict["warns"])
+
+
 def test_countdown_caption_cannot_say_live_or_break_the_platform(tmp_path):
     good = _output("social-caption", [_caption("Every decision in your call becomes a Linear issue.\n\nComing to "
                                                "Product Hunt on 12 January. Follow Ana there to hear first.")] * 2)
@@ -130,18 +152,62 @@ def test_a_number_without_permission_fails(tmp_path):
     assert "without permission" in fails
 
 
-def test_maker_notes_are_notes_never_a_reply_to_paste(tmp_path):
+def test_a_reply_is_finished_for_the_maker_to_post_never_a_note_to_fill_in(tmp_path):
     note = {"id": "c7", "url": "https://www.producthunt.com/posts/t?comment=1", "asked": "Does it work with Jira?",
-            "points": ["not today: Notion and Linear only", "ask the maker: is Jira planned"],
+            "comment": "Not yet: today Tidewell writes action items into Notion or Linear. Jira isn't on the roadmap "
+                       "I can share yet, but I'd love to hear how your team runs decisions in it.",
             "facts": [{"text": "Writes action items into Notion or Linear", "ids": ["m2"]},
                       {"text": "Asks about Jira", "ids": ["c7"]}]}
     inp = _input(moment="reply", material_ids=["m2", "c7"])
     good = _output("maker-notes", [{"notes": [note], "uses": ["m2", "c7"]}])
     assert _gates(tmp_path, "maker-notes", inp, good)["pass"]
-    pasted = dict(note, points=["Hi Sam! Thanks for asking. We support Notion and Linear today, and Jira is next."])
-    fails = _fails(_gates(tmp_path, "maker-notes", inp, _output("maker-notes", [{"notes": [pasted], "uses": ["m2", "c7"]}])))
-    for reason in ("reads as text to paste", "greeting or sign-off"):
-        assert reason in fails
+    for comment, reason in (("", "needs the finished 'comment'"),
+                            ("Not yet. [Shiva: say whether Jira is planned.]", "a placeholder"),
+                            ("Not yet, ask the maker about Jira.", "a placeholder"),
+                            ("Not yet, but an upvote helps us build it faster!", "upvotes")):
+        broken = _output("maker-notes", [{"notes": [dict(note, comment=comment)], "uses": ["m2", "c7"]}])
+        assert reason in _fails(_gates(tmp_path, "maker-notes", inp, broken))
+
+
+PICKS = [
+    {"id": "p1", "kind": "context", "source": "https://www.producthunt.com/posts/huddle",
+     "text": "Huddle: async standups that summarise blockers for the team lead."},
+    {"id": "p2", "kind": "context", "source": "https://www.producthunt.com/posts/scopebot",
+     "text": "Scopebot: turns a client brief into a scoped project plan with estimates."},
+    {"id": "p3", "kind": "context", "source": "https://www.producthunt.com/posts/recall",
+     "text": "Recall: searches every past meeting recording by what was said."},
+]
+COMMENTS = [
+    "Summarising blockers for the lead is the part of standups that always gets lost in our team. Does Huddle "
+    "flag a blocker that comes up two days running, or does each day start fresh?",
+    "Turning a client brief straight into estimates would have saved me a lot of back-and-forth last quarter. How "
+    "does Scopebot handle a brief that leaves the budget out entirely?",
+    "Searching recordings by what was said is the thing I keep wishing for after calls. I'd use it to find the "
+    "moment a decision got made. Can it jump to the exact second?",
+]
+
+
+def _picks(comments):
+    return [{"id": p["id"], "url": p["source"], "what": p["text"].split(": ", 1)[1], "why": "A tool small teams use",
+             "comment": c, "facts": [{"text": p["text"], "ids": [p["id"]]}]} for p, c in zip(PICKS, comments)]
+
+
+def test_each_daily_pick_has_its_own_finished_comment_about_that_launch(tmp_path):
+    inp = {**_input(moment="daily-pick", material_ids=["p1", "p2", "p3"]), "material": MATERIAL + PICKS}
+    uses = ["p1", "p2", "p3"]
+    assert _gates(tmp_path, "maker-notes", inp, _output("maker-notes", [{"notes": _picks(COMMENTS), "uses": uses}]))["pass"]
+    for broken, reason in (
+            ([COMMENTS[0], COMMENTS[1], "Congrats on the launch! Searching recordings by what was said is something "
+              "I keep wishing for after calls."], "opens on praise"),
+            ([COMMENTS[0], COMMENTS[1], "Searching recordings is exactly what Tidewell's users ask us for, so I'd "
+              "love to compare notes with your team on it."], "names 'Tidewell'"),
+            ([COMMENTS[0], COMMENTS[1], "Searching recordings by what was said is great. Have a look at "
+              "https://tidewell.example for how we do it."], "reads as promotion"),
+            ([COMMENTS[0], COMMENTS[1], "Nice."], "comment of 1 words"),
+            ([COMMENTS[0], COMMENTS[1], "Summarising blockers for the lead matters, and searching past recordings by "
+              "what was said would help the same people."], "starts like note p1")):
+        fails = _fails(_gates(tmp_path, "maker-notes", inp, _output("maker-notes", [{"notes": _picks(broken), "uses": uses}])))
+        assert reason in fails, (reason, fails)
 
 
 def test_launch_email_goes_only_to_an_opted_in_list_with_an_unsubscribe(tmp_path):

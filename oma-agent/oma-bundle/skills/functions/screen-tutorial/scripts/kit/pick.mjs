@@ -2,9 +2,11 @@
 // Rules and thresholds: ../../references/format-fit.md. Every score comes with its reasons, so the agent can explain or overrule.
 // usage: node pick.mjs plans/<id>.json --channels youtube,shorts [--intent teach|launch|release|reference|onboard]
 //        [--look looks/<brand>] [--recent studio-card,vertical-stack] [--flaky] [--mobile] [--json]
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { FORMATS } from './formats.mjs';
+import { takeView } from './lib/view.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : args[i + 1]; };
@@ -15,9 +17,9 @@ const channels = opt('channels', 'youtube,shorts').split(',').map(s => s.trim().
 const intent = opt('intent', plan.intent ?? 'teach');
 const recent = (opt('recent', '') || '').split(',').filter(Boolean);
 const lookDir = opt('look', null);
-const VW = 1600, VH = 900;
 const read = f => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
 const log = read(`.argo/${id}.input.json`);
+const { w: VW, h: VH } = takeView(log, plan); // the take's page, CSS px (lib/view.mjs)
 const report = read(`${A}/scene-report.json`);
 const take = fs.existsSync(`${A}/video.mp4`) ? `${A}/video.mp4` : null;
 const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * (s.length - 1)))]; };

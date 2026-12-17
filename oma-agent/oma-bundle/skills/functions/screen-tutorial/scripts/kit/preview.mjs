@@ -1,5 +1,6 @@
 // Preview copy under a size cap for approval cards (OMA plays previews up to 10 MB).
 // usage: node preview.mjs <video.mp4> [maxMB=9.5]  -> <video>.preview.mp4 (720p short side, two-pass H.264, AAC 96k)
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import { execFileSync } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const [src, capArg] = process.argv.slice(2); const cap = Number(capArg ?? 9.5);
 const sh = a => execFileSync('ffmpeg', a, { stdio: 'pipe' });

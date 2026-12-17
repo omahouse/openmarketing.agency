@@ -6,6 +6,7 @@ import { useActionState, useCallback, useEffect, useId, useState, type FormEvent
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import type { LiveBrowserAction, LiveBrowserPicture } from "@/lib/server/agent-live-browser";
 import { Cushion } from "@/components/design-system";
+import { MarkdownInline } from "@/components/workspace-document";
 
 const REFRESH_MS = 1500;
 // Screen pixels a press must travel before it counts as a drag rather than a click.
@@ -99,7 +100,8 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
   }
 
   return <section className="live-browser" aria-label="Publisher browser">
-    <p role="status"><strong>Needs you:</strong> {reason}</p>
+    {/* The publisher's words may be Markdown: a link or bold step reads as such. */}
+    <div role="status"><strong>Needs you:</strong> <MarkdownInline text={reason} /></div>
     <p className="live-browser-hint">This is the publisher&rsquo;s tab on {url}. Click in the picture as you would on
       the page, or press, move and let go to drag. When the check is done, press Done and the publisher carries on
       from there.</p>
