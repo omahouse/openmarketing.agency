@@ -1,5 +1,6 @@
 // 9:16 short from the same take: hook band on top, the zoomed screen in the middle, big captions below.
 // usage: node shorts.mjs plans/<id>.json   -> videos/<id>.short.mp4
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import { chromium } from 'playwright'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')); const id = plan.id;
 const src = `videos/${id}.mp4`, out = `videos/${id}.short.mp4`, dir = `.argo/${id}/short`;
