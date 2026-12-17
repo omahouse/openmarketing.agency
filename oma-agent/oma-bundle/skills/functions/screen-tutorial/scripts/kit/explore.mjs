@@ -1,6 +1,7 @@
 // Off-camera exploration. usage: node explore.mjs <url> [actions.json] [--out name]
 // Runs optional actions (same DSL as plans), then prints the accessibility snapshot, test ids,
 // visible inputs/buttons with their boxes, and saves a screenshot to scratch/<name>.png.
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import { chromium } from 'playwright'; import fs from 'node:fs';
 import { act } from './lib/act.mjs';
 const argv = process.argv.slice(2); const oi = argv.indexOf('--out');

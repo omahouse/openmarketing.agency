@@ -44,6 +44,16 @@
     "flow": {
       "$ref": "#/$defs/plan_flow"
     },
+    "app_login": {
+      "type": "object",
+      "description": "The product the campaign signs in to, such as an app that tutorials record. The Console asks the owner for a test account before the first start. Leave it out when the product opens without a sign-in.",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "url": {"type": "string", "pattern": "^(https://[^/\\s]+|http://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?)(/\\S*)?$"},
+        "why": {"$ref": "#/$defs/text"}
+      }
+    },
     "kickoff": {
       "type": "array",
       "description": "The first tasks of a campaign made from a play: its play's kickoff list. OMA queues them on the campaign board, in this order, at the campaign's first start. owner is a role (orchestrator, scout) or an agent ID in agents.",
@@ -62,6 +72,11 @@
       "type": "string",
       "format": "date-time",
       "readOnly": true
+    },
+    "play": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "description": "The id of the play this campaign was made from. Its rules.md and its functions' skills are the campaign's live rules: OMA updates them with each release, and every role reads them from there. Souls, plans, flow and cards point to them and never restate them."
     },
     "integrations": {
       "type": "array",

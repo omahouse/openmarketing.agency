@@ -2,9 +2,13 @@
 // Default: each card plays its step from the clean take, with a follow camera and the drawn cursor (nothing holds still).
 // --stills: each card shows a still of the step's first control instead (slide exports). The voice is the tutorial's narration.
 // usage: node carousel.mjs plans/<id>.json --look looks/<brand> [--stills]
+import { bin } from './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync, spawnSync } from 'node:child_process';
 import { planCamera, frameInner } from './lib/camera.mjs';
 import { captionGroups } from './lib/captions.mjs';
+import { backdropColors, readable, alphaFor } from './lib/look.mjs';
+import { needSpeedPass } from './lib/guard.mjs';
+import { typeSet, installFonts } from './lib/type.mjs';
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const plan = JSON.parse(fs.readFileSync(args[0], 'utf8')); const id = plan.id; const lookDir = flag('look');
 const look = JSON.parse(fs.readFileSync(path.join(lookDir, 'look.json'), 'utf8')); const P = look.palette; const hi = P.highlight ?? P.accent;
@@ -14,17 +18,18 @@ const r2 = v => Math.round(v * 100) / 100; const r3 = v => Math.round(v * 1000) 
 const timing = JSON.parse(fs.readFileSync(`${A}/.timing.json`, 'utf8'));
 const report = JSON.parse(fs.readFileSync(`${A}/scene-report.json`, 'utf8'));
 const log = JSON.parse(fs.readFileSync(`.argo/${id}.input.json`, 'utf8'));
+needSpeedPass(plan, log, args); // a real wait of 4 s or more plays from the speed pass, never as a still
 const off = (() => { const o = log.marks.filter(m => timing[m.scene] != null).map(m => timing[m.scene] - m.t).sort((a, b) => a - b); return o[o.length >> 1] ?? 0; })();
 const narrEnd = report.totalDurationMs / 1000; const D = r2(narrEnd + 2.4);
 const scenes = plan.scenes.map((s, i) => ({ ...s, t0: (timing[s.scene] ?? 0) / 1000, t1: (timing[plan.scenes[i + 1]?.scene] ?? narrEnd * 1000) / 1000 }));
 const steps = scenes.filter(s => s.chip);
 
 const out = `renders/${id}/step-carousel`; fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.dirname(out), { recursive: true });
-sh('npx', ['hyperframes', 'init', path.resolve(out), '--skip-skills', '--skill=hyperframes'], { cwd: path.join(KIT, 'motion') });
+sh(bin('hyperframes', path.join(KIT, 'motion')), ['init', path.resolve(out), '--skip-skills', '--skill=hyperframes'], { cwd: path.join(KIT, 'motion') });
 fs.mkdirSync(`${out}/assets/fonts`, { recursive: true });
 fs.copyFileSync(`${A}/narration-aligned.wav`, `${out}/assets/narration.wav`);
-const fontCss = ['display', 'body'].map(k => look.fonts[k]).filter(f => f.file).map(f => { fs.copyFileSync(path.join(lookDir, f.file), `${out}/assets/fonts/${f.file}`); return `@font-face{font-family:'${f.family}';src:url('assets/fonts/${f.file}') format('woff2');font-weight:100 900}`; }).join('\n');
-const fd = `'${look.fonts.display.family}',sans-serif`, fb = `'${look.fonts.body.family}',sans-serif`;
+const T = typeSet(look, lookDir); const fontCss = installFonts(T, `${out}/assets/fonts`); // the look's type set (lib/type.mjs)
+const fd = T.title.stack, fb = T.ui.stack, fc = T.caption.stack, TW = T.title.weight, CW = T.caption.weight;
 
 // per step: crop box = the scene's zoom box, else the box around its clicks, padded; still = the scene's last moment
 const VW = 1600, VH = 900, DSF = 2; const ASPECT = 872 / 400;
@@ -102,6 +107,8 @@ const caps = capG.map((g, i) => `<div class="cg clip" id="cg${i}" data-start="${
 const num = s => /^Step\s*(\d+)/i.test(s.chip) ? s.chip.match(/^Step\s*(\d+)/i)[1] : /^Tip/i.test(s.chip) ? '★' : '✓';
 const label = s => s.chip.replace(/^(Step\s*\d+|Tip|Done)\s*·\s*/i, '');
 const bd = look.backdrop ?? { base: P.gradient };
+// text on the backdrop reaches 3.5 (large bold text) on its brightest spot; words not said yet reach 3.0
+const BDS = backdropColors(bd, P), hiT = readable(hi, BDS, 3.5), aNext = alphaFor('#ffffff', BDS, 3.0, 0.55);
 const cards = steps.map((s, i) => `
   <div class="card clip" id="c${i}" data-start="${r2(s.t0 - 0.2)}" data-duration="${r2((steps[i + 1]?.t0 ?? D) - s.t0 + 0.45)}" data-track-index="${2 + (i % 2)}"><div class="ci" id="ci${i}">
     <div class="top"><div class="n">${num(s)}</div><div class="of">${/^Step/i.test(s.chip) ? `of ${steps.filter(x => /^Step/i.test(x.chip)).length}` : /^Tip/i.test(s.chip) ? 'Tip' : 'Done'}</div></div>
@@ -116,24 +123,24 @@ const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta
 #root{position:absolute;inset:0;overflow:hidden}
 #bd{position:absolute;inset:0;background:${bd.type === 'flat' ? (bd.base ?? P.gradient)[0] : `linear-gradient(160deg,${(bd.base ?? P.gradient)[0]},${(bd.base ?? P.gradient)[1]})`}}
 #hd{position:absolute;left:65px;right:192px;top:300px;color:#fff}
-#hd .k{font:800 26px ${fb};letter-spacing:.16em;text-transform:uppercase;color:${hi};margin-bottom:14px}
-#hd .t{font:800 72px/1.04 ${fd};letter-spacing:-0.02em;max-width:823px}
+#hd .k{font:800 26px ${fb};letter-spacing:.16em;text-transform:uppercase;color:${hiT};margin-bottom:14px}
+#hd .t{font:${TW} 72px/1.04 ${fd};letter-spacing:-0.02em;max-width:823px}
 .card{position:absolute;left:60px;top:540px;width:960px;height:720px}
 .ci{position:absolute;inset:0;background:#fff;border-radius:40px;box-shadow:0 40px 90px -20px rgba(0,0,0,.5);padding:44px 44px 0;overflow:hidden}
-.top{display:flex;align-items:baseline;gap:16px} .n{font:800 120px/1 ${fd};color:${P.primary};letter-spacing:-0.04em} .of{font:700 30px ${fb};color:#8a8a96}
-.l{font:800 54px/1.08 ${fd};color:${P.ink};letter-spacing:-0.02em;margin:14px 0 28px;max-width:860px}
+.top{display:flex;align-items:baseline;gap:16px} .n{font:${TW} 120px/1 ${fd};color:${P.primary};letter-spacing:-0.04em} .of{font:700 30px ${fb};color:#8a8a96}
+.l{font:${TW} 54px/1.08 ${fd};color:${P.ink};letter-spacing:-0.02em;margin:14px 0 28px;max-width:860px}
 .shot{position:absolute;left:44px;right:44px;bottom:44px;height:400px;border-radius:24px;overflow:hidden;border:2px solid ${P.border ?? '#e6e6ee'};background:#f6f6f9}
 .shot img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%}
 .ct{position:absolute;left:0;top:0;width:${VW}px;height:${VH}px;transform-origin:0 0} .ct video{position:absolute;left:0;top:0;width:${VW}px;height:${VH}px}
 .cu{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0} .cu svg{position:absolute;left:-6px;top:-4px;width:30px;height:30px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
 .rp{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:4px solid ${P.primary};background:${P.primary}26;opacity:0}
 .mk{position:absolute;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;border:5px solid ${P.primary};background:${P.primary}33}
-#pre{position:absolute;left:60px;top:540px;width:960px} #pre .pl{font:800 30px ${fb};letter-spacing:.14em;text-transform:uppercase;color:${hi};margin-bottom:18px} #pre img{width:960px;border-radius:32px;box-shadow:0 40px 90px -20px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.2)}
+#pre{position:absolute;left:60px;top:540px;width:960px} #pre .pl{font:800 30px ${fb};letter-spacing:.14em;text-transform:uppercase;color:${hiT};margin-bottom:18px} #pre img{width:960px;border-radius:32px;box-shadow:0 40px 90px -20px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.2)}
 #dots{position:absolute;left:0;right:0;top:1296px;display:flex;justify-content:center;gap:14px} #dots i{display:block;width:14px;height:14px;border-radius:7px;background:rgba(255,255,255,.35)}
 #fin{position:absolute;left:60px;top:560px;width:960px;color:#fff;text-align:center}
-#fin img{width:960px;border-radius:32px;box-shadow:0 40px 90px -20px rgba(0,0,0,.5)} #fin .c{font:800 60px/1.08 ${fd};margin-top:46px} #fin .u{display:inline-block;margin-top:22px;font:700 32px ${fb};color:${hi};padding:10px 26px;border:2px solid ${hi}66;border-radius:40px}
+#fin img{width:960px;border-radius:32px;box-shadow:0 40px 90px -20px rgba(0,0,0,.5)} #fin .c{font:${TW} 60px/1.08 ${fd};margin-top:46px} #fin .u{display:inline-block;margin-top:22px;font:700 32px ${fb};color:${hiT};padding:10px 26px;border:2px solid ${hiT}66;border-radius:40px}
 #caps{position:absolute;left:60px;width:960px;top:1370px;height:330px} .cg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-.cgi{font:800 64px/1.12 ${fd};color:#fff;text-align:center;letter-spacing:-0.015em;max-width:900px} .cgi span{opacity:.55} .cgi span.on,.cgi span.done{opacity:1} .cgi span.on{color:${hi}}
+.cgi{font:${CW} 64px/1.12 ${fc};color:#fff;text-align:center;letter-spacing:-0.015em;max-width:900px} .cgi span{opacity:${aNext}} .cgi span.on,.cgi span.done{opacity:1} .cgi span.on{color:${hiT}}
 #bar{position:absolute;left:0;bottom:0;height:8px;width:100%;background:${hi};transform-origin:0 50%}
 </style></head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${D}" data-width="${W}" data-height="${H}">
@@ -180,4 +187,4 @@ window.__timelines["main"] = tl; tl.seek(0);
 </script></body></html>`;
 fs.writeFileSync(`${out}/index.html`, html);
 const mp4 = path.resolve(`videos/${id}.step-carousel.mp4`); const t0 = Date.now();
-if (!args.includes('--no-render')) { execFileSync('npx', ['hyperframes', 'render', path.resolve(out), '-o', mp4, '--quiet'], { cwd: path.join(KIT, 'motion'), stdio: 'inherit', env: { ...process.env, HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1' } }); const tmp = mp4.replace(/\.mp4$/, '.raw.mp4'); fs.renameSync(mp4, tmp); execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', tmp, '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', mp4]); fs.rmSync(tmp); console.log('rendered', mp4, Math.round((Date.now() - t0) / 1000) + 's'); }
+if (!args.includes('--no-render')) { execFileSync(bin('hyperframes', path.join(KIT, 'motion')), ['render', path.resolve(out), '-o', mp4, '--quiet'], { cwd: path.join(KIT, 'motion'), stdio: 'inherit', env: { ...process.env, HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1' } }); const tmp = mp4.replace(/\.mp4$/, '.raw.mp4'); fs.renameSync(mp4, tmp); execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', tmp, '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', mp4]); fs.rmSync(tmp); console.log('rendered', mp4, Math.round((Date.now() - t0) / 1000) + 's'); }

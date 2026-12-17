@@ -72,6 +72,8 @@ node_modules
 !/website/package-lock.json
 !/scripts/whatsapp-bridge/package-lock.json
 !/plugins/platforms/photon/sidecar/package-lock.json
+!/oma-bundle/skills/functions/screen-tutorial/scripts/kit/package-lock.json
+!/oma-bundle/skills/functions/screen-tutorial/scripts/kit/motion/package-lock.json
 browser-use/
 agent-browser/
 # Private keys

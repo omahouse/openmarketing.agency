@@ -1,5 +1,5 @@
 // Same action DSL as lib/runner.ts, without recording (zoom is a no-op). Used by explore and rehearse.
-import fs from 'node:fs';
+import fs from 'node:fs'; import path from 'node:path';
 export function loc(page, t, exact = t.exact ?? false) {
   let l;
   if (t.testid) l = page.getByTestId(t.testid);
@@ -29,6 +29,20 @@ async function point(page, t) {
     if (tx != null && tx > b.x + 4 && tx < b.x + b.width - 4) return { x: tx, y: b.y + b.height / 2 }; }
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
+// upload: the file must be a file inside the kit folder (a plan never sends other files to an app)
+function uploadPath(f) {
+  const kit = fs.realpathSync(process.cwd()); let fp;
+  try { fp = fs.realpathSync(path.resolve(f)); } catch { throw new Error('upload: no file ' + f); }
+  if (!fp.startsWith(kit + path.sep) || !fs.statSync(fp).isFile()) throw new Error('upload: the file must be a file inside the kit folder: ' + f);
+  return fp;
+}
+async function setFile(page, a, p) {
+  const fp = uploadPath(a.file); const inp = page.locator(a.input ?? 'input[type=file]');
+  if (await inp.count()) return inp.first().setInputFiles(fp);
+  if (!p) throw new Error('upload: no file input on the page; give "input" (css) or a "target" that opens the file picker');
+  const [fc] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.mouse.click(p.x, p.y)]);
+  await fc.setFiles(fp);
+}
 export async function act(page, a) {
   switch (a.do) {
     case 'goto': await page.goto(a.url); await page.waitForLoadState('networkidle').catch(() => {}); return;
@@ -43,7 +57,8 @@ export async function act(page, a) {
     case 'select': await (await pick(page, a.target)).selectOption({ label: a.option }); await page.waitForTimeout(300); return;
     case 'zoom': if (a.target) await loc(page, a.target).first().waitFor({ state: 'visible', timeout: 10000 }); return;
     case 'wait': await page.waitForTimeout(Math.min(a.ms, 1500)); return;
-    case 'waitFor': await loc(page, a.target).first().waitFor({ state: 'visible', timeout: 15000 }); return;
+    case 'waitFor': await loc(page, a.target).first().waitFor({ state: 'visible', timeout: a.timeoutMs ?? 15000 }); return;
+    case 'upload': { const p = a.target ? await point(page, a.target) : null; if (p) await page.mouse.move(p.x, p.y); await setFile(page, a, p); await page.waitForTimeout(400); return; }
     default: throw new Error('unknown action ' + a.do);
   }
 }

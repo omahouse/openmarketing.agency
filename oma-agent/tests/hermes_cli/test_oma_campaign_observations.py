@@ -152,3 +152,28 @@ def test_campaign_observations_keep_flexible_values_and_upsert(tmp_path):
     assert breakdown["value"] == 5
     assert list_analytics(tmp_path, "social")["observations"] == []
     assert not (tmp_path / "oma/campaigns/social/data.sqlite3").exists()
+
+
+def test_only_the_campaigns_analyst_moves_a_measure_to_gaps(tmp_path, monkeypatch, capsys):
+    from agent.runtime_scope import bind_profile_scope
+    from hermes_cli.oma_campaigns.__main__ import main
+    from hermes_cli.oma_campaigns.monitoring import read_plan
+
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    for campaign_id in ("demo", "other"):
+        (tmp_path / "profiles" / f"{campaign_id}__analyst").mkdir(parents=True)
+        campaign = tmp_path / "oma/campaigns" / campaign_id
+        campaign.mkdir(parents=True)
+        (campaign / "config.yaml").write_text(safe_dump({"id": campaign_id, "installation_state": "installed",
+                                                         "agents": [f"{campaign_id}__analyst"]}), encoding="utf-8")
+        (campaign / "monitoring-plan.json").write_text(json.dumps({"summary": "s", "gaps": [], "measures": [
+            {"id": "signup-starts", "label": "Signup starts", "source": "google-analytics", "metric": "signup_starts",
+             "unit": "count", "window": "28d", "headline": True}]}), encoding="utf-8")
+    command = ["analytics-plan-gap", "demo", "signup-starts", "--reason", "GA4 records no signup event."]
+    with bind_profile_scope(tmp_path / "profiles/other__analyst", hydrate_secrets=False):
+        assert main(command) == 1
+        assert "Analyst profile" in capsys.readouterr().err
+    with bind_profile_scope(tmp_path / "profiles/demo__analyst", hydrate_secrets=False):
+        assert main(command) == 0
+    assert read_plan(tmp_path, "demo")["gaps"] == [{"label": "Signup starts", "reason": "GA4 records no signup event."}]
+    assert read_plan(tmp_path, "other")["measures"]

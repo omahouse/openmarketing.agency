@@ -6,7 +6,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clock, Monitor, Smartphone, Sparkles, Star } from "lucide-react";
+import { Check, Clock, Copy, Monitor, Smartphone, Sparkles, Star } from "lucide-react";
 
 import { useNow } from "@/components/use-now";
 import { MarkdownContent } from "@/components/workspace-document";
@@ -83,6 +83,19 @@ export function EmailLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   </div>;
 }
 
+/** A blog article's page fields (slug, description, byline…): the publisher sets them on the post, so they show
+ * beside the article, never inside it. A live page's field shows its value now when it changes. */
+function PageDetails({ fields }: { fields: Item["content"]["fields"] }) {
+  if (!fields?.length) return null;
+  return <dl className="np-blog-fields" aria-label="Page details">
+    {fields.map((field) => <div key={field.label}>
+      <dt>{field.label}</dt>
+      <dd>{field.value}{field.current != null && field.current !== field.value
+        && <small>Now: {field.current || "empty"}</small>}</dd>
+    </div>)}
+  </dl>;
+}
+
 export function BlogLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   const cover = images(item)[0];
   const words = markdownText(item.content.text).split(" ").filter(Boolean).length;
@@ -97,6 +110,7 @@ export function BlogLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
           show={(title) => title} placeholder="Add a title" />
         <span className="np-blog-byline"><Face item={item} size={32} /><span><b>{name}</b>
           {Math.max(1, Math.round(words / 230))} min read · {new Intl.NumberFormat("en").format(words)} words</span></span>
+        <PageDetails fields={item.content.fields} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {cover && <img className="np-blog-cover" src={cover.url} alt={cover.alt} referrerPolicy="no-referrer" />}
         <Words className="np-blog-body" value={item.content.text} edit={edit} label="the article"
@@ -189,6 +203,23 @@ export function ListingLook({ item }: { item: Item }) {
 }
 
 /** A profile change: why, then the profile as it will look, with each field's new value beside the current one. */
+/** Copies one new profile value, so the owner can paste it into the platform's edit page. */
+function CopyValue({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return <button type="button" className="np-profile-copy" onClick={copy} aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}>
+    {copied ? <Check size={14} strokeWidth={2.8} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+    {copied ? "Copied" : "Copy"}</button>;
+}
+
 export function ProfileLook({ item }: { item: Item }) {
   const platform = platformName(item.platform);
   const picture = (role: "avatar" | "banner") => item.content.media.find((media) => media.role === role && media.url);
@@ -198,8 +229,9 @@ export function ProfileLook({ item }: { item: Item }) {
   return (
     <article className="np np-profile" aria-label={`Preview of the ${platform} profile`}>
       {item.content.text && <p className="np-profile-why">{item.content.text}</p>}
-      <div className="np-profile-card">
-        <div className="np-profile-banner">{banner && <Visual media={{ ...banner, alt: banner.alt || `${platform} header` }} />}</div>
+      {/* No new header image: show no empty header, only the parts that change. */}
+      <div className="np-profile-card" data-banner={banner ? "" : undefined}>
+        {banner && <div className="np-profile-banner"><Visual media={{ ...banner, alt: banner.alt || `${platform} header` }} /></div>}
         <div className="np-profile-head">
           <span className="np-profile-avatar">{avatar
             ? <Visual media={{ ...avatar, alt: avatar.alt || `${platform} profile picture` }} />
@@ -209,7 +241,8 @@ export function ProfileLook({ item }: { item: Item }) {
         <dl className="np-profile-fields">
           {fields.map((field) => <div key={field.label}>
             <dt>{field.label}</dt>
-            <dd>{field.value}{field.current !== null && field.current !== field.value
+            <dd><span className="np-profile-value"><span>{field.value}</span><CopyValue label={field.label} value={field.value} /></span>
+              {field.current !== null && field.current !== field.value
               && <small>Now: {field.current || "empty"}</small>}</dd>
           </div>)}
         </dl>

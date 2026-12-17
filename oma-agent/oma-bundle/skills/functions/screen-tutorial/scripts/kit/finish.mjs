@@ -1,5 +1,6 @@
 // Burn step chips + captions on top of the exported video (after zoom), via HTML-rendered PNGs.
 // usage: node finish.mjs <demo>
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import { chromium } from 'playwright';
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const demo = process.argv[2];

@@ -5,11 +5,11 @@ Each week the founder gives five minutes of real material: what shipped, one num
 
 ## Rhythm
 1. Intake, weekly (orchestrator): ask the founder the four intake questions, and read the changelog, docs and product numbers since last week. Read public numbers (stars, downloads, releases) from their source that day. Save each answer as a material item with an id, a kind, a source and a permission flag.
-2. Plan, weekly (orchestrator): one row for each post: account, function and version, job, angle, material ids, go-live time. Read the calendar first and keep the spacing limits. The first week starts on the start day: its first post goes live in the first good slot at least 12 hours after the start (time for the founder to approve), and the rest of the opening batch within the next 3 days. The usual weekday pattern starts the week after. Never move the opening batch to the usual weekday slots: OMA refuses a first post later than its opening window after the start (`OMA_FIRST_POST_MAX_DAYS`, 7 days by default).
+2. Plan, weekly (orchestrator): one row for each post: account, function and version, job, angle, material ids, go-live time. Read the calendar first and keep the spacing limits. The first week starts on the start day: its first post goes live in the first good slot at least 12 hours after the start (time for the founder to approve), and the rest of the opening batch within the next 3 days. The usual weekday pattern starts the week after. A platform that joins the campaign later gets the same start: its profile update with the tracked link (see "The intake"), its first posts within 3 days, and its first launch post with a link. Never move the opening batch to the usual weekday slots: OMA refuses a first post later than its opening window after the start (`OMA_FIRST_POST_MAX_DAYS`, 7 days by default).
 3. Make (writer, designer): call the pinned function for each row (see "Calling a function"). Save the pick as an OMA publication with the second draft attached.
 4. Approve (founder), under the campaign's OMA approval mode: by default one sitting a week, where Approvals shows the week's posts together. Each edit the founder makes is saved as a voice note for the next drafts.
 5. Publish (publisher): each approved publication at its time.
-6. Comment desk (writer): comments from the orchestrator's "New activity" cards as they arrive, and an hourly check for any that the watchers missed. See "The comment desk".
+6. Comment desk (writer): comments from the orchestrator's "New activity" cards as they arrive, and a daily check for any that the watchers missed. See "The comment desk".
 7. Results (analyst): OMA's collectors save each post's numbers and the tracked-link visits and signups. The team lead only reads them.
 8. Review, Monday (orchestrator): the weekly-review function. See "Measuring".
 
@@ -23,7 +23,7 @@ These four jobs (intake, comment desk, daily read, Monday review) are the campai
 
 The founder can answer in a voice note or a few lines. A missing answer is fine: the plan uses product material only that week. Never fill a gap with an invented story, customer or number.
 
-How to ask: one card a week, on the campaign board, assigned to the orchestrator and titled "Founder intake: week of <date>". Create it with `kanban_create`, `initial_status: blocked`, a one-line `block_reason` ("Four questions for this week's posts. Skip any of them.") and the questions as `questions`, so the owner gets a form with one field per question. Every question is `optional: true`. Split a question that asks permission: the yes/no part is its own `yes_no` question. Add any other thing the founder must decide that week (a profile link to paste, the signup form question) as one more question. The answers come back on the card as one line per question; "skipped" means no answer.
+How to ask: one card a week, on the campaign board, assigned to the orchestrator and titled "Founder intake: week of <date>". Create it with `kanban_create`, `initial_status: blocked`, a one-line `block_reason` ("Four questions for this week's posts. Skip any of them.") and the questions as `questions`, so the owner gets a form with one field per question. Every question is `optional: true`. Split a question that asks permission: the yes/no part is its own `yes_no` question. The form holds only questions: each label ends with a question mark or names the fact to give, and the founder answers it there. A thing to do is not a question. The tracked profile links go out as profile updates (channels/README.md, "The profile change"), and the form asks about the signup form once, in week one, as the last question below. The answers come back on the card as one line per question; "skipped" means no answer.
 
 Example `questions` for week one:
 ```json
@@ -32,8 +32,11 @@ Example `questions` for week one:
  {"label": "May we publish that number?", "type": "yes_no", "optional": true},
  {"label": "One moment: a customer talk, a mistake, a decision", "hint": "When, where, who", "optional": true},
  {"label": "May we name the people in it?", "type": "yes_no", "optional": true},
- {"label": "One opinion you hold about your market, and why", "optional": true}]
-``` Never put a founder question only in a note, a card comment or a file. Do not wait for the card: plan the week from product material, and an answer that comes later feeds the next free slot. This card is not an access request.
+ {"label": "One opinion you hold about your market, and why", "optional": true},
+ {"label": "Does your signup form ask \"How did you hear about us?\"", "type": "yes_no", "hint": "It shows which signups come from your posts", "optional": true}]
+```
+
+Never put a founder question only in a note, a card comment or a file. Do not wait for the card: plan the week from product material, and an answer that comes later feeds the next free slot. This card is not an access request.
 
 ## The plan
 Which account gets which job:
@@ -66,7 +69,7 @@ Which account gets which job:
 Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
 1. Build the input from the contract: `brand`, `account` (with `x_subscription`), `voice` (the samples and the voice notes from the founder's edits), `brief` (job, idea, angle, material ids, `link_allowed`, `utm_campaign: founder-posts`), `material`, `limits`.
-2. `link_allowed` is true only for a launch, and only once a week on X. Every link carries the tracking tags from "Measuring" (`utm_content` is the publication id); the gate fails a link without `utm_campaign=founder-posts`.
+2. `link_allowed` is true for every launch post, and false for the other posts. On X, only one launch post a week has a link; the week's other X posts point to the tracked link on the X profile. A launch that asks the reader to try it has its tracked link. Every link carries the tracking tags from "Measuring" (`utm_content` is the publication id); the gate fails a link without `utm_campaign=founder-posts`.
 3. Check the gates in two steps: `gates.py` on the output, then the claim check. The claim check is a fresh agent with the function skill's `references/claim-check.md` as its prompt; it sees only `brand`, the named items and the drafts with their `claims`. A draft that fails either step goes back to the function once, with the reason. If it fails again, drop the post and tell the orchestrator.
 4. `needs_input`: send the `needs` list to the orchestrator. It goes into the next intake, or the post is swapped for one the material can carry.
 5. Do not edit the function's words to make them "better" before the founder sees them. Edits come from the founder.
@@ -75,7 +78,7 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 Replies are worth most in a post's first hours. Comments reach the desk in two ways:
 
 - **Activity watchers (main path).** OMA's watchers check the connected accounts every few minutes without a model, and new items arrive on the orchestrator's "New activity" card. The orchestrator sends the comments, replies and mentions on the founder's posts to the writer on one card, with each item's tool, id, link, author and text. Direct messages and other items go on the founder's list. Then it completes the activity card with one line per item.
-- **Hourly check (fallback).** The writer looks at the founder's posts of the last 72 hours for comments that are not in the desk log.
+- **Daily check (fallback).** Once a day the writer looks at the founder's posts of the last 72 hours for comments that are not in the desk log. When no founder post went live in the last 72 hours, the run reads nothing and ends with no report. The watchers are the fast path; never make this check hourly.
 
 Where comments are read, in this order:
 1. The connected account, when it can read comments on the founder's posts.
@@ -141,7 +144,7 @@ The campaign's monitoring plan needs these measures (the metric names are fixed,
 A measure that no connected tool can give goes under the plan's gaps; the review then says it is not measured. Never ask the founder for page admin rights, organization analytics or any other access to fill a gap: use what is connected, then the paid read API, then record the gap.
 
 - In order: signups (tracked links, and the signup form answer "How did you hear about us?"), then leads in the comments, then reach.
-- Tracked links: every link in a post or a first comment, and the website link on both profiles, carries `utm_source` (linkedin or x), `utm_medium=founder-social`, `utm_campaign=founder-posts` and `utm_content` (the publication id, or `profile`).
+- Tracked links: every link in a post or a first comment, and the website link on each profile in the campaign (one profile update for each platform, LinkedIn and X), carries `utm_source` (linkedin or x), `utm_medium=founder-social`, `utm_campaign=founder-posts` and `utm_content` (the publication id, or `profile`).
 - Reach: each post's result (reactions, comments, reposts, saves) divided by the median of the account's last 20 earlier posts. A post needs 5 earlier posts with numbers before it gets a ratio.
 - Verdicts, by platform and job, over the last 4 weeks:
   - `more`: 3 or more signups, or 3 posts with numbers and a median ratio of 1.5 or more;
@@ -164,7 +167,7 @@ A measure that no connected tool can give goes under the plan's gaps; the review
 ## Fallbacks
 | Failure | Action |
 |---|---|
-| X not connected | The X drafts are saved as "you post"; Approvals offers the founder the X connection, and once X is connected OMA posts every X draft approved after that itself. Until then the founder posts the approved text and the publisher records the URL. |
+| X not connected | Plan and draft X posts as usual. Until X is connected, their Approve button is locked and leads the founder to Campaign → Tools; then the founder approves and OMA posts them. Never drop X from the plan and never save an X post as "you post" for this reason. |
 | LinkedIn not connected, or the founder's token ended (60 days) | Assisted for that week; ask the founder to sign in again. Warn 7 days before day 60. |
 | A LinkedIn document fails, or the connector cannot post one | Post the pages as images (2 to 20), or the founder uploads the PDF. |
 | X refuses a post as a duplicate | Write it again; never send the same request again. |
@@ -174,7 +177,7 @@ A measure that no connected tool can give goes under the plan's gaps; the review
 | The connected account does not give the comments | Read them with the paid LinkedIn read API (see "The comment desk"). Only if that fails too: the founder pastes new comments into the OMA chat. |
 | A reply cannot be posted through the connected account | The founder gets the approved reply as copy-ready text and posts it; the desk logs it as replied. |
 | The connected account does not give post numbers | LinkedIn: the analyst's collector reads the public numbers with `GETANYAPI_LINKEDIN_PROFILE_POSTS_THIN`. X: the analyst's collector reads the public numbers. Else the review lists the gap. No access request to the founder. |
-| No analytics, or no signup form question | The review says signups are not measured, and asks the founder once. |
+| No analytics, or no signup form question | The review says signups are not measured, and suggests the fix once. Never a card. |
 
 ## Failure modes
 - Posts from a topic with no first-hand material.

@@ -1,5 +1,6 @@
 // Fast dry run of a plan (no voice, no video). usage: node rehearse.mjs plans/<id>.json
 // Prints each scene OK/FAIL and saves scratch/rehearse-<id>-<n>.png after each scene.
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import { chromium } from 'playwright'; import fs from 'node:fs'; import { act } from './lib/act.mjs';
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const errs = [];

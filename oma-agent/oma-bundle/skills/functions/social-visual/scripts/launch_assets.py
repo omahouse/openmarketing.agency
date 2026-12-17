@@ -1,0 +1,878 @@
+"""Launch assets (contract 7): capture, render, assemble, measure and gate the images and videos of a launch.
+
+Usage:
+  python3 -I launch_assets.py capture SPEC.json OUTDIR     screenshots of the brand's own pages, and manifest.json
+  python3 -I launch_assets.py render SPEC.json OUTDIR      gallery slides and thumbnail, or social cards, as PNG
+  python3 -I launch_assets.py assemble SPEC.json OUT.mp4   a 9:16 short video from cards and clips, and cover.jpg
+  python3 -I launch_assets.py vertical FILM.mp4 OUT.mp4    the 9:16 cut of a 16:9 film
+  python3 -I launch_assets.py measure FILE...              size, duration, codec, frame rate, fingerprint (JSON)
+  python3 -I launch_assets.py check SPEC.json OUTDIR [--input INPUT.json] [--seen SEEN.json] [--claims VERDICT.json] [--json]
+  python3 -I launch_assets.py pack SPEC.json INPUT.json    the claim check's pack for the words on screen
+  python3 -I launch_assets.py seen SEEN.json FILE... --used-in ID   record approved assets
+
+Browsers: OMA's own Chromium only, from CHROME_PATH (OMA sets it for every agent command). An installed browser is
+never started. Video: ffmpeg from FFMPEG or the PATH. Standard library only.
+"""
+import argparse
+import html
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from typing import NoReturn
+from urllib.parse import urlparse
+
+# --------------------------------------------------------------------------------------------- places
+
+GALLERY = (1270, 760)
+THUMB = (240, 240)
+STORY = (1080, 1920)
+SOCIAL = {  # platform -> (width, height) of an image or carousel card
+    "x": (1600, 900), "linkedin": (1080, 1350), "instagram": (1080, 1350), "threads": (1080, 1350),
+    "facebook": (1080, 1350), "reddit": (1600, 900), "youtube-community": (1080, 1080),
+}
+CAROUSEL_MAX = {"x": 4, "linkedin": 1, "instagram": 10, "threads": 10, "facebook": 10, "reddit": 20, "youtube-community": 5}
+SHORT_PLATFORMS = ("reels", "shorts", "tiktok")
+FILM_SECONDS = (20, 60)
+SHORT_SECONDS = (15, 30)
+SHORT_MAX_BYTES = 10 * 1024 * 1024
+GALLERY_ROLES = ("product-working", "feature", "how-it-works", "proof", "offer")
+FILM_JOBS = ("problem", "product", "feature", "proof", "offer", "cta")
+FILM_PRODUCT_BY = 3.0  # seconds: the product is on screen by then
+FILM_END_HOLD = 3.0  # seconds the address and offer hold at the end
+REVIEW_PASS = 17  # cinetic's 20-point rubric; an open bug caps a film at 14
+REVIEW_ROUNDS = 3  # render, look, fix: at most this many before the film goes back as needs_input
+SAME_IMAGE_BITS = 12  # of 256: fingerprints this close are the same picture
+
+VOTE_RE = re.compile(r"\bup-?vot\w*|\bvot(e|es|ed|ing)\b|\bsupport (us|our launch)\b|\bproduct of the (day|week)\b|"
+                     r"(?<!\w)#\s?1\b|\bnumber one\b|[⬆🔼👆]", re.I)
+LIVE_RE = re.compile(r"\b(we('| a)re|it'?s|is|now) live\b|\blaunch(ed|ing)? today\b|\blive (now|today)\b", re.I)
+NO_BROWSER = ("CHROME_PATH is not set: run this from an OMA agent's terminal, which points it at OMA's own Chromium. "
+              "The installed browsers are never used.")
+
+
+def fail(msg, code=1) -> NoReturn:
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def dump(obj, path):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(obj, f, indent=1, ensure_ascii=False)
+
+
+def rel(base, path):
+    """A path in a spec is relative to the spec's own folder."""
+    if not path:
+        return path
+    return path if os.path.isabs(path) else os.path.normpath(os.path.join(base, path))
+
+
+# --------------------------------------------------------------------------------------------- tools
+
+def chrome():
+    path = os.environ.get("CHROME_PATH")
+    if not path:
+        fail(NO_BROWSER)
+    return path
+
+
+def ffmpeg():
+    path = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
+    if not path:
+        fail("ffmpeg is not on the PATH (or in FFMPEG).")
+    return path
+
+
+def run_chrome(args, timeout=120):
+    with tempfile.TemporaryDirectory() as profile:
+        return subprocess.run([chrome(), "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+                               "--allow-file-access-from-files", f"--user-data-dir={profile}"] + args,
+                              capture_output=True, text=True, timeout=timeout)
+
+
+def run_ffmpeg(args, timeout=600):
+    r = subprocess.run([ffmpeg(), "-hide_banner", "-loglevel", "error", "-y"] + args,
+                       capture_output=True, text=True, timeout=timeout)
+    if r.returncode != 0:
+        fail("ffmpeg failed: " + r.stderr[-600:])
+    return r
+
+
+# --------------------------------------------------------------------------------------------- measure
+
+def image_size(path):
+    with open(path, "rb") as f:
+        head = f.read(32)
+        if head[:8] == b"\x89PNG\r\n\x1a\n":
+            return "png", struct.unpack(">II", head[16:24])
+        if head[:6] in (b"GIF87a", b"GIF89a"):
+            return "gif", struct.unpack("<HH", head[6:10])
+        if head[:2] == b"\xff\xd8":
+            f.seek(2)
+            while True:
+                marker = f.read(2)
+                if len(marker) < 2 or marker[0] != 0xFF:
+                    return "jpeg", None
+                seg = struct.unpack(">H", f.read(2))[0]
+                if marker[1] in (0xC0, 0xC1, 0xC2):
+                    f.read(1)
+                    h, w = struct.unpack(">HH", f.read(4))
+                    return "jpeg", (w, h)
+                f.seek(seg - 2, 1)
+    return None, None
+
+
+def probe_video(path):
+    err = subprocess.run([ffmpeg(), "-hide_banner", "-i", path], capture_output=True, text=True, timeout=60).stderr
+    out = {}
+    if m := re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err):
+        out["seconds"] = round(int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)), 2)
+    video = next((line for line in err.splitlines() if "Video:" in line), "")
+    if m := re.search(r"Video: (\w+)", video):
+        out["codec"] = m.group(1)
+    if m := re.search(r"\b(yuv\w+|yuvj\w+|rgb\w+|nv12|gray\w*)", video):
+        out["pix_fmt"] = m.group(1)
+    if m := re.search(r"\b(\d{2,5})x(\d{2,5})\b", video):
+        out["width"], out["height"] = int(m.group(1)), int(m.group(2))
+    if m := re.search(r"(\d+(?:\.\d+)?) fps", video):
+        out["fps"] = float(m.group(1))
+    audio = next((line for line in err.splitlines() if "Audio:" in line), "")
+    m = re.search(r"Audio: (\w+)", audio)
+    out["audio"] = m.group(1) if m else None
+    return out
+
+
+def gray(path, w, h):
+    """The first frame as w x h grey bytes."""
+    r = subprocess.run([ffmpeg(), "-v", "error", "-i", path, "-frames:v", "1", "-vf",
+                        f"scale={w}:{h}:flags=area,format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=60)
+    return r.stdout if len(r.stdout) == w * h else None
+
+
+def fingerprint(path):
+    """A 256-bit difference hash: 16 rows of 17 grey pixels, one bit for each brighter-than-next pair."""
+    px = gray(path, 17, 16)
+    if px is None:
+        return None
+    bits = 0
+    for row in range(16):
+        for col in range(16):
+            bits = (bits << 1) | (px[row * 17 + col] > px[row * 17 + col + 1])
+    return f"{bits:064x}"
+
+
+def spread(path):
+    """Standard deviation of a 32 x 32 grey copy: near 0 is a blank or one-colour screen."""
+    px = gray(path, 32, 32)
+    if px is None:
+        return None
+    mean = sum(px) / len(px)
+    return (sum((p - mean) ** 2 for p in px) / len(px)) ** 0.5
+
+
+def distance(a, b):
+    return bin(int(a, 16) ^ int(b, 16)).count("1")
+
+
+def measure(path):
+    info = {"file": path, "bytes": os.path.getsize(path)}
+    kind, size = image_size(path)
+    if kind:
+        info["kind"] = kind
+        if size:
+            info["width"], info["height"] = size
+    else:
+        info["kind"] = "video"
+        info.update(probe_video(path))
+    info["fingerprint"] = fingerprint(path)
+    return info
+
+
+# --------------------------------------------------------------------------------------------- capture
+
+def cmd_capture(spec_path, outdir):
+    spec = load(spec_path)
+    site = urlparse(spec.get("site") or "").hostname or ""
+    if not site:
+        fail("The spec needs 'site', the brand's own site (https://…).")
+    os.makedirs(outdir, exist_ok=True)
+    manifest_path = os.path.join(outdir, "manifest.json")
+    manifest = load(manifest_path) if os.path.exists(manifest_path) else {"site": spec["site"], "shots": []}
+    known = {s["id"]: s for s in manifest["shots"]}
+    for shot in spec.get("shots") or []:
+        host = urlparse(shot.get("url") or "").hostname or ""
+        if not (host == site or host.endswith("." + site)):
+            fail(f"{shot.get('id')}: {shot.get('url')} is not on {site}; capture only the brand's own pages.")
+        w, h = shot.get("viewport") or (1280, 800)
+        out = os.path.abspath(os.path.join(outdir, f"{shot['id']}.png"))
+        run_chrome([f"--window-size={w},{h}", "--force-device-scale-factor=2", f"--screenshot={out}",
+                    f"--virtual-time-budget={int(shot.get('wait_ms') or 3000)}", shot["url"]])
+        if not os.path.exists(out):
+            fail(f"{shot['id']}: Chromium wrote no screenshot of {shot['url']}")
+        kind, size = image_size(out)
+        known[shot["id"]] = {"id": shot["id"], "url": shot["url"], "file": f"{shot['id']}.png", "kind": "screen",
+                             "width": size[0] if size else None, "height": size[1] if size else None,
+                             "what": shot.get("what"), "source": "chromium", "pii_checked": False,
+                             "taken_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        print(f"{shot['id']}: {out} {size}")
+    manifest["shots"] = list(known.values())
+    dump(manifest, manifest_path)
+    print(f"manifest: {manifest_path} ({len(manifest['shots'])} shots). Look at each one, then set pii_checked.")
+
+
+# --------------------------------------------------------------------------------------------- render
+
+# Text that runs out of its box paints a marker in the top-left corner, read back from the PNG, so one Chromium
+# run both checks the fit and takes the picture.
+MARK = (254, 1, 253)
+FIT_JS = """<script>
+window.addEventListener('load', () => {
+  let ok = true;
+  document.querySelectorAll('[data-box]').forEach(box => {
+    const b = box.getBoundingClientRect();
+    box.querySelectorAll('h1, p').forEach(e => {
+      const r = e.getBoundingClientRect();
+      if (r.top < b.top - 1 || r.left < b.left - 1 || r.bottom > b.bottom + 1 || r.right > b.right + 1 ||
+          e.scrollWidth > e.clientWidth + 1) ok = false;
+    });
+  });
+  if (!ok) {
+    const m = document.createElement('div');
+    m.style.cssText = 'position:fixed;left:0;top:0;width:12px;height:12px;z-index:2147483647;background:rgb(254,1,253)';
+    document.body.appendChild(m);
+  }
+});
+</script>"""
+
+
+def style_of(spec, base):
+    s = dict(spec.get("style") or {})
+    s.setdefault("background", "#F6F4EF")
+    s.setdefault("text", "#16181D")
+    s.setdefault("accent", "#3B5BDB")
+    s["logo"] = rel(base, s.get("logo"))
+    return s
+
+
+def shots_of(spec, base):
+    path = rel(base, spec.get("captures"))
+    if not path or not os.path.exists(path):
+        return {}, None
+    manifest = load(path)
+    folder = os.path.dirname(path)
+    return {s["id"]: dict(s, path=rel(folder, s["file"])) for s in manifest.get("shots") or []}, manifest
+
+
+def uri(path):
+    return "file://" + os.path.abspath(path)
+
+
+def page(w, h, s, body, transparent=False):
+    bg = "transparent" if transparent else s["background"]
+    return f"""<!doctype html><html><head><meta charset="utf-8"><style>
+* {{ box-sizing: border-box; margin: 0; padding: 0; }}
+html, body {{ width: {w}px; height: {h}px; overflow: hidden; background: {bg}; color: {s['text']};
+  font-family: -apple-system, "Inter", "Helvetica Neue", Arial, sans-serif; }}
+.shot {{ border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.18); background: #fff; }}
+.shot img {{ width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }}
+.shot img.whole {{ object-fit: contain; object-position: center; }}
+h1 {{ font-weight: 800; letter-spacing: -0.02em; line-height: 1.08; }}
+p {{ line-height: 1.3; opacity: .78; }}
+.accent {{ color: {s['accent']}; }}
+.logo {{ height: 44px; }}
+</style></head><body>{body}{FIT_JS}</body></html>"""
+
+
+def logo_html(s, height=44):
+    if s.get("logo") and os.path.exists(s["logo"]):
+        return f'<img class="logo" style="height:{height}px" src="{uri(s["logo"])}">'
+    return f'<div style="font-weight:800;font-size:{int(height * 0.7)}px">{html.escape(s.get("name") or "")}</div>'
+
+
+def gallery_slide(s, slide, shots):
+    w, h = GALLERY
+    head = html.escape(slide.get("headline") or "")
+    sub = html.escape(slide.get("sub") or "")
+    shot = shots.get(slide.get("capture") or "")
+    if slide.get("role") == "offer" or not shot:
+        body = (f'<div data-box style="position:absolute;inset:80px 110px;display:flex;flex-direction:column;'
+                f'justify-content:center;align-items:flex-start;gap:28px">{logo_html(s, 56)}'
+                f'<h1 style="font-size:64px">{head}</h1><p style="font-size:30px">{sub}</p></div>')
+    else:
+        body = (f'<div data-box style="position:absolute;left:64px;top:72px;width:380px;bottom:72px;display:flex;'
+                f'flex-direction:column;justify-content:center;gap:22px"><h1 style="font-size:46px">{head}</h1>'
+                f'<p style="font-size:24px">{sub}</p></div>'
+                f'<div class="shot" style="position:absolute;left:480px;top:64px;right:-40px;bottom:-40px">'
+                f'<img src="{uri(shot["path"])}"></div>')
+    return page(w, h, s, body)
+
+
+def thumbnail(s, spec, shots):
+    w, h = THUMB
+    t = spec.get("thumbnail") or {}
+    shot = shots.get(t.get("capture") or "")
+    if t.get("from") == "capture" and shot:
+        body = f'<div style="position:absolute;inset:0"><img style="width:100%;height:100%;object-fit:cover" src="{uri(shot["path"])}"></div>'
+    else:
+        body = (f'<div style="position:absolute;inset:0;background:{s["accent"]};display:flex;align-items:center;'
+                f'justify-content:center">{logo_html(dict(s, text="#fff"), 120)}</div>')
+    return page(w, h, s, body)
+
+
+def card(s, w, h, item, shots, n=None, total=None, transparent=False):
+    head = html.escape(item.get("headline") or item.get("text") or "")
+    sub = html.escape(item.get("sub") or "")
+    shot = shots.get(item.get("capture") or "") if not transparent else None
+    pad = int(w * 0.07)
+    count = f'<div style="position:absolute;right:{pad}px;top:{pad}px;font-size:{int(w * 0.022)}px;opacity:.6">{n}/{total}</div>' if total and total > 1 else ""
+    if transparent:  # a caption band over a clip
+        return page(w, h, s, f'<div data-box style="position:absolute;left:{pad}px;right:{pad}px;top:{int(h * 0.08)}px;'
+                             f'padding:28px 34px;border-radius:24px;background:rgba(255,255,255,.92)">'
+                             f'<h1 style="font-size:{int(w * 0.062)}px">{head}</h1></div>', transparent=True)
+    story = h > w * 1.5
+    text_h = int(h * (0.30 if h > w else 0.34))
+    body = (f'{count}<div data-box style="position:absolute;left:{pad}px;right:{pad}px;top:{pad}px;height:{text_h}px;'
+            f'display:flex;flex-direction:column;justify-content:flex-end;gap:{int(w * 0.018)}px">'
+            f'<h1 style="font-size:{int(w * (0.078 if story else 0.058))}px">{head}</h1>'
+            + (f'<p style="font-size:{int(w * (0.036 if story else 0.028))}px">{sub}</p>' if sub else "") + "</div>")
+    if shot:
+        body += (f'<div class="shot" style="position:absolute;left:{pad}px;right:{pad}px;top:{pad + text_h + int(h * 0.04)}px;'
+                 f'bottom:{pad}px">{framed(shot, item.get("focus"))}</div>')
+    else:
+        body += f'<div style="position:absolute;left:{pad}px;bottom:{pad}px">{logo_html(s, int(w * 0.05))}</div>'
+    return page(w, h, s, body)
+
+
+def framed(shot, focus):
+    """The capture in a card's box: the `focus` part of it ([x, y, w, h] as fractions) filling the box, or, without
+    one, the whole capture fitted, so a wide screen in a tall box is never cut to its left side."""
+    if valid_focus(focus):
+        x, y, fw, fh = (float(v) for v in focus)
+        box = f"inset({y * 100:.2f}% {(1 - x - fw) * 100:.2f}% {(1 - y - fh) * 100:.2f}% {x * 100:.2f}%)"
+        return f'<img style="object-view-box:{box};object-position:center" src="{uri(shot["path"])}">'
+    return f'<img class="whole" src="{uri(shot["path"])}">'
+
+
+def valid_focus(focus):
+    if not (isinstance(focus, list) and len(focus) == 4
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in focus)):
+        return False
+    x, y, fw, fh = focus
+    return 0 <= x < 1 and 0 <= y < 1 and 0 < fw <= 1 and 0 < fh <= 1 and x + fw <= 1.0001 and y + fh <= 1.0001
+
+
+def marked(png):
+    r = subprocess.run([ffmpeg(), "-v", "error", "-i", png, "-vf", "crop=4:4:4:4,scale=1:1:flags=area,format=rgb24",
+                        "-f", "rawvideo", "-"], capture_output=True, timeout=60)
+    return len(r.stdout) == 3 and all(abs(a - b) <= 6 for a, b in zip(r.stdout, MARK))
+
+
+def shoot(doc, w, h, out, transparent=False):
+    """The PNG, in one Chromium run. Returns False (and removes it) when text runs out of its box."""
+    with tempfile.TemporaryDirectory() as td:
+        src = os.path.join(td, "card.html")
+        with open(src, "w", encoding="utf-8") as f:
+            f.write(doc)
+        args = [f"--window-size={w},{h}", f"--screenshot={os.path.abspath(out)}", "--virtual-time-budget=2000"]
+        if transparent:
+            args.append("--default-background-color=00000000")
+        run_chrome(args + [uri(src)])
+    if not os.path.exists(out):
+        fail(f"Chromium wrote no image for {out}")
+    if marked(out):
+        os.remove(out)
+        return False
+    return True
+
+
+def cmd_render(spec_path, outdir):
+    spec = load(spec_path)
+    base = os.path.dirname(os.path.abspath(spec_path))
+    s = style_of(spec, base)
+    shots, _ = shots_of(spec, base)
+    os.makedirs(outdir, exist_ok=True)
+    fn = spec.get("function")
+    jobs = []
+    if fn == "ph-gallery":
+        jobs.append(("thumbnail.png", thumbnail(s, spec, shots), THUMB))
+        for sl in spec.get("slides") or []:
+            jobs.append((f"slide-{int(sl['n']):02d}.png", gallery_slide(s, sl, shots), GALLERY))
+    elif fn == "social-visual":
+        w, h = SOCIAL.get(spec.get("platform"), (1080, 1350))
+        cards = spec.get("cards") or []
+        for c in cards:
+            jobs.append((f"card-{int(c['n']):02d}.png", card(s, w, h, c, shots, c["n"], len(cards)), (w, h)))
+    else:
+        fail(f"render makes ph-gallery and social-visual images, not {fn!r}")
+    bad = []
+    for name, doc, (w, h) in jobs:
+        if not shoot(doc, w, h, os.path.join(outdir, name)):
+            bad.append(name)
+    if bad:
+        fail("text does not fit on: " + ", ".join(bad) + ". Shorten the words and render again.", 2)
+    print(f"{len(jobs)} images in {outdir}")
+
+
+# --------------------------------------------------------------------------------------------- video
+
+def cmd_assemble(spec_path, out):
+    spec = load(spec_path)
+    base = os.path.dirname(os.path.abspath(spec_path))
+    s = style_of(spec, base)
+    shots, _ = shots_of(spec, base)
+    w, h = STORY
+    audio = rel(base, (spec.get("audio") or {}).get("file"))
+    with tempfile.TemporaryDirectory() as td:
+        parts = []
+        for b in spec.get("beats") or []:
+            sec = float(b.get("seconds") or 3)
+            seg = os.path.join(td, f"beat-{int(b['n']):02d}.mp4")
+            shot = shots.get(b.get("capture") or "")
+            if b.get("kind") == "clip":
+                if not shot or shot.get("kind") != "clip":
+                    fail(f"beat {b['n']}: a clip beat needs a clip capture")
+                band = os.path.join(td, f"band-{b['n']}.png")
+                if not shoot(card(s, w, h, b, shots, transparent=True), w, h, band, transparent=True):
+                    fail(f"beat {b['n']}: the words do not fit", 2)
+                run_ffmpeg(["-i", shot["path"], "-loop", "1", "-i", band, "-t", f"{sec}", "-filter_complex",
+                            f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},gblur=sigma=28[bg];"
+                            f"[0:v]scale={w - 80}:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2[v];[v][1:v]overlay=0:0,"
+                            "fps=30,format=yuv420p[out]", "-map", "[out]", "-an", "-c:v", "libx264", "-preset", "veryfast",
+                            "-crf", "23", seg])
+            else:
+                still = os.path.join(td, f"card-{b['n']}.png")
+                if not shoot(card(s, w, h, b, shots), w, h, still):
+                    fail(f"beat {b['n']}: the words do not fit", 2)
+                frames = int(sec * 30)
+                run_ffmpeg(["-loop", "1", "-i", still, "-t", f"{sec}", "-vf",
+                            f"scale={w * 2}:{h * 2},zoompan=z='min(zoom+0.0007,1.06)':d={frames}:s={w}x{h}:fps=30,"
+                            "format=yuv420p", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", seg])
+            parts.append(seg)
+        if not parts:
+            fail("the spec has no beats")
+        listing = os.path.join(td, "parts.txt")
+        with open(listing, "w", encoding="utf-8") as f:
+            f.writelines(f"file '{p}'\n" for p in parts)
+        joined = os.path.join(td, "joined.mp4")
+        run_ffmpeg(["-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", joined])
+        args = ["-i", joined]
+        if audio:
+            args += ["-i", audio, "-map", "0:v", "-map", "1:a", "-shortest", "-c:a", "aac", "-b:a", "128k"]
+        else:
+            args += ["-an"]
+        run_ffmpeg(args + ["-c:v", "copy", "-movflags", "+faststart", out])
+    if os.path.getsize(out) > SHORT_MAX_BYTES:  # re-encode at about 2.5 Mbit/s to fit a campaign preview
+        tmp = out + ".big.mp4"
+        os.replace(out, tmp)
+        run_ffmpeg(["-i", tmp, "-c:v", "libx264", "-b:v", "2500k", "-maxrate", "2800k", "-bufsize", "5000k",
+                    "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", out])
+        os.remove(tmp)
+    run_ffmpeg(["-i", out, "-frames:v", "1", "-q:v", "3", os.path.join(os.path.dirname(os.path.abspath(out)), "cover.jpg")])
+    print(json.dumps(measure(out)))
+
+
+def cmd_vertical(film, out):
+    w, h = STORY
+    run_ffmpeg(["-i", film, "-filter_complex",
+                f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},gblur=sigma=30[bg];"
+                f"[0:v]scale={w}:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30,format=yuv420p[v]",
+                "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-c:a", "aac",
+                "-movflags", "+faststart", out])
+    print(json.dumps(measure(out)))
+
+
+# --------------------------------------------------------------------------------------------- gates
+
+def screen_words(spec):
+    """(where, words) for every text the asset shows."""
+    out = []
+    for key in ("slides", "cards", "beats"):
+        for item in spec.get(key) or []:
+            words = " ".join(str(item.get(k) or "") for k in ("headline", "sub", "text", "words")).strip()
+            if words:
+                out.append((f"{key[:-1]} {item.get('n')}", words))
+    return out
+
+
+class Gates:
+    def __init__(self):
+        self.fails, self.warns = [], []
+
+    def F(self, gate, where, msg):
+        self.fails.append(f"FAIL {gate:<7} {where}: {msg}")
+
+    def W(self, gate, where, msg):
+        self.warns.append(f"WARN {gate:<7} {where}: {msg}")
+
+
+def check_size(g, where, info, want):
+    if (info.get("width"), info.get("height")) != tuple(want):
+        g.F("place", where, f"{info.get('width')}x{info.get('height')}; it must be {want[0]}x{want[1]}")
+
+
+def check_new(g, files, seen, in_set=True):
+    prints = {}
+    for f in files:
+        fp = fingerprint(f)
+        if not fp:
+            g.F("place", os.path.basename(f), "could not be read")
+            continue
+        for other, ofp in prints.items() if in_set else ():
+            if distance(fp, ofp) <= SAME_IMAGE_BITS:
+                g.F("new", os.path.basename(f), f"looks the same as {os.path.basename(other)} in this set")
+        for old in seen:
+            if old.get("fingerprint") and distance(fp, old["fingerprint"]) <= SAME_IMAGE_BITS:
+                g.F("new", os.path.basename(f), f"looks the same as {old.get('file')} already used in {old.get('used_in')}")
+        prints[f] = fp
+
+
+def check_captures_used(g, spec, shots, need_capture_roles=()):
+    for key in ("slides", "cards", "beats"):
+        for item in spec.get(key) or []:
+            ids = list(item.get("captures") or []) + ([item["capture"]] if item.get("capture") else [])
+            where = f"{key[:-1]} {item.get('n')}"
+            for cid in ids:
+                if cid not in shots:
+                    g.F("real", where, f"capture {cid!r} is not in the captures manifest")
+                elif not shots[cid].get("pii_checked"):
+                    g.F("real", where, f"capture {cid} was not checked for personal data (pii_checked)")
+            if item.get("role") in need_capture_roles and not ids:
+                g.F("real", where, f"a {item.get('role')} slide shows a real capture")
+
+
+def check_words(g, spec, launch):
+    for where, words in screen_words(spec):
+        if m := VOTE_RE.search(words):
+            g.F("honest", where, f"a vote ask or a rank on screen: {m.group(0)!r}")
+        if not (launch or {}).get("live") and spec.get("moment") in ("build-up", "countdown") and (m := LIVE_RE.search(words)):
+            g.F("honest", where, f"says it is live before launch: {m.group(0)!r}")
+    if screen_words(spec) and not spec.get("claims"):
+        g.F("true", "spec", "words on screen need a 'claims' list")
+    for c in spec.get("claims") or []:
+        if not c.get("text") or not c.get("ids"):
+            g.F("true", f"claim {c.get('n')}", "a claim needs 'text' and 'ids'")
+
+
+def check_verdict(g, verdict):
+    for d in verdict.get("drafts") or []:
+        for c in d.get("claims") or []:
+            if c.get("verdict") != "supported":
+                g.F("true", f"claim {c.get('n')}", f"claim check: {c.get('verdict')}: {c.get('why') or ''}".strip())
+        for u in d.get("unlisted") or []:
+            if u.get("held") is not True:
+                g.F("true", "words", f"claim check: a fact that no item holds: {u.get('text')!r}")
+
+
+def gate_capture(g, spec, outdir, shots, manifest):
+    site = urlparse((manifest or {}).get("site") or spec.get("site") or "").hostname or ""
+    if not shots:
+        g.F("real", "manifest", "no captures manifest, or it has no shots")
+    for cid, s in shots.items():
+        host = urlparse(s.get("url") or "").hostname or ""
+        if not (host == site or host.endswith("." + site)):
+            g.F("real", cid, f"{s.get('url')} is not on the brand's site {site}")
+        if not os.path.exists(s["path"]):
+            g.F("real", cid, f"file {s.get('file')} is missing")
+            continue
+        info = measure(s["path"])
+        if s.get("kind") == "clip":
+            if info.get("codec") != "h264" or (info.get("seconds") or 0) < 2:
+                g.F("place", cid, f"a clip must be H.264 and 2 seconds or longer: {info.get('codec')}, {info.get('seconds')} s")
+        else:
+            if (info.get("width") or 0) < 2000:
+                g.F("place", cid, f"{info.get('width')} px wide; capture at twice the scale (2,000 px or more)")
+            if (spread(s["path"]) or 0) < 8:
+                g.F("real", cid, "blank or nearly one colour: the page did not draw (wait longer, or sign in)")
+        if not s.get("pii_checked"):
+            g.F("real", cid, "not checked for personal data: look at it, then set pii_checked")
+
+
+def gate_gallery(g, spec, outdir, shots):
+    slides = spec.get("slides") or []
+    if not 2 <= len(slides) <= 8:
+        g.F("place", "slides", f"{len(slides)} slides; Product Hunt takes up to 8, and a launch shows 4 or more")
+    elif len(slides) < 4:
+        g.W("place", "slides", f"{len(slides)} slides; featured launches show 4 or more")
+    if slides and (slides[0].get("role") != "product-working" or not slides[0].get("capture")):
+        g.F("real", "slide 1", "slide 1 shows the product working, from a real capture")
+    for sl in slides:
+        if sl.get("role") not in GALLERY_ROLES:
+            g.F("place", f"slide {sl.get('n')}", f"role {sl.get('role')!r} is not one of {GALLERY_ROLES}")
+        if len((sl.get("headline") or "").split()) > 9:
+            g.F("place", f"slide {sl.get('n')}", "headline over 9 words: nobody reads it at gallery size")
+        if len(sl.get("sub") or "") > 110:
+            g.F("place", f"slide {sl.get('n')}", "sub line over 110 characters")
+    check_captures_used(g, spec, shots, ("product-working", "feature", "how-it-works"))
+    thumb = os.path.join(outdir, "thumbnail.png")
+    gif = os.path.join(outdir, "thumbnail.gif")
+    thumb = gif if os.path.exists(gif) else thumb
+    if not os.path.exists(thumb):
+        g.F("place", "thumbnail", "thumbnail.png (or .gif) is missing")
+    else:
+        check_size(g, "thumbnail", measure(thumb), THUMB)
+        if os.path.getsize(thumb) > 3 * 1024 * 1024:
+            g.F("place", "thumbnail", "over 3 MB")
+    for sl in slides:
+        f = os.path.join(outdir, f"slide-{int(sl['n']):02d}.png")
+        if not os.path.exists(f):
+            g.F("place", f"slide {sl['n']}", f"{os.path.basename(f)} is missing: render first")
+            continue
+        check_size(g, f"slide {sl['n']}", measure(f), GALLERY)
+
+
+def gate_social(g, spec, outdir, shots, seen):
+    plat = spec.get("platform")
+    if plat not in SOCIAL:
+        g.F("place", "spec", f"platform {plat!r} is not one of {sorted(SOCIAL)}")
+        return
+    cards = spec.get("cards") or []
+    if not 1 <= len(cards) <= CAROUSEL_MAX[plat]:
+        g.F("place", "cards", f"{len(cards)} cards; {plat} takes 1 to {CAROUSEL_MAX[plat]} (LinkedIn documents use linkedin-carousel)")
+    check_captures_used(g, spec, shots)
+    files = []
+    for c in cards:
+        if len((c.get("headline") or "").split()) > 12:
+            g.F("place", f"card {c.get('n')}", "headline over 12 words")
+        f = os.path.join(outdir, f"card-{int(c['n']):02d}.png")
+        if not os.path.exists(f):
+            g.F("place", f"card {c['n']}", f"{os.path.basename(f)} is missing: render first")
+            continue
+        check_size(g, f"card {c['n']}", measure(f), SOCIAL[plat])
+        files.append(f)
+    check_new(g, files, seen, in_set=False)  # a carousel's cards share a layout; each must be new to the campaign
+
+
+def gate_short(g, spec, outdir, shots, seen, base):
+    if spec.get("platform") not in SHORT_PLATFORMS:
+        g.F("place", "spec", f"platform {spec.get('platform')!r} is not one of {SHORT_PLATFORMS}")
+    beats = spec.get("beats") or []
+    if not beats:
+        g.F("complete", "spec", "no beats")
+    elif float(beats[0].get("seconds") or 0) > 3 or not (beats[0].get("text") or "").strip():
+        g.F("place", "beat 1", "the hook: beat 1 has words on screen and lasts 3 seconds or less")
+    for i, b in enumerate(beats, 1):
+        if "focus" in b and not valid_focus(b["focus"]):
+            g.F("place", f"beat {i}", "focus is [x, y, w, h]: fractions of the capture, inside it")
+    check_captures_used(g, spec, shots)
+    audio = spec.get("audio") or {}
+    if audio.get("file") and not (audio.get("license") or "").strip():
+        g.F("honest", "audio", "music or sound without its licence (the brand owns it, or a licence that allows this use)")
+    f = os.path.join(outdir, "short.mp4")
+    if not os.path.exists(f):
+        g.F("place", "short.mp4", "missing: assemble first")
+        return
+    info = measure(f)
+    check_size(g, "short.mp4", info, STORY)
+    if info.get("codec") != "h264" or info.get("pix_fmt") != "yuv420p":
+        g.F("place", "short.mp4", f"must be H.264 yuv420p, not {info.get('codec')} {info.get('pix_fmt')}")
+    sec = info.get("seconds") or 0
+    if not 10 <= sec <= 60:
+        g.F("place", "short.mp4", f"{sec} s; a short is 10 to 60 seconds")
+    elif not SHORT_SECONDS[0] <= sec <= SHORT_SECONDS[1]:
+        g.W("place", "short.mp4", f"{sec} s; launch shorts do best at 15 to 30 seconds")
+    if not 24 <= (info.get("fps") or 0) <= 60:
+        g.F("place", "short.mp4", f"{info.get('fps')} fps; 24 to 60")
+    if info["bytes"] > SHORT_MAX_BYTES:
+        g.F("place", "short.mp4", f"{info['bytes']} bytes; a campaign preview takes 10 MB")
+    if info.get("audio") and not audio.get("file"):
+        g.F("honest", "short.mp4", "has a sound track the spec does not name with its licence")
+    if not os.path.exists(os.path.join(outdir, "cover.jpg")):
+        g.F("place", "cover.jpg", "missing")
+    check_new(g, [f], seen)
+
+
+def check_review(g, spec, outdir):
+    """The maker's own look at the render: full-size stills judged by eye and scored on cinetic's rubric. A film
+    checked only by measurements ships unreadable screens, so a film without a passing look is not finished."""
+    review = spec.get("review")
+    if not isinstance(review, dict):
+        g.F("look", "spec", "no `review`: look at full-size stills of every beat with the vision tool, score cinetic's "
+                            "rubric and record it (see SKILL.md, The look)")
+        return
+    rounds = review.get("rounds")
+    rounds = rounds if isinstance(rounds, list) else []
+    if not rounds:
+        g.F("look", "review", "no rounds: each render is looked at and its fixes listed")
+    elif len(rounds) > REVIEW_ROUNDS:
+        g.F("look", "review", f"{len(rounds)} rounds; after {REVIEW_ROUNDS} return needs_input with what still fails")
+    score = review.get("score")
+    if not isinstance(score, (int, float)) or isinstance(score, bool) or not 0 <= score <= 20:
+        g.F("look", "review.score", "the rubric's score, 0 to 20")
+    elif score < REVIEW_PASS:
+        g.F("look", "review.score", f"{score:g}/20; a film ships at {REVIEW_PASS} or more: fix what the look found")
+    if review.get("open_bugs"):
+        g.F("look", "review.open_bugs", "fix every cut text, overlap, clipped screen or unreadable word first")
+    stills = review.get("stills")
+    stills = stills if isinstance(stills, list) else []
+    beats = spec.get("beats") or []
+    if len(stills) < len(beats):
+        g.F("look", "review.stills", f"{len(stills)} stills for {len(beats)} beats: one full-size still of every beat")
+    for path in stills:
+        if not isinstance(path, str) or not os.path.isfile(os.path.join(outdir, path)):
+            g.F("look", "review.stills", f"{path!r} is not a file in the output folder")
+
+
+def gate_film(g, spec, outdir, shots, seen):
+    beats = spec.get("beats") or []
+    if not beats:
+        g.F("complete", "spec", "no beats")
+    for b in beats:
+        if b.get("job") not in FILM_JOBS:
+            g.F("place", f"beat {b.get('n')}", f"job {b.get('job')!r} is not one of {FILM_JOBS}")
+        if b.get("job") in ("product", "feature") and not b.get("captures"):
+            g.F("real", f"beat {b.get('n')}", "a product beat shows real captures")
+    if not any(b.get("job") in ("product", "feature") for b in beats):
+        g.F("real", "spec", "the film never shows the product working")
+    start = 0.0
+    for b in beats:  # Top launches show the product within a few seconds; a slow open loses the gallery viewer.
+        if b.get("job") in ("product", "feature"):
+            if start > FILM_PRODUCT_BY:
+                g.F("place", f"beat {b.get('n')}", f"the product first shows at {start:g} s; show it by {FILM_PRODUCT_BY:g} s")
+            break
+        start += float(b.get("seconds") or 0)
+    last = beats[-1] if beats else {}
+    if beats and (last.get("job") != "cta" or float(last.get("seconds") or 0) < FILM_END_HOLD):
+        g.F("place", f"beat {last.get('n')}", f"end on a `cta` beat (the address and offer) held {FILM_END_HOLD:g} s or more")
+    check_review(g, spec, outdir)
+    check_captures_used(g, spec, shots)
+    film = os.path.join(outdir, "film.mp4")
+    vertical = os.path.join(outdir, "film-9x16.mp4")
+    if not os.path.exists(film):
+        g.F("place", "film.mp4", "missing: render it with cinetic and copy the final here")
+        return
+    info = measure(film)
+    check_size(g, "film.mp4", info, (1920, 1080))
+    if info.get("codec") != "h264":
+        g.F("place", "film.mp4", f"must be H.264, not {info.get('codec')}")
+    sec = info.get("seconds") or 0
+    if not FILM_SECONDS[0] <= sec <= FILM_SECONDS[1]:
+        g.F("place", "film.mp4", f"{sec} s; a launch film is {FILM_SECONDS[0]} to {FILM_SECONDS[1]} seconds")
+    credits = os.path.join(outdir, "CREDITS.md")
+    if not os.path.exists(credits):
+        g.F("honest", "CREDITS.md", "missing: list the sound, music, logos and pictures with their licences")
+    elif info.get("audio"):
+        with open(credits, encoding="utf-8") as f:
+            text = f.read().lower()
+        if not any(w in text for w in ("music", "sound", "sfx", "audio")):
+            g.F("honest", "CREDITS.md", "the film has sound, and the credits name none")
+    if not os.path.exists(vertical):
+        g.F("place", "film-9x16.mp4", "missing: run `vertical film.mp4 film-9x16.mp4`")
+    else:
+        v = measure(vertical)
+        check_size(g, "film-9x16.mp4", v, STORY)
+        if (v.get("seconds") or 0) > 60:
+            g.F("place", "film-9x16.mp4", "over 60 seconds")
+    check_new(g, [film], seen)
+
+
+def cmd_check(spec_path, outdir, input_path=None, seen_path=None, claims_path=None, as_json=False):
+    spec = load(spec_path)
+    base = os.path.dirname(os.path.abspath(spec_path))
+    inp = load(input_path) if input_path else {}
+    seen = (load(seen_path).get("assets") or []) if seen_path and os.path.exists(seen_path) else []
+    shots, manifest = shots_of(spec, base)
+    g = Gates()
+    fn = spec.get("function")
+    if spec.get("contract") != 7:
+        g.F("complete", "spec", "contract must be 7")
+    if spec.get("status") == "needs_input":
+        if not spec.get("needs"):
+            g.F("complete", "spec", "needs_input with an empty 'needs' list")
+    elif fn == "product-capture":
+        gate_capture(g, spec, outdir, shots, manifest)
+    else:
+        if not shots:
+            g.F("real", "captures", "no captures manifest: run product-capture first")
+        {"ph-gallery": lambda: gate_gallery(g, spec, outdir, shots),
+         "social-visual": lambda: gate_social(g, spec, outdir, shots, seen),
+         "short-video": lambda: gate_short(g, spec, outdir, shots, seen, base),
+         "launch-film": lambda: gate_film(g, spec, outdir, shots, seen)}.get(
+            fn, lambda: g.F("complete", "spec", f"unknown function {fn!r}"))()
+        check_words(g, spec, inp.get("launch"))
+    if claims_path:
+        check_verdict(g, load(claims_path))
+    if as_json:
+        print(json.dumps({"pass": not g.fails, "fails": g.fails, "warns": g.warns}))
+    else:
+        for line in g.fails + g.warns:
+            print(line)
+        print("PASS" if not g.fails else f"FAIL ({len(g.fails)})")
+    return 0 if not g.fails else 1
+
+
+def cmd_pack(spec_path, input_path):
+    spec, inp = load(spec_path), load(input_path)
+    inp = inp.get("input", inp)
+    named = set((inp.get("brief") or {}).get("material_ids") or [])
+    items = [{k: m.get(k) for k in ("id", "kind", "text", "source", "permission")}
+             for m in inp.get("material") or [] if not named or m.get("id") in named]
+    text = "\n\n".join(f"[{where}]\n{words}" for where, words in screen_words(spec))
+    print(json.dumps({"id": spec.get("function"), "brand": inp.get("brand"), "launch": inp.get("launch"), "items": items,
+                      "drafts": [{"label": "A", "text": text, "claims": spec.get("claims") or [], "derived": []}]},
+                     indent=1, ensure_ascii=False))
+
+
+def cmd_seen(seen_path, files, used_in):
+    data = load(seen_path) if os.path.exists(seen_path) else {"assets": []}
+    for f in files:
+        data["assets"].append({"file": os.path.basename(f), "fingerprint": fingerprint(f), "used_in": used_in,
+                               "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+    dump(data, seen_path)
+    print(f"{len(files)} recorded in {seen_path} ({len(data['assets'])} in all)")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, args in (("capture", ("spec", "outdir")), ("render", ("spec", "outdir")), ("assemble", ("spec", "out")),
+                       ("vertical", ("film", "out")), ("pack", ("spec", "input"))):
+        p = sub.add_parser(name)
+        for a in args:
+            p.add_argument(a)
+    p = sub.add_parser("measure")
+    p.add_argument("files", nargs="+")
+    p = sub.add_parser("check")
+    p.add_argument("spec")
+    p.add_argument("outdir")
+    p.add_argument("--input")
+    p.add_argument("--seen")
+    p.add_argument("--claims")
+    p.add_argument("--json", action="store_true")
+    p = sub.add_parser("seen")
+    p.add_argument("seen")
+    p.add_argument("files", nargs="+")
+    p.add_argument("--used-in", required=True)
+    a = ap.parse_args()
+    if a.cmd == "capture":
+        cmd_capture(a.spec, a.outdir)
+    elif a.cmd == "render":
+        cmd_render(a.spec, a.outdir)
+    elif a.cmd == "assemble":
+        cmd_assemble(a.spec, a.out)
+    elif a.cmd == "vertical":
+        cmd_vertical(a.film, a.out)
+    elif a.cmd == "measure":
+        print(json.dumps([measure(f) for f in a.files], indent=1))
+    elif a.cmd == "check":
+        return cmd_check(a.spec, a.outdir, a.input, a.seen, a.claims, a.json)
+    elif a.cmd == "pack":
+        cmd_pack(a.spec, a.input)
+    elif a.cmd == "seen":
+        cmd_seen(a.seen, a.files, a.used_in)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -19,7 +19,7 @@ from tests import oma_campaign_fixtures
 bundle = oma_campaign_fixtures.bundle
 DEMO_AGENTS = oma_campaign_fixtures.DEMO_AGENTS
 DEMO_ROSTER = (*DEMO_AGENTS, "demo__analyst")
-BASE_TOOLSETS = {"file", "terminal", "web", "skills", "memory", "session_search", "browser"}
+BASE_TOOLSETS = {"file", "terminal", "web", "skills", "memory", "session_search", "browser", "vision"}
 
 
 def _release_now() -> str:
@@ -1367,7 +1367,7 @@ def test_campaign_sync_reconciles_only_oma_jobs_and_skills(bundle, capsys):
     assert updated["id"] != managed["id"] and managed["name"] not in by_name
     assert (updated["enabled"], updated["timezone"], updated["prompt"], updated["repeat"]["completed"]) == (
         True, "UTC", "Check new evidence.", 0)
-    assert updated["next_run_at"] and not updated.get("last_run_at")
+    assert updated["next_run_at"] and updated.get("last_run_at")  # a changed job keeps its last run
     assert not by_name["Second review"]["enabled"]
 
     atomic_config_replace(record, {**read_mapping(record), "jobs": [], "oma_skills": []})

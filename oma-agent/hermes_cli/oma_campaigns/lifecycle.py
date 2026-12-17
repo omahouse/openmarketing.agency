@@ -16,8 +16,8 @@ from hermes_cli import kanban_db
 from hermes_cli.config import atomic_config_write, read_user_config_raw
 from hermes_cli.config_backend import require_file_tooling
 from hermes_cli.kanban_db_connect import _dispatch_tick_lock, connect_closing
-from hermes_cli.oma_campaigns.kickoff import queue_kickoff
 from hermes_cli.oma_campaigns.kickoff import pending as kickoff_pending
+from hermes_cli.oma_campaigns.kickoff import queue_kickoff
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock, _status, ensure_analyst
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
 from hermes_cli.oma_campaigns.plan_review import on_resume as review_plan_on_resume
@@ -230,10 +230,12 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
         if analyst.name not in config["agents"]:
             config = ensure_analyst(home, path, config)
             profiles.append(analyst)
-        from hermes_cli.oma_campaigns.sync import refresh_agent_skills
+        from hermes_cli.oma_campaigns.sync import refresh_agent_skills, refresh_role_souls
 
-        # Roles start again on the bundle's current skills, not the copies from before the pause.
+        # Roles start again on the bundle's current skills and OMA's current soul sections, not the copies from
+        # before the pause.
         refresh_agent_skills(home, config["agents"])
+        refresh_role_souls(home, campaign_id)
         mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
         if mode == "control":
             _control_cron(profiles, park=True)
@@ -243,12 +245,19 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
             ensure_job(analyst)
         _set_jobs_paused(profiles, paused=False)
         # Queue a play's kickoff before any job can act on a campaign that isn't set up yet.
+        # A play's kickoff cards are its first work, so its role jobs wait for their own slot on every
+        # start, also a role job that has not run yet or that a plan change made again.
+        has_kickoff = bool(config.get("kickoff"))
         first_start = kickoff_pending(config)
         config = queue_kickoff(home, config, status["kanban_board"])
+        if first_start:
+            from hermes_cli.oma_campaigns.app_logins import queue_check_at_start
+
+            queue_check_at_start(home, config)
         if mode != "control":
             if mode in ("yolo", "approve"):
                 _activate_new_jobs(profiles)
-            _prepare_recurring_jobs(profiles, first_runs=not first_start)
+            _prepare_recurring_jobs(profiles, first_runs=not has_kickoff)
         config = review_plan_on_resume(home, config, status["kanban_board"])
         ask_for_flow(home, config, status["kanban_board"])
         atomic_config_write(path, {**config, "lifecycle_state": "resumed"})

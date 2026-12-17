@@ -158,7 +158,7 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
         maintenance_config = load_user_config_effective(maintenance / "config.yaml")
         assert "kanban" in maintenance_config["agent"]["enabled_toolsets"]
         assert _get_platform_tools(maintenance_config, "cli") == {
-            "file", "terminal", "skills", "memory", "session_search", "web", "browser", "camofox", "kanban",
+            "file", "terminal", "skills", "memory", "session_search", "web", "browser", "vision", "camofox", "kanban",
         }
         assert maintenance_config["tools"]["tool_search"]["eager_toolsets"] == ["file", "terminal", "skills", "memory"]
         assert maintenance_config["tools"]["tool_search"]["listing"] == "off"
@@ -200,7 +200,7 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
     assert not (home / "skills" / "oma-operations").exists()
     path = home / "config.yaml"
     content = path.read_text(encoding="utf-8")
-    enabled = ["file", "terminal", "web", "skills", "memory", "session_search", "browser", "camofox"]
+    enabled = ["file", "terminal", "web", "skills", "memory", "session_search", "browser", "vision", "camofox"]
     eager = ["file", "terminal", "skills", "memory"]
     if entry == "install":
         enabled.extend(["clarify", "kanban"])

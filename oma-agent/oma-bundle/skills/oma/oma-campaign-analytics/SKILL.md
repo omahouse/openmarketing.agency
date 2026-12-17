@@ -36,8 +36,8 @@ Don't use for: changing goals or plans or `learnings.md` (`oma-learning`), or pe
 
 Run every command in `terminal` with the prefix `hermes --run-module hermes_cli.oma_campaigns`. `<id>` is your
 campaign id, your profile name before `__orchestrator`; the analyst's profile is `<id>__analyst`. OMA refuses
-`analytics-refresh` for any other campaign. `analytics-plan-save` is not yours: OMA refuses it from the
-orchestrator.
+`analytics-refresh` for any other campaign. `analytics-plan-save` and `analytics-plan-gap` are not yours: OMA
+refuses them from the orchestrator.
 
 ## Quick Reference
 
@@ -93,8 +93,11 @@ queues the analyst a repair card.
 
 ## Pitfalls
 
-- Never run `analytics-plan-save`, `analytics-save` or any `analytics-collector-*` write command, and never write
-  collector code. Ask the analyst.
+- Never run `analytics-plan-save`, `analytics-plan-gap`, `analytics-save` or any `analytics-collector-*` write
+  command, and never write collector code. Ask the analyst.
+- A measure can move from `measures` to `gaps` with no new `created_at`: the analyst runs `analytics-plan-gap` when
+  its source can't give it. That is expected, not a failure. Ask for it back only when a newly connected tool can
+  measure it, and never ask the owner to add tracking.
 - Don't create a second analyst card for a change an open one already covers. Add a `kanban_comment` to it.
 - Don't refresh again and again. One queued or running refresh is enough, and a request while one is in progress
   doesn't add another.

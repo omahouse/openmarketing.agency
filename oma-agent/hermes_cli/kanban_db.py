@@ -1140,6 +1140,26 @@ def _normalize_task_skills(skills: Optional[Iterable[str]]) -> Optional[list[str
     return cleaned
 
 
+def _refuse_reserved_skills(skills: Optional[list[str]], assignee: Optional[str]) -> None:
+    """Refuse a skill OMA reserves for another profile (a team lead's ``oma-campaign-state`` on a
+    publisher card): the assignee can never load it, so the card would only tell its worker to."""
+    if not skills or not assignee:
+        return
+    from hermes_constants import PROFILE_ID_RE, get_default_hermes_root
+    if assignee != "default" and not PROFILE_ID_RE.fullmatch(assignee):
+        return
+    from agent.skill_selection import profile_excluded_skills
+    root = get_default_hermes_root()
+    home = root if assignee == "default" else root / "profiles" / assignee
+    reserved = [s for s in skills if s in profile_excluded_skills(home, include_pruned=False)]
+    if reserved:
+        quoted = ", ".join(repr(s) for s in reserved)
+        raise ValueError(
+            f"{quoted}: profile {assignee!r} can't load this skill (OMA keeps it for another profile). "
+            "Leave it off the card and write the steps the worker needs in the card body."
+        )
+
+
 def create_task(
     conn: sqlite3.Connection, *, title: str, body: Optional[str] = None,
     user_summary: Optional[str] = None,
@@ -1216,6 +1236,7 @@ def create_task(
     )
     parents = tuple(p for p in parents if p)
     skills_list = _normalize_task_skills(skills)
+    _refuse_reserved_skills(skills_list, assignee)
 
     # Idempotency check BEFORE the write txn (no lock held); a concurrent-create
     # race may insert twice, the next lookup stabilises on the newest.

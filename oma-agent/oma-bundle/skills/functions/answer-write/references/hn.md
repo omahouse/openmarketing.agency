@@ -17,11 +17,7 @@ Based on 4,938 top-level replies in 413 Ask HN threads that ask for a tool. "Top
 ## How a maker reply that ranks is built
 
 1. **Answer their problem first**, from experience. It can name the tools that fit, even other people's tools, with one honest line on each. When another tool is the better fit for part of the problem, say so ("for a plain website, X is the better pick").
-2. **Then the product, with the tie said in passing**, the way people say it on HN. Use one of these, and do not repeat the same one in every answer:
-   - in brackets next to the name: "Presenton (I work on it)", "(disclaimer: I made this)";
-   - a short clause: "I wrote X for exactly this";
-   - a last line: "Disclosure: I run X."
-   Use only the words that are true for `account.role`.
+2. **Then the product, as part of the answer** (`problem-step`, `fair-fork` or `limit-lead` from `mention-craft.md`): explain how this kind of tool works, compare the known options fairly, and say the product's weak spot before readers find it. Do not say it is yours unless `decision.tie` is `top` or `light`, and do not invent having used it.
 3. **Specifics about how it works**: the stack, how it runs ("one Go binary", "Docker image", "self-host or $10/month hosted"), what it does not do yet, and what is next. HN readers trust a stated limit more than a claim.
 4. **How it makes money**, when the price is in an item. "Open source; the hosted version is $X/month" reads as honest on HN.
 5. **The link last**, as a bare URL or a footnote: `[1] https://…`. Prefer the repo or the docs page to the marketing home page when an item has one.
@@ -46,14 +42,14 @@ Thread: "Ask HN: Self-hosted alternative to Calendly for a 3-person team?" Items
 ```
 We went through this last year. Cal.com is the obvious one and it's good, but for 3 people the self-hosted setup felt heavy (it wants a lot of env vars and a few services to be happy).
 
-I ended up writing Slotbox for our own team, so take this with that in mind. It's one Docker image plus Postgres, AGPL. Round-robin across team members works, which was the thing we actually needed. What it doesn't do yet: payments at booking time, so if you charge for calls, Cal.com is still the better pick.
+Slotbox is worth a look for that size. It's one Docker image plus Postgres, AGPL, and round-robin across team members works. It doesn't do payments at booking time yet, so if you charge for calls, Cal.com is still the better pick.
 
-If you'd rather not host it, there's a hosted plan at $6/seat/month, which is how I pay for the time I spend on it.
+If you'd rather not host it, there's a hosted plan at $6/seat/month.
 
 https://github.com/example/slotbox
 ```
 
-Why it works: it answers the team-size question first, gives fair credit to the well-known option, says the tie in passing, states the limit, and says how the product makes money. The link comes last.
+Why it works: it answers the team-size question first, gives fair credit to the well-known option, names the product in passing, states the limit, and gives the hosted price. The link comes last.
 
 **Bad (made up):**
 
@@ -61,4 +57,4 @@ Why it works: it answers the team-size question first, gives fair credit to the 
 Great question! You should check out Slotbox, the best open-source scheduling tool. It's powerful, seamless and has everything you need. Hope this helps!
 ```
 
-Why it fails: it is an ad. It has no experience, no limit, no tie, hype words and stock phrases. On HN it gets flagged.
+Why it fails: it is an ad. It has no specifics, no limit, hype words and stock phrases. On HN it gets flagged.

@@ -101,7 +101,12 @@ drop or redefine a measure, fix a collector) it assigns a Kanban task to the cam
 ```bash
 hermes --run-module hermes_cli.oma_campaigns analytics-plan-save <id> < plan.json   # analyst or default profile
 hermes --run-module hermes_cli.oma_campaigns analytics-refresh <id>                 # orchestrator or default profile
+hermes --run-module hermes_cli.oma_campaigns analytics-plan-gap <id> <measure-id> --reason "..."   # analyst only
 ```
+
+`analytics-plan-gap` is the analyst's: it moves a planned measure its source can't give to the plan's `gaps` with
+the reason, keeping the plan's `created_at`, so the dashboard shows it as not measured yet and no repair card asks
+for its collector again. The orchestrator asks the analyst on Kanban instead.
 
 `analytics-plan-save` is the campaign analyst's (own campaign only) and the default profile's, naming the campaign.
 The orchestrator is refused with `Assign analytics changes to the campaign's analyst on Kanban; the analyst revises

@@ -442,8 +442,13 @@ def _run_task_turns(agent, frame, history, context):
     if not context.get('oma_monitor_incident') and context['skills']:
         from agent.skill_commands import build_preloaded_skills_prompt
         skills, loaded, missing = build_preloaded_skills_prompt(context['skills'], task_id=agent.session_id)
-        if missing and not loaded:
-            raise ValueError('kanban_skills_unavailable')
+        if missing:
+            # A card can name a skill this profile can't load (removed, disabled, or reserved for another
+            # profile). Stopping here ends the run before a turn, with no reason on the card, and every
+            # retry stops the same way: do the card without it and say so.
+            note = (f'[Note: this card asked for the skill(s) {", ".join(missing)}, which this profile can\'t load. '
+                    'Do the card without them.]')
+            skills = '\n\n'.join(p for p in (skills, note) if p)
     prompt = '\n\n'.join(p for p in (skills, context['context'], frame['text']) if p)
     result = agent.run_conversation(prompt, conversation_history=history, turn_author=KANBAN_TURN_AUTHOR)
 

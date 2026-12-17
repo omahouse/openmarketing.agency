@@ -70,7 +70,10 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
     limits = rule["post" if kind == "post" else "reply"]
     content = draft.get("content") or {}
     text = content.get("text") or ""
-    media = content.get("media") or []
+    every: list = [item for item in content.get("media") or [] if isinstance(item, dict)]
+    # A cover goes with the video; it isn't one of the post's pictures, so it doesn't count against them.
+    covers = [item for item in every if item.get("role") == "cover"]
+    media = [item for item in every if item.get("role") != "cover"]
     name, guide = rule["name"], channel_file(platform)
     errors: list[str] = []
     warnings: list[str] = []
@@ -78,6 +81,8 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
         errors.append(f"{name} doesn't let OMA send this {action(draft).replace('_', ' ')} through its API. Set "
                       f"delivery to person so the owner sends it from the app (see {guide}).")
         return errors, warnings
+    if covers and kind != "post":
+        errors.append("Only a video post takes a cover image; leave `role: cover` out of this reply.")
     if kind == "post":
         allowed = limits.get("media_kinds", [])
         if limits.get("media") == "required" and not media:
@@ -91,9 +96,15 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
             errors.append(f"{name} posts take at most {limits['max_media']} media items; this has {len(media)}.")
         if limits.get("single_video") and any(item.get("kind") == "video" for item in media) and len(media) > 1:
             errors.append(f"A {name} video post has exactly one video and nothing else.")
+        if covers:
+            videos = [item for item in media if item.get("kind") == "video"]
+            if not limits.get("cover"):
+                errors.append(f"{name} doesn't take a cover image for a video through its API; leave the cover out.")
+            elif len(covers) > 1 or covers[0].get("kind") != "image" or len(videos) != 1:
+                errors.append(f"A {name} cover is one image (`role: cover`) that goes with the post's one video.")
         if limits.get("public_media_url") and any(not str(item.get("url", "")).startswith("https://")
                                                   and not (limits.get("media_upload") and item.get("preview"))
-                                                  for item in media):
+                                                  for item in every):
             uploads = " or a preview file (`preview`)" if limits.get("media_upload") else ""
             errors.append(f"{name} fetches media from a public link: give every media item a public https `url`"
                           f"{uploads}.")

@@ -11,6 +11,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, CircleAlert, CircleCheck, ClipboardCheck, Globe, Hand } from "lucide-react";
 
+import { updateAppLoginAction } from "@/app/actions/workspace";
+import { AppLoginFix } from "@/components/app-login";
 import { objects } from "@/components/design-system";
 import { PlatformMark } from "@/components/native-preview";
 import { useNow } from "@/components/use-now";
@@ -21,6 +23,8 @@ import type { OpenStep } from "@/lib/first-session";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublicationGroup } from "@/lib/server/agent-publications";
 import type { BlockedTasks } from "@/lib/server/blocked-tasks";
+import type { CampaignAppLogin } from "@/lib/server/agent-workspace";
+import { appLoginCheckTitle } from "@/lib/campaign-tools-view";
 import { personPosts, youPostStatus } from "@/lib/you-post";
 
 import { useAsked } from "./asked";
@@ -72,7 +76,7 @@ function ChannelMark({ channel, platform }: { channel: string; platform: string 
   return <PlatformMark platform={channel === "web" || channel === "email" ? platform : channel} size={18} />;
 }
 
-export function ApprovalQueue({ groups, campaign, error, initial, blocked, focusTask, step }: {
+export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLogins = {}, focusTask, step }: {
   groups: CampaignPublicationGroup[];
   /** The campaign the page's address names: chosen in the campaign filter. */
   campaign?: string;
@@ -81,6 +85,8 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
   initial?: { campaignId: string; publicationId: string };
   /** Tasks stopped until someone answers them. */
   blocked?: BlockedTasks;
+  /** Each campaign's product sign-in, for a blocked sign-in check to offer the form that fixes it. */
+  appLogins?: Record<string, CampaignAppLogin>;
   /** The blocked task this page's own link names (`board/id`): opened. */
   focusTask?: string;
   /** The first-session step still open, which the page passes only when nothing waits: "All caught up" names it. */
@@ -192,8 +198,11 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
     if (row.type === "task") {
       const { task } = row;
       // A task has no page or platform to name, so the head says what state it is in, and the line below names its agent.
-      return <TaskBlocker key={row.key} task={task} onDone={done} head={<>
-        <DetailHead mark={<RowMark row={row} size={24} />} place={task.stopped ? "Paused by OMA" : "Needs you"}
+      const login = task.campaign && task.title === appLoginCheckTitle ? appLogins[task.campaign.id] : undefined;
+      const fix = login && task.campaign && <AppLoginFix campaignId={task.campaign.id} login={login} update={updateAppLoginAction}
+        onSaved={() => done(`Saved. ${login.saved ? "OMA tries the new account." : "OMA tries it."}`)} />;
+      return <TaskBlocker key={row.key} task={task} onDone={done} fix={fix || undefined} head={<>
+        <DetailHead mark={<RowMark row={row} size={24} />} place={task.stopped ? "Paused by OMA" : "Blocked"}
           campaign={rowWhere(row) || undefined} pager={pager} />
         <ByLine role={task.assignee ? agentRole(task.assignee) : "lead"} name={rowPlace(row)} when={times.long} />
       </>} />;

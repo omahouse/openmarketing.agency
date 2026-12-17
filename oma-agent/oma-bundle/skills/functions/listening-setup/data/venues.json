@@ -9,11 +9,21 @@
     "max_age_hours": "after this, the thread is too old to answer", "delivery": "who posts the answers on a site: oma = OMA posts through the campaign's connected account once the answer is approved (or at once in yolo mode); person = a \"you post\" draft the owner posts from their own account. The owner's choice in listen.owner.delivery wins"
   },
   "caps": {
-    "answers_per_day": 3,
-    "answers_per_community_per_day": 2,
-    "product_share": 0.33,
-    "share_window_days": 30,
-    "share_min_answers": 3
+   "answers_per_day": 3,
+   "answers_per_community_per_day": 2,
+   "product_share": 0.33,
+   "share_window_days": 30,
+   "share_min_answers": 3,
+   "product_per_site_per_day": {
+    "reddit": 1
+   },
+   "min_gap_hours": {
+    "reddit": 6
+   },
+   "removed_pause_days": 3,
+   "removed_pause_sites": [
+    "reddit"
+   ]
   },
   "delivery": {"reddit": "oma", "default": "person"},
   "default": {"promotion": "check", "tie": "any", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA1", "RA4", "RA7", "RA9"],
@@ -25,9 +35,9 @@
                       "note": "Forums and communities on their own sites (Indie Hackers, Quora, vendor forums). Read each forum's rules before the first answer."},
     "stackexchange": {"promotion": "allowed", "tie": "any", "link": "ok", "aim_chars": 500, "max_chars": 700, "max_age_hours": 168, "rows": ["RC1", "RC2", "RC4", "RC9"],
                       "note": "The answer must be complete without the link. Say the tie in the answer when it names the product."},
-    "x":             {"promotion": "allowed", "tie": "any", "link": "if_asked", "aim_chars": 120, "max_chars": 280, "max_age_hours": 12, "rows": ["RD4", "RD5", "RD7"],
+    "x":             {"promotion": "allowed", "tie": "any", "link": "if_asked", "aim_chars": 100, "max_chars": 200, "max_age_hours": 12, "rows": ["RD4", "RD5", "RD7"],
                       "note": "Short. One reply, not several."},
-    "threads":       {"promotion": "check", "tie": "any", "link": "if_asked", "aim_chars": 150, "max_chars": 500, "max_age_hours": 12, "rows": ["RG4", "RG5", "RG6", "RG7"],
+    "threads":       {"promotion": "check", "tie": "any", "link": "if_asked", "aim_chars": 160, "max_chars": 300, "max_age_hours": 12, "rows": ["RG4", "RG5", "RG6", "RG7"],
                       "note": "Short, like a reply between people. One post holds 500 characters. The lengths are a first guess: the library has no Threads replies yet."},
     "facebook":      {"promotion": "check", "tie": "any", "link": "no", "aim_chars": 250, "max_chars": 500, "max_age_hours": 48, "rows": ["RG1", "RG2", "RG3"],
                       "note": "Public groups only. Each group sets its own rules: read them at setup and add a row 'facebook:<group>'. If they cannot be read, that row gets promotion 'banned'. Only members can comment. The lengths are a first guess: the library has no Facebook replies yet."},
