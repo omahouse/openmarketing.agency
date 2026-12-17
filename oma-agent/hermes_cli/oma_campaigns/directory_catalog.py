@@ -114,11 +114,13 @@ def has_captcha(directory: dict) -> bool:
     return str(directory.get("captcha") or "None seen").strip().casefold() not in ("none seen", "none", "")
 
 
-_SOCIAL_SIGN_IN = {"google", "github"}
+_SOCIAL_SIGN_IN = {"google", "github", "gitlab", "microsoft", "discord", "x", "twitter", "linkedin", "facebook",
+                   "apple", "slack"}
 
 
 def social_sign_in_only(directory: dict) -> bool:
-    """Whether the research saw only Google or GitHub sign-in, which OMA's own inbox account cannot use."""
+    """Whether the research saw only outside-account sign-in (Google, GitHub, Microsoft...), which OMA's own inbox
+    account cannot use."""
     methods = {str(method).strip().casefold() for method in directory.get("sign_in") or []}
     return bool(methods) and methods <= _SOCIAL_SIGN_IN
 

@@ -28,7 +28,12 @@ workflow every listing follows are in [directory listings](../../references/dire
    never a second submission), then reads its submit form (fields, limits, required, every list's options, badge and
    link rules). Only the publisher signs in to directories, so when the form sits behind a sign-in the researcher
    hands the read to the publisher: it signs in or signs up with `directory-account` on the listing inbox, reads the
-   live form the same way and stops before submit. A form read from help pages alone is never drafted from. The
+   live form the same way and stops before submit. A form read from help pages alone is never drafted from. When
+   the read rules the directory out (paid only; sign-in only with an outside account such as Google, GitHub,
+   Microsoft or Discord, which OMA's inbox account can't use; entry rules the product doesn't meet; the same site as
+   another directory), it records `directory-existing skip <id> --reason paid|sign_in|not_a_fit|same_site` with a
+   one-line detail and archives that directory's listing card, so no writer run is spent and the next review
+   refills the place. Otherwise the
    writer runs `listing-copy` (job `fit`) and saves the
    `directory-listing` draft; the owner approves it; the publisher delivers it from its own card.
 3. **Each daily review:** save the three commands' output, run `shortlist.py`, and do what it says: queue the picks,

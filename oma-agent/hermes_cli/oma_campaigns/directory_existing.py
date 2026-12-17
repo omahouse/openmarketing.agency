@@ -7,7 +7,9 @@ directory and recording what it found. A directory that already lists the produc
 update queue, which the campaign works through once every new listing is done.
 
 Directories OMA does not list on are recorded too: paid-only listings, kept for one question once every free listing
-is done, and directories that sign in only with Google or GitHub, which OMA's own inbox account cannot use.
+is done; directories that sign in only with an outside account (Google, GitHub, Microsoft, Discord...), which OMA's
+own inbox account cannot use; and directories whose own read ruled them out (entry rules the product doesn't meet,
+or the same site as another directory).
 """
 
 from __future__ import annotations
@@ -31,9 +33,12 @@ EXISTING = "existing-listings.json"
 _URL_LOOKUPS = {"curlship", "shapeless-directory", "toolfound-mcp", "azn8"}
 _LISTED = {"live", "queued", "existing", "submitted", "awaiting_email", "awaiting_badge"}
 _MAX_RECORDS = 2000
-SKIP_REASONS = {"paid": "paid listing only", "sign_in": "signs in only with Google or GitHub",
+SKIP_REASONS = {"paid": "paid listing only",
+                "sign_in": "signs in only with an outside account (Google, GitHub, Microsoft, Discord...)",
                 "broken": "its own submission form doesn't work",
-                "captcha": "needs a person for its CAPTCHA (OMA asks about these once the others are done)"}
+                "captcha": "needs a person for its CAPTCHA (OMA asks about these once the others are done)",
+                "not_a_fit": "its own entry rules turn this product down (stage, customers, team, email domain...)",
+                "same_site": "the same site as another directory, so one listing covers both"}
 _SUBMITTED_STATES = {"submitting", "awaiting-verification", "verifying", "ready-to-publish", "publishing-listing",
                      "queued", "live", "unknown"}
 # A blocked attempt counts only when the form went out or the directory already held the product.
@@ -123,7 +128,8 @@ def record(home: Path, campaign_id: str, directory_id: str, *, listed: bool, url
 
 def skip(home: Path, campaign_id: str, directory_id: str, reason: str, *, detail: str | None = None,
          how: str = "publisher") -> dict:
-    """Record that OMA does not list on this directory: paid-only, or Google/GitHub sign-in only."""
+    """Record that OMA does not list on this directory: paid-only, outside-account sign-in only, or ruled out by its
+    own read (entry rules, the same site as another directory)."""
     name = _known(directory_id)
     if reason not in SKIP_REASONS:
         raise ExistingListingError("The reason is " + ", ".join(SKIP_REASONS) + ".")

@@ -1039,8 +1039,9 @@ def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask") 
             f"{_captcha_guidance(command, publication_id, revision, 'the directory', captcha)}Never pay and never ask whether to pay: when the directory offers only a paid "
             "listing, finish at once with `error` \"Paid listing only on <directory>: <price>\" and `next_step` "
             "`paid_only`; OMA skips it and asks the person about paid directories once every free listing is done. "
-            "When it signs in only with Google or GitHub (no email sign-up or magic link), finish with `error` "
-            "\"<directory> signs in only with Google or GitHub\" and `next_step` `sign_in_only`. If the directory "
+            "When it signs in only with an outside account such as Google, GitHub, Microsoft or Discord (no email "
+            "sign-up or magic link), finish with `error` "
+            "\"<directory> signs in only with <those methods>\" and `next_step` `sign_in_only`. If the directory "
             "already lists or "
             "holds this product, do not submit again: finish with `error` \"Already listed on <directory>: "
             "<listing URL>\" and `next_step` `already_listed`.")

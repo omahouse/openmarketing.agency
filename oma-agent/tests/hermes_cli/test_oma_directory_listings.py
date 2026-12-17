@@ -886,11 +886,21 @@ def test_paid_and_social_sign_in_directories_are_skipped_and_earlier_submissions
     directory_existing.record(home, "demo", "tracxn-com", listed=False)
     assert directory_existing.skipped(home, "demo", "tracxn-com")["skipped"] == "paid"
 
-    # A directory the catalog shows with only Google or GitHub sign-in is skipped before any draft.
+    # A directory the catalog shows with only outside-account sign-in is skipped before any draft.
     (social,) = directory_existing.check(home, "demo", ["weliketools-com"])
     assert (social["skipped"], social["how"]) == ("sign_in", "catalog")
-    with pytest.raises(publications.PublicationError, match="signs in only with Google or GitHub"):
+    with pytest.raises(publications.PublicationError, match="signs in only with an outside account"):
         publications.save_publication(home, "demo", AUTHOR, {**DRAFT, "platform": "weliketools-com"})
+
+    # A form read that rules a directory out records why, and no draft is saved for it.
+    for directory_id, reason, shown in (("trustradius-com", "not_a_fit", "entry rules turn this product down"),
+                                        ("betapage-co", "same_site", "the same site as another directory")):
+        directory_existing.skip(home, "demo", directory_id, reason, detail="Read on its submit page", how="researcher")
+        assert (directory_existing.skipped(home, "demo", directory_id) or {}).get("skipped") == reason
+        with pytest.raises(publications.PublicationError, match=shown):
+            publications.save_publication(home, "demo", AUTHOR, {**DRAFT, "platform": directory_id})
+    with pytest.raises(directory_existing.ExistingListingError, match="The reason is"):
+        directory_existing.skip(home, "demo", "saashub-com", "too_slow")
 
     # A directory OMA already sent the product to, in any campaign, counts as listed in a fresh check.
     sent_id, sent_token = _claimed_browser_listing(home, "dodopayments-com")
@@ -907,6 +917,7 @@ def test_directory_search_leaves_out_social_sign_in_only_directories_unless_aske
     from hermes_cli.oma_campaigns.directory_catalog import match_directories, social_sign_in_only
 
     assert social_sign_in_only({"sign_in": ["Google", "GitHub"]})
+    assert social_sign_in_only({"sign_in": ["Google", "GitHub", "Microsoft", "Discord"]})
     assert not social_sign_in_only({"sign_in": ["Google", "Email"]}) and not social_sign_in_only({"sign_in": []})
     found = {item["id"] for item in match_directories("tools", limit=100, skip_social_sign_in=True)}
     everything = {item["id"] for item in match_directories("tools", limit=100)}

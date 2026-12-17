@@ -212,7 +212,7 @@ def main(argv=None) -> int:
     directories.add_argument("--niche")
     directories.add_argument("--automated", action="store_true", help="Show directories with supported automatic submission")
     directories.add_argument("--include-social-sign-in", action="store_true",
-                             help="Also show directories that sign in only with Google or GitHub (skipped by default)")
+                             help="Also show directories that sign in only with an outside account (skipped by default)")
     directories.add_argument("--min-dr", type=int, help="Leave out directories below this Domain Rating")
     directories.add_argument("--limit", type=int, default=20)
     submit = commands.add_parser("directory-submit", help="Queue an approved directory listing from the publisher task")
@@ -246,8 +246,9 @@ def main(argv=None) -> int:
     existing.add_argument("--inbox", help="check: the listing inbox, for directories that look up by maker email")
     existing.add_argument("--outcome", choices=("accurate", "updated", "needs_person"),
                           help="reviewed: what the check of an existing listing found")
-    existing.add_argument("--reason", choices=("paid", "sign_in", "broken", "captcha"),
-                          help="skip: paid-only listing, sign-in only with Google or GitHub, or a broken form; list: only these skips")
+    existing.add_argument("--reason", choices=("paid", "sign_in", "broken", "captcha", "not_a_fit", "same_site"),
+                          help="skip: paid-only listing, sign-in only with an outside account, a broken form, entry "
+                               "rules the product doesn't meet, or the same site as another directory; list: only these skips")
     existing.add_argument("--detail", help="skip: what the directory showed, such as its price")
     imap = commands.add_parser("directory-imap",
                                help="Save IMAP access for a listing inbox that is not on Gmail (JSON on stdin)")
