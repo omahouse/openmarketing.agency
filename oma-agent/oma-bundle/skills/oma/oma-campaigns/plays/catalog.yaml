@@ -32,7 +32,7 @@ plays:
     api_posts_only: []
     path: plays/buying-intent-listening/play.yaml
   - id: founder-posts
-    version: 17
+    version: 18
     name: Founder Posts on LinkedIn and X
     summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
     product_types:
