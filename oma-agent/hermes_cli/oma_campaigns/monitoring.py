@@ -82,6 +82,8 @@ Reply with one JSON object and nothing else:
 
 Rules: 3 to 10 measures, 1 to 4 of them headline. Use only connected tools or oma-publications as a source; \
 put a measure the goals ask for but no connected tool can supply under gaps, with what would make it measurable. \
+An oma-publications measure can use only the publication fields listed for that source; a measure that needs \
+anything else, such as a campaign file or the date a fact was checked, goes under gaps too. \
 Prefer rates and outcomes over raw volume, and per-send or 28-day windows over all-time totals. Never invent a \
 source, a tool or a number."""
 
@@ -224,6 +226,34 @@ def save_plan(home: Path, campaign_id: str, plan: dict, digest: str) -> dict:
     return record
 
 
+def move_to_gap(home: Path, campaign_id: str, measure_id: str, reason: str) -> dict:
+    """The analyst found that a planned measure's source can't give it (an event the property doesn't record, data
+    no tool reaches). It leaves the measures for the gaps: the dashboard shows it as not measured yet, and no repair
+    card asks for its collector again. The plan keeps its context, so the next start doesn't plan it again."""
+    plan = read_plan(home, campaign_id)
+    if not plan:
+        raise MonitoringError("No monitoring plan is saved yet.")
+    measure = next((item for item in plan.get("measures", []) if item.get("id") == measure_id), None)
+    if measure is None:
+        raise MonitoringError(f"`{measure_id}` is not a measure in this campaign's plan.")
+    if collected_by_oma(measure):
+        raise MonitoringError(f"OMA saves `{measure_id}` itself; it is never a gap.")
+    gap = {"label": " ".join(str(measure.get("label") or measure_id).split())[:80],
+           "reason": _text({"reason": reason}, "reason", 200, "gap")}
+    directory, _ = _campaign(home, campaign_id)
+    record = {**plan, "measures": [item for item in plan["measures"] if item is not measure],
+              "gaps": [*(item for item in plan.get("gaps", []) if item.get("label") != gap["label"]), gap]}
+    atomic_write_text(_member(directory, PLAN_FILE), json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+    return {"campaign_id": campaign_id, "moved": measure_id, "gap": gap}
+
+
+def _gap_line(campaign_id: str) -> str:
+    return (f"A measure its source can't give (an event the property doesn't record, data none of your tools "
+            f"reaches) moves to the plan's gaps: `{CLI} analytics-plan-gap {campaign_id} <measure-id> --reason "
+            "\"<what is missing and what would make it measurable>\"`. The dashboard then shows it as not measured "
+            "yet. Don't open a card for it, and don't ask the owner to add tracking.")
+
+
 def _measure_lines(plan: dict) -> list[str]:
     lines = []
     for measure in plan["measures"]:
@@ -248,7 +278,7 @@ def _task_body(plan: dict, campaign_id: str) -> str:
     """Step 1: write one collector per measure. The code, not the model, fetches on every refresh."""
     lines = [plan["summary"], "", "Write a data collector for each measure:", *_measure_lines(plan)]
     if plan["gaps"]:
-        lines += ["", "Not measurable yet (report, don't work around):"]
+        lines += ["", "Not measurable yet (already in the plan's gaps; don't work around them):"]
         lines += [f"- {gap['label']}: {gap['reason']}" for gap in plan["gaps"]]
     lines += [
         "",
@@ -282,10 +312,11 @@ def _task_body(plan: dict, campaign_id: str) -> str:
         f"Save each with `{CLI} analytics-collector-save {campaign_id} <measure-id> < collector.py`. "
         "A rejected save says why; fix and save again.",
         f"OMA saves `{PUBLICATIONS}` {' and '.join(f'`{name}`' for name in BUILTIN_METRICS[PUBLICATIONS])} itself, "
-        "so those aren't listed here. Measures you can't reach: say which and why in your completion summary, and "
-        "complete the card. A tool that isn't connected is never a blocker: never block this card or open a card "
-        "asking the person to connect it, since Campaign → Tools already shows them every tool that isn't "
-        "connected; the measure is written once the tool is.",
+        "so those aren't listed here.",
+        _gap_line(campaign_id),
+        "A tool that isn't connected is never a blocker: never block this card or open a card asking the person to "
+        "connect it, since Campaign → Tools already shows them every tool that isn't connected; the measure is "
+        "written once the tool is.",
         f"Read the plan with `{CLI} analytics-plan {campaign_id}`. The next card tests your collectors.",
     ]
     return "\n".join(lines)
@@ -305,10 +336,10 @@ def _test_body(plan: dict, campaign_id: str) -> str:
         f"4. When every collector you could write passes, run `{CLI} analytics-collect {campaign_id}` to save "
         "the first observations.",
         f"`{CLI} analytics-collectors {campaign_id}` lists each collector's state; its `missing` list must be "
-        "empty when you finish. A measure you truly can't collect is a failure to report, not a pass: reply with "
-        "what passed, what you fixed, and which measures are still missing and why, and complete the card. A "
-        "measure missing only because its tool isn't connected never blocks this card or asks the person to "
-        "connect it.",
+        "empty when you finish.",
+        _gap_line(campaign_id),
+        "Reply with what passed, what you fixed, and which measures moved to gaps and why. A measure missing only "
+        "because its tool isn't connected never blocks this card or asks the person to connect it.",
     ])
 
 
@@ -325,7 +356,10 @@ def _analyst_board(home: Path, campaign_id: str) -> tuple[str, str]:
 def queue_task(home: Path, campaign_id: str, plan: dict) -> str:
     """Hand the plan to the campaign's analyst as two cards: write the collectors, then test them."""
     analyst, board = _analyst_board(home, campaign_id)
-    key = f"oma-monitoring:{campaign_id}:{plan['context']}:{plan['created_at']}"
+    # A revised plan gets its own cards, even one saved within the same second as the plan it replaced.
+    content = sha256(json.dumps([plan["summary"], plan["measures"], plan["gaps"]], sort_keys=True,
+                                ensure_ascii=False).encode()).hexdigest()[:12]
+    key = f"oma-monitoring:{campaign_id}:{plan['context']}:{plan['created_at']}:{content}"
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
         write = kanban_db.create_task(
             conn, board=board, assignee=analyst, created_by="oma-monitoring",
@@ -351,6 +385,7 @@ def queue_repair(home: Path, campaign_id: str, failures: list[dict]) -> str:
         f"collector, save it with "
         f"`{CLI} analytics-collector-save {campaign_id} <measure-id> < collector.py`, and test it with "
         f"`{CLI} analytics-collector-test {campaign_id} <measure-id>`. Only a passing collector runs again.",
+        _gap_line(campaign_id),
         "Reply with what broke and what you changed.",
     ])
     day = datetime.now(UTC).date().isoformat()

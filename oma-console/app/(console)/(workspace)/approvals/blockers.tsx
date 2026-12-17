@@ -9,11 +9,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, CalendarClock, Check, Coins, KeyRound, Plug, RotateCcw, SkipForward, Upload, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarClock, Check, ChevronDown, Coins, KeyRound, Plug, RotateCcw, SkipForward, Upload, X } from "lucide-react";
 
 import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { NativePreview } from "@/components/native-preview";
+import { TaskThread, threadSize } from "@/components/task-thread";
+import { MarkdownContent } from "@/components/workspace-document";
 import { agentDisplayName } from "@/lib/agent-name";
 import { taskPath } from "@/lib/console-links";
 import { platformName } from "@/lib/publication-labels";
@@ -62,13 +64,18 @@ const answerTones = ["lemon", "mint", "sand"] as const;
 
 /**
  * A task that stopped until someone answers it. The card says in plain words what the agent asks, or why OMA paused
- * it; a worker's error output, ids and raw comments stay in the technical details.
+ * it. The task as written and its whole comment thread fold away below; a worker's error output and ids stay in the
+ * technical details.
  */
-export function TaskBlocker({ task, head, onDone }: { task: BlockedTask; head: ReactNode; onDone: (message: string) => void }) {
+export function TaskBlocker({ task, head, onDone, fix }: {
+  task: BlockedTask; head: ReactNode; onDone: (message: string) => void;
+  /** A form that answers the task by fixing its cause, such as a new account for a failed sign-in. */
+  fix?: ReactNode;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState("");
-  const { board, id, title, summary, stopped, reason, details, previews, latest, technical, block, assignee } = task;
+  const { board, id, title, summary, stopped, reason, details, previews, block, assignee } = task;
   const options = stopped ? [] : block?.options ?? [];
   const questions = stopped ? [] : block?.questions ?? [];
   const agent = assignee ? agentDisplayName({ id: assignee, name: assignee }) : "the agent";
@@ -93,10 +100,15 @@ export function TaskBlocker({ task, head, onDone }: { task: BlockedTask; head: R
   return <>
     {head}
     <h2 className="q-h">{title}</h2>
-    <p className="q-p">{summary}</p>
-    {details && <p className="q-details">{details}</p>}
+    {/* Agents write Markdown: links, bold and numbered steps read as such, not as raw syntax. */}
+    <MarkdownContent className="q-p" text={summary} />
+    {details && <MarkdownContent className="q-details" text={details} />}
+    {fix}
     {previews && previews.length > 0 && <TaskPreviews previews={previews} />}
-    {latest && <p className="q-latest"><strong>Latest</strong> {latest}</p>}
+    <details className="q-thread">
+      <summary><ChevronDown size={15} strokeWidth={2.6} aria-hidden="true" />Task and comments ({threadSize(task)})</summary>
+      <TaskThread thread={task} href={taskPath(board, id)} />
+    </details>
     {stopped && <div className="ap-acts">
       <button type="button" className="cb pri q-cush" disabled={Boolean(busy)}
         onClick={() => void answer("retry", { body: retryNote }, `${agent} tries “${title}” again.`)}>
@@ -124,8 +136,7 @@ export function TaskBlocker({ task, head, onDone }: { task: BlockedTask; head: R
     <Technical lines={[`Task ${board}/${id}`, assignee ? `Assigned to ${assignee}` : "",
       block ? `Open question: event ${block.event}, ${block.options.length} ${block.options.length === 1 ? "answer" : "answers"} offered`
         : "The open question couldn’t be read.",
-      reason && reason !== summary && !details ? `\n${stopped ? "Last error" : "Reason"}:\n${reason}` : "",
-      technical ? `\nLatest comment:\n${technical}` : ""]}>
+      reason && reason !== summary && !details ? `\n${stopped ? "Last error" : "Reason"}:\n${reason}` : ""]}>
       <Link className="ap-open" href={taskPath(board, id)} prefetch={false}>Open the task <ArrowUpRight size={13} aria-hidden="true" /></Link>
     </Technical>
   </>;

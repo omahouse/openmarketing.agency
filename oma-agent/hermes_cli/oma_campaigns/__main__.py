@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -11,11 +12,12 @@ from hermes_cli.oma_campaigns.install import configure, create, default_home, in
 from hermes_cli.oma_campaigns.integrations import brand_candidates
 from hermes_cli.oma_campaigns.lifecycle import set_lifecycle, set_mode
 from hermes_cli.oma_campaigns.tool_links import link, link_connected_tools, resume
+from hermes_cli.oma_campaigns.waiting import app_login, waiting
 from hermes_cli.oma_campaigns.waiting import waiting
 from hermes_cli.oma_campaigns.overview import overview
 from hermes_cli.oma_campaigns.liaison import campaign_learnings, campaign_state, list_campaigns, save_state, state_status
 from hermes_cli.oma_campaigns.collectors import collector_status, run_collectors, save_collector, try_collector
-from hermes_cli.oma_campaigns.monitoring import read_plan
+from hermes_cli.oma_campaigns.monitoring import move_to_gap, read_plan
 from hermes_cli.oma_campaigns.plan_review import plan_tools, save_plan
 from hermes_cli.oma_campaigns.schema import KINDS, validate_record
 from hermes_cli.oma_campaigns.source import campaign_role_id, read_mapping
@@ -128,6 +130,72 @@ def _stdin_code() -> str:
     return code
 
 
+def _analytics_lead(args) -> dict:
+    """The team lead (or the default agent naming the campaign) asks for fresh data; the analyst revises the plan.
+
+    The team lead never changes what is measured: it assigns that to the analyst on Kanban. The default agent's
+    saved plan queues the analyst's cards; the analyst writes and tests the collectors in the task it is working.
+    """
+    if args.command == "analytics-refresh":
+        from .analytics_cron import refresh_analytics
+
+        return refresh_analytics(*_orchestrator_campaign(
+            args.id, "Only the campaign's orchestrator asks for an analytics refresh."))
+    return _save_monitoring_plan(*_plan_author(args.id))
+
+
+def _plan_author(campaign_id: str) -> tuple[Path, str, bool]:
+    """(home, campaign, by_analyst): the default agent naming the campaign, or that campaign's installed analyst."""
+    profile = get_hermes_home().resolve()
+    home = get_default_hermes_root(home=profile).resolve()
+    if profile == home:
+        return default_home(), campaign_id, False
+    own = profile.name.partition("__")[0]
+    if profile.parent == home / "profiles" and profile.name == campaign_role_id(own, "orchestrator"):
+        raise ValueError("Assign analytics changes to the campaign's analyst on Kanban; the analyst revises the plan.")
+    if (profile.name != campaign_role_id(campaign_id, "analyst") or profile.parent != home / "profiles"
+            or not analyst_profile(profile)):
+        raise ValueError("Only the campaign's analyst revises its analytics plan.")
+    return home, campaign_id, True
+
+
+def _save_monitoring_plan(home: Path, campaign_id: str, by_analyst: bool) -> dict:
+    from . import monitoring
+
+    limit = 64 * 1024
+    payload = sys.stdin.read(limit + 1)
+    if len(payload.encode("utf-8")) > limit:
+        raise ValueError("The monitoring plan exceeds 64 KiB.")
+    try:
+        plan = json.loads(payload)
+    except (ValueError, RecursionError):
+        raise ValueError('Supply the plan as JSON on stdin: '
+                         '{"summary": "...", "measures": [...], "gaps": [...]}.') from None
+    ctx = monitoring.context(home, campaign_id)
+    saved = monitoring.save_plan(home, campaign_id, monitoring.validate(plan, ctx), monitoring.context_digest(ctx))
+    if by_analyst:
+        # The analyst's own card covers the collectors; recording it keeps a later start from queuing them again.
+        current = os.environ.get("HERMES_KANBAN_TASK")
+        return {"campaign_id": campaign_id, "saved": True, "task_id": None,
+                "plan": monitoring.mark_queued(home, campaign_id, saved, current) if current else saved,
+                "note": "Plan saved. Write and test a collector for each new or changed measure in this task with "
+                        "analytics-collector-save and analytics-collector-test."}
+    try:
+        # The key includes the new plan's created_at, so every revision gets its own pair of analyst cards.
+        task_id = monitoring.queue_task(home, campaign_id, saved)
+    except monitoring.MonitoringError as error:
+        return {"campaign_id": campaign_id, "saved": True, "task_id": None, "plan": saved,
+                "note": f"{error} The plan is saved; OMA queues the analyst's cards when the campaign starts."}
+    return {"campaign_id": campaign_id, "saved": True, "task_id": task_id,
+            "plan": monitoring.mark_queued(home, campaign_id, saved, task_id),
+            "note": "The analyst was asked to write and test a collector for each measure."}
+
+
+# Commands whose caller (and campaign) comes from the active profile rather than the default home.
+_CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
+                    **dict.fromkeys(("analytics-plan-save", "analytics-refresh"), _analytics_lead)}
+
+
 def _save_analytics(home: Path, campaign_id: str) -> dict:
     limit = 256 * 1024
     payload = sys.stdin.read(limit + 1)
@@ -147,7 +215,24 @@ def _save_analytics(home: Path, campaign_id: str) -> dict:
 def _create(home, args) -> dict:
     result = create(home, args.path)
     # Tools Composio already connects are linked now, so the reply names only the ones still to connect.
-    return {**result, "tools": link_connected_tools(home, result["id"])}
+    login = app_login(home, read_mapping(home / "oma" / "campaigns" / result["id"] / "config.yaml"))
+    return {**result, "tools": link_connected_tools(home, result["id"]), **({"app_login": login} if login else {})}
+
+
+def _app_login(args) -> int:
+    """Any OMA agent: read the saved app sign-ins, keep a check's result, or run a program signed in."""
+    from . import app_logins
+
+    home = get_default_hermes_root(home=get_hermes_home().resolve())
+    if args.action == "run":
+        argv = args.program[1:] if args.program[:1] == ["--"] else args.program
+        return app_logins.run(home, args.url, argv)
+    if args.action == "checked":
+        result = app_logins.record_check(home, args.url, args.state, args.note)
+    else:
+        result = {"logins": app_logins.list_logins(home), "no_sign_in_needed": app_logins.open_apps(home)}
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
 
 
 def _directory_browser(home, args):
@@ -256,6 +341,15 @@ def main(argv=None) -> int:
     read.add_argument("--before", type=int)
     read.add_argument("--limit", type=int, default=50)
     commands.add_parser("analytics-plan", help="Read the campaign's saved monitoring plan").add_argument("id")
+    commands.add_parser("analytics-plan-save", help="Analyst: save the whole revised monitoring plan from stdin "
+                        "({\"summary\": ..., \"measures\": [...], \"gaps\": [...]}); from the default profile it also "
+                        "queues the analyst's collector cards").add_argument("id")
+    commands.add_parser("analytics-refresh", help="Orchestrator: refresh the campaign's analytics now, or queue the "
+                        "analyst").add_argument("id")
+    plan_gap = commands.add_parser("analytics-plan-gap", help="Move a planned measure its source can't give to the plan's gaps")
+    plan_gap.add_argument("id")
+    plan_gap.add_argument("measure")
+    plan_gap.add_argument("--reason", required=True, help="What is missing, and what would make it measurable")
     for verb, text in (("analytics-collector-save", "Save a measure's collector code from stdin"),
                        ("analytics-collector-test", "Run a measure's collector and check its rows without saving them")):
         collector = commands.add_parser(verb, help=text)
@@ -345,6 +439,18 @@ def main(argv=None) -> int:
     spend = commands.add_parser("spend", help="Paid tool calls today, this month (UTC) and since the campaign began")
     spend.add_argument("id", nargs="?", help="Campaign ID; from a campaign profile, its own campaign")
     spend.add_argument("--tool", action="append", help="Count only this tool; repeat for more")
+    login = commands.add_parser("app-login", help="The test account saved for the product: list it, keep a sign-in "
+                                                 "check, or run a program that signs in with it").add_subparsers(
+        dest="action", required=True)
+    login.add_parser("list", help="The saved sign-ins and whether they work; never a password")
+    checked = login.add_parser("checked", help="Keep what happened when you signed in")
+    checked.add_argument("url")
+    checked.add_argument("state", choices=("works", "failed"))
+    checked.add_argument("--note", default="", help="What the page showed, in one plain sentence")
+    signed_in = login.add_parser("run", help="Run a program with APP_EMAIL, APP_USERNAME and APP_PASSWORD set for it "
+                                             "alone; its output shows the password masked")
+    signed_in.add_argument("url")
+    signed_in.add_argument("program", nargs=argparse.REMAINDER)
     validate = commands.add_parser("validate", help="Check an OMA YAML record without applying it")
     validate.add_argument("kind", choices=KINDS)
     validate.add_argument("path", type=Path)
@@ -369,6 +475,7 @@ def main(argv=None) -> int:
         "analytics-collectors": lambda home, args: collector_status(home, args.id),
         "analytics-collect": lambda home, args: run_collectors(home, get_hermes_home().resolve(), args.id) or {
             "campaign_id": args.id, "results": [], "note": "No tested collectors yet."},
+        "analytics-plan-gap": lambda home, args: move_to_gap(home, args.id, args.measure, args.reason),
         "analytics-plan": lambda home, args: read_plan(home, args.id) or {
             "campaign_id": args.id, "plan": None, "note": "No monitoring plan is saved yet; collect what the goals ask for."},
         "link-tools": lambda home, args: link(home, args.id),
@@ -534,6 +641,8 @@ def main(argv=None) -> int:
                                         call_key=args.key, note=args.note))
             print(json.dumps(result, indent=2))
             return 0
+        if args.command == "app-login":
+            return _app_login(args)
         if args.command == "refresh-skills":
             from .sync import refresh_role_skills
 
@@ -558,10 +667,11 @@ def main(argv=None) -> int:
         if args.command.startswith("activity-"):
             print(json.dumps(_activity(args), indent=2, ensure_ascii=False))
             return 0
-        if args.command in _LIAISON_COMMANDS:
-            print(json.dumps(_liaison(args), indent=2, ensure_ascii=False))
+        if args.command in _CALLER_COMMANDS:
+            print(json.dumps(_CALLER_COMMANDS[args.command](args), indent=2, ensure_ascii=False))
             return 0
-        writes = ("analytics-save", "analytics-collector-save", "analytics-collector-test", "analytics-collect")
+        writes = ("analytics-save", "analytics-collector-save", "analytics-collector-test", "analytics-collect",
+                  "analytics-plan-gap")
         home = (_analytics_home(args.id, write=args.command in writes)
                 if args.command.startswith("analytics-") else default_home())
         result = handlers[args.command](home, args)

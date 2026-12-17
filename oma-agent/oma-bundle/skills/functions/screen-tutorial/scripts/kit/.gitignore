@@ -10,3 +10,4 @@ hf/
 *.mp4
 *.wav
 testapps/**/test.env
+kit.env.json

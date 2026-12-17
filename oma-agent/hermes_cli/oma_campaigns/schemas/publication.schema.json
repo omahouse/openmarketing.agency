@@ -49,7 +49,7 @@
         },
         "fields": {
           "type": "array", "maxItems": 20,
-          "description": "In a profile-update: each profile field to set, as the platform names it (Name, Bio, Website), with the exact new value and, when known, the current one.",
+          "description": "In a profile-update: each profile field to set, as the platform names it (Name, Bio, Website), with the exact new value and, when known, the current one. In a blog article (a post on wordpress, ghost or webflow): the page fields the publisher sets, such as URL, Slug, Description, H1, Byline, Updated or Schema, each with the page's current value when the page is live.",
           "items": {
             "type": "object", "additionalProperties": false, "required": ["label", "value"],
             "properties": {
@@ -124,7 +124,12 @@
         "properties": {"content": {"anyOf": [{"required": ["fields"], "properties": {"fields": {"minItems": 1}}},
                                              {"required": ["media"], "properties": {"media": {"minItems": 1}}}]}}
       },
-      "else": {"properties": {"content": {"not": {"required": ["fields"]}}}}
+      "else": {
+        "if": {"properties": {"kind": {"const": "post"}, "platform": {"enum": ["wordpress", "ghost", "webflow"]}},
+               "required": ["kind", "platform"]},
+        "then": {"description": "A blog article: content.title its title, content.text only what readers see on the page, content.fields the page fields the publisher sets."},
+        "else": {"properties": {"content": {"not": {"required": ["fields"]}}}}
+      }
     },
     {
       "if": {"properties": {"kind": {"const": "directory-listing"}}},

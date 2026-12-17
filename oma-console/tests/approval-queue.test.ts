@@ -23,7 +23,7 @@ const require = createRequire(import.meta.url);
 // The reader's clock: null as on the server, unless a test sets the minute it reads the page at.
 let clock: number | null = null;
 for (const [path, exports] of Object.entries<Record<string, unknown>>({
-  "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}) },
+  "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) },
   "../app/actions/tasks.ts": { answerBlockedTask: async () => ({}) },
   "../app/actions/chat.ts": { sendChatMessage: async () => ({ ok: true }) },
   "../components/use-now.ts": { useNow: () => clock },
@@ -38,6 +38,7 @@ const { ApprovalQueue } = require("../app/(console)/(workspace)/approvals/approv
   typeof import("../app/(console)/(workspace)/approvals/approval-queue");
 const { DraftEditor } = require("../components/draft-editor.tsx") as typeof import("../components/draft-editor");
 const { CampaignOverviewPanel } = require("../components/campaign-overview.tsx") as typeof import("../components/campaign-overview");
+const { videoShape } = require("../components/native/parts.tsx") as typeof import("../components/native/parts");
 
 /** The panes refresh the page after an action, so they render inside the app router. */
 function render(element: ReactElement) {
@@ -78,7 +79,7 @@ const failedPost = publication("f1", "failed", "Our launch is live", { platform:
 const blockedTask = (id: string, createdAt: string, options: string[]): BlockedTask => ({
   board: "campaign-launch", boardName: "Launch week", id, title: `Pick a logo for ${id}`, assignee: "launch__writer",
   summary: "Which logo should the launch post use?", stopped: false, reason: "Which logo should the launch post use?",
-  createdAt: Date.parse(createdAt) / 1000,
+  createdAt: Date.parse(createdAt) / 1000, comments: [], commentsOmitted: 0,
   campaign: { id: "launch", name: "Product Launch" }, block: { event: 4, options },
 });
 
@@ -95,7 +96,7 @@ test("puts blockers up front in red, oldest first, and answers a task with the a
   assert.match(html, /Pick a logo for t1[^]*didn’t go out/, "oldest first: the task stopped before the post failed");
 
   // The open task: its question, and each answer as a card to choose.
-  assert.match(html, /<h2 class="q-h">Pick a logo for t1<\/h2><p class="q-p">Which logo should the launch post use\?<\/p>/);
+  assert.match(html, /<h2 class="q-h">Pick a logo for t1<\/h2><div class="doc-prose q-p"><p>Which logo should the launch post use\?<\/p><\/div>/);
   assert.match(html, /role="group" aria-label="Answers the agent offered">[^]*?<strong>Use the blue logo<\/strong><em>Choose this →<\/em>[^]*?<strong>Use the green logo<\/strong>/);
   assert.match(html, /placeholder="Or tell Writer something else"/, "or the person's own instructions");
   assert.match(html, /<div class="ap-dh"><svg[^]*?<\/svg><strong>Needs you<\/strong><span class="cp">Product Launch<\/span>/,
@@ -120,7 +121,7 @@ test("puts blockers up front in red, oldest first, and answers a task with the a
   assert.match(paused, /<div class="ap-dh"><svg[^]*?<\/svg><strong>Paused by OMA<\/strong><span class="pg">/);
   assert.match(paused, /<div class="ap-by">[^]*?<b>Maintenance<\/b>/);
   assert.equal(paused.match(/>Maintenance</g)?.length, 2, "the agent's name shows once in the list and once on the card");
-  assert.match(paused, /<h2 class="q-h">OMA incident: tunnel<\/h2><p class="q-p">Its run was stopped before it finished, for example by a restart, so OMA paused the task\.<\/p>/);
+  assert.match(paused, /<h2 class="q-h">OMA incident: tunnel<\/h2><div class="doc-prose q-p"><p>Its run was stopped before it finished, for example by a restart, so OMA paused the task\.<\/p><\/div>/);
   assert.match(paused, /<svg[^]*?<\/svg>Try again<\/button><button type="button" class="cb wh q-cush">Close task<\/button>/);
   assert.match(paused, /placeholder="Or tell Maintenance what to do differently"/);
   assert.equal(paused.split("pid 29627").length, 2, "the worker's output shows once");
@@ -129,6 +130,53 @@ test("puts blockers up front in red, oldest first, and answers a task with the a
   const more = render(createElement(ApprovalQueue, { groups: [], blocked: { ...blocked, more: 2 } }));
   assert.match(more, /3 things that need you\. Nothing goes out without you\./);
   assert.match(more, /2 more tasks need you\. Answer these first and the rest show up here\./);
+});
+
+test("draws a blocked task's Markdown as links, bold and numbered steps, not as raw syntax", () => {
+  const summary = "Verify the Journal in [Search Console](https://search.google.com/search-console) so OMA can read its reporting.";
+  const details = "Open the **Journal property in Search Console**, then:\n\n1. Choose **Verify ownership → HTML tag**.\n2. Copy the tag.\n3. Paste it below.";
+  const task = { ...blockedTask("t2", "2035-01-01T06:00:00+00:00", []), title: "Verify the Journal in Google Search Console",
+    summary, reason: details, details };
+  const html = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } }));
+  assert.match(html, /<div class="doc-prose q-p"><p>Verify the Journal in <a href="https:\/\/search\.google\.com\/search-console" target="_blank" rel="noopener noreferrer nofollow">Search Console<\/a>/,
+    "a link opens safely in a new tab");
+  assert.match(html, /<div class="doc-prose q-details"><p class="doc-lead-in">Open the <strong>Journal property in Search Console<\/strong>, then:<\/p><ol class="doc-steps" start="1">(?:<li><div>[^]*?<\/div><\/li>){3}<\/ol><\/div>/,
+    "numbered steps are a list, one step per item");
+  assert.match(html, /<li><div>Choose <strong>Verify ownership → HTML tag<\/strong>\.<\/div><\/li>/);
+  assert.doesNotMatch(html.replace(/<pre>[^]*?<\/pre>/g, ""), /\]\(https:|\*\*/, "no raw Markdown on the card");
+
+  // The publisher's own step in its browser reads the same way.
+  const { LiveBrowser } = require("../app/(console)/(workspace)/approvals/live-browser.tsx") as
+    typeof import("../app/(console)/(workspace)/approvals/live-browser");
+  const step = render(createElement(LiveBrowser, { campaignId: "launch", publicationId: "l1", revision: 1, url: "https://saas.test",
+    reason: "Tick **I'm not a robot** on [the form](https://saas.test/submit)." }));
+  assert.match(step, /<div role="status"><strong>Needs you:<\/strong> Tick <strong>I&#x27;m not a robot<\/strong> on <a href="https:\/\/saas\.test\/submit" target="_blank" rel="noopener noreferrer nofollow">the form<\/a>\.<\/div>/);
+});
+
+test("folds the task as written and its whole thread under the question, each comment's summary and full text visible", () => {
+  const task: BlockedTask = { ...blockedTask("t3", "2035-01-01T06:00:00+00:00", ["Use the blue logo"]),
+    body: "Pick a logo for the **launch post**.", bodySummary: "Choose the launch post's logo.",
+    comments: [
+      { id: 1, author: "launch__writer", body: "Two logos fit: see [the brief](https://example.com/brief).", userSummary: "Two logos fit.", at: Date.UTC(2035, 0, 1) / 1000 },
+      { id: 2, author: "launch__lead", body: "Same as the summary.", userSummary: "Same as the summary.", at: Date.UTC(2035, 0, 2) / 1000 },
+      { id: 3, author: "", body: "Still waiting.", userSummary: null, at: null },
+    ],
+    commentsOmitted: 1 };
+  const html = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } }));
+  assert.match(html, /<h2 class="q-h">Pick a logo for t3<\/h2><div class="doc-prose q-p"><p>Which logo should the launch post use\?<\/p><\/div><details class="q-thread"><summary><svg[^]*?<\/svg>Task and comments \(4\)<\/summary>/,
+    "the title and plain summary up front; the thread folded, counting the comment left out");
+  const thread = html.match(/<details class="q-thread">[^]*?<\/details>/)?.[0] ?? "";
+  assert.doesNotMatch(thread, /<details [^>]*open/, "closed until the reviewer opens it");
+  assert.match(thread, /<p class="kanban-summary doc-compact task-detail-text">Choose the launch post&#x27;s logo\.<\/p><div class="doc-prose doc-compact task-detail-text"><p>Pick a logo for the <strong>launch post<\/strong>\.<\/p><\/div>/);
+  assert.match(thread, /1 older comment isn’t shown here\. <a href="\/tasks\?task=campaign-launch%2Ft3#task-detail">Open the task<\/a>/);
+  const comments = [...thread.matchAll(/<li><div class="task-comment-heading">([^]*?)<\/li>/g)].map(([, item]) => item);
+  assert.equal(comments.length, 3, "every comment comes through");
+  assert.match(comments[0], /<strong title="launch__writer">Writer<\/strong><time dateTime="2035-01-01T00:00:00\.000Z">Jan 1<\/time><\/div><p class="kanban-summary[^"]*">Two logos fit\.<\/p><div class="doc-prose[^"]*"><p>Two logos fit: see <a href="https:\/\/example\.com\/brief"[^>]*>the brief<\/a>\.<\/p><\/div>/,
+    "a comment's summary, then its full text as Markdown");
+  assert.equal(comments[1].split("Same as the summary.").length, 2, "a text that only repeats its summary shows once");
+  assert.match(comments[2], /<strong>Unknown author<\/strong><\/div><div class="doc-prose[^"]*"><p>Still waiting\.<\/p><\/div>/);
+  assert.doesNotMatch(thread, /Original comment|Original task description<\/summary>/, "no fold inside the fold");
+  assert.doesNotMatch(html, /q-latest|>Latest<|Latest comment/, "the thread replaces Latest, on the card and in the technical details");
 });
 
 test("opens a draft's own link drawn as its platform shows it, with its checks, Edit and Approve", () => {
@@ -403,4 +451,41 @@ test("a Reel shows as a playable vertical video, and a carousel can mix pictures
   assert.match(html, /<video class="np-ig-photo" src="\/preview-files\/t\/reel\.mp4" aria-label="The decision clock, beat by beat" controls=""/);
   assert.match(html, /<span class="np-ig-count" aria-hidden="true">Reel<\/span>/);
   assert.doesNotMatch(html, /has no preview yet/);
+});
+
+test("a video is never cropped: YouTube and TikTok play it whole, and its frame takes the video's own shape", () => {
+  assert.equal(videoShape(1080, 1920), "vertical");
+  assert.equal(videoShape(1920, 1080), "landscape");
+  assert.equal(videoShape(1080, 1080), "square");
+  assert.equal(videoShape(0, 0), undefined, "before the video loads, each look keeps its own frame");
+
+  const clip = { assetId: "clip", kind: "video" as const, url: "/preview-files/t/clip.mp4", alt: "The decision clock" };
+  const short = publication("yt", "pending_approval", "Thirty seconds on the CMS decision clock", { platform: "youtube",
+    content: { title: "The CMS decision clock", text: "Thirty seconds on the CMS decision clock", media: [clip] } });
+  const youtube = render(createElement(ApprovalQueue, { groups: [{ id: "social", name: "Social", skipped: 0, items: [short] }] }));
+  assert.match(youtube, /<div class="np-yt-player" data-film=""><video src="\/preview-files\/t\/clip\.mp4" aria-label="The decision clock" controls=""/);
+
+  const tiktok = render(createElement(ApprovalQueue, { groups: [{ id: "social", name: "Social", skipped: 0,
+    items: [{ ...short, id: "tt", platform: "tiktok" }] }] }));
+  assert.match(tiktok, /<div class="np-tt-phone" data-film=""><video src="\/preview-files\/t\/clip\.mp4"/, "TikTok plays the video, not only a still");
+});
+
+test("a failed sign-in check waits in Blockers with the form that saves another account", () => {
+  const login = { url: "https://app.tallyloop.example", why: "The tutorials record your app.", noSignIn: false,
+    saved: { id: "vault_1", origin: "https://app.tallyloop.example", identifier: "demo@tallyloop.example", state: "failed" as const,
+      note: "It asks for a code by email." } };
+  const check = { ...blockedTask("t5", "2035-01-01T06:00:00+00:00", []), title: "Check the app sign-in", assignee: "launch__producer",
+    summary: "It asks for a code by email." };
+  const html = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [check], more: 0 }, appLogins: { launch: login } }));
+  assert.match(html, /<h2 class="q-h">Check the app sign-in<\/h2><div class="doc-prose q-p"><p>It asks for a code by email\.<\/p><\/div><div class="app-login-fix">/);
+  assert.match(html, /name="identifier" value="demo@tallyloop\.example"/);
+  assert.match(html, />Save and try again</);
+  assert.match(html, /placeholder="Tell Producer what to do"/, "the person can still answer in words");
+
+  // Another campaign's product, or another task, gets no form.
+  const other = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [check], more: 0 }, appLogins: {} }));
+  assert.doesNotMatch(other, /app-login-fix/);
+  const task = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [blockedTask("t6", "2035-01-01T06:00:00+00:00", [])], more: 0 },
+    appLogins: { launch: login } }));
+  assert.doesNotMatch(task, /app-login-fix/);
 });

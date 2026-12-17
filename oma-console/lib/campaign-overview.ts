@@ -9,6 +9,7 @@ import { agentRole } from "./onboarding-progress";
 import { platformName } from "./publication-labels";
 import type { CampaignPublication } from "./server/agent-publications";
 import type { CampaignActivityEntry } from "./server/campaign-activity";
+import type { TaskThread } from "./tasks";
 import { personPosts, readyToPost, youPostApproved } from "./you-post";
 
 const submissions = new Set(["directory-listing", "product-launch"]);
@@ -21,7 +22,10 @@ export function waitingForYou(publications: CampaignPublication[]) {
 /** A waiting draft's tab label and card title, such as "r/selfhosted" and "Reply in r/selfhosted". */
 export function draftLabels(publication: CampaignPublication) {
   const title = draftHeadline(publication);
-  if (answersSomeone(draftShape(publication))) return { tab: draftPlace(publication), title };
+  const shape = draftShape(publication);
+  if (answersSomeone(shape)) return { tab: draftPlace(publication), title };
+  // "Update your LinkedIn profile" is too long for a tab, and the platform name alone reads like a post.
+  if (shape === "profile") return { tab: "Profile update", title };
   return { tab: title.length <= 24 ? title : platformName(publication.platform), title };
 }
 
@@ -68,13 +72,9 @@ export type CampaignBlocker = {
   stopped: boolean;
   /** Why it stopped in the agent's or the worker's own words, for the technical details. */
   reason: string;
-  /** The newest comment's plain words, when they say something new. */
-  latest?: string;
-  /** Raw text kept out of the card: the newest comment when it isn't plain, for the technical details. */
-  technical?: string;
   /** The open blocker an answer must match, when it started and the answers its agent offered; absent when it couldn't be read. */
   block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null };
-};
+} & TaskThread;
 
 /** A publication that can't go further without the reviewer, other than a post or reply to approve. */
 export type PublicationIssue = {

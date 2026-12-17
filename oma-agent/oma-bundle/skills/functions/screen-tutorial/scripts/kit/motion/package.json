@@ -6,5 +6,8 @@
   "license": "MIT",
   "devDependencies": {
     "hyperframes": "^0.10.45"
+  },
+  "allowScripts": {
+    "esbuild": true
   }
 }

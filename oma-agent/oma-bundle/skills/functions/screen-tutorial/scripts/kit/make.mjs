@@ -1,5 +1,6 @@
 // One command: plan.json -> Argo files -> record+voice+export -> captions -> checks.
 // usage: node make.mjs plans/<id>.json
+import { bin } from './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const plan = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const id = plan.id; if (!/^[a-z0-9-]+$/.test(id)) throw new Error('bad id');
@@ -13,7 +14,7 @@ fs.writeFileSync(`demos/${id}.say.json`, JSON.stringify(Object.fromEntries(Objec
 fs.writeFileSync(`demos/${id}.demo.ts`, `import { test } from '@argo-video/cli';\nimport { runPlan } from '../lib/runner';\nimport plan from '../${process.argv[2]}';\ntest.setTimeout(600000);\ntest('${id}', async ({ page, narration }) => { await runPlan(page, narration, plan as any); });\n`);
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: 'inherit' });
 const t0 = Date.now();
-try { run('npx', ['argo', 'pipeline', id]); }
+try { run(bin('argo'), ['pipeline', id]); }
 catch { console.error('RECORD_FAILED: see .argo/' + id + '.actions.json'); process.exit(2); }
 if (process.env.TUT_CLEAN === '1') { console.log('clean take ready: .argo/' + id + '/video.mp4 + narration-aligned.wav; next: node studio.mjs'); process.exit(0); }
 run('node', ['finish.mjs', id]);

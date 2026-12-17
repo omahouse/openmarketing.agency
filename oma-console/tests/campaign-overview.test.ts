@@ -334,7 +334,14 @@ test("says how long something has waited", () => {
 test("puts blocked tasks and stuck publications first in the deck, on red tabs, each answered on its own card", () => {
   const reason = "I need the brand's pricing page URL before I can write the comparison.";
   const blocker: CampaignBlocker = { board: "campaign-launch", id: "t_8f2a", title: "Write the comparison page", assignee: "launch__publisher",
-    reason, summary: reason, stopped: false, latest: "No edits were made yet. ".repeat(8).trim(),
+    reason, summary: reason, stopped: false,
+    body: "Write a **comparison page** against [Gamma](https://gamma.app).", bodySummary: "Write the Gamma comparison page.",
+    comments: [
+      { id: 1, author: "launch__publisher", body: "Need the pricing URL:\n\n1. Open the site.\n2. Copy the **pricing** link.",
+        userSummary: "Asked for the pricing page URL.", at: Date.UTC(2026, 11, 10) / 1000 },
+      { id: 2, author: "launch__lead", body: "No edits were made yet.", userSummary: null, at: Date.UTC(2026, 11, 11) / 1000 },
+    ],
+    commentsOmitted: 3,
     block: { event: 7, options: ["Use /pricing", "Skip the comparison"], at: Math.floor(Date.now() / 1000) - 3 * 3600 - 60 } };
   const password = publication({ id: "l-pw", platform: "indielineup", kind: "directory-listing", status: "failed",
     needsPassword: { message: "The saved password was refused." } });
@@ -345,9 +352,17 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   assert.deepEqual(tabs, [["Write the comparison page", true], ["IndieLineup", true], ["G2", false], ["r/selfhosted", false]],
     "what holds things up comes first, red; a listing to check and the drafts after");
   assert.match(html, /<strong>Pia<\/strong><span>asks you · 3 h<\/span><span class="cmp-pager">/, "how long the task has waited");
-  assert.match(html, /<h3 id="[^"]+" class="cmp-bq-h">Write the comparison page<\/h3><p class="cmp-bq-p">I need the brand&#x27;s pricing page URL before I can write the comparison\.<\/p>/);
-  assert.match(html, /<p class="cmp-bq-latest"><strong>Latest<\/strong> No edits were made yet\.[^<]*<\/p><button type="button" class="cmp-bq-more">Show all<\/button>/,
-    "a long Latest is clamped, and Show all opens it");
+  assert.match(html, /<h3 id="[^"]+" class="cmp-bq-h">Write the comparison page<\/h3><div class="doc-prose cmp-bq-md"><p>I need the brand&#x27;s pricing page URL before I can write the comparison\.<\/p><\/div><details class="cmp-bq-thread"><summary>Task and comments \(5\)<svg/,
+    "the title and plain summary up front, then the thread folded away, counting the comments left out");
+  assert.doesNotMatch(html, /cmp-bq-latest|>Latest</, "the thread replaces the Latest line");
+  const thread = html.match(/<details class="cmp-bq-thread">[^]*?<\/details>/)?.[0] ?? "";
+  assert.match(thread, /<h4>Task<\/h4><p class="kanban-summary doc-compact task-detail-text">Write the Gamma comparison page\.<\/p><div class="doc-prose doc-compact task-detail-text"><p>Write a <strong>comparison page<\/strong> against <a href="https:\/\/gamma\.app"/,
+    "the task's summary, then its full description drawn as Markdown");
+  assert.match(thread, /3 older comments aren’t shown here\. <a href="\/tasks\?task=campaign-launch%2Ft_8f2a#task-detail">Open the task<\/a>/);
+  assert.match(thread, /<ol class="task-comments"><li><div class="task-comment-heading"><span class="task-comment-avatar" aria-hidden="true">PU<\/span><strong title="launch__publisher">Publisher<\/strong><time dateTime="2026-12-10T00:00:00.000Z">Dec 10<\/time><\/div><p class="kanban-summary doc-compact task-detail-text">Asked for the pricing page URL\.<\/p><div class="doc-prose doc-compact task-detail-text"><p>Need the pricing URL:<\/p><ol[^>]*><li>Open the site\.<\/li><li>Copy the <strong>pricing<\/strong> link\.<\/li><\/ol><\/div><\/li><li>[^]*?<strong title="launch__lead">Lead<\/strong><time[^>]*>Dec 11<\/time><\/div><div class="doc-prose doc-compact task-detail-text"><p>No edits were made yet\.<\/p><\/div><\/li><\/ol>/,
+    "every comment, oldest first: its author, date, summary and full text, all visible inside the fold");
+  assert.doesNotMatch(thread.slice(1), /Original comment|<details/, "no fold inside the fold");
+  assert.doesNotMatch(thread, /<details [^>]*open/, "closed until the reviewer opens it");
   assert.match(html, /role="group" aria-label="Answers the task offers">[^]*?<strong>Use \/pricing<\/strong><em>Choose →<\/em><\/button>[^]*?<strong>Skip the comparison<\/strong>/);
   assert.match(html, /<input [^>]*aria-label="Or tell Pia something else" placeholder="Or tell Pia something else" name="reply"\/><button type="submit" class="cmp-bq-send" aria-label="Send and continue">/);
   assert.doesNotMatch(html, />Continue<\/button>|Answer in Approvals/, "a blocked task continues only with an answer");
@@ -368,13 +383,20 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
 
   const crash = "pid 32586 exited with code 130 [owner admission settled interrupted]";
   const stopped = render([], [], { more: 0, items: [{ ...blocker, reason: crash, summary: "The run failed twice in a row, so OMA paused the task.",
-    stopped: true, latest: undefined, technical: "Superseded by t_5ef3a6a8; recommend closing.", block: { event: 9, options: [], at: null } }] });
-  assert.match(stopped, /<strong>Pia<\/strong><span>paused by OMA<\/span>[^]*?<p class="cmp-bq-p">The run failed twice in a row, so OMA paused the task\.<\/p>/);
+    stopped: true, block: { event: 9, options: [], at: null } }] });
+  assert.match(stopped, /<strong>Pia<\/strong><span>paused by OMA<\/span>[^]*?<div class="doc-prose cmp-bq-md"><p>The run failed twice in a row, so OMA paused the task\.<\/p><\/div>/);
   assert.match(stopped, /<button [^>]*type="button">Try again<\/button><button [^>]*type="button">Close task<\/button>/, "nobody asked a question: try again or close it");
   assert.match(stopped, /placeholder="Or tell Pia what to change, then try again"/);
-  assert.match(stopped, /<pre>Task: t_8f2a\n[^<]*\n\nLast error:\npid 32586 exited with code 130 \[owner admission settled interrupted\]\n\nLatest comment:\nSuperseded by t_5ef3a6a8; recommend closing\.<\/pre>/,
-    "the exit and the raw comment stay in the technical details");
-  assert.doesNotMatch(stopped.replace(/<pre>[^]*?<\/pre>/g, ""), /exited with code|t_5ef3a6a8|cmp-bq-latest/, "no exit codes or task ids on the card itself");
+  assert.match(stopped, /<pre>Task: t_8f2a\n[^<]*\n\nLast error:\npid 32586 exited with code 130 \[owner admission settled interrupted\]<\/pre>/,
+    "the exit stays in the technical details, and no comment does: the thread has them");
+  assert.doesNotMatch(stopped.replace(/<pre>[^]*?<\/pre>/g, ""), /exited with code|cmp-bq-latest/, "no exit codes on the card itself");
+
+  // The agent's Markdown: a short card draws its links and steps; a long one previews plain words until opened.
+  const steps = "Open [Search Console](https://search.google.com/search-console):\n\n1. Choose **HTML tag**.\n2. Paste it below.";
+  const marked = render([], [], { more: 0, items: [{ ...blocker, summary: steps }] });
+  assert.match(marked, /<div class="doc-prose cmp-bq-md"><p class="doc-lead-in">Open <a href="https:\/\/search\.google\.com\/search-console" target="_blank" rel="noopener noreferrer nofollow">Search Console<\/a>:<\/p><ol class="doc-steps" start="1">/);
+  const folded = render([], [], { more: 0, items: [{ ...blocker, summary: steps + " Then wait for OMA to check access.".repeat(6) }] });
+  assert.match(folded, /<p class="cmp-bq-p">Open Search Console: Choose HTML tag\. Paste it below\. Then wait[^<]*<\/p><button type="button" class="cmp-bq-more">Show all<\/button>/);
 
   const crowded = render([blog, xReply, redditReply, reply("r1", "LocalLLaMA", "pending_approval"), reply("r2", "opensource", "pending_approval")], [],
     { items: [blocker], more: 0 });

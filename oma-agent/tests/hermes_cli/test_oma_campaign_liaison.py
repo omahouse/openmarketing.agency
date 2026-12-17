@@ -174,7 +174,8 @@ def test_drafts_unknown_and_malformed_ids_are_refused(campaigns, capsys, campaig
     assert code == 1 and error.startswith("OMA campaigns:")
 
 
-LEAD_SKILLS = ("oma-campaign-comms", "oma-campaign-state", "oma-learning")
+LEAD_SKILLS = ("oma-campaign-comms", "oma-campaign-state", "oma-learning", "oma-activity-watchers",
+               "oma-campaign-analytics")
 
 
 def _view(monkeypatch, home, profile, name):
@@ -197,6 +198,9 @@ def test_install_gives_only_the_team_lead_the_learning_and_comms_skills(campaign
     assert "Learn and Adapt" in _view(monkeypatch, home, "demo__orchestrator", "oma-learning")["content"]
     assert "state-save" in _view(monkeypatch, home, "demo__orchestrator", "oma-campaign-state")["content"]
     assert "campaign-state" in _view(monkeypatch, home, "demo__orchestrator", "oma-campaign-comms")["content"]
+    # Watchers and analytics are the team lead's to tune whenever it decides to.
+    assert "activity-watcher-save" in _view(monkeypatch, home, "demo__orchestrator", "oma-activity-watchers")["content"]
+    assert "analytics-refresh" in _view(monkeypatch, home, "demo__orchestrator", "oma-campaign-analytics")["content"]
     for profile in ("demo__worker", "demo__publisher", "maintenance"):
         for name in LEAD_SKILLS:
             assert not _view(monkeypatch, home, profile, name)["success"]
@@ -204,7 +208,8 @@ def test_install_gives_only_the_team_lead_the_learning_and_comms_skills(campaign
     from agent.skill_selection import OMA_DEFAULT_STARTER_SKILLS, profile_excluded_skills
 
     assert "oma-campaign-comms" in OMA_DEFAULT_STARTER_SKILLS
-    assert {"oma-campaign-state", "oma-learning"} <= profile_excluded_skills(home)
+    assert {"oma-campaign-state", "oma-learning", "oma-activity-watchers", "oma-campaign-analytics"} <= \
+        profile_excluded_skills(home)
     assert "oma-campaign-comms" not in profile_excluded_skills(home)
 
 

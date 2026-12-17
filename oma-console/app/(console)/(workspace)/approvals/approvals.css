@@ -134,6 +134,13 @@
 .q-p { max-width: 62ch; margin: 0; color: var(--ds-body); font-size: 15.5px; line-height: 1.6; }
 .q-latest { max-width: 62ch; margin: 0; color: var(--ds-body); font-size: 14.5px; line-height: 1.55; }
 .q-latest strong { margin-right: 6px; color: var(--ds-ink); font-weight: 800; }
+/* The agent writes Markdown: its paragraphs, steps and links keep the card's type and sit close together. */
+.q-p.doc-prose, .q-details.doc-prose { gap: 8px; }
+.q-p.doc-prose { font-size: 15.5px; line-height: 1.6; }
+.q-details.doc-prose { font-size: 14.5px; line-height: 1.55; white-space: normal; }
+.q-latest .doc-prose.doc-compact { gap: 6px; margin-top: 4px; font-size: inherit; line-height: inherit; }
+:is(.q-p, .q-details, .q-latest) p { white-space: pre-line; }
+:is(.q-p, .q-details, .q-latest).doc-prose a, .q-latest a { color: var(--ds-link); }
 .q-c { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .q-o { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; border: 0; border-radius: 18px; background: #fff; color: inherit;
   font: inherit; text-align: left; cursor: pointer;
@@ -152,6 +159,12 @@
 .tech pre { margin: 10px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--ds-well); color: var(--ds-body);
   font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tech .ap-open { margin-top: 8px; font-size: 13px; }
+/* The task as written and its whole comment thread, folded under the question until the reviewer wants it. */
+.q-thread { max-width: 70ch; }
+.q-thread summary { display: inline-flex; align-items: center; gap: 6px; color: var(--ds-link); font-size: 13.5px; font-weight: 800; list-style: none; cursor: pointer; }
+.q-thread summary::-webkit-details-marker { display: none; }
+.q-thread[open] summary svg { transform: rotate(180deg); }
+.q-thread .task-thread { margin-top: 10px; padding: 14px 16px; border-radius: 14px; background: var(--ds-well); }
 
 /* An empty tab. */
 .ap-te { align-items: center; gap: 8px; padding: 44px 22px; text-align: center; }

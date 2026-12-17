@@ -5,6 +5,7 @@
 // It never cuts into a scene's voice: the saving is capped so the next scene still starts 0.3 s after this voice ends.
 // usage: node speed.mjs plans/<id>.json [--target 1.2]   ->  plans/<id>-fast.json + .argo/<id>-fast/ (+ speed.json for the badge)
 // then:  node studio.mjs plans/<id>-fast.json --format speed-demo --look looks/<brand>
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const plan = JSON.parse(fs.readFileSync(args[0], 'utf8')); const id = plan.id, fid = `${id}-fast`;
@@ -58,6 +59,7 @@ const log1 = {
   zooms: log.zooms.map(e => ({ ...e, t: L1(e.t) })), typing: log.typing.map(e => ({ ...e, t0: L1(e.t0), t1: L1(e.t1) })),
   marks: log.marks.map(e => ({ ...e, t: L1(e.t) })), ui: (log.ui ?? []).map(e => ({ ...e, t: L1(e.t) })),
   waits: (log.waits ?? []).map(e => ({ ...e, t: L1(e.t), ms: L1(e.t + e.ms) - L1(e.t), realMs: e.ms })),
+  acts: (log.acts ?? []).map(e => ({ ...e, t0: L1(e.t0), t1: L1(e.t1) })), seen: (log.seen ?? []).map(e => ({ ...e, t: L1(e.t) })),
 };
 fs.writeFileSync(`.argo/${fid}.input.json`, JSON.stringify(log1));
 // badge spans, new video seconds; the counter shows real seconds since the wait began

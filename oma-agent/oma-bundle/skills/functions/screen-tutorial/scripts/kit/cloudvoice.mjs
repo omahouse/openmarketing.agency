@@ -6,6 +6,7 @@
 //        -> voice/<run>/src/*.mp3, clips/*.wav (float32 24 kHz mono, no metadata: Argo's export needs this), audio-map.json
 //   then: TUT_CLEAN=1 TUT_VOICE=<run> TUT_AUDIO_MAP=$PWD/voice/<run>/audio-map.json node make.mjs plans/<id>.json
 // The screen take then follows the cloud voice's own timing, the same way the host tier follows the presenter.
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 const argv = process.argv.slice(2); const [mode, planPath, run] = argv;
 const WPM = parseFloat(argv[argv.indexOf('--wpm') + 1] || '') || 155; // tutorial pace; cloud voices often read at 170-230

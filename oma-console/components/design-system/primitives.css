@@ -355,3 +355,9 @@ a.ds-step:hover { background: rgba(255, 255, 255, 0.85); color: var(--ds-ink); }
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
+
+/* The Approve button of a draft whose platform isn't connected: a broken lock, and the reason under it. */
+.connect-approve { display: inline-grid; justify-items: end; gap: 4px; }
+.connect-approve [data-locked] { display: inline-flex; align-items: center; gap: 7px; border-style: dashed; }
+.connect-approve .broken-lock { color: #a33a1a; flex: none; }
+.connect-approve-why { max-width: 34ch; color: var(--ds-body); font-size: 12.5px; line-height: 1.35; text-align: right; }

@@ -11,6 +11,11 @@ bundle = oma_campaign_fixtures.bundle
 ROOT = Path(__file__).resolve().parents[2]
 
 
+
+def _skills(result):
+    """The skill part of a refresh; re-rendered souls are reported apart under ``souls``."""
+    return {key: result[key] for key in ("updated", "skipped")}
+
 def _skill(path: Path, name: str, body: str) -> None:
     path.mkdir(parents=True, exist_ok=True)
     (path / "SKILL.md").write_text(f"---\nname: {name}\ndescription: Test skill.\n---\n\n{body}\n", encoding="utf-8")
@@ -34,11 +39,11 @@ def test_refresh_updates_managed_copies_and_keeps_role_made_skills(bundle, capsy
     home, _, _, lead = _installed(bundle, capsys)
     inventory = (lead / OMA_SKILL_INVENTORY).read_bytes()
 
-    assert refresh_role_skills(home) == {"updated": {"demo": ["demo__orchestrator"]}, "skipped": {}}
+    assert _skills(refresh_role_skills(home)) == {"updated": {"demo": ["demo__orchestrator"]}, "skipped": {}}
     assert (lead / "shared/SKILL.md").read_text(encoding="utf-8").endswith("Version 2.\n")
     assert (lead / "own-notes/SKILL.md").read_text(encoding="utf-8").endswith("The role wrote this.\n")
     assert (lead / OMA_SKILL_INVENTORY).read_bytes() == inventory
-    assert refresh_role_skills(home) == {"updated": {}, "skipped": {}}
+    assert _skills(refresh_role_skills(home)) == {"updated": {}, "skipped": {}}
 
 
 def test_refresh_leaves_a_copy_whose_skill_left_the_bundle(bundle, capsys):
@@ -48,7 +53,7 @@ def test_refresh_leaves_a_copy_whose_skill_left_the_bundle(bundle, capsys):
 
     home, _, _, lead = _installed(bundle, capsys)
     shutil.rmtree(home / "oma-bundle/skills/category/shared")
-    assert refresh_role_skills(home) == {"updated": {}, "skipped": {}}
+    assert _skills(refresh_role_skills(home)) == {"updated": {}, "skipped": {}}
     assert (lead / "shared/SKILL.md").read_text(encoding="utf-8").endswith("Contents.\n")
 
 
@@ -87,7 +92,9 @@ def test_oma_update_refreshes_role_skills(bundle, capsys):
 
     home, _, _, lead = _installed(bundle, capsys)
     result = seed_standalone_agents(home, install_dir=ROOT)
-    assert result["role_skills"] == {"updated": {"demo": ["demo__orchestrator"]}, "skipped": {}}
+    assert _skills(result["role_skills"]) == {"updated": {"demo": ["demo__orchestrator"]}, "skipped": {}}
+    # The update also renders the role souls again, so they carry the update's fixed sections.
+    assert "demo__orchestrator" in result["role_skills"]["souls"]["demo"]
     assert (lead / "shared/SKILL.md").read_text(encoding="utf-8").endswith("Version 2.\n")
 
 

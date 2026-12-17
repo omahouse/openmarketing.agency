@@ -46,6 +46,7 @@ Read `references/contract-2.md` first. It defines the input, the output, the Tru
 - **No hashtags. No @mentions** (X limits mentions in posts sent by API). **No link** unless `brief.link_allowed` is true; then the link goes on the last line.
 - **End when the point is made.** At most one ask: "try it", or a question that the post has partly answered. Never ask for likes, reposts, follows, bookmarks or a comment keyword.
 - **The founder's voice.** Copy the samples: sentence length, capitals, emoji, punctuation. No em dashes unless the samples use them. No words the samples do not use, such as "game-changer", "excited to announce", "unlock", "delve", "level up".
+- **Correct English.** Read each sentence aloud before you keep it: a full sentence, with each product word used as the product uses it ("a generation", never "a generate"). A list joins its last item with one "and": "Firecrawl, TinyFish, Keenable and WebRouter".
 - **One idea.** If the material has two ideas, use one and leave the other for another post.
 - **Not the same post again.** Draft B is a second way to say the fact, not a rewrite of A.
 

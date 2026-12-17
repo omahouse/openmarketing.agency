@@ -2,6 +2,7 @@
 // Rules and thresholds: ../../references/format-fit.md. Every score comes with its reasons, so the agent can explain or overrule.
 // usage: node pick.mjs plans/<id>.json --channels youtube,shorts [--intent teach|launch|release|reference|onboard]
 //        [--look looks/<brand>] [--recent studio-card,vertical-stack] [--flaky] [--mobile] [--json]
+import './lib/env.mjs'; // first: temp folder, ffmpeg thread cap, tool paths
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { FORMATS } from './formats.mjs';

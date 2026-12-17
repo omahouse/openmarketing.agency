@@ -464,7 +464,8 @@ def _compact_task_detail(conn: sqlite3.Connection, task: kanban_db.Task) -> dict
             (task_id,),
         ).fetchone()
         if blocked:
-            reason = _compact_text((kanban_db.Event.from_row(blocked).payload or {}).get("reason"), 1000)
+            # Room past Workspace's own cap, so its cut lands on a word: a reason can be step-by-step instructions.
+            reason = _compact_text((kanban_db.Event.from_row(blocked).payload or {}).get("reason"), 6000)
         # The open blocker an answer must still match, and the answers it offers (none after an unblock).
         latest = kanban_db.latest_block_event(conn, task_id)
         block_event_id = latest["id"] if latest else 0

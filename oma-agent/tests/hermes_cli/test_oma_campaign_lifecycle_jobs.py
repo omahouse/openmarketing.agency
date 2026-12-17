@@ -103,6 +103,19 @@ def test_first_start_queues_the_kickoff_once_before_the_role_jobs(bundle, capsys
     assert main(["lifecycle", "demo", "paused"]) == 0
     assert main(["lifecycle", "demo", "resumed"]) == 0
     assert len(kickoff_cards()) == 2
+    # A role job that hasn't run yet still waits for its slot after a restart.
+    assert not queued(role_job(home))
+
+
+def test_a_changed_role_job_keeps_its_last_run(bundle, capsys):
+    from hermes_cli.oma_campaigns.role_jobs import _reconcile, role_job_definition
+
+    home, _, _ = install(bundle, capsys, kickoff=KICKOFF)
+    existing = {**role_job(home), "last_run_at": "2026-12-14T08:00:00+00:00", "last_status": "ok"}
+    changed = role_job_definition({"id": "sample", "schedule": "1d", "prompt": "Review the new evidence."})
+    (replacement,), removed = _reconcile([existing], {"sample": changed})
+    assert removed == {existing["id"]} and replacement["prompt"] == "Review the new evidence."
+    assert (replacement["last_run_at"], replacement["last_status"]) == ("2026-12-14T08:00:00+00:00", "ok")
 
 
 def test_without_a_kickoff_the_first_start_runs_new_jobs_at_once(bundle, capsys):
@@ -118,3 +131,20 @@ def test_a_kickoff_owner_must_be_in_the_roster(bundle, capsys):
     atomic_config_write(path, {**read_mapping(path), "kickoff": [*KICKOFF, {"owner": "scout", "task": "Listen."}]})
     assert main(["install", "demo"]) != 0
     assert "kickoff owner 'scout'" in capsys.readouterr().err
+
+
+def test_resume_renders_the_role_souls_again_and_keeps_the_owners_jobs(bundle, capsys):
+    home, _, main = install(bundle, capsys)
+    soul = home / "profiles/demo__orchestrator/SOUL.md"
+    current = soul.read_text()
+    # A role made before an OMA update: its soul lacks the update's fixed sections.
+    soul.write_text("I am the orchestrator, from an older OMA.\n")
+    store = home / "profiles/demo__orchestrator/cron/jobs.json"
+    jobs = native_jobs(home)
+    jobs.append({**jobs[0], "id": "ownerjob", "oma_job_id": None, "name": "Owner job"})
+    store.write_text(json.dumps({"jobs": jobs}))
+
+    assert main(["lifecycle", "demo", "paused"]) == 0
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    assert soul.read_text() == current
+    assert any(job["id"] == "ownerjob" for job in native_jobs(home))

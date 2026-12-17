@@ -44,7 +44,7 @@ plans:
 Saved with `delivery: person` and `post_by` 2026-12-16T09:40Z. Approvals shows the Ask HN thread the way Hacker News shows it, with this reply under it from Ana:
 
 ```
-At your size you don't need a full observability suite. Uptime checks, alerts and a status page cover it. Pingorca does exactly this (full disclosure, I built it): Pro is $19 a month for 50 monitors at 60-second checks, and the status page is on every plan, the free one too. It won't do tracing or logs, so if you need those later you'll want something bigger.
+for 2 people under $30 you really don't need a full observability suite. pingorca would cover it, the $19 plan has 50 monitors and the status page is on every plan anyway. it won't do tracing or logs though so you'd outgrow it if you need those later
 ```
 Checks: Passed the answer checks · Says it’s yours. Before approval: Approve, Ask for changes, Reject, and the words to click and correct. After approval: Open the thread · Copy the text · I posted it · Skip: not a good fit · Skip: no time.
 

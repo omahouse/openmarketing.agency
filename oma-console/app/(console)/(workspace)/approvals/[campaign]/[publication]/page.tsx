@@ -10,6 +10,7 @@ import { loadApprovalQueue } from "../../load-queue";
 import "@/components/workspace-document.css";
 import "@/components/publication-editor.css";
 import "@/components/native-preview.css";
+import "@/components/task-thread.css";
 import "../../approvals.css";
 
 export const metadata = { title: "Approval" };

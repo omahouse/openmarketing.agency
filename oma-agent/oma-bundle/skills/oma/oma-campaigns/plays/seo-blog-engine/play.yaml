@@ -1,5 +1,5 @@
 id: seo-blog-engine
-version: 6
+version: 9
 name: SEO Blog Engine
 summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
 ideas: [8, 11, 15, 18]
@@ -20,13 +20,13 @@ horizon: ongoing
 time_to_signal: Impressions for new pages within 2 to 4 weeks; clicks and signups from the articles over 2 to 6 months. Refreshes of pages that already rank show in the next 28-day window.
 
 requires:
-  - {channel: blog, mode: write, fallback: assisted, note: "OMA's WordPress app, or the site's GitHub repository when the blog is built from files (pull requests)."}
+  - {channel: blog, mode: write, fallback: none, note: "Posting waits for this connection; research, picks and drafts go on without it. The owner's own site, so OMA posts: WordPress (WordPress.com, OMA's WordPress app, or a self-hosted site through an External MCP endpoint), or the site's GitHub repository when the blog is built from files (pull requests). List the blog's tool in the campaign's integrations, connected or not. Never 'you post'."}
   - {channel: search_console, mode: read, fallback: research_only, note: "Clicks, impressions and position by query and page; URL inspection for new pages."}
   - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Sessions and signups by landing page."}
 
 roster:
   - role: orchestrator
-    does: Keeps the site record (each live article with its query, page type, items and dates). Runs the topic-pick function whenever no blog job is in progress, queues the job it picks, and sends its material requests to the find-first step, where the researcher looks in public sources and the orchestrator in the connected tools, and only what neither can find becomes a founder question. Runs the daily campaign review and the weekly 28-day review on the results the analyst saved.
+    does: Keeps the site record (each live article with its query, page type, items and dates). Sends technical faults to the technical campaign's team lead as OMA messages, and weighs the messages it gets back. Runs the topic-pick function whenever no blog job is in progress, queues the job it picks, and sends its material requests to the find-first step, where the researcher looks in public sources and the orchestrator in the connected tools, and only what neither can find becomes a founder question. Runs the daily campaign review and the weekly 28-day review on the results the analyst saved.
     per_run: One blog job (a new article with its brief, or a refresh with its reasons and items) queued as one card, or the review note with the plan changes from its verdicts.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [search_console, analytics]
@@ -45,7 +45,7 @@ roster:
     untrusted_input: true
     skills: [article-write, article-refresh]
   - role: publisher
-    does: Publishes each approved article or refresh through the blog connection with its title, slug, description, byline, dates, schema and links, reads the page back, records the live URL, and submits the new or changed URL to Bing once. A refresh updates the live post in place.
+    does: Posts each approved article, refresh and title fix to the owner's blog through the blog connection, with its title, slug, description, byline, dates, schema and links, reads the page back, records the live URL, and submits the new or changed URL to Bing once. A refresh updates the live post in place.
     per_run: Every approved article published or updated with its URL and the Bing submission recorded (or recorded as skipped while Bing is not connected), or finished with its refusal kind and next step.
     toolsets: [file, web, skills, memory, kanban, integrations]
     writes: [blog]
@@ -70,6 +70,7 @@ jobs:
       - The blog job in progress, its card and its age; publications refused, waiting or failed since the last review, and the next step each needs
       - When no blog job is in progress, run topic-pick on the site record, the saved Search Console rows, the ideas and the material, and queue its pick
       - Blocked cards whose blocker its tools can verify now, such as a founder answer that arrived or a page the researcher could not read
+      - Messages from the technical campaign, and technical faults the team noticed since the last review, sent to it as one message
     max_items: 30
   - id: item-watch
     owner: researcher
@@ -77,7 +78,7 @@ jobs:
     checks:
       - "Every item that a live article uses: read the source page again and save a new item when a fact changed"
       - Pages that could not be read, with the error
-      - "Each live article's title and description against its site record entry and its newest Wayback Machine snapshot: a change nobody recorded sets changed to today"
+      - "Each live article's title, description and H1 as the live page shows them, against its site record entry and its newest Wayback Machine snapshot: a change nobody recorded sets changed to today"
     max_items: 40
   - id: founder-questions
     owner: orchestrator
@@ -124,7 +125,7 @@ slots:
   - {id: signup_tracking, required: false, source: user, ask: "Where signups are counted, and does the signup form ask 'How did you hear about us?'"}
 
 kickoff:
-  - {owner: orchestrator, task: "Build the site record: every live blog article with its URL, title, dates, main query and the date it last changed (CMS modified date; newest Wayback Machine snapshot for a title or description change); save 3 months of Search Console rows by query and page as the baseline."}
+  - {owner: orchestrator, task: "Build the site record: every live blog article with its URL, the title, description and H1 that the live page shows (not only the CMS post title), dates, main query and the date it last changed (see 'When a page last changed'); save 3 months of Search Console rows by query and page as the baseline."}
   - {owner: writer, task: "Put each live article from before the play into the article format with no word changed, run gates_article.py on it, and save the result in the site record."}
   - {owner: researcher, task: "Read the product's own pricing, feature, docs, changelog and about pages, the founder's public posts, public reviews of the product, each named competitor's pricing page, and the 1- and 2-star reviews of each competitor; save each fact as a dated item with its URL."}
   - {owner: orchestrator, task: "When the site record is saved (with each page's changed date), run topic-pick for the first job and the find-first step for its requests. Send the founder a question only for a fact that was not found (3 at most)."}

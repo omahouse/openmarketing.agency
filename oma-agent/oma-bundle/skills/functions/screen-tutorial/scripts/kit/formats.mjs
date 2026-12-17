@@ -29,11 +29,11 @@ export const FORMATS = {
   },
   'vertical-stack': { // V2 hook band on top, zoomed screen card in the middle, captions in the band
     id: 'V2', W: 1080, H: 1920, mode: 'inner', fit: 'cover', card: { x: 40, y: 600, w: 1000, h: 720 }, radius: 30,
-    cam: { autoZoom: 1, typeZoom: 1, follow: true, followZoom: 1.25, viewW: 1250, maxGain: 1.7, autoGain: 1.25, typeGain: 1.4 }, cursor: 30, captions: 'band-top', chip: 'card-corner', intro: 'hook-band', outro: 'cta-shrink',
+    cam: { autoZoom: 1, typeZoom: 1, follow: true, followZoom: 1.25, viewW: 1250, maxGain: 1.7, autoGain: 1.25, typeGain: 1.4 }, cursor: 30, captions: 'band-top', chip: 'card-corner', foot: true, intro: 'hook-band', outro: 'cta-shrink',
   },
   'speed-demo': { // V11 vertical-stack over a sped-up take (speed.mjs): a real wait plays fast under an honest real-time badge
     id: 'V11', W: 1080, H: 1920, mode: 'inner', fit: 'cover', card: { x: 40, y: 600, w: 1000, h: 720 }, radius: 30, speed: true,
-    cam: { autoZoom: 1, typeZoom: 1, follow: true, followZoom: 1.25, viewW: 1250, maxGain: 1.7, autoGain: 1.25, typeGain: 1.4 }, cursor: 30, captions: 'band-top', chip: 'card-corner', intro: 'hook-band', outro: 'cta-shrink',
+    cam: { autoZoom: 1, typeZoom: 1, follow: true, followZoom: 1.25, viewW: 1250, maxGain: 1.7, autoGain: 1.25, typeGain: 1.4 }, cursor: 30, captions: 'band-top', chip: 'card-corner', foot: true, intro: 'hook-band', outro: 'cta-shrink',
   },
   'vertical-card': { // V3 the 16:9 card sits mid-frame and springs to fill the width on each action
     id: 'V3', W: 1080, H: 1920, mode: 'card', card: { x: 40, y: 560, w: 1000, h: 563 }, radius: 26,

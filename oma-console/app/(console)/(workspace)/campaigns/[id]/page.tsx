@@ -18,7 +18,7 @@ import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { agentRole } from "@/lib/onboarding-progress";
 import { listingAsk, publicationIssues, waitingForYou } from "@/lib/campaign-overview";
-import { needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
+import { appLoginProblem, needsAppLogin, needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
 import { campaignPath } from "@/lib/console-links";
 import { listCampaignPublications, type CampaignPublication } from "@/lib/server/agent-publications";
 import { readDocumentLayout } from "@/lib/server/document-layout";
@@ -28,6 +28,7 @@ import { toolsLaterCampaigns, toolsLaterCookie } from "@/lib/tools-later";
 import {
   loadAgentWorkspace, readCampaignKanbanStatus, refreshCampaignToolConnections, workspaceId, WorkspaceRequestError,
 } from "@/lib/server/agent-workspace";
+import "@/components/app-login.css";
 import "@/components/campaign-pages.css";
 import "@/components/composio-wallet-note.css";
 import "@/components/publication-editor.css";
@@ -36,6 +37,7 @@ import "@/components/plan-flow.css";
 import "@/components/plan-page.css";
 import "@/components/workspace-document.css";
 import "@/components/block-questions-form.css";
+import "@/components/task-thread.css";
 import "./campaign.css";
 
 type Props = {
@@ -74,7 +76,9 @@ async function Detail({ params, searchParams }: Props) {
   // Before it first starts, the connect step stands in front of the campaign while a tool isn't connected, until the
   // person chooses to continue without it. A started campaign, running or paused, always opens.
   const started = saved.installationState === "installed";
-  if (tools && needsConnectStep({ started, later, unconnected: unconnectedTools(tools).length })) redirect(`/campaigns/${id}/connect`);
+  if (tools && needsConnectStep({
+    started, later, unconnected: unconnectedTools(tools).length, appLogin: needsAppLogin(saved.appLogin),
+  })) redirect(`/campaigns/${id}/connect`);
 
   const [kanban, published, blockers] = await Promise.all([
     readCampaignKanbanStatus(saved), readPublications(saved.id), readCampaignBlockers(saved)]);
@@ -82,7 +86,7 @@ async function Detail({ params, searchParams }: Props) {
   const waiting = waitingForYou(published.items).length;
   // The Overview tab counts everything there that waits on the reviewer: the listings' details are one card in its deck.
   const attention = waiting + (listingAsk(published.items) ? 1 : 0) + blockers.items.length + blockers.more
-    + publicationIssues(published.items).length;
+    + publicationIssues(published.items).length + (appLoginProblem(saved.appLogin) ? 1 : 0);
   const running = campaignLifecycleLabel(saved) === "Running";
   const agentNames = Object.fromEntries(agents.map((id) => [id, agentDisplayName(records.agents.find((agent) => agent.id === id) ?? { id, name: id })]));
 
@@ -109,6 +113,8 @@ async function Detail({ params, searchParams }: Props) {
         running={running} approves={saved.mode !== "yolo"} teamState={saved.state}
         missingTools={tools ? unconnectedTools(tools).map(({ id: tool, name }) => ({ id: tool, name })) : []}
         connectHref={started ? campaignPath(saved.id, "tools") : `/campaigns/${saved.id}/connect`}
+        appLogin={saved.appLogin && { login: saved.appLogin,
+          href: started ? `${campaignPath(saved.id, "settings")}#app-sign-in` : `/campaigns/${saved.id}/connect` }}
         agents={agentNames} update={updateCampaignPublicationAction} askDraft={typeof ask === "string" ? ask : undefined}
         blockers={blockers} taskCounts={kanban} tasks={{ answer: answerBlockedTask, operate: operateTask }}
         // The campaign's own chat sits in its Overview, as "Ask the agents"; the console shell leaves it out here.

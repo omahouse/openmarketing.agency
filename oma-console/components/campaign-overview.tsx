@@ -14,7 +14,9 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil
 
 import type { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import type { updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { AppLoginAlert } from "@/components/app-login";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
+import { ConnectToApprove } from "@/components/connect-to-approve";
 import { CrewAvatar, Cushion, objects } from "@/components/design-system";
 import { CampaignChatContext, type ChatAbout } from "@/components/campaign-chat-context";
 import { RunView } from "@/components/campaign-run-view";
@@ -22,6 +24,8 @@ import { ToolSyncFailed } from "@/components/campaign-tool-sync";
 import { NativePreview, PlatformMark } from "@/components/native-preview";
 import { useCampaignFeed } from "@/components/use-campaign-feed";
 import { useNow } from "@/components/use-now";
+import { TaskThread, threadSize } from "@/components/task-thread";
+import { MarkdownContent } from "@/components/workspace-document";
 import {
   activityDays, comingUp, draftLabels, goesOutAt, justStarted, listingAsk, missedTime, publicationIssues, waitedFor, waitingForYou,
   wasDueAt, wentOutToday,
@@ -35,8 +39,9 @@ import { agentRole } from "@/lib/onboarding-progress";
 import { platformName } from "@/lib/publication-labels";
 import { maxTaskComment } from "@/lib/tasks";
 import { useCampaignToolsContext, type CampaignToolsState } from "@/lib/use-campaign-tools-state";
+import { markdownText } from "@/lib/workspace-document";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import type { CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-workspace";
+import type { CampaignAppLogin, CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-workspace";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
 import { approveWord, personPosts, youPostConnectHref, youPostWhy } from "@/lib/you-post";
@@ -58,7 +63,7 @@ export function draftAbout(item: CampaignPublication, key: number): ChatAbout {
   return { key, label: draftLabels(item).title, prefix: draftAboutPrefix(item) };
 }
 
-export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, agents, update, blockers, taskCounts, tasks, chat, crew = noCrew, askDraft, running = false, approves = true, teamState }: {
+export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, appLogin, agents, update, blockers, taskCounts, tasks, chat, crew = noCrew, askDraft, running = false, approves = true, teamState }: {
   campaignId: string;
   /** What the team did, is doing and will do next, from its team lead's `state.yaml`. */
   teamState?: SavedCampaign["state"];
@@ -72,6 +77,8 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
   missingTools: { id: string; name: string }[];
   /** Where Connect goes: the connect step before the campaign runs, its Setup tab once it does. */
   connectHref?: string;
+  /** The product's test account, when the campaign opens the product, and where to add or fix it. */
+  appLogin?: { login: CampaignAppLogin; href: string };
   agents: Record<string, string>;
   update: UpdatePublication;
   /** The blocked tasks on the campaign's board, and how many more there are than shown. */
@@ -129,6 +136,7 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
     <div className="cmp-overview">
       {missing.length > 0 && <ToolsAlert href={connectHref ?? `/campaigns/${campaignId}/connect`} tools={missing}
         held={tools?.notice?.kind === "waiting" ? tools : undefined} />}
+      {appLogin && <AppLoginAlert login={appLogin.login} href={appLogin.href} />}
       <ToolSyncFailed />
       <section className="cmp-waiting" aria-labelledby="cmp-waiting-h">
         <div className="cmp-section-head">
@@ -414,10 +422,13 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
   const [busy, setBusy] = useState<string>();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  const { board, id, title, assignee, summary, stopped, reason, latest, technical, block } = blocker;
+  const { board, id, title, assignee, summary, stopped, reason, block } = blocker;
   const options = block?.options ?? [];
   const questions = stopped ? [] : block?.questions ?? [];
   const since = block?.at ? waitedFor(block.at) : "";
+  // Folded, a long card previews plain words; opened, or when short, the agent's Markdown shows its links, bold and steps.
+  const long = summary.length > 220;
+  const folded = long && !open;
 
   async function settle(key: string, send: () => Promise<{ error?: string; message?: string }>, done: string, heading = "Answered") {
     setBusy(key);
@@ -433,8 +444,7 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
 
   const tech = [`Task: ${id}`, `Board: ${board}`, ...(assignee ? [`Agent: ${assignee}`] : []),
     ...(block?.at ? [`Waiting since: ${new Date(block.at * 1000).toISOString().replace("T", " ").slice(0, 16)} UTC`] : []),
-    ...(reason && reason !== summary ? ["", stopped ? "Last error:" : "Reason:", reason] : []),
-    ...(technical ? ["", "Latest comment:", technical] : [])].join("\n");
+    ...(reason && reason !== summary ? ["", stopped ? "Last error:" : "Reason:", reason] : [])].join("\n");
   return (
     <article className="cmp-dcard" aria-labelledby={`${prefix}-h`}>
       <div className="cmp-dcard-head">
@@ -446,10 +456,14 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
       </div>
       <div className="cmp-bq">
         <h3 id={`${prefix}-h`} className="cmp-bq-h">{title}</h3>
-        <p className="cmp-bq-p" data-open={open || undefined}>{summary}</p>
-        {latest && <p className="cmp-bq-latest" data-open={open || undefined}><strong>Latest</strong> {latest}</p>}
-        {(summary.length > 220 || (latest?.length ?? 0) > 120) && <button type="button" className="cmp-bq-more" onClick={() => setOpen(!open)}>
+        {folded ? <p className="cmp-bq-p">{markdownText(summary)}</p> : <MarkdownContent className="cmp-bq-md" text={summary} />}
+        {long && <button type="button" className="cmp-bq-more" onClick={() => setOpen(!open)}>
           {open ? "Show less" : "Show all"}</button>}
+        {/* The task as written and its whole thread, folded: each comment's summary and its full text. */}
+        <details className="cmp-bq-thread">
+          <summary>Task and comments ({threadSize(blocker)})<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary>
+          <TaskThread thread={blocker} href={taskPath(board, id)} />
+        </details>
         {stopped && <div className="cmp-dcard-actions">
           <span className="cmp-dcard-buttons">
             <Cushion type="button" tone="navy" className="cmp-act" disabled={Boolean(busy)} onClick={() => void answer("retry", { body: retryNote })}>
@@ -560,7 +574,9 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
             <Pencil size={15} aria-hidden="true" />Edit</Link></Cushion>
           {onAsk && <Cushion type="button" tone="white" className="cmp-act" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</Cushion>}
           {missed !== null && <Cushion asChild tone="white" className="cmp-act"><Link href={review}>Pick a new time</Link></Cushion>}
-          {item.accountChoice === "choose"
+          {item.needsConnection
+            ? <ConnectToApprove item={item} campaignId={campaignId} />
+            : item.accountChoice === "choose"
             ? <Cushion asChild tone="navy" className="cmp-act"><Link href={review}>Choose account</Link></Cushion>
             : (
               <form action={action}>

@@ -87,6 +87,9 @@
 .np-media[data-count="3"] img:first-child { grid-row: span 2; }
 .np-media img, .np-media video { display: block; width: 100%; height: 100%; max-height: 360px; object-fit: cover; }
 .np-media[data-count="1"] img { height: auto; }
+/* A video is never cropped: it shows whole on a dark ground. Alone, its frame takes the video's own shape. */
+.np-media video { background: #000; object-fit: contain; }
+.np-media[data-count="1"] video { height: auto; max-height: 560px; aspect-ratio: var(--np-ratio, 16 / 9); }
 .np-files { color: #536471; font-size: 13px; }
 
 .np-fold-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; white-space: pre-wrap; }
@@ -209,8 +212,8 @@
 .np-ig-ring .np-face { box-shadow: 0 0 0 2px #fff; }
 .np-ig-frame { position: relative; }
 .np-ig-photo { display: block; width: 100%; aspect-ratio: 1; background: #efefef; object-fit: cover; }
-/* A Reel is vertical, as the feed shows it. */
-video.np-ig-photo { aspect-ratio: 9 / 16; max-height: 560px; background: #000; object-fit: contain; }
+/* A video shows whole at its own shape; until its size is known, as a vertical Reel. */
+video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; background: #000; object-fit: contain; }
 .np-ig-theirs { aspect-ratio: 4 / 3; background: linear-gradient(135deg, #f2e7dc, #e7d8f2); }
 .np-ig-empty { display: grid; place-items: center; align-content: center; gap: 8px; color: #737373; }
 .np-ig-count { position: absolute; top: 12px; right: 12px; padding: 4px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.7); color: #fff; font-size: 12px; font-weight: 600; }
@@ -240,7 +243,11 @@ video.np-ig-photo { aspect-ratio: 9 / 16; max-height: 560px; background: #000; o
 .np-yt { color: #0f0f0f; font-family: Roboto, Arial, sans-serif; font-size: 14px; }
 .np-yt .np-link { color: #065fd4; }
 .np-yt-player { position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 16 / 9; background: #0f0f0f; }
-.np-yt-player img, .np-yt-player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.np-yt-player img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* A video shows whole: a wide one in the 16:9 player; a vertical or square one is a Short, in a tall player at its own shape. */
+.np-yt-player[data-film] { aspect-ratio: auto; }
+.np-yt-player video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+.np-yt-player video:is([data-shape="vertical"], [data-shape="square"]) { max-height: 600px; aspect-ratio: var(--np-ratio); }
 .np-yt-play { position: relative; display: grid; place-items: center; width: 64px; height: 44px; border-radius: 12px; background: rgba(15, 15, 15, 0.78); color: #fff; }
 .np-yt-bar { position: absolute; right: 12px; bottom: 10px; left: 12px; height: 3px; background: rgba(255, 255, 255, 0.3); }
 .np-yt-bar i { display: block; width: 32%; height: 100%; background: #f00; }
@@ -274,6 +281,10 @@ video.np-ig-photo { aspect-ratio: 9 / 16; max-height: 560px; background: #000; o
 .np-tt-phone img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .np-tt-side { position: absolute; right: 10px; bottom: 130px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .np-tt-caption { position: absolute; right: 64px; bottom: 16px; left: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+/* A video plays whole on the phone. Its controls are at the bottom, so the caption and the buttons sit above them. */
+.np-tt-phone > video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; object-fit: contain; }
+.np-tt-phone[data-film] .np-tt-caption { bottom: 66px; }
+.np-tt-phone[data-film] .np-tt-side { bottom: 180px; }
 .np-tt-words { line-height: 18px; white-space: pre-wrap; }
 .np-tt-sound { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .np-tt .np-edit-area { background: rgba(0, 0, 0, 0.45); }
@@ -357,6 +368,20 @@ video.np-ig-photo { aspect-ratio: 9 / 16; max-height: 560px; background: #000; o
 .np-email-foot { padding: 18px 28px 24px; background: #faf8f5; color: #80868b; font-family: Roboto, Arial, sans-serif; font-size: 12px; line-height: 1.6; text-align: center; }
 .np-prose.doc-prose { max-width: none; color: #374151; font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.55; }
 .np-email .np-prose.doc-prose { color: #1f2a2e; font-size: 16.5px; line-height: 1.6; }
+/* An article the CMS stores as HTML: its headings, lists, quotes, pictures and tables in the blog's type. */
+.np-html.doc-prose { gap: 14px; }
+.np-html :is(h1, h2, h3, h4, h5, h6) { margin: 6px 0 0; color: #111; font-family: var(--ds-display, system-ui); font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
+.np-html h1, .np-html h2 { font-size: 22px; }
+.np-html :is(h3, h4, h5, h6) { font-size: 18px; }
+.np-html :is(ul, ol) { display: grid; gap: 6px; margin: 0; padding-left: 1.4em; }
+.np-html li > :is(ul, ol) { margin-top: 6px; }
+.np-html :is(blockquote, figure, pre, dl) { margin: 0; }
+.np-html blockquote { padding-left: 14px; border-left: 3px solid #e5e7eb; color: #4b5563; }
+.np-html img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+.np-html figcaption { margin-top: 6px; color: #6b7280; font-size: 13px; }
+.np-html pre { overflow-x: auto; padding: 10px 12px; border-radius: 8px; background: #f3f4f6; font-size: 13.5px; }
+.np-html table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.np-html :is(th, td) { padding: 6px 8px; border: 1px solid #e5e7eb; text-align: left; vertical-align: top; }
 
 /* A blog article or a directory page in a browser window. */
 .np-blog-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #f1f3f4; }
@@ -369,7 +394,14 @@ video.np-ig-photo { aspect-ratio: 9 / 16; max-height: 560px; background: #000; o
 .np-blog-title { color: #111; font-family: var(--ds-display, system-ui); font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.12; }
 .np-blog-byline { display: flex; align-items: center; gap: 10px; color: #6b7280; font-size: 13px; }
 .np-blog-byline b { display: block; color: #111; font-size: 14px; }
+.np-blog-fields { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; padding: 10px 12px;
+  border: 1px solid #e5e7eb; border-radius: 8px; background: #f9fafb; font-size: 13px; }
+.np-blog-fields div { display: contents; }
+.np-blog-fields dt { color: #6b7280; font-weight: 600; }
+.np-blog-fields dd { margin: 0; color: #111; overflow-wrap: anywhere; }
+.np-blog-fields small { display: block; margin-top: 2px; color: #9ca3af; }
 .np-blog-cover { display: block; width: 100%; max-height: 300px; border-radius: 10px; object-fit: cover; }
+.np-prose .doc-image { display: block; max-width: 100%; height: auto; margin: 14px 0; border: 1px solid #e5e7eb; border-radius: 8px; }
 .np-blog-body .np-fold-text { white-space: normal; }
 .np-blog-body .np-fold-more, .np-listing-text .np-fold-more { margin-top: 8px; color: #1d4ed8; font-weight: 700; }
 
@@ -516,14 +548,20 @@ video.np-ig-photo { aspect-ratio: 9 / 16; max-height: 560px; background: #000; o
 /* A profile change: why, then the profile with its new fields. */
 .np-profile { display: grid; gap: 12px; }
 .np-profile-why { margin: 0; font-size: 15px; line-height: 1.5; }
+.np-profile-why.doc-prose { gap: 8px; font-size: 15px; line-height: 1.5; }
 .np-profile-card { border: 1px solid #e3e6e8; border-radius: 14px; overflow: hidden; background: #fff; }
 .np-profile-banner { aspect-ratio: 3 / 1; background: #eef1f3; }
 .np-profile-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.np-profile-head { display: flex; align-items: flex-end; gap: 10px; padding: 0 16px; margin-top: -36px; }
+.np-profile-head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 0; }
+.np-profile-card[data-banner] .np-profile-head { align-items: flex-end; padding-top: 0; margin-top: -36px; }
 .np-profile-avatar { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #fff; background: #f1f3f4; overflow: hidden; }
 .np-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .np-profile-handle { padding-bottom: 6px; color: #536471; font-size: 14px; }
 .np-profile-fields { display: grid; gap: 10px; margin: 0; padding: 12px 16px 16px; }
 .np-profile-fields dt { font-size: 12px; font-weight: 600; color: #536471; text-transform: uppercase; letter-spacing: .02em; }
 .np-profile-fields dd { margin: 2px 0 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.np-profile-value { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.np-profile-value > span { flex: 1 1 16em; min-width: 0; overflow-wrap: anywhere; }
+.np-profile-copy { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid #cfd9de; border-radius: 999px; background: #fff; color: #0f1419; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.np-profile-copy:hover { background: #f7f9f9; }
 .np-profile-fields small { display: block; margin-top: 2px; color: #8b98a5; font-size: 13px; }

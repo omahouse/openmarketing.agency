@@ -13,15 +13,16 @@ import { blockedReason, groupTasks, selectTaskBoard, selectTaskCard, taskHref, t
 import { TaskActions } from "./task-actions";
 import { LocalTime } from "@/components/local-time";
 import { KanbanBody } from "@/components/kanban-body";
+import { TaskComments, TaskDate } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
-import { agentDisplayName, agentInitials } from "@/lib/agent-name";
+import { agentDisplayName } from "@/lib/agent-name";
 import "@/components/workspace-document.css";
+import "@/components/task-thread.css";
 import "./tasks.css";
 import { Cushion } from "@/components/design-system";
 
 type Query = { board?: string | string[]; task?: string | string[] };
 export const instant = false;
-const dateFormat = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function StatusIcon({ status }: { status: string }) {
   const props = { className: "task-status-icon", "data-status": status, size: 16, "aria-hidden": true } as const;
@@ -32,11 +33,6 @@ function StatusIcon({ status }: { status: string }) {
     case "ready": case "done": return <CircleCheck {...props} />;
     default: return <Circle {...props} />;
   }
-}
-
-function TaskDate({ at }: { at: number }) {
-  const date = new Date(at * 1000);
-  return <time dateTime={date.toISOString()}>{dateFormat.format(date)}</time>;
 }
 
 export default function Page({ searchParams }: { searchParams: Promise<Query> }) {
@@ -203,19 +199,7 @@ async function TaskPanel({ board, id, filter, boardName }: { board: string; id: 
           <summary><h3>Comments <small>{comments.length + commentsOmitted}</small></h3><ChevronRight className="task-chevron" size={16} aria-hidden="true" /></summary>
           <div className="task-detail-section-body">
             {commentsOmitted > 0 && <p className="task-feedback">Showing the latest {comments.length} comments. The full history is available on the Kanban dashboard.</p>}
-            {comments.length ? <ol className="task-comments">
-              {comments.map((comment) => {
-                const author = comment.author ? agentDisplayName({ id: comment.author, name: comment.author }) : "Unknown author";
-                return <li key={comment.id}>
-                  <div className="task-comment-heading">
-                    <span className="task-comment-avatar" aria-hidden="true">{agentInitials(author)}</span>
-                    <strong title={comment.author || undefined}>{author}</strong>
-                    {comment.at && <TaskDate at={comment.at} />}
-                  </div>
-                  <KanbanBody body={comment.body} userSummary={comment.userSummary} className="doc-compact task-detail-text" originalLabel="Original comment" plain />
-                </li>;
-              })}
-            </ol> : <p className="task-feedback">No comments yet.</p>}
+            {comments.length ? <TaskComments comments={comments} /> : <p className="task-feedback">No comments yet.</p>}
           </div>
         </details>
       </div>

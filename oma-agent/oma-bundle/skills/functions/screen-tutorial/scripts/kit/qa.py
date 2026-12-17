@@ -1,12 +1,20 @@
 """Machine gate for styled tutorial videos (studio.mjs / carousel.mjs output).
 usage: .venv/bin/python -I qa.py <video.mp4> <plan.json>   -> <video>.qa.json + exit 1 on fail
 Checks: audio present, loudness -16 +-1.5 LUFS and true peak <= -1 dBTP, no black frames, no still stretch over 4 s
-(outside the last 3.5 s), voice-to-action offset per scene <= 0.5 s, transcript vs script >= 0.95, wpm <= 170.
+(outside the last 3.5 s), transcript vs script >= 0.95 (a word respelled in the plan's "say" counts when the transcript has
+the word, the respelling or a close spelling), wpm <= 170, and the frame check (frames.py): the voice names each control
+before it is used (voice_after_action_s <= 0.5), what the voice talks about stays in view and uncovered, the control in use
+is not under a caption, on 9:16 the app fills the safe box with no text cut at its edges, the step chip is off the app,
+the intro title is gone before the card reaches it, and text colours reach their contrast.
 Host videos (a plan scene has host full/split): a face is found in each host-visible scene (>= 80% of samples, 2 per s);
 warns on two faces, a face size jump inside a scene, or a face in an 'off' scene. Haar frontal-face finds a missing or
 badly broken face, not a subtly wrong one.
-A pass here is necessary, not enough: a fresh reviewer still reads the frame sheet."""
+A pass here is necessary, not enough: the frame sheet (<video>.frames.jpg) goes on the approval card for the owner."""
 import json, os, re, subprocess, sys, difflib
+# the tool paths setup.sh found (kit.env.json, e.g. OMA's own ffmpeg), and kit/bin (ffmpeg with a thread cap), first on PATH
+KIT = os.path.dirname(os.path.abspath(__file__))
+_kenv = json.load(open(os.path.join(KIT, 'kit.env.json'))) if os.path.exists(os.path.join(KIT, 'kit.env.json')) else {}
+os.environ['PATH'] = os.pathsep.join([os.path.join(KIT, 'bin'), *_kenv.get('path', []), os.environ.get('PATH', '')])
 
 vid, plan_path = sys.argv[1], sys.argv[2]
 plan = json.load(open(plan_path))
@@ -37,20 +45,31 @@ res["checks"]["still_spans"] = still
 for a, d in still:
     (res["fails"] if d > 4 else res["warns"]).append(f"nothing moves for {d} s at {a} s")
 
-timing = json.load(open(f"{A}/.timing.json")); rep = json.load(open(f"{A}/scene-report.json"))
-offs = {s["scene"]: round((s["startMs"] - timing.get(s["scene"], s["startMs"])) / 1000, 2) for s in rep["scenes"]}
-res["checks"]["voice_after_action_s"] = offs
-for k, o in offs.items():
-    if abs(o) > 0.5: res["fails"].append(f"voice starts {o} s after the action in '{k}'")
+rep = json.load(open(f"{A}/scene-report.json"))
 
-say = plan.get("say", {})
 script = " ".join(s["say"] for s in plan["scenes"] if s.get("say"))
-spoken = script
-for w, sp in say.items(): spoken = spoken.replace(w, sp)
 words = json.load(open(f"{A}/words.json")) if os.path.exists(f"{A}/words.json") else []
 norm = lambda t: re.sub(r"[^a-z0-9' ]", " ", t.lower()).split()
 heard = " ".join(w["w"] for w in words)
-ratio = difflib.SequenceMatcher(None, norm(spoken), norm(heard)).ratio() if words else 0
+# A word the plan respells for the voice ("say": {"Presenton": "Pre-sen-ton"}) counts as said when the transcript has the
+# word, its respelling, or a close spelling of either (speech-to-text writes a rare name its own way). So a respelling
+# that helps the voice never fails the match, and changing a respelling to please the check is never needed.
+forms = {}
+for i, (w, sp) in enumerate(plan.get("say", {}).items()):
+    for f_ in (w, sp): forms[re.sub(r"[^a-z0-9]", "", f_.lower())] = f"<say{i}>"
+forms.pop("", None)
+def fold(toks, fuzzy):
+    out, i = [], 0
+    while i < len(toks):
+        hit = None
+        for n in (3, 2, 1):
+            if i + n > len(toks): continue
+            j = "".join(toks[i:i + n]).replace("'", "")
+            hit = forms.get(j) or (fuzzy and len(j) >= 4 and next((k for f_, k in forms.items() if difflib.SequenceMatcher(None, j, f_).ratio() >= 0.8), None))
+            if hit: out.append(hit); i += n; break
+        if not hit: out.append(toks[i]); i += 1
+    return out
+ratio = difflib.SequenceMatcher(None, fold(norm(script), False), fold(norm(heard), True)).ratio() if words else 0
 res["checks"]["script_match"] = round(ratio, 3)
 if ratio < 0.95: res["fails"].append(f"transcript matches the script {ratio:.2f} (want >= 0.95)")
 if words:
@@ -88,7 +107,20 @@ if hosts:
     except ImportError:
         res["warns"].append("face check skipped: opencv-python-headless is not installed")
 
+# ---- frame check (frames.py): voice vs action, covered targets, captions over controls, 9:16 layout
+fp = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "frames.py"), vid, plan_path, "--json"], capture_output=True, text=True)
+try:
+    fr = json.loads(fp.stdout.strip().splitlines()[-1])
+    res["checks"]["voice_after_action_s"] = fr["checks"].pop("voice_after_action_s", {})
+    res["checks"]["frames"] = {k: v for k, v in fr["checks"].items() if k != "voice_vs_action"}
+    res["fails"] += fr["fails"]; res["warns"] += fr["warns"]; res["sheet"] = fr.get("sheet")
+except Exception:
+    res["fails"].append("the frame check did not run: " + ((fp.stderr or fp.stdout).strip().splitlines() or ["no output"])[-1][:300])
+
 res["pass"] = not res["fails"]
 out = re.sub(r"\.mp4$", ".qa.json", vid); json.dump(res, open(out, "w"), indent=1)
-print(("PASS" if res["pass"] else "FAIL"), os.path.basename(vid), json.dumps(res["checks"]), res["fails"], res["warns"])
+print(("PASS" if res["pass"] else "FAIL"), os.path.basename(vid), json.dumps({k: v for k, v in res["checks"].items() if k != "frames"}))
+for m in res["fails"]: print("FAIL", m)
+for m in res["warns"]: print("warn", m)
+if res.get("sheet"): print("frame sheet", res["sheet"])
 sys.exit(0 if res["pass"] else 1)

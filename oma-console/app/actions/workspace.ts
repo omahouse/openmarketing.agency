@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow } from "@/lib/server/agent-publications";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
-import { saveCampaignIntegrationConnection, updateCampaignIntegrations, type IntegrationBinding } from "@/lib/server/agent-workspace";
+import { saveCampaignIntegrationConnection, updateCampaignAppLogin, updateCampaignIntegrations, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import { prepareCampaignDashboard } from "@/lib/server/analytics";
 import { changeCampaignRunState, saveCampaignPlan, syncCampaignAgents, workspaceId, approveWorkspacePublication, listWorkspacePublications, publicationRevision, brandUpdate, knowledgeUpdate, playbookUpdate, saveCampaignConfiguration, saveCampaignMode, saveStandaloneModel, saveWorkspaceRecord, WorkspaceRequestError, type CampaignConfigurationResult, type StandaloneModelResult, type WorkspaceEdit } from "@/lib/server/agent-workspace";
@@ -91,6 +91,25 @@ export async function updateCampaignToolAction(
   return runCampaignAction(id, () => updateCampaignIntegrations(id, {
     revision, integration_id: integrationId, action,
   }));
+}
+
+export type AppLoginResult = { error?: string; done?: boolean };
+
+/** The form's button says what it does: save the account (default), `remove` it, or `open`: the product needs none. */
+export async function updateAppLoginAction(id: string, _previous: AppLoginResult, form: FormData): Promise<AppLoginResult> {
+  const user = await requireUser();
+  requireAgentSetup(user.id);
+  const operation = form.get("operation");
+  try {
+    await updateCampaignAppLogin(id, operation === "remove" ? { remove: form.get("login") }
+      : operation === "open" ? { no_sign_in: true }
+        : { url: form.get("url"), identifier: form.get("identifier"), password: form.get("password") });
+    return { done: true };
+  } catch (error) {
+    return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t save the sign-in. Try again." };
+  } finally {
+    refreshCampaign(id);
+  }
 }
 
 export async function syncCampaignAgentsAction(id: string, _previous: CampaignConfigurationResult, form: FormData) {

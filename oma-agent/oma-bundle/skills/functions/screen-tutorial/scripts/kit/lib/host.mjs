@@ -29,7 +29,7 @@ export function hostSpans(plan, timing, D) {
   return out;
 }
 
-export function hostParts({ F, spans, D, narrEnd, OUTRO, P, hi, fd, fb, esc, r2, face = [0.5, 0.27], music }) {
+export function hostParts({ F, spans, D, narrEnd, OUTRO, P, hi, fd, fb, fc = fd, TW = 800, CW = 800, esc, r2, face = [0.5, 0.27], music }) {
   const v = F.H > F.W; const G = hostGeometry(F);
   const geo = m => { const g = G[m]; const vr = vidRect(g, face); return { win: { left: g.win.x, top: g.win.y, width: g.win.w, height: g.win.h, borderRadius: g.win.r, opacity: g.hidden ? 0 : 1, scale: g.hidden ? (v ? 0.94 : 0.5) : 1 }, vid: { left: r2(vr.x), top: r2(vr.y), width: r2(vr.w), height: r2(vr.h) } }; };
   const first = geo(spans[0].mode);
@@ -53,8 +53,8 @@ ${v ? `#intro{justify-content:flex-end!important;padding-top:0!important;padding
 .cg.pfull{top:1010px;height:230px} .cg.psplit,.cg.poff{left:500px;width:540px;top:268px;height:420px;justify-content:flex-start}
 .cg.psplit .cgi,.cg.poff .cgi{text-align:left;font-size:54px}
 .ht{position:absolute;left:40px;top:190px;width:420px;height:500px;border-radius:28px;z-index:3;overflow:hidden;background:linear-gradient(150deg,${P.primary},${P.accent ?? P.primary});box-shadow:0 30px 80px -20px rgba(0,0,0,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
-.ht b{font:800 250px/0.9 ${fd};letter-spacing:-0.04em} .ht span{font:800 30px ${fb};letter-spacing:.22em;text-transform:uppercase;opacity:.85;margin-bottom:14px}
-.cgi{font-family:${fd};font-weight:800;font-size:58px;line-height:1.34;text-align:center;letter-spacing:-0.01em}
+.ht b{font:${TW} 250px/0.9 ${fd};letter-spacing:-0.04em} .ht span{font:800 30px ${fb};letter-spacing:.22em;text-transform:uppercase;opacity:.85;margin-bottom:14px}
+.cgi{font-family:${fc};font-weight:${CW};font-size:58px;line-height:1.34;text-align:center;letter-spacing:-0.01em}
 .cgi .ln{display:inline;background:rgba(14,14,24,.88);color:#fff;padding:6px 18px 11px;border-radius:16px;-webkit-box-decoration-break:clone;box-decoration-break:clone} .cgi .ln span.on{color:${hi}}`
     : `#intro{left:780px!important;right:110px!important;align-items:flex-start!important;text-align:left!important;justify-content:center!important;padding-top:0!important;z-index:4!important}
 #intro .t{font-size:104px!important;max-width:1030px!important} #intro .t span{margin:0 .22em 0 0!important}

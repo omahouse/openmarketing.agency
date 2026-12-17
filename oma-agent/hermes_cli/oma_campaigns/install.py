@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
 import logging
+import re
 import shutil
 import sqlite3
 from pathlib import Path
@@ -21,7 +22,7 @@ from hermes_cli.config_backend import require_file_tooling
 from hermes_cli.config_credential_values import refuse_redacted_env_value
 from hermes_cli.config_defaults import DEFAULT_CONFIG
 from hermes_cli.config_home import OMA_CAMPAIGN_SKILL
-from hermes_cli.oma_campaigns.kickoff import play_kickoff
+from hermes_cli.oma_campaigns.kickoff import campaign_play, play_dir, play_kickoff
 from hermes_cli.oma_campaigns.bundle import (
     HUMANIZER_SKILL, bundle_dir, seed_analytics_skills, seed_humanizer, seed_lead_skills,
 )
@@ -372,6 +373,13 @@ def _agent_data_dir(home: Path, agent_id: str, name: str) -> Path:
     return path
 
 
+PEOPLE_WORDS_GUIDANCE = (
+    "## Words about people and for the owner\n\n"
+    "Call people by their name or role. Never guess a gender from a name: when you need a pronoun and none is known, "
+    "use \"they\", also in notes, saves and `learnings.md`. Judge a habit of the owner only after several weeks, "
+    "never from one. What the owner reads (replies, reviews, card text) names a post by its day and topic and links "
+    "it; never task or publication IDs, field names or other internals.\n\n"
+)
 CONSOLE_LINK_GUIDANCE = (
     "## Console links\n\n"
     "When you ask someone to do something in OMA or point them at a result, give the link to that exact screen, "
@@ -395,6 +403,24 @@ CONSOLE_LINK_GUIDANCE = (
 )
 
 
+def _play_soul_line(config_path: Path) -> str:
+    """Point the role at the live rules of the play the campaign runs, which win over older copies."""
+    try:
+        config = read_mapping(config_path) if config_path.is_file() else {}
+    except (OSError, ValueError):
+        config = {}
+    config = {"id": config_path.parent.name, **(config if isinstance(config, dict) else {})}
+    home = config_path.parents[3]
+    play = campaign_play(home, config)
+    folder = play_dir(home, play) if play else None
+    if folder is None:
+        return ""
+    return (f"- Play: this campaign runs the `{play}` play. Its current rules are in `{folder / 'rules.md'}`, and its "
+            "functions are in your skills. OMA updates both with each release. Where this soul, the campaign's goals, "
+            "plans or flow, a card or a saved note says something else about how to do the work (what to write, what "
+            "to say about the product, limits, who posts), follow the play's rules and the function's skill.\n")
+
+
 def _campaign_context_soul(config_path: Path) -> str:
     oma = config_path.parents[2]
     playbook = oma / "playbook" / "config.yaml"
@@ -402,6 +428,7 @@ def _campaign_context_soul(config_path: Path) -> str:
     return (
         "## Your campaign context\n\n"
         f"- Campaign: read `{config_path}` for your campaign's goals and plans.\n"
+        + _play_soul_line(config_path) +
         f"- Playbook: read `{playbook}` for the shared strategy.\n"
         f"- Brand: read `{brand}` for the shared brand context.\n"
         "- Design: before making a post, ad, image, or video, read the design system that the brand record "
@@ -492,7 +519,13 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "Only when it says `state_update_due` is true, load `oma-campaign-state` with `skill_view` and update the "
         "campaign's state as it says. OMA allows one update an hour and records each one.\n"
         "- Other campaigns: to see what they are doing and know, or to tell or ask their team leads something, load "
-        "`oma-campaign-comms` with `skill_view`. Check it before working on ground another campaign may cover.\n\n"
+        "`oma-campaign-comms` with `skill_view`. Check it before working on ground another campaign may cover.\n"
+        "- Activity watchers: to add, retune, fix, re-test, skip or remove the watcher that brings new messages and "
+        "comments from a connected tool to you, load `oma-activity-watchers` with `skill_view`.\n"
+        "- Analytics: to read the campaign's results or ask for fresh numbers, load `oma-campaign-analytics` with "
+        "`skill_view`. For any change to what is measured or how (add, drop or redefine a measure, fix a collector), "
+        f"assign a Kanban task to the campaign's analyst (`{analyst_id}`) saying what to change and why; "
+        "never change it yourself.\n\n"
         if agent_id == orchestrator else ""
     )
     analyst_guidance = (
@@ -504,6 +537,12 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         f"Save verified new observations with `hermes --run-module hermes_cli.oma_campaigns analytics-save {campaign_id}` "
         f"(JSON array on stdin). These commands use `{campaign_config.parent / 'data.sqlite3'}`; don't edit it directly. "
         "Load `analytics-dataset` for the format and save/read workflow. The hourly refresh only counts local OMA publications. "
+        "When a task asks to change what the campaign measures, read `analytics-plan`, save the whole revised plan "
+        f"with `hermes --run-module hermes_cli.oma_campaigns analytics-plan-save {campaign_id} < plan.json`, then write "
+        "and test a collector for each new or changed measure (`analytics-collector-save`, `analytics-collector-test`); "
+        "give a measure whose meaning changes a new id. A planned measure its source can't give moves to the plan's "
+        f"gaps with `hermes --run-module hermes_cli.oma_campaigns analytics-plan-gap {campaign_id} <measure-id> "
+        "--reason \"<what is missing>\"`. "
         "Report the metrics and periods you can verify. If the required property or metric cannot be read, report it as "
         "unavailable, not zero. If there is no usable MCP source for the required data, block only the work that needs it "
         "and name the property or read access needed.\n\n"
@@ -593,7 +632,7 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
     return (
         f"{soul.rstrip()}\n\n{campaign_context}\n## Campaign Kanban board\n\n"
         f"Use only `{board}` for this campaign's Kanban work. {board_role}\n\n"
-        f"{OWNER_TIME_GUIDANCE}{blocker_guidance}{blocker_review}{lead_guidance}{CONSOLE_LINK_GUIDANCE}"
+        f"{OWNER_TIME_GUIDANCE}{PEOPLE_WORDS_GUIDANCE}{blocker_guidance}{blocker_review}{lead_guidance}{CONSOLE_LINK_GUIDANCE}"
         f"{analyst_guidance}{humanizer_guidance}{authoring_guidance}{publisher_guidance}"
         "## Campaign scratch directory\n\n"
         f"Use `{scratch}` for this profile's temporary campaign files.\n\n"
@@ -702,13 +741,17 @@ def ensure_analyst(home: Path, config_path: Path, config: dict) -> dict:
 def create(home: Path, definition: Path) -> dict:
     """Create an installed, paused campaign from a definition outside the campaign registry."""
     config = read_mapping(_real_path(definition))
-    if "kickoff" not in config and (items := play_kickoff(home, str(config.get("id", "")))):
+    if "kickoff" not in config and (items := play_kickoff(home, str(config.get("play") or config.get("id", "")))):
         # A definition staged before kickoff existed (an older onboarding draft) still gets its play's first tasks.
         config = {**config, "kickoff": items}
     validate_record("campaign", config, definition)
     managed = {"installation_state", "lifecycle_state", "kanban_board", "kanban_board_name", "all-keys", "available-keys"}
     if fields := managed & config.keys():
         raise ValueError(f"Campaign creation manages these fields: {', '.join(sorted(fields))}")
+    if guessed := _gendered_words(home, config):
+        raise ValueError(
+            "OMA doesn't know anyone's pronouns, so a campaign never guesses them from a name. Write the person's "
+            f"name or \"they\" in place of: {'; '.join(guessed[:8])}.")
     if blocked := _unconnectable_tools(config):
         raise ValueError(
             f"The operator can't connect {', '.join(blocked)}: each is neither an OMA local app nor a Composio "
@@ -717,12 +760,44 @@ def create(home: Path, definition: Path) -> dict:
     return _install(home, config["id"], definition=config)
 
 
+_GENDERED = re.compile(r"\b(he|him|his|himself|she|her|hers|herself)\b", re.IGNORECASE)
+_AUTHORED_FIELDS = ("name", "description", "goals", "plans", "flow")
+
+
+def _gendered_words(home: Path, config: dict) -> list[str]:
+    """Each gendered pronoun in the campaign text and its roles' personas, as "where: word"."""
+    found: list[str] = []
+
+    def scan(where: str, value: object) -> None:
+        if isinstance(value, str):
+            found.extend(f"{where}: {match.group(0)!r}" for match in _GENDERED.finditer(value))
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                scan(where, item)
+        elif isinstance(value, list):
+            for item in value:
+                scan(where, item)
+
+    for field in _AUTHORED_FIELDS:
+        scan(field, config.get(field))
+    for agent_id in config.get("agents") or []:
+        soul = home / "oma" / "agents" / str(agent_id) / "SOUL.md"
+        if soul.is_file():
+            scan(f"{agent_id} SOUL.md", soul.read_text(encoding="utf-8-sig"))
+    return found
+
+
 def _unconnectable_tools(config: dict) -> list[str]:
-    """Return the declared tools an operator can't connect, unless the campaign already routes them."""
+    """Return the declared tools an operator can't connect, unless the campaign already routes them. A social platform
+    the brand connects with its own developer app (X, Threads, TikTok) can be connected in Campaign → Tools, so the
+    campaign plans it from the start and its posts wait in Approvals for that connection."""
+    from hermes_cli.oma_campaigns import platform_rules
+
     catalog = integration_catalog()
     routed = {key for key, binding in saved_bindings(config).items() if binding}
     return [key for key in selected_ids(config)
-            if key not in routed and not (key in catalog and connectable(catalog[key]))]
+            if key not in routed and not (key in catalog and connectable(catalog[key]))
+            and platform_rules.connect_route(key) != "own_app"]
 
 
 def install(home: Path, campaign_id: str) -> dict:

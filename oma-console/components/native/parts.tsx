@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { useNow } from "@/components/use-now";
 import { platformName } from "@/lib/publication-labels";
@@ -75,11 +75,20 @@ export function Face({ item, size, square }: { item: Item; size: number; square?
   return (
     <span className="np-face" data-square={square || undefined} style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
       aria-hidden="true">
-      {/* Account pictures come from the publishing platform. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : initial}
+      <Picture link={avatar} letter={initial} />
     </span>
   );
+}
+
+/** A profile picture from the platform, or the first letter when there is none or its link no longer loads. */
+function Picture({ link, letter }: { link?: string; letter: string }) {
+  const [broken, setBroken] = useState<string>();
+  if (!link || broken === link) return letter;
+  // Account pictures come from the platform, which signs its links and lets some of them run out.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={link} alt="" referrerPolicy="no-referrer" onError={() => setBroken(link)}
+    // A link that failed before the page came alive fired its error with no one listening.
+    ref={(img) => { if (img?.complete && !img.naturalWidth) setBroken(link); }} />;
 }
 
 const tones = ["peach", "sky", "mint", "lilac", "sun", "sand"];
@@ -90,8 +99,7 @@ export function OtherFace({ name, avatar, size, square }: { name: string; avatar
   return (
     <span className="np-face np-face-other" data-tone={tone} data-square={square || undefined}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : initialOf(name)}
+      <Picture link={avatar} letter={initialOf(name)} />
     </span>
   );
 }
@@ -110,24 +118,57 @@ export function visuals(item: Item) {
   return item.content.media.filter(({ kind, url, role }) => (kind === "image" || kind === "video") && url && role !== "cover");
 }
 
+/** A video's shape from its own size: taller than wide, square, or wide. */
+export function videoShape(width: number, height: number) {
+  if (!(width > 0 && height > 0)) return undefined;
+  const ratio = width / height;
+  return Math.abs(ratio - 1) < 0.02 ? "square" : ratio < 1 ? "vertical" : "landscape";
+}
+
+type Size = [width: number, height: number];
+
+/**
+ * A video that shows whole. The files carry no size, so the frame waits for the video's own: then it gets its shape
+ * (`data-shape`) and its ratio (`--np-ratio`) for each look to size its frame by.
+ */
+function Film({ media, className, poster }: { media: Item["content"]["media"][number]; className?: string; poster?: string }) {
+  const [size, setSize] = useState<Size>();
+  const measure = ({ videoWidth: width, videoHeight: height }: HTMLVideoElement) => {
+    if (width && height) setSize((last) => last?.[0] === width && last[1] === height ? last : [width, height]);
+  };
+  return <video className={className} src={media.url} poster={poster} aria-label={media.alt || "Video"} controls muted loop playsInline preload="metadata"
+    data-shape={size && videoShape(...size)} style={size && { "--np-ratio": `${size[0]} / ${size[1]}` } as CSSProperties}
+    onLoadedMetadata={(event) => measure(event.currentTarget)}
+    // A video that knew its size before the page came alive fired its event with no one listening.
+    ref={(video) => { if (video && video.readyState >= 1) measure(video); }} />;
+}
+
 /** One picture or video as it shows in the post; a video plays muted in place, as the feed plays it. */
 export function Visual({ media, className, poster }: { media: Item["content"]["media"][number]; className?: string; poster?: string }) {
-  if (media.kind === "video") {
-    return <video className={className} src={media.url} poster={poster} aria-label={media.alt || "Video"} controls muted loop playsInline preload="metadata" />;
-  }
+  if (media.kind === "video") return <Film media={media} className={className} poster={poster} />;
   // eslint-disable-next-line @next/next/no-img-element
   return <img className={className} src={media.url} alt={media.alt} referrerPolicy="no-referrer" />;
 }
 
+/** "3 more pictures": what the post holds past the few its grid shows, the way the platform counts them. */
+function moreVisuals(hidden: Item["content"]["media"]) {
+  const noun = hidden.every(({ kind }) => kind === "image") ? ["picture", "pictures"]
+    : hidden.every(({ kind }) => kind === "video") ? ["video", "videos"] : ["picture or video", "pictures and videos"];
+  return `${hidden.length} more ${hidden.length === 1 ? noun[0] : noun[1]}`;
+}
+
 export function Media({ item, className, limit = 4 }: { item: Item; className?: string; limit?: number }) {
-  const shown = visuals(item).slice(0, limit);
+  const all = visuals(item);
+  const shown = all.slice(0, limit);
   const poster = cover(item);
-  const files = item.content.media.filter(({ role }) => role !== "cover").length - shown.length;
+  // Files the Console has no picture of (no address); pictures past the grid are counted apart, as "more".
+  const files = item.content.media.filter(({ role }) => role !== "cover").length - all.length;
   if (!shown.length && !files) return null;
   return <>
     {shown.length > 0 && <div className={"np-media" + (className ? " " + className : "")} data-count={shown.length}>
       {shown.map((media) => <Visual key={media.assetId + media.url} media={media} poster={poster} />)}
     </div>}
+    {all.length > shown.length && <p className="np-files">{moreVisuals(all.slice(limit))}</p>}
     {files > 0 && <p className="np-files">{files} {files === 1 ? "attachment" : "attachments"} without a preview</p>}
   </>;
 }

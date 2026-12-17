@@ -23,6 +23,9 @@ const chats = new Set(["discord", "slack", "telegram", "whatsapp"]);
 const channels = new Set(["discord", "slack"]);
 export const newsletters = new Set(["email", "listmonk"]);
 export const blogs = new Set(["wordpress", "ghost", "webflow"]);
+/** Code hosts: a post there is a page in a docs repository, such as a written guide, not a social post. */
+const docSites = new Set(["github", "gitlab"]);
+export const docsPage = (item: Pick<Draft, "platform" | "kind">) => item.kind === "post" && docSites.has(item.platform);
 const videos = new Set(["youtube", "tiktok"]);
 const hackerNews = new Set(["hacker-news", "hackernews", "hn"]);
 /** A thread is one publication whose posts are separated by a line holding only "---". */

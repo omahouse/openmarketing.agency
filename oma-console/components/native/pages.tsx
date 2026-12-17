@@ -1,24 +1,28 @@
 /**
- * Drafts that are pages more than posts: a newsletter in an inbox, an article on the blog, a pin, a reply to a review,
- * a directory listing, a pull request, and the plain card for any other platform.
+ * Drafts that are pages more than posts: a newsletter in an inbox, an article on the blog or a guide in the docs, a
+ * pin, a reply to a review, a directory listing, a pull request, and the plain card for any other platform.
  */
 
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clock, Monitor, Smartphone, Sparkles, Star } from "lucide-react";
+import { Check, Clock, Copy, Monitor, Smartphone, Sparkles, Star } from "lucide-react";
 
+import { HtmlArticle } from "@/components/html-article";
+import { MarkdownImages, type FindImage } from "@/components/markdown-image";
 import { useNow } from "@/components/use-now";
 import { MarkdownContent } from "@/components/workspace-document";
+import { articlePage, filePath, findPicture, picturesInText, type PageField } from "@/lib/article-page";
 import { missedTime } from "@/lib/campaign-overview";
-import { draftShape, personName } from "@/lib/draft-identity";
-import { emailDocument, isHtmlEmail, plainWords } from "@/lib/email-html";
+import { docsPage, draftShape, personName } from "@/lib/draft-identity";
+import { emailDocument, isHtmlArticle, isHtmlEmail, plainWords } from "@/lib/email-html";
 import { platformName } from "@/lib/publication-labels";
-import { markdownText } from "@/lib/workspace-document";
 import { PlatformMark } from "./mark";
 import { Face, Folded, Media, OtherFace, Rich, Visual, Words, address, host, images, useAgo, who, type DraftEdit, type Item } from "./parts";
 
 const markdown = (text: string) => <MarkdownContent className="np-prose" text={text} />;
+/** An article body as its site draws it: HTML from the CMS as formatted prose, or Markdown. */
+const article = (text: string) => isHtmlArticle(text) ? <HtmlArticle className="np-prose" html={text} /> : markdown(text);
 
 /**
  * An HTML email, drawn as a mail app draws it and grown to its full height. Nothing in it runs: the sandbox allows no
@@ -83,24 +87,47 @@ export function EmailLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   </div>;
 }
 
+/** A blog article's page fields (slug, description, byline…): the publisher sets them on the post, so they show
+ * beside the article, never inside it. A live page's field shows its value now when it changes. */
+function PageDetails({ fields }: { fields: PageField[] }) {
+  if (!fields?.length) return null;
+  return <dl className="np-blog-fields" aria-label="Page details">
+    {fields.map((field) => <div key={field.label}>
+      <dt>{field.label}</dt>
+      <dd>{field.value}{field.current != null && field.current !== field.value
+        && <small>Now: {field.current || "empty"}</small>}</dd>
+    </div>)}
+  </dl>;
+}
+
 export function BlogLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
-  const cover = images(item)[0];
-  const words = markdownText(item.content.text).split(" ").filter(Boolean).length;
+  const page = articlePage(item.content.text, item.content.title);
+  const pictures = images(item);
+  const placed = picturesInText(page.body);
+  // The cover is the first picture the text does not place itself, so no picture shows twice.
+  const cover = pictures.find(({ assetId, url }) => !placed.has(filePath(assetId)) && !placed.has(url));
+  const findImage: FindImage = (src) => findPicture(pictures, src);
+  const words = plainWords(page.body).split(" ").filter(Boolean).length;
   const site = address(item.result?.url) || address(item.target?.url) || platformName(item.platform);
   const { name } = who(item);
+  const own = item.content.fields ?? [];
+  const fields = [...own, ...page.fields.filter(({ label }) => !own.some((field) => field.label === label))];
+  const body = (text: string) =>
+    <MarkdownImages.Provider value={findImage}>{article(articlePage(text, item.content.title).body)}</MarkdownImages.Provider>;
   return (
-    <article className="np np-blog" aria-label="Preview as a blog article">
+    <article className="np np-blog" aria-label={docsPage(item) ? "Preview as a docs page" : "Preview as a blog article"}>
       <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{site}</span></div>
       <div className="np-blog-site" aria-hidden="true"><strong>{host(item.target?.url) || name}</strong></div>
       <div className="np-blog-page">
-        <Words className="np-blog-title" field="title" single value={item.content.title ?? ""} edit={edit} label="the title"
-          show={(title) => title} placeholder="Add a title" />
+        <Words className="np-blog-title" field="title" single value={item.content.title || (edit ? "" : page.title)} edit={edit}
+          label="the title" show={(title) => title} placeholder="Add a title" />
         <span className="np-blog-byline"><Face item={item} size={32} /><span><b>{name}</b>
           {Math.max(1, Math.round(words / 230))} min read · {new Intl.NumberFormat("en").format(words)} words</span></span>
+        <PageDetails fields={fields} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {cover && <img className="np-blog-cover" src={cover.url} alt={cover.alt} referrerPolicy="no-referrer" />}
         <Words className="np-blog-body" value={item.content.text} edit={edit} label="the article"
-          show={(text) => edit ? markdown(text) : <Folded lines={9} label="Read the whole article">{markdown(text)}</Folded>} />
+          show={(text) => edit ? body(text) : <Folded lines={9} label="Read the whole article">{body(text)}</Folded>} />
       </div>
     </article>
   );
@@ -161,7 +188,7 @@ export function GenericLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
         {(item.content.title || (edit && shape === "post")) && <Words className="np-fd-title" field="title" single
           value={item.content.title ?? ""} edit={edit} label="the title" show={(title) => title} placeholder="Add a title" />}
         <Words className="np-fd-text" value={item.content.text} edit={edit} label={item.target ? "the reply" : "the post"}
-          show={(text) => <Folded lines={8}><Rich text={text} /></Folded>} />
+          show={(text) => <Folded lines={8}>{isHtmlArticle(text) ? article(text) : <Rich text={text} />}</Folded>} />
         <Media item={item} className="np-fd-media" />
       </div>
     </article>
@@ -189,6 +216,23 @@ export function ListingLook({ item }: { item: Item }) {
 }
 
 /** A profile change: why, then the profile as it will look, with each field's new value beside the current one. */
+/** Copies one new profile value, so the owner can paste it into the platform's edit page. */
+function CopyValue({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return <button type="button" className="np-profile-copy" onClick={copy} aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}>
+    {copied ? <Check size={14} strokeWidth={2.8} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+    {copied ? "Copied" : "Copy"}</button>;
+}
+
 export function ProfileLook({ item }: { item: Item }) {
   const platform = platformName(item.platform);
   const picture = (role: "avatar" | "banner") => item.content.media.find((media) => media.role === role && media.url);
@@ -197,9 +241,11 @@ export function ProfileLook({ item }: { item: Item }) {
   const handle = item.account?.handle ? `@${item.account.handle.replace(/^@/, "")}` : item.account?.displayName ?? "";
   return (
     <article className="np np-profile" aria-label={`Preview of the ${platform} profile`}>
-      {item.content.text && <p className="np-profile-why">{item.content.text}</p>}
-      <div className="np-profile-card">
-        <div className="np-profile-banner">{banner && <Visual media={{ ...banner, alt: banner.alt || `${platform} header` }} />}</div>
+      {/* The agent's steps for the owner, in Markdown: numbered steps, links and bold, not raw syntax. */}
+      {item.content.text && <MarkdownContent className="np-profile-why" text={item.content.text} />}
+      {/* No new header image: show no empty header, only the parts that change. */}
+      <div className="np-profile-card" data-banner={banner ? "" : undefined}>
+        {banner && <div className="np-profile-banner"><Visual media={{ ...banner, alt: banner.alt || `${platform} header` }} /></div>}
         <div className="np-profile-head">
           <span className="np-profile-avatar">{avatar
             ? <Visual media={{ ...avatar, alt: avatar.alt || `${platform} profile picture` }} />
@@ -209,7 +255,8 @@ export function ProfileLook({ item }: { item: Item }) {
         <dl className="np-profile-fields">
           {fields.map((field) => <div key={field.label}>
             <dt>{field.label}</dt>
-            <dd>{field.value}{field.current !== null && field.current !== field.value
+            <dd><span className="np-profile-value"><span>{field.value}</span><CopyValue label={field.label} value={field.value} /></span>
+              {field.current !== null && field.current !== field.value
               && <small>Now: {field.current || "empty"}</small>}</dd>
           </div>)}
         </dl>
@@ -226,7 +273,7 @@ export function PullRequestLook({ item }: { item: Item }) {
       <div className="np-blog-page">
         <span className="np-blog-eyebrow">Pull request{item.target?.providerId ? ` into ${item.target.providerId}` : ""} · {repository}</span>
         {item.content.title && <h3 className="np-blog-title">{item.content.title}</h3>}
-        <Folded lines={12} label="Show the whole change" className="np-blog-body">{markdown(item.content.text)}</Folded>
+        <Folded lines={12} label="Show the whole change" className="np-blog-body">{article(item.content.text)}</Folded>
       </div>
     </article>
   );

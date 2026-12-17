@@ -207,7 +207,12 @@ def _reconcile(current: list, definitions: dict) -> tuple[list, set[str]]:
             if _matches_declaration(existing, declaration):
                 updated.append({**existing, _OWNER: source_id})
             else:
-                updated.append(_new_job(source_id, declaration, existing))
+                replacement = _new_job(source_id, declaration, existing)
+                if replacement["schedule"]["kind"] != "once" and existing.get("last_run_at"):
+                    # Like replace_role_schedule: a changed job keeps its last run, so a resume
+                    # does not take it for first work.
+                    replacement.update(last_run_at=existing["last_run_at"], last_status=existing.get("last_status"))
+                updated.append(replacement)
                 removed.add(job_id)
         elif _OWNER in existing:
             removed.add(job_id)

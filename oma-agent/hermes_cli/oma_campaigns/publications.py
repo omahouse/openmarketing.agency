@@ -269,24 +269,47 @@ def _connected_platforms(config: dict) -> set[str]:
 
 
 def person_sends(config: dict, draft: dict) -> bool:
-    """Whether the owner sends this draft, decided now rather than when it was written: a "you post" draft goes
-    to OMA's publisher once its platform is connected and the platform lets OMA send that action."""
+    """Whether the owner sends this draft, decided now rather than when it was written. Only an action the platform
+    keeps from apps stays with the owner. A missing connection is never a reason: on a platform OMA can connect to,
+    the draft waits for that connection (:func:`needs_connection`) and OMA sends it."""
     if not person_delivery(draft):
         return False
-    return platform_rules.person_only(draft) or draft.get("platform") not in _connected_platforms(config)
+    if platform_rules.person_only(draft):
+        return True
+    platform = draft.get("platform")
+    if isinstance(platform, str) and platform_rules.connect_route(platform):
+        return False
+    return platform not in _connected_platforms(config)
+
+
+def needs_connection(config: dict, draft: dict) -> str | None:
+    """The platform to connect before this draft can be approved, because OMA sends it through that connection.
+    None when the platform is connected, has no connection to make, or keeps this action for a person."""
+    platform = draft.get("platform")
+    if not isinstance(platform, str) or not platform_rules.connect_route(platform) or platform_rules.person_only(draft):
+        return None
+    return None if platform in _connected_platforms(config) else platform
+
+
+def _connect_first(platform: str) -> str:
+    name = platform_rules.rules()[platform]["name"]
+    return (f"{name} isn't connected. Connect it in the campaign's Tools, then approve: OMA posts this through "
+            "that connection.")
 
 
 def _with_delivery(config: dict, view: dict) -> dict:
-    """The view as Approvals shows it: who sends it now and, for the owner, why OMA can't."""
-    if not person_delivery(view):
-        return view
-    if not person_sends(config, view):
+    """The view as Approvals shows it: who sends it now, why the owner sends it, or the connection approval waits on."""
+    if person_delivery(view):
+        if person_sends(config, view):
+            if platform_rules.person_only(view):
+                return {**view, "person_reason": "platform"}
+            return {**view, "person_reason": "not_connected",
+                    "connect": platform_rules.connect_route(str(view.get("platform") or "")) or "composio"}
         view = {key: value for key, value in view.items() if key not in ("delivery", "post_by")}
-        return {**view, "delivery": "oma", "delivery_changed": "connected"}
-    if platform_rules.person_only(view):
-        return {**view, "person_reason": "platform"}
-    return {**view, "person_reason": "not_connected",
-            "connect": platform_rules.connect_route(str(view.get("platform") or "")) or "composio"}
+        view = {**view, "delivery": "oma"}
+    if platform := needs_connection(config, view):
+        return {**view, "needs_connection": {"platform": platform, "connect": platform_rules.connect_route(platform)}}
+    return view
 
 
 def _needs_person(draft: dict) -> bool:
@@ -297,7 +320,7 @@ def _needs_person(draft: dict) -> bool:
 def automatic_approval(config: dict, draft: dict) -> bool:
     """Whether OMA approves this draft itself: anything in yolo mode, and replies in approve mode when the campaign
     lets replies go out automatically (``replies: auto``). Never what a person must approve, never in control mode."""
-    if _needs_person(draft):
+    if _needs_person(draft) or needs_connection(config, draft):
         return False
     mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
     return mode == "yolo" or (mode == "approve" and draft.get("kind") == "reply" and config.get("replies") == "auto")
@@ -576,6 +599,80 @@ def _check_opening(directory: Path, config: dict, scheduled_at: str | None, publ
                                     "or first save the post that does.")
 
 
+_REPEAT_DAYS = 90
+_REPEAT_LINE = 25  # characters; shorter lines (a sign-off, "New:") may repeat
+_REPEAT_TEXT = 80  # characters; a short post such as "Shipped." may say what another said
+
+
+def _post_lines(text: str) -> set[str]:
+    """A post's long lines without links, as compared for repeats."""
+    lines = (re.sub(r"\s+", " ", line).strip(" \t-–—•*").lower() for line in text.splitlines())
+    return {line for line in lines if len(line) >= _REPEAT_LINE and not re.search(r"https?://", line)}
+
+
+def _check_repeat(directory: Path, draft: dict, publication_id: str | None) -> None:
+    """A post never repeats another post of the campaign from the last 90 days, on its platform or another one:
+    two shared long lines, or long text that is mostly the same, are refused. The same post sent to two chosen
+    accounts of one platform is one post."""
+    if draft.get("kind") != "post" or not isinstance((draft.get("content") or {}).get("text"), str):
+        return
+    from difflib import SequenceMatcher
+
+    text = draft["content"]["text"]
+    mine = _post_lines(text)
+    since = (datetime.fromisoformat(_now()) - timedelta(days=_REPEAT_DAYS)).isoformat()
+    with connect_campaign_data(directory) as conn:
+        if conn:
+            conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            f"SELECT p.*, r.draft AS revision_draft FROM publications p JOIN publication_revisions r "
+            "ON r.publication_id = p.id AND r.revision = p.revision "
+            f"WHERE p.status IN ({','.join('?' for _ in _OPEN_STATUSES)}, 'published') AND p.id IS NOT ? "
+            "AND p.created_at >= ?", (*_OPEN_STATUSES, publication_id, since)).fetchall() if conn else []
+    for row in rows:
+        other = json.loads(row["revision_draft"])
+        if other.get("kind") != "post" or not isinstance((other.get("content") or {}).get("text"), str):
+            continue
+        accounts = ((other.get("account") or {}).get("id"), (draft.get("account") or {}).get("id"))
+        if other.get("platform") == draft.get("platform") and None not in accounts and accounts[0] != accounts[1]:
+            continue  # one post sent to two chosen accounts of a platform
+        shared = sorted(mine & _post_lines(other["content"]["text"]), key=len, reverse=True)
+        theirs = other["content"]["text"]
+        similar = min(len(text), len(theirs)) >= _REPEAT_TEXT and SequenceMatcher(None, text, theirs).ratio() >= 0.75
+        if len(shared) >= 2 or similar:
+            when = f" for {scheduled[:10]}" if (scheduled := _column(row, "scheduled_at")) else ""
+            line = f": \"{shared[0]}\"" if shared else ""
+            raise PublicationError(422, f"This post repeats the {other.get('platform', 'other')} post{when}{line}. "
+                                        "Write it again in new words for its platform: no two posts of a campaign "
+                                        "share their text, on one platform or across platforms.")
+
+
+_PICTURE_LOOKBACK = 200
+
+
+def _known_picture(directory: Path, draft: object) -> object:
+    """Give the account its profile picture when an earlier draft for the same account had one, so Approvals shows
+    the account's own face instead of its first letter."""
+    if not isinstance(draft, dict) or not isinstance(account := draft.get("account"), dict):
+        return draft
+    if account.get("avatar_url") or not account.get("id") or not draft.get("platform"):
+        return draft
+    with connect_campaign_data(directory) as conn:
+        rows = conn.execute("SELECT draft FROM publication_revisions ORDER BY rowid DESC LIMIT ?",
+                            (_PICTURE_LOOKBACK,)).fetchall() if conn else []
+    for row in rows:
+        try:
+            earlier = json.loads(row["draft"])
+        except (TypeError, ValueError):
+            continue
+        known = earlier.get("account") if isinstance(earlier, dict) else None
+        if (isinstance(known, dict) and earlier.get("platform") == draft["platform"]
+                and known.get("id") == account["id"] and isinstance(known.get("avatar_url"), str)
+                and known["avatar_url"].startswith("https://")):
+            return {**draft, "account": {**account, "avatar_url": known["avatar_url"]}}
+    return draft
+
+
 def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *,
                      publication_id: str | None = None, revision: int | None = None) -> dict:
     directory, config = _campaign(home, campaign_id)
@@ -589,8 +686,11 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         # Timing is mutable metadata, never part of the approved content/destination bytes.
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
+    draft = _known_picture(directory, draft)
     payload, ready, warnings = _prepare_draft(draft)
     _check_opening(directory, config, scheduled_at, publication_id)
+    if isinstance(draft, dict):
+        _check_repeat(directory, draft, publication_id)
     if not ready:
         # Saved work always enters approval or delivery; an unrouted copy would wait where no one acts on it.
         raise PublicationError(422, _NO_DESTINATION)
@@ -686,6 +786,8 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
                 raise PublicationError(409, f"This launch page isn't complete yet: it still needs {_listed(waits)}. "
                                             "It comes back to Approvals once they are in.")
             raise PublicationError(409, "Set the publication's exact destination before approving it.")
+        if row["status"] == "pending_approval" and (platform := needs_connection(config, json.loads(row["draft"]))):
+            raise PublicationError(409, _connect_first(platform))
         picked = _account_pick(row, account_id) if row["status"] == "pending_approval" else None
         if picked is not None:
             conn.execute("UPDATE publications SET chosen_account = ? WHERE id = ?",
@@ -1179,7 +1281,7 @@ def _enqueue(home: Path, directory: Path, config: dict, publication_id: str, rev
         _check_revision(row, revision)
         if (row["status"] != "approved" or row["task_id"] or not row["approved_at"]
                 or (not automatic_approval(config, _view(row)) and not row["approved_by"])
-                or person_sends(config, json.loads(row["draft"]))):
+                or person_sends(config, json.loads(row["draft"])) or needs_connection(config, json.loads(row["draft"]))):
             return _view(row)
         publisher, board = _publisher(home, config)
         view = _view(row)

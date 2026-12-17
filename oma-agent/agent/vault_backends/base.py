@@ -136,12 +136,16 @@ def _browser_profile_enabled() -> bool:
 
 
 def enabled_backends() -> list[LoginBackend]:
-    """Local first (always on), then every detected external manager the user has not turned off,
-    then the read-only real-profile browser source when ``browser.use_real_profile`` is on."""
+    """Local first (always on), then the workspace's app logins once one is saved, then every detected external
+    manager the user has not turned off, then the read-only real-profile browser source when
+    ``browser.use_real_profile`` is on."""
+    from agent.vault_backends.app_logins import AppLoginBackend, has_store
     from agent.vault_backends.local import LocalLoginBackend
 
     cfg = _cfg()
     out: list[LoginBackend] = [LocalLoginBackend()]
+    if has_store():
+        out.append(AppLoginBackend())
     for cls in external_backend_classes():
         if is_enabled(cls.name):
             section = cfg.get(cls.name) or {}

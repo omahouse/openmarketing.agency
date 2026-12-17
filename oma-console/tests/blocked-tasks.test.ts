@@ -39,8 +39,10 @@ test("collects blocked tasks from every board, oldest first, with their campaign
   assert.deepEqual(items[1].block, { event: 7, options: ["Blue", "Green"] });
   assert.equal(items[1].summary, "Which logo should the launch post use?");
   assert.equal(items[1].stopped, false);
-  assert.equal(items[1].latest, undefined, "a comment without a plain summary stays off the card");
-  assert.equal(items[1].technical, "note 4", "and goes to the technical details");
+  assert.deepEqual(items[1].comments.map(({ body }) => body), ["note 1", "note 2", "note 3", "note 4"], "every comment, oldest first");
+  assert.equal(items[1].commentsOmitted, 0);
+  assert.ok(!("latest" in items[1]) && !("technical" in items[1]), "the thread replaces Latest and the raw comment");
+  assert.deepEqual([items[0].comments, items[0].commentsOmitted, items[0].body], [[], 0, undefined], "an unreadable task has no thread");
 });
 
 test("leads a task a restart interrupted with plain words, and keeps the worker's output for the details", async () => {
@@ -87,4 +89,20 @@ test("reads one task for the chat's card while it is still blocked", async () =>
   assert.deepEqual([one?.id, one?.campaign?.name, one?.block?.options], ["t2", "Product Launch", ["Blue", "Green"]]);
   assert.equal(await readBlockedTask(campaigns, "campaign-launch", "t3", async () => boards, read), null, "a running task has no card");
   assert.equal(await readBlockedTask(campaigns, "elsewhere", "t2", async () => boards, read), null);
+});
+
+test("carries the task's description and its newest comments to the card, capped, counting every one left out", async () => {
+  const comments = Array.from({ length: 30 }, (_, index) => ({ id: index + 1, author: "launch__writer", body: `note ${index + 1}`,
+    userSummary: index === 29 ? `note ${index + 1}` : null, at: index + 1 }));
+  comments[28] = { ...comments[28], body: "word ".repeat(1000).trim(), userSummary: "A long note." };
+  const read = async (_board: string, id: string) => detail(id, { body: "  Write the **launch post**.  ", userSummary: "Write the launch post.",
+    comments, commentsOmitted: 5 });
+  const { items: [item] } = await readBlockedTasks(campaigns, async () => [board("campaign-launch", [task("t1", "blocked")])], read);
+  assert.equal(item.body, "Write the **launch post**.");
+  assert.equal(item.bodySummary, "Write the launch post.");
+  assert.equal(item.comments.length, 12, "the newest twelve");
+  assert.deepEqual([item.comments[0].id, item.comments.at(-1)?.id], [19, 30], "oldest first");
+  assert.equal(item.commentsOmitted, 23, "Kanban's five and the eighteen older ones the card left out");
+  assert.ok(item.comments[10].body.length <= 1501 && item.comments[10].body.endsWith("…"), "a long comment is clipped");
+  assert.deepEqual([item.comments[11].body, item.comments[11].userSummary], ["", "note 30"], "a text that only repeats its summary is sent once");
 });
