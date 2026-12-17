@@ -19,7 +19,7 @@ from tests import oma_campaign_fixtures
 bundle = oma_campaign_fixtures.bundle
 DEMO_AGENTS = oma_campaign_fixtures.DEMO_AGENTS
 DEMO_ROSTER = (*DEMO_AGENTS, "demo__analyst")
-BASE_TOOLSETS = {"file", "terminal", "web", "skills", "memory", "session_search", "browser"}
+BASE_TOOLSETS = {"file", "terminal", "web", "skills", "memory", "session_search", "browser", "vision"}
 
 
 def _release_now() -> str:
