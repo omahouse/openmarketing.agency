@@ -163,6 +163,18 @@ def who_posts(venues, site):
     return chosen.get(site) or table.get(site) or table.get("default") or "person"
 
 
+def set_tie(venues, tie, date=None, said=None):
+    """The owner's choice on saying the product is theirs: none (default) or light (one playful aside)."""
+    if tie not in ("none", "light"):
+        raise ValueError("--tie takes none or light")
+    out = json.loads(json.dumps(venues))
+    owner = out.setdefault("listen", {}).setdefault("owner", {})
+    owner["tie"] = tie
+    if said:
+        owner.setdefault("said", []).append({"date": date, "what": f"tie {tie}", "said": said})
+    return out
+
+
 def set_delivery(venues, choices, date=None, said=None):
     """The owner says who posts on a site ("OMA posts on Reddit", "I post on Facebook"): record it in listen.owner."""
     out = json.loads(json.dumps(venues))
@@ -202,6 +214,8 @@ def show_owner(venues):
     oma = [s for s in sites if who_posts(venues, s) == "oma"]
     lines.append(f"- OMA posts on: {', '.join(oma) or 'no site'}; the owner posts on the rest (\"you post\")" +
                  (" (the owner chose some of it)" if o.get("delivery") else ""))
+    lines.append("- Saying the product is theirs: " + ("one playful aside allowed (tie light)" if o.get("tie") == "light"
+                                                    else "never, unless a community rule asks (tie none)"))
     for x in o.get("said") or []:
         lines.append(f"- {x.get('date') or ''} {x['what']}" + (f": \"{x['said']}\"" if x.get("said") else ""))
     return "\n".join(lines)
@@ -213,19 +227,22 @@ def main(argv):
     ap.add_argument("--leave-out", default=""); ap.add_argument("--facebook-search"); ap.add_argument("--out")
     ap.add_argument("--only-facebook-search", action="store_true"); ap.add_argument("--facebook-groups", type=int)
     ap.add_argument("--date"); ap.add_argument("--said"); ap.add_argument("--show-owner", action="store_true")
+    ap.add_argument("--tie", choices=["none", "light"], help="the owner's choice on a playful 'it's ours' aside")
     ap.add_argument("--delivery", default="", help="who posts, e.g. reddit=oma,facebook=person (the owner's choice)")
     a = ap.parse_args(argv)
     if a.show_owner:
         print(show_owner(json.load(open(a.venues))))
         return 0
     try:
-        if a.delivery and not a.type and not a.only_facebook_search:
+        if a.tie and not a.type and not a.only_facebook_search and not a.delivery:
+            res = set_tie(json.load(open(a.venues)), a.tie, a.date, a.said)
+        elif a.delivery and not a.type and not a.only_facebook_search:
             res = set_delivery(json.load(open(a.venues)), [x for x in a.delivery.split(",") if x], a.date, a.said)
         elif a.only_facebook_search:
             res = set_facebook_search(json.load(open(a.venues)), a.facebook_search or "auto", a.facebook_groups,
                                       json.load(open(a.profiles)), a.date, a.said)
         elif not a.type:
-            raise ValueError("give the business type, --only-facebook-search or --delivery")
+            raise ValueError("give the business type, --only-facebook-search, --delivery or --tie")
         else:
             res = apply(json.load(open(a.profiles)), json.load(open(a.venues)), a.type, a.leave_out.split(","), a.facebook_search)
     except ValueError as err:
