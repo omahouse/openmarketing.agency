@@ -269,9 +269,16 @@ def test_a_profile_change_is_approved_like_a_post_and_the_owner_makes_it(bundle,
     assert [card for card in _cards() if card.assignee == PUBLISHER] == []
 
 
-def test_only_a_profile_change_carries_fields():
+def test_only_a_profile_change_or_a_blog_article_carries_fields():
     with pytest.raises(ValueError):
         publications._draft_json({"kind": "post", "platform": "x", "content": {"text": "Hi", "fields": [{"label": "Bio", "value": "x"}]}})
+    with pytest.raises(ValueError):
+        publications._draft_json({"kind": "post", "content": {"text": "Hi", "fields": [{"label": "Slug", "value": "x"}]}})
+    article = {"kind": "post", "platform": "wordpress", "account": {"id": "blog.example.com"},
+               "content": {"title": "How many slides for a 10-minute talk?", "text": "Plan 6 to 10 slides.",
+                           "fields": [{"label": "Slug", "value": "slides-10-minute-talk"},
+                                      {"label": "Description", "value": "Plan 6 to 10 slides.", "current": "Old text"}]}}
+    assert json.loads(publications._draft_json(article))["content"]["fields"][1]["current"] == "Old text"
     with pytest.raises(ValueError):
         publications._draft_json({"kind": "profile-update", "platform": "x", "delivery": "person", "content": {"text": "Nothing to change"}})
 
