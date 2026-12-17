@@ -83,6 +83,19 @@ export function EmailLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   </div>;
 }
 
+/** A blog article's page fields (slug, description, byline…): the publisher sets them on the post, so they show
+ * beside the article, never inside it. A live page's field shows its value now when it changes. */
+function PageDetails({ fields }: { fields: Item["content"]["fields"] }) {
+  if (!fields?.length) return null;
+  return <dl className="np-blog-fields" aria-label="Page details">
+    {fields.map((field) => <div key={field.label}>
+      <dt>{field.label}</dt>
+      <dd>{field.value}{field.current != null && field.current !== field.value
+        && <small>Now: {field.current || "empty"}</small>}</dd>
+    </div>)}
+  </dl>;
+}
+
 export function BlogLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   const cover = images(item)[0];
   const words = markdownText(item.content.text).split(" ").filter(Boolean).length;
@@ -97,6 +110,7 @@ export function BlogLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
           show={(title) => title} placeholder="Add a title" />
         <span className="np-blog-byline"><Face item={item} size={32} /><span><b>{name}</b>
           {Math.max(1, Math.round(words / 230))} min read · {new Intl.NumberFormat("en").format(words)} words</span></span>
+        <PageDetails fields={item.content.fields} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {cover && <img className="np-blog-cover" src={cover.url} alt={cover.alt} referrerPolicy="no-referrer" />}
         <Words className="np-blog-body" value={item.content.text} edit={edit} label="the article"
