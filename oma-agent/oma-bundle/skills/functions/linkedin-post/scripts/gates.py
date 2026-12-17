@@ -292,6 +292,8 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
                 F("place", lab, f"{len(posts)} posts; a thread here has 3 to 12")
             if posts and URL_RE.search(posts[0]):
                 F("place", f"{lab} post 1", "a link in post 1")
+            if posts and not posts[0].rstrip().endswith((":", "↓")):
+                F("place", f"{lab} post 1", "post 1 does not end on its thread marker, such as \"6 ways:\" or \"How it works ↓\"")
             for i, p in enumerate(posts[:-2]):
                 if URL_RE.search(p):
                     W("place", f"{lab} post {i + 1}", "a link before the last two posts")
