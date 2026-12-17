@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { useNow } from "@/components/use-now";
 import { platformName } from "@/lib/publication-labels";
@@ -118,11 +118,34 @@ export function visuals(item: Item) {
   return item.content.media.filter(({ kind, url, role }) => (kind === "image" || kind === "video") && url && role !== "cover");
 }
 
+/** A video's shape from its own size: taller than wide, square, or wide. */
+export function videoShape(width: number, height: number) {
+  if (!(width > 0 && height > 0)) return undefined;
+  const ratio = width / height;
+  return Math.abs(ratio - 1) < 0.02 ? "square" : ratio < 1 ? "vertical" : "landscape";
+}
+
+type Size = [width: number, height: number];
+
+/**
+ * A video that shows whole. The files carry no size, so the frame waits for the video's own: then it gets its shape
+ * (`data-shape`) and its ratio (`--np-ratio`) for each look to size its frame by.
+ */
+function Film({ media, className, poster }: { media: Item["content"]["media"][number]; className?: string; poster?: string }) {
+  const [size, setSize] = useState<Size>();
+  const measure = ({ videoWidth: width, videoHeight: height }: HTMLVideoElement) => {
+    if (width && height) setSize((last) => last?.[0] === width && last[1] === height ? last : [width, height]);
+  };
+  return <video className={className} src={media.url} poster={poster} aria-label={media.alt || "Video"} controls muted loop playsInline preload="metadata"
+    data-shape={size && videoShape(...size)} style={size && { "--np-ratio": `${size[0]} / ${size[1]}` } as CSSProperties}
+    onLoadedMetadata={(event) => measure(event.currentTarget)}
+    // A video that knew its size before the page came alive fired its event with no one listening.
+    ref={(video) => { if (video && video.readyState >= 1) measure(video); }} />;
+}
+
 /** One picture or video as it shows in the post; a video plays muted in place, as the feed plays it. */
 export function Visual({ media, className, poster }: { media: Item["content"]["media"][number]; className?: string; poster?: string }) {
-  if (media.kind === "video") {
-    return <video className={className} src={media.url} poster={poster} aria-label={media.alt || "Video"} controls muted loop playsInline preload="metadata" />;
-  }
+  if (media.kind === "video") return <Film media={media} className={className} poster={poster} />;
   // eslint-disable-next-line @next/next/no-img-element
   return <img className={className} src={media.url} alt={media.alt} referrerPolicy="no-referrer" />;
 }
