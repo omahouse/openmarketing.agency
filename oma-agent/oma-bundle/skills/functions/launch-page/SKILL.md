@@ -3,10 +3,11 @@ name: launch-page
 version: 1
 contract: 6
 description: >-
-  Writes the Product Hunt launch page for one product: name, tagline, description, topics, pricing and the
-  offer, from named inputs (brand, the launch, product facts and the topics read from Product Hunt). Returns
-  two drafts with their claims as JSON, or a list of missing inputs. It never writes the maker's first
-  comment, and does not submit, schedule or choose the launch day.
+  Writes the Product Hunt launch page for one product: name, tagline, description, topics, pricing, the
+  offer and a draft of the maker's first comment, from named inputs (brand, the launch, product facts, the
+  maker's first-comment notes and the topics read from Product Hunt). Returns two drafts with their claims as
+  JSON, or a list of missing inputs. The maker edits the first comment and approves the page; the function does
+  not submit, schedule or choose the launch day.
 humanize: false
 ---
 
@@ -41,12 +42,18 @@ and what is new, in words a tired reader gets at once.
 6. `topics`: 1 to 3, each the exact text of an `option` item. The most specific first.
 7. `pricing`: `free`, `free_options` or `payment_required`, as `brand` or an item says.
 8. `offer` (optional): the launch offer as `launch.offer` says it, word for word in meaning.
-9. Draft B: a different tagline and first sentence, the same facts. Then write `claims` for each draft and check
+9. `first_comment`, 5,000 characters at most and best under 1,200: the maker's pinned comment, in their first
+   person, from the `first-comment` notes (`maker-notes`) and `brand.maker`. In this order: who they are (one line),
+   why they built it (the problem they hit), what it does in two or three plain points, who it is for, what is
+   different, the offer, and one specific question the maker wants answered. Like a person, not a press release: no
+   hype, no "we're live", never an ask for votes. It is a draft the maker edits and approves in Approvals.
+10. Draft B: a different tagline and first sentence, the same facts. Then write `claims` for each draft and check
    every gate. Pick the draft whose tagline a stranger understands without the name.
 
 ## Output additions
 
-Each draft has `page`: `{"name", "tagline", "description", "topics", "pricing", "offer"?, "additional_links"?}`.
+Each draft has `page`: `{"name", "tagline", "description", "topics", "pricing", "first_comment", "offer"?, "additional_links"?}`.
+The first comment's facts are claims like the description's.
 `additional_links` are HTTPS links from `brand` (docs, pricing), 5 at most.
 
 ## Sample (made up)
@@ -61,7 +68,8 @@ Notion or Linear." o1, o2, o3 (`option`, field `topic`): Meetings, Productivity,
           "tagline": "Meeting notes that turn decisions into Linear issues",
           "description": "Tidewell joins your Zoom or Google Meet call and writes the action items into Notion or Linear. New: every decision made in the call becomes a Linear issue that says who decided and when. Launch week offer: the team plan free for 3 months.",
           "topics": ["Meetings", "Productivity"], "pricing": "free_options",
-          "offer": "Team plan free for 3 months, launch week only"},
+          "offer": "Team plan free for 3 months, launch week only",
+          "first_comment": "Hi, I'm Ana, and I build Tidewell.\n\nAfter every planning call our decisions vanished into a notes doc nobody opened again, so we started losing a week to re-deciding things. Tidewell joins your Zoom or Google Meet call, writes the action items into Notion or Linear, and now turns every decision into a Linear issue that says who decided and when.\n\nIt's for small product teams who plan in calls and work in Linear. For launch week the team plan is free for 3 months.\n\nWhat's the one decision your team keeps re-making?"},
  "uses": ["m1", "m2", "o1", "o2"],
  "claims": [{"n": 1, "text": "Joins Zoom and Google Meet and writes action items into Notion or Linear", "ids": ["m2"]},
             {"n": 2, "text": "Each decision becomes a Linear issue with who decided and when", "ids": ["m1"]},
@@ -80,4 +88,5 @@ Paths are relative to this skill's folder. Work in the job's work folder.
   `references/claim-check.md` to a fresh agent (a delegated task with no other context) and keep its verdict as
   `VERDICT.json`. Then run the gates again with `--claims VERDICT.json`.
 - The writer saves the picked page as the `product-launch` draft (`references/product-launches.md` in `oma-campaigns`),
-  with the maker's own first comment, unchanged, when the maker has sent it.
+  with the picked draft's first comment as `first_comment`. The maker edits it in Approvals; keep their edits in any
+  later revision.

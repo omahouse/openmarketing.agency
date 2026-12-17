@@ -37,7 +37,7 @@ A Product Hunt launch is a campaign of its own. Product Hunt's own rules, and wh
 - **Its length comes from the account and the audience, never from skipped work.** Week 1 measures the maker's account (age, activity, followers, earlier launches) and the reach the brand can bring in the first four hours, then sets 2 to 4 weeks before launch plus 1 week after. A short plan runs the same work in parallel.
 - **The launch day is chosen, then scheduled at most 30 days ahead** with a complete page: copy, thumbnail, gallery and film all approved before the launch is submitted.
 - **Attention is built on the brand's own channels**, with new media in every post (Reels, carousels, images), because Product Hunt has no public page before launch day. On launch day the posts go out in waves by time zone.
-- **The maker writes everything posted on Product Hunt** (the first comment, replies, Forums posts) from OMA's notes; Product Hunt allows no LLM-written comments. OMA reads new comments from the public launch page in Camofox and hands the maker reply notes.
+- **The maker posts everything on Product Hunt themselves; OMA never posts a comment, reply or Forums post.** For the Product Hunt play the writer drafts the first comment (part of the launch page, which the maker edits and approves) and the Forums thread (a kit the maker posts); launch-day replies are the maker's own words from reply notes. OMA reads new comments from the public launch page and hands the maker reply notes.
 - Integrations: `product-hunt-mcp` for the launch and research, the brand's connected social accounts for the posts, `youtube` for the film and `github` for the site's badge.
 
 ## Research the board's live options first

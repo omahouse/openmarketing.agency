@@ -48,6 +48,8 @@ def _page(tagline, **extra):
     return {"page": {"name": "Tidewell", "tagline": tagline, "pricing": "free_options", "topics": ["Meetings", "Productivity"],
                      "description": "Tidewell joins your Zoom or Google Meet call and writes action items into Notion or "
                                     "Linear. Each decision becomes a Linear issue. Launch week: team plan free for 3 months.",
+                     "first_comment": "I'm Ana. Our decisions got lost after every call, so I built Tidewell: it writes "
+                                      "each one into Linear. What does your team keep re-deciding?",
                      **extra},
             "uses": ["m1", "m2", "o1", "o2"], "claims": CLAIMS}
 
@@ -87,14 +89,22 @@ def test_a_clear_launch_page_passes(tmp_path):
     assert verdict["pass"], verdict["fails"]
 
 
-def test_launch_page_refuses_vote_asks_ranks_guessed_topics_and_a_written_first_comment(tmp_path):
-    bad = _page("The #1 meeting tool for every team, please upvote and support us today", first_comment="Hi Product Hunt!")
+def test_launch_page_refuses_vote_asks_ranks_guessed_topics_and_a_first_comment_that_asks_for_votes(tmp_path):
+    bad = _page("The #1 meeting tool for every team, please upvote and support us today",
+                first_comment="Hi Product Hunt! We're finally here, please upvote us.")
     bad["page"]["topics"] = ["AI"]
-    out = _output("launch-page", [bad, _page("Your call's decisions, filed in Linear")])
+    silent = _page("Your call's decisions, filed in Linear", first_comment="I'm Ana and I built Tidewell.")
+    out = _output("launch-page", [bad, silent])
     fails = _fails(_gates(tmp_path, "launch-page", _input(moment="page", material_ids=["m1", "m2", "o1", "o2"]), out))
     for reason in ("upvote", "support us", "rank", "Product Hunt allows 60", "not a topic read from Product Hunt",
-                   "first_comment is the maker's own words"):
+                   "ask one specific question"):
         assert reason in fails
+    # The page drafts the maker's first comment for them to edit and approve: it can't be left out.
+    missing = _page("Your call's decisions, filed in Linear")
+    del missing["page"]["first_comment"]
+    out = _output("launch-page", [missing, _page("Meeting notes that turn decisions into Linear issues")])
+    assert "draft the maker's first comment" in _fails(
+        _gates(tmp_path, "launch-page", _input(moment="page", material_ids=["m1", "m2", "o1", "o2"]), out))
 
 
 def test_countdown_caption_cannot_say_live_or_break_the_platform(tmp_path):

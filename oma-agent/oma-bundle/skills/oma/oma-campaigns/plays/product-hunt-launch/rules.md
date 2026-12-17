@@ -51,8 +51,8 @@ when `plan.py` adds them. A short plan does the same work in parallel; it never 
 - Video maker: days 4 to 7, `launch-film`, then its 9:16 cut; the first short.
 - Writer: the profile kit on day 2; `launch-page` on days 4 to 5 (topics read with `get_launch_context` `topic=` just
   before drafting); the first build-in-public posts.
-- Researcher: the first-comment and Forums notes (`maker-notes`) by day 5. The maker replies on the card with their
-  first comment; the writer puts it into the draft unchanged.
+- Researcher: the first-comment and Forums notes (`maker-notes`) by day 5, from the study and the maker's story.
+  The writer drafts the first comment from them into the launch page, where the maker edits and approves it.
 - End of week 1: page, gallery and film approved; the film on YouTube; `ready.py` stage `schedule` passes; the
   launch submitted for its day (`launch-submit`), complete.
 
@@ -152,18 +152,31 @@ own Chromium (`CHROME_PATH`), never an installed browser. After approval, each i
   the Dec 22 YouTube post for approval"), never "ready for approval".
 
 ## What the maker does, and the kits that make it a minute
-OMA writes nothing that is posted on Product Hunt. The maker writes the first comment, every reply and the Forums
-thread in their own words, from `maker-notes`. Each kit is a campaign preview with a `kit.json` (the
+The writer drafts the maker's first comment and the Forums thread in the maker's voice, from `maker-notes` and the
+maker's own story; the maker edits and approves them, so what goes out is theirs. Replies on launch day stay the
+maker's own words, from reply notes. Product Hunt's API can't post a Forums thread, so it is a kit the maker posts
+in one minute. Each kit is a campaign preview with a `kit.json` (the
 [profile kit format](../../channels/README.md#the-profile-kit) with a `title`, and a `url` per item pointing at the
 exact place), linked from one blocked card (`kind: needs_input`) whose first line is the action.
 
 | Kit (preview name) | `title` | When |
 |---|---|---|
-| `profile-kit` | none (a profile kit) | Day 2 |
-| `ph-first-comment-notes` | First comment notes | Week 1. The maker replies on the card with the comment; the writer puts it in the draft unchanged |
-| `ph-forum-notes` | Forums thread notes | Launch week |
+| `profile-kit` | none (a profile kit) | Day 2, with every image as a download |
+| `ph-forum-thread` | Your Forums thread | Launch week, once the launch is scheduled: the drafted thread with Copy, and Open Forums |
 | `ph-daily-picks` | Today's launches to comment on | Daily, from `maker-picks`; one standing card links the preview without a version, closed on launch day |
 | `ph-reply-notes` | Reply notes | Every read with new comments, on launch day and after; 20 comments a card at most, questions first |
+
+The first comment is not a kit: it is the launch page's `first_comment`, drafted by the writer, shown in Approvals
+where the maker reads it in place, edits it and approves the page. Never open a card asking the maker to write it.
+A draft follows Product Hunt's maker-comment guide: who the maker is, why they built it, what it does and for whom,
+what is different, the offer, and one specific question; plain words, no hype, never an ask for upvotes.
+
+The profile kit carries its images as files in the preview, so the maker downloads them instead of making them:
+the product logo and the 240 x 240 thumbnail (`ph-gallery`'s thumbnail), the gallery images in order (the first
+is the cover), and, for the maker's profile, their own photo from `brand` when the brand has one (`avatar`). Never
+make up a photo of the maker; Product Hunt asks for a real one. The writer copies these files from the designer's
+`ph-gallery` output and the brand's logos into the kit folder before publishing it, and sets `avatar` on the
+maker's item; every other image shows in the kit with its own Download.
 
 When every comment on a card is answered, the orchestrator settles it: it comments that they are answered and
 unblocks the card so its agent closes it.
@@ -187,8 +200,9 @@ page. The recap says so plainly.
 
 ## Approvals
 - The launch page reaches Approvals once, whole: OMA keeps it as a draft until it has the gallery, the film's
-  `video_url` and the maker's own first comment, because an approved page can't take a missing part. Save it as the
-  parts arrive, and never tell the maker the page is waiting for approval before then.
+  `video_url` and the drafted first comment, because an approved page can't take a missing part. Save it as the
+  parts arrive, and never tell the maker the page is waiting for approval before then. Approvals shows it laid out
+  like the Product Hunt launch page, and the maker edits the first comment there before approving.
 - The launch draft, gallery, film, email and badge: one by one, in every mode. Approvals shows the page as it will
   look, each claim with its items, and the gates passed.
 - Posts: as a set per day or per wave, or under a standing approval the person gives.
@@ -200,7 +214,7 @@ page. The recap says so plainly.
   thumbnail, the film on YouTube at least 12 hours before launch, all approved.
 - The launch day within 30 days of scheduling.
 - The day before: every wave's posts approved and scheduled, the maker's confirmation for the first four hours, the
-  first comment (or the reminder in wave 1), the badge pull request.
+  approved first comment, the badge pull request.
 
 ## Definition of done
 - One launch, scheduled for the plan's day with a complete page, live with its page recorded and sent to the person.
@@ -212,8 +226,9 @@ page. The recap says so plainly.
 ## Non-negotiables
 - Never ask for upvotes, in any words, and never tie a giveaway or contest to votes. Ask people to try it and say
   what they think.
-- OMA never writes text that is posted on Product Hunt (comments, replies, the first comment, Forums posts); it
-  writes notes the maker works from. Never pass that text through a humanizer to get around Product Hunt's rule.
+- OMA drafts only the first comment and the Forums thread, and only for the maker to edit and approve or post; it
+  never posts a comment, reply or thread itself, and launch-day replies are the maker's own words from reply notes.
+  Never pass any of it through a humanizer to hide that it was drafted.
 - No DMs, no mass messages, no scraped lists, no launch link in a community the brand has never taken part in. The
   launch email goes only to the brand's opted-in list.
 - No paid hunters, vote groups, extra accounts, boosts or ads.

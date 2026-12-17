@@ -55,6 +55,7 @@ PLATFORMS = {
     "reddit": {"limit": 40000, "hashtags": 0, "links": True, "title": 300},
 }
 PH_LIMITS = {"name": 40, "tagline": 60, "description": 500}
+FIRST_COMMENT_LIMIT = 5000
 PRICING = {"free", "free_options", "payment_required"}
 NOTE_KINDS = {"first-comment", "forum", "reply", "daily-pick"}
 # A note the maker could paste as it is: a greeting, a sign-off, the maker's own voice.
@@ -98,7 +99,7 @@ def draft_texts(fn, d):
     """(where, text) pairs of the public text of one draft."""
     if fn == "launch-page":
         p = d.get("page") or {}
-        out = [(k, p.get(k) or "") for k in ("name", "tagline", "description")]
+        out = [(k, p.get(k) or "") for k in ("name", "tagline", "description", "first_comment")]
         if p.get("offer"):
             out.append(("offer", p["offer"]))
         return out
@@ -163,8 +164,13 @@ def check_page(r, inp, d, lab, mat, named):
             r.F("complete", f"{lab} {k}", "empty")
         elif len(v) > limit:
             r.F("place", f"{lab} {k}", f"{len(v)} characters; Product Hunt allows {limit}")
-    if "first_comment" in p:
-        r.F("honest", lab, "first_comment is the maker's own words: the function never writes it")
+    first = (p.get("first_comment") or "").strip()
+    if not first:
+        r.F("complete", f"{lab} first_comment", "empty: draft the maker's first comment for them to edit and approve")
+    elif len(first) > FIRST_COMMENT_LIMIT:
+        r.F("place", f"{lab} first_comment", f"{len(first)} characters; Product Hunt allows {FIRST_COMMENT_LIMIT}")
+    elif "?" not in first:
+        r.F("place", f"{lab} first_comment", "ask one specific question, so people answer instead of only reading")
     options = {}
     for m in mat.values():
         if m.get("kind") == "option" and m.get("id") in named:

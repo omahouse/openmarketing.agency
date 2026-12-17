@@ -59,7 +59,8 @@ kickoff:
   and keep the film under a minute; `ph-gallery` follows that order. The gates refused one slide whose headline said
   "the fastest notes app" (no item holds it); the writer's claim went back and came out as "decisions filed in Linear".
 - Day 7: the page, gallery and film approved, the film on YouTube, `ready.py` stage `schedule` passed, the launch
-  scheduled for Tuesday of week 3. Ana sent her first comment on the card; it went into the draft unchanged.
+  scheduled for Tuesday of week 3. The page came to Approvals with the writer's draft of Ana's first comment; she
+  rewrote two lines in her own words and approved it.
 - Launch day: 61 supporters and 38 comments in the first four hours, featured at 2:10 a.m. Pacific. Ana answered every
   comment from 9 reply-notes cards. `recap.py` measured 21% of engaged people showing up, which replaced the 50%
   assumption in `learnings.md`.
