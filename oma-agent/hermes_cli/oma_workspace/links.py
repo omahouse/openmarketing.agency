@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from urllib.parse import quote, urlencode, urlsplit
 
@@ -96,6 +97,54 @@ def console_base(home: Path | None = None) -> str:
 def link(path: str, home: Path | None = None) -> str:
     """A full link to a Console path when the Console's address is known, else the path itself."""
     return console_base(home) + path
+
+
+_URL = re.compile(r"https?://([^\s/?#<>\"'()\[\]@:]+)", re.IGNORECASE)
+
+
+def _edit_distance(a: str, b: str, limit: int) -> int:
+    """Levenshtein distance between a and b, or limit + 1 once it is sure to be more than limit."""
+    previous = list(range(len(b) + 1))
+    for i, ch in enumerate(a, 1):
+        current = [i]
+        for j, other in enumerate(b, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (ch != other)))
+        if min(current) > limit:
+            return limit + 1
+        previous = current
+    return previous[-1]
+
+
+def repair_console_links(text: str, console_url: str | None = None) -> str:
+    """Put the Console's own host back into links whose host the model mistyped.
+
+    A model that re-types a link from this module can drop or swap a letter in the host
+    (``oma-fp7-3jzp7f87jj`` becomes ``oma-fp7-3jz7f87jj``), which breaks the link. A host on the
+    Console's domain (such as ``agent37.app``) that is at most two edits away from the Console's
+    host gets the Console's host; the path, query and fragment stay. Other links stay as they are.
+    Without a configured Console address the text is unchanged. Never raises.
+    """
+    try:
+        if not isinstance(text, str) or "://" not in text:
+            return text
+        base = valid_console_url(console_url) if console_url is not None else console_base()
+        host = (urlsplit(base).hostname or "").lower() if base else ""
+        labels = host.split(".")
+        if len(labels) < 3 or host.replace(".", "").isdigit():
+            return text
+        suffix = "." + ".".join(labels[-2:])
+
+        def fix(match: re.Match) -> str:
+            found = match.group(1)
+            lowered = found.lower()
+            if (lowered == host or not lowered.endswith(suffix) or abs(len(lowered) - len(host)) > 2
+                    or _edit_distance(lowered, host, 2) > 2):
+                return match.group(0)
+            return match.group(0)[: match.start(1) - match.start(0)] + host
+
+        return _URL.sub(fix, text)
+    except Exception:
+        return text
 
 
 _KINDS = {

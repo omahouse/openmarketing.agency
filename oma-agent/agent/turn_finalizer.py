@@ -821,6 +821,12 @@ def finalize_turn(
     # the conversation loop, so every delivery surface receives valid Unicode.
     if isinstance(final_response, str):
         final_response = _sanitize_surrogates(final_response)
+        # Models re-type Console links and can drop a letter from the host; put the real host back.
+        try:
+            from hermes_cli.oma_workspace.links import repair_console_links
+            final_response = repair_console_links(final_response)
+        except Exception:
+            logger.warning("console link repair failed", exc_info=True)
 
     result = {
         "final_response": final_response,
