@@ -80,7 +80,7 @@ plays:
     api_posts_only: []
     path: plays/product-hunt-launch/play.yaml
   - id: seo-blog-engine
-    version: 10
+    version: 11
     name: SEO Blog Engine
     summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
     product_types:
