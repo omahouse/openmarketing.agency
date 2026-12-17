@@ -26,7 +26,10 @@ workflow every listing follows are in [directory listings](../../references/dire
 2. **Each listing:** just before drafting, the researcher searches the picked directory for the product in the agent
    browser and records the answer (`directory-existing record`; a listing found goes to the existing-listing review,
    never a second submission), then reads its submit form (fields, limits, required, every list's options, badge and
-   link rules); the writer runs `listing-copy` (job `fit`) and saves the
+   link rules). Only the publisher signs in to directories, so when the form sits behind a sign-in the researcher
+   hands the read to the publisher: it signs in or signs up with `directory-account` on the listing inbox, reads the
+   live form the same way and stops before submit. A form read from help pages alone is never drafted from. The
+   writer runs `listing-copy` (job `fit`) and saves the
    `directory-listing` draft; the owner approves it; the publisher delivers it from its own card.
 3. **Each daily review:** save the three commands' output, run `shortlist.py`, and do what it says: queue the picks,
    redraft refused listings, settle stuck and cleared cards, refill, the badge batch, the existing-listing review.
