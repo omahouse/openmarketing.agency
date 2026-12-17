@@ -7,7 +7,8 @@ Usage:
                           [--badges] [--first 5] [--daily 3]
 
 Inputs are the commands' own output, saved as they print:
-  DIRS.json      `directories [query] --limit 100` ({"directories": [...]}); several searches may be given
+  DIRS.json      `directories --niche "<niche>" --limit 1000` per niche that fits, and `--niche "Added by a campaign"`
+                 for the directories refills added ({"directories": [...]}); give each file with --directories
   EXISTING.json  `directory-existing list` (a list of records)
   LISTINGS.json  `directory-list` ({"listings": [...]})
 --today and --started are days in the campaign's time zone; --utc-offset is that zone's offset, used to read the
@@ -28,6 +29,9 @@ IN_FLIGHT = {"drafting", "waiting_approval", "submitting", "confirming", "in_rev
 DONE_STAGES = {"live", "submitted", "already_listed"}
 CLOSED = {"skipped", "failed"}
 NOT_COUNTED = {"parked", "skipped", "already_listed", "refused", "failed"}
+# Directories a refill added from the web (`directory-add`) carry this niche; they were picked for this product,
+# so the plan's niches never set them aside.
+ADDED = "Added by a campaign"
 STUCK_DAYS = {"waiting_approval": 3, "submitting": 2, "confirming": 4, "in_review": 21, "drafting": 2}
 REFILL_ASK = ("Find 10 to 15 more free directories that fit the product: the catalog (`directories` with other "
               "words and niches) and a web search (the buyer's niche plus \"directory\", \"submit your tool\", "
@@ -108,7 +112,7 @@ def plan(directories, existing, listings, *, today, started, tz, niches=(), excl
             set_aside.append(brief(entry, f"skipped: {record['skipped']}" + (f" ({record['detail']})" if record.get("detail") else "")))
         elif did in exclude:
             set_aside.append(brief(entry, "left out by the plan"))
-        elif niches and entry.get("niche") not in niches:
+        elif niches and entry.get("niche") not in niches | {ADDED}:
             set_aside.append(brief(entry, f"niche {entry.get('niche')!r} does not fit"))
         elif min_dr is not None and (rating(entry) or -1) < min_dr:
             set_aside.append(brief(entry, f"Domain Rating under {min_dr}"))

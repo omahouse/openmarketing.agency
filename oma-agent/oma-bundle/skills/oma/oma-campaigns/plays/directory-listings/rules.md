@@ -20,10 +20,13 @@ workflow every listing follows are in [directory listings](../../references/dire
 | Directories outside the catalog | Each refill adds 10 to 15 from a web search, rated and added with `directory-add` |
 
 ## Rhythm
-1. **Day 1 (kickoff):** existing-listing check and product facts (researcher), captures (designer), the copy deck
-   (writer), `shortlist.py`'s first five (orchestrator), the listing kit (designer).
-2. **Each listing:** the researcher reads the directory's submit form (fields, limits, required, every list's options,
-   badge and link rules) just before drafting; the writer runs `listing-copy` (job `fit`) and saves the
+1. **Day 1 (kickoff):** where the product is already listed (a web search for its domain and name, never a search of
+   every candidate) and product facts (researcher), captures (designer), the copy deck (writer), `shortlist.py`'s
+   first picks (orchestrator), the listing kit (designer).
+2. **Each listing:** just before drafting, the researcher searches the picked directory for the product in the agent
+   browser and records the answer (`directory-existing record`; a listing found goes to the existing-listing review,
+   never a second submission), then reads its submit form (fields, limits, required, every list's options, badge and
+   link rules); the writer runs `listing-copy` (job `fit`) and saves the
    `directory-listing` draft; the owner approves it; the publisher delivers it from its own card.
 3. **Each daily review:** save the three commands' output, run `shortlist.py`, and do what it says: queue the picks,
    redraft refused listings, settle stuck and cleared cards, refill, the badge batch, the existing-listing review.
@@ -36,10 +39,12 @@ orchestrator between reviews. Do not add faster model checks.
 From the orchestrator's work folder, with `hermes --run-module hermes_cli.oma_campaigns` as `<oma>`:
 
 ```bash
-<oma> directories --limit 100 > DIRS.json                 # and one search per niche that fits
+<oma> directories --niche "<niche>" --limit 1000 > DIRS-1.json   # one file per niche that fits, the whole niche each
+<oma> directories --niche "Added by a campaign" --limit 1000 > DIRS-added.json   # the ones refills added from the web
 <oma> directory-existing list > EXISTING.json
 <oma> directory-list > LISTINGS.json
-python3 -I <listing-desk>/scripts/shortlist.py --directories DIRS.json --existing EXISTING.json \
+python3 -I <listing-desk>/scripts/shortlist.py --directories DIRS-1.json [--directories DIRS-2.json ...] \
+  --directories DIRS-added.json --existing EXISTING.json \
   --listings LISTINGS.json --today <today> --started <first day> --utc-offset <offset> --niche "<niche>" \
   [--queued <id> ...] [--badges] [--first <n> --daily <n>] > SHORTLIST.json
 ```

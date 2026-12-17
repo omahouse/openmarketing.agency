@@ -394,6 +394,15 @@ def test_shortlist_starts_with_five_free_listings_by_domain_rating(tmp_path):
     assert not plan["done"]
 
 
+def test_shortlist_picks_directories_a_refill_added_from_the_web(tmp_path):
+    added = tmp_path / "ADDED.json"
+    added.write_text(json.dumps({"directories": [_directory("webfind", dr=92, niche="Added by a campaign")]}))
+    plan = _shortlist(tmp_path, (), (), "--directories", added)
+    # The plan names its catalog niches; a directory the researcher added for this product is never set aside.
+    assert plan["picks"][0]["id"] == "webfind"
+    assert "webfind" not in {row["id"] for row in plan["set_aside"]}
+
+
 def test_shortlist_then_goes_three_a_day_and_parked_listings_give_their_place(tmp_path):
     listings = [_listing("bravo", "live", "2027-01-12T04:00:00+00:00"),
                 _listing("foxtrot", "in_review", "2027-01-12T04:00:00+00:00"),

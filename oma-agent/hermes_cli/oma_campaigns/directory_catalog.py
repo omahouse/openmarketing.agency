@@ -140,6 +140,9 @@ def listing_group(directory: dict) -> tuple[int, str]:
 
 # Domain Rating bands a plan groups directories by, highest first.
 DR_TIERS = ((70, "DR 70+"), (50, "DR 50-69"), (30, "DR 30-49"), (0, "DR under 30"))
+# One call can return a whole niche: the largest holds over 100 directories, and a shortlist built from a cut list
+# never sees the ones past the cut.
+MAX_RESULTS = 1000
 
 
 def domain_rating(directory: dict) -> int | None:
@@ -166,7 +169,7 @@ def match_directories(query: str = "", *, niche: str | None = None, limit: int =
     known rating comes last in its group. A CAPTCHA does not change the order: the publisher clears it in
     Camofox. Each result carries its ``listing_group`` and ``dr_tier``.
     """
-    limit = max(0, min(limit, 100))
+    limit = max(0, min(limit, MAX_RESULTS))
     query_words = set(_words(query))
     niche_words = _words(niche) if niche is not None else None
     catalog_ids = {directory["id"] for directory in _catalog()["directories"]}

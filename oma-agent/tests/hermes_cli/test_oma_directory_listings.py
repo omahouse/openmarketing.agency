@@ -779,6 +779,18 @@ def test_the_publisher_can_switch_to_the_users_chrome_sign_ins_and_back(director
         campaign_directory_browser(home / "oma", "other-campaign", {"real_browser": True})
 
 
+def test_directories_list_a_whole_niche_in_one_call(tmp_path, monkeypatch):
+    from hermes_cli.oma_campaigns import directory_catalog
+
+    monkeypatch.setattr(directory_catalog, "_added_path", lambda: tmp_path / "added.json")
+    niche = "General startups/SaaS"
+    in_catalog = [row for row in directory_catalog._catalog()["directories"] if row.get("niche") == niche]
+    assert len(in_catalog) > 100
+    # A shortlist is built from this list, so a niche bigger than the old 100-row cap must come back whole.
+    listed = directory_catalog.match_directories(niche=niche, limit=1000)
+    assert {row["id"] for row in listed} == {row["id"] for row in in_catalog}
+
+
 def test_directories_rank_free_without_a_badge_first_then_by_domain_rating_not_by_captcha(tmp_path, monkeypatch):
     from hermes_cli.oma_campaigns import directory_catalog
 

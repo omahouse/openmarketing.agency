@@ -23,7 +23,7 @@ Save the inputs exactly as the commands print them (`hermes --run-module hermes_
 
 | File | Command |
 |---|---|
-| `DIRS.json` (one or more) | `directories --limit 100`, and `directories <words> --niche "<niche>" --limit 100` for each niche that fits |
+| `DIRS.json` (one or more) | `directories --niche "<niche>" --limit 1000` for each niche that fits (the whole niche), and `directories --niche "Added by a campaign" --limit 1000` for the ones refills added; give each file with `--directories` |
 | `EXISTING.json` | `directory-existing list` |
 | `LISTINGS.json` | `directory-list` |
 
