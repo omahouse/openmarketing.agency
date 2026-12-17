@@ -546,14 +546,19 @@ def review_pending_publication(home: Path, campaign_id: str, publication_id: str
         return _view(row)
 
 
-def _page_waits_for(draft: dict, config: dict) -> list[str]:
-    """What a Product Hunt launch page still lacks before the owner can review it whole (launch_producthunt)."""
+def _page_waits_for(home: Path, campaign_id: str, draft: dict, config: dict) -> list[str]:
+    """What a Product Hunt launch page still lacks before the owner can review it whole (launch_producthunt). The
+    page waits for the film's link when the campaign posts on YouTube itself or has made a launch film, which another
+    campaign (the brand's social team) may post."""
     if draft.get("kind") != LAUNCH_KIND or draft.get("platform") != "product-hunt":
         return []
+    from hermes_cli.oma_workspace.previews import previews_root
+
     from .launch_producthunt import page_waits_for
 
+    film = (previews_root(home) / campaign_id / "launch-film").is_dir()
     return page_waits_for((draft.get("content") or {}).get("text", ""),
-                          video="youtube" in (config.get("integrations") or []))
+                          video=film or "youtube" in (config.get("integrations") or []))
 
 
 def _listed(items: list[str]) -> str:
@@ -712,7 +717,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         except ValueError as error:
             raise PublicationError(422, str(error)) from None
     item_id = publication_id if publication_id is not None else uuid4().hex
-    waits = _page_waits_for(draft, config)
+    waits = _page_waits_for(home, campaign_id, draft, config)
     if waits:
         warnings = [*warnings, f"Saved, but not in Approvals yet: the launch page still needs {_listed(waits)}. "
                                "Save a new revision of this publication once they are in; that revision goes to "
@@ -777,7 +782,7 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
             raise PublicationError(409, "This campaign does not use manual publication approval.")
         _check_revision(row, revision)
         if row["status"] == "draft":
-            if waits := _page_waits_for(json.loads(row["draft"]), config):
+            if waits := _page_waits_for(home, campaign_id, json.loads(row["draft"]), config):
                 raise PublicationError(409, f"This launch page isn't complete yet: it still needs {_listed(waits)}. "
                                             "It comes back to Approvals once they are in.")
             raise PublicationError(409, "Set the publication's exact destination before approving it.")

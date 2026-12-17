@@ -238,7 +238,7 @@ def test_a_product_hunt_page_reaches_approvals_only_when_it_is_whole(launch_camp
     whole = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", HUNT),
                                           publication_id=saved["id"], revision=1)
     assert whole["status"] == "pending_approval" and whole["revision"] == 2
-    # The film is part of the page only when the campaign has a YouTube channel to publish it on.
+    # Without a film to wait for (no YouTube channel and no launch film made), the page goes without one.
     no_film = json.dumps({key: value for key, value in HUNT.items() if key != "video_url"})
     assert launch_producthunt.page_waits_for(no_film) == ["the video's YouTube link"]
     assert launch_producthunt.page_waits_for(no_film, video=False) == []
@@ -246,6 +246,31 @@ def test_a_product_hunt_page_reaches_approvals_only_when_it_is_whole(launch_camp
     with pytest.raises(ValueError, match="full YouTube link"):
         publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", {**HUNT, "video_url": "https://youtu.be/dQw4w9WgXcQ"}),
                                       publication_id=saved["id"], revision=2)
+
+
+def test_a_page_waits_for_a_film_another_campaign_posts(launch_campaign, monkeypatch):
+    """The brand's social campaign may post the launch film on YouTube: a campaign that made the film waits for its
+    link even without a YouTube channel of its own, until the person chooses to launch without it."""
+    from hermes_cli.oma_campaigns import launch_producthunt
+    from hermes_cli.oma_workspace.previews import previews_root
+
+    def down(tool, arguments):
+        raise OSError("offline")
+
+    monkeypatch.setattr(launch_producthunt, "ProductHuntProvider", lambda home: ProductHuntProvider(home, call=down))
+    home, _ = launch_campaign
+    (previews_root(home) / "demo" / "launch-film" / "v1").mkdir(parents=True)
+    no_film = {key: value for key, value in HUNT.items() if key != "video_url"}
+    saved = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", no_film))
+    assert saved["status"] == "draft"
+    assert "the video's YouTube link" in saved["warnings"][-1]
+    # The person chose to launch without the film: the page says so and goes to Approvals.
+    with pytest.raises(ValueError, match="without_video is true"):
+        publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", {**HUNT, "without_video": True}),
+                                      publication_id=saved["id"], revision=1)
+    again = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", {**no_film, "without_video": True}),
+                                          publication_id=saved["id"], revision=1)
+    assert again["status"] == "pending_approval"
 
 
 def test_a_browser_launch_board_gets_browser_steps(launch_campaign):
@@ -410,9 +435,12 @@ def test_tinylaunch_refuses_a_launch_that_is_not_free(private_home):
 class Hunt:
     """Product Hunt's MCP tools, as far as a launch uses them."""
 
-    def __init__(self, *, preview_name="Demo"):
+    def __init__(self, *, preview_name="Demo", start_status="draft"):
         self.calls = []
         self.preview_name = preview_name
+        self.start_status = start_status
+        self.updates = []
+        self.assets = 0
 
     def __call__(self, tool, arguments):
         self.calls.append(tool)
@@ -428,12 +456,15 @@ class Hunt:
             return ok({"id": "42", "scopes": ["launches:write"]})
         if tool == "start_launch":
             assert arguments["idempotency_key"] == f"oma-{KEY}-start"
-            return ok({"launch_id": "L1", "status": "draft", "created": True})
+            return ok({"launch_id": "L1", "status": self.start_status, "created": True})
         if tool == "prepare_launch_asset":
-            return ok({"asset": {"id": "a1", "status": "ready"}})
+            self.assets += 1
+            return ok({"asset": {"id": f"a{self.assets}", "status": "ready"}})
         if tool == "get_launch":
-            return ok({"launch_id": "L1", "status": "draft", "revision": "r1", "assessment": {"submission": "ready"}})
+            return ok({"launch_id": "L1", "status": self.start_status, "revision": "r1",
+                       "assessment": {"submission": "ready"}})
         if tool == "update_launch":
+            self.updates.append(arguments["changes"])
             return ok({"outcome": "applied"})
         if tool == "submit_launch" and arguments.get("preview"):
             return ok({"outcome": "needs_confirmation", "confirmation_token": "c" * 20, "preview": {"submit": {
@@ -459,6 +490,25 @@ def test_product_hunt_submits_only_when_the_preview_matches_the_approved_draft(t
     assert changed.calls.count("submit_launch") == 1
 
 
+def test_a_product_hunt_draft_it_calls_unscheduled_still_gets_its_images_and_is_submitted(tmp_path):
+    gallery = [f"https://www.demo.example/gallery-{index}.png" for index in range(6)]
+    hunt = Hunt(start_status="unscheduled")
+    receipt = ProductHuntProvider(tmp_path, call=hunt, sleep=lambda _: None).submit(
+        PRODUCT, MAILBOX, "Demo", json.dumps({**HUNT, "gallery_urls": gallery}), key=KEY)
+    assert receipt["status"] == "queued" and hunt.calls.count("submit_launch") == 2
+    assert hunt.updates[0]["galleryAssetIds"] == ["a2", "a3", "a4", "a5", "a6", "a7"]
+    assert hunt.updates[0]["thumbnailAssetId"] == "a1"
+
+
+def test_an_unscheduled_product_hunt_launch_is_not_reported_as_booked(tmp_path):
+    def call(tool, arguments):
+        assert tool == "get_launch"
+        return {"status": "ok", "data": {"launch_id": "L1", "status": "unscheduled",
+                                         "values": {"launchDate": "2026-12-10"}}}
+
+    assert ProductHuntProvider(tmp_path, call=call).status(PRODUCT, "L1")["status"] == "unknown"
+
+
 def test_product_hunt_asks_to_connect_when_it_is_not_signed_in(tmp_path):
     def call(tool, arguments):
         return {"status": "error", "error": {"code": "unauthorized", "message": "sign in"}}
@@ -466,6 +516,66 @@ def test_product_hunt_asks_to_connect_when_it_is_not_signed_in(tmp_path):
     with pytest.raises(DirectoryProviderError) as raised:
         ProductHuntProvider(tmp_path, call=call).mailbox(MAILBOX)
     assert raised.value.next_step == "reconnect" and "Connect Product Hunt" in str(raised.value)
+
+
+class _Composio:
+    """Composio's router with three Product Hunt sign-ins: a call that names none of them is refused."""
+
+    users = {"product_hunt_mcp_a": "founder", "product_hunt_mcp_b": "demoapp", "product_hunt_mcp_c": "otherbrand"}
+
+    def __init__(self):
+        self.accounts = []
+
+    def __call__(self, home, tool, arguments):
+        step = arguments["tools"][0]
+        self.accounts.append(step.get("account"))
+        if step.get("account") is None:
+            body = {"successful": False, "data": {"results": [{"error": "Multiple product_hunt_mcp accounts connected. "
+                    "Specify which to use via the 'account' field:\n" + "\n".join(f'- "{a}"' for a in self.users),
+                    "tool_slug": step["tool_slug"], "index": 0}]}}
+        else:
+            user = {"id": "42", "username": self.users[step["account"]], "scopes": ["launches:write"]}
+            body = {"successful": True, "data": {"results": [{"response": {"successful": True, "data": {
+                "data": user, "status": "ok"}}, "tool_slug": step["tool_slug"], "index": 0}]}}
+        return type("Result", (), {"structured_content": None,
+                                   "content": [type("Text", (), {"text": json.dumps(body)})()]})()
+
+
+def test_product_hunt_launches_from_the_approved_account_when_several_are_signed_in(tmp_path, monkeypatch):
+    from hermes_cli.oma_campaigns import launch_producthunt
+
+    router = _Composio()
+    monkeypatch.setattr(launch_producthunt, "_call_router", router)
+    monkeypatch.setattr(ProductHuntProvider, "_direct_tokens", lambda self: False)
+    provider = ProductHuntProvider(tmp_path)
+    assert provider.mailbox(MAILBOX, handle="@demoapp") == "product_hunt_mcp_b"
+    provider._call("get_my_account", {})
+    assert router.accounts[-1] == "product_hunt_mcp_b", "every later step uses the chosen sign-in"
+    # The next step of the same launch starts from the stored sign-in.
+    again = ProductHuntProvider(tmp_path)
+    assert again.mailbox(MAILBOX, "product_hunt_mcp_b") == "product_hunt_mcp_b"
+
+    with pytest.raises(DirectoryProviderError) as raised:
+        ProductHuntProvider(tmp_path).mailbox(MAILBOX)
+    assert raised.value.next_step == "revise" and "@founder, @demoapp, @otherbrand" in str(raised.value)
+    with pytest.raises(DirectoryProviderError) as raised:
+        ProductHuntProvider(tmp_path).mailbox(MAILBOX, handle="someoneelse")
+    assert raised.value.next_step == "reconnect" and "is @someoneelse" in str(raised.value)
+    # A single sign-in that is not the approved account never launches it.
+    with pytest.raises(DirectoryProviderError) as raised:
+        ProductHuntProvider(tmp_path).mailbox(MAILBOX, "product_hunt_mcp_a", handle="demoapp")
+    assert "is @founder, not @demoapp" in str(raised.value)
+
+
+def test_a_product_hunt_launch_may_name_the_account_that_launches_it():
+    from hermes_cli.oma_campaigns.launch_producthunt import maker_handle
+
+    named = {**HUNT, "maker_handle": "@DemoApp"}
+    assert producthunt_details(json.dumps(named), PRODUCT)["maker_handle"] == "@DemoApp"
+    assert maker_handle(json.dumps(named)) == "demoapp"
+    assert maker_handle(json.dumps(HUNT)) is None
+    with pytest.raises(ValueError, match="maker_handle"):
+        producthunt_details(json.dumps({**HUNT, "maker_handle": "not a handle"}), PRODUCT)
 
 
 def test_the_launch_page_is_the_public_post_not_the_editor():

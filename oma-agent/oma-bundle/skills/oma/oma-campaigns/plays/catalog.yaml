@@ -53,9 +53,9 @@ plays:
     api_posts_only: []
     path: plays/founder-posts/play.yaml
   - id: product-hunt-launch
-    version: 2
+    version: 3
     name: Product Hunt Launch
-    summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; build-up, countdown and four launch-day waves of posts on every connected account, each with its own new image or video; a launch email to the brand's opted-in list; notes the maker answers every comment from in their own words; and a fallback when the launch isn't featured.
+    summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; notes the maker answers every comment from in their own words; and a fallback when the launch isn't featured. Social posts are the brand's social campaign's work; this campaign hands it the launch plan and the film through campaign messages.
     product_types:
       - saas
       - devtool
@@ -73,11 +73,6 @@ plays:
       - x
       - linkedin
       - instagram
-      - threads
-      - facebook
-      - tiktok
-      - reddit
-      - youtube
       - github
       - newsletter
       - analytics

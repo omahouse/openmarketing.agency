@@ -1292,7 +1292,27 @@ class Chromium(Package):
         binary = self.binary(entry, target)
         if binary is None:
             return f"Chromium executable missing under {native(entry)}"
-        return self._binary_reason(binary, entry, target)
+        reason = self._binary_reason(binary, entry, target)
+        if reason or target != current_target() or not target.startswith("linux"):
+            return reason
+        # The CfT build links host libraries (NSS, ATK, GBM...) that a server without a desktop may
+        # lack; without them every start fails. ldd only reads the binary, so doctor may call this.
+        from pm.chromium_libs import missing_reason
+
+        return missing_reason(binary)
+
+    def repair_staged_verification(self, entry: Path, target: str, reason: str) -> tuple[str, str]:
+        """Install the distro packages for the libraries Chromium can't load, then re-verify."""
+        from pm.chromium_libs import MISSING_PREFIX, missing_libraries, try_install
+
+        binary = self.binary(entry, target)
+        if not reason.startswith(MISSING_PREFIX) or binary is None or target != current_target():
+            return reason, ""
+        installed, remedy = try_install(missing_libraries(binary))
+        if not installed:
+            return reason, remedy
+        retried = self.verify(entry, target)
+        return retried, (remedy if retried else "")
 
     def env(self, entry: Path, target: str) -> dict:
         binary = self.binary(entry, target)

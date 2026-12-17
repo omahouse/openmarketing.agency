@@ -11,9 +11,11 @@ Input (JSON):
   page           {"name", "tagline", "description", "topics", "pricing", "thumbnail_url", "gallery_urls",
                   "video_url", "first_comment"}           the launch draft as saved
   approved       {"page": true, "gallery": true, "film": true}
-  youtube        true                                     a YouTube channel is connected
+  youtube        true                                     the film goes on YouTube (the campaign's own channel or the
+                                                          brand's social campaign posts it)
   film_live_at   "2027-01-10T15:00:00Z" | null            when the film's YouTube upload went public
-  waves          [{"n": 1, "planned": 4, "scheduled": 4}, ...]   posts per wave
+  social         {"campaign": "adlume-social" | null,     the campaign that posts on the brand's social accounts, and
+                  "confirmed": true}                      whether it answered what it posts for the launch day
   badge_pr       "ready" | "merged" | "none"
   maker_ready    true                                     the maker confirmed the first four hours and has the run sheet
 
@@ -77,22 +79,25 @@ def check(inp):
         elif ts(film_at) > live_at - timedelta(hours=12):
             fails.append("The film goes public less than 12 hours before the launch: Product Hunt may not embed it.")
     else:
-        warns.append("No YouTube channel: the launch goes without a film (noted once, never a delay).")
+        warns.append("No film on YouTube: the launch goes without one (noted once, never a delay).")
     if stage == "schedule":
         if (live_at - now).days > 30:
             fails.append(f"The launch day is more than 30 days away: schedule it from {day - timedelta(days=30)}.")
         if live_at <= now:
             fails.append("The launch day has passed.")
     if stage == "launch":
-        for w in inp.get("waves") or []:
-            if (w.get("scheduled") or 0) < (w.get("planned") or 0):
-                fails.append(f"Wave {w.get('n')}: {w.get('scheduled') or 0} of {w.get('planned') or 0} posts are approved and scheduled.")
-        if not inp.get("waves"):
-            fails.append("No launch-day posts are planned.")
+        # Social posts belong to the brand's social campaign: the launch hands it the plan and never waits on it.
+        social = inp.get("social") or {}
+        if not social.get("campaign"):
+            warns.append("No campaign posts on the brand's social accounts: the launch relies on Product Hunt, the "
+                         "email and the maker's own network.")
+        elif social.get("confirmed") is not True:
+            warns.append(f"The {social['campaign']} campaign hasn't said what it posts on launch day: ask its team lead "
+                         "with oma-campaign-comms.")
         if inp.get("maker_ready") is not True:
             fails.append("The maker has not confirmed the first four hours or has no run sheet.")
         if not (page.get("first_comment") or "").strip():
-            warns.append("No first comment from the maker: the launch goes without one, and wave 1 reminds the maker to post it.")
+            fails.append("The page has no first comment: the writer drafts it for the maker to edit and approve.")
         if inp.get("badge_pr") == "none":
             warns.append("No site badge pull request.")
     return {"go": not fails, "fails": fails, "warns": warns}

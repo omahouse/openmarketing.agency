@@ -5,7 +5,7 @@
  */
 
 import type { ReactNode } from "react";
-import { CalendarDays, Check, ImageIcon, Link2 } from "lucide-react";
+import { Bookmark, CalendarDays, Check, ImageIcon, Link2, Pin, Plus, Share, Triangle, TriangleAlert } from "lucide-react";
 
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
@@ -270,8 +270,115 @@ function FormField({ field, value }: { field: Field; value: unknown }) {
   );
 }
 
-/** The launch as the board's form, filled in. Optional fields the draft leaves empty are not drawn. */
+/** A YouTube watch, short or embed link as its video id, so the film plays where Product Hunt plays it. */
+export function youtubeId(value: unknown): string | undefined {
+  const url = typeof value === "string" ? URL.parse(value) : null;
+  if (!url || url.protocol !== "https:") return undefined;
+  const host = url.hostname.replace(/^(www|m)\./, "");
+  const id = host === "youtu.be" ? url.pathname.slice(1)
+    : host === "youtube.com" || host === "youtube-nocookie.com"
+      ? url.searchParams.get("v") ?? url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1]
+      : undefined;
+  return id && /^[\w-]{11}$/.test(id) ? id : undefined;
+}
+
+const pricingLabels: Record<string, string> = { free: "Free", free_options: "Free Options", payment_required: "Paid" };
+
+/** Every field the board would refuse or that is out of its limits, as "Label: problem". */
+function launchProblems(item: Item, data: Data, platform: string) {
+  return launchFormFields(platform).flatMap((field) => {
+    const problem = fieldProblem(field, valueOf(item, data, field.key));
+    return problem ? [`${field.label}: ${problem}`] : [];
+  });
+}
+
+/**
+ * A Product Hunt launch drawn as its launch page: the header with the logo, name and tagline, the description, the
+ * gallery with the film first, pricing and launch tags, and the maker's pinned first comment, with the sidebar.
+ */
+function ProductHuntPage({ item }: { item: Item }) {
+  const data = launchFields(item) ?? {};
+  const productName = item.content.title || "Your product";
+  const logo = httpsImage(data.thumbnail_url);
+  const video = youtubeId(data.video_url);
+  const images = list(data.gallery_urls).map(httpsImage).filter(Boolean);
+  const website = URL.parse(text(item.target?.url));
+  const links = list(data.additional_links).map((link) => URL.parse(link)).filter((link) => link?.protocol === "https:");
+  const day = item.launchDate ? launchDay(item.launchDate) : launchDay(data.launch_date);
+  const maker = item.account.displayName || item.account.handle || "You";
+  const problems = launchProblems(item, data, item.platform);
+  const comment = text(data.first_comment);
+  return (
+    <article className="np np-ph" aria-label="Product Hunt launch page, as it will look">
+      {problems.length > 0 && <ul className="np-ph-problems" aria-label="Fix before approving">
+        {problems.map((problem) => <li key={problem}><TriangleAlert size={14} aria-hidden="true" />{problem}</li>)}
+      </ul>}
+      <div className="np-ph-page">
+        <div className="np-ph-main">
+          <header className="np-ph-head">
+            <span className="np-ph-logo">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {logo ? <img src={logo} alt={`${productName} thumbnail`} referrerPolicy="no-referrer" /> : <ImageIcon size={22} aria-hidden="true" />}
+            </span>
+            <div className="np-ph-title">
+              <h3>{productName} <span className="np-ph-badge"><CalendarDays size={12} aria-hidden="true" />Launching {day}</span></h3>
+              <p className="np-ph-tagline">{text(data.tagline)}</p>
+            </div>
+            {website && <span className="np-ph-visit">Visit website</span>}
+          </header>
+          {text(data.description) && <p className="np-ph-description">{text(data.description)}</p>}
+          <nav className="np-ph-tabs" aria-hidden="true"><span data-on="">Overview</span><span>Reviews</span><span>Alternatives</span>
+            <span>Team</span><span>More</span></nav>
+          <ul className="np-ph-gallery" aria-label="Gallery">
+            {video && <li data-video="">
+              <iframe src={`https://www.youtube-nocookie.com/embed/${video}`} title={`${productName} launch film`} loading="lazy"
+                allow="encrypted-media; picture-in-picture; fullscreen" referrerPolicy="strict-origin-when-cross-origin" />
+            </li>}
+            {images.map((src, index) => <li key={src}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={`Gallery image ${index + 1}`} referrerPolicy="no-referrer" />
+            </li>)}
+          </ul>
+          <dl className="np-ph-facts">
+            {pricingLabels[text(data.pricing)] && <div><dt className="sr-only">Pricing</dt><dd>{pricingLabels[text(data.pricing)]}</dd></div>}
+            {list(data.topics).length > 0 && <div><dt>Launch tags:</dt><dd>{list(data.topics).join(" · ")}</dd></div>}
+          </dl>
+          <div className="np-ph-team"><span>Launch Team</span><span className="np-ph-avatar" aria-hidden="true">{maker.slice(0, 1).toUpperCase()}</span></div>
+          <div className="np-ph-ask" aria-hidden="true"><span>What do you think? …</span><span>Comment</span></div>
+          {comment ? <section className="np-ph-comment" aria-label="Your first comment, pinned">
+            <span className="np-ph-avatar" aria-hidden="true">{maker.slice(0, 1).toUpperCase()}</span>
+            <div>
+              <p className="np-ph-author"><strong>{maker}</strong><span>{productName}</span><span className="np-ph-maker">Maker</span>
+                <Pin size={13} aria-label="Pinned" className="np-ph-pin" /></p>
+              <p className="np-ph-text">{comment}</p>
+              <p className="np-ph-actions" aria-hidden="true"><span>Upvote</span><span>Reply</span><span>Share</span></p>
+            </div>
+          </section> : <p className="np-ph-nocomment">No first comment yet.</p>}
+        </div>
+        <aside className="np-ph-side" aria-label="Sidebar">
+          <p className="np-ph-side-head">Launching {day}</p>
+          <span className="np-ph-upvote" aria-hidden="true"><Triangle size={14} />Upvote</span>
+          <ul className="np-ph-side-list" aria-hidden="true">
+            <li><Plus size={15} />Follow {productName}</li><li><Bookmark size={15} />Add to collection</li><li><Share size={15} />Share</li>
+          </ul>
+          {(website || links.length > 0) && <>
+            <p className="np-ph-side-head">Company Info</p>
+            <ul className="np-ph-side-list">
+              {website && <li><Link2 size={15} aria-hidden="true" />{website.hostname.replace(/^www\./, "")}</li>}
+              {links.map((link) => link && <li key={link.href}><Link2 size={15} aria-hidden="true" />{link.hostname.replace(/^www\./, "") + link.pathname.replace(/\/$/, "")}</li>)}
+            </ul>
+          </>}
+          <p className="np-ph-when">Goes live at 12:01 a.m. Pacific</p>
+        </aside>
+      </div>
+      <footer className="np-launch-foot">OMA submits this launch to Product Hunt only after you approve it.</footer>
+    </article>
+  );
+}
+
+/** The launch as the board's form, filled in, or for Product Hunt as its launch page. Empty optional fields are not drawn. */
 export function LaunchPreview({ item }: { item: Item }) {
+  if (item.platform === "product-hunt") return <ProductHuntPage item={item} />;
   const board = platformName(item.platform);
   const form = boardForm(item.platform);
   const data = launchFields(item) ?? {};

@@ -112,6 +112,9 @@ def test_analyst_cards_write_then_test(home):
     assert "def collect(ctx):" in body and "analytics-collector-save news" in body and "`issues-sent`" not in body
     assert "analytics-collector-test news" in test and "analytics-collect news" in test
     assert "this campaign's own audience" in body and "`missing` list must be empty" in test
+    # A measure out of reach only because its tool isn't connected is reported, never a blocked card for the person.
+    assert "never block this card or open a card asking the person to connect it" in body
+    assert "never blocks this card or asks the person to connect it" in test
 
 
 CADENCE = '''

@@ -281,6 +281,23 @@ test('the synchronous CLI waits under the operation mutex until profiles and wor
   });
 });
 
+test('a change slower than Bun\'s idle timeout still completes over the supervisor socket', async () => {
+  await withFixture(false, async fixture => {
+    await fixture.start();
+    const held = fixture.holdConfigure();
+    // The CLI's own request to the supervisor, over its unix socket.
+    const toggle = fetch(`http://localhost/${version}/enable`, { unix: './.oma/logs/camofox.sock', method: 'POST' });
+    try {
+      await Promise.race([held.entered, toggle]);
+      await Bun.sleep(15_000); // past Bun's default 10 s idle timeout, which it checks on a coarse timer
+    } finally { held.release(); }
+    expect((await toggle).status).toBe(204);
+    expect(fixture.browser()).toBe(true);
+    expect(fixture.workers()).toEqual([...agent.nativeAgentServices]);
+    expect(fixture.hasLock()).toBe(false);
+  });
+}, 60_000);
+
 test('a disconnected CLI rolls back the change without cancelling worker recovery', async () => {
   await withFixture(false, async fixture => {
     await fixture.start();
