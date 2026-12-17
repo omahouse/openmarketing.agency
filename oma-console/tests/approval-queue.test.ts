@@ -38,6 +38,7 @@ const { ApprovalQueue } = require("../app/(console)/(workspace)/approvals/approv
   typeof import("../app/(console)/(workspace)/approvals/approval-queue");
 const { DraftEditor } = require("../components/draft-editor.tsx") as typeof import("../components/draft-editor");
 const { CampaignOverviewPanel } = require("../components/campaign-overview.tsx") as typeof import("../components/campaign-overview");
+const { videoShape } = require("../components/native/parts.tsx") as typeof import("../components/native/parts");
 
 /** The panes refresh the page after an action, so they render inside the app router. */
 function render(element: ReactElement) {
@@ -450,6 +451,23 @@ test("a Reel shows as a playable vertical video, and a carousel can mix pictures
   assert.match(html, /<video class="np-ig-photo" src="\/preview-files\/t\/reel\.mp4" aria-label="The decision clock, beat by beat" controls=""/);
   assert.match(html, /<span class="np-ig-count" aria-hidden="true">Reel<\/span>/);
   assert.doesNotMatch(html, /has no preview yet/);
+});
+
+test("a video is never cropped: YouTube and TikTok play it whole, and its frame takes the video's own shape", () => {
+  assert.equal(videoShape(1080, 1920), "vertical");
+  assert.equal(videoShape(1920, 1080), "landscape");
+  assert.equal(videoShape(1080, 1080), "square");
+  assert.equal(videoShape(0, 0), undefined, "before the video loads, each look keeps its own frame");
+
+  const clip = { assetId: "clip", kind: "video" as const, url: "/preview-files/t/clip.mp4", alt: "The decision clock" };
+  const short = publication("yt", "pending_approval", "Thirty seconds on the CMS decision clock", { platform: "youtube",
+    content: { title: "The CMS decision clock", text: "Thirty seconds on the CMS decision clock", media: [clip] } });
+  const youtube = render(createElement(ApprovalQueue, { groups: [{ id: "social", name: "Social", skipped: 0, items: [short] }] }));
+  assert.match(youtube, /<div class="np-yt-player" data-film=""><video src="\/preview-files\/t\/clip\.mp4" aria-label="The decision clock" controls=""/);
+
+  const tiktok = render(createElement(ApprovalQueue, { groups: [{ id: "social", name: "Social", skipped: 0,
+    items: [{ ...short, id: "tt", platform: "tiktok" }] }] }));
+  assert.match(tiktok, /<div class="np-tt-phone" data-film=""><video src="\/preview-files\/t\/clip\.mp4"/, "TikTok plays the video, not only a still");
 });
 
 test("a failed sign-in check waits in Blockers with the form that saves another account", () => {
