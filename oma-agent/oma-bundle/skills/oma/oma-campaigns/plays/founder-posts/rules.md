@@ -51,7 +51,7 @@ Which account gets which job:
 | proof | yes | yes | yes, with permission |
 | story | yes | only a short form | no |
 
-- One idea feeds at most two posts, one for each platform, on different days. On one account, two posts never share their main news. An idea that an account posted in the last 14 days does not go on that account again; check last week's posts first.
+- One idea feeds at most two posts, one for each platform, on different days. The two posts take different angles, so a reader who follows both accounts gets two different posts, not one story told twice. On one account, two posts never share their main news. An idea that an account posted in the last 14 days does not go on that account again; check last week's posts first.
 - The plan names the angle for each post from the angle list in the functions' contract. No angle twice in a row on one account.
 - Cadence tiers (the founder picks one; play.yaml lists standard):
 
@@ -69,7 +69,7 @@ Which account gets which job:
 Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
 1. Build the input from the contract: `brand`, `account` (with `x_subscription`), `voice` (the samples and the voice notes from the founder's edits), `brief` (job, idea, angle, material ids, `link_allowed`, `utm_campaign: founder-posts`), `material`, `limits`.
-2. `link_allowed` is true for every launch post, and false for the other posts. On X, only one launch post a week has a link; the week's other X posts point to the tracked link on the X profile. A launch that asks the reader to try it has its tracked link. Every link carries the tracking tags from "Measuring" (`utm_content` is the publication id); the gate fails a link without `utm_campaign=founder-posts`.
+2. A post about a new release or a new version is a launch post. `link_allowed` is true for every launch post, and false for the other posts. A launch post goes out with its tracked link (on X, the week's one link post); the orchestrator sends a saved launch post without a link back to the writer. On X, only one launch post a week has a link; the week's other X posts point to the tracked link on the X profile. A launch that asks the reader to try it has its tracked link. Every link carries the tracking tags from "Measuring" (`utm_content` is the publication id); the gate fails a link without `utm_campaign=founder-posts`.
 3. Check the gates in two steps: `gates.py` on the output, then the claim check. The claim check is a fresh agent with the function skill's `references/claim-check.md` as its prompt; it sees only `brand`, the named items and the drafts with their `claims`. A draft that fails either step goes back to the function once, with the reason. If it fails again, drop the post and tell the orchestrator.
 4. `needs_input`: send the `needs` list to the orchestrator. It goes into the next intake, or the post is swapped for one the material can carry.
 5. Do not edit the function's words to make them "better" before the founder sees them. Edits come from the founder.
