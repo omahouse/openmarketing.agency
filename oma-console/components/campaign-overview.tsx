@@ -312,8 +312,6 @@ type DeckCard =
   | { id: string; kind: "listing"; ask: ListingAsk }
   | { id: string; kind: "draft"; item: CampaignPublication };
 const listingCard = "listing-details";
-/** With more cards than this, a tab that isn't red shows only its mark, so the row stays one line. */
-const namedTabs = 4;
 
 /** Who a blocked task waits with: the agent's name and role, the team lead when it has none. */
 function blockedBy({ assignee }: CampaignBlocker, agents: Record<string, string>) {
@@ -345,19 +343,7 @@ function WaitingDeck({ campaignId, blockers, issues, ask, items, agents, update,
   const pager = <DeckPager position={index + 1} total={cards.length} onMove={(step) => setSelected(cards[index + step]?.id ?? current.id)} />;
   return (
     <div className="cmp-deck">
-      <div className="cmp-ftabs" role="tablist" aria-label="Waiting for you">
-        {cards.map((card) => {
-          const { mark, label, blocked } = deckTab(card, agents);
-          const named = blocked || cards.length <= namedTabs;
-          return (
-            <button key={card.id} type="button" role="tab" aria-selected={card.id === current.id} className="cmp-ftab"
-              data-selected={card.id === current.id || undefined} data-blocked={blocked || undefined} data-icon={named ? undefined : ""}
-              aria-label={named ? undefined : label} title={label} onClick={() => setSelected(card.id)}>
-              {mark}{named && <span>{label}</span>}
-            </button>
-          );
-        })}
-      </div>
+      <DeckTabs cards={cards} open={current.id} agents={agents} onOpen={setSelected} />
       {left > 1 && <span aria-hidden="true" className="cmp-dlayer" data-depth="2" />}
       {left > 0 && <span aria-hidden="true" className="cmp-dlayer" data-depth="1" />}
       {current.kind === "task"
@@ -377,6 +363,38 @@ function WaitingDeck({ campaignId, blockers, issues, ask, items, agents, update,
     </div>
   );
 }
+
+/** The deck's tabs, like a browser's: one line of equal tabs that narrow as cards arrive, then scroll with the open one in view. */
+function DeckTabs({ cards, open, agents, onOpen }: {
+  cards: DeckCard[]; open: string; agents: Record<string, string>; onOpen: (id: string) => void;
+}) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const line = strip.current;
+    const tab = line?.querySelector<HTMLElement>("[data-selected]");
+    if (!line || !tab) return;
+    // Part of the next tab stays visible on either side. Not scrollIntoView: that can move the whole page.
+    const start = tab.offsetLeft - peek;
+    const end = tab.offsetLeft + tab.offsetWidth + peek - line.clientWidth;
+    if (line.scrollLeft > start) line.scrollLeft = start;
+    else if (line.scrollLeft < end) line.scrollLeft = end;
+  }, [open, cards.length]);
+  return (
+    <div ref={strip} className="cmp-ftabs" role="tablist" aria-label="Waiting for you">
+      {cards.map((card) => {
+        const { mark, label, blocked } = deckTab(card, agents);
+        return (
+          <button key={card.id} type="button" role="tab" aria-selected={card.id === open} className="cmp-ftab"
+            data-selected={card.id === open || undefined} data-blocked={blocked || undefined} title={label} onClick={() => onOpen(card.id)}>
+            {mark}<span>{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+/** How far the line scrolls past the open tab, in pixels. */
+const peek = 40;
 
 /** A card's tab: its mark and a short name, and whether it holds something up. */
 function deckTab(card: DeckCard, agents: Record<string, string>): { mark: ReactNode; label: string; blocked: boolean } {

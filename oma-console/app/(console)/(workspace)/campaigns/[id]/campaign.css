@@ -392,12 +392,25 @@
 /* Waiting for you: a deck of drafts, one folder tab each, the open one a card with the others stacked under it. */
 .cmp-waiting { display: flex; flex-direction: column; gap: 14px; }
 .cmp-deck { position: relative; padding-bottom: 22px; }
-.cmp-ftabs { position: relative; display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: -1px; padding: 0 26px; }
+/* One line, like a browser's tabs, above the straight part of the card's top edge. It scrolls once the tabs are at their
+   narrowest; its 5px below the tabs keep the open tab's join with the card from being cut off. */
+.cmp-ftabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin: 0 25px -6px;
+  padding: 1px 1px 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
 .cmp-ftab {
   position: relative;
-  display: inline-flex;
+  display: flex;
+  flex: 0 1 240px;
   align-items: center;
   gap: 8px;
+  min-width: 44px;
   height: 38px;
   padding: 0 14px;
   border: 0;
@@ -411,16 +424,27 @@
   font-weight: 700;
 }
 .cmp-ftab:hover { background: #eae4da; }
+/* Room for the red dot too. */
+.cmp-ftab[data-blocked] { min-width: 62px; }
 .cmp-ftab[data-selected] {
   z-index: 3;
+  min-width: 132px;
   background: #fff;
   box-shadow: 0 -1px 0 rgba(10, 37, 48, 0.05), -1px 0 0 rgba(10, 37, 48, 0.05), 1px 0 0 rgba(10, 37, 48, 0.05);
   color: var(--ds-ink);
 }
 .cmp-ftab[data-selected]::after { content: ""; position: absolute; right: 0; bottom: -4px; left: 0; height: 6px; background: #fff; }
-.cmp-ftab > span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* With many cards, a tab that isn't red shows only its mark. */
-.cmp-ftab[data-icon] { justify-content: center; width: 48px; padding: 0; }
+.cmp-ftab > :first-child { flex: none; }
+/* The name fades out at the tab's edge, and is gone once only the mark fits. */
+.cmp-ftab > span:last-child {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  text-align: left;
+  white-space: nowrap;
+}
 /* A blocked task or a stuck publication: a peach tab with a red dot, first in the row. */
 .cmp-ftab[data-blocked] { background: linear-gradient(180deg, #ffe9df 0%, #ffd6c6 100%); color: #6a3320; }
 .cmp-ftab[data-blocked]:hover { background: #ffd6c6; }
@@ -1458,7 +1482,7 @@
   .cmp-head h1 { font-size: 24px; }
   .cmp-tab { padding: 0 11px; font-size: 14px; }
   .cmp-dq-grid { grid-template-columns: 1fr; }
-  .cmp-ftabs { padding: 0 10px; }
+  .cmp-ftabs { margin-inline: 18px; }
   .cmp-lrow { grid-template-columns: 44px 32px minmax(0, 1fr); column-gap: 10px; }
   .cmp-lrow:not(:last-child)::after { left: 68px; }
   .cmp-dcard-buttons { margin-left: 0; }
