@@ -223,6 +223,38 @@ def test_waiting_for_one_delivery_does_not_repeat_the_successful_account(bundle,
     assert publications.get_publication(home, "demo", AUTHOR, first["id"]) == done
 
 
+def test_a_publisher_whose_shell_may_not_write_the_board_parks_the_card_itself_and_gets_it_back(
+        bundle, clock, monkeypatch):
+    from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
+
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                schedule_version=saved["schedule_version"])
+    task, token = _running_claim(home, approved)
+    # The worker's terminal commands run with the board fenced: the CLI may record the wait but not hold the card.
+    monkeypatch.setenv(DELEGATED_CHILD_ENV_MARKER, str(kanban_db.kanban_home()))
+    waiting = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
+                                             "2035-01-01T01:00:00Z", "Retrying the CAPTCHA on the directory")
+    monkeypatch.delenv(DELEGATED_CHILD_ENV_MARKER)
+    assert waiting["status"] == "approved" and waiting["scheduled_at"] == "2035-01-01T01:00:00+00:00"
+    assert waiting["park_card"] == {"tool": "kanban_schedule", "task_id": task,
+                                    "reason": "Waiting until 2035-01-01T01:00:00+00:00: "
+                                              "Retrying the CAPTCHA on the directory"}
+    with connect_closing(board="campaign-demo") as conn:
+        card = kanban_db.get_task(conn, task)
+        assert card is not None and card.status == "running"
+        # The publisher's own kanban_schedule tool ends the run and parks the card.
+        assert kanban_db.schedule_task(conn, task, reason=waiting["park_card"]["reason"],
+                                       expected_run_id=card.current_run_id)
+        spawned = []
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned.append(card.id))
+        assert spawned == []
+    clock[0] += timedelta(hours=1, minutes=1)
+    # Due again: the board hands the card back to the publisher, which claims the same revision.
+    _running_claim(home, waiting)
+
+
 def test_a_platform_limit_holds_the_card_until_its_reset_time_then_hands_it_back(bundle, clock):
     home = _campaign(bundle)
     saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})

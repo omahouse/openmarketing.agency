@@ -2095,8 +2095,12 @@ def _release_held_publications(conn: sqlite3.Connection) -> int:
     from hermes_cli.oma_campaigns.admission import board_work_paused
 
     promoted = 0
+    # A publication card the publisher parked itself (its shell may not write the board, so it used
+    # kanban_schedule after `publications retry`) is released by the same rule as a held one: once its
+    # publication is approved, unclaimed and due.
     for row in conn.execute(
-        "SELECT id FROM tasks WHERE status IN ('scheduled', 'ready', 'todo') AND publication_hold = 1"
+        "SELECT id FROM tasks WHERE (status IN ('scheduled', 'ready', 'todo') AND publication_hold = 1) "
+        "OR (status = 'scheduled' AND created_by = 'oma-publications')"
     ).fetchall():
         task_id = row["id"]
         if board_work_paused(conn, task_id=task_id, publication_release=True):

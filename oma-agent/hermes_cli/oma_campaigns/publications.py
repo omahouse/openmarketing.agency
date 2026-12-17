@@ -1177,7 +1177,9 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
             f"When the platform says to wait (a rate limit, a daily cap, media still processing), run "
             f"`{command} retry {publication_id} {revision}` with JSON `{{claim_token, retry_at, reason}}` on stdin, "
             "using the platform's reset time; OMA holds this task until then and releases it to you, "
-            f"at most {MAX_DELIVERY_WAITS} times. Do not wait or loop inside this run. "
+            f"at most {MAX_DELIVERY_WAITS} times. When its answer carries `park_card`, end the run at once with "
+            "`kanban_schedule` using that `task_id` and `reason`: OMA releases the card at the retry time. Do not "
+            "wait or loop inside this run. "
             "Until finish records the receipt, OMA shows the publication as publishing, not published. "
             "If receipt recording fails, retry finish with the same receipt, never the send. "
             "If claim refuses, do not publish. If delivery is uncertain, do not resend; report it for verification.")
@@ -1333,11 +1335,20 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
                      "schedule_version = schedule_version + 1, delivery_attempts = ?, retry_reason = ?, updated_at = ? "
                      "WHERE id = ?", (at, waits, reason.strip(), _now(), publication_id))
         _clear_person_step(conn, publication_id)
+        hold = f"Waiting until {at}: {reason.strip()}"
         # The campaign row commits after the board; until then the held card cannot be released.
-        with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
-            if not kanban_db.hold_publication_task(board_conn, row["task_id"], expected_run_id=run_id,
-                                                   reason=f"Waiting until {at}: {reason.strip()}"):
-                raise PublicationError(409, "Run the retry from the assigned publisher's active Kanban task.")
+        try:
+            with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
+                held = kanban_db.hold_publication_task(board_conn, row["task_id"], expected_run_id=run_id,
+                                                       reason=hold)
+        except PermissionError:
+            # The publisher's own shell may not write its board (the worker's commands run fenced), so the
+            # publisher parks the card with its kanban_schedule tool; the board releases a parked publication
+            # card once this row is approved and due (``kanban_db._release_held_publications``).
+            return {**_view(_row(conn, publication_id)),
+                    "park_card": {"tool": "kanban_schedule", "task_id": row["task_id"], "reason": hold}}
+        if not held:
+            raise PublicationError(409, "Run the retry from the assigned publisher's active Kanban task.")
         return _view(_row(conn, publication_id))
 
 
