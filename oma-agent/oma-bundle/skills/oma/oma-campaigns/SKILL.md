@@ -118,7 +118,7 @@ The owner writes a campaign's standing instructions in the Console's **Instructi
 
 ## Activate a Campaign
 
-Only when requested. Read back `status <id>` and verify the installation, board, and full team. Do not reinstall to extend the roster. Use the Console's start flow or `lifecycle <id> resumed`; a resume requires a saved model. Scope missing connections to the actions that need them and continue with available work; those actions run on the connected tools without waiting ([missing connections](channels/README.md#a-missing-connection-is-never-a-blocker)). If OMA refuses the start, report why and keep the next deliverable ready. Let OMA manage recurring work rather than creating a bypass.
+Only when requested. A message that asks to set up and start a campaign is that request: after `create` and the checks below, start it in the same turn, without asking again. Read back `status <id>` and verify the installation, board, and full team. Do not reinstall to extend the roster. Use the Console's start flow or `lifecycle <id> resumed`; a resume requires a saved model. Scope missing connections to the actions that need them and continue with available work; those actions run on the connected tools without waiting ([missing connections](channels/README.md#a-missing-connection-is-never-a-blocker)). If OMA refuses the start, report why and keep the next deliverable ready. Let OMA manage recurring work rather than creating a bypass.
 
 ## Requests in a Chat
 
