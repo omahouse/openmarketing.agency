@@ -2019,7 +2019,7 @@
       "niche": "General startups/SaaS",
       "accepts": "Startups & products",
       "access_tier": "account",
-      "cost": "free",
+      "cost": "free_with_badge",
       "domain_rating": 67,
       "sign_in": [
         "Google",
@@ -2035,11 +2035,16 @@
       "agent_api": null,
       "paid_upgrades": true,
       "review": null,
-      "notes": "Pricing title lists Free & Premium launches; wait/limits not visible; sign-in required",
+      "notes": "Free launch needs a backlink to earlyhunt.com in the site's code; every free week through May 2028 was full (15/15) on 2026-12-17; Premium $29 skips both.",
       "evidence": {
         "checked_on": "2026-12-03",
         "url": "https://earlyhunt.com/auth/signin",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "requires": "a link to earlyhunt.com in the product site's page code before Submit unlocks",
+        "wait_days": 500,
+        "checked_on": "2026-12-17"
       }
     },
     {

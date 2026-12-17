@@ -33,7 +33,9 @@ workflow every listing follows are in [directory listings](../../references/dire
    Microsoft or Discord, which OMA's inbox account can't use; entry rules the product doesn't meet; the same site as
    another directory), it records `directory-existing skip <id> --reason paid|sign_in|not_a_fit|same_site` with a
    one-line detail and archives that directory's listing card, so no writer run is spent and the next review
-   refills the place. Otherwise the
+   refills the place. A free tier where no free slot can be booked at all (every week it offers is full) counts as
+   ruled out (`not_a_fit`, "no free slot through <date>"), badge or not: parking it for the badge batch only moves
+   the wait. A long queue that still books a date is fine; the draft says the date. Otherwise the
    writer runs `listing-copy` (job `fit`) and saves the
    `directory-listing` draft; the owner approves it; the publisher delivers it from its own card.
 3. **Each daily review:** save the three commands' output, run `shortlist.py`, and do what it says: queue the picks,
