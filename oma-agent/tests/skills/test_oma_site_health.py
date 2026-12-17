@@ -119,6 +119,17 @@ class Checks(unittest.TestCase):
         pages[f"https://{MAIN}/sitemap.xml"] = (200, {}, pages[f"https://{MAIN}/sitemap.xml"][2].replace("</urlset>", f"<url><loc>{a}</loc></url><url><loc>{b}</loc></url></urlset>"))
         self.assertEqual(ids(pages), {})
 
+    def test_a_hidden_old_version_may_stay_in_the_sitemap_and_a_hidden_normal_page_may_not(self):
+        hidden, home = '<meta name="robots" content="noindex">', f"https://{MAIN}"
+        def found(path, extra):
+            url, pages = home + path, healthy()
+            pages[url] = html("An older page about exports", url, extra=extra)
+            pages[f"{home}/sitemap.xml"] = (200, {}, pages[f"{home}/sitemap.xml"][2].replace("</urlset>", f"<url><loc>{url}</loc></url></urlset>"))
+            return [name.split(":")[0] for name in ids(pages)]
+        self.assertEqual(found("/archive/v1.2/exports", ""), ["old-version-indexable"])
+        self.assertEqual(found("/archive/v1.2/exports", hidden), [])
+        self.assertEqual(found("/guides/exports", hidden), ["sitemap-noindex"])
+
     def test_search_rows_show_visited_pages_that_are_gone_or_in_no_sitemap(self):
         base, pages = f"https://{MAIN}", healthy()
         pages[f"{base}/guides/rota-ideas"] = html("Ideas for a fair rota", f"{base}/guides/rota-ideas")
