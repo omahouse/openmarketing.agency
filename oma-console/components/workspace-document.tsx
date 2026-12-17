@@ -5,6 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import { Square, SquareCheck } from "lucide-react";
 import { toString } from "mdast-util-to-string";
 
+import { MarkdownImage } from "@/components/markdown-image";
 import {
   colorCode, documentFact, itemPaletteColor, listLayout, paragraphPalette, parseMarkdown, phaseLabel, safeLink, type Palette as ColorPalette,
   type DocumentGroup, type DocumentSection, type WorkspaceDocument as ParsedDocument,
@@ -93,8 +94,10 @@ function phrase(node: PhrasingContent): ReactNode {
       </a>;
     }
     case "linkReference": return inline(node.children);
-    // Images stay disabled, as in the VM renderer, and raw HTML is shown as text.
-    case "image": case "imageReference": return node.alt ?? "";
+    // A picture shows only when a draft preview gives its file (MarkdownImage); otherwise it stays its words, as in
+    // the VM renderer. Raw HTML is shown as text.
+    case "image": return <MarkdownImage src={node.url} alt={node.alt ?? ""} />;
+    case "imageReference": return node.alt ?? "";
     case "html": return node.value;
     case "footnoteReference": return <sup>[{node.label ?? node.identifier}]</sup>;
     default: return toString(node);

@@ -127,15 +127,25 @@ export function Visual({ media, className, poster }: { media: Item["content"]["m
   return <img className={className} src={media.url} alt={media.alt} referrerPolicy="no-referrer" />;
 }
 
+/** "3 more pictures": what the post holds past the few its grid shows, the way the platform counts them. */
+function moreVisuals(hidden: Item["content"]["media"]) {
+  const noun = hidden.every(({ kind }) => kind === "image") ? ["picture", "pictures"]
+    : hidden.every(({ kind }) => kind === "video") ? ["video", "videos"] : ["picture or video", "pictures and videos"];
+  return `${hidden.length} more ${hidden.length === 1 ? noun[0] : noun[1]}`;
+}
+
 export function Media({ item, className, limit = 4 }: { item: Item; className?: string; limit?: number }) {
-  const shown = visuals(item).slice(0, limit);
+  const all = visuals(item);
+  const shown = all.slice(0, limit);
   const poster = cover(item);
-  const files = item.content.media.filter(({ role }) => role !== "cover").length - shown.length;
+  // Files the Console has no picture of (no address); pictures past the grid are counted apart, as "more".
+  const files = item.content.media.filter(({ role }) => role !== "cover").length - all.length;
   if (!shown.length && !files) return null;
   return <>
     {shown.length > 0 && <div className={"np-media" + (className ? " " + className : "")} data-count={shown.length}>
       {shown.map((media) => <Visual key={media.assetId + media.url} media={media} poster={poster} />)}
     </div>}
+    {all.length > shown.length && <p className="np-files">{moreVisuals(all.slice(limit))}</p>}
     {files > 0 && <p className="np-files">{files} {files === 1 ? "attachment" : "attachments"} without a preview</p>}
   </>;
 }
