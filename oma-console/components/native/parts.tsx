@@ -75,11 +75,20 @@ export function Face({ item, size, square }: { item: Item; size: number; square?
   return (
     <span className="np-face" data-square={square || undefined} style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
       aria-hidden="true">
-      {/* Account pictures come from the publishing platform. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : initial}
+      <Picture link={avatar} letter={initial} />
     </span>
   );
+}
+
+/** A profile picture from the platform, or the first letter when there is none or its link no longer loads. */
+function Picture({ link, letter }: { link?: string; letter: string }) {
+  const [broken, setBroken] = useState<string>();
+  if (!link || broken === link) return letter;
+  // Account pictures come from the platform, which signs its links and lets some of them run out.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={link} alt="" referrerPolicy="no-referrer" onError={() => setBroken(link)}
+    // A link that failed before the page came alive fired its error with no one listening.
+    ref={(img) => { if (img?.complete && !img.naturalWidth) setBroken(link); }} />;
 }
 
 const tones = ["peach", "sky", "mint", "lilac", "sun", "sand"];
@@ -90,8 +99,7 @@ export function OtherFace({ name, avatar, size, square }: { name: string; avatar
   return (
     <span className="np-face np-face-other" data-tone={tone} data-square={square || undefined}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : initialOf(name)}
+      <Picture link={avatar} letter={initialOf(name)} />
     </span>
   );
 }
