@@ -185,6 +185,21 @@ def _install_lock(config_path: Path):
         lock.rmdir()
 
 
+def _archived_tombstone(board: str) -> bool:
+    """Whether only the archive marker of a deleted campaign's board is left at *board*.
+
+    ``remove_board(archive=True)`` moves the board to ``boards/_archived/`` and leaves its metadata, marked
+    archived, so a stale poller cannot bring an empty board back. ``create_board`` clears that marker, so a
+    new campaign with the same ID gets a new, empty board.
+    """
+    directory = kanban_db.board_dir(board)
+    if directory.is_symlink() or not directory.is_dir():
+        return False
+    if any(child.name != "board.json" for child in directory.iterdir()):
+        return False
+    return bool(kanban_db.read_board_metadata(board).get("archived"))
+
+
 def _readiness(agent: Agent, bundled: set[str]) -> dict:
     skills = agent.config.get("skills", {})
     if not isinstance(skills, dict):
@@ -877,7 +892,7 @@ def _install(home: Path, campaign_id: str, *, definition: dict | None = None) ->
                                   **camofox.get(agent.id, {})} for agent in campaign.agents}
         for name in {name for values in credentials.values() for name in values}:
             require_env_writable(name, "set")
-        if (board_dir := kanban_db.board_dir(board)).exists() or board_dir.is_symlink():
+        if ((board_dir := kanban_db.board_dir(board)).exists() or board_dir.is_symlink()) and not _archived_tombstone(board):
             raise ValueError(f"Kanban board {board!r} already exists; refusing to reuse an unrelated board")
         config.setdefault("integrations", [])
         config_path.parent.mkdir(mode=0o700, exist_ok=True)

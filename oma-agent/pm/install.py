@@ -1061,12 +1061,36 @@ def sync_venv(extras: Optional[list[str]] = None, *, explicit: bool = False,
                 # An explicit request is the opt-back-in. Cleared before the lock is released, or a
                 # sync queued behind this one still reads the decline and publishes without the extra.
                 record_declined_extras(remove=opted_in, project_root=package.project_root())
+            _collect_superseded_generations()
         outcome = "ok"
     except BaseException as exc:
         receipt.record_step("dependency-sync", False, f"{type(exc).__name__}: {exc}")
         raise
     finally:
         receipt.finalize(outcome, 0 if outcome == "ok" else 1, token=token)
+
+
+def _collect_superseded_generations() -> None:
+    """Remove the generations this sync left unselected, still under its install lock.
+
+    Every sync that changes the selection publishes a whole new environment (a plugin install
+    for a campaign role, a lazy extra), and only an update or `hermes pm gc` removed the old
+    ones: an OMA host that never updates in place filled its disk with them. Leased and
+    day-young generations stay (``collect_generations_locked``), and cleanup never fails the
+    sync that just committed."""
+    from hermes_cli.runtime_state import collect_generations_locked
+    from pm.environments import install_state_dir
+
+    project = paths.repo_root()
+    if (install_state_dir(project) / "publication.json").exists():
+        return  # a publication still to settle: the gateway's hourly cleanup recovers it first, then collects
+    try:
+        removed = collect_generations_locked(project)
+    except Exception as exc:  # reclaiming space must not undo a committed install
+        LOG.warning("dependency generation cleanup skipped: %s", exc)
+        return
+    if removed:
+        LOG.info("collected %d unused dependency generations", len(removed))
 
 
 def drift(*, include_venv: bool = True) -> dict[str, str]:
