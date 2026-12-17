@@ -49,6 +49,15 @@ def rule_for(venues, key, venue):
 DISCLOSE_ASK = re.compile(r"(transparent|disclose|disclosure|affiliat|self[- ]promot|your own (product|tool|app)|own product)", re.I)
 
 
+# A community's saved rule note that asks makers to say a product is theirs.
+NOTE_DISCLOSE = re.compile(r"(disclos|affiliation|upfront|transparent|your (connection|involvement)|indicate your|say (that )?you (built|made|work))", re.I)
+
+
+def _rule_asks_disclosure(rule):
+    """The community's rules ask makers to say the product is theirs: `tie: top`, or the saved note says so."""
+    return rule.get('tie') == 'top' or bool(NOTE_DISCLOSE.search(rule.get('note') or ''))
+
+
 def _site(key):
     return (key or '').split(':')[0]
 
@@ -132,6 +141,11 @@ def decide(check, thread, venues, record, now):
     per_day = (caps.get('product_per_site_per_day') or {}).get(site)
     if per_day is not None and sum(1 for a in today if _site(a.get('venue_key')) == site and a.get('mode') == 'product') >= per_day:
         return answer('help', 'product limit on %s reached: %d a day; answer without the product' % (site, per_day))
+    if _rule_asks_disclosure(rule) and not rule.get('own'):
+        if owner_tie == 'none':
+            return answer('help', 'this community\'s rules ask makers to say the product is theirs, and the owner chose not to: '
+                                  'answer without the product')
+        rule = dict(rule, tie='top')
     if _asks_disclosure(thread):
         return answer('help', 'the community\'s bot asks makers to say the product is theirs: answer without the product')
     if rule['promotion'] == 'banned':
