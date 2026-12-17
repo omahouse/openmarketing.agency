@@ -372,6 +372,13 @@ def _agent_data_dir(home: Path, agent_id: str, name: str) -> Path:
     return path
 
 
+PEOPLE_WORDS_GUIDANCE = (
+    "## Words about people and for the owner\n\n"
+    "Call people by their name or role. Never guess a gender from a name: when you need a pronoun and none is known, "
+    "use \"they\", also in notes, saves and `learnings.md`. Judge a habit of the owner only after several weeks, "
+    "never from one. What the owner reads (replies, reviews, card text) names a post by its day and topic and links "
+    "it; never task or publication IDs, field names or other internals.\n\n"
+)
 CONSOLE_LINK_GUIDANCE = (
     "## Console links\n\n"
     "When you ask someone to do something in OMA or point them at a result, give the link to that exact screen, "
@@ -590,7 +597,7 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
     return (
         f"{soul.rstrip()}\n\n{campaign_context}\n## Campaign Kanban board\n\n"
         f"Use only `{board}` for this campaign's Kanban work. {board_role}\n\n"
-        f"{OWNER_TIME_GUIDANCE}{blocker_guidance}{blocker_review}{lead_guidance}{CONSOLE_LINK_GUIDANCE}"
+        f"{OWNER_TIME_GUIDANCE}{PEOPLE_WORDS_GUIDANCE}{blocker_guidance}{blocker_review}{lead_guidance}{CONSOLE_LINK_GUIDANCE}"
         f"{analyst_guidance}{humanizer_guidance}{authoring_guidance}{publisher_guidance}"
         "## Campaign scratch directory\n\n"
         f"Use `{scratch}` for this profile's temporary campaign files.\n\n"
