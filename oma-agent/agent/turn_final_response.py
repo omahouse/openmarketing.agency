@@ -387,11 +387,13 @@ def finish_text_response(
     # there, an interrupted turn keeps the raw text.
     from agent.turn_finalizer import apply_llm_output_transform
     _transformed = False
+    _raw_final = final_response
     if not getattr(agent, "_interrupt_requested", False):
         final_response, _transformed, _ = apply_llm_output_transform(
             agent, final_response, turn_id=getattr(agent, "_current_turn_id", "") or "", logger=logger,
         )
-    if _transformed:
+    # A repaired Console link changes the text without a plugin rewrite; store it too.
+    if _transformed or final_response != _raw_final:
         if _promoted:
             final_msg["api_content"] = final_response
         else:
