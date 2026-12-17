@@ -1782,6 +1782,15 @@ def campaign_live_browser(root, campaign_id, publication_id, action=None):
     return _live_browser_call(campaign_id, directory_live.act, root.parent, campaign_id, publication_id, action)
 
 
+def campaign_live_screen(root, campaign_id, publication_id):
+    """Where the Console shows the real screen of the publisher's browser while a person's step waits."""
+    from hermes_cli.oma_campaigns import directory_live
+
+    if not re.fullmatch(r"[a-f0-9]{32}", publication_id):
+        raise WorkspaceError(404, "Publication not found.")
+    return _live_browser_call(campaign_id, directory_live.screen, root.parent, campaign_id, publication_id)
+
+
 def campaign_listing_account(root, campaign_id, publication_id, request=None):
     """Show the sign-in OMA keeps for a directory listing, or take the person's password or reset choice."""
     from hermes_cli.oma_campaigns import publications
@@ -2662,6 +2671,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         publication_list = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications(?:\?(.*))?", self.path)
         publication_calendar_query = re.fullmatch(r"/workspace/calendar\?(.*)", self.path)
         live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/browser", self.path)
+        live_screen = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/browser/screen", self.path)
         listing_account = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/account", self.path)
         directory_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/directory-browser", self.path)
         document = re.fullmatch(r"/workspace/brands/([^/]+)/documents/([a-f0-9]{16})", self.path)
@@ -2723,6 +2733,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 result = publication_calendar(self.server.root, publication_calendar_query[1])
             elif live_browser:
                 result = campaign_live_browser(self.server.root, *live_browser.groups())
+            elif live_screen:
+                result = campaign_live_screen(self.server.root, *live_screen.groups())
             elif listing_account:
                 result = campaign_listing_account(self.server.root, *listing_account.groups())
             elif directory_browser:

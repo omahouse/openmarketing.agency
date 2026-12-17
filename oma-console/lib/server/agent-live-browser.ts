@@ -42,3 +42,16 @@ export async function actInLiveBrowser(campaignId: string, id: string, input: un
   if (!action.success) throw new WorkspaceRequestError(422, "Send a click, drag, text, key or scroll.");
   return checked(await workspaceRequest(browserPath(campaignId, id), action.data, "POST"));
 }
+
+// Where the real screen of the publisher's browser is (a loopback noVNC port and its VNC password), for the Console's
+// screen relay and the person's viewer. Only while the publication waits on a person's step.
+const screen = z.object({
+  port: z.number().int().min(1).max(65_535), password: z.string().regex(/^[0-9a-f]{8}$/), url: z.string(), reason: z.string(),
+});
+export type LiveBrowserScreen = z.infer<typeof screen>;
+
+export async function readLiveScreen(campaignId: string, id: string) {
+  const result = screen.safeParse(await workspaceRequest(`${browserPath(campaignId, id)}/screen`));
+  if (!result.success) throw new WorkspaceRequestError(502, "The agent workspace returned an invalid browser screen.");
+  return result.data;
+}

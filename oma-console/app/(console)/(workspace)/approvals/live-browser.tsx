@@ -20,6 +20,8 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
   url: string;
 }) {
   const path = `/api/campaigns/${campaignId}/publications/${publicationId}/browser`;
+  // The publisher's real browser screen when OMA's browser can show it; else the picture below.
+  const [screen, setScreen] = useState<string | null>();
   const [picture, setPicture] = useState<LiveBrowserPicture>();
   const [problem, setProblem] = useState("");
   const [text, setText] = useState("");
@@ -29,6 +31,20 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
   );
   const textId = useId();
   const finished = !!result.message;
+
+  useEffect(() => {
+    let stopped = false;
+    fetch(`${path}/screen`, { cache: "no-store" }).then(async (response) => {
+      const body = await response.json().catch(() => ({}));
+      if (stopped) return;
+      if (!response.ok || typeof body.password !== "string") return setScreen(null);
+      const base = `browser-screen/${campaignId}/${publicationId}`;
+      const settings = new URLSearchParams({ autoconnect: "true", reconnect: "true", resize: "scale", show_dot: "true",
+        path: `${base}/websockify`, password: body.password });
+      setScreen(`/${base}/vnc.html#${settings}`);
+    }, () => { if (!stopped) setScreen(null); });
+    return () => { stopped = true; };
+  }, [path, campaignId, publicationId]);
 
   const show = useCallback(async (response: Response) => {
     const body = await response.json().catch(() => ({ error: "Couldn’t reach the publisher’s browser." }));
@@ -41,7 +57,7 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
   }, []);
 
   useEffect(() => {
-    if (finished) return;
+    if (finished || screen !== null) return;
     let stopped = false;
     async function refresh() {
       if (stopped || document.hidden) return;
@@ -54,7 +70,7 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
     void refresh();
     const timer = window.setInterval(refresh, REFRESH_MS);
     return () => { stopped = true; window.clearInterval(timer); };
-  }, [path, finished, show]);
+  }, [path, finished, screen, show]);
 
   async function send(step: LiveBrowserAction) {
     setSending(true);
@@ -102,6 +118,14 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
   return <section className="live-browser" aria-label="Publisher browser">
     {/* The publisher's words may be Markdown: a link or bold step reads as such. */}
     <div role="status"><strong>Needs you:</strong> <MarkdownInline text={reason} /></div>
+    {screen && !finished && <>
+      <p className="live-browser-hint">This is the publisher&rsquo;s real browser, on {url}. Use it as you would your
+        own: click, drag and type in it. When the check is done, press Done and the publisher carries on from there.</p>
+      <iframe className="live-browser-screen" src={screen} title={`The publisher’s browser at ${url}`}
+        allow="clipboard-read; clipboard-write" />
+    </>}
+    {screen === undefined && !finished && <p>Loading the browser…</p>}
+    {screen === null && <>
     <p className="live-browser-hint">This is the publisher&rsquo;s tab on {url}. Click in the picture as you would on
       the page, or press, move and let go to drag. When the check is done, press Done and the publisher carries on
       from there.</p>
@@ -122,6 +146,7 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
       <Cushion size="control" type="button" disabled={sending} onClick={() => send({ type: "scroll", dy: -400 })}>Scroll up</Cushion>
       <Cushion size="control" type="button" disabled={sending} onClick={() => send({ type: "scroll", dy: 400 })}>Scroll down</Cushion>
     </div>}
+    </>}
     <form action={action}>
       <input type="hidden" name="operation" value="person-done" />
       <input type="hidden" name="revision" value={revision} />

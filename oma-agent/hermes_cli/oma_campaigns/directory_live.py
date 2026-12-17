@@ -301,6 +301,25 @@ class _CamofoxTab:
         # Camofox closes a tab after five idle minutes; a screenshot does not count, a script call does.
         self._post("evaluate", {"expression": "document.readyState"})
 
+    def screen(self) -> dict:
+        """Bring the asked tab to the front of Camofox's screen and say where the Console can show that screen."""
+        status = self._call("GET", "/vnc/status").json()
+        if not isinstance(status, dict) or status.get("running") is not True:
+            raise LiveBrowserError(409, "OMA's browser screen is off. Use the picture below, or update OMA.")
+        self._post("activate", {})
+        parts = urlsplit(self._base)
+        key = self._headers.get("Authorization", "").removeprefix("Bearer ")
+        if parts.hostname not in ("127.0.0.1", "localhost") or not parts.port or not key:
+            raise LiveBrowserError(409, "OMA's browser screen is only shown for the browser on this machine.")
+        return {"port": parts.port + 1, "password": screen_password(key)}
+
+
+def screen_password(key: str) -> str:
+    """The VNC password of Camofox's screen, derived from its key (the oma CLI starts Camofox with the same one)."""
+    import hashlib
+
+    return hashlib.sha256(f"oma-camofox-screen\0{key}".encode()).hexdigest()[:8]
+
 
 def _tab(home: Path, campaign_id: str, step: dict):
     """The publisher's own browser: OMA's Camofox unless the campaign switched to the user's Chrome copy."""
@@ -343,6 +362,28 @@ def view(home: Path, campaign_id: str, publication_id: str) -> dict:
                 tab.touch()
                 _touched[(campaign_id, step.get("url", ""))] = time.monotonic()
             return {**tab.picture(), "reason": step["reason"]}
+    except (OSError, TimeoutError) as exc:
+        raise LiveBrowserError(503, "The publisher's browser did not answer. Try again.") from exc
+
+
+def screen(home: Path, campaign_id: str, publication_id: str) -> dict:
+    """Where the Console shows the publisher's real browser screen for the person's step, its tab in front.
+
+    Only OMA's Camofox has a screen to show; a campaign on the user's own Chrome keeps the picture. The Console asks
+    again for every connection and every few seconds while one is open, so a step that ends closes the screen, and
+    the asked tab is kept open the same way the picture keeps it.
+    """
+    step = _step(home, campaign_id, publication_id)
+    if real_browser(home, campaign_id):
+        raise LiveBrowserError(409, "The publisher uses your Chrome here: use the picture below.")
+    try:
+        with _CamofoxTab(home, campaign_id, step) as tab:
+            shown = tab.screen()
+            key = (campaign_id, step.get("url", ""))
+            if time.monotonic() - _touched.get(key, -_TOUCH_EVERY_S) >= _TOUCH_EVERY_S:
+                tab.touch()
+                _touched[key] = time.monotonic()
+            return {**shown, "url": step["url"], "reason": step["reason"]}
     except (OSError, TimeoutError) as exc:
         raise LiveBrowserError(503, "The publisher's browser did not answer. Try again.") from exc
 

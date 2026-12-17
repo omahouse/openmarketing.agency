@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, chmodSync, chownSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -8,7 +8,7 @@ import { freeLoopbackPort, loopbackRequest, nativeAgent, nativeAgentServices, na
 import { createForegroundSupervisor } from './foreground-supervisor';
 import { agentSocket, queryAgentSupervisor, serveAgentSupervisor, startAgentSupervisor, stopAgentSupervisor, type AgentSupervisorStatus, type StartupScope } from './native-supervisor';
 import { pruneNativeSnapshots, restoreNativeState, snapshotNativeState } from './native-backup';
-import { nativeComposeSpec, nativeDeploymentSettings, defaultAppManagerPort, type NativeSettings } from './native-compose';
+import { nativeComposeSpec, nativeDeploymentSettings, defaultAppManagerPort, camofoxScreenPort, type NativeSettings } from './native-compose';
 import { startNativeAppManager } from './native-app-manager';
 import { CatalogDockerUnavailable, catalogConfigured, prepareConsoleBackend, probeConsoleIngress, stageCatalogUrlMigration, syncCatalogRuntime, validateCatalogIngress, withCatalogUpgradeLock } from './catalog-runtime';
 import { prepareRelayDirectory, startConsoleRelay } from './console-relay';
@@ -158,8 +158,13 @@ const composeInvocation = (dir: string, oma: string, project: string, file: stri
   }
   const command = ['compose', '--project-name', project, '--project-directory', dir, '--env-file', '/dev/null', '-f', file,
     ...(browser ? ['--profile', 'browser'] : []), ...args];
-  return { command, env: { OMA_CAMOFOX_API_KEY: key } };
+  return { command, env: { OMA_CAMOFOX_API_KEY: key, OMA_CAMOFOX_SCREEN_PASSWORD: key ? camofoxScreenPassword(key) : '' } };
 };
+/** The browser screen's VNC password, derived from the Camofox key; Workspace derives the same one for the Console. */
+export function camofoxScreenPassword(key: string) {
+  // VNC passwords are eight characters.
+  return createHash('sha256').update(`oma-camofox-screen\0${key}`).digest('hex').slice(0, 8);
+}
 export function installedCatalogDocker(dir: string) {
   const oma = join(dir, '.oma');
   if (isCheckout(dir)) {
@@ -979,8 +984,10 @@ export function nativeStack(dir: string, project: string, checkout = false) {
     };
     const startBrowser = async (signal?: AbortSignal) => {
       verifyBrowserEngine();
-      if (!containers().some(row => row.Service === 'camofox' && active(row.State)) && !(await freeLoopbackPort(pin.settings.ports.camofox))) {
-        throw new Error(`Native OMA camofox port ${pin.settings.ports.camofox} is already in use.`);
+      if (!containers().some(row => row.Service === 'camofox' && active(row.State))) {
+        for (const port of [pin.settings.ports.camofox, camofoxScreenPort(pin.settings.ports.camofox)]) {
+          if (!(await freeLoopbackPort(port))) throw new Error(`Native OMA camofox port ${port} is already in use.`);
+        }
       }
       await browserCompose(['up', '-d', '--pull', 'never', '--wait', '--wait-timeout', '150', 'camofox']);
       await verifyBrowserPort(pin, signal);

@@ -1049,6 +1049,74 @@ def test_the_live_tab_uses_omas_own_camofox_browser_by_default(directory_campaig
         campaign_live_browser(home / "oma", "demo", publication_id)
 
 
+def test_a_person_sees_the_publishers_real_browser_screen_while_they_are_asked(directory_campaign, monkeypatch):
+    import requests
+
+    from hermes_cli.config import atomic_config_replace
+    from hermes_cli.oma_campaigns import directory_live
+    from hermes_cli.oma_workspace.server import WorkspaceError, campaign_live_screen, campaign_publications
+
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    profile = home / "profiles" / PUBLISHER
+    atomic_config_replace(profile / "config.yaml", {**read_mapping(profile / "config.yaml"),
+                                                    "browser": {"camofox": {"user_id": "oma-demo__publisher"}}})
+    with (profile / ".env").open("a", encoding="utf-8") as env:
+        env.write("CAMOFOX_URL=http://127.0.0.1:9377\nCAMOFOX_API_KEY=fixture-camofox-key\n")
+    sent, screen_on = [], {"running": False}
+
+    class Reply:
+        status_code, ok = 200, True
+
+        def __init__(self, body):
+            self._body = body
+
+        def json(self):
+            return self._body
+
+    def fake(method, url, *, headers, timeout, **kwargs):
+        path = url.removeprefix("http://127.0.0.1:9377")
+        sent.append((method, path, kwargs.get("json")))
+        if path == "/vnc/status":
+            return Reply(dict(screen_on))
+        if path == "/tabs":
+            return Reply({"tabs": [{"tabId": "t-2", "url": "https://tracxn.com/submit"},
+                                   {"tabId": "t-other", "url": "https://example.org/"}]})
+        return Reply({"ok": True})
+
+    monkeypatch.setattr(requests, "request", fake)
+    monkeypatch.setattr(directory_live, "_touched", {})
+    # Nothing to show before the publisher asks.
+    with pytest.raises(WorkspaceError, match="not waiting for you"):
+        campaign_live_screen(home / "oma", "demo", publication_id)
+    publications.ask_person(home, "demo", PUBLISHER, publication_id, 1, token, "https://tracxn.com/submit",
+                            "Tick the Cloudflare box on Tracxn, then press Done", wait=0)
+    # An older Camofox without its screen: the Console keeps the picture.
+    with pytest.raises(WorkspaceError, match="screen is off"):
+        campaign_live_screen(home / "oma", "demo", publication_id)
+    screen_on["running"] = True
+    shown = campaign_live_screen(home / "oma", "demo", publication_id)
+    # The screen sits on the loopback port after the API, behind the password the oma CLI gives Camofox.
+    assert shown == {"port": 9378, "password": "5f9569b9",  # the oma CLI pins the same value
+                     "url": "https://tracxn.com/submit", "reason": "Tick the Cloudflare box on Tracxn, then press Done"}
+    # The asked tab, not the newest one, comes to the front, and the screen keeps it open like the picture does.
+    posts = [(path, body) for method, path, body in sent if method == "POST"]
+    assert ("/tabs/t-2/activate", {"userId": "oma-demo__publisher"}) in posts
+    assert ("/tabs/t-2/evaluate", {"userId": "oma-demo__publisher", "expression": "document.readyState"}) in posts
+    # A campaign on the user's own Chrome has no Camofox screen to show.
+    atomic_config_replace(profile / "config.yaml", {**read_mapping(profile / "config.yaml"),
+                                                    "browser": {"use_real_profile": True}})
+    with pytest.raises(WorkspaceError, match="uses your Chrome"):
+        campaign_live_screen(home / "oma", "demo", publication_id)
+    # Once the person presses Done the screen closes: the Console's relay asks again and is refused.
+    atomic_config_replace(profile / "config.yaml", {**read_mapping(profile / "config.yaml"),
+                                                    "browser": {"camofox": {"user_id": "oma-demo__publisher"}}})
+    campaign_publications(home / "oma", "demo", publication_id=publication_id, operation="person-done",
+                          request={"revision": 1, "approver": "operator"})
+    with pytest.raises(WorkspaceError, match="not waiting for you"):
+        campaign_live_screen(home / "oma", "demo", publication_id)
+
+
 def test_the_campaign_publisher_browses_with_its_own_camofox_profile_by_default(tmp_path):
     from hermes_cli.oma_campaigns.install import _configure_camofox
 
