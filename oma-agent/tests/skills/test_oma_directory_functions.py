@@ -346,6 +346,22 @@ def test_kit_renders_in_omas_chromium(tmp_path):
     assert _kit_check(spec, tmp_path / "OUT")["pass"]
 
 
+def test_kit_gives_chromium_a_temp_root_short_enough_for_its_socket(tmp_path):
+    # A campaign role's TMPDIR is deep in its profile; Chromium's singleton socket under it passes the Unix socket
+    # limit and Chromium aborts ("Socket path too long"). The stand-in records the TMPDIR Chromium was started with.
+    spec = _kit_spec(tmp_path)
+    deep = tmp_path / ("profile-" + "x" * 40) / "cache" / "scratch"
+    deep.mkdir(parents=True)
+    seen = tmp_path / "chromium-tmpdir.txt"
+    fake = tmp_path / "chromium"
+    fake.write_text(f"#!/bin/sh\necho \"$TMPDIR\" >> {seen}\nexit 1\n")
+    fake.chmod(0o755)
+    env = {**os.environ, "CHROME_PATH": str(fake), "FFMPEG": FFMPEG or "ffmpeg", "TMPDIR": str(deep)}
+    run = _run(KIT, "render", spec, tmp_path / "OUT", env=env)
+    assert run.returncode == 1 and seen.is_file()
+    assert {len(line) <= 60 for line in seen.read_text().split()} == {True}
+
+
 def test_kit_never_starts_an_installed_browser(tmp_path):
     spec = tmp_path / "SPEC.json"
     (tmp_path / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n")
