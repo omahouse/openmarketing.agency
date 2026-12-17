@@ -16,7 +16,7 @@ from hermes_cli.oma_campaigns.waiting import waiting
 from hermes_cli.oma_campaigns.overview import overview
 from hermes_cli.oma_campaigns.liaison import campaign_learnings, campaign_state, list_campaigns, save_state, state_status
 from hermes_cli.oma_campaigns.collectors import collector_status, run_collectors, save_collector, try_collector
-from hermes_cli.oma_campaigns.monitoring import read_plan
+from hermes_cli.oma_campaigns.monitoring import move_to_gap, read_plan
 from hermes_cli.oma_campaigns.plan_review import plan_tools, save_plan
 from hermes_cli.oma_campaigns.schema import KINDS, validate_record
 from hermes_cli.oma_campaigns.source import campaign_role_id, read_mapping
@@ -274,6 +274,10 @@ def main(argv=None) -> int:
     read.add_argument("--before", type=int)
     read.add_argument("--limit", type=int, default=50)
     commands.add_parser("analytics-plan", help="Read the campaign's saved monitoring plan").add_argument("id")
+    plan_gap = commands.add_parser("analytics-plan-gap", help="Move a planned measure its source can't give to the plan's gaps")
+    plan_gap.add_argument("id")
+    plan_gap.add_argument("measure")
+    plan_gap.add_argument("--reason", required=True, help="What is missing, and what would make it measurable")
     for verb, text in (("analytics-collector-save", "Save a measure's collector code from stdin"),
                        ("analytics-collector-test", "Run a measure's collector and check its rows without saving them")):
         collector = commands.add_parser(verb, help=text)
@@ -399,6 +403,7 @@ def main(argv=None) -> int:
         "analytics-collectors": lambda home, args: collector_status(home, args.id),
         "analytics-collect": lambda home, args: run_collectors(home, get_hermes_home().resolve(), args.id) or {
             "campaign_id": args.id, "results": [], "note": "No tested collectors yet."},
+        "analytics-plan-gap": lambda home, args: move_to_gap(home, args.id, args.measure, args.reason),
         "analytics-plan": lambda home, args: read_plan(home, args.id) or {
             "campaign_id": args.id, "plan": None, "note": "No monitoring plan is saved yet; collect what the goals ask for."},
         "link-tools": lambda home, args: link(home, args.id),
@@ -593,7 +598,8 @@ def main(argv=None) -> int:
         if args.command in _LIAISON_COMMANDS:
             print(json.dumps(_liaison(args), indent=2, ensure_ascii=False))
             return 0
-        writes = ("analytics-save", "analytics-collector-save", "analytics-collector-test", "analytics-collect")
+        writes = ("analytics-save", "analytics-collector-save", "analytics-collector-test", "analytics-collect",
+                  "analytics-plan-gap")
         home = (_analytics_home(args.id, write=args.command in writes)
                 if args.command.startswith("analytics-") else default_home())
         result = handlers[args.command](home, args)
