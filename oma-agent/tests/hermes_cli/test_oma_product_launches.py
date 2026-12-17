@@ -32,7 +32,7 @@ TINY = {"tagline": "Release notes your users read", "description": "Demo turns c
                                                                                 "handle": "demo_team"}}
 HUNT = {"tagline": "Release notes your users read", "description": "Demo turns changelogs into release notes.",
         "pricing": "free_options", "topics": ["Developer Tools"], "thumbnail_url": "https://www.demo.example/logo.png",
-        "gallery_urls": ["https://www.demo.example/g1.png"], "video_url": "https://youtu.be/demo",
+        "gallery_urls": ["https://www.demo.example/g1.png"], "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "first_comment": "I built Demo after losing a week of release notes."}
 
 
@@ -242,6 +242,10 @@ def test_a_product_hunt_page_reaches_approvals_only_when_it_is_whole(launch_camp
     no_film = json.dumps({key: value for key, value in HUNT.items() if key != "video_url"})
     assert launch_producthunt.page_waits_for(no_film) == ["the video's YouTube link"]
     assert launch_producthunt.page_waits_for(no_film, video=False) == []
+    # Product Hunt plays only the full watch link, so a shortened one is refused at save.
+    with pytest.raises(ValueError, match="full YouTube link"):
+        publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", {**HUNT, "video_url": "https://youtu.be/dQw4w9WgXcQ"}),
+                                      publication_id=saved["id"], revision=2)
 
 
 def test_a_browser_launch_board_gets_browser_steps(launch_campaign):
