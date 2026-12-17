@@ -642,6 +642,32 @@ def _check_repeat(directory: Path, draft: dict, publication_id: str | None) -> N
                                         "share their text, on one platform or across platforms.")
 
 
+_PICTURE_LOOKBACK = 200
+
+
+def _known_picture(directory: Path, draft: object) -> object:
+    """Give the account its profile picture when an earlier draft for the same account had one, so Approvals shows
+    the account's own face instead of its first letter."""
+    if not isinstance(draft, dict) or not isinstance(account := draft.get("account"), dict):
+        return draft
+    if account.get("avatar_url") or not account.get("id") or not draft.get("platform"):
+        return draft
+    with connect_campaign_data(directory) as conn:
+        rows = conn.execute("SELECT draft FROM publication_revisions ORDER BY rowid DESC LIMIT ?",
+                            (_PICTURE_LOOKBACK,)).fetchall() if conn else []
+    for row in rows:
+        try:
+            earlier = json.loads(row["draft"])
+        except (TypeError, ValueError):
+            continue
+        known = earlier.get("account") if isinstance(earlier, dict) else None
+        if (isinstance(known, dict) and earlier.get("platform") == draft["platform"]
+                and known.get("id") == account["id"] and isinstance(known.get("avatar_url"), str)
+                and known["avatar_url"].startswith("https://")):
+            return {**draft, "account": {**account, "avatar_url": known["avatar_url"]}}
+    return draft
+
+
 def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *,
                      publication_id: str | None = None, revision: int | None = None) -> dict:
     directory, config = _campaign(home, campaign_id)
@@ -655,6 +681,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         # Timing is mutable metadata, never part of the approved content/destination bytes.
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
+    draft = _known_picture(directory, draft)
     payload, ready, warnings = _prepare_draft(draft)
     _check_opening(directory, config, scheduled_at, publication_id)
     if isinstance(draft, dict):

@@ -156,7 +156,7 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 | Reddit | OMA, through the campaign's connected Reddit account | Reddit's API posts replies; the campaign's approval mode applies |
 | Hacker News, Facebook groups, X, Threads, Stack Exchange, web forums | The owner ("you post") | No API reply for OMA here yet, or the owner keeps them |
 
-- **Where OMA posts:** the campaign's mode decides when. Approve mode: the answer waits in Approvals and OMA posts it when the owner approves it. Yolo mode: OMA posts it at once. Give `answer_publication.py` the connected account's user name (`--account`, from the connector's read-only account tool). With no account connected that can post, the answer is saved as "you post" and the daily review says to connect one.
+- **Where OMA posts:** the campaign's mode decides when. Approve mode: the answer waits in Approvals and OMA posts it when the owner approves it. Yolo mode: OMA posts it at once. Give `answer_publication.py` the connected account's user name and profile picture link (`--account` and `--avatar`, from the connector's read-only account tool), so Approvals shows the account's own face. With no account connected that can post, the answer is saved as "you post" and the daily review says to connect one.
 - **The publisher posts** with the connector's reply tool to the thread's id (`t3_…` for a post, `t1_…` for a comment), reads the reply back logged out, and records its link. A reply removed by moderators is not posted again. "You're doing that too much": wait the minutes Reddit gives, then retry.
 - The same caps, modes and voice rules hold whoever posts.
 
