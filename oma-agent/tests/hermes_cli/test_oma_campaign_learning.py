@@ -192,7 +192,7 @@ def test_no_card_carries_learning_or_state_and_only_the_team_lead_soul_says_when
     cards = {card.created_by: card.body or "" for card in orchestrator_cards()
              if (card.created_by or "").startswith(("oma-completion", "oma-block"))}
     assert set(cards) >= {"oma-completion-follow-up", "oma-block-triage"}
-    assert not any(skill in body for body in cards.values() for skill in ("oma-learning", "oma-campaign-state"))
+    assert not any(skill in body for body in cards.values() for skill in ("oma-campaign-learning", "oma-campaign-state"))
     # The rules live in the team lead's code-managed SOUL section, which sync rewrites for every campaign.
     lead = (home / "profiles/demo__orchestrator/SOUL.md").read_text(encoding="utf-8")
     assert "## Campaign state and other campaigns" in lead
