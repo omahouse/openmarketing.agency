@@ -23,7 +23,8 @@ OMA_DEFAULT_ONLY_SKILLS = OMA_RETIRED_SKILLS | OMA_DEFAULT_STARTER_SKILLS
 # Only a campaign's team lead keeps its state, learns, applies the owner's instructions, tunes its activity watchers
 # and revises what its analytics measure; the default agent reads state and learnings with oma-campaign-comms.
 OMA_LEAD_ONLY_SKILLS = frozenset({
-    "oma-activity-watchers", "oma-campaign-analytics", "oma-campaign-instructions", "oma-campaign-state", "oma-learning",
+    "oma-activity-watchers", "oma-campaign-analytics", "oma-campaign-instructions", "oma-campaign-learning",
+    "oma-campaign-state",
 })
 # What a campaign's team lead gets beyond its teammates: talking to other campaigns (which the default agent shares),
 # keeping the campaign's state, learning, applying the owner's instructions, its activity watchers and its analytics.

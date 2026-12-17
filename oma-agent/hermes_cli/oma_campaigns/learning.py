@@ -2,7 +2,7 @@
 
 Learning happens once a day, inside the orchestrator's scheduled ``campaign-review``: the first review fire of each
 UTC day ends with ``LEARN_STEP`` (``claim_daily_learning`` records the day), and the day's other fires don't. No card
-and no other scheduled job carries the step. The team lead loads ``oma-learning``
+and no other scheduled job carries the step. The team lead loads ``oma-campaign-learning``
 and explores what happened since it last learned (the campaign's history and board, its results, other campaigns,
 changes in the world it works in). No code decides what counts as new; the team lead judges whether any of it teaches
 something, and only then records it in ``learnings.md`` and revises the goals or plan with ``plan-save``.
@@ -38,7 +38,7 @@ _MAX_LEARNINGS = 64 * 1024
 _WATERMARK = "CREATE TABLE IF NOT EXISTS analytics_learning (id INTEGER PRIMARY KEY CHECK (id = 1), through TEXT NOT NULL)"
 
 LEARN_STEP = (
-    "Learn from what happened since the campaign last learned: load the `oma-learning` skill with `skill_view` and "
+    "Learn from what happened since the campaign last learned: load the `oma-campaign-learning` skill with `skill_view` and "
     "follow its Learn and Adapt steps. Look wherever it matters (the campaign's history, its results, other "
     "campaigns, changes in the world it works in), and decide yourself whether any of it teaches something."
 )
