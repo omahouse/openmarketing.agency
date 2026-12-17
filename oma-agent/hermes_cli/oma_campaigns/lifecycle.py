@@ -16,6 +16,7 @@ from hermes_cli import kanban_db
 from hermes_cli.config import atomic_config_write, read_user_config_raw
 from hermes_cli.config_backend import require_file_tooling
 from hermes_cli.kanban_db_connect import _dispatch_tick_lock, connect_closing
+from hermes_cli.oma_campaigns.kickoff import pending as kickoff_pending
 from hermes_cli.oma_campaigns.kickoff import queue_kickoff
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock, _status, ensure_analyst
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
@@ -247,6 +248,7 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
         # A play's kickoff cards are its first work, so its role jobs wait for their own slot on every
         # start, also a role job that has not run yet or that a plan change made again.
         has_kickoff = bool(config.get("kickoff"))
+        first_start = kickoff_pending(config)
         config = queue_kickoff(home, config, status["kanban_board"])
         if first_start:
             from hermes_cli.oma_campaigns.app_logins import queue_check_at_start
