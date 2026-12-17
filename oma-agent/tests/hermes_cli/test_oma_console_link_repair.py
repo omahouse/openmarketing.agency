@@ -47,3 +47,19 @@ def test_a_host_three_edits_away_is_not_touched():
 def test_odd_input_never_raises():
     assert repair_console_links(None, CONSOLE) is None  # type: ignore[arg-type]
     assert repair_console_links("https://", CONSOLE) == "https://"
+
+
+def test_the_reply_is_repaired_before_it_is_saved(monkeypatch):
+    """apply_llm_output_transform runs before the assistant row is first saved, so a reload shows the fixed link."""
+    from types import SimpleNamespace
+
+    from agent.turn_finalizer import apply_llm_output_transform
+
+    monkeypatch.setenv("OMA_CONSOLE_URL", CONSOLE)
+    agent = SimpleNamespace(session_id="s1", model="m", platform="api_server")
+    text = "Plan: https://oma-fp7-3jz7f87jj.agent37.app/campaigns/a"
+    final, transformed, pre = apply_llm_output_transform(agent, text, turn_id="t1")
+    assert final == f"Plan: {CONSOLE}/campaigns/a"
+    assert (transformed, pre) == (False, None), "a link repair is not a plugin rewrite"
+    again, _, _ = apply_llm_output_transform(agent, text, turn_id="t1")
+    assert again == final, "later callers in the same turn get the repaired text too"
