@@ -68,8 +68,8 @@ What rounds of real films got wrong, so don't:
 1. Read the input: the captures manifest (screens and clips), the named items, the past-launch study (film length and
    style of featured launches in these topics), and the brand's design system.
 2. Write the storyboard in `references/structure.md`'s beats (open, then statement, product at work and result for
-   each of two or three features, range, end). If the captures cannot show the product doing its main job, return
-   `needs_input`.
+   each of two or three features, range, payoff, end). If the captures cannot show the product doing its main job,
+   return `needs_input`.
 3. Build it with `cinetic`: load the skill with `skill_view`, scaffold a project (`new-film.mjs`), put the captures in
    its `public/` folder and follow its default path in order (brief, story, concept, devices and beats, world, build).
    Take moves, turns, type and UI pieces from its library; do not hand-build what the library has.

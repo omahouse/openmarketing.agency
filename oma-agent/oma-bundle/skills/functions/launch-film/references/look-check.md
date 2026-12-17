@@ -39,6 +39,8 @@ Not checks, but score them on the rubric (`references/structure.md` is the shape
 
 ## The score
 
+Look at the beats at full size (or at least a 640 px still): on a contact sheet every component looks smaller than it
+is, so measure text there, not on the sheet.
 Score cinetic's 20-point rubric (`references/taste.md` in `cinetic`, section 4) from the same stills, reading its pace
 item as above; a statement alone on the ground is this film's structure, not an empty frame. A `false` check is a
 bug: the score is 14 at most while any check is `false`.

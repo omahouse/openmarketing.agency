@@ -32,14 +32,15 @@ holds alone, or sits beside the product in its own half of the frame (Lucky Carr
 |---|---|---|
 | **Open** | 0 to 3 | The promise as one line, large and alone on the brand's ground ("Automate anything with Computer."), or the product already mid-action. A logo at most for the first 2 seconds, or not at all. |
 | **Statement** | 2 to 3 | One feature as one short sentence (up to about 8 words), alone, centred, in the brand's display face. |
-| **Product at work** | 5 to 10 | One component of the real interface, centred and large on the same ground, doing the thing the statement said: the field fills as if typed, a step ticks, a card arrives, the list streams in. It starts empty or at its first state and ends at its result. The camera eases in as it works. |
-| **Result** | 2 to 4 | The output the user wanted, big enough to read in one glance: the number, the finished item, the alert ("$24,000 renewal at risk"). |
+| **Product at work** | 5 to 10 | One component of the real interface, centred and large on the same ground, doing the thing the statement said: the field fills as if typed, a step ticks, a card arrives, the list streams in. It starts empty or at its first state and ends at its result. The camera eases in as it works. A card of explanatory text held still is not the product at work, however large: something on it must change state. |
+| **Result** | 2 to 4 | The output the user wanted, big enough to read in one glance: the number, the finished item, the alert ("$24,000 renewal at risk"), or the two things side by side the product set up. Every feature beat ends on one; only results the product really shows. |
 | (repeat Statement, Product at work, Result for the second and third feature) | | |
-| **Range** | 4 to 8 | A quick run of short lines or results showing how far it goes ("Automate monitoring & alerts", "Automate follow-ups", "Automate anything"), one replacing the last. |
+| **Range** | 4 to 8 | A quick run of short lines or results showing how far it goes ("Automate monitoring & alerts", "Automate follow-ups", "Automate anything"), one replacing the last: each line leaves completely before the next arrives. |
+| **Payoff** | 2 to 3 | The line the film builds to ("What will you test next?"), alone and held, before the end card. |
 | **End** | 3 to 4 | The mark with the wordmark, the address and the offer, together, held. |
 
-A 40-second film is Open, then three rounds of Statement + Product at work + Result (about 10 s each), Range and End.
-With two features, give each round more time rather than adding a tour.
+A 40-second film is Open, then three rounds of Statement + Product at work + Result (about 9 s each), Range, Payoff
+and End. With two features, give each round more time rather than adding a tour.
 
 ## How it looks
 
