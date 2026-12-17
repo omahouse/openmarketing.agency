@@ -69,7 +69,7 @@ Which account gets which job:
 Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
 1. Build the input from the contract: `brand`, `account` (with `x_subscription`), `voice` (the samples and the voice notes from the founder's edits), `brief` (job, idea, angle, material ids, `link_allowed`, `utm_campaign: founder-posts`), `material`, `limits`.
-2. A post about a new release or a new version is a launch post. `link_allowed` is true for every launch post, and false for the other posts. A launch post goes out with its tracked link (on X, the week's one link post); the orchestrator sends a saved launch post without a link back to the writer. On X, only one launch post a week has a link; the week's other X posts point to the tracked link on the X profile. A launch that asks the reader to try it has its tracked link. Every link carries the tracking tags from "Measuring" (`utm_content` is the publication id); the gate fails a link without `utm_campaign=founder-posts`.
+2. A post about a new release or a new version is a launch post. It leads with the one change that matters most to the reader and says why, in the founder's words; it is never a list of every change. When a release goes on both platforms, each post leads with a different change. `link_allowed` is true for every launch post, and false for the other posts. A launch post goes out with its tracked link (on X, the week's one link post); the orchestrator sends a saved launch post without a link back to the writer. On X, only one launch post a week has a link; the week's other X posts point to the tracked link on the X profile. A launch that asks the reader to try it has its tracked link. Every link carries the tracking tags from "Measuring" (`utm_content` is the publication id); the gate fails a link without `utm_campaign=founder-posts`.
 3. Check the gates in two steps: `gates.py` on the output, then the claim check. The claim check is a fresh agent with the function skill's `references/claim-check.md` as its prompt; it sees only `brand`, the named items and the drafts with their `claims`. A draft that fails either step goes back to the function once, with the reason. If it fails again, drop the post and tell the orchestrator.
 4. `needs_input`: send the `needs` list to the orchestrator. It goes into the next intake, or the post is swapped for one the material can carry.
 5. Do not edit the function's words to make them "better" before the founder sees them. Edits come from the founder.
@@ -79,14 +79,24 @@ Text is the default. A post can carry an image or a short video when it makes th
 
 | Media | When it helps | How |
 |---|---|---|
-| image or screenshot | one screen, a chart, a before and after | a screenshot, or the material's own image |
+| screenshot | one real product screen, a result, a before and after | a screenshot of the product, cropped to the part that matters |
+| designed image | a number, a milestone, a quote, an idea that a picture makes stronger | Gemini image through Composio (below) |
 | short screen recording, 20 to 60 seconds, 16:9 | one task in the product that words cannot show | `screen-tutorial`, `channel: x` or `linkedin`, the task as `topic` |
 | short motion explainer, 30 to 60 seconds | a launch, or "how it works" | `motion-explainer` |
 
+- An image shows what the words cannot. Never a screenshot of text: docs, a README table, code, a blog section, or the post's own words.
 - The designer makes the media. The first time a plan has a video, it sets up the tutorial kit with `--motion` (screen-tutorial, Setup) and makes the brand look with `brand-look`; it renders one video at a time.
 - A task behind a sign-in uses the campaign's saved test account (screen-tutorial, Sign in). Without one, use a screenshot of a public page. Never a card that asks the founder to record.
 - Each video goes out in one post only (references/social-publishing.md).
 - A video that fails its check (`qa.py`, the frame check) goes back once. If it fails again, the post goes out with a screenshot or as text, and the orchestrator notes it.
+- Designed images: Composio `GEMINI_GENERATE_IMAGE`, model `gemini-nano-banana-3`, `image_size` `2K` (about $0.06 an image). Declare `gemini` in the campaign's integrations (Instant: no sign-in). On the Composio instant account the image is square (`1:1`); when the owner's own Gemini account is connected, use `4:5` for LinkedIn and `16:9` for X. Only when the tool is available: without it, a screenshot or no image. The prompt:
+  - Full sentences, in this order: what the image shows, the layout, the style. Not a list of keywords.
+  - A strong picture, not only words on a plain background: a 3D object, a scene or an illustration that shows the idea (a star for a milestone, slides for a deck tool), with light and depth.
+  - The brand from `oma/brand/design/DESIGN.md`: the exact HEX colors, the font described in words (for example "a geometric sans-serif, bold"), the mood.
+  - The words on the image in quotes, at most 8, exactly as they appear in the post; numbers only from the post's material.
+  - "No logos, no watermark, no made-up app screens." The model draws false logos and false product screens: a real screen comes from a screenshot.
+  - Example: "An editorial 3D illustration for a developer tool's milestone post. A glossy purple 3D star, deep purple #5B3FD9 with soft highlights, floats above a stack of floating presentation slides that fan out like cards, each slide blank with only simple shapes. Above the star, the number "12,350" in a bold geometric sans-serif, and under it the words "GitHub stars". Soft lavender background #F4F1FF with gentle light and depth, a few small sparkles. Bright, premium, calm, plenty of space around the subject. No logos, no watermark, no made-up app screens."
+  - Look at the image with `vision_analyze`: the spelling of every word, the colors, nothing made up. If it fails, one new try with the fault named in the prompt; if it fails again, no image.
 - The media serves the post. If the media cannot show the post's point, the post keeps its point and goes out without it.
 
 ## The comment desk
