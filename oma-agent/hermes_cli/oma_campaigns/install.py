@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
 import logging
+import re
 import shutil
 import sqlite3
 from pathlib import Path
@@ -735,12 +736,43 @@ def create(home: Path, definition: Path) -> dict:
     managed = {"installation_state", "lifecycle_state", "kanban_board", "kanban_board_name", "all-keys", "available-keys"}
     if fields := managed & config.keys():
         raise ValueError(f"Campaign creation manages these fields: {', '.join(sorted(fields))}")
+    if guessed := _gendered_words(home, config):
+        raise ValueError(
+            "OMA doesn't know anyone's pronouns, so a campaign never guesses them from a name. Write the person's "
+            f"name or \"they\" in place of: {'; '.join(guessed[:8])}.")
     if blocked := _unconnectable_tools(config):
         raise ValueError(
             f"The operator can't connect {', '.join(blocked)}: each is neither an OMA local app nor a Composio "
             "toolkit with one-click sign-in, no sign-in, or Instant. Remove them from `integrations` and plan those steps "
             "with a connectable or native tool.")
     return _install(home, config["id"], definition=config)
+
+
+_GENDERED = re.compile(r"\b(he|him|his|himself|she|her|hers|herself)\b", re.IGNORECASE)
+_AUTHORED_FIELDS = ("name", "description", "goals", "plans", "flow")
+
+
+def _gendered_words(home: Path, config: dict) -> list[str]:
+    """Each gendered pronoun in the campaign text and its roles' personas, as "where: word"."""
+    found: list[str] = []
+
+    def scan(where: str, value: object) -> None:
+        if isinstance(value, str):
+            found.extend(f"{where}: {match.group(0)!r}" for match in _GENDERED.finditer(value))
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                scan(where, item)
+        elif isinstance(value, list):
+            for item in value:
+                scan(where, item)
+
+    for field in _AUTHORED_FIELDS:
+        scan(field, config.get(field))
+    for agent_id in config.get("agents") or []:
+        soul = home / "oma" / "agents" / str(agent_id) / "SOUL.md"
+        if soul.is_file():
+            scan(f"{agent_id} SOUL.md", soul.read_text(encoding="utf-8-sig"))
+    return found
 
 
 def _unconnectable_tools(config: dict) -> list[str]:
