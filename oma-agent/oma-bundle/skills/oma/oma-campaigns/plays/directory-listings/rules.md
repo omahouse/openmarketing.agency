@@ -115,7 +115,9 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
   sees and approves it with the listing; the publisher fills the form from the fields above it, never from this
   section. Done on related products, never on the brand's own listing. A free tier that asks for more than three
   written posts (reviews, comments, answers) is ruled out at the form read (`not_a_fit`, "asks for <n> posts in
-  the brand's name"): that is the brand posting, not a listing.
+  the brand's name"): that is the brand posting, not a listing. So is one whose review form makes a star rating
+  required (`not_a_fit`, "asks for rated reviews"): a rating says the team used that product, and the team has not,
+  so any rating OMA gave would be a fake review.
 - **A broken form:** two tries, a day's hold, then `site_broken`; the next directory takes its place.
 
 ## What the owner does, and only in Approvals

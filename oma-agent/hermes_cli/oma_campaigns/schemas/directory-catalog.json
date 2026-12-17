@@ -1637,7 +1637,7 @@
         "source": "LaunchDB"
       },
       "free_terms": {
-        "activity": "5 upvotes and 1 review on other products for the free queue",
+        "activity": "5 upvotes and 1 review with a required star rating on other products for the free queue",
         "wait_days": 70,
         "nofollow": true,
         "checked_on": "2026-12-17"
@@ -2854,7 +2854,8 @@
       },
       "free_terms": {
         "nofollow": true,
-        "checked_on": "2026-12-17"
+        "checked_on": "2026-12-17",
+        "wait_days": 363
       }
     },
     {
@@ -3128,6 +3129,11 @@
         "checked_on": "2026-12-03",
         "url": "https://findyoursaas.com/tool/submitmystartup",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "activity": "3 upvotes and 3 reviews with a required star rating on other products before the free form opens",
+        "wait_days": 2,
+        "checked_on": "2026-12-17"
       }
     },
     {
