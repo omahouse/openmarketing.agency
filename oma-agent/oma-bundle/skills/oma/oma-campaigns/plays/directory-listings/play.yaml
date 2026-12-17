@@ -119,6 +119,7 @@ slots:
   - {id: product_facts, required: true, source: research, ask: "What the product does, for whom, its pricing and free tier, its integrations and platforms, from the site, pricing page, docs and changelog, each as a dated item."}
   - {id: competitors, required: false, source: research, ask: "Up to five products buyers compare it with, for the directories' alternatives fields."}
   - {id: site_repository, required: false, source: integration, ask: "The repository that deploys the product site, for the badge pull request."}
+  - {id: pace, required: false, source: user, ask: "Only when the owner asks for another pace than five listings on the first day and three a day after: the two numbers, written into the plan and passed to shortlist.py as --first and --daily."}
   - {id: demo_account, required: false, source: user, ask: "A demo account with sample data, for screenshots of the product behind its sign-in."}
 
 kickoff:

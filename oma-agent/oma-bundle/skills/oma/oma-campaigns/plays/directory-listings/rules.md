@@ -41,9 +41,11 @@ From the orchestrator's work folder, with `hermes --run-module hermes_cli.oma_ca
 <oma> directory-list > LISTINGS.json
 python3 -I <listing-desk>/scripts/shortlist.py --directories DIRS.json --existing EXISTING.json \
   --listings LISTINGS.json --today <today> --started <first day> --utc-offset <offset> --niche "<niche>" \
-  [--queued <id> ...] [--badges] > SHORTLIST.json
+  [--queued <id> ...] [--badges] [--first <n> --daily <n>] > SHORTLIST.json
 ```
 
+`--first` and `--daily` only when the campaign's plan sets another pace than five, then three a day (the owner may
+ask for one, such as a faster pace for a test): pass the plan's numbers on every run, never your own.
 `--badges` only when GitHub and the site's repository are connected. `--queued` names directories whose listing card is
 open but not saved yet. Follow `SHORTLIST.json`; never pick, reorder or batch directories by hand.
 
