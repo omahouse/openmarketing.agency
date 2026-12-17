@@ -74,6 +74,21 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 4. `needs_input`: send the `needs` list to the orchestrator. It goes into the next intake, or the post is swapped for one the material can carry.
 5. Do not edit the function's words to make them "better" before the founder sees them. Edits come from the founder.
 
+## Video
+X ranks posts with a watched video highest (channels/x.md, Formats and media). Give a post a video whenever its material shows something in the product; a post about an opinion or a lesson stays text. Each plan row names its media and the function that makes it:
+
+| The post | Video | Function (pinned) |
+|---|---|---|
+| feature or how-to that shows one task in the product | a 20 to 60 second screen recording of that task, 16:9 for LinkedIn and X | `screen-tutorial`, `channel: x` or `linkedin`, the task as `topic` |
+| launch, or "how it works" | a 30 to 60 second motion explainer from the release notes and docs | `motion-explainer` |
+| numbers, lesson, story, opinion | none; an image only when the material has one | — |
+
+- The designer makes the videos. Once per campaign it sets up the tutorial kit with `--motion` (screen-tutorial, Setup) and makes the brand look with `brand-look`; it renders one video at a time.
+- A task behind a sign-in uses the campaign's saved test account (screen-tutorial, Sign in). Without one, pick a task on the public pages or the self-hosted build, or make a motion explainer instead. Never a card that asks the founder to record.
+- Each video goes out in one post only (references/social-publishing.md). The same task on LinkedIn and X gets two cuts from one take, with different words in each post.
+- A video that fails its check (`qa.py`, the frame check) goes back once. If it fails again, the post goes out with a screenshot, and the orchestrator notes it.
+- Weekly reach: at least two of the week's X posts carry a video when the week's material shows the product.
+
 ## The comment desk
 Replies are worth most in a post's first hours. Comments reach the desk in two ways:
 
