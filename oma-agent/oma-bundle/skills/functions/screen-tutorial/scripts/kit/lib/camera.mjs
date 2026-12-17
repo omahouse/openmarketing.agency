@@ -43,7 +43,8 @@ export function planCamera(log, timing, o) {
   const sm = log.marks.map(m => ({ scene: m.scene, t: m.t + off })).sort((x, y) => x.t - y.t);
   const sceneIdx = t => { let k = 0; for (let i = 0; i < sm.length; i++) if (sm[i].t <= t) k = i; return k; };
   const sStart = i => sm[i]?.t ?? 0, sEnd = i => sm[i + 1]?.t ?? D;
-  const noAuto = new Set(o.noAutoScenes ?? [sm[sm.length - 1]?.scene]);
+  // no automatic zoom in the intro (the title is on screen; a click logged there is setup) or in the last scene (the result)
+  const noAuto = new Set(o.noAutoScenes ?? [sm[0]?.scene, sm[sm.length - 1]?.scene]);
   const fitScene = seg => { const i = sceneIdx(seg.tc ?? seg.t0); return { ...seg, t0: Math.max(seg.t0, sStart(i) + (i ? 700 : 0)), t1: Math.min(seg.t1, sEnd(i) - 120) }; };
   // ---- zoom segments: manual (from plan zoom actions) win over auto (from clicks)
   const manual = zooms.map(z => fitScene({

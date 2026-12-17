@@ -9,6 +9,13 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 
 export const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// --help on any kit command: its header comment (usage, what it prints, the files it writes), then exit. The kit's
+// interface is SKILL.md plus --help; an agent never needs to read the kit's source.
+if (process.argv.includes('--help') && process.argv[1]) {
+  const head = []; for (const l of fs.readFileSync(process.argv[1], 'utf8').split('\n')) { if (!l.startsWith('//')) { if (head.length) break; continue; } head.push(l.replace(/^\/\/ ?/, '')); }
+  console.log(head.join('\n') || 'no help for this command: see SKILL.md'); process.exit(0);
+}
 const E = process.env, SEP = path.delimiter;
 // put these folders first on PATH (once: a kit command that starts another one does not add them twice)
 const first = dirs => { dirs = dirs.filter(Boolean); E.PATH = [...dirs, ...(E.PATH ?? '').split(SEP).filter(d => d && !dirs.includes(d))].join(SEP); };

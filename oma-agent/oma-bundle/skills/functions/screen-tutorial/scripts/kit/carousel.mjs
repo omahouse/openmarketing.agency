@@ -10,6 +10,7 @@ import { backdropColors, readable, alphaFor } from './lib/look.mjs';
 import { needSpeedPass } from './lib/guard.mjs';
 import { typeSet, installFonts } from './lib/type.mjs';
 import { ctaAddress } from './lib/address.mjs';
+import { takeView } from './lib/view.mjs';
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const plan = JSON.parse(fs.readFileSync(args[0], 'utf8')); const id = plan.id; const lookDir = flag('look');
 const look = JSON.parse(fs.readFileSync(path.join(lookDir, 'look.json'), 'utf8')); const P = look.palette; const hi = P.highlight ?? P.accent;
@@ -34,7 +35,7 @@ const T = typeSet(look, lookDir); const fontCss = installFonts(T, `${out}/assets
 const fd = T.title.stack, fb = T.ui.stack, fc = T.caption.stack, TW = T.title.weight, CW = T.caption.weight;
 
 // per step: crop box = the scene's zoom box, else the box around its clicks, padded; still = the scene's last moment
-const VW = 1600, VH = 900, DSF = 2; const ASPECT = 872 / 400;
+const { w: VW, h: VH } = takeView(log, plan), DSF = 2; const ASPECT = 872 / 400; // the take's page (lib/view.mjs)
 const takeDur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', `${A}/video.mp4`]).toString());
 steps.forEach((s, i) => {
   const inScene = e => e.t + off >= s.t0 * 1000 && e.t + off < s.t1 * 1000;
