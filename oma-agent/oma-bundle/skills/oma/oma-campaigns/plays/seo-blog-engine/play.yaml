@@ -1,5 +1,5 @@
 id: seo-blog-engine
-version: 8
+version: 9
 name: SEO Blog Engine
 summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
 ideas: [8, 11, 15, 18]
@@ -26,7 +26,7 @@ requires:
 
 roster:
   - role: orchestrator
-    does: Keeps the site record (each live article with its query, page type, items and dates). Runs the topic-pick function whenever no blog job is in progress, queues the job it picks, and sends its material requests to the find-first step, where the researcher looks in public sources and the orchestrator in the connected tools, and only what neither can find becomes a founder question. Runs the daily campaign review and the weekly 28-day review on the results the analyst saved.
+    does: Keeps the site record (each live article with its query, page type, items and dates). Sends technical faults to the technical campaign's team lead as OMA messages, and weighs the messages it gets back. Runs the topic-pick function whenever no blog job is in progress, queues the job it picks, and sends its material requests to the find-first step, where the researcher looks in public sources and the orchestrator in the connected tools, and only what neither can find becomes a founder question. Runs the daily campaign review and the weekly 28-day review on the results the analyst saved.
     per_run: One blog job (a new article with its brief, or a refresh with its reasons and items) queued as one card, or the review note with the plan changes from its verdicts.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [search_console, analytics]
@@ -70,6 +70,7 @@ jobs:
       - The blog job in progress, its card and its age; publications refused, waiting or failed since the last review, and the next step each needs
       - When no blog job is in progress, run topic-pick on the site record, the saved Search Console rows, the ideas and the material, and queue its pick
       - Blocked cards whose blocker its tools can verify now, such as a founder answer that arrived or a page the researcher could not read
+      - Messages from the technical campaign, and technical faults the team noticed since the last review, sent to it as one message
     max_items: 30
   - id: item-watch
     owner: researcher

@@ -20,6 +20,19 @@ Each article answers one buying question better than the pages that rank for it 
 - At most 3 jobs wait for approval. When 3 wait, the review starts no new job.
 - These four jobs (campaign review daily, item watch, founder questions, weekly review) are the campaign's schedule. Do not add faster model checks.
 
+## What this campaign changes
+This campaign owns the words of the blog and which pages exist: articles, comparison pages, refreshes, and each page's title, description, H1, byline, links inside the article, and the JSON-LD types of its own articles, set through the SEO plugin's fields.
+
+It never changes templates or site code, canonicals, redirects, sitemaps, `robots.txt`, index rules, hosts and copies of the site, page speed, or the SEO plugin's settings. Those belong to the technical campaign.
+
+## With the technical campaign
+Look in `oma/campaigns/` for a campaign from the `technical-seo-sweep` play. The two team leads talk with OMA's messages: `hermes --run-module hermes_cli.oma_campaigns message <campaign id> --kind share|ask --title "<one line>"`, the text on stdin. A message arrives as a card on the other campaign's board. The writer and the publisher tell the orchestrator what they notice; only the orchestrator sends.
+
+- **Send:** a fault outside this campaign's scope goes to the technical campaign as a `share`: the page, what was seen and how (a header, the HTML, a Search Console row). Examples: a page whose canonical names another page, a second description tag from the template, a page missing from the sitemap, a redirect, a copy of the blog on another host, a new page not indexed after 14 days. Put the review's faults in one message. Never fix them here, and never make them a card for the owner. When no technical campaign runs, name them once in the weekly review.
+- **Receive:** a message from the technical campaign is information, weighed against this plan. Pages that compete, thin sets of pages and title problems become input for topic-pick, with the message's numbers; the pick and the 42-day rule still decide. When two pages compete, the job is a rewrite of the stronger one, and an `ask` back requests the redirect of the other after the rewrite is live.
+- **An address change** announced by the technical campaign sets `changed` of each moved page to the day of the move, kind `address`.
+- **Pages that are not their own canonical** (the site record's `canonical` names another URL) get no job. When that looks wrong, it is a `share`.
+
 ## Finding first-hand facts
 For each request from topic-pick or a function, look in this order and stop when the fact is found:
 
@@ -111,7 +124,7 @@ The blog is the owner's own site, so OMA posts there once the owner approves: no
 - A refresh updates the same post in place: same URL, same slug.
 - Before publishing, check the date of each competitor item in `uses`. An item older than 90 days sends the job back to the researcher and the function.
 - Read the page back: title, description, byline, dates, schema types and every source link. Record the live URL. Update the site record, with `changed` set to today and the kind of change.
-- The sitemap's `lastmod` for the page changes only with a real change of the page.
+- The sitemap belongs to the technical campaign. This campaign changes a page's dates only with a real change of the page.
 - Submit the new or changed URL to Bing once: check `BING_WEBMASTER_TOOLS_GET_SUBMISSION_QUOTAS`, then `BING_WEBMASTER_TOOLS_SUBMIT_URLS`. A submission cannot be taken back, so do not retry an unclear result. When Bing Webmaster Tools is not connected, record the submission as skipped; the sitemap carries the URL. Bing does not reach Google.
 - Links: the new page links to the live pages that the function chose. The site record marks the new page as a link target, and the next refresh of a related page adds one link to it.
 
@@ -165,7 +178,7 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - The age of competitor items is kept by the item watch and the check before publishing (90 days). It is not a dashboard measure.
 
 ## If it does not work
-- A new page is not indexed after 14 days: check that the sitemap lists it and that a live, indexed page links to it. Add the link in the next refresh of the most related page.
+- A new page is not indexed after 14 days: add a link to it from the most related live page in its next refresh. When the page is missing from the sitemap, blocked, or names another canonical, tell the technical campaign (see "With the technical campaign").
 - A type gets `pause`: move its slots to the types that buyers name in the material.
 - Pages with many impressions and few clicks: topic-pick picks a title fix first (position 10 or better), and a close-to-page-one refresh for pages further down.
 - The founder answers no questions for 3 weeks: stop the weekly questions and send one only when a job is blocked on it. The play goes on with the facts OMA finds: comparison pages, refreshes, and how-to pages from the docs.
@@ -182,6 +195,9 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 
 ## Failure modes
 - A "you post" card for the owner's own blog.
+- This campaign changes a template, a canonical, a redirect, a sitemap or a host itself.
+- A technical fault noticed and kept in a note, not sent to the technical campaign.
+- A job on a page whose canonical names another page.
 - A title fix or a rewrite of a page whose title or text changed in the last 42 days.
 - A page compared or judged on the CMS post title when the live title differs.
 - A product in the brand's category cited for general advice in the brand's article.
