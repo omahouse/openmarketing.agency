@@ -675,6 +675,22 @@ def _claimed_browser_listing(home, platform="tracxn-com"):
     return publication_id, publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)["claim_token"]
 
 
+def test_a_browser_listing_cut_off_mid_delivery_is_taken_over_by_its_cards_next_run(directory_campaign):
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    # The run that claimed it died (a restart, a crash); the dispatcher gives the card a new run.
+    with connect_closing(board="campaign-demo") as conn:
+        [card] = kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER)
+        assert kanban_db.reclaim_task(conn, card.id, reason="worker exited", signal_fn=lambda *_: None)
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        assert card.id in [task for task, assignee, *_ in result.spawned if assignee == PUBLISHER]
+    again = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)
+    assert again["claim_token"] == token and again["status"] == "publishing"
+    finished = publications.finish_publication(home, "demo", PUBLISHER, publication_id, 1, token,
+                                               {"provider_id": "tracxn-com:demo", "url": "https://tracxn.com/d/demo"})
+    assert finished["status"] == "published"
+
+
 def test_a_captcha_waits_in_the_open_tab_until_a_person_presses_done(directory_campaign):
     from hermes_cli.oma_workspace.server import WorkspaceError, campaign_publications
 

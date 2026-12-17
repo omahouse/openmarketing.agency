@@ -1278,8 +1278,10 @@ def claim_publication(home: Path, campaign_id: str, agent_id: str, publication_i
         is_listing = _routed_listing(_view(row))
         if is_listing != directory_listing:
             raise PublicationError(409, "Use the assigned publication command for this kind of delivery.")
-        if is_listing and row["status"] == "publishing":
-            # The active task may recover a claim interrupted before directory reservation.
+        if row["status"] == "publishing" and _view(row).get("kind") in SUBMISSION_KINDS:
+            # The active task may recover a claim interrupted before directory reservation. A browser listing's run
+            # can also die mid-delivery (a restart, a crash): the card's next run takes the claim over, and its
+            # first step searches the directory for the product, so a form that did go out is not sent twice.
             _active_publisher_task(home, board, publisher, row)
             return {**_with_delivery(config, _view(row)), "claim_token": row["claim_token"]}
         if row["status"] != "approved":
