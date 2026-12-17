@@ -12,6 +12,8 @@ export type LiveBrowserPicture = z.infer<typeof picture>;
 
 export const liveBrowserAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("click"), x: z.number().min(0).max(10_000), y: z.number().min(0).max(10_000) }).strict(),
+  z.object({ type: z.literal("drag"), x: z.number().min(0).max(10_000), y: z.number().min(0).max(10_000),
+    toX: z.number().min(0).max(10_000), toY: z.number().min(0).max(10_000) }).strict(),
   z.object({ type: z.literal("text"), text: z.string().min(1).max(500) }).strict(),
   z.object({ type: z.literal("key"), key: z.enum(["Enter", "Tab", "Backspace", "Escape", "ArrowUp", "ArrowDown", "Space"]) }).strict(),
   z.object({ type: z.literal("scroll"), dy: z.number().int().min(-5_000).max(5_000) }).strict(),
@@ -37,6 +39,6 @@ export async function readLiveBrowser(campaignId: string, id: string) {
 
 export async function actInLiveBrowser(campaignId: string, id: string, input: unknown) {
   const action = liveBrowserAction.safeParse(input);
-  if (!action.success) throw new WorkspaceRequestError(422, "Send a click, text, key or scroll.");
+  if (!action.success) throw new WorkspaceRequestError(422, "Send a click, drag, text, key or scroll.");
   return checked(await workspaceRequest(browserPath(campaignId, id), action.data, "POST"));
 }

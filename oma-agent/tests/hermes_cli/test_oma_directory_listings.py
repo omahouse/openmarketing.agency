@@ -1009,6 +1009,9 @@ def test_the_live_tab_uses_omas_own_camofox_browser_by_default(directory_campaig
     campaign_live_browser(home / "oma", "demo", publication_id, {"type": "text", "text": "hello"})
     campaign_live_browser(home / "oma", "demo", publication_id, {"type": "key", "key": "Enter"})
     campaign_live_browser(home / "oma", "demo", publication_id, {"type": "scroll", "dy": 300})
+    # A drag-to-match puzzle: the person presses on a piece, moves and lets go.
+    campaign_live_browser(home / "oma", "demo", publication_id,
+                          {"type": "drag", "x": 120, "y": 300, "toX": 640, "toY": 410.5})
     posts = [(path, body) for method, path, body, _ in sent if method == "POST"]
     assert posts == [
         # Watching the tab keeps it open: Camofox closes a tab after five idle minutes, and a screenshot doesn't count.
@@ -1017,7 +1020,12 @@ def test_the_live_tab_uses_omas_own_camofox_browser_by_default(directory_campaig
         ("/tabs/t-1/type", {"userId": "oma-demo__publisher", "text": "hello", "mode": "keyboard"}),
         ("/tabs/t-1/press", {"userId": "oma-demo__publisher", "key": "Enter"}),
         ("/tabs/t-1/mouse-wheel", {"userId": "oma-demo__publisher", "deltaY": 300}),
+        ("/tabs/t-1/drag", {"userId": "oma-demo__publisher", "start": {"x": 120.0, "y": 300.0},
+                            "end": {"x": 640.0, "y": 410.5}}),
     ]
+    with pytest.raises(WorkspaceError, match="Click inside the page"):
+        campaign_live_browser(home / "oma", "demo", publication_id,
+                              {"type": "drag", "x": 10, "y": 10, "toX": 1500, "toY": 10})
     with pytest.raises(WorkspaceError, match="Click inside the page"):
         campaign_live_browser(home / "oma", "demo", publication_id, {"type": "click", "x": 1300, "y": 1})
     tabs[:] = [{"tabId": "t-other", "url": "https://example.org/"}]

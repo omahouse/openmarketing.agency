@@ -23,6 +23,8 @@ from hermes_cli.oma_campaigns.source import campaign_role_id, read_mapping
 
 _TIMEOUT_S = 10
 _MAX_TEXT = 500
+# Mouse moves between press and release in a drag, so a puzzle sees the piece travel.
+_DRAG_STEPS = 12
 # CDP key descriptions for the keys a person needs to finish a challenge or a form.
 _KEYS = {
     "Enter": ("Enter", "Enter", 13, "\r"), "Tab": ("Tab", "Tab", 9, ""), "Backspace": ("Backspace", "Backspace", 8, ""),
@@ -182,6 +184,16 @@ class _ChromeTab:
         for event in ("mousePressed", "mouseReleased"):
             self._page.call("Input.dispatchMouseEvent", {"type": event, **point, "button": "left", "clickCount": 1})
 
+    def drag(self, x: float, y: float, to_x: float, to_y: float) -> None:
+        self._page.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+        self._page.call("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left",
+                                                      "clickCount": 1})
+        for step in range(1, _DRAG_STEPS + 1):
+            at = {"x": x + (to_x - x) * step / _DRAG_STEPS, "y": y + (to_y - y) * step / _DRAG_STEPS}
+            self._page.call("Input.dispatchMouseEvent", {"type": "mouseMoved", **at, "button": "left", "buttons": 1})
+        self._page.call("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": to_x, "y": to_y, "button": "left",
+                                                      "clickCount": 1})
+
     def text(self, value: str) -> None:
         self._page.call("Input.insertText", {"text": value})
 
@@ -272,6 +284,10 @@ class _CamofoxTab:
     def click(self, x: float, y: float) -> None:
         self._post("click", {"coordinates": {"x": x, "y": y}})
 
+    def drag(self, x: float, y: float, to_x: float, to_y: float) -> None:
+        # Camofox's trusted drag presses, moves in human-paced steps and releases (puzzle sliders, drag-to-match).
+        self._post("drag", {"start": {"x": x, "y": y}, "end": {"x": to_x, "y": to_y}})
+
     def text(self, value: str) -> None:
         self._post("type", {"text": value, "mode": "keyboard"})
 
@@ -338,16 +354,20 @@ def _number(value: object, upper: object) -> float:
 
 
 def act(home: Path, campaign_id: str, publication_id: str, action: object) -> dict:
-    """Pass one click, text entry, key or scroll from the person to the tab, then show the result."""
+    """Pass one click, drag, text entry, key or scroll from the person to the tab, then show the result."""
     step = _step(home, campaign_id, publication_id)
-    if not isinstance(action, dict) or action.get("type") not in ("click", "text", "key", "scroll"):
-        raise LiveBrowserError(422, "Send a click, text, key or scroll.")
+    if not isinstance(action, dict) or action.get("type") not in ("click", "drag", "text", "key", "scroll"):
+        raise LiveBrowserError(422, "Send a click, drag, text, key or scroll.")
     try:
         with _tab(home, campaign_id, step) as tab:
             kind = action["type"]
             if kind == "click" and set(action) == {"type", "x", "y"}:
                 width, height = tab.size()
                 tab.click(_number(action["x"], width), _number(action["y"], height))
+            elif kind == "drag" and set(action) == {"type", "x", "y", "toX", "toY"}:
+                width, height = tab.size()
+                tab.drag(_number(action["x"], width), _number(action["y"], height),
+                         _number(action["toX"], width), _number(action["toY"], height))
             elif (kind == "text" and set(action) == {"type", "text"} and isinstance(action["text"], str)
                   and 0 < len(action["text"]) <= _MAX_TEXT):
                 tab.text(action["text"])
@@ -357,7 +377,7 @@ def act(home: Path, campaign_id: str, publication_id: str, action: object) -> di
                   and not isinstance(action["dy"], bool) and abs(action["dy"]) <= 5_000):
                 tab.scroll(action["dy"])
             else:
-                raise LiveBrowserError(422, "Send a click, text, key or scroll.")
+                raise LiveBrowserError(422, "Send a click, drag, text, key or scroll.")
             return {**tab.picture(), "reason": step["reason"]}
     except (OSError, TimeoutError) as exc:
         raise LiveBrowserError(503, "The publisher's browser did not answer. Try again.") from exc

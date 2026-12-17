@@ -2,12 +2,14 @@
 
 "use client";
 
-import { useActionState, useCallback, useEffect, useId, useState, type FormEvent, type MouseEvent } from "react";
+import { useActionState, useCallback, useEffect, useId, useState, type FormEvent, type PointerEvent } from "react";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import type { LiveBrowserAction, LiveBrowserPicture } from "@/lib/server/agent-live-browser";
 import { Cushion } from "@/components/design-system";
 
 const REFRESH_MS = 1500;
+// Screen pixels a press must travel before it counts as a drag rather than a click.
+const DRAG_MIN_PX = 8;
 
 export function LiveBrowser({ campaignId, publicationId, revision, reason, url }: {
   campaignId: string;
@@ -64,11 +66,29 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
     }
   }
 
-  function click(event: MouseEvent<HTMLImageElement>) {
-    if (!picture || sending) return;
+  // Press, move and let go on the picture to drag (a slider or a drag-to-match puzzle); a press that barely moves is a click.
+  const [pressed, setPressed] = useState<{ screenX: number; screenY: number; x: number; y: number }>();
+
+  function onPage(event: PointerEvent<HTMLImageElement>, shown: LiveBrowserPicture) {
     const box = event.currentTarget.getBoundingClientRect();
-    void send({ type: "click", x: (event.clientX - box.left) * picture.width / box.width,
-      y: (event.clientY - box.top) * picture.height / box.height });
+    return { x: (event.clientX - box.left) * shown.width / box.width,
+      y: (event.clientY - box.top) * shown.height / box.height };
+  }
+
+  function press(event: PointerEvent<HTMLImageElement>) {
+    if (!picture || sending || event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setPressed({ screenX: event.clientX, screenY: event.clientY, ...onPage(event, picture) });
+  }
+
+  function release(event: PointerEvent<HTMLImageElement>) {
+    if (!picture || !pressed) return;
+    const travel = Math.hypot(event.clientX - pressed.screenX, event.clientY - pressed.screenY);
+    const end = onPage(event, picture);
+    setPressed(undefined);
+    void send(travel < DRAG_MIN_PX ? { type: "click", x: pressed.x, y: pressed.y }
+      : { type: "drag", x: pressed.x, y: pressed.y, toX: end.x, toY: end.y });
   }
 
   function type(event: FormEvent<HTMLFormElement>) {
@@ -81,10 +101,12 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
   return <section className="live-browser" aria-label="Publisher browser">
     <p role="status"><strong>Needs you:</strong> {reason}</p>
     <p className="live-browser-hint">This is the publisher&rsquo;s tab on {url}. Click in the picture as you would on
-      the page. When the check is done, press Done and the publisher carries on from there.</p>
+      the page, or press, move and let go to drag. When the check is done, press Done and the publisher carries on
+      from there.</p>
     {/* eslint-disable-next-line @next/next/no-img-element -- a live screenshot data URL; nothing to optimise. */}
     {picture && !finished && <img src={picture.image} alt={`The publisher’s browser at ${picture.url}`}
-      width={picture.width} height={picture.height} onClick={click} data-busy={sending || undefined} />}
+      width={picture.width} height={picture.height} draggable={false} onPointerDown={press} onPointerUp={release}
+      onPointerCancel={() => setPressed(undefined)} data-busy={sending || undefined} />}
     {!picture && !problem && !finished && <p>Loading the browser…</p>}
     {problem && !finished && <p role="alert" className="ds-problem">{problem}</p>}
     {!finished && <div className="live-browser-controls">
