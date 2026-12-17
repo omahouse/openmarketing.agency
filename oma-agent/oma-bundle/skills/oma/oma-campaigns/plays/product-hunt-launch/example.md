@@ -49,7 +49,7 @@ kickoff:
 | product-hunt-launch__researcher | Account check, reach inputs, past-launch study; Ana's notes kits; launch-page reads | file, web, browser, skills, memory, kanban, integrations | maker-notes, launch, competitor-analysis |
 | product-hunt-launch__writer | Launch page with the drafted first comment, launch email, profile kit, Forums kit, badge pull request | file, web, skills, memory, kanban, integrations | launch-page, launch-email |
 | product-hunt-launch__designer | Captures; thumbnail and gallery | file, terminal, web, browser, vision, skills, memory, kanban | product-capture, ph-gallery, design-and-templates, platform-specs-and-validation |
-| product-hunt-launch__video-maker | The 42-second film and its 9:16 cut, passed by a fresh judge | file, terminal, web, vision, skills, memory, kanban | launch-film, cinetic, openscreen-capture |
+| product-hunt-launch__video-maker | The 42-second film and its 9:16 cut, passed by its own look check | file, terminal, web, vision, skills, memory, kanban | launch-film, cinetic, openscreen-capture |
 | product-hunt-launch__publisher | Launch scheduled; email sent; badge shipped | file, web, skills, memory, kanban, integrations | scheduling-and-queue |
 
 ## First two weeks
@@ -59,7 +59,7 @@ kickoff:
 - Day 4: the study found most featured launches in Meetings lead the gallery with the product working, not a logo,
   and keep the film under a minute; `ph-gallery` follows that order. The gates refused one slide whose headline said
   "the fastest notes app" (no item holds it); the writer's claim went back and came out as "decisions filed in Linear".
-- Day 6: the film's first round failed the fresh judge (the decision card a quarter of the frame wide, a button label
+- Day 6: the film's first round failed the video maker's look check (the decision card a quarter of the frame wide, a button label
   broken mid-word); the second round passed every check at 18. The orchestrator asked tidewell-social to post it on
   YouTube by day 9 and reply with its link.
 - Day 7: the page, gallery and film approved. The page came to Approvals with the writer's draft of Ana's first

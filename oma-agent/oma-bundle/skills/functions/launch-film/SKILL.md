@@ -1,36 +1,37 @@
 ---
 name: launch-film
-version: 3
+version: 4
 contract: 7
 description: >-
   Makes a Product Hunt launch film (30 to 45 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
-  real product: the model writes the storyboard, cinetic builds it as a designed film, a fresh agent judges
-  stills of every beat against the look check, the maker fixes what it names until every check passes at 17
-  of 20, and a program checks the files, the judge's answer and the credits. Returns the spec and the files,
-  or missing inputs. It does not upload or show the roadmap as shipped.
+  real product: the model writes the storyboard, cinetic builds it as a designed film, the maker looks at
+  stills of every beat against the look check and fixes what it sees until every check passes at 17 of 20,
+  and a program checks the files, the look record and the credits. Returns the spec and the files, or
+  missing inputs. It does not upload or show the roadmap as shipped.
 humanize: false
 ---
 
-# Launch film (v3)
+# Launch film (v4)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 
-Product Hunt plays the film first in the gallery. The bar is a launch film from Linear, Raycast or Arc, not a
-slideshow of screenshots: the product on screen within 3 seconds, one flow told as a story, each feature shown as
-one component large enough to read on a phone, a camera that moves with weight, words that land with the music and
-read with the sound off, and the address and offer held at the end. Its craft (story, motion, type, sound) is
-`cinetic`'s; this function fixes the storyboard's contract and checks what ships.
+Product Hunt plays the film first in the gallery. The bar is a launch film from Perplexity or Linear, not a
+slideshow of screenshots: the product on screen within 6 seconds, statements that alternate with the product doing
+what they say, each feature shown as one component large enough to read on a phone, a camera that moves with weight,
+words that land with the music and read with the sound off, and the address and offer held at the end.
+`references/structure.md` is what featured launch films do and the beat structure to follow. Its craft (story,
+motion, type, sound) is `cinetic`'s; this function fixes the storyboard's contract and checks what ships.
 
 ## The storyboard (spec)
 
 | Field | Rule |
 |---|---|
-| `beats[].job` | `problem`, `product`, `feature`, `proof`, `offer`, `cta`. The first `product` or `feature` beat starts by 3 s; the last beat is a `cta` of 3 s or more |
+| `beats[].job` | `problem`, `product`, `feature`, `proof`, `offer`, `cta`. The first `product` or `feature` beat starts by 6 s; the last beat is a `cta` of 3 s or more |
 | `beats[].captures` | Capture ids shown in the beat; required for `product` and `feature` beats |
 | `beats[].words` | The words on screen, from the named items; read by the claim check |
 | `beats[].seconds` | All beats together: 20 to 60 seconds; 30 to 45 is the target |
 | `music` | `{"source", "license"}` from cinetic's licensed shortlist, or `{"source": "none"}` |
-| `review` | The fresh judge's answer on the last render, kept as is: `judge: "fresh"`, `checks` (every look check `true`), `score`, `fixes`, `open_bugs` (empty), `rounds` (each round's `{"score", "fixes"}`), `stills` (one full-size still per beat, paths in OUT) |
+| `review` | Your look at the last render (`references/look-check.md`): `checks` (every look check `true`), `score`, `fixes`, `open_bugs` (empty), `rounds` (each round's `{"score", "fixes"}`), `stills` (one full-size still per beat, paths in OUT) |
 
 ## The product, large and real
 
@@ -46,28 +47,40 @@ What rounds of real films got wrong, so don't:
   from the designed ground, light and a soft shadow, not from a washed-out copy of the app.
 - **No broken labels.** A rebuilt button, chip or tab keeps its label on one line (`white-space: nowrap`, and the box
   as wide as its label); "Detail s" is a bug.
+- **Push in, not a page in a window.** A whole page section (hero, paragraph, fields, footer) in a window leaves its
+  body text at 22 to 28 px: crop to the one component and push in until its smallest text is 28 px or more.
+- **Words never covered.** A statement holds alone, or sits beside the product in its own half of the frame; once a
+  move settles, nothing overlaps a line of words.
+- **No blank swap frames.** When content changes inside a window, the switch frame shows the outgoing or incoming
+  content sharp, never an empty or blurred box; a shape that becomes the mark carries content until it does.
 - **The brand's colour, with contrast.** Set the ground in the brand's colour or a deep tone of it, or a clean light
   ground with the colour as a strong accent on the subject; a pale grey wash with the colour only in the address is
-  off-brand. The brand's face (for Adlume, DM Sans) everywhere; the mark with the wordmark on the end card.
+  off-brand. The brand's typeface (from its design system) everywhere; the mark with the wordmark on the end card.
 - **End on the payoff.** The last 10 seconds before the end card show what the product does for the viewer at its
   best. Limits, pricing questions and FAQ answers belong on the launch page, not in the film's climax.
+- **Land the end card at once.** The address and the offer arrive with the mark and wordmark and hold 3 seconds or
+  more; text that fades in after the lockup leaves too little time to read it.
+- **Pace for understanding.** A statement holds 2 to 3 seconds, the product at work 5 to 10 seconds of continuous
+  action, a result 2 to 4 seconds; the same transition at most twice.
 
 ## Steps
 
 1. Read the input: the captures manifest (screens and clips), the named items, the past-launch study (film length and
    style of featured launches in these topics), and the brand's design system.
-2. Write the storyboard. If the captures cannot show the product doing its main job, return `needs_input`.
+2. Write the storyboard in `references/structure.md`'s beats (open, then statement, product at work and result for
+   each of two or three features, range, end). If the captures cannot show the product doing its main job, return
+   `needs_input`.
 3. Build it with `cinetic`: load the skill with `skill_view`, scaffold a project (`new-film.mjs`), put the captures in
    its `public/` folder and follow its default path in order (brief, story, concept, devices and beats, world, build).
    Take moves, turns, type and UI pieces from its library; do not hand-build what the library has.
-4. The look (required, after every render). Export a full-size still of every beat (`frames.mjs still --frame N
-   --full`), every join (`frames.mjs joins`) and the end card, and look at each yourself with `vision_analyze`; fix
-   what you see first. Then hand only those stills and the brand's face and colours to a fresh agent (a delegated
-   task with no other context) with `references/look-check.md`; a maker judging its own film passes what it meant to
-   make, not what is on screen. Fix every check it fails and every fix it names, render again, and judge again.
-   At most 3 rounds; the film is done when every check is `true` and it scores 17 or more. If not after 3 rounds,
-   return `needs_input` with the stills and the judge's last answer. Copy the final round's stills to `OUT/review/`
-   and put the judge's last answer in `review` with `judge: "fresh"`, the rounds and the stills.
+4. The look (required, after every render). Export a full-size still of every beat at its settled moment
+   (`frames.mjs still --frame N --full`), every join (`frames.mjs joins`) and the end card. Open each with
+   `vision_analyze` and go through `references/look-check.md` as a viewer would, judging what is on screen rather than
+   what you meant to make. Record its checks, score and fixes, fix every `false` check and every fix, render again and
+   look again. At most 3 rounds; the film is done when every check is `true` and it scores 17 or more. If not after
+   3 rounds, return `needs_input` with the stills and your last look. After each round, publish the render and its
+   stills as the `launch-film` preview (a new version each round), so the person can watch the film take shape. Copy
+   the final round's stills to `OUT/review/` and put your last look in `review`, with the rounds and the stills.
 5. Copy the final to `OUT/film.mp4` and cinetic's credits to `OUT/CREDITS.md` (music, sound, logos, pictures, with their
    licences). Make the vertical cut: `python3 -I scripts/launch_assets.py vertical OUT/film.mp4 OUT/film-9x16.mp4`,
    and look at it the same way.
@@ -78,11 +91,11 @@ What rounds of real films got wrong, so don't:
 Paths are relative to this skill's folder.
 - `python3 -I scripts/launch_assets.py check SPEC.json OUT --input INPUT.json --seen <saves>/assets-seen.json`. It fails
   a film that is not 1920 x 1080 H.264, outside 20 to 60 seconds, without `CREDITS.md`, with sound the credits don't
-  name, without the 9:16 cut, with a product beat that shows no capture, with the product later than 3 s, without a
-  3 s `cta` end, or without a fresh judge's `review` that passes every look check at 17 or more, with its stills.
+  name, without the 9:16 cut, with a product beat that shows no capture, with the product later than 6 s, without a
+  3 s `cta` end, or without a `review` that passes every look check at 17 or more, with its stills.
 - Claim check: `pack SPEC.json INPUT.json > PACK.json`, a fresh agent with `references/claim-check.md`, then `check` with
   `--claims VERDICT.json`.
-- The film goes up as a YouTube `post` publication at least 12 hours before the launch, and its link goes into the
-  launch draft as `video_url` (`references/product-launches.md` § Product Hunt launch film in `oma-campaigns`). The
-  9:16 cut is a Short or a Reel of its own, saved with `short-video`'s publishing steps.
+- Hand the film and its 9:16 cut back on the task; this function never uploads. The brand's social campaign posts the
+  film on YouTube at least 12 hours before the launch, and its full watch link goes into the launch draft as
+  `video_url` (`references/product-launches.md` § Product Hunt launch film in `oma-campaigns`).
 - One render at a time: cinetic's rendering guide says why. A long render runs in the background.

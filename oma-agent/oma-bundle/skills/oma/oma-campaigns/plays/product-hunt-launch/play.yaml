@@ -61,8 +61,8 @@ roster:
     untrusted_input: false
     skills: [product-capture, ph-gallery, design-and-templates, platform-specs-and-validation]
   - role: video-maker
-    does: Makes the launch film with launch-film (storyboard, then cinetic, then a fresh judge on every round until it passes, the gates and the 9:16 cut) from the designer's captures and clips. One render at a time; long renders run in the background. Reads only the brand's own site and product.
-    per_run: The 1920 x 1080 film with CREDITS.md, its review stills and its 9:16 cut as a campaign preview, with the spec, the judge's answer, the gates' PASS and the claim check's verdict.
+    does: Makes the launch film with launch-film (storyboard, then cinetic, then its own look at stills of every beat on every round until it passes, the gates and the 9:16 cut) from the designer's captures and clips. One render at a time; long renders run in the background. Reads only the brand's own site and product.
+    per_run: The 1920 x 1080 film with CREDITS.md, its review stills and its 9:16 cut as a campaign preview, with the spec, its look record, the gates' PASS and the claim check's verdict.
     toolsets: [file, terminal, web, vision, skills, memory, kanban]
     untrusted_input: false
     skills: [launch-film, cinetic, openscreen-capture]

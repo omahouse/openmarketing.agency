@@ -1,0 +1,67 @@
+# The launch film's structure
+
+What featured Product Hunt launch films do, and the structure this function follows. Read it before writing the
+storyboard.
+
+## What the films that won do
+
+Studied frame by frame (one frame a second): Perplexity's *Automations in Perplexity Computer* (#3 of the day, 92 s),
+Call Arc (#1, 31 s), Screen Studio 3.0 (#1, 49 s), Dia (#2, 78 s), Clueso (#1 twice), Lucky Carrot (2,500+ upvotes,
+made by a motion studio), Motion (a motion-design agent's own launch film), tl;dv (Product Hunt's best demo video
+award), Cal.com Agents (#5), Linear's *Project Updates* (68 s) and *Releases* (30 s); and published timings of about
+thirty more.
+
+- **Length.** Gallery films run 30 to 130 seconds, median about 50 to 78. Designed films with no voice run shorter
+  (Linear's median is 34 s). 30 to 60 seconds is the target for a film with no presenter.
+- **The product early.** Most show the product, or a line about it, within 8 seconds (Perplexity at 6, Screen Studio
+  at 2). Films that wait (Raycast at 46 s, Cal.com at 38 s) have an audience that already knows them.
+- **Words carry it.** Every film made to work on mute puts one short line per scene on screen, large. None relies on
+  a caption file.
+- **One story.** Most show one feature or one workflow and its result; the rest show two or three features in the
+  same rhythm. None tours the app.
+- **Three kinds.** A presenter to camera (Screen Studio, Cal.com), a live-action story (Call Arc, Dia, Clueso), or a
+  **designed product film**: no people, the real interface staged on a designed ground (Perplexity, Linear, Lucky
+  Carrot, Motion). OMA makes the third kind.
+
+## The designed product film, beat by beat
+
+This is Perplexity's film, which reads fully on mute, generalised. Every beat is one of four kinds. A statement either
+holds alone, or sits beside the product in its own half of the frame (Lucky Carrot); it never lies on top of it.
+
+| Beat | Seconds | On screen |
+|---|---|---|
+| **Open** | 0 to 3 | The promise as one line, large and alone on the brand's ground ("Automate anything with Computer."), or the product already mid-action. A logo at most for the first 2 seconds, or not at all. |
+| **Statement** | 2 to 3 | One feature as one short sentence (up to about 8 words), alone, centred, in the brand's display face. |
+| **Product at work** | 5 to 10 | One component of the real interface, centred and large on the same ground, doing the thing the statement said: the field fills as if typed, a step ticks, a card arrives, the list streams in. It starts empty or at its first state and ends at its result. The camera eases in as it works. |
+| **Result** | 2 to 4 | The output the user wanted, big enough to read in one glance: the number, the finished item, the alert ("$24,000 renewal at risk"). |
+| (repeat Statement, Product at work, Result for the second and third feature) | | |
+| **Range** | 4 to 8 | A quick run of short lines or results showing how far it goes ("Automate monitoring & alerts", "Automate follow-ups", "Automate anything"), one replacing the last. |
+| **End** | 3 to 4 | The mark with the wordmark, the address and the offer, together, held. |
+
+A 40-second film is Open, then three rounds of Statement + Product at work + Result (about 10 s each), Range and End.
+With two features, give each round more time rather than adding a tour.
+
+## How it looks
+
+- **Grounds from the brand's palette.** The brand's colour as a deep, softly lit field (a slow gradient or a beam of
+  light), with at most two other grounds from its palette (a light neutral, an accent). Change the ground only between
+  sections, with a full-frame wipe or a hard cut on the beat (Lucky Carrot's blue, white and orange; Motion's dark and
+  light). The product floats on it with a soft shadow.
+- **One component, large.** The product beat shows the part that does the work (the prompt field, the step list,
+  the result card), never the whole app or a page section in a window. Crop and push in until its smallest text is
+  28 px or more at 1080 p.
+- **The interface moves.** Text types in, steps tick, cards slide in and stack, numbers count up, a cursor clicks.
+  A static screenshot that only zooms is the slideshow look.
+- **Statements are short and plain, and they move.** The brand's display face, sentence case, the size of a headline
+  (80 px or more), built word by word or typed in. They say what the user gets, in the user's words; the product
+  may speak in the first person ("I am Motion.").
+- **Joins carry the subject.** The component grows into the next one, the result card lifts and becomes the next
+  statement's ground, or a hard cut lands on a music beat. Use any one move at most twice.
+- **Music, not a voice.** A steady track that the beats cut to; no voiceover.
+
+## What to take from the brand
+
+The features named in the input, in the order the launch page tells them; the product's own words for the results;
+the captures that show each feature working (states before and after, or a clip). If the captures can't show a
+feature changing state, rebuild that component faithfully from the capture (same labels, data and layout) and animate
+its states; never invent a screen, a number or a result the product does not show.
