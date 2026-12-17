@@ -47,6 +47,8 @@ The pack also has `author` (the byline: name and role are facts it holds), `read
    - no stronger word: "first", "only", "most", "best", "never", "always", "every", "all" need the item to say it;
    - a word in front of a list covers every member: "keyless A, B, C and D" needs the items to call each of the four keyless; when they say it of only some, the claim is `unsupported`;
    - no result or effect that the item does not state ("saves hours", "fewer calls", "teams love it");
+   - no time, effort or speed that the item does not state ("in five minutes", "in one click", "with one command"); the plan's or the brief's words are not an item;
+   - no cause that the item does not state ("that is why", "the cause", "thanks to"): a founder item or a data item must name it. A hedge ("as far as I can tell", "I think") does not turn a fact that no item holds into an opinion;
    - a paraphrase that keeps the meaning is fine; a date said as "last October" for "Oct 2025" is fine.
 3. **Opinions and lessons** are `supported` when a `founder` item states the view, or when the view reads directly from an event in the items and adds no fact: no number, no result, no claim about other people or the market.
 4. **`unsupported`** in every other case, also when the claim names the wrong item. In `why`, say in one line what the item says and what the post says.

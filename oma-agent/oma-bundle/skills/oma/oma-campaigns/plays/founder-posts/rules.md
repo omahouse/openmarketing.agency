@@ -52,7 +52,7 @@ Which account gets which job:
 | story | yes | only a short form | no |
 
 - One idea feeds at most two posts, one for each platform, on different days. The two posts take different angles, so a reader who follows both accounts gets two different posts, not one story told twice. On one account, two posts never share their main news. An idea that an account posted in the last 14 days does not go on that account again; check last week's posts first.
-- The plan names the angle for each post from the angle list in the functions' contract. No angle twice in a row on one account.
+- The plan names the angle for each post from the angle list in the functions' contract. No angle twice in a row on one account. Pick an angle only when the post's items hold the part it needs (`milestone-cause` needs the cause from the founder or from data; `then-vs-now` needs the old number); otherwise pick another angle. A plan row's idea adds no fact: a time, a speed, a cause or a result in it comes from an item, word for word.
 - Cadence tiers (the founder picks one; play.yaml lists standard):
 
 | Tier | LinkedIn posts | X posts | X threads | Carousels |
@@ -84,6 +84,7 @@ Text is the default. A post can carry an image or a short video when it makes th
 | short screen recording, 20 to 60 seconds, 16:9 | one task in the product that words cannot show | `screen-tutorial`, `channel: x` or `linkedin`, the task as `topic` |
 | short motion explainer, 30 to 60 seconds | a launch, or "how it works" | `motion-explainer` |
 
+- A screenshot shows no account data: crop or cover credits, balances, emails, names, keys and private files. The test account's data stays private too.
 - An image shows what the words cannot. Never a screenshot of text: docs, a README table, code, a blog section, or the post's own words.
 - The designer makes the media. The first time a plan has a video, it sets up the tutorial kit with `--motion` (screen-tutorial, Setup) and makes the brand look with `brand-look`; it renders one video at a time.
 - A task behind a sign-in uses the campaign's saved test account (screen-tutorial, Sign in). Without one, use a screenshot of a public page. Never a card that asks the founder to record.
