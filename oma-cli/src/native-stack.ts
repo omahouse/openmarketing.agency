@@ -535,7 +535,11 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       if (browserSocketEntry()) rmSync(browserSocket);
       const mask = process.umask(0o177);
       try {
-        browserControl = Bun.serve({ unix: browserSocket, development: false, maxRequestBodySize: 1,
+        // idleTimeout 0: Bun ignores the per-request server.timeout() on a unix socket, so its default 10 s
+        // idle timeout dropped any slower change (an image pull, a container start) and rolled it back.
+        // bun-types lists idleTimeout for TCP servers only; Bun applies it to a unix socket too.
+        const noIdleTimeout: object = { idleTimeout: 0 };
+        browserControl = Bun.serve({ unix: browserSocket, development: false, maxRequestBodySize: 1, ...noIdleTimeout,
           async fetch(request, server) {
             const route = new URL(request.url).pathname;
             if (request.method !== 'POST' || ![`/${version}/enable`, `/${version}/disable`].includes(route)) {
