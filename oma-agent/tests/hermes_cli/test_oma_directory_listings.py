@@ -567,6 +567,41 @@ def _task_body(publication):
         return conn.execute("SELECT body FROM tasks WHERE id = ?", (publication["task_id"],)).fetchone()[0]
 
 
+def test_directory_list_gives_each_listing_one_stage_a_plan_can_count(directory_campaign):
+    """The play's queue counts listings by stage, so each publication state maps to exactly one stage."""
+    from hermes_cli.oma_campaigns import launches
+
+    home, _ = directory_campaign
+    browser = {**DRAFT, "content": {"title": "Demo", "text": "Approved software listing for the directory form."}}
+    waiting = publications.save_publication(home, "demo", AUTHOR, {**browser, "platform": "dodopayments-com"})
+    sent = _prepare(home, {**browser, "platform": "tracxn-com"})
+    claim = publications.claim_publication(home, "demo", PUBLISHER, sent, 1)
+    publications.finish_publication(home, "demo", PUBLISHER, sent, 1, claim["claim_token"], {
+        "provider_id": "tracxn-com:demo", "url": "https://tracxn.com/d/demo"})
+    asking = _browser_listing_needs(home, "feedough-com", ["Company city and country"])
+    paid = _prepare(home, {**browser, "platform": "aivalley-ai"})
+    claim = publications.claim_publication(home, "demo", PUBLISHER, paid, 1)
+    publications.finish_publication(home, "demo", PUBLISHER, paid, 1, claim["claim_token"], {
+        "error": "Paid listing only on AI Valley: $49", "next_step": "paid_only"})
+    routed = _prepare(home)
+    provider = FixtureProvider()
+    directory_listings.start_submission(home, "demo", PUBLISHER, routed, 1, provider=provider, now=100)
+    _tick(home, provider, 100)
+
+    records = {record["directory"]: record for record in launches.campaign_listings(home, "demo")}
+    assert {key: record["stage"] for key, record in records.items()} == {
+        "dodopayments-com": "waiting_approval", "tracxn-com": "submitted", "feedough-com": "parked",
+        "aivalley-ai": "skipped", "toolfound-mcp": "confirming"}
+    assert records["dodopayments-com"]["publication_id"] == waiting["id"]
+    assert records["dodopayments-com"]["name"] == "Index by Dodo Payments"
+    assert records["dodopayments-com"]["domain_rating"] == 83
+    assert records["tracxn-com"]["listing_url"] == "https://tracxn.com/d/demo"
+    assert records["feedough-com"]["next_step"] == "needs_input" and asking["id"] == records["feedough-com"]["publication_id"]
+    assert records["aivalley-ai"]["error"].startswith("Paid listing only")
+    assert records["toolfound-mcp"]["ledger_state"] == "awaiting-verification"
+    assert all(record["created_at"] for record in records.values())
+
+
 @pytest.mark.parametrize("platform", ["not-in-catalog", "f6s-com"])
 def test_unknown_or_excluded_directories_cannot_be_drafted(directory_campaign, platform):
     home, _ = directory_campaign

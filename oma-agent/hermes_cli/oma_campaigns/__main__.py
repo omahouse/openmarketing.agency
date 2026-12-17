@@ -228,6 +228,8 @@ def main(argv=None) -> int:
     commands.add_parser("launch-status", help="Read a product launch from its campaign profile").add_argument("publication_id")
     commands.add_parser("launch-list", help="List a campaign's launches and their launch pages").add_argument(
         "id", nargs="?", help="Campaign ID; from a campaign profile, its own campaign")
+    commands.add_parser("directory-list", help="List a campaign's directory listings with their stage and links").add_argument(
+        "id", nargs="?", help="Campaign ID; from a campaign profile, its own campaign")
     web_account = commands.add_parser("directory-account",
                                       help="Get the publisher's account for a catalog directory or browser launch board, "
                                            "creating its password once")
@@ -444,15 +446,17 @@ def main(argv=None) -> int:
             print(json.dumps({"launches": match_launches(no_person=args.no_person),
                               "own_campaigns": own_campaign_boards()}, indent=2))
             return 0
-        if args.command == "launch-list":
-            from .launches import campaign_launches
+        if args.command in {"launch-list", "directory-list"}:
+            from .launches import campaign_launches, campaign_listings
             from .publications import _agent_campaign
 
             if args.id is None:
                 home, campaign_id, _agent = _agent_campaign()
             else:
                 home, campaign_id = default_home(), args.id
-            print(json.dumps({"campaign_id": campaign_id, "launches": campaign_launches(home, campaign_id)}, indent=2))
+            key, read = (("launches", campaign_launches) if args.command == "launch-list"
+                         else ("listings", campaign_listings))
+            print(json.dumps({"campaign_id": campaign_id, key: read(home, campaign_id)}, indent=2))
             return 0
         if args.command == "directory-saas-page-key":
             from .directory_provider import DirectoryGmail
