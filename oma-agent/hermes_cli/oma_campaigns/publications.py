@@ -997,7 +997,8 @@ def _captcha_guidance(command: str, publication_id: str, revision: int, venue: s
                 "audio or new-challenge option when one is unreadable (up to five challenges); (4) close the tab, open "
                 "the page in a new Camofox tab, fill it again and repeat 1-3; (5) if "
                 f"it still refuses, hold with `{command} retry` (`retry_at` 30-60 minutes ahead, `reason` \"Retrying "
-                f"the CAPTCHA on {venue}\") and go through 1-4 once more when the task resumes. Record which step "
+                f"the CAPTCHA on {venue}\") and end the run, never sleeping inside it (your other approved cards wait "
+                "behind this one), then go through 1-4 once more when the task resumes. Record which step "
                 "cleared it. Only when the second round fails too, use the fallback, saying which steps you tried: ")
     if captcha == "skip":
         return question + (f"this campaign leaves CAPTCHA directories for the end: finish with `error` "
