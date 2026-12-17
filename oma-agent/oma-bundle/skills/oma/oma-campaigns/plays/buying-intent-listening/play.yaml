@@ -52,7 +52,7 @@ roster:
     skills: [answer-write]
   - role: publisher
     does: Posts each approved Reddit answer as a reply from the campaign's connected Reddit account (the connector's reply tool, to the thread's t3_/t1_ id), reads it back logged out and records its link; never posts again what moderators removed, and waits when Reddit says to. Posts nothing on the other sites. When the owner taps "I posted it" without a link, OMA gives it a card to find the owner's reply in the thread by their user name; it records the link with publications found. Records each posted answer (its link, its final text, the time, the venue, the community and the mode) in the answers log; for a pasted post, the tap is the record. Checks each posted answer again after 48 hours and marks it up or removed.
-    per_run: Each approved Reddit answer posted and read back, each posted answer in the answers log with its text and link, each link card done, and each 48-hour check marked up or removed.
+    per_run: Each approved Reddit answer posted and read back, each posted answer in the answers log with its text and link, each link card done, and each 1-hour and 48-hour check marked up or removed (removed_by site or mod, and removed_at, in the answers log).
     toolsets: [file, web, skills, memory, kanban, integrations]
     reads: [hacker_news, reddit, x, threads, forums, facebook]
     writes: [reddit]

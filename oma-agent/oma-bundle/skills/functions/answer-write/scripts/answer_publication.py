@@ -104,7 +104,8 @@ def build(thread, check, decision, answer, now, handle=None, venues=None, follow
         checks.append("From a post you pasted")
     checks.append("OMA posts it" if delivery == "oma" else "You post it from your account")
     why = answer.get("why") or check.get("ask") or ""
-    draft = {"kind": "reply", "platform": PLATFORMS[venue], "scheduled_at": now,
+    # decide.py's next free slot keeps the account's answers on a site apart (min_gap_hours)
+    draft = {"kind": "reply", "platform": PLATFORMS[venue], "scheduled_at": decision.get("not_before") or now,
              "content": {"text": text}, "target": target, "checks": checks}
     if why.strip():
         draft["rationale"] = cut(why, 600)
@@ -140,7 +141,7 @@ def log_answer(record, thread, decision, answer, now):
     community = (thread.get("community") or "").strip().lower()
     if ":" not in venue and community and venue in ("reddit", "facebook"):  # decide.py GROUP_VENUES
         venue = f"{venue}:{community}"  # the key decide.py counts the per-community cap by
-    entry = {"thread": thread.get("id"), "venue_key": venue, "at": now,
+    entry = {"thread": thread.get("id"), "venue_key": venue, "at": decision.get("not_before") or now,
              "mode": decision.get("mode") or answer.get("mode"), "move": answer.get("move"), "text": answer.get("text")}
     answers = [a for a in record.get("answers", []) if a.get("thread") != entry["thread"]]
     record["answers"] = answers + [entry]

@@ -9,11 +9,21 @@
     "max_age_hours": "after this, the thread is too old to answer", "delivery": "who posts the answers on a site: oma = OMA posts through the campaign's connected account once the answer is approved (or at once in yolo mode); person = a \"you post\" draft the owner posts from their own account. The owner's choice in listen.owner.delivery wins"
   },
   "caps": {
-    "answers_per_day": 3,
-    "answers_per_community_per_day": 2,
-    "product_share": 0.33,
-    "share_window_days": 30,
-    "share_min_answers": 3
+   "answers_per_day": 3,
+   "answers_per_community_per_day": 2,
+   "product_share": 0.33,
+   "share_window_days": 30,
+   "share_min_answers": 3,
+   "product_per_site_per_day": {
+    "reddit": 1
+   },
+   "min_gap_hours": {
+    "reddit": 6
+   },
+   "removed_pause_days": 3,
+   "removed_pause_sites": [
+    "reddit"
+   ]
   },
   "delivery": {"reddit": "oma", "default": "person"},
   "default": {"promotion": "check", "tie": "any", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA1", "RA4", "RA7", "RA9"],

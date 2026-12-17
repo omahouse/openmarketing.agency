@@ -15,6 +15,7 @@ record.json  optional: {"seen": [thread ids],
 Every rule is here, in order. The first rule that matches decides. The model does not decide the action.
 """
 import json
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -43,6 +44,19 @@ def rule_for(venues, key, venue):
     if venue in v:
         return venue, v[venue]
     return 'default', venues['default']
+
+
+DISCLOSE_ASK = re.compile(r"(transparent|disclose|disclosure|affiliat|self[- ]promot|your own (product|tool|app)|own product)", re.I)
+
+
+def _site(key):
+    return (key or '').split(':')[0]
+
+
+def _asks_disclosure(thread):
+    """A community bot (AutoModerator) in the thread asks makers to be open about their own product."""
+    return any((r.get('author') or '').lower() == 'automoderator' and DISCLOSE_ASK.search(r.get('text') or '')
+               for r in thread.get('replies') or [])
 
 
 def decide(check, thread, venues, record, now):
@@ -93,12 +107,33 @@ def decide(check, thread, venues, record, now):
         return skip('daily cap reached: %d answers in 24 hours' % len(today))
     if not pasted and sum(1 for a in today if a.get('venue_key') == key) >= caps.get('answers_per_community_per_day', 2):
         return skip('daily cap for %s reached' % key)
+    gap = (caps.get('min_gap_hours') or {}).get(thread['venue'])
+    if gap and not pasted:
+        taken = [ts(a['at']) for a in answers if _site(a.get('venue_key')) == thread['venue']]
+        slot = max(taken) + timedelta(hours=gap) if taken else now
+        if slot > now:
+            if slot > created + timedelta(hours=max_age):
+                return skip('next free slot on %s is %s, after the thread goes cold (%d hours between answers)'
+                            % (thread['venue'], iso(slot), gap))
+            out['not_before'] = iso(slot)
 
     if not buyer:
         return answer('help', 'the owner pasted this post, but it is not a buyer thread (%s): answer without the product'
                       % (check.get('not_buying') or 'no reason given'))
     if check.get('asker_bans_vendors'):
         return answer('help', 'the asker asks for no vendors: answer without the product')
+    site = thread['venue']
+    if site in caps.get('removed_pause_sites', ['reddit']):
+        pause = now - timedelta(days=caps.get('removed_pause_days', 3))
+        if any(a.get('removed_by') == 'site' and _site(a.get('venue_key')) == site and ts(a.get('removed_at') or a['at']) >= pause
+               for a in answers):
+            return answer('help', '%s removed one of this account\'s answers in the last %d days: answer without the product'
+                          % (site, caps.get('removed_pause_days', 3)))
+    per_day = (caps.get('product_per_site_per_day') or {}).get(site)
+    if per_day is not None and sum(1 for a in today if _site(a.get('venue_key')) == site and a.get('mode') == 'product') >= per_day:
+        return answer('help', 'product limit on %s reached: %d a day; answer without the product' % (site, per_day))
+    if _asks_disclosure(thread):
+        return answer('help', 'the community\'s bot asks makers to say the product is theirs: answer without the product')
     if rule['promotion'] == 'banned':
         return answer('help', 'this community removes answers that name your own product (%s): answer without it' % ', '.join(rule.get('rows', [])))
     if rule['promotion'] == 'limited' and rule.get('limit'):
