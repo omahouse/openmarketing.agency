@@ -96,8 +96,11 @@ def ffmpeg():
 
 
 def run_chrome(args, timeout=120):
+    # A throwaway profile keeps no passwords: the mock keychain and basic store stop macOS asking the person for
+    # their login keychain ("Chromium Safe Storage") on every render.
     with tempfile.TemporaryDirectory() as profile:
         return subprocess.run([chrome(), "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+                               "--use-mock-keychain", "--password-store=basic",
                                "--allow-file-access-from-files", f"--user-data-dir={profile}"] + args,
                               capture_output=True, text=True, timeout=timeout)
 

@@ -78,6 +78,15 @@ def test_asset_functions_ship_the_same_contract_and_program():
         assert len({(FUNCTIONS / f / name).read_bytes() for f in ASSETS}) == 1, f"{name} differs"
 
 
+def test_every_function_render_keeps_out_of_the_macos_keychain():
+    """A headless Chrome started without these flags asks the person for their login keychain on macOS."""
+    renderers = [path for path in FUNCTIONS.glob("*/scripts/*.py") if '"--headless"' in path.read_text()]
+    assert renderers
+    for path in renderers:
+        text = path.read_text()
+        assert '"--use-mock-keychain"' in text and '"--password-store=basic"' in text, path
+
+
 @needs_ffmpeg
 def test_captures_must_be_the_brands_own_checked_and_sharp(tmp_path):
     cap = _captures(tmp_path, checked=False)

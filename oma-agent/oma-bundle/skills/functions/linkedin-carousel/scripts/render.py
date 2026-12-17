@@ -84,7 +84,9 @@ def doc(sections, color, script=""):
 
 
 def chrome(args, timeout=120):
-    return subprocess.run([os.environ["CHROME_PATH"], "--headless", "--disable-gpu", "--hide-scrollbars"] + args,
+    # The mock keychain and basic store stop macOS asking for the login keychain ("Chromium Safe Storage").
+    return subprocess.run([os.environ["CHROME_PATH"], "--headless", "--disable-gpu", "--hide-scrollbars",
+                           "--use-mock-keychain", "--password-store=basic"] + args,
                           capture_output=True, text=True, timeout=timeout)
 
 
