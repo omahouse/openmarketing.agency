@@ -247,3 +247,38 @@ def test_deploying_a_campaign_plans_its_monitoring(home, monkeypatch):
     assert started == []
     server.sync_campaign_configuration(home / "oma", "news", request, deploy=True)
     assert started == ["news"]
+
+
+def test_a_measure_its_source_cant_give_moves_to_gaps_and_stops_being_missing(home):
+    from hermes_cli.oma_campaigns import collectors
+
+    saved = monitoring.mark_queued(home, "news", monitoring.save_plan(
+        home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "abc"), "t_1")
+    assert "unsubscribes" in collectors.missing(home, "news")
+
+    result = monitoring.move_to_gap(home, "news", "unsubscribes", "Listmonk keeps no unsubscribe dates; "
+                                    "a webhook on unsubscribe would make it measurable.")
+
+    plan = monitoring.read_plan(home, "news")
+    assert result["moved"] == "unsubscribes"
+    assert [measure["id"] for measure in plan["measures"]] == ["open-rate", "click-rate", "issues-sent"]
+    assert plan["gaps"][-1] == {"label": "Unsubscribes", "reason": "Listmonk keeps no unsubscribe dates; a webhook "
+                                "on unsubscribe would make it measurable."}
+    assert {key: plan[key] for key in ("context", "created_at", "task_id")} == {
+        key: saved[key] for key in ("context", "created_at", "task_id")}
+    assert "unsubscribes" not in collectors.missing(home, "news")
+
+
+@pytest.mark.parametrize(("measure", "problem"), [("signups", "not a measure"), ("issues-sent", "never a gap")])
+def test_only_a_planned_measure_oma_doesnt_save_itself_can_become_a_gap(home, measure, problem):
+    monitoring.save_plan(home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "abc")
+    with pytest.raises(monitoring.MonitoringError, match=problem):
+        monitoring.move_to_gap(home, "news", measure, "No source.")
+
+
+def test_analyst_cards_move_unreachable_measures_to_gaps_instead_of_asking_the_owner(home):
+    plan = monitoring.save_plan(home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "abc")
+    for body in (monitoring._task_body(plan, "news"), monitoring._test_body(plan, "news")):
+        assert "analytics-plan-gap news <measure-id> --reason" in body
+        assert "Don't open a card for it, and don't ask the owner to add tracking." in body
+    assert "goes under gaps too" in monitoring.SYSTEM_PROMPT
