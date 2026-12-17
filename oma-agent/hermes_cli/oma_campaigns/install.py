@@ -321,11 +321,21 @@ def _install_camofox_plugin(home: Path, agent_ids) -> None:
     """Install the Camofox plugin into the campaign's Camofox roles before they first run.
 
     Profile creation only asks the background installer for a pass, and that request is dropped when another pass
-    holds the installer lock, so campaign roles were left without Camofox. This waits for the lock and installs; past
-    the deadline the installer finishes in the background. A failure never fails the campaign install.
+    holds the installer lock, so campaign roles were left without Camofox. Camofox goes first, alone, into every
+    role that lacks it: the general pass installs every default plugin into one profile before the next, so the last
+    roles' Camofox waited behind plugins they never use and the campaign started without it. What is still missing
+    after that goes to the general pass, which finishes in the background past its deadline. A failure never fails
+    the campaign install.
     """
     from hermes_cli import default_plugins
 
+    if not (profiles := _missing_camofox_plugin(home, agent_ids)):
+        return
+    try:
+        default_plugins.install_now(profiles, {"camofox"}, wait=default_plugins.PROFILE_CREATE_ENSURE_TIMEOUT,
+                                    say=logger.info)
+    except (OSError, ValueError, TimeoutError):
+        logger.warning("Camofox-first plugin install for campaign roles failed", exc_info=True)
     if not (profiles := _missing_camofox_plugin(home, agent_ids)):
         return
     try:
