@@ -141,6 +141,7 @@ slots:
   - {id: product, required: true, source: brand, ask: "The product as Product Hunt should name it."}
   - {id: release, required: true, source: research, ask: "What people can try today that the launch is about."}
   - {id: maker, required: true, source: user, ask: "The maker who posts on Product Hunt and answers comments: name, Product Hunt profile and the hours they can be online on launch day."}
+  - {id: maker_story, required: false, source: user, ask: "In a sentence or two, the moment or problem that made the maker build the product, and any numbers they're glad to share (users, results, a past launch's rank). It opens the first comment; the draft works without it."}
   - {id: conversion, required: true, source: playbook, ask: "What launch visitors should do, such as start the free plan."}
   - {id: demo_account, required: false, source: user, ask: "A demo account with sample data, for screens of the product behind its sign-in."}
   - {id: offer, required: false, source: user, ask: "A Product Hunt-only offer, if the brand has one."}

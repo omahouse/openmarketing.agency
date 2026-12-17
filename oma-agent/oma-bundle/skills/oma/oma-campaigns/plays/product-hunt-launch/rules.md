@@ -53,8 +53,10 @@ when `plan.py` adds them. A short plan does the same work in parallel; it never 
 - Video maker: days 4 to 7, `launch-film`, then its 9:16 cut.
 - Writer: the profile kit on day 2; `launch-page` with the drafted first comment on days 4 to 5 (topics read with
   `get_launch_context` `topic=` just before drafting).
-- Researcher: the first-comment and Forums notes (`maker-notes`) by day 5, from the study and the maker's story.
-  The writer drafts the first comment from them into the launch page, where the maker edits and approves it.
+- Researcher: the first-comment and Forums notes (`maker-notes`) by day 5, from the study and the maker's story
+  (`maker_story`, asked with the maker's profile and hours; when the maker gives none, the notes work from the
+  product facts). The writer drafts the first comment from them into the launch page, where the maker edits and
+  approves it.
 - End of week 1: page, gallery and film approved; the film handed to the social campaign, which posts it on YouTube
   and replies with its link; the link in the page; `ready.py` stage `schedule` passes; the launch submitted for its
   day (`launch-submit`), complete.
@@ -174,9 +176,14 @@ exact place), linked from one blocked card (`kind: needs_input`) whose first lin
 | `ph-reply-notes` | Reply notes | Every read with new comments, on launch day and after; 20 comments a card at most, questions first |
 
 The first comment is not a kit: it is the launch page's `first_comment`, drafted by the writer, shown in Approvals
-where the maker reads it in place, edits it and approves the page. Never open a card asking the maker to write it.
-A draft follows Product Hunt's maker-comment guide: who the maker is, why they built it, what it does and for whom,
-what is different, the offer, and one specific question; plain words, no hype, never an ask for upvotes.
+where the maker reads it in place, edits it and approves the page. Never open a card asking the maker to write it;
+the maker's story comes from the `maker_story` slot, asked once with their profile and hours. The draft follows
+`launch-page`'s `references/first-comment.md` (what the year's day winners do): a first line that says something
+specific, the problem before the product, 2 to 4 short outcome lines, the biggest worry answered, the offer and how
+to get it, and one question a stranger can answer; 150 to 250 words, plain words, never an ask for upvotes. It is
+complete as drafted: no placeholder or note to the maker in it, and no made-up story when the maker gave none.
+The Forums thread follows the same rule: a complete title and body with its own specific question, ready to post,
+with nothing in brackets for the maker to fill in.
 
 The profile kit carries its images as files in the preview, so the maker downloads them instead of making them:
 the product logo and the 240 x 240 thumbnail (`ph-gallery`'s thumbnail), the gallery images in order (the first

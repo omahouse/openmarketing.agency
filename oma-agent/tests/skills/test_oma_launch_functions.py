@@ -107,6 +107,28 @@ def test_launch_page_refuses_vote_asks_ranks_guessed_topics_and_a_first_comment_
         _gates(tmp_path, "launch-page", _input(moment="page", material_ids=["m1", "m2", "o1", "o2"]), out))
 
 
+def test_a_first_comment_is_complete_as_drafted(tmp_path):
+    # A note left for the maker inside the comment would be posted as it is; the draft writes the line in full.
+    ids = ["m1", "m2", "o1", "o2"]
+    holes = ("[Ana: two lines on the moment you started. Replace this line before you approve.]",
+             "Here's why I built it: TODO.", "Tell the story in your own words here.")
+    for hole in holes:
+        out = _output("launch-page", [_page("Your call's decisions, filed in Linear",
+                                            first_comment=f"I'm Ana.\n\n{hole}\n\nWhat does your team keep re-deciding?"),
+                                      _page("Meeting notes that turn decisions into Linear issues")])
+        assert "a placeholder or note to the maker" in _fails(_gates(tmp_path, "launch-page", _input(moment="page",
+                                                                                              material_ids=ids), out))
+    # A Markdown link is not a placeholder, and a long comment is only a warning.
+    linked = _page("Your call's decisions, filed in Linear", first_comment=(
+        "I'm Ana. Our decisions got lost after every call, so I built Tidewell: it writes each one into Linear. "
+        "[Try it free](https://tidewell.example/?ref=producthunt). " + "It files the owner and the date. " * 60
+        + "What does your team keep re-deciding?"))
+    verdict = _gates(tmp_path, "launch-page", _input(moment="page", material_ids=ids),
+                     _output("launch-page", [linked, _page("Meeting notes that turn decisions into Linear issues")]))
+    assert verdict["pass"], verdict["fails"]
+    assert any("strong first comments run 150 to 250" in w for w in verdict["warns"])
+
+
 def test_countdown_caption_cannot_say_live_or_break_the_platform(tmp_path):
     good = _output("social-caption", [_caption("Every decision in your call becomes a Linear issue.\n\nComing to "
                                                "Product Hunt on 12 January. Follow Ana there to hear first.")] * 2)

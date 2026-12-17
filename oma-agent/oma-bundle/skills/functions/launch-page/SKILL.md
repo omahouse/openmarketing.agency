@@ -27,6 +27,8 @@ and what is new, in words a tired reader gets at once.
   lists them, the pricing types. Topics come from `get_launch_context` with `topic=`, never from memory.
 - `brief.study` (optional): what the past-launch study found about taglines and first lines in these topics, as a
   material id.
+- `brief.maker_story` (optional): the material id of the maker's own words on why they built it and any numbers
+  they shared (`{"kind": "context", "text": "...", "source": "maker"}`).
 
 ## Steps
 
@@ -42,11 +44,11 @@ and what is new, in words a tired reader gets at once.
 6. `topics`: 1 to 3, each the exact text of an `option` item. The most specific first.
 7. `pricing`: `free`, `free_options` or `payment_required`, as `brand` or an item says.
 8. `offer` (optional): the launch offer as `launch.offer` says it, word for word in meaning.
-9. `first_comment`, 5,000 characters at most and best under 1,200: the maker's pinned comment, in their first
-   person, from the `first-comment` notes (`maker-notes`) and `brand.maker`. In this order: who they are (one line),
-   why they built it (the problem they hit), what it does in two or three plain points, who it is for, what is
-   different, the offer, and one specific question the maker wants answered. Like a person, not a press release: no
-   hype, no "we're live", never an ask for votes. It is a draft the maker edits and approves in Approvals.
+9. `first_comment`: the maker's pinned comment, in their first person, from the `first-comment` notes
+   (`maker-notes`), `brief.maker_story` and `brand.maker`. Follow `references/first-comment.md` (what the day's
+   winners do, the order, 150 to 250 words). It is complete and ready to post: no square brackets, no "replace
+   this", no note to the maker inside it. Without the maker's story, open on the buyer's problem from the items;
+   never make up a moment, a number or a past job. The maker edits it and approves the page in Approvals.
 10. Draft B: a different tagline and first sentence, the same facts. Then write `claims` for each draft and check
    every gate. Pick the draft whose tagline a stranger understands without the name.
 

@@ -23,7 +23,7 @@ facts with their sources, the links. They are notes, not sentences: the gates re
 
 | Kind | Notes | Each note |
 |---|---|---|
-| `first-comment` | 1 | Who it is for, why the maker built it, what is new, the offer, the feedback the maker wants |
+| `first-comment` | 1 | Who it is for, why the maker built it (the maker's story item when there is one; else the buyer's problem from the items), what is new, the biggest worry and its answer, the offer and how to get it, one question a stranger can answer |
 | `forum` | 1 | What is coming, the day, the feedback wanted (the maker posts it in the launch's Forums thread) |
 | `reply` | one per new comment, 20 at most, questions first, then critiques, then the rest | `url` of the comment, `asked` (what the comment asks or says, in a few words), points, facts, links |
 | `daily-pick` | 3 to 5 | `url` of a launch in the product's topics today, `why` it fits, an `angle` for a real comment the maker writes |

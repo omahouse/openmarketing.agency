@@ -56,6 +56,10 @@ PLATFORMS = {
 }
 PH_LIMITS = {"name": 40, "tagline": 60, "description": 500}
 FIRST_COMMENT_LIMIT = 5000
+FIRST_COMMENT_WORDS = 300  # past this, people stop reading (references/first-comment.md in launch-page)
+# A note to the maker left in the text: square-bracket text that isn't a Markdown link, or an instruction.
+PLACEHOLDER = re.compile(r"\[[^\]\n]{2,}\](?!\()|\breplace (this|it|the)\b|\b(TODO|TBD|XXX)\b|in your own words",
+                         re.IGNORECASE)
 PRICING = {"free", "free_options", "payment_required"}
 NOTE_KINDS = {"first-comment", "forum", "reply", "daily-pick"}
 # A note the maker could paste as it is: a greeting, a sign-off, the maker's own voice.
@@ -171,6 +175,13 @@ def check_page(r, inp, d, lab, mat, named):
         r.F("place", f"{lab} first_comment", f"{len(first)} characters; Product Hunt allows {FIRST_COMMENT_LIMIT}")
     elif "?" not in first:
         r.F("place", f"{lab} first_comment", "ask one specific question, so people answer instead of only reading")
+    hole = PLACEHOLDER.search(first)
+    if hole:
+        r.F("complete", f"{lab} first_comment", f"a placeholder or note to the maker ({hole.group(0)!r}): write the "
+            "line in full; without the maker's story, open on the buyer's problem from the items, and say in `why` "
+            "what the maker could add")
+    if len(first.split()) > FIRST_COMMENT_WORDS:
+        r.W("place", f"{lab} first_comment", f"{len(first.split())} words; strong first comments run 150 to 250")
     options = {}
     for m in mat.values():
         if m.get("kind") == "option" and m.get("id") in named:
