@@ -64,7 +64,13 @@
         "properties": {
           "owner": {"$ref": "#/$defs/text"},
           "task": {"$ref": "#/$defs/text"},
-          "title": {"$ref": "#/$defs/text"}
+          "title": {"$ref": "#/$defs/text"},
+          "after": {
+            "type": "array",
+            "description": "The earlier kickoff tasks this one waits for, by their number in this list counting from 1; an empty list starts it at once. Without it, a task waits for the one before it.",
+            "uniqueItems": true,
+            "items": {"type": "integer", "minimum": 1}
+          }
         }
       }
     },

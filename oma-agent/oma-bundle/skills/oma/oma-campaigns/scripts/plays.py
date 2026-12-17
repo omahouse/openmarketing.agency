@@ -59,7 +59,7 @@ DELIVERABLE_KEYS = {"id", "what", "cadence", "owner", "approval", "standing_ok"}
 JOB_KEYS = {"id", "owner", "cadence", "checks", "max_items", "schedule_note"}
 KPI_KEYS = {"leading", "lagging", "targets", "baseline_weeks"}
 SLOT_KEYS = {"id", "required", "source", "ask"}
-KICKOFF_KEYS = {"owner", "task"}
+KICKOFF_KEYS = {"owner", "task", "after"}
 STEALTH = re.compile(r"camofox|stealth|undetect|anti[-_]?detect", re.IGNORECASE)
 VOCAB_KEYS = [
     "product_types", "stages", "fallbacks", "write_policies", "approvals", "toolsets",
@@ -643,6 +643,10 @@ def _check_kickoff_and_plan(data, where, rep, roles):
             rep.err(w, f"owner '{task.get('owner')}' is not a role in the roster")
         if not nonempty_str(task.get("task")):
             rep.err(w, "task must be a non-empty string")
+        after = task.get("after")
+        if after is not None and not (isinstance(after, list) and len(set(after)) == len(after)
+                                      and all(type(n) is int and 1 <= n <= i for n in after)):
+            rep.err(w, "after must list earlier kickoff tasks by number (1 to the one before it), each once")
 
     plan = check_str_list(data.get("plan"), where, "plan", rep)
     if plan and not 2 <= len(plan) <= 6:
