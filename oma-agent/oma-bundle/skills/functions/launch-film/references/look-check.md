@@ -19,7 +19,7 @@ Answer each with `true` only when every still passes it. For each `false`, name 
 | `product_early` | The product, large enough to read, is on screen by 6 seconds. Opening on the promise as one line alone is fine; a logo sting longer than 2 seconds is not. |
 | `story` | The film builds to what the product does for the viewer: the last 10 seconds before the end card show the payoff at its best, not limits, pricing questions or an FAQ. |
 | `end_card` | The address and the offer land with the mark and wordmark (not after them) and all of it holds, large, for 4 seconds or more. |
-| `clean` | No headline covered by the product, even partly, once a move has settled; no cut text, overlap, overprint or clipped digit; no blank or half-drawn frame while content swaps (keep the outgoing or incoming content sharp on the switch frame); no empty tile waiting to become something. |
+| `clean` | No headline covered by the product, even partly, once a move has settled; no cut text, overlap, overprint or clipped digit; no blank or half-drawn frame while content swaps (keep the outgoing or incoming content sharp on the switch frame); no empty tile waiting to become something; no settled component touching or running past the frame's edge (keep 120 px of margin; only a moving camera may carry one across it). |
 
 ## Craft that separates a launch film from a slideshow
 
