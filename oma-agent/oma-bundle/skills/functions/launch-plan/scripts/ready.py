@@ -11,8 +11,8 @@ Input (JSON):
   page           {"name", "tagline", "description", "topics", "pricing", "thumbnail_url", "gallery_urls",
                   "video_url", "first_comment"}           the launch draft as saved
   approved       {"page": true, "gallery": true, "film": true}
-  youtube        true                                     the film goes on YouTube (the campaign's own channel or the
-                                                          brand's social campaign posts it)
+  youtube        true                                     the film goes on YouTube (a running social campaign with YouTube
+                                                          uploads it, or the maker does); false when launching without_video
   film_live_at   "2027-01-10T15:00:00Z" | null            when the film's YouTube upload went public
   social         {"campaign": "adlume-social" | null,     the campaign that posts on the brand's social accounts, and
                   "confirmed": true}                      whether it answered what it posts for the launch day

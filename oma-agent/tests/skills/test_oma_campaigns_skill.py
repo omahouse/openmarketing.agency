@@ -1761,6 +1761,23 @@ def test_bundled_plays_show_valid_existing_campaign_records():
         assert set(record["integration_categories"]) <= categories.keys(), path
 
 
+def test_product_hunt_launch_has_no_social_tools():
+    """The launch asks the brand's running social campaigns for its posts and the film's YouTube upload: the play
+    itself never needs, reads or writes a social channel."""
+    import hermes_yaml as yaml
+
+    skill = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns"
+    play = yaml.safe_load((skill / "plays/product-hunt-launch/play.yaml").read_text(encoding="utf-8"))
+    social = {"x", "linkedin", "instagram", "facebook", "threads", "tiktok", "youtube", "pinterest"}
+    assert not {item["channel"] for item in play["requires"]} & social
+    for agent in play["roster"]:
+        assert not set(agent.get("reads") or []) & social, agent["role"]
+        assert not set(agent.get("writes") or []) & social, agent["role"]
+    rules = (skill / "plays/product-hunt-launch/rules.md").read_text(encoding="utf-8")
+    assert "## The social campaigns" in rules and "## The film's YouTube link" in rules
+    assert "lifecycle_state` is `resumed`" in rules
+
+
 def test_sync_campaign_script_accepts_explicit_env_but_never_imports_ambient_values(bundle, capsys, run_campaign_script):
     from agent.runtime_scope import bind_profile_scope
     from agent.secret_scope import load_env_file

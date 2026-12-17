@@ -13,7 +13,8 @@ X, LinkedIn, Instagram and YouTube belong to its own social campaign, `tidewell-
 ## Why this play
 Idea 109 (Product Hunt launch week). Decision tracking shipped on 2 December and anyone can try it on the free plan.
 The account check found an eligible account with little activity. The reach inputs: X (median 24 engagements a post),
-LinkedIn (31), Instagram (9), Ana's 40 Product Hunt followers and the opted-in list (1,840, counted at a tenth: 184).
+LinkedIn (31) and Instagram (9) from tidewell-social's answer to the first ask, Ana's 40 Product Hunt followers and
+the opted-in list (1,840, counted at a tenth: 184).
 `plan.py` counted 288 engaged people and, at the first launch's assumed share of 0.5, 144 estimated supporters: over
 the target of 50, so 2 weeks before launch and 1 after, with Ana's daily picks from day 2.
 
@@ -29,14 +30,14 @@ integration_categories: [analytics, "developer tools"]
 goals:
   - Small product teams try Tidewell's decision tracking on its Product Hunt launch day, about 50 genuine supporters, mostly established Product Hunt members, show up in the first four hours so the launch has its best chance to be featured, and launch visitors start the free plan; track supporters, comments, featuring, visits and signups, with targets after the launch.
 plans:
-  - "Week 1: account check (eligible, 40 followers), reach (288 engaged, about 144 supporters: 2 weeks before launch), study of 18 past launches in Meetings and Productivity, captures of the decision log with the demo workspace; the page with Ana's drafted first comment, the gallery and the film made with the pinned functions and approved; the plan and the film handed to tidewell-social, which posts the film on YouTube; the launch scheduled for Tuesday 12 January by day 7."
+  - "Week 1: account check (eligible, 40 followers), reach (288 engaged, about 144 supporters: 2 weeks before launch), study of 18 past launches in Meetings and Productivity, captures of the decision log with the demo workspace; the page with Ana's drafted first comment, the gallery and the film made with the pinned functions and approved; the film's YouTube link from tidewell-social, which has YouTube connected; the launch scheduled for Tuesday 12 January by day 9, then tidewell-social asked for its launch-day posts at the waves."
   - "Launch week: Ana's daily picks; the badge pull request; the launch email for wave 1; the Forums kit; tidewell-social's launch-day posts confirmed; ready.py the day before."
   - "Launch day: the launch at 12:01 a.m. Pacific (9:01 a.m. in Madrid); reply notes within 30 minutes of each read; desk.py every hour; what the comments teach shared with tidewell-social by wave 3; the fallback after four hours if not featured."
   - "Follow-up week: late-comment notes, review asks, the feedback digest, the results shared with tidewell-social, and recap.py."
   - Never ask for upvotes. Ana edits and approves her first comment and writes every reply herself, from the notes.
 kickoff:
-  - {owner: researcher, task: "Check Ana's Product Hunt account and eligibility, walk Tidewell's signup, and gather launch-plan's inputs (median engagements of the last 10 posts on X, LinkedIn and Instagram, the Listmonk list size, Ana's followers, 8 weeks of leaderboards)."}
-  - {owner: orchestrator, task: "Run plan.py on the researcher's inputs: the week plan, the launch day and the waves; write them into the plan and state.yaml and queue week 1. Then share the launch day and the waves with tidewell-social."}
+  - {owner: researcher, task: "Check Ana's Product Hunt account and eligibility, walk Tidewell's signup, and gather launch-plan's inputs (the Listmonk list size, Ana's followers, 8 weeks of leaderboards; the social accounts' reach comes from tidewell-social)."}
+  - {owner: orchestrator, task: "Find the running social campaigns (tidewell-social: X, LinkedIn, Instagram and YouTube connected) and send it the first ask: the launch day and times, what's coming, its accounts' median engagements, and whether it will post. Run plan.py on the inputs: the week plan, the launch day and the waves; write them into the plan and state.yaml and queue week 1."}
   - {owner: designer, task: "Capture the decision log, the Linear issue it creates, setup and pricing with product-capture, using the demo workspace; check each capture for personal data."}
   - {owner: researcher, task: "Study 18 past launches in Meetings and Productivity, and write Ana's first-comment and Forums notes with maker-notes."}
   - {owner: writer, task: "Write Ana's Product Hunt profile kit, then the launch page with launch-page from the study and the captures, with her first comment drafted for her to edit."}
@@ -54,18 +55,21 @@ kickoff:
 
 ## First two weeks
 - Day 2: Ana's profile kit on a card (headline, about, links, her own photo, and the logo and images to download).
-  The orchestrator found `tidewell-social` with `campaigns` and shared the launch day and the four waves; its team
-  lead moved a planned Instagram carousel so launch week isn't crowded.
+  The orchestrator found `tidewell-social` running, with X, LinkedIn, Instagram and YouTube connected, and sent it
+  the first ask; its team lead replied with its accounts' engagement and moved a planned Instagram carousel so
+  launch week isn't crowded.
 - Day 4: the study found most featured launches in Meetings lead the gallery with the product working, not a logo,
   and keep the film under a minute; `ph-gallery` follows that order. The gates refused one slide whose headline said
   "the fastest notes app" (no item holds it); the writer's claim went back and came out as "decisions filed in Linear".
 - Day 6: the film's first round failed the video maker's look check (the decision card a quarter of the frame wide, a button label
-  broken mid-word); the second round passed every check at 18. The orchestrator asked tidewell-social to post it on
-  YouTube by day 9 and reply with its link.
-- Day 7: the page, gallery and film approved. The page came to Approvals with the writer's draft of Ana's first
-  comment; she rewrote two lines in her own words and approved it.
-- Day 9: tidewell-social replied with the film's watch link; the writer put it into the page, `ready.py` stage
-  `schedule` passed, and the launch was scheduled for Tuesday of week 3.
+  broken mid-word); the second round passed every check at 18. The orchestrator asked tidewell-social, which has
+  YouTube connected, to upload it by day 9 and reply with its link.
+- Day 7: the gallery and film approved; the page waits as a draft for the film's link.
+- Day 9: tidewell-social replied with the film's watch link; the writer put it into the page, which came to
+  Approvals with the writer's draft of Ana's first comment; she rewrote two lines in her own words and approved it.
+  `ready.py` stage `schedule` passed, and the launch was scheduled for Tuesday of week 3. The orchestrator then sent
+  tidewell-social the launch-day ask (the day, the waves in Pacific, UTC and Madrid time, the link, the media); it
+  replied with an X thread and a LinkedIn post at wave 1 and an Instagram Reel of the 9:16 cut at wave 2.
 - Launch day: 61 supporters and 38 comments in the first four hours, featured at 2:10 a.m. Pacific. Ana answered every
   comment from 9 reply-notes cards. `recap.py` measured 21% of engaged people showing up, which replaced the 50%
   assumption in `learnings.md`.

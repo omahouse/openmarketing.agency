@@ -4,8 +4,9 @@
 The product launches on a day the plan chose, with a complete page from the moment it is scheduled, and about 50
 genuine supporters, mostly established Product Hunt members, try it and comment in the first four hours. That is
 what gives the launch its best chance to be featured. Every comment gets a fast, personal answer that the maker
-writes. The brand's social campaign carries the launch on the brand's accounts, from the plan and the film this
-campaign hands it; this campaign posts nothing on social media itself. Product Hunt's rules are in
+writes. The brand's running social campaigns carry the launch on the brand's accounts, in their own words at the
+times this campaign asks for; this campaign has no social tools and posts nothing on social media itself.
+Product Hunt's rules are in
 [the channel file](../../channels/product_hunt.md); read it first.
 
 Featuring is an editorial decision and only a few percent of launches get it. The play cannot promise it. It does
@@ -16,9 +17,9 @@ everything in its control: the page, the people who already know the brand, the 
 | What decides it | What the play does |
 |---|---|
 | A complete, clear page from the moment it is scheduled (editors can review early) | `launch-page`, `ph-gallery` and `launch-film` with their gates; `ready.py` refuses to schedule a page with missing parts |
-| Votes from established members count far more than new accounts | The reach estimate counts people who already know the brand: engaged followers, the brand's own community, the opted-in list, the maker's Product Hunt followers |
+| Votes from established members count far more than new accounts | The reach estimate counts people who already know the brand: engaged followers (from the social campaigns' answers), the brand's own community, the opted-in list, the maker's Product Hunt followers |
 | The maker's followers get Product Hunt's email at launch | The maker's profile kit on day 2 and their daily picks: real comments on other launches grow followers |
-| The first four hours | Four waves by time zone from 12:01 a.m. Pacific, handed to the social campaign with the plan; the launch email in wave 1 or 2; `desk.py` against the target every hour |
+| The first four hours | Four waves by time zone from 12:01 a.m. Pacific, the post times asked of the social campaigns; the launch email in wave 1 or 2; `desk.py` against the target every hour |
 | Comments raise the launch | The first comment asks one specific question; reply notes reach the maker within 30 minutes |
 | The day | `plan.py` picks the weekday with the lowest median eighth place in 8 weeks of leaderboards, avoiding big launches and holidays |
 
@@ -31,7 +32,8 @@ everything in its control: the page, the people who already know the brand, the 
 3. **Approve:** under the campaign's OMA approval mode. The launch page, gallery, film, email and badge are always
    approved one by one; a person approves every launch, in every mode.
 4. **Schedule (end of week 1):** `ready.py` stage `schedule`, then the publisher submits the launch for its day.
-5. **Hand off (orchestrator):** the plan and the film go to the brand's social campaign ("The social campaign", below).
+5. **Hand off (orchestrator):** the film's YouTube link and the launch-day posts are asked of the brand's running
+   social campaigns ("The social campaigns" and "The film's YouTube link", below).
 6. **Launch day:** the desk (below); the publisher sends the approved email.
 7. **Follow-up week, then recap:** `recap.py`, and the measured share goes into `learnings.md`.
 
@@ -43,12 +45,12 @@ Every plan has week 1, launch week and the follow-up week; build-up weeks sit be
 when `plan.py` adds them. A short plan does the same work in parallel; it never drops a step.
 
 **Week 1: research, captures, page (in parallel)**
-- Researcher, days 1 to 2: account and eligibility check, signup walk, the reach inputs, the leaderboards, the channel
-  read (what each account already has, comments waiting). Days 2 to 4: the past-launch study (15 to 20 launches in the
+- Researcher, days 1 to 2: account and eligibility check, signup walk, the reach inputs (the social accounts' reach
+  comes from the social campaigns), the leaderboards. Days 2 to 4: the past-launch study (15 to 20 launches in the
   product's topics from the last 12 months, through `search_launches`, `get_leaderboard`, `get_product_profile` and
   `find_alternatives`, with their galleries read in the agent browser).
-- Orchestrator, day 2: `plan.py`; the week plan and readiness checklist; the work queued; the first share to the
-  social campaign (the launch day and the waves).
+- Orchestrator, day 2: the running social campaigns found and each sent its first ask; `plan.py`; the week plan and
+  readiness checklist; the work queued.
 - Designer: from day 2, `product-capture`; days 4 to 6, `ph-gallery` in the order the study found.
 - Video maker: days 4 to 7, `launch-film`, then its 9:16 cut.
 - Writer: the profile kit on day 2; `launch-page` with the drafted first comment on days 4 to 5 (topics read with
@@ -58,22 +60,23 @@ when `plan.py` adds them. A short plan does the same work in parallel; it never 
   (`maker_story`, only when the maker has offered one; it is never asked on a card, and without it the notes work
   from the product facts). The writer drafts the first comment from them into the launch page, where the maker
   edits and approves it.
-- End of week 1: page, gallery and film approved; the film handed to the social campaign, which posts it on YouTube
-  and replies with its link; the link in the page; `ready.py` stage `schedule` passes; the launch submitted for its
-  day (`launch-submit`), complete.
+- End of week 1: the film's YouTube link in the page, or the page marked `without_video` ("The film's YouTube
+  link"); page, gallery and film approved; `ready.py` stage `schedule` passes; the launch submitted for its day
+  (`launch-submit`), complete; then each running social campaign asked to post about it (the launch-day ask).
 
 **Build-up weeks**
 - The maker's daily picks: real comments on other launches grow the maker's Product Hunt followers, who get an email
   at launch.
-- Reach counted again at the end of each week; anything that changed (the day, the offer, a new asset) shared with
-  the social campaign.
+- Reach counted again at the end of each week, with the social campaigns' latest numbers; anything that changed
+  (the day, the offer, a new asset) shared with them.
 
 **Launch week**
 - The site: badge and launch banner with one call to action and the offer, as a pull request (the badge comes from
   the launch's ID in `launch-status`; check the embed renders before saving).
 - The launch email (`launch-email`) approved for wave 1 or 2; the Forums kit on its card.
-- The social campaign's launch-day plan confirmed (an ask: what it posts in each wave); prepared answers to the
-  likely questions (pricing, data handling, integrations, what's next) saved as items for the reply notes.
+- Each social campaign's answer to the launch-day ask checked against the waves (a share when a time or link
+  changed); prepared answers to the likely questions (pricing, data handling, integrations, what's next) saved as
+  items for the reply notes.
 - The day before: a run sheet with each wave's time in the maker's time zone (from `plan.py`), and `ready.py` stage
   `launch`.
 
@@ -81,15 +84,15 @@ when `plan.py` adds them. A short plan does the same work in parallel; it never 
 
 | Wave | When (Pacific) | Who it reaches | What happens |
 |---|---|---|---|
-| 1 | 12:01 a.m. | Europe and Asia; the maker's followers get Product Hunt's email | The launch goes live with the maker's first comment; the social campaign's first posts |
-| 2 | 6 a.m. | US East mornings | The launch email when the list is mostly in the Americas; the social campaign's morning posts |
-| 3 | 11 a.m. | Everyone | A share to the social campaign with what the comments taught so far |
+| 1 | 12:01 a.m. | Europe and Asia; the maker's followers get Product Hunt's email | The launch goes live with the maker's first comment; the social campaigns' first posts |
+| 2 | 6 a.m. | US East mornings | The launch email when the list is mostly in the Americas; the social campaigns' morning posts |
+| 3 | 11 a.m. | Everyone | A share to the social campaigns with what the comments taught so far |
 | 4 | 5 p.m. | US evenings | Still live for a few more hours |
 
 Move waves 2 and 3 to where the audience lives (`plan.py` says where).
 
 **Follow-up week**
-- Days 1 to 3: reply notes for late comments; the results shared with the social campaign; the award badge on the
+- Days 1 to 3: reply notes for late comments; the results shared with the social campaigns; the award badge on the
   site when Product Hunt sends one.
 - Days 3 to 5: an in-app note asking happy users for a Product Hunt review; the feedback digest (every comment worth
   acting on).
@@ -128,39 +131,56 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 | Captures | 2,000 px wide or more, the brand's own pages, checked for personal data | `product-capture` |
 | Thumbnail | 240 x 240; an animated GIF works; 3 MB at most | `ph-gallery` |
 | Gallery | 1270 x 760, 4 to 8; slide 1 the product working | `ph-gallery` |
-| Launch film | 1920 x 1080, 30 to 45 seconds (60 at most), H.264, with `CREDITS.md`; on YouTube 12 hours before launch, posted by the social campaign | `launch-film` |
-| 9:16 cut | 1080 x 1920, 60 seconds at most, H.264, with a cover; handed to the social campaign | `launch-film` |
+| Launch film | 1920 x 1080, 30 to 45 seconds (60 at most), H.264, with `CREDITS.md`; on YouTube 12 hours before launch ("The film's YouTube link") | `launch-film` |
+| 9:16 cut | 1080 x 1920, 60 seconds at most, H.264, with a cover; offered to the social campaigns for their posts | `launch-film` |
 | Site badge and banner | A pull request | writer, shipped by the publisher |
 
 Real screens of the live product and brand assets only; nothing on the roadmap shown as shipped. Renders use OMA's
 own Chromium (`CHROME_PATH`), never an installed browser. After approval, each image and video is recorded in
 `<saves>/assets-seen.json` (`launch_assets.py seen`), and the gates refuse a later asset that looks the same.
 
-## The social campaign
-Posts on the brand's social accounts are the brand's social campaign's work, not this campaign's. The orchestrator
-works with that campaign through `oma-campaign-comms` (load it with `skill_view`): the other team decides its own
-posts, and a message is never an order.
-- **Find it (day 2):** `campaigns`, then `campaign-state` for each campaign whose name, goals or plans cover the
-  brand's social accounts. Read its `doing` and `next` for the accounts and the slots it uses.
-- **Share the plan (day 2):** the launch day, the four waves in each time zone, the launch link once it exists, the
-  key messages (the tagline, the offer, the one thing the maker wants feedback on) and the rule that no post asks
-  for votes.
-- **Hand over the film (once approved):** an ask with the film, its 9:16 cut and the gallery (their preview links),
-  asking it to post the film on YouTube at least 12 hours before launch and to reply with the full
-  `youtube.com/watch?v=` link. The writer puts that link into the page as `video_url`; the page waits for it.
-- **Confirm launch day (launch week):** an ask for what it posts in each wave. Its answer goes into `ready.py`'s
-  `social` input.
-- **Keep it current:** a share whenever the day, the offer, the link or an asset changes, on launch day what the
-  comments taught by wave 3, and the results in the follow-up week.
-- One ask to a campaign may be open at a time: put every question in one ask, and shares need no reply.
-- **No social campaign yet:** no choice card. The launch then relies on Product Hunt, the email and the maker's own
-  network, which the review says once, and the person posts the film: when the film is approved, one card
-  (`kind: needs_input`) hands them the file with "Upload this to YouTube and paste its youtube.com/watch?v= link
-  here". If the person would rather start a social campaign or launch without the film, they say so on that card or
-  in chat. Check `campaigns` again at each review; when one appears, hand it the plan and the film.
+## The social campaigns
+This campaign has no social tools. Posts on the brand's social accounts are the brand's social campaigns' work: the
+orchestrator asks them with `oma-campaign-comms` (load it with `skill_view`), gives the facts and the times, and
+each writes and approves its own posts. A message is never an order.
+- **Find them (day 2):** `campaigns`, then `campaign-state` for each campaign whose `lifecycle_state` is `resumed`
+  (running), not this one. A social campaign is one with a connected X, Instagram, LinkedIn, Facebook, Threads,
+  TikTok or YouTube in its `tools`. Record each one's id and connected tools in `state.yaml`, and whether it has
+  YouTube. Paused and stopped campaigns are skipped. None found: the review says so once, the launch goes on
+  without social posts, and no card asks; check again at each review.
+- **First ask (day 2), to each:** the launch day and the post times (below), what's coming (the film, its 9:16 cut,
+  the gallery), and two questions: its accounts' followers and median engagements over their last 10 posts, for
+  `plan.py`'s `reach.channels`, and whether it will post for the launch. `plan.py` runs on what it has; the reach
+  is counted again when the answers arrive.
+- **Film ask (once the film is approved), to one campaign with YouTube connected:** the film's file (its path in
+  the campaign previews, `film.mp4` in the latest `launch-film` version) and its preview link, its cover, a title
+  and description from the approved launch copy, asking it to upload the film as a public or unlisted video at
+  least 12 hours before launch and reply with the full `youtube.com/watch?v=` link ("The film's YouTube link").
+- **Launch-day ask (once the launch is booked), to each:** the confirmed day; the post times, 12:01 a.m. Pacific
+  and the four waves, each in Pacific, UTC and the maker's time zone; the Product Hunt link; what the product is and
+  the one thing the maker wants feedback on; the media it may use (the film's YouTube link, the 9:16 cut, the
+  gallery); and that no post asks for votes. This campaign writes none of the posts' words. The reply says what it
+  will post, on which account and at what time; it goes into `state.yaml` and `ready.py`'s `social` input.
+- **Keep them current:** a share when the day, a time, the link or the media change; on launch day what the
+  comments taught by wave 3; the results in the follow-up week.
+- One ask to a campaign may be open at a time, so each ask carries everything for that step. While one is still
+  open, wait for its reply; a reply that hasn't come by the next review is noted there, and the launch never waits
+  on it.
 - A finished image or video in a preview is not waiting for approval. The video maker's and designer's summaries
-  name what carries the asset next (the launch page, or the hand-off to the social campaign), never "ready for
-  approval".
+  name what carries the asset next (the launch page, or the film's YouTube link), never "ready for approval".
+
+## The film's YouTube link
+Product Hunt plays the film only from a YouTube link, public at least 12 hours before launch. This campaign never
+uploads it. Once the film is approved, the orchestrator gets the link in this order:
+1. **A running social campaign with YouTube connected:** the film ask (above). Its reply's link goes into the page.
+   If it says it can't, or hasn't replied by the review 24 hours after the ask, go to 2.
+2. **No such campaign:** one card for the maker (`kind: needs_input`) with the film as a download: "Upload this to
+   YouTube and paste its youtube.com/watch?v= link here, or reply skip to launch without the film."
+3. **The maker skips:** the launch goes on without the film. The writer saves the page with `without_video: true`
+   so it can reach Approvals; noted once in the review, never a delay.
+
+The writer saves the link as `video_url` in its full form, `https://www.youtube.com/watch?v=<id>`. The page reaches
+Approvals once, with the link or marked `without_video`.
 
 ## What the maker does, and the kits that make it a minute
 The writer drafts the maker's first comment and the Forums thread in the maker's voice, from `maker-notes` and the
@@ -213,7 +233,7 @@ logged-out agent browser. Use the agent browser only when the web tools fail, an
 It records the numbers and the new comments; new comments become a reply-notes kit on that task's card.
 The orchestrator runs `desk.py` on the reads, posts its `note` on the campaign every hour of launch day, and acts on
 its `actions`. When `fallback` turns on (not featured four hours after launch): stop talking about the rank; share it
-with the social campaign, so its posts point people to the product and the offer; the maker keeps answering; the
+with the social campaigns, so their posts point people to the product and the offer; the maker keeps answering; the
 goal becomes signups and a lasting page. The recap says so plainly.
 
 ## Approvals
@@ -227,7 +247,8 @@ goal becomes signups and a lasting page. The recap says so plainly.
 
 ## Asking the maker
 Ask only what OMA can neither read nor default, and only when the answer changes what OMA does. The maker's real
-decisions are the approvals (page, gallery, film, the scheduling) and the film's YouTube link. Never open a card for:
+decisions are the approvals (page, gallery, film, the scheduling) and, when no social campaign uploads it, the film's
+YouTube link. Never open a card for:
 - The Product Hunt username: read it with `get_my_account` and use it as `maker_handle`. Only when no account, or
   several, are connected does one card ask, as a choice between the connected usernames.
 - Launch-day hours or days: every launch goes live at 12:01 a.m. Pacific. `plan.py` picks the day with all weekdays
@@ -236,7 +257,8 @@ decisions are the approvals (page, gallery, film, the scheduling) and the film's
 - Followers or the profile photo: read the public profile in Camofox; when it can't be read, count 0 followers,
   and the profile kit says to add a real photo.
 - The maker's story, a demo account, or whether to start a social campaign: the first comment opens on the buyer's
-  problem, the designer signs up for its own free account, and the film card hands the maker the file to post.
+  problem, the designer signs up for its own free account, and the launch goes on with the social campaigns that
+  are running.
 A card that still has to ask puts every question in one card, each with the answer OMA would pick pre-filled.
 
 ## Readiness checklist (ready.py)
@@ -245,12 +267,13 @@ A card that still has to ask puts every question in one card, each with the answ
   thumbnail, the film on YouTube at least 12 hours before launch, all approved.
 - The launch day within 30 days of scheduling.
 - The day before: the maker's confirmation for the first four hours, the approved first comment, the badge pull
-  request; the social campaign's launch-day plan (a warning when there is none, never a hold).
+  request; each social campaign's answer to the launch-day ask (a warning when there is none, never a hold).
 
 ## Definition of done
 - One launch, scheduled for the plan's day with a complete page, live with its page recorded and sent to the person.
 - Every launch comment had reply notes on a card within 30 minutes of the read that found it.
-- The social campaign had the plan, the film and every change in time, and its answer is in the review.
+- Each running social campaign was asked in time (reach, the film's link, its launch-day posts), every change was
+  shared, and its answers are in the review.
 - The recap names first-four-hour supporters and comments, featuring, rank, visits and signups against the estimate,
   and `learnings.md` holds the measured share.
 
@@ -267,8 +290,8 @@ A card that still has to ask puts every question in one card, each with the answ
 - Everything shown is real: captures of the live product, nothing from the roadmap.
 - The plan's length, day and waves come from `plan.py`; the fallback from `desk.py`.
 - Channel rules: `channels/product_hunt.md`.
-- Never post on the brand's social accounts from this campaign, and never tell the social campaign what to post:
-  share the plan and ask.
+- This campaign has no social tools and never posts on the brand's social accounts. It never writes the social
+  campaigns' posts: it gives them the facts and the times and asks; each writes its own.
 
 ## Measuring
 - Leading: the maker's followers, estimated supporters against the target, supporters and comments in the first four
@@ -280,15 +303,14 @@ A card that still has to ask puts every question in one card, each with the answ
 - The reach stays under half the target after two build-up weeks: launch on the plan's day with the lower target
   stated; don't keep delaying.
 - Not featured after four hours: the fallback (above). The launch still earns a lasting page, a backlink and users.
-- Few comments by wave 3: share with the social campaign one sharper question, from a comment the launch already
+- Few comments by wave 3: share with the social campaigns one sharper question, from a comment the launch already
   has.
 
 ## Fallbacks
-- No one to post the film on YouTube (no social campaign, and the person doesn't post it): once the person says to
-  launch without the film, the writer saves the page with `without_video: true` so it can reach Approvals; noted
-  once in the review, never a delay.
-- No social campaign: the launch email, the brand's own community and the maker's own network carry the launch; the
-  reach estimate says so, and the review says once that a social campaign would help. No card asks.
+- No running social campaign with YouTube, and the maker skips the film card: the launch goes on without the film
+  ("The film's YouTube link").
+- No running social campaign: the launch email, the brand's own community and the maker's own network carry the
+  launch; the reach estimate says so, and the review says once that a social campaign would help. No card asks.
 - No demo account: the designer signs up for a free account itself where the product offers one, and captures the
   public pages and free tools; it never asks for a demo account.
 - A missing connection is never a blocker: the campaign runs on the connected tools and the Overview shows what to
@@ -298,6 +320,7 @@ A card that still has to ask puts every question in one card, each with the answ
 - Scheduling a half-finished page because the date felt urgent.
 - Asking for votes, or a key message that reads as a call to vote.
 - The maker away during the first four hours.
-- Making social posts, Reels or Shorts in this campaign: they are the social campaign's.
+- Making social posts, Reels or Shorts in this campaign, or writing their words for the social campaigns: they are
+  the social campaigns' work.
 - A mock-up or a roadmap screen in the gallery or the film.
 - Treating rank as the only goal; an unfeatured launch can still bring users.

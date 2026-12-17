@@ -95,7 +95,8 @@ Paths are relative to this skill's folder.
   4 s `cta` end, or without a `review` that passes every look check at 17 or more, with its stills.
 - Claim check: `pack SPEC.json INPUT.json > PACK.json`, a fresh agent with `references/claim-check.md`, then `check` with
   `--claims VERDICT.json`.
-- Hand the film and its 9:16 cut back on the task; this function never uploads. The brand's social campaign posts the
-  film on YouTube at least 12 hours before the launch, and its full watch link goes into the launch draft as
-  `video_url` (`references/product-launches.md` § Product Hunt launch film in `oma-campaigns`).
+- Hand the film and its 9:16 cut back on the task; this function never uploads. A running social campaign with
+  YouTube connected uploads the film at least 12 hours before the launch, or the maker does from a card, and its full
+  watch link goes into the launch draft as `video_url` (`references/product-launches.md` § Product Hunt launch film
+  in `oma-campaigns`).
 - One render at a time: cinetic's rendering guide says why. A long render runs in the background.

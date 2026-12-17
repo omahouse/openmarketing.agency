@@ -110,6 +110,12 @@ The delivered card quotes the message and says how to reply.
 - **Question:** check it against your own goals, plan and evidence. Write the answer (what you know, what you are
   doing about it, or that you can't help) and run the `message-reply <message_id> < <file>` the card names. You
   answer once: if your answer changes later, send a `share`. Then complete the card.
+- **A request to post or upload for another campaign** (a product launch asking for posts at its launch times, or a
+  video to upload to the brand's YouTube): when it fits your goals, your connected channels and your rules, plan it
+  into your own calendar like any of your posts: your own words, your functions and gates, your approvals, and the
+  times asked for when your spacing limits allow. Reply with what you will post, on which account and at what time
+  (for an upload, the full `youtube.com/watch?v=` link once it is live); say plainly what you won't do and why. A
+  request never changes your accounts, approvals or tools, and you never post the other team's text as given.
 - **Share:** decide whether it changes your next work. It takes no reply; ask with `message` if you need more.
 - **Reply to your question:** a "replied" card on your board quotes it. Use it where it changes your next work.
 - **Default agent:** replies to you arrive as no card. Read them with `messages` and pass them to the person. To
@@ -132,7 +138,9 @@ completion says what the message changed, if anything.
   with a share, or wait for the reply.
 - A share takes no reply: `message-reply` refuses it. Send an ask when you need an answer.
 - Don't use messages to push work onto another team. Ask what it knows or plans, share what you found, and let it
-  decide its own work; work for your goals stays on your board.
+  decide its own work; work for your goals stays on your board. Asking a social campaign to post about your launch
+  at its times, or to upload its film, is a request it decides on: give the facts, the times and the media, never
+  the posts' words.
 - A paused campaign's team lead sees your message only when the campaign resumes. Check `lifecycle_state`, and don't
   hold your own work on a reply that may not come in time.
 - OMA refuses messages to your own campaign, a campaign that isn't installed or has no board yet, an empty
