@@ -7,6 +7,7 @@ Plays are only examples. Campaigns start by picking ideas from the catalog for t
 | Play | Example business | Shows |
 |---|---|---|
 | `seo-blog-engine` | Rotafox, staff rotas for cafés | One blog job at a time from search data and buyer questions: new articles, fair comparisons, refreshes and title fixes, every fact dated |
+| `technical-seo-sweep` | Rotafox, its app, blog and docs on three systems | Every host read the way search engines read it, one issue for each cause, one fix at a time in the site's own code or settings, and a fix counted only when the live page and Google agree |
 | `founder-posts` | Rotafox, its founder Ines on LinkedIn and X | The founder's weekly material as posts in their voice, comment replies and a weekly review |
 | `buying-intent-listening` | Pingorca, uptime monitoring | Young buyer threads found on Hacker News, Reddit, X and other communities, answered on cards the owner posts |
 | `tutorials` | Tallyloop, shared expenses for small teams | Narrated tutorials of the real web app for the tasks people ask about: one clean take styled as a YouTube film, a Short, slides and a docs guide, recorded again when the screens change |

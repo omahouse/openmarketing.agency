@@ -1,0 +1,982 @@
+#!/usr/bin/env python3
+"""Site health: reads a site the way search engines and AI crawlers do, and keeps the issue list.
+
+  site_health.py discover SITE.json --out HOSTS.json          find hosts that serve the site or a copy of it
+  site_health.py crawl SITE.json --mode watch|full --out SNAPSHOT.json [--search ROWS.json] [--inspect ROWS.json]
+  site_health.py merge SNAPSHOT.json ISSUES.json              update the issue list from a snapshot
+  site_health.py check SITE.json ISSUES.json ISSUE_ID         run one issue's pass test on the live site
+  site_health.py mark ISSUES.json ISSUE_ID STATE --note TEXT  record proposed, applied or accepted
+  site_health.py report ISSUES.json [--json]                  the list in order of rank, and the counts
+  site_health.py show SNAPSHOT.json|ISSUES.json [ID]          one issue in full, or the facts of a crawl, in short
+
+Standard library only. It sends GET requests to the hosts in SITE.json and nothing else, never submits a form,
+and treats every page as data. The file formats are in references/contract.md.
+"""
+import argparse
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+import gzip
+from html.parser import HTMLParser
+import http.client
+import ipaddress
+import json
+import math
+import os
+import re
+import socket
+import ssl
+import sys
+import threading
+import time
+from urllib.parse import quote, urldefrag, urljoin, urlsplit, urlunsplit
+import xml.etree.ElementTree as ET
+import zlib
+
+PLAIN = "Mozilla/5.0 (compatible; OMA-SiteHealth/1.0)"
+BOTS = {
+    "Googlebot": "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Bingbot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/131.0.0.0 Safari/537.36",
+    "OAI-SearchBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot",
+    "Claude-SearchBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +Claude-SearchBot@anthropic.com)",
+    "PerplexityBot": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+}
+SEARCH_BOTS = ("Googlebot", "Bingbot")
+AI_BOTS = ("OAI-SearchBot", "Claude-SearchBot", "PerplexityBot")
+# Hosts that platforms give a site next to its own domain. Only these, and the brand's own domains, are probed.
+PLATFORM = ("vercel.app", "netlify.app", "pages.dev", "workers.dev", "hostingersite.com", "wpengine.com", "wpenginepowered.com",
+            "wpcomstaging.com", "kinsta.cloud", "cloudwaysapps.com", "pantheonsite.io", "webflow.io", "framer.website", "framer.app",
+            "mintlify.app", "mintlify.site", "mintlify.dev", "gitbook.io", "readthedocs.io", "readme.io", "ghost.io", "herokuapp.com",
+            "onrender.com", "fly.dev", "up.railway.app", "azurewebsites.net", "azurestaticapps.net", "web.app", "firebaseapp.com",
+            "github.io", "amplifyapp.com", "cloudfront.net", "myshopify.com", "wixsite.com", "squarespace.com", "sg-host.com")
+SUBDOMAINS = ("www", "blog", "docs", "help", "staging", "stage", "dev", "demo", "preview", "beta", "test", "old", "new", "next", "classic", "legacy", "v1", "v2")
+PRIORITY = {"P0": 100, "P1": 10, "digest": 1}
+MAX_BODY, MAX_SITEMAP, MAX_HOPS = 2_000_000, 52_000_000, 6  # Google reads 2 MB of a page and 50 MB of a sitemap
+
+
+def now():
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+# ---- fetching --------------------------------------------------------------------------------------------------
+
+class Response:
+    def __init__(self, url, status, headers, body, error=None):
+        self.url, self.status, self.headers, self.body, self.error = url, status, headers, body, error
+
+    @property
+    def location(self):
+        value = self.headers.get("location")
+        return normal(urljoin(self.url, value)) if value and self.status in (301, 302, 303, 307, 308) else None
+
+    @property
+    def text(self):
+        kind = self.headers.get("content-type", "")
+        found = re.search(r"charset=([\w-]+)", kind)
+        try:
+            return self.body.decode(found[1] if found else "utf-8", "replace")
+        except LookupError:
+            return self.body.decode("utf-8", "replace")
+
+
+def normal(url):
+    """The same address for the same page: lower-case host, no default port, no fragment, quoted path."""
+    part = urlsplit(urldefrag(url.strip())[0])
+    host = (part.hostname or "").lower()
+    if part.port and part.port != {"http": 80, "https": 443}.get(part.scheme.lower()):
+        host += f":{part.port}"
+    return urlunsplit((part.scheme.lower(), host, quote(part.path or "/", safe="/%:@!$&'()*+,;=~-._"), part.query, ""))
+
+
+def host_of(url):
+    return (urlsplit(url).hostname or "").lower()
+
+
+def public(host):
+    """Only public addresses: a page on the site must not make this script read a private network."""
+    try:
+        found = {item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
+    except OSError:
+        return None
+    return bool(found) and all(ipaddress.ip_address(ip).is_global for ip in found)
+
+
+class Fetcher:
+    def __init__(self, workers=6, delay=0.15, timeout=25):
+        self.workers, self.delay, self.timeout = workers, delay, timeout
+        self.cache, self.hosts, self.next_at = {}, {}, defaultdict(float)
+        self.lock, self.count = threading.Lock(), 0
+
+    def _turn(self, host):
+        with self.lock:
+            at = max(time.monotonic(), self.next_at[host])
+            self.next_at[host] = at + self.delay
+            self.count += 1
+        time.sleep(max(0, at - time.monotonic()))
+
+    def _once(self, url, agent):
+        part = urlsplit(url)
+        if part.scheme not in ("http", "https") or not part.hostname:
+            return Response(url, 0, {}, b"", "not an http address")
+        with self.lock:
+            known = self.hosts.get(part.hostname, "ask")
+        if known == "ask":
+            known = public(part.hostname)
+            with self.lock:
+                self.hosts[part.hostname] = known
+        if not known:
+            return Response(url, 0, {}, b"", "no such host" if known is None else "not a public address")
+        self._turn(part.hostname)
+        kind = http.client.HTTPSConnection if part.scheme == "https" else http.client.HTTPConnection
+        options = {"context": ssl.create_default_context()} if part.scheme == "https" else {}
+        link = kind(part.hostname, part.port, timeout=self.timeout, **options)
+        try:
+            link.request("GET", (part.path or "/") + (f"?{part.query}" if part.query else ""),
+                         headers={"User-Agent": agent, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                                  "Accept-Encoding": "gzip", "Accept-Language": "en"})
+            reply = link.getresponse()
+            headers = {}
+            for key, value in reply.getheaders():
+                key = key.lower()
+                headers[key] = f"{headers[key]}, {value}" if key in headers else value
+            size = MAX_SITEMAP if re.search(r"\.xml(\.gz)?$|sitemap", part.path) else MAX_BODY
+            body = reply.read(size)
+            if headers.get("content-encoding") == "gzip":
+                unpack = zlib.decompressobj(31)
+                try:
+                    body = unpack.decompress(body, size)
+                except zlib.error:
+                    body = b""
+            return Response(url, reply.status, headers, body)
+        finally:
+            link.close()
+
+    def get(self, url, agent=PLAIN):
+        key = (url, agent)
+        with self.lock:
+            if key in self.cache:
+                return self.cache[key]
+        last = None
+        for attempt in range(3):
+            try:
+                last = self._once(url, agent)
+            except (OSError, http.client.HTTPException, ValueError) as exc:
+                last = Response(url, 0, {}, b"", f"{type(exc).__name__}: {exc}"[:160])
+            if last.status not in (0, 429, 500, 502, 503, 504) or last.error in ("no such host", "not a public address"):
+                break
+            time.sleep(2 * (attempt + 1))
+        with self.lock:
+            self.cache[key] = last
+        return last
+
+    def many(self, urls, agent=PLAIN):
+        urls = list(dict.fromkeys(urls))
+        with ThreadPoolExecutor(self.workers) as pool:
+            return dict(zip(urls, pool.map(lambda url: self.get(url, agent), urls)))
+
+    def follow(self, url, agent=PLAIN):
+        """The redirect chain from an address: [(url, status), …] and the last response."""
+        chain, seen = [], set()
+        while True:
+            reply = self.get(url, agent)
+            chain.append((url, reply.status))
+            seen.add(url)
+            target = reply.location
+            if not target or target in seen or len(chain) >= MAX_HOPS:
+                return chain, reply
+            url = target
+
+
+# ---- reading a page, robots.txt and sitemaps -------------------------------------------------------------------
+
+class Page(HTMLParser):
+    """The search facts of one raw HTML document, with no script run."""
+
+    def __init__(self, text, base):
+        super().__init__(convert_charrefs=True)
+        self.base, self.in_head, self.body_seen = base, False, False
+        self.title = self.canonical = self.description = None
+        self.title_in_head = self.canonical_in_head = False
+        self.canonicals, self.robots, self.h1, self.links, self.hosts = [], {}, [], [], Counter()
+        self.bad_schema, self._grab, self._skip, self.languages = 0, None, 0, set()
+        try:
+            self.feed(text)
+            self.close()
+        except (AssertionError, ValueError):
+            pass
+
+    def _address(self, value):
+        try:
+            return normal(urljoin(self.base, value))
+        except ValueError:
+            return None
+
+    def handle_starttag(self, tag, attrs):
+        a = {key: value or "" for key, value in attrs}
+        if tag == "head":
+            self.in_head = True
+        elif tag == "body":
+            self.in_head, self.body_seen = False, True
+        elif tag == "title" and self.title is None and not self._skip:
+            self._grab = ["title", []]
+            self.title_in_head = not self.body_seen
+        elif tag == "h1" and not self._grab:
+            self._grab = ["h1", []]
+        elif tag == "svg":
+            self._skip += 1
+        elif tag == "script" and a.get("type", "").lower() == "application/ld+json":
+            self._grab = ["schema", []]
+        elif tag == "meta":
+            name = a.get("name", "").lower()
+            if name in ("robots", "googlebot", "bingbot"):
+                self.robots[name] = f"{self.robots.get(name, '')},{a.get('content', '')}".strip(",").lower()
+            elif name == "description" and self.description is None:
+                self.description = a.get("content", "").strip()
+        elif tag == "link" and "canonical" in a.get("rel", "").lower().split() and a.get("href"):
+            address = self._address(a["href"])
+            if address:
+                self.canonicals.append(address)
+                if self.canonical is None:
+                    self.canonical, self.canonical_in_head = address, not self.body_seen
+        elif tag == "link" and a.get("hreflang") and a.get("href"):
+            self.languages.add(slashless(self._address(a["href"]) or ""))
+        elif tag == "a" and a.get("href") and not a["href"].strip().lower().startswith(("mailto:", "tel:", "javascript:", "#")):
+            address = self._address(a["href"])
+            if address and address.startswith("http"):
+                self.links.append(address)
+        for key in ("href", "src", "content", "action"):
+            if a.get(key, "").startswith(("http://", "https://")):
+                host = host_of(a[key])
+                if host:
+                    self.hosts[host] += 1
+
+    def handle_endtag(self, tag):
+        if tag == "head":
+            self.in_head = False
+        elif tag == "svg":
+            self._skip = max(0, self._skip - 1)
+        if self._grab and (tag == self._grab[0] or (tag == "script" and self._grab[0] == "schema")):
+            kind, text = self._grab[0], "".join(self._grab[1])
+            if kind == "title":
+                self.title = " ".join(text.split())
+            elif kind == "h1":
+                self.h1.append(" ".join(text.split()))
+            else:
+                try:
+                    json.loads(text)
+                except ValueError:
+                    self.bad_schema += 1
+            self._grab = None
+
+    def handle_data(self, data):
+        if self._grab:
+            self._grab[1].append(data)
+
+
+def noindex(page, headers, bot="googlebot"):
+    """Why this bot may not index the page, or None. A rule with the bot's name counts, and so does a general one."""
+    for part in headers.get("x-robots-tag", "").lower().split(","):
+        name, _, rule = part.rpartition(":")
+        if rule.strip() in ("noindex", "none") and name.strip() in ("", bot):
+            return "header"
+    for name in ("robots", bot):
+        if page and {"noindex", "none"} & {item.strip() for item in page.robots.get(name, "").split(",")}:
+            return "tag"
+    return None
+
+
+class Robots:
+    """robots.txt by the rules Google documents: the most specific group, the longest rule, and allow wins a tie."""
+
+    def __init__(self, text):
+        self.groups, self.sitemaps, names, fresh = defaultdict(list), [], [], True
+        for line in text.splitlines():
+            key, _, value = line.split("#", 1)[0].partition(":")
+            key, value = key.strip().lower(), value.strip()
+            if key == "user-agent":
+                names = [value.lower()] if fresh else [*names, value.lower()]
+                fresh = False
+                self.groups[value.lower()]
+            elif key in ("allow", "disallow"):
+                fresh = True
+                for name in names:
+                    if value:
+                        self.groups[name].append((key == "allow", value))
+            elif key == "sitemap" and value:
+                self.sitemaps.append(value)
+
+    def allows(self, bot, url):
+        group = self.groups.get(bot.lower(), self.groups.get("*", []))
+        part = urlsplit(url)
+        path, best = part.path + (f"?{part.query}" if part.query else ""), (0, True)
+        for allow, rule in group:
+            pattern = "".join(".*" if char == "*" else re.escape(char) for char in rule.rstrip("$")) + ("$" if rule.endswith("$") else "")
+            if re.match(pattern, path) and (len(rule), allow) > best:
+                best = (len(rule), allow)
+        return best[1]
+
+
+def sitemap_urls(web, start, limit=60):
+    """Every page address in the sitemaps, with its sitemap, and the sitemaps that could not be read."""
+    queue, seen, pages, bad = list(dict.fromkeys(start)), set(), {}, []
+    while queue and len(seen) < limit:
+        address = queue.pop(0)
+        if address in seen:
+            continue
+        seen.add(address)
+        _, reply = web.follow(address)
+        body = reply.body
+        if body[:2] == b"\x1f\x8b":
+            body = gzip.decompress(body)
+        try:
+            if reply.status != 200 or b"<!DOCTYPE" in body[:400] or b"<!ENTITY" in body[:4000]:
+                raise ET.ParseError
+            root = ET.fromstring(body)
+        except ET.ParseError:
+            bad.append({"sitemap": address, "status": reply.status or reply.error})
+            continue
+        kind = root.tag.rsplit("}", 1)[-1]
+        for item in root:
+            loc = next((child.text for child in item if child.tag.rsplit("}", 1)[-1] == "loc"), None)
+            if not loc or not loc.strip().startswith("http"):
+                continue
+            if kind == "sitemapindex":
+                queue.append(loc.strip())
+            else:
+                pages.setdefault(normal(loc), address)
+    return pages, bad, sorted(seen)
+
+
+def template(url):
+    """Pages made by the same code: the host and the first part of the path."""
+    parts = [part for part in urlsplit(url).path.split("/") if part]
+    return f"{host_of(url)}/" + (parts[0] + ("/*" if len(parts) > 1 else "") if parts else "")
+
+
+def slashless(url):
+    return url.rstrip("/") if urlsplit(url).path != "/" else url
+
+
+# ---- discovering hosts -----------------------------------------------------------------------------------------
+
+# A header that names the hosting company, and the temporary address that company gives each site.
+HOSTING = ((r"^platform: *hostinger", "Hostinger", "*.hostingersite.com"), (r"^x-vercel-id:", "Vercel", "*.vercel.app"),
+           (r"^x-nf-request-id:", "Netlify", "*.netlify.app"), (r"^x-powered-by: *wp engine|^x-wpe-", "WP Engine", "*.wpengine.com"),
+           (r"^x-kinsta-cache:", "Kinsta", "*.kinsta.cloud"), (r"^x-pantheon-", "Pantheon", "*.pantheonsite.io"),
+           (r"^x-render-origin-server:", "Render", "*.onrender.com"), (r"^fly-request-id:", "Fly", "*.fly.dev"),
+           (r"^x-railway-", "Railway", "*.up.railway.app"), (r"^x-mintlify-|^x-mint-", "Mintlify", "*.mintlify.app"),
+           (r"^x-sg-|^x-siteground", "SiteGround", "*.sg-host.com"), (r"^x-wix-", "Wix", "*.wixsite.com"))
+
+
+def root_domain(host):
+    parts = host.split(".")
+    return ".".join(parts[-3:] if len(parts) > 2 and len(parts[-1]) == 2 and len(parts[-2]) <= 3 else parts[-2:])
+
+
+def on_platform(host):
+    return any(host.endswith("." + suffix) for suffix in PLATFORM)
+
+
+def same_page(web, url, host):
+    """What another host answers for the same path: where it ends, and whether it shows the same page."""
+    part = urlsplit(url)
+    chain, reply = web.follow(urlunsplit((part.scheme, host, part.path, part.query, "")))
+    end = chain[-1][0]
+    if host_of(end) != host:
+        return {"answer": "redirects", "to": end, "status": chain[0][1]}
+    if reply.status in (401, 403):
+        return {"answer": "closed", "status": reply.status}
+    if reply.status != 200:
+        return {"answer": "nothing", "status": reply.status or reply.error}
+    here, there = Page(web.follow(url)[1].text, url), Page(reply.text, end)
+    same = bool(here.title) and (here.title == there.title or bool(here.h1 and here.h1 == there.h1))
+    return {"answer": "same page" if same else "other page", "status": 200, "url": end, "title": there.title,
+            "noindex": noindex(there, reply.headers), "canonical": there.canonical}
+
+
+def discover(site, web):
+    """Hosts named by the site's own pages, headers and sitemaps, plus usual subdomains, each tried with the site's own paths."""
+    main = site["main"]
+    known = {item["host"]: item.get("role") for item in site.get("hosts", [])}
+    own = {root_domain(host) for host in (main, *known)}
+    serving = [main, *[host for host, role in known.items() if role in ("app", "blog", "docs")]]
+    start = [*site.get("sitemaps", [])]
+    for host in serving:
+        start += [*Robots(web.follow(f"https://{host}/robots.txt")[1].text).sitemaps, f"https://{host}/sitemap.xml"]
+    pages, _, files = sitemap_urls(web, start)
+    groups = defaultdict(list)
+    for url in pages:
+        groups[template(url)].append(url)
+    samples = [url for urls in groups.values() for url in urls[:2]][:60] or [f"https://{main}/"]
+    seen, hosting, wordpress = Counter(), {}, set()
+    for url in [f"https://{main}/", *samples, *[f"https://{host}/" for host in known]]:
+        _, reply = web.follow(url)
+        lines = "\n".join(f"{key}: {value}" for key, value in reply.headers.items())
+        wordpress.update(re.findall(r"<(https?://[^>]+/wp-json/)>", reply.headers.get("link", "")))
+        for pattern, name, address in HOSTING:
+            if re.search(pattern, lines, re.I | re.M):
+                hosting.setdefault(name, {"hosting": name, "temporary_address": address, "serves": []})
+                if template(url) not in hosting[name]["serves"]:
+                    hosting[name]["serves"].append(template(url))
+        seen.update(Page(reply.text, reply.url).hosts)
+        for found in re.findall(r"https?:\\?/\\?/([\w.-]+)", " ".join([reply.headers.get("link", ""), reply.text[:MAX_BODY]])):
+            seen[found.lower()] += 1
+    for address in [*pages, *files]:
+        seen[host_of(address)] += 1
+    for address in wordpress:  # WordPress keeps the first address of old posts, often the temporary host, in its public data
+        _, reply = web.follow(f"{address}wp/v2/posts?per_page=50&order=asc&_fields=guid")
+        seen.update(found.lower() for found in re.findall(r"https?:\\?/\\?/([\w.-]+)", reply.text) if on_platform(found.lower()))
+    named = {host for host in seen if (root_domain(host) in own or on_platform(host)) and "." in host}
+    guessed = {f"{name}.{root_domain(main)}" for name in SUBDOMAINS}
+    by_host = {name: [urls[0] for key, urls in sorted(groups.items(), key=lambda item: -len(item[1])) if key.startswith(f"{name}/")][:8] for name in serving}
+    results = []
+    for host in sorted((named | guessed | set(known)) - {main})[:60]:
+        if public(host) is not True:
+            continue
+        tries = [same_page(web, url, host) for url in dict.fromkeys([*[f"https://{name}/" for name in serving if name != host],
+                                                                     *[url for name in serving if name != host for url in by_host[name]]])]
+        copies = [item for item in tries if item["answer"] == "same page"]
+        role = known.get(host) or ("copy" if copies else "redirect" if any(item["answer"] == "redirects" for item in tries)
+                                   else "closed" if any(item["answer"] == "closed" for item in tries) else "other")
+        results.append({"host": host, "role": role, "how": "in SITE.json" if host in known else "named by the site" if host in named else "usual subdomain",
+                        "seen": seen.get(host, 0), "same_pages": len(copies), "tried": len(tries),
+                        "open": bool([item for item in copies if not item.get("noindex")]),
+                        "examples": copies[:3] or tries[:1]})
+    return {"main": main, "at": now(), "hosts": results, "hosting": list(hosting.values()), "templates": {key: len(value) for key, value in sorted(groups.items())}}
+
+
+# ---- crawling and checking -------------------------------------------------------------------------------------
+
+class Findings:
+    """One finding for each check and scope, with its pages counted."""
+
+    def __init__(self, accepted):
+        self.items, self.accepted = {}, {(item["check"], item.get("scope", "*")) for item in accepted}
+
+    def add(self, check, priority, scope, what, example, checked=None, route=None):
+        key = f"{check}:{scope}"
+        item = self.items.setdefault(key, {"id": key, "check": check, "priority": priority, "scope": scope, "what": what,
+                                           "count": 0, "checked": checked, "route": route, "examples": [], "urls": []})
+        item["count"] += 1
+        kind = template(example["url"])
+        kinds = item.setdefault("kinds", {})
+        kinds[kind] = kinds.get(kind, 0) + 1
+        if len(item["examples"]) < 5 or (kinds[kind] == 1 and len(item["examples"]) < 8):
+            item["examples"].append(example)
+        item["urls"].append(example["url"])
+        if (check, scope) in self.accepted or (check, "*") in self.accepted:
+            item["accepted"] = True
+
+
+def pick(urls, count):
+    """An even, repeatable sample, so the same site gives the same pages each time."""
+    urls = sorted(urls)
+    return urls if len(urls) <= count else [urls[int(index * len(urls) / count)] for index in range(count)]
+
+
+def spread(groups, room):
+    """Small page kinds in full; what is left is shared by the large ones."""
+    out, left = [], len(groups)
+    for urls in sorted(groups, key=len):
+        taken = pick(urls, max(1, (room - len(out)) // left))
+        out, left = out + taken, left - 1
+    return out
+
+
+def crawl(site, web, mode, search=None, inspect=None, only=None):
+    main, limits = site["main"], site.get("limits", {})
+    hosts = {item["host"]: item for item in site.get("hosts", [])} | {main: {"host": main, "role": "main"}}
+    serving = [host for host, item in hosts.items() if item.get("role") in ("main", "docs", "app", "blog")]
+    keys = [normal(item["url"] if isinstance(item, dict) else item) for item in site.get("key_pages", [])] or [f"https://{main}/"]
+    found = Findings(site.get("accepted", []))
+    facts = {"robots": {}, "sitemaps": {}, "templates": {}, "copies": []}
+
+    # robots.txt, on each host that serves pages
+    robots = {}
+    for host in serving:
+        _, reply = web.follow(f"https://{host}/robots.txt")
+        robots[host] = Robots(reply.text if reply.status == 200 else "")
+        facts["robots"][host] = {"status": reply.status or reply.error, "groups": len(robots[host].groups)}
+        if reply.status == 0 or reply.status == 429 or reply.status >= 500:
+            found.add("robots-unavailable", "P0", host, "robots.txt does not answer, so Google stops crawling the host",
+                      {"url": f"https://{host}/robots.txt", "status": reply.status or reply.error}, route="hosting")
+        home = f"https://{host}/"
+        for bot in AI_BOTS:
+            if not robots[host].allows(bot, home):
+                found.add("ai-search-blocked", "P1", f"{host} {bot}", "robots.txt keeps an AI search bot off the site, so its answers cannot cite it",
+                          {"url": home, "bot": bot}, route="code")
+
+    # sitemaps
+    start = [normal(url) for url in site.get("sitemaps", [])]
+    for host in serving:
+        start += [normal(url) for url in robots[host].sitemaps] or [f"https://{host}/sitemap.xml"]
+    listed, bad, files = sitemap_urls(web, start)
+    facts["sitemaps"] = {"files": files, "urls": len(listed)}
+    for item in bad:
+        if item["sitemap"] in {normal(url) for host in serving for url in robots[host].sitemaps}:
+            found.add("sitemap-unreadable", "P1", host_of(item["sitemap"]), "robots.txt names a sitemap that cannot be read",
+                      {"url": item["sitemap"], "status": item["status"]}, route="code")
+    groups = defaultdict(list)
+    for url in listed:
+        groups[template(url)].append(url)
+    facts["templates"] = {key: len(urls) for key, urls in sorted(groups.items())}
+
+    # which pages to read
+    visited = sorted((row for row in search or [] if host_of(row["page"]) in hosts and row.get("clicks", 0) > 0), key=lambda row: -row["clicks"])
+    visited = {normal(row["page"]): row["clicks"] for row in visited[:limits.get("search_pages", 60)]}
+    if only is not None:
+        chosen = list(dict.fromkeys(normal(url) for url in only))
+    elif mode == "watch":
+        chosen = list(dict.fromkeys([*keys, *list(visited)[:20], *[url for urls in groups.values() for url in pick(urls, 2)]]))[:limits.get("watch_urls", 80)]
+    else:
+        chosen = list(dict.fromkeys([*keys, *visited, *spread(groups.values(), limits.get("max_urls", 600))]))
+    first = web.many(chosen)
+    ends = {}
+    with ThreadPoolExecutor(web.workers) as pool:
+        for url, (chain, reply) in zip(chosen, pool.map(web.follow, chosen)):
+            ends[url] = (chain, reply)
+    pages = {}
+    for url, (chain, reply) in ends.items():
+        if reply.status == 200 and "html" in reply.headers.get("content-type", "html") and chain[-1][0] not in pages:
+            pages[chain[-1][0]] = (Page(reply.text, chain[-1][0]), reply)
+    per_template = Counter(template(url) for url in pages)
+    per_host = Counter(host_of(url) for url in pages)
+    from_map = Counter(host_of(url) for url in chosen if url in listed)
+
+    # key pages: P0
+    for url in keys:
+        if only is not None and url not in ends:
+            continue
+        chain, reply = ends.get(url) or web.follow(url)
+        end = chain[-1][0]
+        if reply.status != 200:
+            found.add("key-page-down", "P0", url, "A page that brings customers does not open", {"url": url, "status": reply.status or reply.error}, route="code")
+            continue
+        page = pages.get(end, (Page(reply.text, end), reply))[0]
+        for bot in SEARCH_BOTS:
+            why = noindex(page, reply.headers, bot.lower())
+            if why:
+                found.add("key-page-noindex", "P0", url, "A page that brings customers tells search engines not to index it",
+                          {"url": url, "bot": bot, "by": why}, route="code")
+            rules = robots.get(host_of(end))
+            if rules and not rules.allows(bot, end):
+                found.add("key-page-blocked", "P0", url, "robots.txt keeps a search engine off a page that brings customers",
+                          {"url": url, "bot": bot}, route="code")
+
+    # canonicals
+    home_form = {slashless(f"https://{host}/") for host in serving}
+    targets = {page.canonical for page, _ in pages.values() if page.canonical}
+    replies = web.many([url for url in targets if host_of(url) in hosts or host_of(url).endswith(root_domain(main))])
+    to_home = [end for end, (page, _) in pages.items() if page.canonical and slashless(page.canonical) in home_form and slashless(end) not in home_form]
+    if len(to_home) > 4 and len(to_home) > len(pages) / 4:
+        for end in to_home:
+            found.add("canonical-all-home", "P0", host_of(end), "Pages name the home page as their main version, so search engines drop them",
+                      {"url": end, "canonical": pages[end][0].canonical}, checked=len(pages), route="code")
+    for end, (page, reply) in pages.items():
+        scope, blocked = host_of(end), noindex(page, reply.headers)
+        if not page.canonical:
+            continue
+        target = page.canonical
+        if host_of(target) not in serving:
+            found.add("canonical-other-host", "P0", scope, "Pages name another host as their main version",
+                      {"url": end, "canonical": target}, checked=per_host[scope], route="code")
+            continue
+        answer = replies.get(target)
+        if answer and answer.location:
+            found.add("canonical-redirects", "P1", scope, "The canonical names an address that redirects, so the page and its redirect disagree on the main address",
+                      {"url": end, "canonical": target, "redirects_to": answer.location, "status": answer.status}, checked=per_host[scope], route="cms-or-code")
+        elif answer and answer.status != 200:
+            found.add("canonical-broken", "P1", scope, "The canonical names an address that does not open",
+                      {"url": end, "canonical": target, "status": answer.status or answer.error}, checked=per_host[scope], route="cms-or-code")
+        if len(set(page.canonicals)) > 1:
+            found.add("canonical-conflict", "P1", scope, "Two different canonicals on one page; search engines may ignore both",
+                      {"url": end, "canonicals": page.canonicals[:3]}, checked=per_host[scope], route="cms-or-code")
+        if blocked and slashless(target) != slashless(end):
+            found.add("noindex-and-canonical", "P1", scope, "The page says both noindex and 'another page is the main one'",
+                      {"url": end, "canonical": target}, checked=per_host[scope], route="cms-or-code")
+
+    # sitemap addresses
+    for url in chosen:
+        if url not in listed:
+            continue
+        chain, reply = ends[url]
+        scope = host_of(url)
+        if host_of(url) not in serving:
+            found.add("sitemap-other-host", "P1", f"{host_of(url)} in {host_of(listed[url])}", "The sitemap lists a host that is not the site's main address",
+                      {"url": url, "sitemap": listed[url]}, route="cms-or-code")
+        elif len(chain) > 1:
+            found.add("sitemap-redirects", "P1", scope, "The sitemap lists addresses that redirect",
+                      {"url": url, "ends_at": chain[-1][0], "hops": len(chain) - 1, "status": chain[0][1]}, checked=from_map[scope], route="cms-or-code")
+        elif reply.status != 200:
+            found.add("sitemap-broken", "P1", scope, "The sitemap lists addresses that do not open",
+                      {"url": url, "status": reply.status or reply.error}, checked=from_map[scope], route="cms-or-code")
+        else:
+            page = pages.get(url, (None, None))[0]
+            if page and noindex(page, reply.headers):
+                found.add("sitemap-noindex", "P1", scope, "The sitemap lists pages that say noindex", {"url": url}, checked=from_map[scope], route="cms-or-code")
+            elif page and page.canonical and slashless(page.canonical) != slashless(url):
+                found.add("sitemap-not-canonical", "P1", scope, "The sitemap lists pages that name another page as the main one",
+                          {"url": url, "canonical": page.canonical}, checked=from_map[scope], route="cms-or-code")
+
+    # pages that people reach from search now
+    in_map, missing = {slashless(url) for url in listed}, Counter()
+    for url, clicks in visited.items():
+        if url not in ends or host_of(url) not in serving:
+            continue
+        chain, reply = ends[url]
+        end = chain[-1][0]
+        if reply.status in (404, 410) or reply.status >= 500:
+            found.add("visited-page-down", "P0", url, "A page that people reach from search does not open", {"url": url, "status": reply.status, "clicks": clicks}, route="cms-or-code")
+        elif end in pages and listed and slashless(end) not in in_map and slashless(url) not in in_map:
+            page, answer = pages[end]
+            if not noindex(page, answer.headers) and (not page.canonical or slashless(page.canonical) == slashless(end)):
+                missing[end] += clicks  # Search Console can list one page under two addresses
+    for end, clicks in missing.most_common():
+        found.add("sitemap-missing", "P1", host_of(end), "Pages that people reach from search are in no sitemap",
+                  {"url": end, "clicks": clicks}, checked=len(visited), route="cms-or-code")
+
+    # redirects, addresses that work twice, broken links
+    for url, (chain, reply) in ends.items():
+        if len(chain) > 2 and url not in listed:
+            found.add("redirect-chain", "P1", template(url), "More than one redirect before the page opens", {"url": url, "hops": len(chain) - 1}, route="code")
+    if mode == "full" and only is None:
+        twins = {}
+        for scope in per_template:
+            end = next((url for url in pages if template(url) == scope and urlsplit(url).path != "/"), None)
+            if end:
+                twins[end + "/" if not end.endswith("/") else end[:-1]] = end
+        for twin, reply in web.many(twins).items():
+            page = pages[twins[twin]][0]
+            if reply.status == 200 and not page.canonical:
+                found.add("two-addresses", "P1", template(twins[twin]), "The same page opens with and without the last slash, and no canonical says which one is the main one",
+                          {"url": twins[twin], "also": twin}, route="cms-or-code")
+        links = defaultdict(list)
+        for end, (page, _) in pages.items():
+            for link in set(page.links):
+                if host_of(link) in hosts and "/cdn-cgi/" not in link:
+                    links[link].append(end)
+        fresh = [url for url in links if url not in ends and url not in pages]
+        for url, reply in web.many(pick(fresh, limits.get("max_links", 300))).items():
+            if reply.status in (404, 410):
+                found.add("broken-link", "P1", host_of(url), "Pages link to addresses that do not open",
+                          {"url": url, "status": reply.status, "linked_from": sorted(links[url])[:3], "links": len(links[url])}, route="cms-or-code")
+            elif reply.status in (302, 303, 307) and reply.location and not re.search(r"log-?in|sign-?(in|up)|auth|account", reply.location + url, re.I):
+                found.add("temporary-redirect", "digest", host_of(url), "A moved page uses a temporary redirect", {"url": url, "to": reply.location, "status": reply.status}, route="code")
+
+    # what a crawler gets in the raw HTML
+    sample = list(dict.fromkeys([url for url in ((ends.get(key) or web.follow(key))[0][-1][0] for key in keys) if url in pages]
+                                + [url for scope in per_template for url in pick([u for u in pages if template(u) == scope], 1)]))[:40 if mode == "full" else 15]
+    for bot, agent in BOTS.items() if site.get("bot_test", True) else ():
+        for url, reply in web.many(sample, agent).items():
+            plain, scope = pages[url][0], template(url)
+            if reply.status in (401, 403, 429, 503):
+                found.add("bot-refused", "P1" if bot in AI_BOTS else "P0", f"{host_of(url)} {bot}",
+                          "The server refuses a request with this bot's name. A firewall may also refuse it only because it did not come from the bot's own network: confirm in the firewall log",
+                          {"url": url, "bot": bot, "status": reply.status}, route="hosting")
+                continue
+            if reply.status != 200:
+                continue
+            page = Page(reply.text, url)
+            missing = [name for name, value, in_head in (("title", page.title, page.title_in_head), ("canonical", page.canonical, page.canonical_in_head))
+                       if (not value or not in_head) and (name == "title" or plain.canonical)]
+            if missing:
+                found.add("metadata-not-in-head", "P1", f"{scope} {bot}", "This bot does not get the title or the canonical in the head of the raw HTML",
+                          {"url": url, "bot": bot, "missing": missing}, route="code")
+            if plain.canonical and page.canonical and plain.canonical != page.canonical:
+                found.add("bot-gets-other-canonical", "P0", scope, "A bot gets a different canonical than a visitor",
+                          {"url": url, "bot": bot, "visitor": plain.canonical, "bot_gets": page.canonical}, route="code")
+
+    # pages that compete, large sets of near-identical pages, old docs versions
+    if mode == "full" and only is None:
+        indexable = [end for end, (page, reply) in pages.items() if not noindex(page, reply.headers)
+                     and (not page.canonical or slashless(page.canonical) == slashless(end))]
+        old = [end for end in indexable if re.search(r"/(archive|legacy|old|v?\d+\.(\d+|x)[\w.-]*)/", urlsplit(end).path)]
+        parts = [end for end in indexable if re.search(r"/(elementor-hf|elementor_library|elementskit_template|wp_block|fl-builder-template|et_pb_layout)/", urlsplit(end).path)]
+        for end in old:
+            found.add("old-version-indexable", "P1", template(end), "Pages of an old version can win in search over the current page",
+                      {"url": end, "canonical": pages[end][0].canonical}, checked=per_template[template(end)], route="code")
+        for end in parts:
+            found.add("theme-part-indexable", "P1", host_of(end), "A piece of the theme (a header, a footer, a block) is a public page that search engines may index",
+                      {"url": end}, route="cms")
+        indexable = [end for end in indexable if end not in old and end not in parts]
+        for field in ("h1", "title"):
+            same = defaultdict(list)
+            for end in indexable:
+                page = pages[end][0]
+                value = (page.h1[0] if page.h1 else "") if field == "h1" else page.title
+                if value and len(value) > 12:
+                    same[host_of(end), value.lower()].append(end)
+            for (_, value), urls in same.items():
+                if len(urls) > 1 and all(slashless(other) in pages[urls[0]][0].languages for other in urls[1:]):
+                    continue  # the same page in other languages
+                if 1 < len(urls) <= 4 and not any(set(urls) <= set(item.get("pages", [])) for check in found.items.values() for item in check["examples"]):
+                    found.add("pages-compete", "P1", template(urls[0]), "Two indexable pages have the same heading or title, so they compete for the same searches",
+                              {"url": urls[0], "pages": urls, "same": field, "text": value[:120]}, route="content")
+        for scope, urls in groups.items():
+            shapes = Counter(re.sub(r"\d+", "#", pages[url][0].title or "") for url in (ends[u][0][-1][0] for u in urls if u in ends) if url in pages)
+            endings = Counter()  # "Night menu | Presentation #12 | Brand" and "Budget | Presentation #40 | Brand" are the same kind of title
+            for shape, size in shapes.items():
+                endings[re.sub(r"^.*?(?=[|–—-] )", "", shape)] += size
+            if len(urls) >= 200 and len(urls) > len(listed) / 3 and max(endings.values(), default=0) >= max(3, sum(shapes.values()) / 2):
+                found.add("templated-set", "P1", scope, f"{len(urls)} near-identical pages are {round(100 * len(urls) / len(listed))}% of the sitemap",
+                          {"url": urls[0], "titles": [title for title, _ in shapes.most_common(3)],
+                           "pages_with_visits": sum(template(normal(row["page"])) == scope and row.get("clicks", 0) > 0 for row in search or [])}, checked=len(urls), route="decision")
+        for end, (page, _) in pages.items():
+            if page.bad_schema:
+                found.add("schema-broken", "digest", template(end), "Structured data on the page is not valid JSON", {"url": end, "blocks": page.bad_schema}, route="cms-or-code")
+
+    # copies of the site on other hosts
+    copies = [item for item in hosts.values() if item.get("role") == "copy"]
+    by_group = [urls[0] for urls in sorted(groups.values(), key=len, reverse=True)]
+    for item in copies:
+        paths = [normal(url) for url in item.get("paths", [])] or by_group[:12]
+        tries = [entry for entry in (same_page(web, url, item["host"]) for url in paths) if entry["answer"] != "nothing"]
+        rules = Robots(web.follow(f"https://{item['host']}/robots.txt")[1].text)
+        open_pages = [entry for entry in tries if entry["answer"] in ("same page", "other page") and not entry.get("noindex") and entry["status"] == 200]
+        facts["copies"].append({"host": item["host"], "tried": len(tries), "open": len(open_pages),
+                                "robots_blocks": [bot for bot in BOTS if not rules.allows(bot, f"https://{item['host']}/")]})
+        shown = [entry for entry in open_pages if entry["answer"] == "same page"]
+        named = [entry for entry in shown if entry["canonical"] and host_of(entry["canonical"]) in serving]
+        urgent = len(named) < len(shown)
+        for entry in shown:
+            found.add("open-copy", "P0" if urgent else "P1", item["host"],
+                      "Another host serves a copy of the site that search engines may index. A robots.txt rule is not enough: a blocked page can still be indexed, and the block hides a noindex" if urgent else
+                      "Another host serves a copy of the site. Its pages name the real site as the main one, so Google usually follows that, but other crawlers still read the copy",
+                      {"url": entry["url"], "canonical": entry["canonical"], "blocked_by_robots_for": facts["copies"][-1]["robots_blocks"]}, checked=len(tries), route="hosting")
+
+    # what Google says (rows from the URL Inspection tool)
+    for row in inspect or []:
+        url, declared, chosen_by_google = normal(row["url"]), row.get("userCanonical"), row.get("googleCanonical")
+        if chosen_by_google and declared and normal(chosen_by_google) != normal(declared):
+            found.add("google-other-canonical", "P1", template(url), "Google chose another page as the main one than the page names",
+                      {"url": url, "declared": declared, "google": chosen_by_google, "last_crawl": row.get("lastCrawlTime")}, route="cms-or-code")
+        if url in keys and row.get("verdict") and row["verdict"] != "PASS":
+            found.add("key-page-not-indexed", "P0", url, "Google has not indexed a page that brings customers",
+                      {"url": url, "state": row.get("coverageState"), "last_crawl": row.get("lastCrawlTime")}, route="cause")
+
+    # rank: priority x page value x how many pages
+    by_kind, by_page = defaultdict(lambda: [0, 0]), defaultdict(lambda: [0, 0])
+    for row in search or []:
+        for entry in (by_kind[template(normal(row["page"]))], by_page[slashless(normal(row["page"]))]):
+            entry[0] += row.get("clicks", 0)
+            entry[1] += row.get("impressions", 0)
+    clicks = sum(entry[0] for entry in by_kind.values()) or 1
+
+    def worth(item):
+        total = [0, 0]
+        for kind, size in item["kinds"].items():
+            own = {slashless(url) for url in item["urls"] if template(url) == kind}
+            for entry in [by_kind[kind]] if size > 2 or item["check"] == "templated-set" else [by_page[url] for url in own]:
+                total = [total[0] + entry[0], total[1] + entry[1]]
+        return total
+
+    items = []
+    for item in found.items.values():
+        seen = worth(item)
+        part = seen[0] / clicks if search else None
+        size = item["checked"] if item["check"] == "templated-set" else item["count"]
+        reach = min(1, math.log10(size + 1) / 2)  # 1 page 0.15, 10 pages 0.5, 100 pages 1
+        item["rank"] = round(PRIORITY[item["priority"]] * (0.5 + (part if part is not None else 0.5)) * (0.3 + 0.7 * reach), 2)
+        if search:
+            item["search_28d"] = {"clicks": seen[0], "impressions": seen[1]}
+        item["urls"] = item["urls"][:200]
+        items.append(item)
+    items.sort(key=lambda item: (-item["rank"], item["id"]))
+    return {"main": main, "mode": mode if only is None else "check", "at": now(), "requests": web.count, "pages_read": len(pages), "search_rows": len(search or []),
+            "scopes": sorted(per_template), "hosts_read": sorted(per_host), "facts": facts, "findings": items}
+
+
+# ---- the issue list --------------------------------------------------------------------------------------------
+
+FULL_ONLY = ("two-addresses", "broken-link", "temporary-redirect", "pages-compete", "templated-set", "old-version-indexable", "theme-part-indexable", "schema-broken")
+OPEN = ("found", "proposed", "applied")
+
+
+def load(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as file:
+            return json.load(file)
+    except FileNotFoundError:
+        if default is None:
+            raise
+        return default
+
+
+def save(path, data):
+    temporary = f"{path}.tmp"
+    with open(temporary, "w", encoding="utf-8") as file:
+        json.dump(data, file, ensure_ascii=False, indent=1)
+        file.write("\n")
+    os.replace(temporary, path)
+
+
+def step(issue, state, note=""):
+    issue["state"] = state
+    issue["history"].append({"at": now(), "state": state, **({"note": note} if note else {})})
+
+
+def covered(issue, snapshot):
+    """Whether this snapshot read enough to say that the issue is gone."""
+    if issue["check"] in FULL_ONLY and snapshot["mode"] != "full":
+        return False
+    if issue["check"] in ("google-other-canonical", "key-page-not-indexed") or issue["check"] in ("visited-page-down", "sitemap-missing") and not snapshot["search_rows"]:
+        return False
+    if snapshot["mode"] == "watch" and issue["count"] < 3 and issue["priority"] != "P0":
+        return False
+    if issue["check"] == "open-copy":
+        return any(item["host"] == issue["scope"] and item["tried"] for item in snapshot["facts"]["copies"])
+    scope = issue["scope"].split(" ")[0]
+    return scope in snapshot["scopes"] or scope in snapshot["hosts_read"] or scope in snapshot["facts"]["robots"] or scope.startswith("http") or issue["check"].startswith("sitemap")
+
+
+def merge(snapshot, issues):
+    """New, back, gone and still open. Only this function sets `live`: a later read no longer shows the issue."""
+    known = {issue["id"]: issue for issue in issues["issues"]}
+    out = {"new": [], "back": [], "gone": [], "open": 0}
+    for item in snapshot["findings"]:
+        fields = {key: item[key] for key in ("check", "priority", "scope", "what", "count", "checked", "kinds", "route", "examples", "rank", "search_28d", "urls") if key in item}
+        issue = known.get(item["id"])
+        if issue is None:
+            issue = {"id": item["id"], **fields, "first_seen": snapshot["at"], "times_back": 0, "history": []}
+            step(issue, "accepted" if item.get("accepted") else "found")
+            issues["issues"].append(issue)
+            if issue["state"] == "found":
+                out["new"].append(item["id"])
+        else:
+            issue.update(fields)
+            if issue["state"] in ("live", "confirmed"):
+                issue["times_back"] += 1
+                step(issue, "found", "It came back")
+                out["back"].append(item["id"])
+        issue["last_seen"] = snapshot["at"]
+    seen = {item["id"] for item in snapshot["findings"]}
+    for issue in issues["issues"]:
+        if issue["id"] not in seen and issue["state"] in OPEN and covered(issue, snapshot):
+            step(issue, "live", "The live site no longer shows it")
+            out["gone"].append(issue["id"])
+    out["open"] = sum(issue["state"] in OPEN for issue in issues["issues"])
+    issues["updated_at"] = snapshot["at"]
+    issues.setdefault("runs", []).append({"at": snapshot["at"], "mode": snapshot["mode"], "pages": snapshot["pages_read"],
+                                          "requests": snapshot["requests"], "open": out["open"],
+                                          **{key: len(out[key]) for key in ("new", "back", "gone")}})
+    issues["runs"] = issues["runs"][-200:]
+    return out
+
+
+def counts(issues):
+    states = Counter(issue["state"] for issue in issues["issues"] if issue["priority"] != "digest")
+    reached = {state: sum(any(entry["state"] == state for entry in issue["history"]) for issue in issues["issues"] if issue["priority"] != "digest")
+               for state in ("found", "proposed", "applied", "live", "confirmed")}
+    return {"now": dict(states), "ever": reached,
+            "p0_open": sum(issue["priority"] == "P0" and issue["state"] in OPEN for issue in issues["issues"])}
+
+
+def check_one(site, web, issue):
+    """The issue's pass test: read the same pages again, and some more of the same kind. It passes when none shows the issue."""
+    urls = issue["urls"][:25] or [example["url"] for example in issue["examples"]]
+    if issue["check"] == "open-copy":
+        site = {**site, "hosts": [item for item in site["hosts"] if item["host"] == issue["scope"] or item.get("role") != "copy"]}
+        urls = []
+    elif issue["check"] in FULL_ONLY:
+        raise SystemExit("This issue needs a full crawl: run crawl --mode full, then merge.")
+    again = crawl(site, web, "check", only=urls or [f"https://{site['main']}/"])
+    left = [item for item in again["findings"] if item["check"] == issue["check"] and (item["scope"] == issue["scope"] or issue["check"].startswith(("canonical", "sitemap")))]
+    return {"id": issue["id"], "pass": not left, "at": again["at"], "pages": len(urls), "left": sum(item["count"] for item in left),
+            "examples": [example for item in left for example in item["examples"]][:3]}
+
+
+# ---- command line ----------------------------------------------------------------------------------------------
+
+def site_record(path):
+    site = load(path)
+    if not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", str(site.get("main", ""))):
+        raise SystemExit("SITE.json needs `main`: the host of the site, for example www.example.com.")
+    for item in site.get("hosts", []):
+        if item.get("role") not in ("main", "docs", "app", "blog", "redirect", "copy", "closed", "other"):
+            raise SystemExit(f"Unknown role for {item.get('host')}: use main, docs, app, blog, redirect, copy, closed or other.")
+    return site
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    one = sub.add_parser("discover"); one.add_argument("site"); one.add_argument("--out", required=True)
+    one = sub.add_parser("crawl"); one.add_argument("site"); one.add_argument("--out", required=True)
+    one.add_argument("--mode", choices=("watch", "full"), required=True); one.add_argument("--search"); one.add_argument("--inspect")
+    one = sub.add_parser("merge"); one.add_argument("snapshot"); one.add_argument("issues")
+    one = sub.add_parser("check"); one.add_argument("site"); one.add_argument("issues"); one.add_argument("id")
+    one = sub.add_parser("mark"); one.add_argument("issues"); one.add_argument("id")
+    one.add_argument("state", choices=("proposed", "applied", "accepted", "confirmed")); one.add_argument("--note", required=True)
+    one = sub.add_parser("report"); one.add_argument("issues"); one.add_argument("--json", action="store_true")
+    one = sub.add_parser("show"); one.add_argument("file"); one.add_argument("id", nargs="?")
+    args = parser.parse_args(argv)
+
+    if args.command == "discover":
+        result = discover(site_record(args.site), Fetcher())
+        save(args.out, result)
+        for item in result["hosting"]:
+            print(f"{item['hosting']} serves {', '.join(item['serves'][:4])}: find this site's {item['temporary_address']} address and add it to hosts")
+        for item in result["hosts"]:
+            print(f"{item['host']}: {item['role']}" + (" (open to search engines)" if item["open"] else "") + f" · {item['how']} · same page {item['same_pages']}/{item['tried']}")
+    elif args.command == "crawl":
+        result = crawl(site_record(args.site), Fetcher(), args.mode, load(args.search) if args.search else None, load(args.inspect) if args.inspect else None)
+        save(args.out, result)
+        print(f"{result['pages_read']} pages read, {result['requests']} requests, {len(result['findings'])} findings")
+        for item in result["findings"]:
+            print(f"  {item['priority']:6} {item['id']} · {item['count']} page(s)" + (" · accepted" if item.get("accepted") else ""))
+    elif args.command == "merge":
+        issues = load(args.issues, {"issues": []})
+        out = merge(load(args.snapshot), issues)
+        save(args.issues, issues)
+        by_id = {issue["id"]: issue for issue in issues["issues"]}
+        out["alert"] = [name for name in (*out["new"], *out["back"]) if by_id[name]["priority"] == "P0"]
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+    elif args.command == "check":
+        issue = next((item for item in load(args.issues)["issues"] if item["id"] == args.id), None)
+        if issue is None:
+            raise SystemExit(f"No issue {args.id}")
+        result = check_one(site_record(args.site), Fetcher(), issue)
+        print(json.dumps(result, ensure_ascii=False, indent=1))
+        return 0 if result["pass"] else 1
+    elif args.command == "show":
+        data = load(args.file)
+        items = data.get("issues", data.get("findings", []))
+        if args.id:
+            item = next((item for item in items if item["id"] == args.id), None)
+            if item is None:
+                raise SystemExit(f"No issue {args.id}. Here: " + ", ".join(item["id"] for item in items))
+            print(json.dumps({**item, "urls": item["urls"][:10], "more_urls": max(0, len(item["urls"]) - 10)}, ensure_ascii=False, indent=1))
+        else:
+            facts = data.get("facts", {})
+            print(json.dumps({key: data[key] for key in ("main", "mode", "at", "pages_read", "requests", "search_rows", "updated_at") if key in data}))
+            for host, item in facts.get("robots", {}).items():
+                print(f"robots.txt {host}: {item['status']}")
+            for item in facts.get("copies", []):
+                print(f"copy {item['host']}: {item['open']} of {item['tried']} tried pages open to search engines; robots.txt blocks {', '.join(item['robots_blocks']) or 'nobody'}")
+            for item in sorted(items, key=lambda item: -item.get("rank", 0)):
+                visits = f" · {item['search_28d']['clicks']} visits in 28 days" if "search_28d" in item else ""
+                print(f"{item['rank']:7} {item['priority']:6} {item.get('state', ''):9} {item['id']} · {item['count']} page(s){visits}")
+    elif args.command == "mark":
+        issues = load(args.issues)
+        issue = next((item for item in issues["issues"] if item["id"] == args.id), None)
+        if issue is None:
+            raise SystemExit(f"No issue {args.id}")
+        if args.state == "confirmed" and issue["state"] != "live":
+            raise SystemExit("Only an issue that is live can be confirmed.")
+        step(issue, args.state, args.note)
+        save(args.issues, issues)
+        print(f"{args.id}: {args.state}")
+    else:
+        issues = load(args.issues)
+        ranked = sorted((item for item in issues["issues"] if item["state"] in OPEN), key=lambda item: (-item.get("rank", 0), item["id"]))
+        if args.json:
+            print(json.dumps({"counts": counts(issues), "open": ranked}, ensure_ascii=False, indent=1))
+        else:
+            print(json.dumps(counts(issues)))
+            for item in ranked:
+                print(f"{item['rank']:7} {item['priority']:6} {item['state']:9} {item['id']} · {item['count']} page(s) · {item['what']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
