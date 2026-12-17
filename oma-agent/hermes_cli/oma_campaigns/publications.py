@@ -594,6 +594,54 @@ def _check_opening(directory: Path, config: dict, scheduled_at: str | None, publ
                                     "or first save the post that does.")
 
 
+_REPEAT_DAYS = 90
+_REPEAT_LINE = 25  # characters; shorter lines (a sign-off, "New:") may repeat
+_REPEAT_TEXT = 80  # characters; a short post such as "Shipped." may say what another said
+
+
+def _post_lines(text: str) -> set[str]:
+    """A post's long lines without links, as compared for repeats."""
+    lines = (re.sub(r"\s+", " ", line).strip(" \t-–—•*").lower() for line in text.splitlines())
+    return {line for line in lines if len(line) >= _REPEAT_LINE and not re.search(r"https?://", line)}
+
+
+def _check_repeat(directory: Path, draft: dict, publication_id: str | None) -> None:
+    """A post never repeats another post of the campaign from the last 90 days, on its platform or another one:
+    two shared long lines, or long text that is mostly the same, are refused. The same post sent to two chosen
+    accounts of one platform is one post."""
+    if draft.get("kind") != "post" or not isinstance((draft.get("content") or {}).get("text"), str):
+        return
+    from difflib import SequenceMatcher
+
+    text = draft["content"]["text"]
+    mine = _post_lines(text)
+    since = (datetime.fromisoformat(_now()) - timedelta(days=_REPEAT_DAYS)).isoformat()
+    with connect_campaign_data(directory) as conn:
+        if conn:
+            conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            f"SELECT p.*, r.draft AS revision_draft FROM publications p JOIN publication_revisions r "
+            "ON r.publication_id = p.id AND r.revision = p.revision "
+            f"WHERE p.status IN ({','.join('?' for _ in _OPEN_STATUSES)}, 'published') AND p.id IS NOT ? "
+            "AND p.created_at >= ?", (*_OPEN_STATUSES, publication_id, since)).fetchall() if conn else []
+    for row in rows:
+        other = json.loads(row["revision_draft"])
+        if other.get("kind") != "post" or not isinstance((other.get("content") or {}).get("text"), str):
+            continue
+        accounts = ((other.get("account") or {}).get("id"), (draft.get("account") or {}).get("id"))
+        if other.get("platform") == draft.get("platform") and None not in accounts and accounts[0] != accounts[1]:
+            continue  # one post sent to two chosen accounts of a platform
+        shared = sorted(mine & _post_lines(other["content"]["text"]), key=len, reverse=True)
+        theirs = other["content"]["text"]
+        similar = min(len(text), len(theirs)) >= _REPEAT_TEXT and SequenceMatcher(None, text, theirs).ratio() >= 0.75
+        if len(shared) >= 2 or similar:
+            when = f" for {scheduled[:10]}" if (scheduled := _column(row, "scheduled_at")) else ""
+            line = f": \"{shared[0]}\"" if shared else ""
+            raise PublicationError(422, f"This post repeats the {other.get('platform', 'other')} post{when}{line}. "
+                                        "Write it again in new words for its platform: no two posts of a campaign "
+                                        "share their text, on one platform or across platforms.")
+
+
 def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *,
                      publication_id: str | None = None, revision: int | None = None) -> dict:
     directory, config = _campaign(home, campaign_id)
@@ -609,6 +657,8 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
     payload, ready, warnings = _prepare_draft(draft)
     _check_opening(directory, config, scheduled_at, publication_id)
+    if isinstance(draft, dict):
+        _check_repeat(directory, draft, publication_id)
     if not ready:
         # Saved work always enters approval or delivery; an unrouted copy would wait where no one acts on it.
         raise PublicationError(422, _NO_DESTINATION)
