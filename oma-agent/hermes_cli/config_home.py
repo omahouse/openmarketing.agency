@@ -11,7 +11,7 @@ OMA_CAMPAIGN_SKILL = "oma-campaigns"
 # `vision` lets an agent look at the images and video frames it makes (gallery, posts, film stills) before handing
 # them over; a render judged only by measurements ships unreadable text and clipped frames.
 OMA_BASE_TOOLSETS = ("file", "terminal", "web", "skills", "memory", "session_search", "browser", "vision")
-OMA_EAGER_TOOLSETS = ("file", "skills", "memory")
+OMA_EAGER_TOOLSETS = ("file", "terminal", "skills", "memory")
 # `approvals.deny` globs that keep OMA agents off the operator's own browsers. Agents browse with OMA's packaged
 # Chromium (`browser_exec`); an installed browser started from `terminal` runs under the profile's HOME, which has no
 # keychain, so macOS interrupts the operator with a "Keychain Not Found" dialog on every launch. The globs match

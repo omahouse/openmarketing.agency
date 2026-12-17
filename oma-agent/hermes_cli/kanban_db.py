@@ -3114,6 +3114,7 @@ def block_task(
     conn: sqlite3.Connection, task_id: str, *, reason: Optional[str] = None,
     kind: Optional[str] = None, expected_run_id: Optional[int] = None,
     comment_author: Optional[str] = None, user_summary: Optional[str] = None, options: Optional[list[str]] = None,
+    questions: Optional[list[dict]] = None,
 ) -> bool:
     """``running``/``ready`` -> ``blocked`` (or ``todo`` / ``triage``, see :func:`_route_block`).
     ``kind='dependency'`` with no incomplete parent is re-kinded to ``needs_input`` (sticky) so
@@ -3158,6 +3159,7 @@ def block_task(
             _append_event(conn, task_id, "blocked", {
                 "kind": kind, "reason": reason, "classified_in_place": True,
                 **({"options": list(options)} if options and kind == "needs_input" else {}),
+                **({"questions": list(questions)} if questions and kind == "needs_input" else {}),
             })
             if comment_author and reason:
                 add_comment(conn, task_id, comment_author, reason, user_summary=user_summary)
@@ -3180,6 +3182,8 @@ def block_task(
             payload.update(requested_kind=requested_kind, rekind_reason=rekind_reason)
         if options and kind == "needs_input" and new_status == "blocked":
             payload["options"] = list(options)
+        if questions and kind == "needs_input" and new_status == "blocked":
+            payload["questions"] = list(questions)
         sql = f"""
                 UPDATE tasks
                    SET status        = '{new_status}',

@@ -1,6 +1,7 @@
 """Campaign publication records and the publisher's Kanban handoff (no provider calls)."""
 
 import argparse
+from collections import Counter
 from contextlib import ExitStack, closing
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -174,14 +175,18 @@ _METRIC_LIMIT = 5000
 
 
 def metric_records(directory: Path) -> list[dict]:
-    """The campaign's publications as facts a data collector can count, newest first: never their content,
-    accounts or delivery tokens."""
+    """The campaign's publications as facts a data collector can count or look up, newest first: never their
+    content, accounts or delivery tokens. ``provider_id`` is the platform's ID for the published post and ``media``
+    counts its files by kind, so a collector can find the campaign's own posts on a brand account and check each
+    one's format with the platform."""
     with connect_campaign_data(directory) as conn:
         rows = conn.execute(_SELECT + " ORDER BY p.seq DESC LIMIT ?", (_METRIC_LIMIT,)).fetchall() if conn else []
     records = []
     for row in rows:
         draft, result = json.loads(row["draft"]), json.loads(row["result"]) if row["result"] else {}
         published = row["status"] == "published"
+        media = Counter(item.get("kind") for item in (draft.get("content") or {}).get("media") or []
+                        if isinstance(item, dict))
         records.append({
             **{key: row[key] for key in ("id", "revision", "status", "created_at", "updated_at", "approved_at")},
             "kind": draft.get("kind"), "platform": draft.get("platform"), "author": _column(row, "author"),
@@ -189,6 +194,8 @@ def metric_records(directory: Path) -> list[dict]:
             "scheduled_at": _schedule(row),
             "published_at": (result.get("published_at") or row["updated_at"]) if published else None,
             "url": result.get("url"),
+            "provider_id": result.get("provider_id"),
+            "media": {kind: media[kind] for kind in ("image", "video", "document")},
         })
     return records
 
@@ -530,6 +537,40 @@ def _listed(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
+FIRST_POST_DAYS_ENV = "OMA_FIRST_POST_MAX_DAYS"
+_FIRST_POST_DAYS = 7
+
+
+def first_post_days() -> float:
+    """How many days after a campaign's first start its first post must go live: ``OMA_FIRST_POST_MAX_DAYS``, else 7."""
+    try:
+        days = float(os.environ.get(FIRST_POST_DAYS_ENV, ""))
+    except ValueError:
+        return _FIRST_POST_DAYS
+    return days if 0 < days <= 365 else _FIRST_POST_DAYS
+
+
+def _check_opening(directory: Path, config: dict, scheduled_at: str | None, publication_id: str | None):
+    """While a campaign's opening window is open, its first post must go live in it. A post set after the window is
+    refused until some post of the campaign goes live inside it."""
+    started, days = config.get("kickoff_queued_at"), first_post_days()
+    if not (scheduled_at and started):
+        return
+    deadline = datetime.fromisoformat(started) + timedelta(days=days)
+    if datetime.fromisoformat(_now()) >= deadline or datetime.fromisoformat(scheduled_at) <= deadline:
+        return
+    with connect_campaign_data(directory) as conn:
+        earlier = conn and conn.execute(
+            f"SELECT 1 FROM publications WHERE status IN ({','.join('?' for _ in _OPEN_STATUSES)}, 'published') "
+            "AND scheduled_at IS NOT NULL AND scheduled_at <= ? AND id IS NOT ? LIMIT 1",
+            (*_OPEN_STATUSES, deadline.astimezone(UTC).isoformat(), publication_id)).fetchone()
+    if earlier is None:
+        raise PublicationError(422, f"This campaign started {started[:16].replace('T', ' ')} UTC and its first post "
+                                    f"must go live within {days:g} days, by {deadline.astimezone(UTC):%Y-%m-%d %H:%M} "
+                                    "UTC. No post goes live by then yet. Set this post's scheduled_at in that window, "
+                                    "or first save the post that does.")
+
+
 def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *,
                      publication_id: str | None = None, revision: int | None = None) -> dict:
     directory, config = _campaign(home, campaign_id)
@@ -544,6 +585,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
     payload, ready, warnings = _prepare_draft(draft)
+    _check_opening(directory, config, scheduled_at, publication_id)
     if not ready:
         # Saved work always enters approval or delivery; an unrouted copy would wait where no one acts on it.
         raise PublicationError(422, _NO_DESTINATION)

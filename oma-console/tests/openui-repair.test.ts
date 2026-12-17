@@ -25,7 +25,15 @@ test("repairs curly delimiters and unescaped inner quotes without changing valid
   assert.equal(repairStrings('h = InlineHeader(\u201CVoice\u201D)'), 'h = InlineHeader("Voice")');
   assert.equal(repairStrings('t = TextContent("We say "plainly" here.")'), 't = TextContent("We say \\"plainly\\" here.")');
   assert.equal(repairStrings('t = TextContent("He said \u201Chi\u201D today.")'), 't = TextContent("He said \u201Chi\u201D today.")');
-  for (const valid of [program, exampleProgram, observationDashboard, 'x = Stack([\n  "a",\n  "b"\n])', 'e = TextContent("")']) {
+  // A quoted phrase before a delimiter inside the text, as in "(pronounced “kloz-vah”)", stays part of the string.
+  assert.equal(repairStrings('t = TextContent("CLOZVA (pronounced \u201Ckloz-vah\u201D) is a brand.")'),
+    't = TextContent("CLOZVA (pronounced \u201Ckloz-vah\u201D) is a brand.")');
+  assert.equal(repairStrings('t = TextContent("CLOZVA (pronounced "kloz-vah") is a brand.")'),
+    't = TextContent("CLOZVA (pronounced \\"kloz-vah\\") is a brand.")');
+  assert.equal(repairStrings('t = SideBySide("CLOZVA, pronounced "kloz-vah", is a brand.", "Old")'),
+    't = SideBySide("CLOZVA, pronounced \\"kloz-vah\\", is a brand.", "Old")');
+  for (const valid of [program, exampleProgram, observationDashboard, 'x = Stack([\n  "a",\n  "b"\n])', 'e = TextContent("")',
+    's = SideBySide("Old", "New text\nwith a second line")\nt = TextContent("A", "B")', 'x = Stack(["a", "b"])\ny = TextContent("Say \\"hi\\"")']) {
     assert.equal(repairStrings(valid), valid);
   }
 });
@@ -47,6 +55,11 @@ test("documents with common model slips validate after repair", () => {
     program.replace('"We speak plainly."', '"We speak "plainly"."'),
   ];
   for (const slip of slips) assert.match(validateDocumentLayout(slip, markdown), /^root = Stack\(/);
+  const brand = "# Brand\n\nCLOZVA (pronounced \u201Ckloz-vah\u201D) is a footwear brand.\n";
+  for (const text of ["(pronounced \u201Ckloz-vah\u201D) is", '(pronounced "kloz-vah") is', ', pronounced "kloz-vah", is']) {
+    const page = `root = Stack([h, t], "column", "xl")\nh = InlineHeader("Product")\nt = TextContent("CLOZVA ${text} a footwear brand.")`;
+    assert.match(validateDocumentLayout(page, brand), /^root = Stack\(/);
+  }
 });
 
 test("parse errors name the statement and component a model must change", () => {

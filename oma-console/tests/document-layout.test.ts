@@ -333,9 +333,13 @@ test("streams the page as the agent writes it, retries one invalid draft, and sa
   update.run(reader, null, "owner", hash);
   assert.equal(readDocumentLayout("owner", markdown).layout, undefined);
 
-  const events: { type: string }[] = [];
+  // The reader only sees that a draft is being corrected; the server log keeps the reason for each rejected draft.
+  const warn = t.mock.method(console, "warn", () => {});
+  const events: { type: string; message?: string }[] = [];
   const layout = await generateDocumentLayout("owner", markdown, (event) => events.push(event), true);
   assert.deepEqual(events.map(({ type }) => type), ["delta", "delta", "retry", "delta", "delta"]);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.deepEqual(warn.mock.calls[0].arguments, ["Document layout draft 1 of 2 failed the structure check:", events[2].message]);
   assert.deepEqual(requests.map(({ message }) => message), [markdown, markdown]);
   assert.deepEqual(Object.keys(requests[0]).sort(), ["message", "prompt"]);
   assert.equal(requests[0].prompt, documentLayoutPrompt);

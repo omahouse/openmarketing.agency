@@ -53,14 +53,27 @@ export function repairStrings(source: string) {
 
 /**
  * A quote closes its string unless prose continues after it: a word, a period, or another quote on the
- * same line, or a line of text that is neither a delimiter nor a new statement.
+ * same line, or a line of text that is neither a delimiter nor a new statement. A delimiter after the quote
+ * only closes the string when the rest of the statement holds whole strings, so `"(say “hi”) now."` stays one string.
  */
 function closesString(source: string, index: number) {
   const rest = source.slice(index + 1);
   const next = /^[ \t]*(\S?)/.exec(rest)![1];
-  if (next) return !/[\p{L}\p{N}.'’"“”]/u.test(next);
+  if (next) return !/[\p{L}\p{N}.'’"“”]/u.test(next) && balancedQuotes(statementRest(rest));
   const following = rest.replace(/^[ \t]*\n/, "");
   return !following.trim() || statementLine.test(following.split("\n", 1)[0]) || /^\s*[,)\]}]/.test(following);
+}
+
+/** The text up to the next statement, so a later string that spans lines is counted whole. */
+function statementRest(rest: string) {
+  const lines = rest.split("\n");
+  const end = lines.findIndex((line, index) => index > 0 && statementLine.test(line));
+  return (end < 0 ? lines : lines.slice(0, end)).join("\n");
+}
+
+/** Whether text has an even number of unescaped quotes, as it does when it holds only complete strings. */
+function balancedQuotes(text: string) {
+  return (text.replace(/\\./g, "").match(/["“”]/g)?.length ?? 0) % 2 === 0;
 }
 
 /**

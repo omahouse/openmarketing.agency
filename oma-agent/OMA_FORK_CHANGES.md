@@ -2,7 +2,7 @@
 
 This guide covers **OMA Agent v0.1.9**, compared with the upstream Hermes Agent commit it last incorporated (`fe8b920cae09`). It covers the fork’s behavior and settings, not every inherited Hermes option or every change on newer upstream `main`.[7][11]
 
-**In short:** OMA exposes `file`, `skills`, and `memory` upfront and defers the other starter toolsets, including `clarify` and `kanban` in built-in `default`. It ships a smaller skill catalog, opens the compact `mono` TUI for interactive chat, installs campaigns from local runtime content, and does not collect or send Nous Shared Metrics. An upgrade does **not** replace an existing profile’s saved tool list or recreate an installed team.[1][2][8]
+**In short:** OMA exposes `file`, `terminal`, `skills`, and `memory` upfront and defers the other starter toolsets, including `clarify` and `kanban` in built-in `default`. It ships a smaller skill catalog, opens the compact `mono` TUI for interactive chat, installs campaigns from local runtime content, and does not collect or send Nous Shared Metrics. An upgrade does **not** replace an existing profile’s saved tool list or recreate an installed team.[1][2][8]
 
 ## 1. What a profile starts with
 
@@ -27,7 +27,7 @@ agent:
 tools:
   tool_search:
     enabled: "on"
-    eager_toolsets: [file, skills, memory]
+    eager_toolsets: [file, terminal, skills, memory]
     listing: "off"
 kanban:
   orchestrator_profile: default
@@ -77,13 +77,13 @@ The Camofox migration preserves the built-in `browser` toolset and adds the `cam
 
 ## 3. Tool Search: when schemas are visible
 
-Once tools are selected, Tool Search can keep their full schemas out of the initial model request. **Eager** means the model gets a schema directly. **Deferred** means the model can find the tool with `tool_search`, inspect it with `tool_describe`, and invoke it with `tool_call`. The current starter exposes only `file`, `skills`, and `memory` upfront; `terminal`, `web`, `browser`, and `session_search` are deferred. The bridge stays visible with its upfront catalog hidden. Making the `skills` tools eager does not preload any skills.[1][3]
+Once tools are selected, Tool Search can keep their full schemas out of the initial model request. **Eager** means the model gets a schema directly. **Deferred** means the model can find the tool with `tool_search`, inspect it with `tool_describe`, and invoke it with `tool_call`. The current starter exposes only `file`, `terminal`, `skills`, and `memory` upfront; `web`, `browser`, and `session_search` are deferred. The bridge stays visible with its upfront catalog hidden. Making the `skills` tools eager does not preload any skills.[1][3]
 
 All keys in this table live under `tools.tool_search`.
 
 | Key | Runtime default | Fresh starter | Behavior |
 | --- | --- | --- | --- |
-| `eager_toolsets` **(fork-added)** | `null` | `[file, skills, memory]` | A list keeps members of those selected toolsets eager and defers other selected tools. `[]` defers all selected task tools; the search bridge remains direct when active. Omitted, `null`, or a blank YAML value retains the legacy deferral policy, including `defer_toolsets`. An explicit list takes precedence over both deferral settings. |
+| `eager_toolsets` **(fork-added)** | `null` | `[file, terminal, skills, memory]` | A list keeps members of those selected toolsets eager and defers other selected tools. `[]` defers all selected task tools; the search bridge remains direct when active. Omitted, `null`, or a blank YAML value retains the legacy deferral policy, including `defer_toolsets`. An explicit list takes precedence over both deferral settings. |
 | `defer_toolsets` **(fork-added)** | `[]` | Not written | Adds whole toolsets to legacy deferrals, including new members they gain. `[]` or `null` adds none. Ignored when an explicit `eager_toolsets` list is set. |
 | `defer` (inherited) | Curated list | Not written | Legacy list of individual tool names. An explicit list replaces the curated one. `[]` clears the built-in per-tool list, not inherent deferral of MCP/non-core plugin tools under legacy policy. |
 | `enabled` (inherited) | `"auto"` | `"on"` | `"auto"` and `"on"` activate the bridge when there is anything to defer. `"off"` bypasses the disclosure policy and makes selected local tool schemas direct; it does not disable tools. |
@@ -200,7 +200,7 @@ The [Composio category snapshot](hermes_cli/oma_campaigns/schemas/composio-categ
 
 **Campaign defaults:** Install and sync resolve model, reasoning, and each named MCP server in agent → campaign → saved `default` order, not from the current chat. A named server override replaces the whole definition, including an `enabled: false` opt-out. Syncing the `default` agent also refreshes inherited model and MCP settings across installed teams without applying pending campaign or agent overrides, jobs, or personas. Install seeds credentials and sync replaces credentials for the inherited model and enabled MCP servers from `default`'s saved `.env`. Explicit overrides protect their credentials, including shared variable names; missing values never erase keys. Secret values stay in `.env`, and inherited settings are never pinned as authored overrides.
 
-**OMA toolset floor:** Setup, campaign installation, and explicit OMA sync keep `file`, `terminal`, `web`, `skills`, `memory`, `session_search`, and `browser` enabled, with Tool Search on and only `file`, `skills`, and `memory` eager. OMA adds `kanban` for the campaign orchestrator, and `mcp-<server>` for every MCP server the profile resolves as enabled — an explicit allowlist is otherwise authoritative, so a configured server’s tools would stay unreachable. A server set to `enabled: false` is never admitted. Workers can complete claimed tasks without standing board access. An authored `[]` at campaign install or OMA sync means no extra toolsets, not zero tools. Explicit exclusions that conflict with the floor are rejected, not removed. OMA starter configs and every OMA sync also add `OMA_DENIED_COMMANDS` (`hermes_cli/config_home.py`) to `approvals.deny`, after any user-defined rules: agents browse with the packaged Chromium and never start the operator's installed browsers from `terminal`, which under a profile's keychain-less HOME would raise a macOS "Keychain Not Found" dialog on every launch. Existing profiles are not silently rewritten on upgrade; sync the saved OMA records to apply the policy.
+**OMA toolset floor:** Setup, campaign installation, and explicit OMA sync keep `file`, `terminal`, `web`, `skills`, `memory`, `session_search`, and `browser` enabled, with Tool Search on and only `file`, `terminal`, `skills`, and `memory` eager. OMA adds `kanban` for the campaign orchestrator, and `mcp-<server>` for every MCP server the profile resolves as enabled — an explicit allowlist is otherwise authoritative, so a configured server’s tools would stay unreachable. A server set to `enabled: false` is never admitted. Workers can complete claimed tasks without standing board access. An authored `[]` at campaign install or OMA sync means no extra toolsets, not zero tools. Explicit exclusions that conflict with the floor are rejected, not removed. OMA starter configs and every OMA sync also add `OMA_DENIED_COMMANDS` (`hermes_cli/config_home.py`) to `approvals.deny`, after any user-defined rules: agents browse with the packaged Chromium and never start the operator's installed browsers from `terminal`, which under a profile's keychain-less HOME would raise a macOS "Keychain Not Found" dialog on every launch. Existing profiles are not silently rewritten on upgrade; sync the saved OMA records to apply the policy.
 
 **Shared skills only:** The [repository bundle](oma-bundle/README.md) ships reusable skills, not campaign or agent templates. Source install completion seeds it at `$HERMES_HOME/oma-bundle` if absent and otherwise adds missing packages; existing content is preserved, except the OMA-owned `skills/oma/` packages, which setup and upgrades replace with the installed version. Any old templates are ignored.[3][5]
 

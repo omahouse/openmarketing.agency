@@ -1016,7 +1016,7 @@ def test_install_generated_records_without_bundle_campaigns(bundle, capsys):
         config = read_user_config_raw(home / "profiles" / agent_id / "config.yaml")
         expected = BASE_TOOLSETS | ({"kanban"} if agent_id in ("demo__orchestrator", "demo__worker") else set())
         assert expected <= _get_platform_tools(config, "cli")
-        assert config["tools"]["tool_search"]["eager_toolsets"] == ["file", "skills", "memory"]
+        assert config["tools"]["tool_search"]["eager_toolsets"] == ["file", "terminal", "skills", "memory"]
     for agent_id in DEMO_AGENTS:
         profile = home / "profiles" / agent_id
         scratch = source / "agents" / agent_id / "tmp"
@@ -1556,7 +1556,7 @@ def test_campaign_sync_applies_each_roles_toolsets_without_replacing_native_sect
     assert applied["agent"]["disabled_toolsets"] == []
     assert applied["agent"]["max_turns"] == 11
     policy = applied["tools"]["tool_search"]
-    assert (policy["eager_toolsets"], policy["defer_toolsets"], policy["listing"]) == (["file", "skills", "memory"], ["web"], "off")
+    assert (policy["eager_toolsets"], policy["defer_toolsets"], policy["listing"]) == (["file", "terminal", "skills", "memory"], ["web"], "off")
     assert sync(["demo"]) == 0
     assert json.loads(capsys.readouterr().out)["updated_agents"] == []
 
@@ -1961,12 +1961,12 @@ def test_install_snapshots_saved_defaults_without_overriding_role_settings(
     for path in (owner, home / "profiles/demo__orchestrator/config.yaml"):
         data = read_mapping(path)
         assert data["agent"].get("reasoning_effort") == (None if path == owner else "high")
-        assert data["tools"]["tool_search"] == {"enabled": "on", "eager_toolsets": ["file", "skills", "memory"]}
+        assert data["tools"]["tool_search"] == {"enabled": "on", "eager_toolsets": ["file", "terminal", "skills", "memory"]}
         assert key not in path.read_text(encoding="utf-8")
     for path in (worker, home / "profiles/demo__worker/config.yaml"):
         data = read_mapping(path)
         assert data["agent"]["reasoning_effort"] == "low"
-        assert data["tools"]["tool_search"]["eager_toolsets"] == ["file", "skills", "memory"]
+        assert data["tools"]["tool_search"]["eager_toolsets"] == ["file", "terminal", "skills", "memory"]
     assert read_mapping(home / "profiles/demo__orchestrator/config.yaml")["model"] == expected
     env = load_env_file(home / "profiles/demo__orchestrator/.env")
     assert env["CAMOFOX_API_KEY"] == "fixture-browser-key"

@@ -5,7 +5,8 @@
 - The activity watchers job (orchestrator profile): runs the tested activity watchers and never reaches a model.
 - The orchestrator's own scheduled jobs: only the campaign review (at least daily) gets steps. Every fire re-checks
   blocked cards whose blocker may have gone; the first fire of each UTC day also learns (``LEARN_STEP``), so a review
-  that runs many times a day still learns once. ``state.yaml`` is kept by completion follow-ups, not here. Added per
+  that runs many times a day still learns once. ``state.yaml`` is kept by the team lead's SOUL rule on any run that
+  moved work, not by a step here. Added per
   fire, so stored jobs and authored prompts never change.
 """
 

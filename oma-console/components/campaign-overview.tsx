@@ -14,6 +14,7 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil
 
 import type { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import type { updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { CrewAvatar, Cushion, objects } from "@/components/design-system";
 import { CampaignChatContext, type ChatAbout } from "@/components/campaign-chat-context";
 import { RunView } from "@/components/campaign-run-view";
@@ -415,9 +416,10 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
   const [error, setError] = useState("");
   const { board, id, title, assignee, summary, stopped, reason, latest, technical, block } = blocker;
   const options = block?.options ?? [];
+  const questions = stopped ? [] : block?.questions ?? [];
   const since = block?.at ? waitedFor(block.at) : "";
 
-  async function settle(key: string, send: () => Promise<{ error?: string; message?: string }>, done: string, heading = "Unblocked") {
+  async function settle(key: string, send: () => Promise<{ error?: string; message?: string }>, done: string, heading = "Answered") {
     setBusy(key);
     setError("");
     const result = await send().catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
@@ -430,7 +432,7 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
     ? tasks.answer(board, id, block.event, choice) : { error: "Refresh the page, then answer this task." }, "Sent. The task continues.");
 
   const tech = [`Task: ${id}`, `Board: ${board}`, ...(assignee ? [`Agent: ${assignee}`] : []),
-    ...(block?.at ? [`Blocked since: ${new Date(block.at * 1000).toISOString().replace("T", " ").slice(0, 16)} UTC`] : []),
+    ...(block?.at ? [`Waiting since: ${new Date(block.at * 1000).toISOString().replace("T", " ").slice(0, 16)} UTC`] : []),
     ...(reason && reason !== summary ? ["", stopped ? "Last error:" : "Reason:", reason] : []),
     ...(technical ? ["", "Latest comment:", technical] : [])].join("\n");
   return (
@@ -438,7 +440,8 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
       <div className="cmp-dcard-head">
         <CrewAvatar role={role} size={22} title={who} />
         <strong>{who}</strong>
-        <span>{stopped ? "paused by OMA" : since ? `stuck ${since}` : "blocked"}</span>
+        {/* A card that asks a person waits for them on purpose: it isn't stuck. */}
+        <span>{stopped ? "paused by OMA" : since ? `asks you · ${since}` : "asks you"}</span>
         {pager}
       </div>
       <div className="cmp-bq">
@@ -465,6 +468,8 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
             </button>
           ))}
         </div>}
+        {questions.length > 0 && <BlockQuestionsForm questions={questions} busy={Boolean(busy)}
+          onSend={async (body) => { await answer("form", { body }); return true; }} />}
         <form className="cmp-bq-ask" onSubmit={(event) => {
           event.preventDefault();
           const reply = String(new FormData(event.currentTarget).get("reply") ?? "").trim();
@@ -473,7 +478,7 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
         }}>
           <input name="reply" maxLength={maxTaskComment} disabled={Boolean(busy)} autoComplete="off"
             aria-label={stopped ? `Or tell ${who} what to change` : options.length ? `Or tell ${who} something else` : `Reply to ${who}`}
-            placeholder={stopped ? `Or tell ${who} what to change, then try again` : options.length ? `Or tell ${who} something else`
+            placeholder={stopped ? `Or tell ${who} what to change, then try again` : options.length || questions.length ? `Or tell ${who} something else`
               : `Reply to ${who}: answer, or say what to do instead`} />
           <button type="submit" className="cmp-bq-send" disabled={Boolean(busy)} aria-label={busy === "reply" ? "Sending…" : "Send and continue"}>
             <Send size={16} strokeWidth={2.4} aria-hidden="true" /></button>

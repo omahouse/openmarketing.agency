@@ -470,6 +470,31 @@ def _block_options(value: Any, kind: Any) -> list[str] | None:
     return labels
 
 
+_QUESTION_TYPES = ("text", "yes_no", "link")
+
+
+def _block_questions(value: Any, kind: Any) -> list[dict] | None:
+    """The form a ``needs_input`` block shows the human: 1-8 questions, each a label with a type, an optional hint
+    and whether it may be left empty."""
+    if value is None:
+        return None
+    _check(kind == "needs_input", "questions are only for kind='needs_input'; omit them for other blockers")
+    _check(isinstance(value, list) and 1 <= len(value) <= 8 and all(isinstance(item, dict) for item in value),
+           "questions must be a list of 1-8 objects")
+    questions = []
+    for item in value:
+        _check(set(item) <= {"label", "type", "hint", "optional"}, "a question has only label, type, hint and optional")
+        label = " ".join(_redact(str(item.get("label") or "")).split())
+        kind_ = item.get("type", "text")
+        hint = " ".join(_redact(str(item.get("hint") or "")).split())
+        _check(0 < len(label) <= 200 and len(hint) <= 200, "each question needs a label of 1-200 characters")
+        _check(kind_ in _QUESTION_TYPES, f"question type must be one of {list(_QUESTION_TYPES)}")
+        questions.append({"label": label, "type": kind_, **({"hint": hint} if hint else {}),
+                          **({"optional": True} if item.get("optional") is True else {})})
+    _check(len({q["label"].casefold() for q in questions}) == len(questions), "questions must be distinct")
+    return questions
+
+
 def _merge_artifacts(metadata: Any, artifacts: list[str]) -> dict:
     """Fold ``artifacts`` into ``metadata["artifacts"]`` (merged with, never overwriting, a
     list the worker passed manually). Artifacts ride inside metadata so the completed-event
@@ -914,6 +939,7 @@ def _handle_block(args: dict, **kw) -> str:
     kind = args.get("kind")
     _check(kind is None or kind in _TOOL_BLOCK_KINDS, f"kind must be one of {sorted(_TOOL_BLOCK_KINDS)} (or omit it)")
     options = _block_options(args.get("options"), kind)
+    questions = _block_questions(args.get("questions"), kind)
     with _board(args.get("board")) as (kb, conn):
         # The goal loop treats ANY blocked status as terminal, so kanban_block
         # would be an escape hatch around the completion judge: goal_mode tasks
@@ -931,7 +957,8 @@ def _handle_block(args: dict, **kw) -> str:
                f"finished or cannot proceed for another reason, call kanban_complete instead — "
                f"the completion judge will evaluate it.")
         ok = kb.block_task(conn, tid, reason=reason, kind=kind, expected_run_id=_worker_run_id(tid),
-                           comment_author=_persisted_identity(), user_summary=user_summary, options=options)
+                           comment_author=_persisted_identity(), user_summary=user_summary, options=options,
+                           questions=questions)
         _check(ok, f"could not block {tid} (unknown id or not in running/ready)")
         landed_kind = kb.get_task(conn, tid).block_kind
         extra: dict = {"block_kind": landed_kind}
@@ -1219,9 +1246,10 @@ def _handle_create(args: dict, **kw) -> str:
         _check(block_reason, "block_reason is required with initial_status='blocked': the question or step the "
                              "person sees on the card")
     else:
-        _check(block_reason is None and args.get("options") is None,
+        _check(block_reason is None and args.get("options") is None and args.get("questions") is None,
                "block_reason and options are only for initial_status='blocked'")
     options = _block_options(args.get("options"), "needs_input")
+    questions = _block_questions(args.get("questions"), "needs_input")
     from hermes_cli.oma_maintenance_slot import operator_board
     board = operator_board(assignee, args.get("board"))
     with _board(board) as (kb, conn):
@@ -1261,7 +1289,7 @@ def _handle_create(args: dict, **kw) -> str:
             created_by=_persisted_identity(), session_id=session_id)
         if block_reason:
             # The person's question, and any one-click answers, ride on the blocker like kanban_block's.
-            kb.block_task(conn, new_tid, kind="needs_input", reason=block_reason, options=options)
+            kb.block_task(conn, new_tid, kind="needs_input", reason=block_reason, options=options, questions=questions)
         landed = _fields(kb.get_task(conn, new_tid), _CREATED_FIELDS)
         wait = [e for e in kb.list_events(conn, new_tid) if e.kind == "dependency_wait"]
         gate = {"gated": True, "gated_by": wait[-1].payload["parent"]} if wait else {"gated": False}

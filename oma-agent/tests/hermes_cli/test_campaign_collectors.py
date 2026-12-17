@@ -152,9 +152,30 @@ def test_publication_measures_beyond_omas_counts_get_a_collector(home):
     leaked = collectors.try_collector(home, profile, "news", "cadence")
     assert "secret" not in leaked["error"] and "linkedin" in leaked["error"]
 
-    collectors.save_collector(home, "news", "open-rate", "def collect(ctx):\n    return ctx.publications()")
-    other = collectors.try_collector(home, profile, "news", "open-rate")
-    assert not other["passed"] and "oma-publications" in other["error"]
+
+PLATFORM = '''
+def collect(ctx):
+    mine = [item for item in ctx.publications() if item["provider_id"] == "ig-1"]
+    return [{"source": "listmonk", "account": ctx.campaign_id, "metric": "open_rate", "unit": "ratio", "dimensions": {},
+             "period_start": "2026-12-01", "period_end": "2026-12-02",
+             "value": mine[0]["media"]["video"] + mine[0]["media"]["image"] / 10}]
+'''
+
+
+def test_every_collector_reads_its_campaigns_publications_with_provider_ids_and_media(home):
+    """A platform measure tells the campaign's posts from the rest of the account by their provider IDs."""
+    with connect_campaign_data(home / "oma/campaigns/news", write=True) as conn:
+        conn.execute("INSERT INTO publications (id, revision, status, created_at, updated_at, result) "
+                     "VALUES ('a', 1, 'published', '2026-12-01T00:00:00+00:00', '2026-12-01T00:00:00+00:00', ?)",
+                     (json.dumps({"provider_id": "ig-1", "url": "https://instagram.test/p/1",
+                                  "published_at": "2026-12-01T09:00:00+00:00"}),))
+        media = [{"asset_id": "v1", "kind": "video"}, {"asset_id": "i1", "kind": "image"}, {"asset_id": "i2", "kind": "image"}]
+        conn.execute("INSERT INTO publication_revisions VALUES ('a', 1, ?)", (json.dumps(
+            {"kind": "post", "platform": "instagram", "content": {"text": "secret", "media": media}}),))
+    collectors.save_collector(home, "news", "open-rate", PLATFORM)
+    result = collectors.try_collector(home, home / "profiles/news__analyst", "news", "open-rate")
+    assert result["passed"], result
+    assert result["rows"][0]["value"] == pytest.approx(1.2)
 
 
 def test_sync_can_read_the_app_inventory_but_not_provision(home, monkeypatch, tmp_path_factory):

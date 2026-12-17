@@ -20,7 +20,7 @@ from hermes_cli.oma_campaigns.install import default_home
 from hermes_cli.oma_campaigns.role_skills import (
     apply_role_skills, initial_role_skills, plan_default_skills, with_default_skills,
 )
-from hermes_cli.oma_campaigns.settings import ENV_REFERENCE
+from hermes_cli.oma_campaigns.settings import ENV_REFERENCE, enforce_toolset_baseline
 from hermes_cli.oma_campaigns.source import _member, read_mapping
 from hermes_cli.oma_campaigns.sync import StaleRecord, profile_dir, record_dir, sync_agent
 
@@ -89,6 +89,33 @@ def _seed_settings(native: dict) -> dict:
     return settings
 
 
+_BASELINE_FIELDS = (("agent", "enabled_toolsets"), ("tools", "tool_search", "eager_toolsets"))
+
+
+def _seed_toolset_baseline(settings: dict, native: dict, agent_id: str) -> None:
+    """Fill the toolset lists the native profile lacks with what sync would enforce for this agent.
+
+    A native config written by the installer before Hermes' starter has no toolset lists, so the
+    record would otherwise show none. Authored native values were already copied and win. MCP
+    server toolsets stay out of the record: sync derives them from the live MCP map on every run.
+    """
+    missing = [path for path in _BASELINE_FIELDS if cfg_get(native, *path, default=_MISSING) is _MISSING]
+    if not missing:
+        return
+    try:
+        # Standalone agents are never a campaign's orchestrator (see sync's apply_profile_settings call).
+        enforced = enforce_toolset_baseline(
+            {key: value for key, value in native.items() if key != "mcp_servers"}, agent_id,
+        )
+    except ValueError:
+        return  # The profile conflicts with the OMA floor; sync reports it, seeding must not fail.
+    for path in missing:
+        node = settings
+        for key in path[:-1]:
+            node = node.setdefault(key, {})
+        node[path[-1]] = list(cfg_get(enforced, *path))
+
+
 def _seed_record(home: Path, agent_id: str) -> bool:
     directory = record_dir(home, agent_id)
     target = _member(directory, "config.yaml")
@@ -108,7 +135,9 @@ def _seed_record(home: Path, agent_id: str) -> bool:
     model = _existing_model(saved.get("model"))
     if model is not None:
         record["model"] = model
-    record.update(_seed_settings(saved))
+    settings = _seed_settings(saved)
+    _seed_toolset_baseline(settings, saved, agent_id)
+    record.update(settings)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     seeded = False
     with _FileLock(_member(directory, ".sync.lock"), timeout=10), TemporaryDirectory(prefix=".seed-", dir=directory) as tmp:
