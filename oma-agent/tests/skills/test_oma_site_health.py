@@ -1,0 +1,230 @@
+"""site_health on a made-up site: the fetcher answers from a dictionary, so no request leaves the machine."""
+import contextlib
+import copy
+import importlib.util
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+spec = importlib.util.spec_from_file_location("site_health", Path(__file__).parents[2] / "oma-bundle/skills/functions/site-health/scripts/site_health.py")
+sh = importlib.util.module_from_spec(spec)
+sys.modules["site_health"] = sh
+spec.loader.exec_module(sh)
+
+MAIN, COPY = "www.rotafox.test", "rotafox-old.vercel.app"
+
+
+def html(title, canonical=None, h1=None, extra="", links=()):
+    tag = f'<link rel="canonical" href="{canonical}">' if canonical else ""
+    return (f"<html><head><title>{title}</title>{tag}{extra}</head><body><h1>{h1 or title}</h1>"
+            + "".join(f'<a href="{link}">x</a>' for link in links) + "</body></html>")
+
+
+class Web(sh.Fetcher):
+    def __init__(self, pages):
+        super().__init__(workers=2, delay=0)
+        self.pages = pages
+
+    def get(self, url, agent=sh.PLAIN):
+        self.count += 1
+        value = self.pages.get((url, agent), self.pages.get(url, (404, {}, "")))
+        status, headers, body = value if isinstance(value, tuple) else (200, {"content-type": "text/html"}, value)
+        return sh.Response(url, status, headers, body.encode())
+
+
+def healthy():
+    base = f"https://{MAIN}"
+    pages = {f"{base}/": html("Rotafox", f"{base}/", links=[f"{base}/pricing"]), f"{base}/pricing": html("Rotafox pricing", f"{base}/pricing")}
+    for number in range(8):
+        pages[f"{base}/blog/post-{number}"] = html(f"A long enough post title {number}", f"{base}/blog/post-{number}")
+    maps = "".join(f"<url><loc>{url}</loc></url>" for url in pages)
+    pages[f"{base}/robots.txt"] = (200, {}, f"User-agent: *\nDisallow: /app\nSitemap: {base}/sitemap.xml\n")
+    pages[f"{base}/sitemap.xml"] = (200, {}, f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{maps}</urlset>')
+    return pages
+
+
+SITE = {"main": MAIN, "key_pages": [{"url": f"https://{MAIN}/"}, {"url": f"https://{MAIN}/pricing"}]}
+
+
+def ids(pages, site=SITE, mode="full", **more):
+    return {item["id"]: item for item in sh.crawl(site, Web(pages), mode, **more)["findings"]}
+
+
+class Checks(unittest.TestCase):
+    def test_a_healthy_site_has_no_findings(self):
+        self.assertEqual(ids(healthy()), {})
+        self.assertEqual(ids(healthy(), mode="watch"), {})
+
+    def test_noindex_on_a_key_page_by_tag_by_header_and_for_one_bot(self):
+        url = f"https://{MAIN}/pricing"
+        pages = healthy() | {url: html("Rotafox pricing", url, extra='<meta name="robots" content="noindex, follow">')}
+        self.assertEqual(ids(pages, mode="watch")[f"key-page-noindex:{url}"]["priority"], "P0")
+        pages = healthy() | {url: (200, {"x-robots-tag": "noindex", "content-type": "text/html"}, html("Rotafox pricing", url))}
+        self.assertIn(f"key-page-noindex:{url}", ids(pages))
+        pages = healthy() | {url: (200, {"x-robots-tag": "bingbot: noindex", "content-type": "text/html"}, html("Rotafox pricing", url))}
+        self.assertEqual([item["bot"] for item in ids(pages)[f"key-page-noindex:{url}"]["examples"]], ["Bingbot"])
+
+    def test_slash_canonicals_that_redirect_are_one_issue_for_the_host(self):
+        pages, base = healthy(), f"https://{MAIN}/blog/post-"
+        for number in range(8):
+            pages[f"{base}{number}"] = html(f"A long enough post title {number}", f"{base}{number}/")
+            pages[f"{base}{number}/"] = (308, {"location": f"/blog/post-{number}"}, "")
+        found = ids(pages)
+        self.assertEqual(set(found), {f"canonical-redirects:{MAIN}"})
+        self.assertEqual((found[f"canonical-redirects:{MAIN}"]["count"], found[f"canonical-redirects:{MAIN}"]["checked"]), (8, 10))
+
+    def test_canonicals_to_another_host_or_all_to_the_home_page_are_urgent(self):
+        pages = healthy()
+        for number in range(8):
+            pages[f"https://{MAIN}/blog/post-{number}"] = html(f"A long enough post title {number}", f"https://{MAIN}/")
+        self.assertEqual(ids(pages)[f"canonical-all-home:{MAIN}"]["priority"], "P0")
+        pages = healthy() | {f"https://{MAIN}/pricing": html("Rotafox pricing", f"https://{COPY}/pricing")}
+        self.assertEqual(ids(pages)[f"canonical-other-host:{MAIN}"]["priority"], "P0")
+
+    def test_an_open_copy_is_urgent_until_it_redirects_asks_for_a_password_or_says_noindex(self):
+        site = SITE | {"hosts": [{"host": COPY, "role": "copy"}]}
+        page, title = f"https://{COPY}/pricing", "Rotafox pricing"
+        robots = {f"https://{COPY}/robots.txt": (200, {}, "User-agent: Googlebot\nDisallow: /\n\nUser-agent: *\nAllow: /\n")}
+        found = ids(healthy() | robots | {page: html(title, page)}, site)
+        self.assertEqual(found[f"open-copy:{COPY}"]["examples"][0]["blocked_by_robots_for"], ["Googlebot"])
+        self.assertEqual(found[f"open-copy:{COPY}"]["priority"], "P0")
+        names_the_site = ids(healthy() | robots | {page: html(title, f"https://{MAIN}/pricing")}, site)
+        self.assertEqual(names_the_site[f"open-copy:{COPY}"]["priority"], "P1")
+        for closed in ((301, {"location": f"https://{MAIN}/pricing"}, ""), (401, {}, ""),
+                       (200, {"x-robots-tag": "noindex", "content-type": "text/html"}, html(title, page))):
+            self.assertEqual(ids(healthy() | robots | {page: closed}, site), {})
+
+    def test_a_bot_that_gets_no_canonical_in_the_head_is_found(self):
+        url = f"https://{MAIN}/pricing"
+        late = f'<html><head></head><body><title>Rotafox pricing</title><link rel="canonical" href="{url}"></body></html>'
+        found = ids(healthy() | {(url, sh.BOTS["PerplexityBot"]): late})
+        self.assertEqual(found[f"metadata-not-in-head:{MAIN}/pricing PerplexityBot"]["examples"][0]["missing"], ["title", "canonical"])
+
+    def test_pages_that_compete_go_to_content_and_an_accepted_choice_stays_accepted(self):
+        a, b = f"https://{MAIN}/blog/rota-for-cafes", f"https://{MAIN}/blog/rota-for-cafes-2"
+        pages = healthy() | {a: html("A", a, "How to plan a café rota"), b: html("B", b, "How to plan a café rota")}
+        pages[f"https://{MAIN}/sitemap.xml"] = (200, {}, pages[f"https://{MAIN}/sitemap.xml"][2].replace("</urlset>", f"<url><loc>{a}</loc></url><url><loc>{b}</loc></url></urlset>"))
+        found = ids(pages)
+        self.assertEqual(found[f"pages-compete:{MAIN}/blog/*"]["route"], "content")
+        found = ids(pages, SITE | {"accepted": [{"check": "pages-compete", "scope": f"{MAIN}/blog/*", "reason": "two audiences"}]})
+        self.assertTrue(found[f"pages-compete:{MAIN}/blog/*"]["accepted"])
+
+    def test_the_same_page_in_other_languages_does_not_compete(self):
+        a, b = f"https://{MAIN}/plan", f"https://{MAIN}/pt/plan"
+        other = f'<link rel="alternate" hreflang="en" href="{a}"><link rel="alternate" hreflang="pt" href="{b}">'
+        pages = healthy() | {a: html("How to plan a café rota", a, extra=other), b: html("How to plan a café rota", b, extra=other)}
+        pages[f"https://{MAIN}/sitemap.xml"] = (200, {}, pages[f"https://{MAIN}/sitemap.xml"][2].replace("</urlset>", f"<url><loc>{a}</loc></url><url><loc>{b}</loc></url></urlset>"))
+        self.assertEqual(ids(pages), {})
+
+    def test_search_rows_show_visited_pages_that_are_gone_or_in_no_sitemap(self):
+        base, pages = f"https://{MAIN}", healthy()
+        pages[f"{base}/guides/rota-ideas"] = html("Ideas for a fair rota", f"{base}/guides/rota-ideas")
+        pages[f"{base}/guides/rota-ideas/"] = (308, {"location": "/guides/rota-ideas"}, "")
+        rows = [{"page": f"{base}/guides/rota-ideas", "clicks": 290}, {"page": f"{base}/guides/rota-ideas/", "clicks": 10}, {"page": f"{base}/old-offer", "clicks": 40}, {"page": f"{base}/pricing", "clicks": 10}]
+        found = {item["id"]: item for item in sh.crawl(SITE, Web(pages), "full", rows)["findings"]}
+        self.assertEqual({name: item["search_28d"]["clicks"] for name, item in found.items()}, {f"visited-page-down:{base}/old-offer": 40, f"sitemap-missing:{MAIN}": 300})
+        self.assertEqual([(item["url"], item["clicks"]) for item in found[f"sitemap-missing:{MAIN}"]["examples"]], [(f"{base}/guides/rota-ideas", 300)])
+
+    def test_a_large_set_of_pages_carries_the_visits_of_the_whole_set(self):
+        base, pages = f"https://{MAIN}", healthy()
+        cards = [f"{base}/gallery/{number}" for number in range(220)]
+        pages |= {url: html(f"Rota {url.rsplit('/', 1)[1]} | Gallery | Rotafox", url, h1=f"Shared rota number {url.rsplit('/', 1)[1]}") for url in cards}
+        pages[f"{base}/sitemap.xml"] = (200, {}, "<urlset>" + "".join(f"<url><loc>{url}</loc></url>" for url in cards) + "</urlset>")
+        rows = [{"page": url, "clicks": 4, "impressions": 90} for url in cards[:50]]
+        found = {item["id"]: item for item in sh.crawl(SITE, Web(pages), "full", rows)["findings"]}[f"templated-set:{MAIN}/gallery/*"]
+        self.assertEqual((found["route"], found["search_28d"]["clicks"], found["examples"][0]["pages_with_visits"]), ("decision", 200, 50))
+
+    def test_search_rows_raise_the_issue_that_costs_the_most(self):
+        pages, base = healthy(), f"https://{MAIN}"
+        pages[f"{base}/robots.txt"] = (200, {}, f"User-agent: PerplexityBot\nDisallow: /\n\nUser-agent: *\nAllow: /\nSitemap: {base}/sitemap.xml\n")
+        pages[f"{base}/blog/post-1"] = html("A long enough post title 1", f"{base}/gone")
+        rows = [{"page": f"{base}/blog/post-1", "clicks": 900, "impressions": 9000}, {"page": f"{base}/", "clicks": 100, "impressions": 900}]
+        order = [item["check"] for item in sh.crawl(SITE, Web(pages), "full", rows)["findings"]]
+        self.assertEqual(order, ["canonical-broken", "sitemap-not-canonical", "ai-search-blocked"])
+
+
+class Discover(unittest.TestCase):
+    def test_copies_of_the_site_and_of_the_docs_are_found_and_hosting_is_named(self):
+        docs, docs_copy = "docs.rotafox.test", "rotafox.mintlify.site"
+        pages = healthy()
+        pages[f"https://{MAIN}/"] = html("Rotafox", f"https://{MAIN}/")
+        pages[f"https://{MAIN}/blog/post-1"] = (200, {"content-type": "text/html", "platform": "hostinger", "link": f'<https://{MAIN}/wp-json/>; rel="https://api.w.org/"'},
+                                                html("A long enough post title 1", f"https://{MAIN}/blog/post-1"))
+        pages[f"https://{MAIN}/wp-json/wp/v2/posts?per_page=50&order=asc&_fields=guid"] = (200, {}, json.dumps([{"guid": {"rendered": f"https://{COPY}/?p=7"}}]))
+        pages[f"https://{COPY}/pricing"] = html("Rotafox pricing", f"https://{COPY}/pricing")
+        pages[f"https://{docs}/"] = pages[f"https://{docs_copy}/"] = html("Rotafox docs start", f"https://{docs}/", links=[f"https://{docs_copy}/"])
+        pages[f"https://www.google.test/"] = html("Elsewhere")
+        was, sh.public = sh.public, lambda host: host in (MAIN, COPY, docs, docs_copy)
+        try:
+            found = sh.discover(SITE | {"hosts": [{"host": docs, "role": "docs"}]}, Web(pages))
+        finally:
+            sh.public = was
+        hosts = {item["host"]: item for item in found["hosts"]}
+        self.assertEqual({host: (item["role"], item["open"]) for host, item in hosts.items()},
+                         {COPY: ("copy", True), docs: ("docs", False), docs_copy: ("copy", True)})
+        self.assertEqual([(item["hosting"], item["serves"]) for item in found["hosting"]], [("Hostinger", [f"{MAIN}/blog/*"])])
+
+
+class Rules(unittest.TestCase):
+    def test_robots_uses_the_named_group_the_longest_rule_and_allow_on_a_tie(self):
+        robots = sh.Robots("User-agent: a\nUser-agent: b\nDisallow: /x\nAllow: /x/open\n\nUser-agent: *\nDisallow: /*.pdf$\nDisallow: /same\nAllow: /same\n")
+        site = f"https://{MAIN}"
+        self.assertEqual([robots.allows("a", site + path) for path in ("/x", "/x/open/1", "/file.pdf")], [False, True, True])
+        self.assertEqual([robots.allows("c", site + path) for path in ("/x", "/file.pdf", "/file.pdf?1", "/same")], [True, False, True, True])
+
+
+class IssueList(unittest.TestCase):
+    def snapshot(self, pages, mode="full", site=SITE):
+        return sh.crawl(site, Web(pages), mode)
+
+    def test_found_proposed_live_confirmed_and_back(self):
+        url, issues = f"https://{MAIN}/pricing", {"issues": []}
+        broken = healthy() | {url: html("Rotafox pricing", url, extra='<meta name="robots" content="noindex">')}
+        name = f"key-page-noindex:{url}"
+        self.assertIn(name, sh.merge(self.snapshot(broken, "watch"), issues)["new"])
+        issue = next(item for item in issues["issues"] if item["id"] == name)
+        sh.step(issue, "proposed", "pull request")
+        self.assertFalse(sh.check_one(SITE, Web(broken), issue)["pass"])
+        self.assertTrue(sh.check_one(SITE, Web(healthy()), issue)["pass"])
+        self.assertIn(name, sh.merge(self.snapshot(healthy(), "watch"), issues)["gone"])
+        self.assertEqual(issue["state"], "live")
+        sh.step(issue, "confirmed", "Google read it")
+        self.assertIn(name, sh.merge(self.snapshot(broken, "watch"), issues)["back"])
+        self.assertEqual((issue["state"], issue["times_back"]), ("found", 1))
+        self.assertEqual(sh.counts(issues)["p0_open"], 1)
+
+    def test_a_watch_does_not_close_what_only_a_full_crawl_reads(self):
+        a, b, issues = f"https://{MAIN}/blog/rota-for-cafes", f"https://{MAIN}/blog/rota-for-cafes-2", {"issues": []}
+        pages = healthy() | {a: html("A", a, "How to plan a café rota"), b: html("B", b, "How to plan a café rota")}
+        pages[f"https://{MAIN}/sitemap.xml"] = (200, {}, pages[f"https://{MAIN}/sitemap.xml"][2].replace("</urlset>", f"<url><loc>{a}</loc></url><url><loc>{b}</loc></url></urlset>"))
+        sh.merge(self.snapshot(pages), issues)
+        self.assertEqual(sh.merge(self.snapshot(healthy(), "watch"), issues)["gone"], [])
+        self.assertEqual(len(sh.merge(self.snapshot(healthy()), issues)["gone"]), 1)
+
+    def test_merging_the_same_snapshot_twice_changes_nothing(self):
+        url = f"https://{MAIN}/pricing"
+        snapshot, issues = self.snapshot(healthy() | {url: (500, {}, "")}), {"issues": []}
+        sh.merge(snapshot, issues)
+        before = copy.deepcopy(issues["issues"])
+        self.assertEqual(sh.merge(snapshot, issues)["new"], [])
+        self.assertEqual(json.dumps(before), json.dumps(issues["issues"]))
+
+
+class Show(unittest.TestCase):
+    def test_show_gives_one_issue_or_the_crawl_in_short(self):
+        url, site = f"https://{MAIN}/pricing", SITE | {"hosts": [{"host": COPY, "role": "copy"}]}
+        pages = healthy() | {url: (500, {}, ""), f"https://{COPY}/blog/post-0": html("A long enough post title 0")}
+        with tempfile.TemporaryDirectory() as folder:
+            path = f"{folder}/snapshot.json"
+            sh.save(path, sh.crawl(site, Web(pages), "full"))
+            for arguments, expected in ((["show", path], f"copy {COPY}: 1 of 1"), (["show", path, f"key-page-down:{url}"], '"status": 500')):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(sh.main(arguments), 0)
+                self.assertIn(expected, out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
