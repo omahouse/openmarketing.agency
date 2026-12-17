@@ -31,7 +31,9 @@ TINY = {"tagline": "Release notes your users read", "description": "Demo turns c
         "category": 3, "logo_url": "https://www.demo.example/logo.png", "maker": {"first_name": "Demo",
                                                                                 "handle": "demo_team"}}
 HUNT = {"tagline": "Release notes your users read", "description": "Demo turns changelogs into release notes.",
-        "pricing": "free_options", "topics": ["Developer Tools"], "thumbnail_url": "https://www.demo.example/logo.png"}
+        "pricing": "free_options", "topics": ["Developer Tools"], "thumbnail_url": "https://www.demo.example/logo.png",
+        "gallery_urls": ["https://www.demo.example/g1.png"], "video_url": "https://youtu.be/demo",
+        "first_comment": "I built Demo after losing a week of release notes."}
 
 
 def _launch(platform="tinylaunch", details=TINY):
@@ -215,6 +217,31 @@ def test_a_product_hunt_draft_saves_when_product_hunt_cannot_be_asked(launch_cam
     monkeypatch.setattr(launch_producthunt, "ProductHuntProvider", lambda home: ProductHuntProvider(home, call=down))
     home, _ = launch_campaign
     assert publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", HUNT))["status"] == "pending_approval"
+
+
+def test_a_product_hunt_page_reaches_approvals_only_when_it_is_whole(launch_campaign, monkeypatch):
+    """Approving locks a draft, so a page without its gallery, video or first comment waits out of Approvals."""
+    from hermes_cli.oma_campaigns import launch_producthunt
+
+    def down(tool, arguments):
+        raise OSError("offline")
+
+    monkeypatch.setattr(launch_producthunt, "ProductHuntProvider", lambda home: ProductHuntProvider(home, call=down))
+    home, _ = launch_campaign
+    partial = {key: value for key, value in HUNT.items() if key not in ("gallery_urls", "first_comment")}
+    saved = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", partial))
+    assert saved["status"] == "draft"
+    assert "the gallery images and the maker's first comment" in saved["warnings"][-1]
+    assert saved["id"] not in {item["id"] for item in publications.list_publications(home, "demo")["publications"]}
+    with pytest.raises(publications.PublicationError, match="isn't complete yet"):
+        publications.approve_publication(home, "demo", saved["id"], 1, "operator")
+    whole = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", HUNT),
+                                          publication_id=saved["id"], revision=1)
+    assert whole["status"] == "pending_approval" and whole["revision"] == 2
+    # The film is part of the page only when the campaign has a YouTube channel to publish it on.
+    no_film = json.dumps({key: value for key, value in HUNT.items() if key != "video_url"})
+    assert launch_producthunt.page_waits_for(no_film) == ["the video's YouTube link"]
+    assert launch_producthunt.page_waits_for(no_film, video=False) == []
 
 
 def test_a_browser_launch_board_gets_browser_steps(launch_campaign):

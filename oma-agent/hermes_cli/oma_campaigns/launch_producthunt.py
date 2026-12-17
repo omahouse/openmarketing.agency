@@ -108,6 +108,24 @@ def validate_details(description: str, url: str) -> dict:
     return data
 
 
+# What a Product Hunt visitor sees beyond the required fields. A launch page missing any of them is kept out of
+# Approvals: the owner reviews the whole page once, since an approved draft can no longer take the missing part.
+PAGE_PARTS = (("gallery_urls", "the gallery images"), ("video_url", "the video's YouTube link"),
+              ("first_comment", "the maker's first comment"))
+
+
+def page_waits_for(description: str, *, video: bool = True) -> list[str]:
+    """The page parts a launch draft still lacks, in the order a visitor meets them. `video` is False when the
+    campaign has no YouTube channel: such a launch goes without the film and never waits for it."""
+    try:
+        data = json.loads(description)
+    except (TypeError, ValueError, RecursionError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    return [label for key, label in PAGE_PARTS if not data.get(key) and (video or key != "video_url")]
+
+
 def _mapping(value):
     if isinstance(value, str):
         try:

@@ -186,6 +186,9 @@ keep pointing people to the product and the offer; the maker keeps answering; th
 page. The recap says so plainly.
 
 ## Approvals
+- The launch page reaches Approvals once, whole: OMA keeps it as a draft until it has the gallery, the film's
+  `video_url` and the maker's own first comment, because an approved page can't take a missing part. Save it as the
+  parts arrive, and never tell the maker the page is waiting for approval before then.
 - The launch draft, gallery, film, email and badge: one by one, in every mode. Approvals shows the page as it will
   look, each claim with its items, and the gates passed.
 - Posts: as a set per day or per wave, or under a standing approval the person gives.
