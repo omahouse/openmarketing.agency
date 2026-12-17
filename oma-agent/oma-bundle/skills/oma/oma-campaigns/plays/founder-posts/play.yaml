@@ -37,7 +37,7 @@ roster:
     untrusted_input: true
     skills: [content-pillars, content-calendar, analytics-and-reporting, voice-builder, weekly-review]
   - role: writer
-    does: Writes each planned post by calling its pinned function (x-post, x-thread or linkedin-post) with the plan's job, angle and material, runs the gates, sends a failed draft back once with the reason, and saves the pick as an OMA publication with the second draft attached. Answers the comments that the orchestrator sends from its activity cards with the comment-reply function, and catches any that the watchers missed in an hourly check.
+    does: Writes each planned post by calling its pinned function (x-post, x-thread or linkedin-post) with the plan's job, angle and material, runs the gates, sends a failed draft back once with the reason, and saves the pick as an OMA publication with the second draft attached. Answers the comments that the orchestrator sends from its activity cards with the comment-reply function, and catches any that the watchers missed in a daily check.
     per_run: Each assigned post saved as a publication that names the function and version, the job and angle and the material ids, or a missing-input note for the orchestrator when the function returned needs_input. For the comment desk, each new comment with a reply saved as a publication, a skip, or a note for the founder, all in the desk log.
     toolsets: [file, web, skills, memory, kanban, integrations]
     reads: [linkedin, x]
@@ -79,9 +79,9 @@ jobs:
     max_items: 20
   - id: comment-desk
     owner: writer
-    cadence: hourly
+    cadence: daily
     checks:
-      - Comments and replies on the founder's posts of the last 72 hours that are not in the desk log yet (the activity watchers bring most of them first)
+      - Comments and replies on the founder's posts of the last 72 hours that are not in the desk log yet (the activity watchers bring most of them first); with no post live in the last 72 hours, nothing to read
       - Flagged comments that still wait for the founder
     max_items: 25
   - id: campaign-review

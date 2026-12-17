@@ -9,7 +9,7 @@ Each week the founder gives five minutes of real material: what shipped, one num
 3. Make (writer, designer): call the pinned function for each row (see "Calling a function"). Save the pick as an OMA publication with the second draft attached.
 4. Approve (founder), under the campaign's OMA approval mode: by default one sitting a week, where Approvals shows the week's posts together. Each edit the founder makes is saved as a voice note for the next drafts.
 5. Publish (publisher): each approved publication at its time.
-6. Comment desk (writer): comments from the orchestrator's "New activity" cards as they arrive, and an hourly check for any that the watchers missed. See "The comment desk".
+6. Comment desk (writer): comments from the orchestrator's "New activity" cards as they arrive, and a daily check for any that the watchers missed. See "The comment desk".
 7. Results (analyst): OMA's collectors save each post's numbers and the tracked-link visits and signups. The team lead only reads them.
 8. Review, Monday (orchestrator): the weekly-review function. See "Measuring".
 
@@ -78,7 +78,7 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 Replies are worth most in a post's first hours. Comments reach the desk in two ways:
 
 - **Activity watchers (main path).** OMA's watchers check the connected accounts every few minutes without a model, and new items arrive on the orchestrator's "New activity" card. The orchestrator sends the comments, replies and mentions on the founder's posts to the writer on one card, with each item's tool, id, link, author and text. Direct messages and other items go on the founder's list. Then it completes the activity card with one line per item.
-- **Hourly check (fallback).** The writer looks at the founder's posts of the last 72 hours for comments that are not in the desk log.
+- **Daily check (fallback).** Once a day the writer looks at the founder's posts of the last 72 hours for comments that are not in the desk log. When no founder post went live in the last 72 hours, the run reads nothing and ends with no report. The watchers are the fast path; never make this check hourly.
 
 Where comments are read, in this order:
 1. The connected account, when it can read comments on the founder's posts.
