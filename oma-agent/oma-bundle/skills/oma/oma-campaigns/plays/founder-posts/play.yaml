@@ -1,5 +1,5 @@
 id: founder-posts
-version: 15
+version: 16
 name: Founder Posts on LinkedIn and X
 summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
 ideas: [43, 51, 52]
@@ -44,7 +44,7 @@ roster:
     untrusted_input: true
     skills: [x-post, x-thread, linkedin-post, comment-reply]
   - role: designer
-    does: Makes each planned carousel with the linkedin-carousel function and its render step, each planned video with the pinned screen-tutorial (one task in the product) or motion-explainer (a launch, "how it works") function, and the screenshots that other posts need (rules, Video).
+    does: Makes each planned carousel with the linkedin-carousel function and its render step, and the image or video that a plan row asks for (a screenshot, or a short video with the pinned screen-tutorial or motion-explainer function; rules, Images and video).
     per_run: Each assigned carousel as a gated, rendered PDF with its caption, each assigned video as a checked render with captions, or each assigned screenshot with alt text.
     toolsets: [file, web, skills, memory, kanban]
     untrusted_input: true
@@ -130,12 +130,12 @@ kickoff:
   - {owner: orchestrator, task: "Read the founder's own posts as voice samples, ask the first intake on one founder card (rules: The intake), and plan the first week without waiting for it."}
   - {owner: orchestrator, task: "Set up tracked links: make the profile links with tracking parameters, check that signups keep them, and save each one as a profile update (channels/README.md, The profile change), one for each platform. Find how the comments and post numbers are read (the connected account, else the paid read API) and record it; never make a card that asks the founder for more access."}
   - {owner: writer, task: "Write the first week's posts with the pinned functions and save them for approval."}
-  - {owner: designer, task: "Set up the tutorial kit with --motion (screen-tutorial, Setup) and make the brand look (brand-look). Then make the videos and screenshots that the first week's posts need (rules, Video)."}
+  - {owner: designer, task: "Make the images or videos that the first week's plan rows ask for, if any (rules, Images and video)."}
 
 plan:
   - Collect 5 to 10 voice samples and the first intake from the founder, then plan week one.
   - Publish week one's posts after the founder approves them in one sitting, or under a standing approval.
-  - "Each week: intake, plan, drafts with gates, approval under the campaign's mode, posts at their planned times. Posts that show the product carry a short video, made with the pinned screen-tutorial or motion-explainer function."
+  - "Each week: intake, plan, drafts with gates, approval under the campaign's mode, posts at their planned times. A post can carry an image or a short video when it makes the post clearer."
   - "Comments on a post under 72 hours old reach the comment desk from the activity watchers within minutes, and a daily check catches any they missed; the desk answers them and brings leads and hard questions to the founder."
   - "Each Monday: three lines to the founder (signups, leads, the best post, one change); the plan changes only by the review's verdicts."
 
