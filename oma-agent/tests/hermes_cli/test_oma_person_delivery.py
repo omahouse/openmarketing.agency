@@ -19,13 +19,13 @@ bundle = oma_campaign_fixtures.bundle
 
 AUTHOR = "demo__worker"
 PUBLISHER = "demo__publisher"
-THREAD = {"id": "t3_1abc", "url": "https://www.reddit.com/r/consulting/comments/1abc/decks/", "type": "post",
-          "title": "AI apps for client decks?", "community": "r/consulting", "author_handle": "jane_k",
-          "text": "Two of us, weekly client decks. What do you use?"}
+# A reply in someone else's X thread: X keeps that from apps, so the owner posts it even with X connected.
+THREAD = {"id": "1789", "url": "https://x.com/jane_k/status/1789", "type": "post", "elsewhere": True,
+          "author_handle": "jane_k", "text": "Two of us, weekly client decks. What do you use?"}
 
 
 def _reply(**extra) -> dict:
-    return {"kind": "reply", "platform": "reddit", "delivery": "person", "target": THREAD,
+    return {"kind": "reply", "platform": "x", "delivery": "person", "target": THREAD,
             "content": {"text": "At your size you don't need a full suite. Slotbox does this (full disclosure, it's mine)."},
             "post_by": "2035-01-02T00:00:00+00:00", "scheduled_at": publications._now(), **extra}
 
@@ -87,9 +87,9 @@ def test_the_person_can_correct_the_words_after_approval_until_they_post(bundle,
     assert edited["status"] == "approved" and edited["revision"] == 2
     assert edited["content"]["text"] == "Shorter answer, still mine."
     posted = publications.person_posted(home, "demo", saved["id"], 2, "operator",
-                                        url="https://www.reddit.com/r/consulting/comments/1abc/decks/kx1/")
+                                        url="https://x.com/demo/status/1801")
     assert posted["status"] == "published" and posted["result"]["posted_by"] == "person"
-    assert posted["result"]["url"].endswith("/kx1/")
+    assert posted["result"]["url"].endswith("/1801")
     with pytest.raises(publications.PublicationError, match="no longer awaiting approval"):
         publications.edit_publication(home, "demo", saved["id"], 2, "operator", "Too late.")
     with pytest.raises(publications.PublicationError, match="already recorded"):
@@ -108,11 +108,11 @@ def test_posted_without_a_link_asks_the_publisher_to_find_it(bundle, clock):
     assert len(cards) == 1 and cards[0].title == f"Find the post {saved['id']}"
     assert "Never post" in cards[0].body
     with pytest.raises(publications.PublicationError):
-        publications.record_found_link(home, "demo", AUTHOR, saved["id"], 1, "https://www.reddit.com/x")
+        publications.record_found_link(home, "demo", AUTHOR, saved["id"], 1, "https://x.com/demo/status/1")
     found = publications.record_found_link(home, "demo", PUBLISHER, saved["id"], 1,
-                                           "https://www.reddit.com/r/consulting/comments/1abc/decks/kx2/")
-    assert found["result"]["url"].endswith("/kx2/")
-    assert publications.metric_records(home / "oma/campaigns/demo")[0]["url"].endswith("/kx2/")
+                                           "https://x.com/demo/status/1802")
+    assert found["result"]["url"].endswith("/1802")
+    assert publications.metric_records(home / "oma/campaigns/demo")[0]["url"].endswith("/1802")
 
 
 def test_a_bad_link_is_refused_in_plain_words(bundle, clock):
@@ -140,7 +140,7 @@ def test_a_skip_keeps_its_reason_for_the_learn_step_but_not_the_text(bundle, clo
     publications.delete_publication(home, "demo", saved["id"], 1, "operator", reason="Skip: no time")
     assert publications.list_publications(home, "demo")["publications"] == []
     (skip,) = publications.skipped_publications(home, "demo")
-    assert skip["reason"] == "Skip: no time" and skip["community"] == "r/consulting" and skip["delivery"] == "person"
+    assert skip["reason"] == "Skip: no time" and skip["delivery"] == "person"
     assert "Slotbox" not in json.dumps(skip)
     with pytest.raises(publications.PublicationError, match="at most 200"):
         other = publications.save_publication(home, "demo", AUTHOR, _reply())
@@ -155,7 +155,7 @@ def test_the_console_operations_reach_posted_and_skip(bundle, clock):
                                  request={"revision": 1, "approver": "operator", "schedule_version": 1})
     posted = server.campaign_publications(root, "demo", publication_id=saved["id"], operation="posted",
                                           request={"revision": 1, "approver": "operator",
-                                                   "url": "https://www.reddit.com/r/consulting/comments/1abc/x/k/"})
+                                                   "url": "https://x.com/demo/status/1803"})
     assert posted["status"] == "published"
     other = publications.save_publication(home, "demo", AUTHOR, _reply())
     gone = server.campaign_publications(root, "demo", publication_id=other["id"], operation="delete",
@@ -193,18 +193,40 @@ def test_every_platform_marks_who_sends_each_action():
     assert platform_rules.connect_route("x") == "own_app" and platform_rules.connect_route("linkedin") == "composio"
 
 
-def test_a_you_post_draft_goes_to_the_publisher_once_its_platform_is_connected(bundle, clock):
+def test_a_post_waits_for_its_platform_connection_before_it_can_be_approved(bundle, clock):
     home = _campaign(bundle)
+    _connect(home, "linkedin")
+    post = {"kind": "post", "platform": "x", "account": {"id": "1"}, "content": {"text": "Exact copy"},
+            "scheduled_at": publications._now()}
+    saved = publications.save_publication(home, "demo", AUTHOR, post)
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["needs_connection"] == {"platform": "x", "connect": "own_app"} and "person_reason" not in listed
+    with pytest.raises(publications.PublicationError, match="X isn't connected. Connect it in the campaign's Tools"):
+        publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+
+    _connect(home, "linkedin", "x")
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert "needs_connection" not in listed
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    assert approved["task_id"] and [card.assignee for card in _cards() if card.id == approved["task_id"]] == [PUBLISHER]
+
+
+def test_a_missing_connection_never_makes_a_post_the_owners_job(bundle, clock):
+    home = _campaign(bundle)
+    _connect(home, "linkedin")
     saved = publications.save_publication(home, "demo", AUTHOR, _reply(target={**THREAD, "elsewhere": False}))
     [listed] = publications.list_publications(home, "demo")["publications"]
-    assert listed["delivery"] == "person" and listed["person_reason"] == "not_connected" and listed["connect"] == "composio"
+    assert listed["delivery"] == "oma" and "post_by" not in listed and listed["needs_connection"]["platform"] == "x"
+    assert not publications.person_sends({"integration_connections": {}}, listed)
 
-    _connect(home, "reddit")
-    [listed] = publications.list_publications(home, "demo")["publications"]
-    assert listed["delivery"] == "oma" and listed["delivery_changed"] == "connected" and "post_by" not in listed
-    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
-                                                schedule_version=saved["schedule_version"])
-    assert approved["task_id"] and [card.assignee for card in _cards() if card.id == approved["task_id"]] == [PUBLISHER]
+
+def test_yolo_does_not_approve_what_waits_for_a_connection(bundle, clock):
+    home = _campaign(bundle, "yolo")
+    _connect(home, "linkedin")
+    saved = publications.save_publication(home, "demo", AUTHOR, {
+        "kind": "post", "platform": "x", "account": {"id": "1"}, "content": {"text": "Exact copy"},
+        "scheduled_at": publications._now()})
+    assert saved["status"] == "pending_approval" and saved["task_id"] is None
 
 
 def test_a_reply_the_platform_forbids_stays_with_the_person_even_when_connected(bundle, clock):
@@ -252,3 +274,11 @@ def test_only_a_profile_change_carries_fields():
         publications._draft_json({"kind": "post", "platform": "x", "content": {"text": "Hi", "fields": [{"label": "Bio", "value": "x"}]}})
     with pytest.raises(ValueError):
         publications._draft_json({"kind": "profile-update", "platform": "x", "delivery": "person", "content": {"text": "Nothing to change"}})
+
+
+def test_a_campaign_can_plan_a_platform_the_brand_connects_with_its_own_app():
+    from hermes_cli.oma_campaigns import install
+
+    plan = {"integrations": ["x", "linkedin", "tiktok"]}
+    assert install._unconnectable_tools(plan) == [], "X and TikTok are connected later in Campaign → Tools"
+    assert "telegram" in install._unconnectable_tools({"integrations": ["telegram"]})

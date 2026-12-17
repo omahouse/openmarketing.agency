@@ -18,6 +18,7 @@ import {
 } from "react";
 
 import { YouPost } from "@/app/(console)/(workspace)/approvals/you-post";
+import { ConnectToApprove } from "@/components/connect-to-approve";
 import type { closeTip, saveGroundRules } from "@/app/actions/home";
 import type { changeCampaignRunAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { ChannelMark, Cushion } from "@/components/design-system";
@@ -504,7 +505,9 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
       <div className="cb-foot">
         {person && <p className="cb-hint">{youPostWhy(item)}</p>}
         {late && <p className="ds-warn">{late}</p>}
-        {item.accountChoice === "choose"
+        {item.needsConnection
+          ? <ConnectToApprove item={item} campaignId={campaignId} size="sm" />
+          : item.accountChoice === "choose"
           ? <Cushion asChild size="sm" tone="navy"><Link href={review}>Choose account</Link></Cushion>
           : (
             <form action={approve}>
