@@ -39,7 +39,7 @@ The orchestrator's `campaign-review` keeps the board on the plan's pace, so its 
 - When the plan ships `n` items a day across all its channels (posts, articles, emails, replies the plan schedules), run it `2n` times a day, spread evenly over the day. Three posts a day means six reviews, about every four hours; one a day means two.
 - Count from the plan as saved; when the plan's pace changes, change the schedule with it.
 
-This applies only to the orchestrator's `campaign-review`. Activity checks keep their own cadence (hourly for social and community), and weekly performance reviews stay weekly.
+This applies only to the orchestrator's `campaign-review`. Activity checks keep their own cadence (the watchers every few minutes, a model fallback at most daily), and weekly performance reviews stay weekly.
 
 Each `campaign-review` also re-checks a few of the oldest blocked cards whose blocker its connected tools can verify now, such as a pull request merged or a tool connected, and unblocks those whose reason no longer holds, with the evidence in a comment. Cards waiting on a person's decision or a secret stay blocked, and nothing else re-checks a blocked card after its first triage.
 
@@ -78,4 +78,4 @@ Weekly performance comparisons stay weekly; only production keeps to the 24-hour
 
 ## Prompts drafted from a play
 
-`scripts/plays.py jobs <campaign-id> --play <play-id> --agent <role> --sources "the campaign's connected social accounts (now LinkedIn page Acme, X @acme)"` drafts prompts for one role from an explicitly selected reference. Review the verified sources and specific checks before saving. Name sources by kind first and the accounts connected now in brackets: a saved job keeps its prompt when the campaign's tools change, so a job that names only platforms keeps reading a removed one and misses a newly connected one. For active social channels, check new activity hourly and compare broad performance weekly. Check the drafted `campaign-review` schedule against [how often the team lead reviews](#how-often-the-team-lead-reviews) before saving it.
+`scripts/plays.py jobs <campaign-id> --play <play-id> --agent <role> --sources "the campaign's connected social accounts (now LinkedIn page Acme, X @acme)"` drafts prompts for one role from an explicitly selected reference. Review the verified sources and specific checks before saving. Name sources by kind first and the accounts connected now in brackets: a saved job keeps its prompt when the campaign's tools change, so a job that names only platforms keeps reading a removed one and misses a newly connected one. For active social channels, the watchers bring new activity within minutes; a model check for what they miss runs at most daily, and broad performance is compared weekly. Check the drafted `campaign-review` schedule against [how often the team lead reviews](#how-often-the-team-lead-reviews) before saving it.
