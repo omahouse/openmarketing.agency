@@ -25,7 +25,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 
 GROUPS = {"free": 0, "unknown": 1, "free_with_badge": 2}
-IN_FLIGHT = {"drafting", "waiting_approval", "submitting", "confirming", "in_review"}
+IN_FLIGHT = {"drafting", "waiting_approval", "scheduled", "submitting", "confirming", "in_review"}
 DONE_STAGES = {"live", "submitted", "already_listed"}
 CLOSED = {"skipped", "failed"}
 NOT_COUNTED = {"parked", "skipped", "already_listed", "refused", "failed"}

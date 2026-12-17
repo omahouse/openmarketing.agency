@@ -587,11 +587,16 @@ def test_directory_list_gives_each_listing_one_stage_a_plan_can_count(directory_
     provider = FixtureProvider()
     directory_listings.start_submission(home, "demo", PUBLISHER, routed, 1, provider=provider, now=100)
     _tick(home, provider, 100)
+    # Approved for the moment a directory's free slots reopen: the card waits for its time and keeps its place.
+    later = publications.save_publication(home, "demo", AUTHOR, {
+        **browser, "platform": "showmebest-ai", "scheduled_at": "2099-01-01T00:05:00+00:00"})
+    publications.approve_publication(home, "demo", later["id"], 1, "operator", schedule_version=later["schedule_version"])
 
     records = {record["directory"]: record for record in launches.campaign_listings(home, "demo")}
     assert {key: record["stage"] for key, record in records.items()} == {
         "dodopayments-com": "waiting_approval", "tracxn-com": "submitted", "feedough-com": "parked",
-        "aivalley-ai": "skipped", "toolfound-mcp": "confirming"}
+        "aivalley-ai": "skipped", "toolfound-mcp": "confirming", "showmebest-ai": "scheduled"}
+    assert records["showmebest-ai"]["scheduled_at"].startswith("2099-01-01")
     assert records["dodopayments-com"]["publication_id"] == waiting["id"]
     assert records["dodopayments-com"]["name"] == "Index by Dodo Payments"
     assert records["dodopayments-com"]["domain_rating"] == 83

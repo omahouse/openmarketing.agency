@@ -2055,7 +2055,7 @@
       "niche": "General startups/SaaS",
       "accepts": "Startups & products",
       "access_tier": "account",
-      "cost": "free",
+      "cost": "free_with_badge",
       "domain_rating": 67,
       "sign_in": [
         "Google",
@@ -2071,11 +2071,16 @@
       "agent_api": null,
       "paid_upgrades": true,
       "review": null,
-      "notes": "Pricing title lists Free & Premium ($29); free wait not shown; sign-in required",
+      "notes": "Free launch needs the IndieHunt badge on the site; every free week through May 2028 was full (15/15) on 2026-12-17; Premium $29 skips both. Same operator pattern as EarlyHunt.",
       "evidence": {
         "checked_on": "2026-12-03",
         "url": "https://indiehunt.io/auth/signin",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "requires": "a visible link to indiehunt.io on the product's site before a free week is booked",
+        "wait_days": 500,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -5000,11 +5005,15 @@
       "agent_api": null,
       "paid_upgrades": false,
       "review": null,
-      "notes": "Free Typeform submission; 'captcha' word appears 10x on form page, no captcha element seen",
+      "notes": "Both submission forms (free and $129 Fast Lane) were closed on 2026-12-17 (\"This typeform is now closed\"), though aitools.inc/submit still links them.",
       "evidence": {
         "checked_on": "2026-12-03",
         "url": "https://aitools.inc/submit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "requires": "an open submission form (closed on 2026-12-17)",
+        "checked_on": "2026-12-17"
       }
     },
     {

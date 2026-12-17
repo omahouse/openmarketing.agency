@@ -69,7 +69,7 @@ def build(listings, links, existing=None, referrals=None, previous=None):
     actions = list(links.get("summary", {}).get("actions", []))
     note = [
         f"Listings: {stages.get('live', 0) + stages.get('submitted', 0)} sent and accepted, "
-        f"{sum(stages.get(s, 0) for s in ('drafting', 'waiting_approval', 'submitting', 'confirming', 'in_review'))} in flight, "
+        f"{sum(stages.get(s, 0) for s in ('drafting', 'waiting_approval', 'scheduled', 'submitting', 'confirming', 'in_review'))} in flight, "
         f"{stages.get('parked', 0)} parked, {stages.get('already_listed', 0)} already listed.",
         f"Links found: {len(linked)} ({sum(1 for r in linked if r.get('dofollow'))} pass authority); "
         + ", ".join(f"{k} {v}" for k, v in sorted(by_tier.items())) + ".",

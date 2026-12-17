@@ -130,9 +130,10 @@ def _directory_name(platform: str) -> tuple[str, int | None]:
 def campaign_listings(home: Path, campaign_id: str) -> list[dict]:
     """Every directory listing in the campaign with one stage a plan can count, oldest first.
 
-    ``stage`` is drafting, waiting_approval, submitting, confirming (email or badge check), in_review (queued at the
+    ``stage`` is drafting, waiting_approval, scheduled (approved, its card waits for a later free slot), submitting,
+    confirming (email or badge check), in_review (queued at the
     directory), submitted (the publisher sent a browser listing), live, already_listed, parked (waits on a person or a
-    retry), skipped (paid-only, Google/GitHub sign-in only, broken form), refused (needs a new draft) or failed.
+    retry), skipped (paid-only, outside-account sign-in only, broken form), refused (needs a new draft) or failed.
     """
     config, listings, attempts = _submissions(home, campaign_id, LISTING_KIND)
     tasks = [row["task_id"] for row, _ in listings if row["task_id"] and row["status"] in ("approved", "publishing")]
@@ -144,13 +145,20 @@ def campaign_listings(home: Path, campaign_id: str) -> list[dict]:
         result = view.get("result")
         attempt = attempts.get(row["id"])
         task_state, _hold = states.get(row["task_id"], (None, False))
-        held = task_state == "scheduled" or (task_state is None and bool(view.get("wait_reason")))
+        # A card waiting for its own time (a directory's free slots reopen later) is scheduled and keeps its place in
+        # the pace; only a delivery held for a retry, which carries a wait reason, is parked.
+        retrying = bool(view.get("wait_reason"))
+        held = retrying and task_state in ("scheduled", None)
         platform = str(draft.get("platform") or "")
         name, rating = _directory_name(platform)
         step = result.get("next_step") if isinstance(result, dict) else None
+        stage = _listing_stage(row["status"], attempt, result, held)
+        if stage == "submitting" and task_state == "scheduled" and not retrying:
+            stage = "scheduled"
         records.append({
             "publication_id": row["id"], "directory": platform, "name": name, "domain_rating": rating,
-            "status": row["status"], "stage": _listing_stage(row["status"], attempt, result, held),
+            "status": row["status"], "stage": stage,
+            **({"scheduled_at": view["scheduled_at"]} if stage == "scheduled" else {}),
             "created_at": row["created_at"], "updated_at": row["updated_at"],
             "listing_url": _page_url(result, attempt), "product_url": (draft.get("target") or {}).get("url"),
             **({"next_step": step} if step else {}),
