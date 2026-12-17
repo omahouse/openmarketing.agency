@@ -30,8 +30,12 @@ Save the inputs exactly as the commands print them (`hermes --run-module hermes_
 Run `python3 -I scripts/shortlist.py --directories DIRS.json --existing EXISTING.json --listings LISTINGS.json
 --today <today> --started <first day> --utc-offset <the campaign's offset> --niche "<niche>" ... [--queued <id> ...]
 [--badges]`. It answers:
-- **`picks`**: today's directories, in order: free with no badge, then free tier not confirmed, then by Domain
-  Rating, highest first. Five on the first day, three on each later day (`--first`, `--daily` only when the plan
+- **`picks`**: today's directories, in order: free with no badge, then free tier not confirmed; within each, the
+  ones whose free tier asks nothing more first (a pick's `free_terms` names what it asks: `activity` in the brand's
+  name, entry rules it `requires`, a `nofollow` link, a queue of `wait_days`), then by Domain Rating, highest
+  first. The form read checks those terms and rules the directory out when the product can't meet them; any
+  `activity` goes into the draft as its own lines, so the owner approves it with the listing. Five on the first
+  day, three on each later day (`--first`, `--daily` only when the plan
   sets another pace). A listing saved today counts; a parked, skipped or refused one does not, so the next
   directory takes its place. Pass `--queued` for each directory whose listing card is open but not saved yet.
 - **`redraft`**: refused listings that need a new draft with the directory's fix (not counted in the pace).

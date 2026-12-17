@@ -78,7 +78,7 @@ Reuse the same wording for the same detail, such as "Company city and country", 
 
 ## Taking part where the directory requires it
 
-Some free tiers ask for activity on the directory first: upvote, like or visit other launches, or comment on them. Do exactly what the directory asks, no more, from the account OMA keeps there, then submit:
+Some free tiers ask for activity on the directory first: upvote, like or visit other launches, or comment on them. Do exactly what the approved draft's closing section `Done on <directory> before submitting` names, no more, from the account OMA keeps there, then submit. When the directory asks for activity the draft doesn't name, stop before submitting and finish with `error` "<directory> also asks for <what>" and `next_step: needs_input`, so a new draft names it:
 
 - Choose products related to the brand's field, and read each one's page before acting.
 - Write each comment as one or two specific, honest sentences from the team about that product: a question or a concrete observation. No generic praise and no links.

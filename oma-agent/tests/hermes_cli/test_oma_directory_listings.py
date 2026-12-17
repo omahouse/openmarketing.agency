@@ -894,7 +894,7 @@ def test_paid_and_social_sign_in_directories_are_skipped_and_earlier_submissions
 
     # A form read that rules a directory out records why, and no draft is saved for it.
     for directory_id, reason, shown in (("trustradius-com", "not_a_fit", "entry rules turn this product down"),
-                                        ("betapage-co", "same_site", "the same site as another directory")):
+                                        ("earlyhunt-com", "same_site", "the same site as another directory")):
         directory_existing.skip(home, "demo", directory_id, reason, detail="Read on its submit page", how="researcher")
         assert (directory_existing.skipped(home, "demo", directory_id) or {}).get("skipped") == reason
         with pytest.raises(publications.PublicationError, match=shown):

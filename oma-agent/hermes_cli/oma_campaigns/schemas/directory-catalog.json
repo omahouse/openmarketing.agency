@@ -1013,6 +1013,11 @@
         "checked_on": "2026-12-03",
         "url": "https://www.trustradius.com/products/submit-com/competitors",
         "source": "awesome-directories, LaunchDB"
+      },
+      "free_terms": {
+        "requires": "a company-domain admin email, a generally available product (no beta), 100+ customers, 10+ staff and a LinkedIn company page",
+        "nofollow": true,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -1395,6 +1400,10 @@
         "checked_on": "2026-12-03",
         "url": "https://siteefy.com/submit-tool",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "activity": "earn 200 to 300 points (about 10 answers on related task pages) before the listing is published",
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -1500,7 +1509,10 @@
       "cost": "free",
       "domain_rating": 75,
       "sign_in": [
-        "Unclear"
+        "Google",
+        "GitHub",
+        "Microsoft",
+        "Discord"
       ],
       "captcha": "None seen",
       "account_requirements": [
@@ -1511,11 +1523,16 @@
       "agent_api": null,
       "paid_upgrades": true,
       "review": null,
-      "notes": "Free plan: 30-day wait, DR70 backlink optional; paid $49/$99; sign-in unclear, no form seen",
+      "notes": "Free plan: 30+ day review wait, nofollow in practice; paid $49/$99. Sign-in only with Google, GitHub, Microsoft or Discord. betapage.co redirects here.",
       "evidence": {
         "checked_on": "2026-12-03",
         "url": "https://pitchwall.co/submit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "wait_days": 30,
+        "nofollow": true,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -1548,6 +1565,11 @@
         "checked_on": "2026-12-03",
         "url": "https://auraplusplus.com/sign-in?redirect=/projects/submit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "wait_days": 200,
+        "nofollow": true,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -1609,6 +1631,12 @@
         "checked_on": "2026-12-03",
         "url": "https://tools.launchllama.co/auth?redirect=%2Fsubmit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "activity": "5 upvotes and 1 review on other products for the free queue",
+        "wait_days": 70,
+        "nofollow": true,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -1740,7 +1768,7 @@
       "niche": "AI tools",
       "accepts": "AI tools",
       "access_tier": "account",
-      "cost": "free",
+      "cost": "free_with_badge",
       "domain_rating": 71,
       "sign_in": [
         "Unclear"
@@ -1754,11 +1782,15 @@
       "agent_api": null,
       "paid_upgrades": true,
       "review": null,
-      "notes": "Listing free per page; URL step then review; sign-in unclear (dashboard login). Paid done-for-you service",
+      "notes": "$0 listing needs a badge or backlink to aidirectori.es on the product's site and a site Domain Rating above 10; otherwise $49 one-time or $9.99/month",
       "evidence": {
         "checked_on": "2026-12-03",
         "url": "https://www.aidirectori.es/submit-ai-tool",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "requires": "a Domain Rating above 10 on the product's own site",
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -1879,6 +1911,10 @@
         "checked_on": "2026-12-03",
         "url": "https://www.betterlaunch.co/sign-in?redirect_url=https%3A%2F%2Fwww.betterlaunch.co%2Fsubmit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "nofollow": true,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -2332,6 +2368,10 @@
         "checked_on": "2026-12-03",
         "url": "https://productwatch.io/product/create",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "wait_days": 60,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -2425,6 +2465,11 @@
         "checked_on": "2026-12-03",
         "url": "https://firsto.co/sign-in?redirect=/projects/submit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "wait_days": 180,
+        "nofollow": true,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -2643,35 +2688,6 @@
       }
     },
     {
-      "id": "betapage-co",
-      "name": "BetaPage",
-      "website": "https://betapage.co/",
-      "submission_url": "https://pitchwall.co/submit",
-      "niche": "AI tools",
-      "accepts": "AI products",
-      "access_tier": "account",
-      "cost": "free",
-      "domain_rating": 53,
-      "sign_in": [
-        "Unclear"
-      ],
-      "captcha": "None seen",
-      "account_requirements": [
-        "Maybe sign in"
-      ],
-      "form": "Not visible",
-      "fields": null,
-      "agent_api": null,
-      "paid_upgrades": true,
-      "review": null,
-      "notes": "Free plan stated (DR70 do-follow, 30-day wait); paid $49/$99 for faster launch; form not scraped",
-      "evidence": {
-        "checked_on": "2026-12-03",
-        "url": "https://pitchwall.co/submit",
-        "source": "awesome-directories, awesome-saas-directories"
-      }
-    },
-    {
       "id": "confettisaas-com",
       "name": "ConfettiSaaS",
       "website": "https://confettisaas.com/",
@@ -2817,6 +2833,10 @@
         "checked_on": "2026-12-03",
         "url": "https://shipgrowth.dev/submit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "nofollow": true,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -3267,6 +3287,10 @@
         "checked_on": "2026-12-03",
         "url": "https://www.weekhack.com/auth?next=%2Flaunches%2Fsubmit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "nofollow": true,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -3414,6 +3438,10 @@
         "checked_on": "2026-12-03",
         "url": "https://awesomeindie.com/submit",
         "source": "awesome-directories, LaunchDB"
+      },
+      "free_terms": {
+        "wait_days": 90,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -3560,6 +3588,10 @@
         "checked_on": "2026-12-03",
         "url": "https://www.a1.gallery/submit",
         "source": "LaunchDB"
+      },
+      "free_terms": {
+        "wait_days": 28,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -5453,6 +5485,10 @@
         "checked_on": "2026-12-03",
         "url": "https://www.ebool.com/submit",
         "source": "awesome-directories"
+      },
+      "free_terms": {
+        "wait_days": 180,
+        "checked_on": "2026-12-17"
       }
     },
     {
@@ -7011,6 +7047,9 @@
     },
     {
       "id": "toolfound-com"
+    },
+    {
+      "id": "betapage-co"
     }
   ]
 }

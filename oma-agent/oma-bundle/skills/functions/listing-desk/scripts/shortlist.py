@@ -65,9 +65,23 @@ def rating(entry):
     return value if type(value) is int else None
 
 
+# What a free listing asks before it is live, from the catalog's `free_terms`: work in the brand's name on the
+# directory (`activity`), entry rules (`requires`), a nofollow link, or a long queue. Each one puts the directory
+# after the plain free ones of its group, and the pick carries the terms so the form read checks them.
+LONG_WAIT_DAYS = 30
+
+
+def terms_weight(entry):
+    terms = entry.get("free_terms") or {}
+    weight = sum(1 for key in ("activity", "requires", "nofollow") if terms.get(key))
+    wait = terms.get("wait_days")
+    return weight + (1 if type(wait) is int and wait > LONG_WAIT_DAYS else 0)
+
+
 def order_key(entry):
     dr = rating(entry)
-    return (GROUPS.get(entry.get("cost"), 1), -(dr if dr is not None else -1), str(entry.get("name") or entry["id"]))
+    return (GROUPS.get(entry.get("cost"), 1), terms_weight(entry), -(dr if dr is not None else -1),
+            str(entry.get("name") or entry["id"]))
 
 
 def brief(entry, reason=None):
@@ -76,6 +90,8 @@ def brief(entry, reason=None):
            "route": "api" if entry.get("automation") else "browser"}
     if entry.get("submission_url"):
         out["submission_url"] = entry["submission_url"]
+    if entry.get("free_terms"):
+        out["free_terms"] = {k: v for k, v in entry["free_terms"].items() if k != "checked_on"}
     if reason:
         out["reason"] = reason
     return out

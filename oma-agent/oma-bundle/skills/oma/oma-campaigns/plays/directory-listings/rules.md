@@ -105,8 +105,13 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 - **Form facts:** worked out from the deck, the brand record and `publications facts`; only a fact that would be false
   if guessed (legal name, street address, phone, team size, revenue) becomes a question, answered in Approvals.
 - **Images:** uploaded from the listing kit; image links from the site's own `og:image`, logo and screenshots.
-- **Activity a free tier asks for:** done as the directory asks, on related products, in a sentence or two of the
-  team's own; never on the brand's own listing.
+- **Activity a free tier asks for:** only what the approved draft names. The listing text ends with a section
+  `Done on <directory> before submitting, in <brand>'s name:` listing each act (votes by count; each review,
+  comment or answer as "one or two sentences of the team's own about a related product, no links"), so the owner
+  sees and approves it with the listing; the publisher fills the form from the fields above it, never from this
+  section. Done on related products, never on the brand's own listing. A free tier that asks for more than three
+  written posts (reviews, comments, answers) is ruled out at the form read (`not_a_fit`, "asks for <n> posts in
+  the brand's name"): that is the brand posting, not a listing.
 - **A broken form:** two tries, a day's hold, then `site_broken`; the next directory takes its place.
 
 ## What the owner does, and only in Approvals

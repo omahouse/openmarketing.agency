@@ -66,7 +66,10 @@ every listing worth reading.
 5. `content`: `title` is the deck's `name`; `text` is the fields as plain text (`directory.format: text`), or a JSON
    object of the fields (`format: json`, for routes that take JSON). Only the form's fields: how to deliver it (which
    free form, when the free slots reset, where to stop) goes in the draft's `rationale` and `checks`, never in `text`,
-   which the owner reviews and edits as the listing.
+   which the owner reviews and edits as the listing. One exception, because the owner must see it: activity the
+   free tier asks for in the brand's name (votes, reviews, comments, answers on other products; browser directories,
+   `format: text`) closes `text` as a
+   section `Done on <directory> before submitting, in <brand>'s name:`, one line per act.
 6. `claims` name `deck` for facts the deck holds, or the item ids.
 7. **Leave out what no fact answers.** An optional field or question (open source, team size, a maker or founder
    story, why it was built, what was hard, what's next) that no item answers stays empty: never a guessed "No" or

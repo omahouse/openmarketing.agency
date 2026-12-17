@@ -410,6 +410,21 @@ def test_shortlist_starts_with_five_free_listings_by_domain_rating(tmp_path):
     assert not plan["done"]
 
 
+def test_shortlist_puts_free_tiers_that_ask_more_after_the_plain_free_ones(tmp_path):
+    added = tmp_path / "TERMS.json"
+    added.write_text(json.dumps({"directories": [
+        {**_directory("slowlane", dr=97), "free_terms": {"wait_days": 180, "nofollow": True, "checked_on": "2026-12-17"}},
+        {**_directory("quickpass", dr=96), "free_terms": {"wait_days": 14}}]}))
+    plan = _shortlist(tmp_path, (), (), "--directories", added, "--first", "20")
+    picked = [p["id"] for p in plan["picks"]]
+    # A short queue asks nothing more; a long queue with a nofollow link waits behind every plain free directory,
+    # though it still comes before a directory whose free tier is not confirmed.
+    assert picked[:5] == ["quickpass", "bravo", "foxtrot", "juliet", "golf"]
+    assert picked[-3:] == ["echo", "slowlane", "charlie"]
+    assert plan["picks"][0]["free_terms"] == {"wait_days": 14}
+    assert plan["picks"][-2]["free_terms"] == {"wait_days": 180, "nofollow": True}
+
+
 def test_shortlist_picks_directories_a_refill_added_from_the_web(tmp_path):
     added = tmp_path / "ADDED.json"
     added.write_text(json.dumps({"directories": [_directory("webfind", dr=92, niche="Added by a campaign")]}))
