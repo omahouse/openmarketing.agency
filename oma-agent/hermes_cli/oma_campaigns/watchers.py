@@ -487,6 +487,7 @@ def queue_repair(home: Path, campaign_id: str, config: dict, failures: list[dict
         "Otherwise find the cause (a changed tool, argument or response shape), fix the code, save it with "
         f"`{CLI} activity-watcher-save {campaign_id} <tool> < watcher.py` and test it with "
         f"`{CLI} activity-watcher-test {campaign_id} <tool>`. Only a passing watcher runs again. "
+        "Load `oma-activity-watchers` with `skill_view` for the contract a watcher must keep. "
         "Reply with what broke and what you changed.",
     ])
     day = _now().date().isoformat()
@@ -507,56 +508,20 @@ def setup_body(campaign_id: str, tool: str, changed: bool) -> str:
         *([f"The connection for `{tool}` changed: check the saved watcher against it, fix it if needed, and test it "
            "again."] if changed else []),
         "",
+        "Load `oma-activity-watchers` with `skill_view` first: it has the full contract (`ctx`, item fields, limits, "
+        "the three rules a watcher must never break, and what the test checks).",
         f"First decide whether `{tool}` carries anything people send to the campaign. If it doesn't (analytics, "
         f"publishing-only or storage tools), record that with `{CLI} activity-watcher-skip {campaign_id} {tool} "
         "--reason \"<why>\"` and finish.",
-        f"Otherwise explore `{tool}` with your own tools: find its read tools for incoming activity and look at real "
-        "responses (field names, timestamp format, pagination, how it reports errors) before writing code. Only read; "
+        f"Otherwise explore `{tool}` with your own tools and look at real responses before writing code. Only read; "
         "never send, reply or change anything.",
         f"Use the connection for `{tool}` as it is. Never ask the owner to reconnect it or to grant more access (write, "
         "post or private-message scopes) for a watcher: many campaigns only read a platform, and their connection "
         "must stay read-only. Watch what the connection can read now and name what it can't see in your reply; if it "
         "can read nothing people send to the campaign, skip it with that plain reason.",
-        f"Write `def check(ctx):` and save it with `{save} [--every MINUTES] < watcher.py` ({MIN_EVERY}-{MAX_EVERY} "
-        f"minutes, default {DEFAULT_EVERY}; longer for tools with tight rate limits).",
-        "",
-        "The contract:",
-        "- `ctx.tool(server, tool_name, arguments)` calls one of your MCP routes (`ctx.servers` lists them) and returns "
-        "the decoded JSON; call Composio tools through COMPOSIO_MULTI_EXECUTE_TOOL as you did while exploring. It is "
-        "the only way out: no files, network or other imports. Imports: json, math, statistics, re, datetime, "
-        "collections, itertools, functools, decimal, urllib.parse, zoneinfo.",
-        "- `ctx.checkpoint` is what the watcher returned last time, or None. When it is None, report activity newer "
-        "than `ctx.since` (a UTC datetime). `ctx.now` is the current UTC time.",
-        "- Return {\"items\": [...], \"checkpoint\": <JSON, at most 16 KB>}. Each item: `id` (stable and unique), "
-        f"`kind` ({', '.join(KINDS)}), `summary` (what the person said, at most {MAX_SUMMARY} characters), and "
-        "optionally `url`, `author`, `at`. Only activity from other people, never the brand's own messages or replies.",
-        f"- Limits per run: at most {MAX_ITEMS} items, 20 `ctx.tool` calls and 50 provider calls in total (each tool "
-        "inside COMPOSIO_MULTI_EXECUTE_TOOL counts as one); batch several tools into one COMPOSIO_MULTI_EXECUTE_TOOL "
-        "call. Tools that send, reply, post or change anything are refused.",
-        "",
-        "Rules a watcher must never break:",
-        "1. Never skip activity. Late is fine; lost is not. Handle the oldest first; when there is more than one run "
-        "can handle, return what you handled and set the checkpoint just after the last item you returned. The next "
-        "run continues from there.",
-        "2. Strict about structure, lenient about content. Read lists, IDs, timestamps and pagination fields strictly "
-        "(`data[\"items\"]`, not `data.get(\"items\") or []`) and raise when a call fails, the provider reports an "
-        "error (some put an error code inside an otherwise successful response) or a structural field is missing: OMA "
-        "treats an exception as broken and an empty list as nothing new. But text and names can be empty or missing "
-        "(a photo or sticker DM has no text): report those with a placeholder summary such as \"(photo or attachment, "
-        "no text)\", never raise over content. Sort with an explicit key; two items can share a timestamp.",
-        "3. Cheap when nothing happens. Make the checkpoint a position in time (the newest provider timestamp "
-        "handled, or the provider's cursor) plus at most a few IDs that share it, never a list of everything seen. "
-        "Fetch only what changed: read newest-first lists until you pass the checkpoint, use cheap summary fields (an "
-        "update time, a count) to decide what to open, and use provider filters (such as Gmail's `after:`). A run "
-        f"with nothing new may make at most {QUIET_BUDGET} provider calls.",
-        "",
-        f"Test with `{test}` and fix until it passes. It replays the last day of real activity from `ctx.since` and "
-        "keeps running with each returned checkpoint until nothing is new (no crash, no item twice), runs twice more "
-        "with nothing new (no items, within the budget), and once with every field of the tool's responses renamed, "
-        "which must raise. Only a passing watcher runs, starting where the test stopped. If the last day had no "
-        "activity, the replay can't exercise new items: also check the code on made-up responses (one new item, a "
-        "burst of 80 across many threads, two items with the same timestamp, the brand's own message, an item with no "
-        "text).",
+        f"Write `def check(ctx):`, save it with `{save} [--every MINUTES] < watcher.py` ({MIN_EVERY}-{MAX_EVERY} "
+        f"minutes, default {DEFAULT_EVERY}), and test it with `{test}`; fix until it passes. Only a passing watcher "
+        "runs, starting where the test stopped.",
         f"`{CLI} activity-watchers {campaign_id}` shows every watcher's state. Reply with what the watcher covers and "
         "anything it can't see.",
     ])

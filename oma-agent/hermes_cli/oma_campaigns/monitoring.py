@@ -352,7 +352,10 @@ def _analyst_board(home: Path, campaign_id: str) -> tuple[str, str]:
 def queue_task(home: Path, campaign_id: str, plan: dict) -> str:
     """Hand the plan to the campaign's analyst as two cards: write the collectors, then test them."""
     analyst, board = _analyst_board(home, campaign_id)
-    key = f"oma-monitoring:{campaign_id}:{plan['context']}:{plan['created_at']}"
+    # A revised plan gets its own cards, even one saved within the same second as the plan it replaced.
+    content = sha256(json.dumps([plan["summary"], plan["measures"], plan["gaps"]], sort_keys=True,
+                                ensure_ascii=False).encode()).hexdigest()[:12]
+    key = f"oma-monitoring:{campaign_id}:{plan['context']}:{plan['created_at']}:{content}"
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
         write = kanban_db.create_task(
             conn, board=board, assignee=analyst, created_by="oma-monitoring",
