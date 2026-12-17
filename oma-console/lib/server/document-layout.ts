@@ -1,7 +1,7 @@
 /** Generates, validates, and caches OpenUI layouts that present saved brand, playbook, and research Markdown. */
 
 import { createHash, randomUUID } from "node:crypto";
-import { createParser, generateSystemPrompt, isElementNode, parseExpression, split, tokenize, walkAST, type ElementNode, type LibrarySpec } from "@openuidev/lang-core";
+import { createParser, generateSystemPrompt, isElementNode, parseExpression, split, tokenize, walkAST, type ASTNode, type ElementNode, type LibrarySpec } from "@openuidev/lang-core";
 import type { Nodes } from "mdast";
 import { z } from "zod";
 
@@ -190,9 +190,96 @@ export function validateDocumentLayout(value: string, markdown: string, mode: "g
     throw new Error("The root Stack must contain the document's content.");
   }
   if (hasMarkdown && !hasDesignedContent) throw new DocumentLayoutValidationError("composition", "Give the document a visual OpenUI composition beyond Markdown text blocks.");
-  const visualIssue = documentVisualIssue(root, markdown, mode === "generate");
-  if (visualIssue) throw new DocumentLayoutValidationError(visualIssue.retryHint, visualIssue.message);
-  return removeRepeatedSplitSections(source, root);
+  const fresh = mode === "generate";
+  const { issue, attributions } = documentVisualIssue(root, markdown, fresh);
+  if (issue) throw new DocumentLayoutValidationError(issue.retryHint, issue.message);
+  if (!attributions.size) return removeRepeatedSplitSections(source, root);
+  // An unsupported caption costs only the caption. Confirm the rewrite left no attribution the source doesn't name.
+  const captioned = rewriteQuoteAttributions(source, attributions);
+  const rewritten = parser.parse(captioned);
+  const recheck = rewritten.root && documentVisualIssue(rewritten.root, markdown, fresh);
+  if (!rewritten.root || !recheck || recheck.issue || recheck.attributions.size || structureProblem(rewritten.meta)
+    || rewritten.meta.errors.some(({ severity }) => severity !== "warning")) {
+    throw new DocumentLayoutValidationError("evidence", "Copy the stated speaker or work from the source for a quote attribution, or omit the attribution.");
+  }
+  return removeRepeatedSplitSections(captioned, rewritten.root);
+}
+
+/** Split a call's top-level arguments, starting just after its opening parenthesis, with each argument's offsets. */
+function callArguments(source: string, start: number) {
+  const parts: { start: number; end: number }[] = [];
+  let depth = 0;
+  let quoted = false;
+  let from = start;
+  for (let i = start; i < source.length; i++) {
+    const char = source[i];
+    if (quoted) {
+      if (char === "\\") i++;
+      else if (char === "\"") quoted = false;
+    } else if (char === "\"") quoted = true;
+    else if ("([{".includes(char)) depth++;
+    else if (")]}".includes(char)) {
+      if (depth === 0) return [...parts, { start: from, end: i }];
+      depth--;
+    } else if (char === "," && depth === 0) {
+      parts.push({ start: from, end: i });
+      from = i + 1;
+    }
+  }
+}
+
+/**
+ * Apply the grounding check's attribution decisions to the program: replace a decorated caption with its source label
+ * and remove one the source doesn't name. A caption may be a literal or a named value; a named value left unused
+ * afterwards is removed so the program still traces back to root.
+ */
+function rewriteQuoteAttributions(source: string, attributions: Map<string, string | null>) {
+  const statements = new Map(split(tokenize(source)).map((statement) => [statement.id, statement]));
+  const resolve = (node: ASTNode, depth = 0): string | undefined => {
+    if (node.k === "Str") return node.v;
+    const definition = node.k === "Ref" && depth < 8 ? statements.get(node.n) : undefined;
+    if (definition) return resolve(parseExpression(definition.tokens), depth + 1);
+  };
+  const edits: { start: number; end: number; text: string }[] = [];
+  const detached = new Set<string>();
+  for (const token of tokenize(source)) {
+    if (token.v !== "PullQuote" || token.start === undefined) continue;
+    const open = /^PullQuote\s*\(/.exec(source.slice(token.start));
+    const args = open && callArguments(source, token.start + open[0].length);
+    if (!args || args.length < 2) continue;
+    const argument = source.slice(args[1].start, args[1].end);
+    const node = parseExpression(tokenize(argument));
+    const value = resolve(node);
+    if (value === undefined || !attributions.has(value)) continue;
+    const label = attributions.get(value);
+    if (node.k === "Ref") detached.add(node.n);
+    if (label) {
+      edits.push({ start: args[1].start, end: args[1].end, text: argument.match(/^\s*/)![0] + JSON.stringify(label) });
+    } else if (args.length === 2) {
+      edits.push({ start: args[0].end, end: args[1].end, text: "" });
+    } else {
+      edits.push({ start: args[1].start, end: args[1].end, text: " null" });
+    }
+  }
+  // Edit from right to left so earlier offsets stay valid.
+  let output = source;
+  for (const { start, end, text } of edits.sort((a, b) => b.start - a.start)) output = output.slice(0, start) + text + output.slice(end);
+  // A named caption may chain through other names, so unhook each newly unused statement until none remain.
+  for (let pass = 0; pass < 8 && detached.size; pass++) {
+    const orphaned = parser.parse(output).meta.orphaned.filter((id) => detached.has(id));
+    if (!orphaned.length) break;
+    const current = split(tokenize(output));
+    for (const statement of current.filter(({ id }) => orphaned.includes(id)).sort((a, b) => (b.start ?? 0) - (a.start ?? 0))) {
+      if (statement.start === undefined || statement.end === undefined) continue;
+      const expression = parseExpression(statement.tokens);
+      if (expression.k === "Ref") detached.add(expression.n);
+      // Take the statement with its closing newline, or with the newline before it when it ends the program.
+      const closed = output[statement.end] === "\n";
+      const start = closed ? statement.start : statement.start - (/\n*$/.exec(output.slice(0, statement.start))?.[0].length ?? 0);
+      output = output.slice(0, start) + output.slice(statement.end + (closed ? 1 : 0));
+    }
+  }
+  return output;
 }
 
 function readRow(userId: string, hash: string) {

@@ -101,8 +101,13 @@ function barProblem(items: unknown, source: ReturnType<typeof passages>, require
   }
 }
 
-/** Report layout and source issues after OpenUI has resolved named slots and data references. */
+/**
+ * Report layout and source issues after OpenUI has resolved named slots and data references.
+ * `attributions` maps each PullQuote attribution that can't stay as written to its source label, or to null when
+ * the source doesn't name it. The caller removes or rewrites those optional captions instead of failing the page.
+ */
 export function documentVisualIssue(root: ElementNode, markdown: string, fresh: boolean) {
+  const attributions = new Map<string, string | null>();
   let source: ReturnType<typeof passages> | undefined;
   const pending: unknown[] = [root];
   const seen = new Set<object>();
@@ -136,8 +141,12 @@ export function documentVisualIssue(root: ElementNode, markdown: string, fresh: 
           problems.add("Use an exact passage from the Markdown for PullQuote. Present paraphrases as ordinary text.");
         }
         const attribution = value.props.attribution;
-        if (typeof attribution === "string" && !text.some((passage) => passage.toLowerCase().includes(normalize(attribution).toLowerCase()))) {
-          problems.add("Copy the stated speaker or work from the source for a quote attribution, or omit the attribution.");
+        if (typeof attribution === "string" && attribution !== "" && !attributions.has(attribution)) {
+          // The caption is optional. Keep a speaker or work the source names; otherwise show the quote without it.
+          const label = attributionLabel(attribution);
+          const grounded = label && text.some((passage) => passage.toLowerCase().includes(normalize(label).toLowerCase()));
+          if (!grounded) attributions.set(attribution, null);
+          else if (label !== attribution) attributions.set(attribution, label);
         }
       }
       pending.push(value.props);
@@ -151,5 +160,10 @@ export function documentVisualIssue(root: ElementNode, markdown: string, fresh: 
       problems.add(`The chart's source includes a total of ${total.slice(0, 80)}. Show this amount in its title or adjacent text, outside the bars.`);
     }
   }
-  if (problems.size) return { retryHint, message: [...problems].join(" ") };
+  return { issue: problems.size ? { retryHint, message: [...problems].join(" ") } : undefined, attributions };
+}
+
+/** A model often decorates a caption, as in `— Robin` or `"Robin"`. Compare and keep the name itself. */
+function attributionLabel(attribution: string) {
+  return attribution.replace(/^[\s\-–—―‐‑‒−"'“”‘’«»]+|[\s\-–—―‐‑‒−"'“”‘’«»]+$/g, "");
 }
