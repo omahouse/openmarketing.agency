@@ -12,13 +12,14 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 
 import type { changeCampaignRunAction, saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
+import { AppLoginCard, type UpdateAppLogin } from "@/components/app-login";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, objects, type HarborTone } from "@/components/design-system";
 import { ToolLogo } from "@/components/tool-logo";
-import { composioConnectUrl, localAppPreview, runsOnInstant, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
+import { composioConnectUrl, localAppPreview, needsAppLogin, runsOnInstant, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
 import { readToolsLaterCookie, toolsLaterCookieValue } from "@/lib/tools-later";
 import { useCampaignTools } from "@/lib/use-campaign-tools";
-import type { CampaignConfigurationResult, CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
+import type { CampaignAppLogin, CampaignConfigurationResult, CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
 
 type Save = typeof saveCampaignIntegrationConnectionAction;
 type Remove = typeof updateCampaignToolAction;
@@ -28,12 +29,15 @@ export type ConnectCampaign = { id: string; name: string; revision?: string; ins
 /** Each card's ring, in turn. */
 const tones: HarborTone[] = ["peach", "lilac", "sky", "mint", "lemon"];
 
-export function CampaignConnect({ campaign, initial, save, remove, startRun }: {
+export function CampaignConnect({ campaign, initial, appLogin, save, remove, startRun, updateAppLogin }: {
   campaign: ConnectCampaign;
   initial?: CampaignToolConnections;
+  /** The product the campaign signs in to, when it opens one. */
+  appLogin?: CampaignAppLogin;
   save: Save;
   remove: Remove;
   startRun: StartRun;
+  updateAppLogin: UpdateAppLogin;
 }) {
   const router = useRouter();
   // The page checked on the server, so the first check here is when the person comes back or asks.
@@ -43,7 +47,10 @@ export function CampaignConnect({ campaign, initial, save, remove, startRun }: {
   const { data } = status;
   const rows = data?.integrations ?? [];
   const connected = data ? rows.filter((row) => toolConnected(row, data)) : [];
-  const ready = Boolean(data) && connected.length === rows.length;
+  const signsIn = appLogin && !needsAppLogin(appLogin);
+  const total = rows.length + (appLogin ? 1 : 0);
+  const done = connected.length + (signsIn ? 1 : 0);
+  const ready = Boolean(data) && done === total;
 
   // Remember the choice, so opening this campaign goes straight to it. It can't start until its tools are connected or
   // removed; its Overview lists what's missing and its Setup tab connects it.
@@ -74,7 +81,7 @@ export function CampaignConnect({ campaign, initial, save, remove, startRun }: {
             <button type="button" className="ds-quiet-link" onClick={() => void refresh(true)}>Try again</button></p>
         )}
 
-        {rows.length > 0 && data && (
+        {total > 0 && data && (
           <section className="cnx-group" aria-labelledby="cnx-needed">
             <h2 id="cnx-needed">Needed to start</h2>
             <div className="cnx-cards">
@@ -83,6 +90,7 @@ export function CampaignConnect({ campaign, initial, save, remove, startRun }: {
                   revision={revision} busy={status.loading} save={save} remove={remove} refresh={refresh}
                   expectSignIn={expectSignIn} />
               ))}
+              {appLogin && <AppLoginCard campaignId={campaign.id} login={appLogin} update={updateAppLogin} />}
             </div>
           </section>
         )}
@@ -91,7 +99,8 @@ export function CampaignConnect({ campaign, initial, save, remove, startRun }: {
           <>
             <div className="cnx-pebbles" role="status">
               {rows.map((row) => <span key={row.id} className="cnx-pebble" data-on={toolConnected(row, data) || undefined} aria-hidden="true" />)}
-              <span>{ready ? "All set" : `${connected.length} of ${rows.length} connected`}</span>
+              {appLogin && <span className="cnx-pebble" data-on={signsIn || undefined} aria-hidden="true" />}
+              <span>{ready ? "All set" : appLogin ? `${done} of ${total} ready` : `${done} of ${total} connected`}</span>
             </div>
             {ready ? <StartControl campaign={campaign} revision={revision} startRun={startRun}
               onStarted={() => router.push(`/campaigns/${campaign.id}`)} />

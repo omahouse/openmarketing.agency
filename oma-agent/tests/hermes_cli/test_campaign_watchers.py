@@ -204,13 +204,20 @@ def test_setup_cards_follow_the_connected_tools(home):
 
 
 def test_the_watchers_job_never_reaches_a_model(home):
+    from cron.jobs import create_job
+
     profile = home / "profiles/news__orchestrator"
+    with use_cron_store(profile):
+        review = create_job(prompt="Review the campaign.", schedule="0 9 * * *", name="campaign-review")
     watchers_cron.ensure_for_campaign(home, {**CONFIG, "mode": "control"})  # Control mode keeps it parked.
     with use_cron_store(profile):
         assert not [job for job in load_jobs() if job["id"] == watchers_cron.JOB_ID]
     watchers_cron.ensure_for_campaign(home, CONFIG)
     with use_cron_store(profile):
-        [job] = [job for job in load_jobs() if job["id"] == watchers_cron.JOB_ID]
+        jobs = load_jobs()
+        [job] = [job for job in jobs if job["id"] == watchers_cron.JOB_ID]
+    # Adding the watchers job keeps the orchestrator's other jobs, the campaign review above all.
+    assert review["id"] in {job["id"] for job in jobs}
     assert watchers_cron.is_managed_job(profile, job) and job["schedule_display"] == "every 5m"
     early, prompt = managed_job_result(job, job["id"], job["name"], "extra", None, profile, "SILENT")
     assert early == (True, "# Activity watchers\n\nNo activity watcher was due.", "SILENT", None) and prompt is None

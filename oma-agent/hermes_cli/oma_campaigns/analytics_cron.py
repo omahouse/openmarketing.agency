@@ -80,7 +80,9 @@ def ensure_job(profile: Path) -> None:
                 job["next_run_at"] = next_slot
                 job.pop("pending_slot", None)
         if previous != job:
-            save_jobs([job])
+            # The profile's other jobs (role jobs, the campaign review) stay: a load in this lock certifies the
+            # store, so saving only this job would delete them.
+            save_jobs([*(other for other in jobs if other.get("id") != JOB_ID), job])
 
 
 def _status(job: dict | None) -> dict:

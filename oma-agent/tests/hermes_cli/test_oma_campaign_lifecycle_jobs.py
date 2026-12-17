@@ -118,3 +118,20 @@ def test_a_kickoff_owner_must_be_in_the_roster(bundle, capsys):
     atomic_config_write(path, {**read_mapping(path), "kickoff": [*KICKOFF, {"owner": "scout", "task": "Listen."}]})
     assert main(["install", "demo"]) != 0
     assert "kickoff owner 'scout'" in capsys.readouterr().err
+
+
+def test_resume_renders_the_role_souls_again_and_keeps_the_owners_jobs(bundle, capsys):
+    home, _, main = install(bundle, capsys)
+    soul = home / "profiles/demo__orchestrator/SOUL.md"
+    current = soul.read_text()
+    # A role made before an OMA update: its soul lacks the update's fixed sections.
+    soul.write_text("I am the orchestrator, from an older OMA.\n")
+    store = home / "profiles/demo__orchestrator/cron/jobs.json"
+    jobs = native_jobs(home)
+    jobs.append({**jobs[0], "id": "ownerjob", "oma_job_id": None, "name": "Owner job"})
+    store.write_text(json.dumps({"jobs": jobs}))
+
+    assert main(["lifecycle", "demo", "paused"]) == 0
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    assert soul.read_text() == current
+    assert any(job["id"] == "ownerjob" for job in native_jobs(home))

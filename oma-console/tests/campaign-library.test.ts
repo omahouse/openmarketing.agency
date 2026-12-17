@@ -87,7 +87,7 @@ test("shows board task counts with the campaign lifecycle on its card", () => {
     }],
   });
   assert.match(html, /data-state="running"><span class="camp-live"><\/span>Running</);
-  assert.match(html, /role="img" aria-label="3 done, 1 blocked, 2 in progress"/);
+  assert.match(html, /role="img" aria-label="3 done, 1 waiting on you, 2 in progress"/);
   assert.doesNotMatch(html, /0 ready|to do/);
   // A running campaign offers Pause, sent with its revision.
   assert.match(html, /name="revision" value="r1".*name="state" value="paused".*>Pause<\/button>/);

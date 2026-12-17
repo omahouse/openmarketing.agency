@@ -22,6 +22,7 @@ AUTHOR = "demo__worker"
 PUBLISHER = "demo__publisher"
 CHANNELS = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns/channels"
 IMAGE = {"asset_id": "hero", "kind": "image", "url": "https://cdn.example/hero.jpg", "alt_text": "A lime clog."}
+VIDEO = {"asset_id": "reel", "kind": "video", "url": "https://cdn.example/reel.mp4"}
 ACCOUNTS = [{"id": "1784", "name": "Shiva", "handle": "shiva.r"},
             {"id": "1785", "name": "Sneaker Lab", "handle": "sneakerlab"}]
 
@@ -66,6 +67,13 @@ def _campaign(bundle, mode: str = "approve", brand: dict | None = None) -> Path:
 def test_drafts_that_a_platform_would_refuse_are_named_before_review(draft, problem):
     errors, _ = platform_rules.check(draft)
     assert any(problem in error for error in errors), errors
+
+
+def test_a_video_post_carries_its_cover_where_the_platform_shows_one():
+    cover = {**IMAGE, "asset_id": "cover", "role": "cover"}
+    # The cover isn't one of the post's media: a YouTube video stays its one video, a Reel stays a Reel.
+    assert platform_rules.check(_post("instagram", media=[VIDEO, cover])) == ([], [])
+    assert platform_rules.check(_post("youtube", title="Launch", media=[VIDEO, cover])) == ([], [])
 
 
 def test_valid_and_unknown_platform_drafts_pass_with_advice_only():
@@ -381,6 +389,19 @@ def test_approved_preview_media_goes_out_from_the_consoles_public_files(bundle, 
     # A retry reuses the same link rather than publishing another copy.
     assert publication_media.upload(home, "demo", PUBLISHER, saved["id"], 1, run_cells=no_sandbox) == uploaded
     assert [path.name for path in static.iterdir()] == [file_id]
+    # A cover keeps its role, so the publisher passes it as the cover and not as another picture.
+    from hermes_cli.oma_workspace import previews
+
+    (home / "reel-out").mkdir()
+    (home / "reel-out/cover.jpg").write_bytes(b"\xff\xd8\xff\xe0 cover bytes")
+    previews.publish("demo", "reel", home / "reel-out", title="Reel", entry="cover.jpg", home=home)
+    cover = {"asset_id": "cover", "kind": "image", "role": "cover",
+             "preview": {"name": "reel", "version": 1, "file": "cover.jpg"}}
+    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("instagram", media=[VIDEO, cover]),
+                                                                  "account": {"id": "1"}})
+    publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=saved["schedule_version"])
+    [entry] = publication_media.upload(home, "demo", PUBLISHER, saved["id"], 1, run_cells=no_sandbox)
+    assert entry["role"] == "cover" and entry["url"].endswith("/cover.jpg")
 
 
 def test_replies_can_go_out_without_approval_while_posts_still_wait(bundle, clock):

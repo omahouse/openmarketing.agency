@@ -16,7 +16,7 @@ def _profile(path: Path, model, soul: str) -> Path:
     path.mkdir(parents=True, exist_ok=True)
     atomic_config_replace(path / "config.yaml", {
         "model": model, "agent": {"enabled_toolsets": BASE_TOOLSETS},
-        "tools": {"tool_search": {"enabled": "on", "eager_toolsets": ["file", "skills", "memory"]}},
+        "tools": {"tool_search": {"enabled": "on", "eager_toolsets": ["file", "terminal", "skills", "memory"]}},
         "mcp_servers": {"legacy": {"headers": {"Authorization": "fixture-private-value"}}},
     })
     (path / "SOUL.md").write_text(soul, encoding="utf-8")
@@ -356,6 +356,37 @@ def test_startup_seeds_each_standalone_record_from_its_native_starter(tmp_path, 
         assert path.read_bytes() == before[role]
 
 
+@pytest.mark.parametrize("authored", [{}, {"agent": {"enabled_toolsets": ["file", "vision"]}}], ids=["bare", "authored"])
+@pytest.mark.parametrize("role", ["default", "maintenance"])
+def test_seed_records_the_toolsets_sync_enforces_when_the_native_config_has_none(tmp_path, monkeypatch, role, authored):
+    """The installer writes the native config before Hermes' starter, so it has no toolset lists of its own."""
+    from hermes_cli.oma_campaigns.standalone import seed_standalone_agents, sync_standalone_agent
+
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    profile = tmp_path if role == "default" else tmp_path / "profiles" / role
+    profile.mkdir(parents=True, exist_ok=True)
+    atomic_config_replace(profile / "config.yaml", {
+        "model": {"provider": "openrouter", "default": "test-model"}, "gateway": {"multiplex_profiles": True},
+        "platform_toolsets": {"api_server": ["hermes-api-server", "clarify"]}, "plugins": {"disabled": ["camofox"]},
+        **authored,
+    })
+    (profile / "SOUL.md").write_text("Persona", encoding="utf-8")
+    assert role in seed_standalone_agents(tmp_path)["seeded"]
+    saved = read_mapping(tmp_path / "oma" / "agents" / role / "config.yaml")
+    enabled = saved["agent"]["enabled_toolsets"]
+    if authored:
+        assert enabled == ["file", "vision"]
+
+    sync_standalone_agent(tmp_path, role)
+    applied = read_user_config_raw(profile / "config.yaml")
+    assert saved["tools"]["tool_search"]["eager_toolsets"] == applied["tools"]["tool_search"]["eager_toolsets"]
+    assert set(enabled) <= set(applied["agent"]["enabled_toolsets"])
+    if not authored:
+        assert enabled == applied["agent"]["enabled_toolsets"]
+    assert read_mapping(tmp_path / "oma" / "agents" / role / "config.yaml")["agent"] == saved["agent"]
+    assert sync_standalone_agent(tmp_path, role)["updated"] == []
+
+
 def test_startup_adopts_saved_plugin_state_without_copying_other_native_settings(tmp_path, monkeypatch):
     from hermes_cli.oma_campaigns.standalone import seed_standalone_agents
 
@@ -413,7 +444,7 @@ def test_sync_applies_only_saved_settings_to_the_owning_profile(tmp_path, monkey
     assert applied["agent"]["disabled_toolsets"] == ["tts"]
     assert applied["agent"]["reasoning_effort"] == "high"
     assert applied["agent"]["service_tier"] == "fast"
-    assert applied["tools"]["tool_search"] == {"enabled": "on", "eager_toolsets": ["file", "skills", "memory"]}
+    assert applied["tools"]["tool_search"] == {"enabled": "on", "eager_toolsets": ["file", "terminal", "skills", "memory"]}
     assert (native / "SOUL.md").read_bytes() == b"Updated persona.\n"
     assert (untouched / "config.yaml").read_bytes() == untouched_bytes
     assert sync_standalone_agent(tmp_path, role)["updated"] == []

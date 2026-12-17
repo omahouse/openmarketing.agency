@@ -230,10 +230,12 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
         if analyst.name not in config["agents"]:
             config = ensure_analyst(home, path, config)
             profiles.append(analyst)
-        from hermes_cli.oma_campaigns.sync import refresh_agent_skills
+        from hermes_cli.oma_campaigns.sync import refresh_agent_skills, refresh_role_souls
 
-        # Roles start again on the bundle's current skills, not the copies from before the pause.
+        # Roles start again on the bundle's current skills and OMA's current soul sections, not the copies from
+        # before the pause.
         refresh_agent_skills(home, config["agents"])
+        refresh_role_souls(home, campaign_id)
         mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
         if mode == "control":
             _control_cron(profiles, park=True)
@@ -245,6 +247,10 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
         # Queue a play's kickoff before any job can act on a campaign that isn't set up yet.
         first_start = kickoff_pending(config)
         config = queue_kickoff(home, config, status["kanban_board"])
+        if first_start:
+            from hermes_cli.oma_campaigns.app_logins import queue_check_at_start
+
+            queue_check_at_start(home, config)
         if mode != "control":
             if mode in ("yolo", "approve"):
                 _activate_new_jobs(profiles)

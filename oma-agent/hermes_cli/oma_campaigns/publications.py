@@ -1,6 +1,7 @@
 """Campaign publication records and the publisher's Kanban handoff (no provider calls)."""
 
 import argparse
+from collections import Counter
 from contextlib import ExitStack, closing
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -174,14 +175,18 @@ _METRIC_LIMIT = 5000
 
 
 def metric_records(directory: Path) -> list[dict]:
-    """The campaign's publications as facts a data collector can count, newest first: never their content,
-    accounts or delivery tokens."""
+    """The campaign's publications as facts a data collector can count or look up, newest first: never their
+    content, accounts or delivery tokens. ``provider_id`` is the platform's ID for the published post and ``media``
+    counts its files by kind, so a collector can find the campaign's own posts on a brand account and check each
+    one's format with the platform."""
     with connect_campaign_data(directory) as conn:
         rows = conn.execute(_SELECT + " ORDER BY p.seq DESC LIMIT ?", (_METRIC_LIMIT,)).fetchall() if conn else []
     records = []
     for row in rows:
         draft, result = json.loads(row["draft"]), json.loads(row["result"]) if row["result"] else {}
         published = row["status"] == "published"
+        media = Counter(item.get("kind") for item in (draft.get("content") or {}).get("media") or []
+                        if isinstance(item, dict))
         records.append({
             **{key: row[key] for key in ("id", "revision", "status", "created_at", "updated_at", "approved_at")},
             "kind": draft.get("kind"), "platform": draft.get("platform"), "author": _column(row, "author"),
@@ -189,6 +194,8 @@ def metric_records(directory: Path) -> list[dict]:
             "scheduled_at": _schedule(row),
             "published_at": (result.get("published_at") or row["updated_at"]) if published else None,
             "url": result.get("url"),
+            "provider_id": result.get("provider_id"),
+            "media": {kind: media[kind] for kind in ("image", "video", "document")},
         })
     return records
 
@@ -539,6 +546,20 @@ def review_pending_publication(home: Path, campaign_id: str, publication_id: str
         return _view(row)
 
 
+def _page_waits_for(draft: dict, config: dict) -> list[str]:
+    """What a Product Hunt launch page still lacks before the owner can review it whole (launch_producthunt)."""
+    if draft.get("kind") != LAUNCH_KIND or draft.get("platform") != "product-hunt":
+        return []
+    from .launch_producthunt import page_waits_for
+
+    return page_waits_for((draft.get("content") or {}).get("text", ""),
+                          video="youtube" in (config.get("integrations") or []))
+
+
+def _listed(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
 FIRST_POST_DAYS_ENV = "OMA_FIRST_POST_MAX_DAYS"
 _FIRST_POST_DAYS = 7
 
@@ -614,6 +635,11 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         except ValueError as error:
             raise PublicationError(422, str(error)) from None
     item_id = publication_id if publication_id is not None else uuid4().hex
+    waits = _page_waits_for(draft, config)
+    if waits:
+        warnings = [*warnings, f"Saved, but not in Approvals yet: the launch page still needs {_listed(waits)}. "
+                               "Save a new revision of this publication once they are in; that revision goes to "
+                               "Approvals."]
     at = _now()
     with connect_campaign_data(directory, write=True) as conn:
         row = _row(conn, item_id) if publication_id is not None else None
@@ -621,8 +647,8 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
             _check_revision(row, revision)
             if row["status"] not in ("draft", "pending_approval"):
                 raise PublicationError(409, "Only drafts and publications awaiting approval can be edited.")
-        automatic = automatic_approval(config, draft)
-        status = "approved" if automatic else "pending_approval"
+        automatic = not waits and automatic_approval(config, draft)
+        status = "draft" if waits else "approved" if automatic else "pending_approval"
         if automatic:
             _publisher(home, config)
         if row is None:
@@ -674,6 +700,9 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
             raise PublicationError(409, "This campaign does not use manual publication approval.")
         _check_revision(row, revision)
         if row["status"] == "draft":
+            if waits := _page_waits_for(json.loads(row["draft"]), config):
+                raise PublicationError(409, f"This launch page isn't complete yet: it still needs {_listed(waits)}. "
+                                            "It comes back to Approvals once they are in.")
             raise PublicationError(409, "Set the publication's exact destination before approving it.")
         if row["status"] == "pending_approval" and (platform := needs_connection(config, json.loads(row["draft"]))):
             raise PublicationError(409, _connect_first(platform))

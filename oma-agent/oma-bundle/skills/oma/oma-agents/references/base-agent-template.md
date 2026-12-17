@@ -16,7 +16,7 @@ agent:
 tools:
   tool_search:
     enabled: "on"
-    eager_toolsets: [file, skills, memory]
+    eager_toolsets: [file, terminal, skills, memory]
 skills:
   disabled: []
 oma_skills: [seo-audit, analytics]

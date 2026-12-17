@@ -8,7 +8,7 @@ const labels = new Map([
   ["scheduled", "scheduled"],
   ["ready", "ready"],
   ["running", "in progress"],
-  ["blocked", "blocked"],
+  ["blocked", "needs you"],
   ["review", "in review"],
   ["done", "done"],
 ]);

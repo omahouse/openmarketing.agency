@@ -195,7 +195,7 @@ def test_no_card_carries_learning_or_state_and_only_the_team_lead_soul_says_when
     assert not any(skill in body for body in cards.values() for skill in ("oma-learning", "oma-campaign-state"))
     # The rules live in the team lead's code-managed SOUL section, which sync rewrites for every campaign.
     lead = (home / "profiles/demo__orchestrator/SOUL.md").read_text(encoding="utf-8")
-    assert "## Campaign state, learning and other campaigns" in lead
-    assert all(name in lead for name in ("state-status", "oma-campaign-state", "oma-learning", "oma-campaign-comms"))
+    assert "## Campaign state and other campaigns" in lead
+    assert all(name in lead for name in ("state-status", "oma-campaign-state", "oma-campaign-comms"))
     worker = (home / "profiles/demo__worker/SOUL.md").read_text(encoding="utf-8")
-    assert "## Campaign state, learning and other campaigns" not in worker
+    assert "## Campaign state and other campaigns" not in worker

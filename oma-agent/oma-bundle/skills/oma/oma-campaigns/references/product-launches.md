@@ -37,7 +37,7 @@ A Product Hunt launch is a campaign of its own. Product Hunt's own rules, and wh
 - **Its length comes from the account and the audience, never from skipped work.** Week 1 measures the maker's account (age, activity, followers, earlier launches) and the reach the brand can bring in the first four hours, then sets 2 to 4 weeks before launch plus 1 week after. A short plan runs the same work in parallel.
 - **The launch day is chosen, then scheduled at most 30 days ahead** with a complete page: copy, thumbnail, gallery and film all approved before the launch is submitted.
 - **Attention is built on the brand's own channels**, with new media in every post (Reels, carousels, images), because Product Hunt has no public page before launch day. On launch day the posts go out in waves by time zone.
-- **The maker writes everything posted on Product Hunt** (the first comment, replies, Forums posts) from OMA's notes; Product Hunt allows no LLM-written comments. OMA reads new comments from the public launch page in Camofox and hands the maker reply notes.
+- **The maker posts everything on Product Hunt themselves; OMA never posts a comment, reply or Forums post.** For the Product Hunt play the writer drafts the first comment (part of the launch page, which the maker edits and approves) and the Forums thread (a kit the maker posts); launch-day replies are the maker's own words from reply notes. OMA reads new comments from the public launch page and hands the maker reply notes.
 - Integrations: `product-hunt-mcp` for the launch and research, the brand's connected social accounts for the posts, `youtube` for the film and `github` for the site's badge.
 
 ## Research the board's live options first
@@ -82,7 +82,9 @@ Product Hunt shows a video first in the gallery, and it takes the video only as 
 
 1. The designer (or whichever role has `cinetic` and `terminal`) renders a 20–60 second film of the real product with the `cinetic` skill: the problem, the product doing the job on screen, and the call to action from the approved copy, 1920×1080 MP4, with its `CREDITS.md`. Use real screens of the live product or brand assets only; nothing on the roadmap is shown as shipped.
 2. The launch-writer saves it as a YouTube `post` publication through OMA (the MP4 as `video` media, a title and description from the approved launch copy, AI-made content disclosed as [YouTube's rules](../channels/youtube.md) say). It goes out through Approvals like any upload, at least 12 hours before the launch goes live so Product Hunt can embed it.
-3. Once it is published, the launch-writer saves a new revision of the Product Hunt draft with the video's link as `video_url`, before the launch is submitted. A launch already submitted gets the film through `update_launch` when Product Hunt still allows edits.
+3. Once it is published, the launch-writer saves a new revision of the Product Hunt draft with the video's link as `video_url`, as its full YouTube link `https://www.youtube.com/watch?v=<video id>` (Product Hunt doesn't play a shortened youtu.be link), before the launch is submitted. A launch already submitted gets the film through `update_launch` when Product Hunt still allows edits.
+
+The owner approves the Product Hunt page once, whole, because an approved draft can't be revised. OMA keeps a Product Hunt draft out of Approvals until it has the gallery (`gallery_urls`), the maker's first comment and, when the campaign has YouTube, the film's `video_url`: saving it earlier keeps it as a draft and says what it still needs. Save it as the parts arrive; the revision that completes it goes to Approvals. Don't tell the owner the page is waiting for approval before then.
 
 When the campaign has no connected YouTube channel, launch without the film: note it once in the review and never hold the launch for it.
 

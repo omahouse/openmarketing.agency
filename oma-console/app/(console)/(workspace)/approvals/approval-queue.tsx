@@ -1,6 +1,6 @@
 /**
  * Approvals: everything that waits on the reviewer, in two tabs. "To approve" lists the drafts by when they go out,
- * each drawn the way its platform will show it; "Blockers" lists what the agents can't finish without the reviewer,
+ * each drawn the way its platform will show it; "Needs you" lists what the agents can't finish without the reviewer,
  * oldest first, each with the answers that unblock it. With nothing waiting, it shows what went out today and what
  * comes next.
  */
@@ -9,8 +9,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, ChevronDown, CircleAlert, CircleCheck, ClipboardCheck, Globe } from "lucide-react";
+import { ChevronDown, CircleAlert, CircleCheck, ClipboardCheck, Globe, Hand } from "lucide-react";
 
+import { updateAppLoginAction } from "@/app/actions/workspace";
+import { AppLoginFix } from "@/components/app-login";
 import { objects } from "@/components/design-system";
 import { PlatformMark } from "@/components/native-preview";
 import { useNow } from "@/components/use-now";
@@ -21,6 +23,8 @@ import type { OpenStep } from "@/lib/first-session";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublicationGroup } from "@/lib/server/agent-publications";
 import type { BlockedTasks } from "@/lib/server/blocked-tasks";
+import type { CampaignAppLogin } from "@/lib/server/agent-workspace";
+import { appLoginCheckTitle } from "@/lib/campaign-tools-view";
 import { personPosts, youPostStatus } from "@/lib/you-post";
 
 import { useAsked } from "./asked";
@@ -72,7 +76,7 @@ function ChannelMark({ channel, platform }: { channel: string; platform: string 
   return <PlatformMark platform={channel === "web" || channel === "email" ? platform : channel} size={18} />;
 }
 
-export function ApprovalQueue({ groups, campaign, error, initial, blocked, focusTask, step }: {
+export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLogins = {}, focusTask, step }: {
   groups: CampaignPublicationGroup[];
   /** The campaign the page's address names: chosen in the campaign filter. */
   campaign?: string;
@@ -81,6 +85,8 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
   initial?: { campaignId: string; publicationId: string };
   /** Tasks stopped until someone answers them. */
   blocked?: BlockedTasks;
+  /** Each campaign's product sign-in, for a blocked sign-in check to offer the form that fixes it. */
+  appLogins?: Record<string, CampaignAppLogin>;
   /** The blocked task this page's own link names (`board/id`): opened. */
   focusTask?: string;
   /** The first-session step still open, which the page passes only when nothing waits: "All caught up" names it. */
@@ -192,7 +198,10 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
     if (row.type === "task") {
       const { task } = row;
       // A task has no page or platform to name, so the head says what state it is in, and the line below names its agent.
-      return <TaskBlocker key={row.key} task={task} onDone={done} head={<>
+      const login = task.campaign && task.title === appLoginCheckTitle ? appLogins[task.campaign.id] : undefined;
+      const fix = login && task.campaign && <AppLoginFix campaignId={task.campaign.id} login={login} update={updateAppLoginAction}
+        onSaved={() => done(`Saved. ${login.saved ? "OMA tries the new account." : "OMA tries it."}`)} />;
+      return <TaskBlocker key={row.key} task={task} onDone={done} fix={fix || undefined} head={<>
         <DetailHead mark={<RowMark row={row} size={24} />} place={task.stopped ? "Paused by OMA" : "Blocked"}
           campaign={rowWhere(row) || undefined} pager={pager} />
         <ByLine role={task.assignee ? agentRole(task.assignee) : "lead"} name={rowPlace(row)} when={times.long} />
@@ -200,7 +209,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
     }
     const { publication } = row.entry;
     const head = <>
-      <DetailHead mark={<RowMark row={row} size={24} />} place={rowPlace(row)} kind={row.type === "issue" ? "Blocked" : shapeLabel(publication)}
+      <DetailHead mark={<RowMark row={row} size={24} />} place={rowPlace(row)} kind={row.type === "issue" ? "Needs you" : shapeLabel(publication)}
         campaign={several ? row.entry.campaignName : undefined} pager={pager} />
       <ByLine role={row.type === "issue" ? "publisher" : publication.author ? agentRole(publication.author) : "writer"}
         name={row.type === "issue" ? "Publisher" : publication.author ? agentDisplayName({ id: publication.author, name: publication.author }) : "OMA"}
@@ -230,7 +239,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
           <button type="button" role="tab" aria-selected={tab === "approve"} className={tab === "approve" ? "on" : undefined} onClick={() => pickTab("approve")}>
             <ClipboardCheck size={18} strokeWidth={2.2} aria-hidden="true" />To approve{waitingDrafts > 0 && <span className="tb">{waitingDrafts}</span>}</button>
           <button type="button" role="tab" aria-selected={tab === "blockers"} className={tab === "blockers" ? "on" : undefined} onClick={() => pickTab("blockers")}>
-            <Ban size={18} strokeWidth={2.2} aria-hidden="true" />Blockers{blockers.length + moreTasks > 0 && <span className="tb" data-tone="red">{blockers.length + moreTasks}</span>}</button>
+            <Hand size={18} strokeWidth={2.2} aria-hidden="true" />Needs you{blockers.length + moreTasks > 0 && <span className="tb" data-tone="red">{blockers.length + moreTasks}</span>}</button>
         </div>
 
         <div className="ap-f">
@@ -255,7 +264,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
 
         <div className="ap-g" data-empty={!side || undefined}>
           {side && <div className="ap-side">
-            {visible.length > 0 && <nav aria-label={tab === "approve" ? "Drafts to approve" : "Blockers"}>
+            {visible.length > 0 && <nav aria-label={tab === "approve" ? "Drafts to approve" : "Needs you"}>
               <ul className="ap-l">{visible.map((row) => {
                 const on = row === current;
                 const times = now === null ? null : rowTimes(row, now);
@@ -277,7 +286,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
               {tab === "blockers" ? "Things the agents can’t finish without you. Oldest first." : "Drafts by when they go out."}
               {visible.length > 1 && <span className="ap-keys" aria-hidden="true"> <kbd>J</kbd> <kbd>K</kbd> to move</span>}</p>}
             {tab === "blockers" && moreTasks > 0 && <p className="ap-hint">
-              {moreTasks} more blocked {moreTasks === 1 ? "task" : "tasks"}. Answer these first and the rest show up here.</p>}
+              {moreTasks} more {moreTasks === 1 ? "task needs" : "tasks need"} you. Answer these first and the rest show up here.</p>}
             {older && <Link className="cb wh sm q-cush ap-older" href={`/approvals?campaign=${encodeURIComponent(chosen)}&before=${older}`}>Older drafts</Link>}
           </div>}
 
@@ -290,8 +299,8 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, focus
                 <span>Nothing in this tab matches the campaign and channel you picked.</span>
                 <button type="button" className="cb wh q-cush" onClick={() => pickCampaign("all")}>Show everything</button>
               </> : tab === "blockers" ? <>
-                <strong>Nothing is blocked</strong>
-                <span>Every agent can keep working. If one gets stuck, it shows up here with a way to fix it.</span>
+                <strong>Nothing needs you</strong>
+                <span>When an agent needs something only you can give, it shows up here with what to do.</span>
               </> : <>
                 <strong>No drafts waiting</strong>
                 <span>New drafts show up here as soon as the agents write them.</span>

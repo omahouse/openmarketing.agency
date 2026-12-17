@@ -483,6 +483,26 @@ def refresh_agent_skills(home: Path, agents: list[str]) -> list[str]:
     return updated
 
 
+def refresh_role_souls(home: Path, campaign_id: str) -> list[str]:
+    """Render each role's SOUL again from its record, so roles made before an OMA update get the update's fixed
+    sections (the play's live rules, for example). Only SOUL.md changes; jobs, tools and settings are left alone.
+    The caller holds the campaign's install lock."""
+    campaign = _load_installed(home, _campaign_config_path(_campaigns_dir(home), campaign_id), campaign_id)
+    changed = []
+    for agent_id in campaign.status["agents"]:
+        source = _read_soul(_member(record_dir(home, agent_id), "SOUL.md"))
+        if source is None or not source.strip():
+            continue  # a legacy role keeps the soul in its profile; a full sync handles it
+        record = read_mapping(_member(record_dir(home, agent_id), "config.yaml"))
+        skills = record.get("oma_skills") if isinstance(record, dict) else None
+        rendered = campaign.render_soul(home, agent_id, source, humanize_drafts=HUMANIZER_SKILL in (skills or ()))
+        target = _member(profile_dir(home, agent_id), "SOUL.md")
+        if _read_soul(target) != rendered:
+            atomic_write_text(target, rendered, preserve_mode=True, create_mode=0o644)
+            changed.append(agent_id)
+    return changed
+
+
 def refresh_role_skills(home: Path, campaign_id: str | None = None) -> dict:
     """Refresh role skill copies after the bundle changed: an OMA update, a resume, or a play's skill edit.
 
@@ -496,11 +516,14 @@ def refresh_role_skills(home: Path, campaign_id: str | None = None) -> dict:
         try:
             with _install_lock(_campaign_config_path(_campaigns_dir(home), status["id"])):
                 updated = refresh_agent_skills(home, status["agents"])
+                souls = refresh_role_souls(home, status["id"])
         except (ValueError, OSError) as exc:
             result["skipped"][status["id"]] = str(exc)
             continue
         if updated:
             result["updated"][status["id"]] = updated
+        if souls:
+            result.setdefault("souls", {})[status["id"]] = souls
     return result
 
 

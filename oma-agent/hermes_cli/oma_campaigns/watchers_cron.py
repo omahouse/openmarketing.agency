@@ -42,7 +42,8 @@ def ensure_job(profile: Path) -> None:
     schedule = parse_schedule(SCHEDULE)
     now = datetime.now(UTC)
     with use_cron_store(profile), _jobs_lock():
-        previous = next((job for job in load_jobs() if job.get("id") == JOB_ID), None)
+        jobs = load_jobs()
+        previous = next((job for job in jobs if job.get("id") == JOB_ID), None)
         job = {**(previous or {
             "created_at": now.isoformat(), "enabled": True, "state": "scheduled",
             "repeat": {"times": None, "completed": 0},
@@ -50,7 +51,9 @@ def ensure_job(profile: Path) -> None:
         }), "id": JOB_ID, "name": JOB_NAME, "script": None, "no_agent": False, "prompt": PROMPT,
             "schedule": schedule, "schedule_display": SCHEDULE, "deliver": "local", "failure_deliver": None}
         if previous != job:
-            save_jobs([job])
+            # The orchestrator's other jobs (the campaign review, role jobs) stay: a load in this lock certifies
+            # the store, so saving only this job would delete them.
+            save_jobs([*(other for other in jobs if other.get("id") != JOB_ID), job])
 
 
 def ensure_for_campaign(home: Path, config: dict) -> None:

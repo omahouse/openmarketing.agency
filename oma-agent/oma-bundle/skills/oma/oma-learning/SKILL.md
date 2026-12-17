@@ -60,8 +60,9 @@ saves notes first: other runs leave things worth learning there for you. Follow 
 and plan; you choose where to look and how deep. Places worth looking:
 
 - **The campaign's own history:** cards finished, blocked, failed or superseded on the board (`kanban_list`,
-  `kanban_show`) and what their results and comments say; work that keeps stalling or a step that keeps failing; your
-  saves notes and past runs.
+  `kanban_show`) and what their results and comments say; work that keeps stalling or a step that keeps failing;
+  the reasons a person gave for skipping publications they were to post (`skipped-publications.jsonl`, in the folder
+  of `learnings_path`); your saves notes and past runs.
 - **Results:** `analytics-read`, from the day after `results_learned_through` when `results_through` is later. Compare
   equivalent periods: a week with a week and a full day with a full day, never a partial day with a full one.
 - **Other campaigns:** messages they sent you (`messages`) and what they learned (`campaign-learnings <id>`), when

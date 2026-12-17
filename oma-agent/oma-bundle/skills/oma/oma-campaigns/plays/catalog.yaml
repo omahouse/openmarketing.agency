@@ -4,7 +4,7 @@ plays:
   - id: buying-intent-listening
     version: 8
     name: Buying-Intent Listening
-    summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product with a short tie only where the community allows it, and helps without the product where it does not.
+    summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product in passing only where the community allows it, without saying it is the owner's, and helps without the product where it does not.
     product_types:
       - saas
       - devtool
@@ -52,6 +52,38 @@ plays:
     human_posted: []
     api_posts_only: []
     path: plays/founder-posts/play.yaml
+  - id: product-hunt-launch
+    version: 2
+    name: Product Hunt Launch
+    summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; build-up, countdown and four launch-day waves of posts on every connected account, each with its own new image or video; a launch email to the brand's opted-in list; notes the maker answers every comment from in their own words; and a fallback when the launch isn't featured.
+    product_types:
+      - saas
+      - devtool
+      - oss
+      - consumer_app
+      - b2b
+    stages:
+      - launch
+      - early
+      - growth
+    horizon: 5w
+    core_channels:
+      - product_hunt
+    optional_channels:
+      - x
+      - linkedin
+      - instagram
+      - threads
+      - facebook
+      - tiktok
+      - reddit
+      - youtube
+      - github
+      - newsletter
+      - analytics
+    human_posted: []
+    api_posts_only: []
+    path: plays/product-hunt-launch/play.yaml
   - id: seo-blog-engine
     version: 6
     name: SEO Blog Engine

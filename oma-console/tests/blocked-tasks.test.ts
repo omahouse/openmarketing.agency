@@ -62,7 +62,7 @@ test("caps the list, counts the rest, and says when a board or the list can't be
   assert.match(shown.error ?? "", /Couldn’t read Broken board/);
   const failed = await readBlockedTasks(campaigns, async () => { throw new Error("down"); }, read);
   assert.deepEqual(failed.items, []);
-  assert.match(failed.error ?? "", /Couldn’t load blocked tasks/);
+  assert.match(failed.error ?? "", /Couldn’t load the tasks that need you/);
 });
 
 test("a person step shows the agent's instructions and the previews it links, read whole", async () => {

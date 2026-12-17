@@ -225,7 +225,7 @@ function TaskBar({ kanban }: { kanban?: CampaignKanbanStatus }) {
   const other = Object.keys(counts).filter((stage) => !named.includes(stage));
   const parts = [
     { label: "done", tone: "mint", value: count("done") },
-    { label: "blocked", tone: "peach", value: count("blocked") },
+    { label: "waiting on you", tone: "peach", value: count("blocked") },
     { label: "in progress", tone: "lemon", value: count("running", "review") },
     { label: "to do", tone: "sky", value: count(...other) },
   ].filter(({ value }) => value > 0);
