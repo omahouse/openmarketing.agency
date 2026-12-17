@@ -238,7 +238,7 @@ def test_a_product_hunt_page_reaches_approvals_only_when_it_is_whole(launch_camp
     whole = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", HUNT),
                                           publication_id=saved["id"], revision=1)
     assert whole["status"] == "pending_approval" and whole["revision"] == 2
-    # The film is part of the page only when the campaign has a YouTube channel to publish it on.
+    # Without a film to wait for (no YouTube channel and no launch film made), the page goes without one.
     no_film = json.dumps({key: value for key, value in HUNT.items() if key != "video_url"})
     assert launch_producthunt.page_waits_for(no_film) == ["the video's YouTube link"]
     assert launch_producthunt.page_waits_for(no_film, video=False) == []
@@ -246,6 +246,31 @@ def test_a_product_hunt_page_reaches_approvals_only_when_it_is_whole(launch_camp
     with pytest.raises(ValueError, match="full YouTube link"):
         publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", {**HUNT, "video_url": "https://youtu.be/dQw4w9WgXcQ"}),
                                       publication_id=saved["id"], revision=2)
+
+
+def test_a_page_waits_for_a_film_another_campaign_posts(launch_campaign, monkeypatch):
+    """The brand's social campaign may post the launch film on YouTube: a campaign that made the film waits for its
+    link even without a YouTube channel of its own, until the person chooses to launch without it."""
+    from hermes_cli.oma_campaigns import launch_producthunt
+    from hermes_cli.oma_workspace.previews import previews_root
+
+    def down(tool, arguments):
+        raise OSError("offline")
+
+    monkeypatch.setattr(launch_producthunt, "ProductHuntProvider", lambda home: ProductHuntProvider(home, call=down))
+    home, _ = launch_campaign
+    (previews_root(home) / "demo" / "launch-film" / "v1").mkdir(parents=True)
+    no_film = {key: value for key, value in HUNT.items() if key != "video_url"}
+    saved = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", no_film))
+    assert saved["status"] == "draft"
+    assert "the video's YouTube link" in saved["warnings"][-1]
+    # The person chose to launch without the film: the page says so and goes to Approvals.
+    with pytest.raises(ValueError, match="without_video is true"):
+        publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", {**HUNT, "without_video": True}),
+                                      publication_id=saved["id"], revision=1)
+    again = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", {**no_film, "without_video": True}),
+                                          publication_id=saved["id"], revision=1)
+    assert again["status"] == "pending_approval"
 
 
 def test_a_browser_launch_board_gets_browser_steps(launch_campaign):

@@ -26,7 +26,7 @@ _SLUG = "PRODUCT_HUNT_MCP_"
 _MULTI = "COMPOSIO_MULTI_EXECUTE_TOOL"
 _MAX_BODY = 4 * 1024 * 1024
 _FIELDS = {"tagline", "description", "first_comment", "pricing", "topics", "thumbnail_url", "gallery_urls",
-           "launch_date", "additional_links", "maker", "twitter_handle", "video_url"}
+           "launch_date", "additional_links", "maker", "twitter_handle", "video_url", "without_video"}
 _REQUIRED = {"tagline", "description", "pricing", "topics", "thumbnail_url"}
 _PRICING = ("free", "free_options", "payment_required")
 _LAUNCH_ID = re.compile(r"[A-Za-z0-9-]{1,64}\Z")
@@ -81,7 +81,8 @@ def validate_details(description: str, url: str) -> dict:
         raise ValueError("Product Hunt needs the approved launch fields as JSON.") from None
     if not isinstance(data, dict) or not _REQUIRED <= data.keys() <= _FIELDS:
         raise ValueError("Product Hunt needs tagline, description, pricing, topics and thumbnail_url, with optional "
-                         "first_comment, gallery_urls, launch_date, additional_links, maker, twitter_handle and video_url.")
+                         "first_comment, gallery_urls, launch_date, additional_links, maker, twitter_handle, video_url "
+                         "and without_video.")
     if not _text(data["tagline"], 1, 60) or "\n" in data["tagline"] or "\r" in data["tagline"]:
         raise ValueError("Product Hunt needs a one-line tagline of 1 to 60 characters.")
     if not _text(data["description"], 1, 500):
@@ -104,6 +105,10 @@ def validate_details(description: str, url: str) -> dict:
     if "video_url" in data and not (isinstance(data["video_url"], str) and _YOUTUBE_WATCH.fullmatch(data["video_url"])):
         raise ValueError("Product Hunt's video_url is the video's full YouTube link, "
                          "https://www.youtube.com/watch?v=<id>; a youtu.be link doesn't play there.")
+    # `without_video` is OMA's own note, never sent: the person chose to launch without the film.
+    if "without_video" in data and (data["without_video"] is not True or "video_url" in data):
+        raise ValueError("without_video is true, and only on a page without video_url: set it when the person "
+                         "chose to launch without the film.")
     launch = data.get("launch_date", "next-open")
     if launch != "next-open" and _day(launch) is None:
         raise ValueError("Product Hunt's launch_date is next-open or a YYYY-MM-DD day in Pacific time.")
@@ -122,13 +127,15 @@ PAGE_PARTS = (("gallery_urls", "the gallery images"), ("video_url", "the video's
 
 def page_waits_for(description: str, *, video: bool = True) -> list[str]:
     """The page parts a launch draft still lacks, in the order a visitor meets them. `video` is False when the
-    campaign has no YouTube channel: such a launch goes without the film and never waits for it."""
+    campaign has no film to wait for; a page marked `without_video` (the person chose to launch without the film)
+    never waits for it either."""
     try:
         data = json.loads(description)
     except (TypeError, ValueError, RecursionError):
         return []
     if not isinstance(data, dict):
         return []
+    video = video and data.get("without_video") is not True
     return [label for key, label in PAGE_PARTS if not data.get(key) and (video or key != "video_url")]
 
 

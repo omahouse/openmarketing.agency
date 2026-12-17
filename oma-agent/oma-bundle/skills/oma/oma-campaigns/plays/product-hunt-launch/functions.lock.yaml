@@ -2,22 +2,14 @@
 # claim check. The launch functions (contracts 6 and 7, launch-plan, launch-desk) are standard, not duel-tested:
 # they ship with their gates, claim check and program tests; their pins move after their first blind duels.
 play: product-hunt-launch
-play_version: 2
+play_version: 3
 claim_check: 1
 functions:
   launch-page: 1        # contract 6, gates_launch.py, claim check
-  social-caption: 1     # contract 6
   maker-notes: 1        # contract 6; notes only, never text to paste
   launch-email: 1       # contract 6; opted-in lists only
-  x-post: 4             # contract 2, gates.py, claim check
-  x-thread: 2
-  linkedin-post: 3
-  linkedin-carousel: 3
-  comment-reply: 2
   product-capture: 1    # contract 7, launch_assets.py
   ph-gallery: 1
-  social-visual: 1
-  short-video: 1
   launch-film: 3        # cinetic for the render, then a fresh judge on every round until it passes
   launch-plan: 1        # plan.py, ready.py
   launch-desk: 1        # desk.py, recap.py

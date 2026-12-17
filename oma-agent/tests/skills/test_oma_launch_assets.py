@@ -274,10 +274,19 @@ def test_ready_refuses_an_incomplete_page_and_a_late_film(tmp_path):
     assert code == 1 and any("less than 12 hours" in f for f in ready["fails"])
     code, ready = _program(tmp_path, "launch-plan", "ready.py", {**data, "film_live_at": "2027-01-10T09:00:00Z"})
     assert code == 0 and ready["go"]
-    launch = {**data, "stage": "launch", "film_live_at": "2027-01-10T09:00:00Z", "maker_ready": True,
-              "waves": [{"n": 1, "planned": 4, "scheduled": 3}]}
+    launch = {**data, "stage": "launch", "film_live_at": "2027-01-10T09:00:00Z", "maker_ready": True}
     code, ready = _program(tmp_path, "launch-plan", "ready.py", launch)
-    assert code == 1 and any("Wave 1: 3 of 4" in f for f in ready["fails"])
+    # The first comment is drafted for the maker, so a page without one is not ready.
+    assert code == 1 and any("no first comment" in f for f in ready["fails"])
+    # Social posts are the social campaign's: missing or unanswered, they warn and never hold the launch.
+    launch["page"] = {**page, "first_comment": "I'm Ana and I built Tidewell. What do you re-decide most?"}
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", launch)
+    assert code == 0 and any("No campaign posts on the brand's social accounts" in w for w in ready["warns"])
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", {**launch, "social": {"campaign": "tidewell-social"}})
+    assert code == 0 and any("tidewell-social campaign hasn't said" in w for w in ready["warns"])
+    code, ready = _program(tmp_path, "launch-plan", "ready.py",
+                           {**launch, "social": {"campaign": "tidewell-social", "confirmed": True}})
+    assert code == 0 and not any("social" in w for w in ready["warns"])
 
 
 def test_desk_switches_to_the_fallback_when_not_featured_after_four_hours(tmp_path):
