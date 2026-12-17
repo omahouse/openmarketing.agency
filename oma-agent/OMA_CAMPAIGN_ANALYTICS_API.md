@@ -89,6 +89,42 @@ hermes --run-module hermes_cli.oma_campaigns analytics-save <id> < observations.
 
 `analytics-read` supports `--source`, `--account`, `--metric`, `--start`, `--end`, `--breakdown`, `--limit`, and `--before`. The existing HTTP observations endpoint continues to return totals separately. `analytics-save` accepts 1–100 observations as a JSON array on stdin. Each row supplies `source`, `account`, `metric`, `period_start`, `period_end`, `value`, `unit`, and `dimensions`. Repeat saves update the same series and period. See each row's `collected_at` for external data freshness. No old saved observations are deleted.
 
+### Orchestrator commands
+
+The campaign's orchestrator can run the read commands (`analytics-status`, `analytics-read`, `analytics-breakdown`,
+`analytics-plan`, `analytics-collectors`) and `analytics-refresh`, but never changes what is measured: it doesn't run
+`analytics-save`, `analytics-plan-save` or the collector commands. For any change to what is measured or how (add,
+drop or redefine a measure, fix a collector) it assigns a Kanban task to the campaign's analyst
+(`<campaign>__analyst`) saying what to change and why. The
+[`oma-campaign-analytics`](oma-bundle/skills/oma/oma-campaign-analytics/SKILL.md) skill covers reading and refreshing.
+
+```bash
+hermes --run-module hermes_cli.oma_campaigns analytics-plan-save <id> < plan.json   # analyst or default profile
+hermes --run-module hermes_cli.oma_campaigns analytics-refresh <id>                 # orchestrator or default profile
+```
+
+`analytics-plan-save` is the campaign analyst's (own campaign only) and the default profile's, naming the campaign.
+The orchestrator is refused with `Assign analytics changes to the campaign's analyst on Kanban; the analyst revises
+the plan.`; every other profile with `Only the campaign's analyst revises its analytics plan.` It reads
+`{"summary": "...", "measures": [...], "gaps": [...]}` (at most 64 KiB) on stdin and
+checks it like the plan Workspace drafts: 3–10 measures, 1–4 of them `headline`, each with a lowercase-slug `id`,
+`label`, `question`, `description`, `source` (a connected tool or `oma-publications`), `metric`, `unit`
+(`count | ratio | percent | currency | seconds`), `window` (`daily | weekly | 28d | per-send | lifetime`) and `how`;
+at most 6 `gaps`, each `{label, reason}`. A valid plan replaces `monitoring-plan.json`. The answer is
+`{campaign_id, saved: true, task_id, plan, note}`. When the analyst saves, no card is queued: `task_id` is `null`,
+`note` is `Plan saved. Write and test a collector for each new or changed measure in this task with
+analytics-collector-save and analytics-collector-test.`, and the analyst's current Kanban task (`HERMES_KANBAN_TASK`)
+is recorded as the plan's `task_id` so a later campaign start doesn't queue the cards again. When the default profile
+saves, OMA queues the analyst's "Write the campaign's data collectors" card and its test card (each distinct plan gets
+its own pair); `task_id` is `null` with the reason in `note` while the analyst isn't installed, and OMA queues the
+cards when the campaign starts. An invalid plan is refused with what to fix, and nothing is saved.
+
+`analytics-refresh` does what the Console's refresh does and answers with the same status fields. When the campaign
+has tested collectors and no run is pending, it runs them now and answers `state: "idle"`, `last_outcome: "ok"`,
+`summary` and `last_successful_refresh_at`; otherwise it queues the analyst (`state: "queued"` or `"running"`). A
+stopped campaign or missing analyst fails with `Start the campaign and install its analyst before refreshing
+analytics.`, and a paused analyst job with `The campaign analyst job is unavailable or paused.`
+
 ### Response schema (`202`)
 
 ```ts

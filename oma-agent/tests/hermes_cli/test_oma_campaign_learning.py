@@ -196,6 +196,14 @@ def test_no_card_carries_learning_or_state_and_only_the_team_lead_soul_says_when
     # The rules live in the team lead's code-managed SOUL section, which sync rewrites for every campaign.
     lead = (home / "profiles/demo__orchestrator/SOUL.md").read_text(encoding="utf-8")
     assert "## Campaign state and other campaigns" in lead
-    assert all(name in lead for name in ("state-status", "oma-campaign-state", "oma-campaign-comms"))
+    assert all(name in lead for name in ("state-status", "oma-campaign-state", "oma-campaign-comms",
+                                         "oma-activity-watchers", "oma-campaign-analytics"))
+    # The team lead hands analytics changes to the analyst, which saves the plan and its collectors.
+    assert "assign a Kanban task to the campaign's analyst (`demo__analyst`)" in lead
+    assert "analytics-plan-save" not in lead
+    assert "analytics-plan-save demo" in (home / "profiles/demo__analyst/SOUL.md").read_text(encoding="utf-8")
     worker = (home / "profiles/demo__worker/SOUL.md").read_text(encoding="utf-8")
     assert "## Campaign state and other campaigns" not in worker
+    for role in ("worker", "publisher", "analyst"):
+        soul = (home / f"profiles/demo__{role}/SOUL.md").read_text(encoding="utf-8")
+        assert "oma-activity-watchers" not in soul and "oma-campaign-analytics" not in soul

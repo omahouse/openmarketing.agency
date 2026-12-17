@@ -8,7 +8,7 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, learning, memory]
-    related_skills: [oma-campaign-comms, oma-campaign-state, oma-campaigns, oma-agents]
+    related_skills: [oma-campaign-comms, oma-campaign-state, oma-campaign-analytics, oma-campaigns, oma-agents]
 ---
 
 # OMA Learning Skill
