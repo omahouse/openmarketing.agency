@@ -26,7 +26,7 @@ motion, type, sound) is `cinetic`'s; this function fixes the storyboard's contra
 
 | Field | Rule |
 |---|---|
-| `beats[].job` | `problem`, `product`, `feature`, `proof`, `offer`, `cta`. The first `product` or `feature` beat starts by 6 s; the last beat is a `cta` of 3 s or more |
+| `beats[].job` | `problem`, `product`, `feature`, `proof`, `offer`, `cta`. The first `product` or `feature` beat starts by 6 s; the last beat is a `cta` of 4 s or more |
 | `beats[].captures` | Capture ids shown in the beat; required for `product` and `feature` beats |
 | `beats[].words` | The words on screen, from the named items; read by the claim check |
 | `beats[].seconds` | All beats together: 20 to 60 seconds; 30 to 45 is the target |
@@ -58,8 +58,8 @@ What rounds of real films got wrong, so don't:
   off-brand. The brand's typeface (from its design system) everywhere; the mark with the wordmark on the end card.
 - **End on the payoff.** The last 10 seconds before the end card show what the product does for the viewer at its
   best. Limits, pricing questions and FAQ answers belong on the launch page, not in the film's climax.
-- **Land the end card at once.** The address and the offer arrive with the mark and wordmark and hold 3 seconds or
-  more; text that fades in after the lockup leaves too little time to read it.
+- **Land the end card at once.** The address and the offer arrive with the mark and wordmark and hold 4 to 7 seconds;
+  text that fades in after the lockup leaves too little time to read it.
 - **Pace for understanding.** A statement holds 2 to 3 seconds, the product at work 5 to 10 seconds of continuous
   action, a result 2 to 4 seconds; the same transition at most twice.
 
@@ -92,7 +92,7 @@ Paths are relative to this skill's folder.
 - `python3 -I scripts/launch_assets.py check SPEC.json OUT --input INPUT.json --seen <saves>/assets-seen.json`. It fails
   a film that is not 1920 x 1080 H.264, outside 20 to 60 seconds, without `CREDITS.md`, with sound the credits don't
   name, without the 9:16 cut, with a product beat that shows no capture, with the product later than 6 s, without a
-  3 s `cta` end, or without a `review` that passes every look check at 17 or more, with its stills.
+  4 s `cta` end, or without a `review` that passes every look check at 17 or more, with its stills.
 - Claim check: `pack SPEC.json INPUT.json > PACK.json`, a fresh agent with `references/claim-check.md`, then `check` with
   `--claims VERDICT.json`.
 - Hand the film and its 9:16 cut back on the task; this function never uploads. The brand's social campaign posts the

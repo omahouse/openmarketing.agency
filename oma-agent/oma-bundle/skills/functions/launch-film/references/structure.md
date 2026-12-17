@@ -23,6 +23,37 @@ thirty more.
   **designed product film**: no people, the real interface staged on a designed ground (Perplexity, Linear, Lucky
   Carrot, Motion). OMA makes the third kind.
 
+## The numbers
+
+From animatiQ's breakdowns of 341 recent launch films (runtime, cuts, and a timed beat list for each) and 25 films
+measured here (cuts counted by scene change):
+
+| | Median | Middle half |
+|---|---|---|
+| Length | 40 s (31 s for films with music and no voice, which are 60% of all) | 24 to 65 s |
+| Product revealed at | 7 s (5 s with music and no voice); 48% by 6 s, 65% by 10 s | 4 to 15 s |
+| Features shown | 1 to 2 | 1 to 2 |
+| Seconds per feature beat | 7 | 4 to 13 |
+| Closing call to action held | 7 s | 4 to 15 s |
+| Cuts a minute | 9 (6 with no voice) | 4 to 18 |
+
+Two schools of editing: the **continuous camera** (Perplexity, Linear's Releases, Diffs and Loops, Cursor's Code
+Intelligence: no hard cuts at all; the camera travels, zooms and the interface morphs from one state into the next)
+and the **cut montage** (Figma, Lovable, Framer: a shot every 1.5 to 3 seconds on the beat). A designed product film is
+the first; keep hard cuts for the range run.
+
+## The continuous camera
+
+- **The interface is a set, the camera moves through it.** Lay the components out on one large canvas (or one
+  window) and travel: pan from the field to the list it fills, pull back to show where a result lands, push in on
+  the number. Each move is slow and eased (a few per cent of the frame a second) and stops while the eye reads.
+- **One thing changes at a time.** A field types, then the list streams in, then the result lifts: never two motions
+  that both want the eye.
+- **Text joins the camera.** A statement can sit beside the component on the same canvas, so the camera reaches it
+  as part of the move, instead of a separate card.
+- **Hold the close.** The end card (mark, wordmark, address, offer) holds 4 to 7 seconds; it is what a viewer pauses
+  on.
+
 ## The designed product film, beat by beat
 
 This is Perplexity's film, which reads fully on mute, generalised. Every beat is one of four kinds. A statement either
@@ -37,10 +68,11 @@ holds alone, or sits beside the product in its own half of the frame (Lucky Carr
 | (repeat Statement, Product at work, Result for the second and third feature) | | |
 | **Range** | 4 to 8 | A quick run of short lines or results showing how far it goes ("Automate monitoring & alerts", "Automate follow-ups", "Automate anything"), one replacing the last: each line leaves completely before the next arrives. |
 | **Payoff** | 2 to 3 | The line the film builds to ("What will you test next?"), alone and held, before the end card. |
-| **End** | 3 to 4 | The mark with the wordmark, the address and the offer, together, held. |
+| **End** | 4 to 7 | The mark with the wordmark, the address and the offer, together, held. |
 
-A 40-second film is Open, then three rounds of Statement + Product at work + Result (about 9 s each), Range, Payoff
-and End. With two features, give each round more time rather than adding a tour.
+A 40-second film is Open, then two or three rounds of Statement + Product at work + Result (9 to 13 s each), Range,
+Payoff and End. Most featured films show one or two features well; add a third only if the film stays under about
+45 seconds, and never add a tour.
 
 ## How it looks
 

@@ -177,7 +177,7 @@ def test_a_film_ships_only_after_its_maker_looked_at_it_and_it_scored(tmp_path):
             {"n": 2, "job": "product", "captures": ["s1"], "words": "Each decision becomes a Linear issue", "seconds": 20},
             {"n": 3, "job": "cta", "words": "tidewell.app", "seconds": 1}]
     fails = "\n".join(_check(_spec(tmp_path, "l", function="launch-film", beats=late), out)["fails"])
-    for reason in ("no `review`", "show it by 6 s", "held 3 s or more"):
+    for reason in ("no `review`", "show it by 6 s", "held 4 s or more"):
         assert reason in fails
     weak = {"rounds": [{"score": 12, "fixes": []}], "score": 12, "open_bugs": ["tag text cut at the right"],
             "stills": ["review/missing.png"], "checks": {"readable": False, "no_wrap": True}}

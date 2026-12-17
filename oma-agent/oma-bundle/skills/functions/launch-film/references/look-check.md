@@ -18,7 +18,7 @@ Answer each with `true` only when every still passes it. For each `false`, name 
 | `brand` | The ground and accents are the brand's own colours with contrast (its main colour, a deep tone of it, or a clean light ground with the colour as a strong accent), the type is the brand's typeface from its design system, and the end card shows the mark with the wordmark. A pale grey wash with the colour only in the address fails. |
 | `product_early` | The product, large enough to read, is on screen by 6 seconds. Opening on the promise as one line alone is fine; a logo sting longer than 2 seconds is not. |
 | `story` | The film builds to what the product does for the viewer: the last 10 seconds before the end card show the payoff at its best, not limits, pricing questions or an FAQ. |
-| `end_card` | The address and the offer land with the mark and wordmark (not after them) and all of it holds, large, for 3 seconds or more. |
+| `end_card` | The address and the offer land with the mark and wordmark (not after them) and all of it holds, large, for 4 seconds or more. |
 | `clean` | No headline covered by the product, even partly, once a move has settled; no cut text, overlap, overprint or clipped digit; no blank or half-drawn frame while content swaps (keep the outgoing or incoming content sharp on the switch frame); no empty tile waiting to become something. |
 
 ## Craft that separates a launch film from a slideshow
