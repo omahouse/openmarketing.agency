@@ -136,17 +136,42 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     out.mkdir()
     _ffmpeg("-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30", "-t", "24", "-c:v", "libx264", "-pix_fmt", "yuv420p",
             str(out / "film.mp4"))
-    beats = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 4},
-             {"n": 2, "job": "product", "captures": ["s1", "s2"], "words": "Each decision becomes a Linear issue", "seconds": 20}]
-    spec = _spec(tmp_path, "f", function="launch-film", beats=beats)
+    beats = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 2},
+             {"n": 2, "job": "product", "captures": ["s1", "s2"], "words": "Each decision becomes a Linear issue", "seconds": 18},
+             {"n": 3, "job": "cta", "words": "tidewell.app", "seconds": 4}]
+    (out / "review").mkdir()
+    for n in (1, 2, 3):
+        (out / "review" / f"beat-{n}.png").write_bytes(b"png")
+    looked = {"rounds": [{"score": 13, "fixes": ["tags too small: pushed in"]}, {"score": 18, "fixes": []}],
+              "score": 18, "open_bugs": [], "stills": [f"review/beat-{n}.png" for n in (1, 2, 3)]}
+    spec = _spec(tmp_path, "f", function="launch-film", beats=beats, review=looked)
     fails = "\n".join(_check(spec, out)["fails"])
     assert "CREDITS.md" in fails and "film-9x16.mp4" in fails
     (out / "CREDITS.md").write_text("# Credits\nNo music or sound.\n")
     assert _run(TOOL, "vertical", out / "film.mp4", out / "film-9x16.mp4").returncode == 0
     verdict = _check(spec, out)
     assert verdict["pass"], verdict["fails"]
-    no_product = _spec(tmp_path, "f2", function="launch-film", beats=beats[:1])
+    no_product = _spec(tmp_path, "f2", function="launch-film", beats=beats[:1], review=looked)
     assert "never shows the product working" in "\n".join(_check(no_product, out)["fails"])
+
+
+def test_a_film_ships_only_after_its_maker_looked_at_it_and_it_scored(tmp_path):
+    """A film measured but never looked at shipped unreadable screens; the gates want the maker's scored look, the
+    product by 3 s and the address held at the end."""
+    _captures(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    late = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 6},
+            {"n": 2, "job": "product", "captures": ["s1"], "words": "Each decision becomes a Linear issue", "seconds": 20},
+            {"n": 3, "job": "cta", "words": "tidewell.app", "seconds": 1}]
+    fails = "\n".join(_check(_spec(tmp_path, "l", function="launch-film", beats=late), out)["fails"])
+    for reason in ("no `review`", "show it by 3 s", "held 3 s or more"):
+        assert reason in fails
+    weak = {"rounds": [{"score": 12, "fixes": []}], "score": 12, "open_bugs": ["tag text cut at the right"],
+            "stills": ["review/missing.png"]}
+    fails = "\n".join(_check(_spec(tmp_path, "w", function="launch-film", beats=late, review=weak), out)["fails"])
+    for reason in ("12/20", "fix every cut text", "1 stills for 3 beats", "is not a file"):
+        assert reason in fails
 
 
 def test_a_short_names_the_part_of_a_wide_capture_its_words_are_about(tmp_path):

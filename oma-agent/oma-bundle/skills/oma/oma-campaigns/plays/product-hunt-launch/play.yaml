@@ -66,13 +66,13 @@ roster:
   - role: designer
     does: Captures the live product with product-capture (a demo account and sample data, every capture checked for personal data) and keeps the captures manifest; makes the thumbnail and gallery with ph-gallery in the order the study found, each post's image or carousel with social-visual, and LinkedIn document carousels with linkedin-carousel. Renders in OMA's own Chromium, measures every file with the gates, and keeps every image new to the campaign. Reads only the brand's own site and product.
     per_run: One finished asset set per task as a campaign preview (the captures manifest, the thumbnail and gallery, or one post's image or carousel with alt text), with the spec, the gates' PASS and the claim check's verdict.
-    toolsets: [file, terminal, web, browser, skills, memory, kanban]
+    toolsets: [file, terminal, web, browser, vision, skills, memory, kanban]
     untrusted_input: false
     skills: [product-capture, ph-gallery, social-visual, linkedin-carousel, design-and-templates, platform-specs-and-validation]
   - role: video-maker
-    does: Makes the launch film with launch-film (storyboard, then cinetic, then the gates and the 9:16 cut) and every Reel, Short and TikTok with short-video, from the designer's captures and clips. One render at a time; long renders run in the background. Reads only the brand's own site and product.
-    per_run: One finished video per task as a campaign preview (the 1920 x 1080 film with CREDITS.md and its 9:16 cut, or one 9:16 short with its cover), with the spec, the gates' PASS and the claim check's verdict.
-    toolsets: [file, terminal, web, skills, memory, kanban]
+    does: Makes the launch film with launch-film (storyboard, then cinetic, then looking at every beat and fixing what it sees until the film scores 17 of 20, the gates and the 9:16 cut) and every Reel, Short and TikTok with short-video, from the designer's captures and clips. One render at a time; long renders run in the background. Reads only the brand's own site and product.
+    per_run: One finished video per task as a campaign preview (the 1920 x 1080 film with CREDITS.md, its review stills and its 9:16 cut, or one 9:16 short with its cover), with the spec, the gates' PASS and the claim check's verdict.
+    toolsets: [file, terminal, web, vision, skills, memory, kanban]
     untrusted_input: false
     skills: [launch-film, short-video, cinetic, openscreen-capture, reels-script]
   - role: publisher
