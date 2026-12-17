@@ -22,7 +22,7 @@ Gather the input (its fields are in the script's docstring):
 | Field | Where it comes from |
 |---|---|
 | `account` | Product Hunt MCP `get_my_account` and `get_launch_context` (eligibility, earlier launches); the maker's public profile in Camofox for followers |
-| `reach.channels` | Each connected account's median engagements over its last 10 posts (the analyst's saved results) |
+| `reach.channels` | Each running social campaign's answer to the launch's first ask: its accounts' median engagements over their last 10 posts (the launch campaign has no social tools of its own) |
 | `reach.community_active` | Members of the brand's own community (Discord, Slack, forum) active in the last 30 days |
 | `reach.email_optins` | The opted-in list's size, when the campaign has a launch email |
 | `leaderboard` | `get_leaderboard` for each day of the last 8 weeks: votes at the top and at eighth place |
