@@ -8,7 +8,6 @@ from threading import Event, Thread
 
 from hermes_cli.oma_campaigns import publications
 from hermes_cli.oma_campaigns.install import _campaigns_dir
-from hermes_cli.oma_campaigns.source import DEFAULT_CAMPAIGN_MODE
 from hermes_cli.oma_campaigns.storage import campaign_data_exists, connect_campaign_data
 
 _LOG = logging.getLogger(__name__)
@@ -26,12 +25,18 @@ def recover_publication_handoffs(home: Path, *, stop: Event | None = None, edit_
         try:
             if directory.is_symlink() or not directory.is_dir() or not campaign_data_exists(directory):
                 continue
+            # Drafts that waited only for a platform's connection are approved and queued once it is there.
+            with edit_lock if edit_lock is not None else nullcontext():
+                try:
+                    publications.release_connection_holds(home, directory.name)
+                except (OSError, sqlite3.Error, ValueError):
+                    _LOG.debug("Connection holds remain for %s.", directory.name)
             with connect_campaign_data(directory) as conn:
                 pending = conn.execute(
-                    "SELECT id, revision, approved_by FROM publications WHERE status = 'approved' "
+                    "SELECT id, revision FROM publications WHERE status = 'approved' "
                     "AND approved_at IS NOT NULL AND task_id IS NULL ORDER BY seq",
                 ).fetchall() if conn else []
-            for publication_id, revision, approved_by in pending:
+            for publication_id, revision in pending:
                 if stop is not None and stop.is_set():
                     return
                 # Release the workspace edit lock between handoffs. Mode or destination can
@@ -42,8 +47,6 @@ def recover_publication_handoffs(home: Path, *, stop: Event | None = None, edit_
                         if (config.get("installation_state") != "installed"
                                 or config.get("lifecycle_state", "resumed") != "resumed"):
                             break
-                        if not approved_by and config.get("mode", DEFAULT_CAMPAIGN_MODE) != "yolo":
-                            continue
                         publications._enqueue(home, directory, config, publication_id, revision)
                     except (OSError, sqlite3.Error, ValueError):
                         # A stale revision, changed destination or unavailable board must not

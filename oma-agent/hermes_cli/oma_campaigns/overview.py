@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from hermes_cli.oma_campaigns.install import installed
-from hermes_cli.oma_campaigns.waiting import _approvals, _questions
+from hermes_cli.oma_campaigns.waiting import _approvals, _questions, your_steps
 
 ACTIVE = ("running", "review", "ready", "todo", "scheduled", "triage")
 _ACTIVE_SHOWN, _DONE_SHOWN, _PUBLICATIONS_SHOWN, _TEXT, _QUESTION = 8, 5, 10, 100, 300
@@ -64,16 +64,18 @@ def overview(home: Path) -> dict:
     for item in installed(home):
         campaign_id, board = item["id"], item.get("kanban_board")
         approvals = [{**approval, "text": approval["text"][:_TEXT]} for approval in _approvals(home, campaign_id)]
+        steps = [{**step, "text": step["text"][:_TEXT]} for step in your_steps(home, campaign_id)]
         questions = [{"title": question["title"], "question": question["question"][:_QUESTION], "url": question["url"]}
                      for question in (_questions(home, board) if board else [])]
         work = _work(home, board) if board else {"counts": {}, "active": [], "done_recently": []}
-        totals.update(approvals=len(approvals), questions=len(questions),
+        totals.update(approvals=len(approvals), your_steps=len(steps),
+                      late_steps=sum(step["late"] for step in steps), questions=len(questions),
                       running=work["counts"].get("running", 0))
         campaigns.append({
             "id": campaign_id, "name": item.get("kanban_board_name") or item.get("name") or campaign_id,
             "lifecycle_state": item.get("lifecycle_state"), "mode": item.get("mode"),
             "url": link(campaign_path(campaign_id, "progress"), home),
-            "needs_you": {"approvals": approvals, "questions": questions,
+            "needs_you": {"approvals": approvals, "your_steps": steps, "questions": questions,
                           "approvals_url": link(approvals_path(campaign_id), home)},
             "work": work,
             "publications": _publications(home, campaign_id),

@@ -52,6 +52,7 @@ def test_overview_shows_what_needs_the_owner_the_work_and_the_posts(campaign, ca
     assert [(q["title"], q["question"]) for q in demo["needs_you"]["questions"]] == [
         ("Grant Search Console access", "Add OMA's Google account as a user.")]
     assert result["totals"]["approvals"] == 1 and result["totals"]["questions"] == 1
+    assert demo["needs_you"]["your_steps"] == [] and result["totals"]["late_steps"] == 0
 
     active = {task["title"]: task for task in demo["work"]["active"]}
     assert active["Draft the newsletter"]["role"] == "worker"

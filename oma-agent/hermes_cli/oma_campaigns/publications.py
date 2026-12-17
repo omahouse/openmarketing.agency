@@ -317,13 +317,19 @@ def _needs_person(draft: dict) -> bool:
     return bool(_directory_terms(draft)) or draft.get("kind") == LAUNCH_KIND
 
 
-def automatic_approval(config: dict, draft: dict) -> bool:
-    """Whether OMA approves this draft itself: anything in yolo mode, and replies in approve mode when the campaign
-    lets replies go out automatically (``replies: auto``). Never what a person must approve, never in control mode."""
-    if _needs_person(draft) or needs_connection(config, draft):
+def _approves_itself(config: dict, draft: dict) -> bool:
+    """Whether the campaign's mode lets OMA approve this draft, connection aside."""
+    if _needs_person(draft):
         return False
     mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
     return mode == "yolo" or (mode == "approve" and draft.get("kind") == "reply" and config.get("replies") == "auto")
+
+
+def automatic_approval(config: dict, draft: dict) -> bool:
+    """Whether OMA approves this draft itself: anything in yolo mode, and replies in approve mode when the campaign
+    lets replies go out automatically (``replies: auto``). Never what a person must approve, never in control mode,
+    and never before its platform is connected (:func:`release_connection_holds` approves it then)."""
+    return _approves_itself(config, draft) and not needs_connection(config, draft)
 
 
 def list_publications(home: Path, campaign_id: str, *, before: int | None = None, limit: int = 30,
@@ -748,6 +754,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
                          (revision, status, at, at if automatic else None, agent_id, item_id))
         conn.execute("UPDATE publications SET scheduled_at = ?, schedule_version = 1 WHERE id = ?",
                      (scheduled_at, item_id))
+        # A draft OMA would approve itself but for a missing connection waits for that connection, not for a person.
+        hold = needs_connection(config, draft) if status == "pending_approval" and _approves_itself(config, draft) else None
+        conn.execute("UPDATE publications SET connection_hold = ? WHERE id = ?", (hold, item_id))
         conn.execute("INSERT INTO publication_revisions VALUES (?, ?, ?)", (item_id, revision, payload))
         record = _view(_row(conn, item_id))
     if automatic:
@@ -1264,6 +1273,37 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
             "Until finish records the receipt, OMA shows the publication as publishing, not published. "
             "If receipt recording fails, retry finish with the same receipt, never the send. "
             "If claim refuses, do not publish. If delivery is uncertain, do not resend; report it for verification.")
+
+
+def release_connection_holds(home: Path, campaign_id: str) -> list[str]:
+    """Approve and queue the drafts that waited only for their platform's connection, now that it is there. The current
+    revision is approved only when OMA would approve it itself right now (same mode, connected), so nothing a person
+    must approve goes out. Its release time stays: a past one goes out at once, a future one waits for it."""
+    directory, config = _campaign(home, campaign_id)
+    if (config.get("installation_state") != "installed" or config.get("lifecycle_state", "resumed") != "resumed"
+            or not campaign_data_exists(directory)):
+        return []
+    held = _SELECT + " WHERE p.status = 'pending_approval' AND p.connection_hold IS NOT NULL ORDER BY p.seq"
+    with connect_campaign_data(directory) as conn:
+        try:
+            ready = conn is not None and any(automatic_approval(config, _view(row)) for row in conn.execute(held))
+        except sqlite3.OperationalError:
+            ready = False  # saved before connection holds existed: none to release
+    if not ready:
+        return []
+    released = []
+    with connect_campaign_data(directory, write=True) as conn:
+        for row in conn.execute(held).fetchall():
+            if not automatic_approval(config, _view(row)):
+                continue
+            at = _now()
+            conn.execute("UPDATE publications SET status = 'approved', approved_by = NULL, approved_at = ?, "
+                         "updated_at = ?, connection_hold = NULL WHERE id = ? AND revision = ?",
+                         (at, at, row["id"], row["revision"]))
+            released.append(_view(_row(conn, row["id"])))
+    for record in released:
+        _try_enqueue(home, directory, config, record)
+    return [record["id"] for record in released]
 
 
 def _try_enqueue(home: Path, directory: Path, config: dict, record: dict) -> dict:
