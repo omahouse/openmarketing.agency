@@ -230,10 +230,12 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
         if analyst.name not in config["agents"]:
             config = ensure_analyst(home, path, config)
             profiles.append(analyst)
-        from hermes_cli.oma_campaigns.sync import refresh_agent_skills
+        from hermes_cli.oma_campaigns.sync import refresh_agent_skills, refresh_role_souls
 
-        # Roles start again on the bundle's current skills, not the copies from before the pause.
+        # Roles start again on the bundle's current skills and OMA's current soul sections, not the copies from
+        # before the pause.
         refresh_agent_skills(home, config["agents"])
+        refresh_role_souls(home, campaign_id)
         mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
         if mode == "control":
             _control_cron(profiles, park=True)

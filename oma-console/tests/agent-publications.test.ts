@@ -228,4 +228,43 @@ test("a profile change maps its fields and pictures, and the owner's button says
   assert.equal(approveLabel(item, Date.now()), "I’ll update it");
   assert.match(youPostWhy(item), /doesn’t let apps change a profile/);
   assert.equal(draftHeadline(item), "Update your X profile");
+  const { draftLabels } = await import("../lib/campaign-overview");
+  assert.equal(draftLabels(item).tab, "Profile update", "the tab says what it is, not just the platform");
+
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { ProfileLook } = await import("../components/native/pages");
+  const html = renderToStaticMarkup(createElement(ProfileLook, { item: item as never }));
+  assert.doesNotMatch(html, /np-profile-banner/, "no new header image, so no empty header");
+  assert.equal(html.match(/class="np-profile-copy"/g)?.length, 2, "every new value has its copy button on the card");
+  assert.match(html, /aria-label="Copy website"/);
+});
+
+test("a Reel's cover reaches the reviewer as the video's cover, not as another picture", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "oma-cover-"));
+  const socket = join(directory, "workspace.sock");
+  const original = process.env.OMA_WORKSPACE_SOCKET;
+  const reel = {
+    id: "2".repeat(32), revision: 1, approval: null, result: null, task_id: null, created_at: "test", updated_at: "test",
+    status: "pending_approval", platform: "instagram", kind: "post", account: { id: "1784", handle: "adlume" },
+    content: { text: "Two minutes from brief to ad.", media: [
+      { asset_id: "reel", kind: "video", url: "https://cdn.example/reel.mp4" },
+      { asset_id: "cover", kind: "image", role: "cover", url: "https://cdn.example/cover.jpg" }] },
+  };
+  const server = createServer((_request, response) => {
+    response.end(JSON.stringify({ campaign_id: "demo", mode: "approve", publications: [reel], next_cursor: null }));
+  });
+  await new Promise<void>((resolve) => server.listen(socket, resolve));
+  process.env.OMA_WORKSPACE_SOCKET = socket;
+  t.after(async () => {
+    if (original === undefined) delete process.env.OMA_WORKSPACE_SOCKET;
+    else process.env.OMA_WORKSPACE_SOCKET = original;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(directory, { recursive: true, force: true });
+  });
+  const [item] = (await listCampaignPublications("demo", 5)).publications;
+  const { cover, images, visuals } = await import("../components/native/parts");
+  assert.equal(cover(item), "https://cdn.example/cover.jpg");
+  assert.deepEqual(visuals(item).map(({ assetId }) => assetId), ["reel"]);
+  assert.deepEqual(images(item), []);
 });

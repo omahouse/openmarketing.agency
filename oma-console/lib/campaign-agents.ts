@@ -82,7 +82,7 @@ export function agentNow(agent: TeamAgent, { snapshot, running, waiting, orchest
     .sort((a, b) => a.getTime() - b.getTime())[0];
   const holding = stage(agent.id, orchestrator) === "publish" && waiting > 0;
   const now = busy ? busy.title || "Working on a task"
-    : blocked ? `Blocked on “${blocked.title || "a task"}”`
+    : blocked ? `Needs you on “${blocked.title || "a task"}”`
       : holding ? `Holding ${waiting} until you approve`
         : queued ? `${queued} ${queued === 1 ? "task" : "tasks"} queued`
           : next ? `Next run ${nextRunFormat.format(next)}`

@@ -158,8 +158,10 @@ def upload(home: Path, campaign_id: str, agent_id: str, publication_id: str, rev
     for item in preview_media(record):
         content, media_type = _read(home, campaign_id, item)
         name = _SAFE_NAME.sub("-", Path(item["preview"]["file"]).name).strip("-") or "media"
+        # A cover keeps its role, so the publisher passes it as the cover and not as one more picture.
+        role = {"role": item["role"]} if item.get("role") else {}
         if url := _public_url(publication_id, revision, item["asset_id"], name, content):
-            uploaded.append({"asset_id": item["asset_id"], "kind": item["kind"], "url": url})
+            uploaded.append({"asset_id": item["asset_id"], "kind": item["kind"], **role, "url": url})
             continue
         path = f"/mnt/files/oma/{publication_id}-{revision}/{_SAFE_NAME.sub('-', item['asset_id'])}-{name}"
         try:
@@ -170,7 +172,7 @@ def upload(home: Path, campaign_id: str, agent_id: str, publication_id: str, rev
                 raise PublicationError(409, "Composio isn't connected for this workspace, so preview media can't be "
                                             "uploaded. Give the media a public https url instead.") from None
             raise PublicationError(error.status, f"{error} Try again with `publications retry`.") from None
-        uploaded.append({"asset_id": item["asset_id"], "kind": item["kind"], "file": hosted["file"],
+        uploaded.append({"asset_id": item["asset_id"], "kind": item["kind"], **role, "file": hosted["file"],
                          "url": hosted["url"]})
     return uploaded
 

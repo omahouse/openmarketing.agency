@@ -177,6 +177,19 @@ def test_recurring_collection_follows_the_plan_and_keeps_older_jobs_managed(tmp_
     assert not is_managed_job(profile, {**job, "prompt": "Do something else."})
 
 
+def test_the_analytics_job_keeps_the_analysts_other_jobs(tmp_path):
+    from cron.jobs import create_job, load_jobs, use_cron_store
+    from hermes_cli.oma_campaigns.analytics_cron import JOB_ID, ensure_job
+
+    profile = tmp_path / "profiles/news__analyst"
+    profile.mkdir(parents=True)
+    with use_cron_store(profile):
+        weekly = create_job(prompt="Write the weekly report.", schedule="0 9 * * 1", name="weekly-report")
+    ensure_job(profile)
+    with use_cron_store(profile):
+        assert {job["id"] for job in load_jobs()} == {weekly["id"], JOB_ID}
+
+
 def test_dashboard_request_carries_the_plan_for_the_owner(home, monkeypatch):
     from hermes_cli.oma_workspace import server
 

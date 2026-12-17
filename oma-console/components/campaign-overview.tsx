@@ -423,7 +423,7 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
   const questions = stopped ? [] : block?.questions ?? [];
   const since = block?.at ? waitedFor(block.at) : "";
 
-  async function settle(key: string, send: () => Promise<{ error?: string; message?: string }>, done: string, heading = "Unblocked") {
+  async function settle(key: string, send: () => Promise<{ error?: string; message?: string }>, done: string, heading = "Answered") {
     setBusy(key);
     setError("");
     const result = await send().catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
@@ -436,7 +436,7 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
     ? tasks.answer(board, id, block.event, choice) : { error: "Refresh the page, then answer this task." }, "Sent. The task continues.");
 
   const tech = [`Task: ${id}`, `Board: ${board}`, ...(assignee ? [`Agent: ${assignee}`] : []),
-    ...(block?.at ? [`Blocked since: ${new Date(block.at * 1000).toISOString().replace("T", " ").slice(0, 16)} UTC`] : []),
+    ...(block?.at ? [`Waiting since: ${new Date(block.at * 1000).toISOString().replace("T", " ").slice(0, 16)} UTC`] : []),
     ...(reason && reason !== summary ? ["", stopped ? "Last error:" : "Reason:", reason] : []),
     ...(technical ? ["", "Latest comment:", technical] : [])].join("\n");
   return (

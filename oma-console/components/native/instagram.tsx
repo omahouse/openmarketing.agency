@@ -9,7 +9,7 @@ import { useState, type ReactNode } from "react";
 import { Bookmark, Camera, ChevronLeft, ChevronRight, Heart, MessageCircle, MoreHorizontal, Send } from "lucide-react";
 
 import { draftShape, personName } from "@/lib/draft-identity";
-import { Face, OtherFace, Rich, Visual, Words, count, useAgo, visuals, who, type DraftEdit, type Item, type TheirPost } from "./parts";
+import { Face, OtherFace, Rich, Visual, Words, count, cover, useAgo, visuals, who, type DraftEdit, type Item, type TheirPost } from "./parts";
 
 function Photos({ item }: { item: Item }) {
   const shown = visuals(item);
@@ -21,7 +21,7 @@ function Photos({ item }: { item: Item }) {
   }
   const picture = shown[index];
   return <div className="np-ig-frame">
-    <Visual key={picture.assetId + picture.url} media={picture} className="np-ig-photo" />
+    <Visual key={picture.assetId + picture.url} media={picture} poster={cover(item)} className="np-ig-photo" />
     {picture.kind === "video" && shown.length === 1 && <span className="np-ig-count" aria-hidden="true">Reel</span>}
     {shown.length > 1 && <>
       <span className="np-ig-count" aria-hidden="true">{index + 1}/{shown.length}</span>

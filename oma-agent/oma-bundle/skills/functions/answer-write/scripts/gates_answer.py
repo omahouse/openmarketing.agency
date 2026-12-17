@@ -21,6 +21,18 @@ TIE_RE = re.compile(r"\b(i built|i build|i'm building|i am building|i made|i mak
 POSE_FAIL = ["i've used it", "i have used it", "i've been using", "i have been using", "we switched to", "i switched to",
              "we moved to", "as a customer", "as a user of", "a friend uses", "not affiliated", "no affiliation", "unbiased"]
 HINT = ["dm me", "check my profile", "link in bio", "a tool i know", "a tool i built", "something i built", "my own tool"]
+CONTRAST = re.compile(r"(,|;|\u2014|\s-)\s*not (a |an |the )?\w|\bnot just\b|\bnot only\b|\bisn't about\b|\bit's not about\b", re.I)
+SLOP = ["high-end", "out of the box", "streamline", "effortless", "level up", "leverage", "whether you're", "elevate",
+        "unlock", "empower", "hassle-free", "in today's", "look no further", "worth noting", "at the end of the day"]
+CASUAL_SITES = ("reddit", "x", "threads", "facebook")
+MOVES = {"problem-step", "verdict", "depends", "fair-fork", "free-first", "spec-match", "limit-lead", "question-back",
+         "joke-first", "callback", "name-reason"}
+SHORT_SITES = ("x", "threads")          # where the name may come first (name-reason) and the asker wants names
+SERIOUS_SITES = ("hn", "stackexchange")  # no jokes
+RECAP = re.compile(r"^(so |ok so |it sounds like |sounds like )?(you're|you are|you want|you need|you'd like|"
+                   r"you're looking|as an? |being an? )\b", re.I)
+PUSH = ["check out", "check it out", "you should try", "you should use", "it's perfect", "its perfect", "highly recommend",
+        "give it a try", "give it a shot", "game changer", "must-have", "look no further"]
 STOCK = ["great question", "hope this helps", "happy to help", "feel free to", "i'd recommend checking out", "game-changer",
          "game changer", "seamless", "robust", "delve", "in summary", "—"]
 
@@ -83,10 +95,13 @@ def check_answer(inp, out, exp=None):
             tied = [i for i in range(len(sents)) if TIE_RE.search(sents[i])]
             if dec.get("tie") == "clear":
                 pass                      # the reader already sees it is the owner's (brand account, own community)
-            elif not [i for i in tied if i in (first, first + 1)]:
-                F.append("product mode: no tie where the product is first named (that sentence or the next)")
-            elif dec.get("tie") == "top" and 0 not in tied:
-                F.append("tie top: the community wants the tie in the first sentence")
+            elif dec.get("tie") == "top":  # only where the community's rule asks for it
+                if not [i for i in tied if i in (first, first + 1)]:
+                    F.append("product mode: no tie where the product is first named (that sentence or the next)")
+                elif 0 not in tied:
+                    F.append("tie top: the community wants the tie in the first sentence")
+            elif tied and dec.get("tie") != "light":  # light: the owner allows one playful aside
+                F.append("says the product is the owner's where no community rule asks for it: " + sents[tied[0]][:60])
         if fit == "partly" and not re.search(r"\b(no|not|doesn't|does not|won't|can't|cannot|isn't|without)\b", low):
             F.append("fit partly: the reply must say what it does not do")
     else:
@@ -140,6 +155,66 @@ def check_answer(inp, out, exp=None):
     for w in STOCK:
         if w in low:
             W.append(f"stock phrase: {w!r}")
+    site = (inp["thread"].get("venue") or "").split(":")[0]
+    if status == "ok" and site in CASUAL_SITES:
+        # how a reply gives away that a machine wrote it (the "slop" tells)
+        m = CONTRAST.search(text)
+        if m:
+            F.append(f"sounds written: an 'X, not Y' contrast: {text[max(0, m.start() - 20):m.end() + 15]!r}")
+        if re.search(r":(?!//)", text):
+            F.append("sounds written: a colon; people on this site say it in two sentences or with 'so'")
+        if ";" in text:
+            F.append("sounds written: a semicolon")
+        for s_ in sents:
+            if s_.count(",") >= 3:
+                F.append(f"sounds written: a list of features in one sentence: {s_[:60]!r}")
+                break
+        for w in SLOP + STOCK:
+            if w in low:
+                F.append(f"sounds written: {w!r}")
+        facts = [c for c in out.get("claims") or [] if [i for i in c.get("ids") or [] if i not in ("thread",)]]
+        if len(facts) > 2:
+            F.append(f"sounds like an ad: {len(facts)} product facts; give the 1 or 2 that answer them")
+        if len(text) > 2 * dec["aim_chars"]:
+            F.append(f"too long for this site: {len(text)} characters (aim {dec['aim_chars']})")
+    # how the product comes in (references/mention-craft.md)
+    if status == "ok" and dec["mode"] == "product":
+        move = out.get("move")
+        if move not in MOVES:
+            F.append(f"move: name the mention move from references/mention-craft.md, not {move!r}")
+        elif move == "name-reason" and site not in SHORT_SITES:
+            F.append("move: name-reason is for X and Threads only")
+        elif move == "joke-first" and site in SERIOUS_SITES:
+            F.append("move: no joke-first on Hacker News or Stack Exchange")
+        else:
+            last = [r.get("move") for r in inp.get("recent") or [] if r.get("mode") == "product"][:2]
+            if move in last:
+                F.append(f"move: {move} was used in one of the last two product replies; pick another move")
+        if sents and brand_re.search(sents[0].lower()) and site not in SHORT_SITES and not brand_re.search(th.lower()) \
+                and dec.get("tie") != "top":
+            F.append("the product is in the first sentence; start with the asker (their words, their situation) "
+                     "and bring the product in later")
+        if sents and RECAP.match(sents[0].strip()) and "?" not in sents[0] and site not in SHORT_SITES:
+            F.append("the first sentence recaps their post; react instead: a take, a question or a fact about "
+                     "their situation that they did not say")
+        for w in PUSH:
+            if w in low:
+                F.append(f"pushes the product: {w!r}; give the reason it fits them instead")
+    # natural progression: the account's own recent replies (answers log) are not repeated
+    if status == "ok":
+        words = re.findall(r"[a-z0-9']+", low)
+        grams = {" ".join(words[i:i + 5]) for i in range(len(words) - 4)}
+        for r in inp.get("recent") or []:
+            rw = re.findall(r"[a-z0-9']+", (r.get("text") or "").lower())
+            if not rw:
+                continue
+            same = grams & {" ".join(rw[i:i + 5]) for i in range(len(rw) - 4)}
+            if same:
+                F.append(f"repeats an earlier reply of this account: {sorted(same)[0]!r}")
+                break
+            if words[:3] and words[:3] == rw[:3]:
+                F.append(f"opens like an earlier reply of this account: {' '.join(words[:3])!r}")
+                break
     if (inp["thread"].get("venue") or "") == "hn":
         if re.search(r"^#+ |\*\*|\[[^\]]+\]\(https?://", text, re.M):
             F.append("hn form: Hacker News shows no headings, bold or Markdown links (see references/hn.md)")

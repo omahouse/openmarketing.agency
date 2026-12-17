@@ -351,7 +351,7 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   assert.match(html, /role="group" aria-label="Answers the task offers">[^]*?<strong>Use \/pricing<\/strong><em>Choose →<\/em><\/button>[^]*?<strong>Skip the comparison<\/strong>/);
   assert.match(html, /<input [^>]*aria-label="Or tell Pia something else" placeholder="Or tell Pia something else" name="reply"\/><button type="submit" class="cmp-bq-send" aria-label="Send and continue">/);
   assert.doesNotMatch(html, />Continue<\/button>|Answer in Approvals/, "a blocked task continues only with an answer");
-  assert.match(html, /<summary>Technical details<svg[^]*?<\/summary><pre>Task: t_8f2a\nBoard: campaign-launch\nAgent: launch__publisher\nBlocked since: \d{4}-\d\d-\d\d \d\d:\d\d UTC<\/pre>/);
+  assert.match(html, /<summary>Technical details<svg[^]*?<\/summary><pre>Task: t_8f2a\nBoard: campaign-launch\nAgent: launch__publisher\nWaiting since: \d{4}-\d\d-\d\d \d\d:\d\d UTC<\/pre>/);
   assert.match(html, /href="\/tasks\?task=campaign-launch%2Ft_8f2a#task-detail">Open task<\/a>/);
   assert.match(html, /<h2 id="cmp-waiting-h" class="cmp-h2">Waiting for you<\/h2><span class="cmp-count">6<\/span><a class="cmp-link" href="\/approvals\?campaign=launch">Open in Approvals<\/a>/,
     "everything waiting counts under Waiting for you: the task, 2 more on the board, 2 held listings and a draft");

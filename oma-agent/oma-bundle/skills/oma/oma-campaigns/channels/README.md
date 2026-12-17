@@ -95,7 +95,26 @@ When Search Console or Bing Webmaster Tools is connected but no property covers 
 3. Get the HTML meta-tag (or file) verification token and place it through the site's route: the connected CMS where its connector can set the site head or the SEO plugin's verification field, or a `pull-request` publication on the site's repository ([GitHub rules](github.md#pull-requests-go-through-approval)).
 4. Once the tag is live, verify the property, submit the sitemap, and start the baseline. In Bing, import the verified site from Search Console when the toolkit offers it; otherwise add and verify it the same way.
 
-Until the property verifies, keep the dated public sample and carry on; a property that can't be added this way is a note in the review, not a Blocked card.
+Until the property verifies, keep the dated public sample and carry on.
+
+### When the connected account can't read the property
+
+The property exists, but the Google account behind the connection isn't one of its users (Search Console answers that the
+user isn't verified for the site, or the property is missing from the account's list). First try adding and verifying
+the property yourself, as above. When that can't be done (the site's head and DNS are out of reach), only the property's
+owner can fix it, so raise one card for the measurement work, written as a to-do:
+
+- **Title:** the action, for example "Give OMA read access to the Journal's Search Console".
+- **First line:** what is wrong and what waits, for example "OMA's Google connection can't read Search Console for
+  https://journal.example.com/, so search clicks and impressions for the Journal stay unmeasured. Publishing carries on."
+- **Steps:** 1. Open [Search Console](https://search.google.com/search-console) as the property's owner and pick the
+  exact property (name it). 2. Open **Settings → Users and permissions → Add user**. 3. Enter the email of the Google
+  account connected in **Campaign → Tools** (name it when the connection shows it) and choose **Restricted**.
+  4. Select **Add**. When the site isn't in Search Console at all, give the steps to add it as a URL-prefix property and
+  the platform's own place for the verification tag instead (for WordPress.com: **Tools → Marketing → Traffic → Site
+  verification services**).
+- **Last line:** "Reply done here and OMA starts the search baseline."
+- Put the error text and tool names only under **Details** at the end.
 
 ### A Composio tool error is about that one tool
 

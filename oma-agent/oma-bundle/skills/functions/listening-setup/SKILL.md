@@ -48,4 +48,6 @@ The job runs each day. First: `python3 -I scripts/calibrate.py due <campaign fol
 - Who posts on a site ("OMA can post on Reddit", "I'll post on Reddit myself"): `delivery` in venues.json says it (Reddit: OMA; the rest: the owner). Save the owner's change in `listen.owner`:
   `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --delivery reddit=oma --date <today> --said "<the owner's words>" --out <campaign folder>/listening/venues.json`
   OMA posts on a site only through a connection that can post there; without one the answers stay "you post".
+- The owner's choice on saying the product is theirs ("you can say it's ours", "never say it's mine"): `--tie light` allows one playful aside, `--tie none` (the default) allows none. Save it the same way:
+  `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --tie light --date <today> --said "<the owner's words>" --out <campaign folder>/listening/venues.json`
 - Never run step 3 again on a calibrated table: it resets the read intervals.

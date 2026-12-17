@@ -62,6 +62,10 @@ def _https(value: object) -> bool:
     return isinstance(value, str) and bool(approved_https_url(value, (value,)))
 
 
+# Product Hunt plays a gallery video only from its full YouTube watch link; a shortened youtu.be link doesn't load.
+_YOUTUBE_WATCH = re.compile(r"https://(?:www\.)?youtube\.com/watch\?v=[A-Za-z0-9_-]{11}")
+
+
 def _fields(pairs):
     fields = dict(pairs)
     if len(fields) != len(pairs):
@@ -94,10 +98,12 @@ def validate_details(description: str, url: str) -> dict:
     links = data.get("additional_links", [])
     if (not _https(url) or not _https(data["thumbnail_url"])
             or not isinstance(gallery, list) or len(gallery) > 8 or not all(_https(item) for item in gallery)
-            or not isinstance(links, list) or len(links) > 5 or not all(_https(item) for item in links)
-            or ("video_url" in data and not _https(data["video_url"]))):
+            or not isinstance(links, list) or len(links) > 5 or not all(_https(item) for item in links)):
         raise ValueError("Product Hunt needs HTTPS URLs for the product, thumbnail, up to 8 gallery images and up to "
                          "5 extra links.")
+    if "video_url" in data and not (isinstance(data["video_url"], str) and _YOUTUBE_WATCH.fullmatch(data["video_url"])):
+        raise ValueError("Product Hunt's video_url is the video's full YouTube link, "
+                         "https://www.youtube.com/watch?v=<id>; a youtu.be link doesn't play there.")
     launch = data.get("launch_date", "next-open")
     if launch != "next-open" and _day(launch) is None:
         raise ValueError("Product Hunt's launch_date is next-open or a YYYY-MM-DD day in Pacific time.")
@@ -106,6 +112,24 @@ def validate_details(description: str, url: str) -> dict:
     if "twitter_handle" in data and not _text(data["twitter_handle"], 1, 100):
         raise ValueError("Product Hunt's twitter_handle is up to 100 characters.")
     return data
+
+
+# What a Product Hunt visitor sees beyond the required fields. A launch page missing any of them is kept out of
+# Approvals: the owner reviews the whole page once, since an approved draft can no longer take the missing part.
+PAGE_PARTS = (("gallery_urls", "the gallery images"), ("video_url", "the video's YouTube link"),
+              ("first_comment", "the maker's first comment"))
+
+
+def page_waits_for(description: str, *, video: bool = True) -> list[str]:
+    """The page parts a launch draft still lacks, in the order a visitor meets them. `video` is False when the
+    campaign has no YouTube channel: such a launch goes without the film and never waits for it."""
+    try:
+        data = json.loads(description)
+    except (TypeError, ValueError, RecursionError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    return [label for key, label in PAGE_PARTS if not data.get(key) and (video or key != "video_url")]
 
 
 def _mapping(value):

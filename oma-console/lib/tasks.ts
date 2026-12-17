@@ -54,7 +54,7 @@ export function selectTaskCard(boards: TaskBoard[], coordinate: unknown, filter?
 
 type TaskRow = { board: Pick<TaskBoard, "slug" | "name">; task: TaskBoard["tasks"][number] };
 const statuses = new Map([
-  ["blocked", "Blocked"], ["review", "In review"], ["running", "In progress"],
+  ["blocked", "Needs you"], ["review", "In review"], ["running", "In progress"],
   ["ready", "Ready"], ["todo", "To do"], ["scheduled", "Scheduled"],
   ["triage", "Triage"], ["done", "Done"],
 ]);

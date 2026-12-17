@@ -36,8 +36,8 @@ export function PublicationReview({ campaign, campaignName, item, onDone }: {
   if (kind === "look") return null;
   const entry = { campaignId: campaign, campaignName, publication: item };
   const head = <DetailHead mark={<PlatformMark platform={item.platform} size={22} />} pager={alone} campaign={campaignName}
-    place={isSubmission(item) ? platformName(item.platform) : draftPlace(item)} kind={kind === "blocker" ? "Blocked" : shapeLabel(item)} />;
-  return <section className="ap-d rb-review" aria-label={kind === "blocker" ? "Held on you" : "Waiting for your OK"}>
+    place={isSubmission(item) ? platformName(item.platform) : draftPlace(item)} kind={kind === "blocker" ? "Needs you" : shapeLabel(item)} />;
+  return <section className="ap-d rb-review" aria-label={kind === "blocker" ? "Needs you" : "Waiting for your OK"}>
     {kind === "blocker"
       ? <PublicationBlocker entry={entry} head={head} onDone={onDone} />
       : <DraftReview key={item.revision} entry={entry} head={head} asked={asked[entryKey(campaign, item.id)] === item.revision} onDone={onDone} />}
@@ -81,6 +81,6 @@ export function TaskReviewSlot({ board, id, read, onDone }: {
   const task = result.data;
   return <section className="ap-d rb-review" data-type="task" aria-label={task.title}>
     <TaskBlocker task={task} onDone={onDone} head={<DetailHead pager={alone} campaign={task.campaign?.name ?? task.boardName}
-      mark={<CircleAlert size={18} strokeWidth={2.4} aria-hidden="true" className="ap-alert" />} place={task.stopped ? "Paused by OMA" : "Blocked"} />} />
+      mark={<CircleAlert size={18} strokeWidth={2.4} aria-hidden="true" className="ap-alert" />} place={task.stopped ? "Paused by OMA" : "Needs you"} />} />
   </section>;
 }

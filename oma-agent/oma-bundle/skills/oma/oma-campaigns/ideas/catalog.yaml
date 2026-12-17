@@ -1096,7 +1096,7 @@ ideas:
   - SaaS
   - OSS
   section: Launches
-  example: null
+  example: product-hunt-launch
   note: Never ask for upvotes, and never pay hunters. The maker writes every Product Hunt comment and reply.
 - id: 110
   name: Launch-worthiness review
@@ -1108,7 +1108,7 @@ ideas:
   - SaaS
   - OSS
   section: Launches
-  example: null
+  example: product-hunt-launch
 - id: 111
   name: Show HN
   what: Drafts the post and first comment and tracks the thread; you post and reply.

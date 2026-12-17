@@ -21,7 +21,7 @@ from hermes_cli.config_backend import require_file_tooling
 from hermes_cli.config_credential_values import refuse_redacted_env_value
 from hermes_cli.config_defaults import DEFAULT_CONFIG
 from hermes_cli.config_home import OMA_CAMPAIGN_SKILL
-from hermes_cli.oma_campaigns.kickoff import play_kickoff
+from hermes_cli.oma_campaigns.kickoff import campaign_play, play_dir, play_kickoff
 from hermes_cli.oma_campaigns.bundle import (
     HUMANIZER_SKILL, bundle_dir, seed_analytics_skills, seed_humanizer, seed_lead_skills,
 )
@@ -395,6 +395,24 @@ CONSOLE_LINK_GUIDANCE = (
 )
 
 
+def _play_soul_line(config_path: Path) -> str:
+    """Point the role at the live rules of the play the campaign runs, which win over older copies."""
+    try:
+        config = read_mapping(config_path) if config_path.is_file() else {}
+    except (OSError, ValueError):
+        config = {}
+    config = {"id": config_path.parent.name, **(config if isinstance(config, dict) else {})}
+    home = config_path.parents[3]
+    play = campaign_play(home, config)
+    folder = play_dir(home, play) if play else None
+    if folder is None:
+        return ""
+    return (f"- Play: this campaign runs the `{play}` play. Its current rules are in `{folder / 'rules.md'}`, and its "
+            "functions are in your skills. OMA updates both with each release. Where this soul, the campaign's goals, "
+            "plans or flow, a card or a saved note says something else about how to do the work (what to write, what "
+            "to say about the product, limits, who posts), follow the play's rules and the function's skill.\n")
+
+
 def _campaign_context_soul(config_path: Path) -> str:
     oma = config_path.parents[2]
     playbook = oma / "playbook" / "config.yaml"
@@ -402,6 +420,7 @@ def _campaign_context_soul(config_path: Path) -> str:
     return (
         "## Your campaign context\n\n"
         f"- Campaign: read `{config_path}` for your campaign's goals and plans.\n"
+        + _play_soul_line(config_path) +
         f"- Playbook: read `{playbook}` for the shared strategy.\n"
         f"- Brand: read `{brand}` for the shared brand context.\n"
         "- Design: before making a post, ad, image, or video, read the design system that the brand record "
@@ -466,7 +485,13 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "and the team has no authorized way to resolve it. Save finished portions and record what you checked, "
         "what is still missing, and who can take the next action on the existing card. Ask the user only for access "
         "or a decision the team cannot provide; never ask for secrets. If the work that exposed the problem is "
-        "complete and no affected card exists, create one linked Blocked card with that exact request. Use linked "
+        "complete and no affected card exists, create one linked Blocked card with that exact request. A field, "
+        "command or feature OMA itself doesn't have is not a person's step: use what OMA has, record what stays "
+        "unmeasured, and continue. The person sees a Blocked card under Needs you in Approvals, so write it for "
+        "them: a title naming their action (“Give OMA read access to the Journal's Search Console”), a first line "
+        "saying what is wrong in plain words and what it holds up, then numbered steps with where to click and "
+        "exactly what to enter, ending with what OMA does once it is done. Leave error codes, tool names and IDs "
+        "out of those lines; add them last under Details. Use linked "
         "dependencies for routine waits, and keep independent work moving. Do not bypass permissions or workflow gates.\n\n"
     )
     blocker_review = (
@@ -480,14 +505,11 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         if agent_id == orchestrator else ""
     )
     lead_guidance = (
-        "## Campaign state, learning and other campaigns\n\n"
+        "## Campaign state and other campaigns\n\n"
         "- State: before you finish any run in which you queued, finished, blocked, dropped or rescheduled work, or "
         "changed the goals or plan, run `hermes --run-module hermes_cli.oma_campaigns state-status` in `terminal`. "
         "Only when it says `state_update_due` is true, load `oma-campaign-state` with `skill_view` and update the "
         "campaign's state as it says. OMA allows one update an hour and records each one.\n"
-        "- Learning: you learn once a day, when OMA adds the learn step (it tells you when you last learned) to your "
-        "first campaign review of the day. Don't load `oma-learning` on any run without that step; when one shows "
-        "something worth learning, note it in your saved context so the next learn step finds it.\n"
         "- Other campaigns: to see what they are doing and know, or to tell or ask their team leads something, load "
         "`oma-campaign-comms` with `skill_view`. Check it before working on ground another campaign may cover.\n\n"
         if agent_id == orchestrator else ""
@@ -699,7 +721,7 @@ def ensure_analyst(home: Path, config_path: Path, config: dict) -> dict:
 def create(home: Path, definition: Path) -> dict:
     """Create an installed, paused campaign from a definition outside the campaign registry."""
     config = read_mapping(_real_path(definition))
-    if "kickoff" not in config and (items := play_kickoff(home, str(config.get("id", "")))):
+    if "kickoff" not in config and (items := play_kickoff(home, str(config.get("play") or config.get("id", "")))):
         # A definition staged before kickoff existed (an older onboarding draft) still gets its play's first tasks.
         config = {**config, "kickoff": items}
     validate_record("campaign", config, definition)

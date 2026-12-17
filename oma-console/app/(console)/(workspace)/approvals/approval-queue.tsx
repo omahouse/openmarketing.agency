@@ -1,6 +1,6 @@
 /**
  * Approvals: everything that waits on the reviewer, in two tabs. "To approve" lists the drafts by when they go out,
- * each drawn the way its platform will show it; "Blockers" lists what the agents can't finish without the reviewer,
+ * each drawn the way its platform will show it; "Needs you" lists what the agents can't finish without the reviewer,
  * oldest first, each with the answers that unblock it. With nothing waiting, it shows what went out today and what
  * comes next.
  */
@@ -9,7 +9,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, ChevronDown, CircleAlert, CircleCheck, ClipboardCheck, Globe } from "lucide-react";
+import { ChevronDown, CircleAlert, CircleCheck, ClipboardCheck, Globe, Hand } from "lucide-react";
 
 import { updateAppLoginAction } from "@/app/actions/workspace";
 import { AppLoginFix } from "@/components/app-login";
@@ -209,7 +209,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
     }
     const { publication } = row.entry;
     const head = <>
-      <DetailHead mark={<RowMark row={row} size={24} />} place={rowPlace(row)} kind={row.type === "issue" ? "Blocked" : shapeLabel(publication)}
+      <DetailHead mark={<RowMark row={row} size={24} />} place={rowPlace(row)} kind={row.type === "issue" ? "Needs you" : shapeLabel(publication)}
         campaign={several ? row.entry.campaignName : undefined} pager={pager} />
       <ByLine role={row.type === "issue" ? "publisher" : publication.author ? agentRole(publication.author) : "writer"}
         name={row.type === "issue" ? "Publisher" : publication.author ? agentDisplayName({ id: publication.author, name: publication.author }) : "OMA"}
@@ -239,7 +239,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
           <button type="button" role="tab" aria-selected={tab === "approve"} className={tab === "approve" ? "on" : undefined} onClick={() => pickTab("approve")}>
             <ClipboardCheck size={18} strokeWidth={2.2} aria-hidden="true" />To approve{waitingDrafts > 0 && <span className="tb">{waitingDrafts}</span>}</button>
           <button type="button" role="tab" aria-selected={tab === "blockers"} className={tab === "blockers" ? "on" : undefined} onClick={() => pickTab("blockers")}>
-            <Ban size={18} strokeWidth={2.2} aria-hidden="true" />Blockers{blockers.length + moreTasks > 0 && <span className="tb" data-tone="red">{blockers.length + moreTasks}</span>}</button>
+            <Hand size={18} strokeWidth={2.2} aria-hidden="true" />Needs you{blockers.length + moreTasks > 0 && <span className="tb" data-tone="red">{blockers.length + moreTasks}</span>}</button>
         </div>
 
         <div className="ap-f">
@@ -264,7 +264,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 
         <div className="ap-g" data-empty={!side || undefined}>
           {side && <div className="ap-side">
-            {visible.length > 0 && <nav aria-label={tab === "approve" ? "Drafts to approve" : "Blockers"}>
+            {visible.length > 0 && <nav aria-label={tab === "approve" ? "Drafts to approve" : "Needs you"}>
               <ul className="ap-l">{visible.map((row) => {
                 const on = row === current;
                 const times = now === null ? null : rowTimes(row, now);
@@ -286,7 +286,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
               {tab === "blockers" ? "Things the agents can’t finish without you. Oldest first." : "Drafts by when they go out."}
               {visible.length > 1 && <span className="ap-keys" aria-hidden="true"> <kbd>J</kbd> <kbd>K</kbd> to move</span>}</p>}
             {tab === "blockers" && moreTasks > 0 && <p className="ap-hint">
-              {moreTasks} more blocked {moreTasks === 1 ? "task" : "tasks"}. Answer these first and the rest show up here.</p>}
+              {moreTasks} more {moreTasks === 1 ? "task needs" : "tasks need"} you. Answer these first and the rest show up here.</p>}
             {older && <Link className="cb wh sm q-cush ap-older" href={`/approvals?campaign=${encodeURIComponent(chosen)}&before=${older}`}>Older drafts</Link>}
           </div>}
 
@@ -299,8 +299,8 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
                 <span>Nothing in this tab matches the campaign and channel you picked.</span>
                 <button type="button" className="cb wh q-cush" onClick={() => pickCampaign("all")}>Show everything</button>
               </> : tab === "blockers" ? <>
-                <strong>Nothing is blocked</strong>
-                <span>Every agent can keep working. If one gets stuck, it shows up here with a way to fix it.</span>
+                <strong>Nothing needs you</strong>
+                <span>When an agent needs something only you can give, it shows up here with what to do.</span>
               </> : <>
                 <strong>No drafts waiting</strong>
                 <span>New drafts show up here as soon as the agents write them.</span>

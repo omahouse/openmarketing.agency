@@ -7,9 +7,10 @@
 //
 // Writes <out.mp4> and <out.mp4>.pointer.json ({ recordingStartedAt: 0, events: [...] }).
 // Needs Node 18+, Playwright (`playwright` or `playwright-core`, found from the working
-// directory or PLAYWRIGHT_FROM), ffmpeg on the PATH (or FFMPEG), and Chrome, Edge or
-// Playwright's own Chromium. CAPTURE_BROWSER picks a channel (chrome, msedge), and
-// CAPTURE_BROWSER_PATH a browser executable.
+// directory or PLAYWRIGHT_FROM), ffmpeg on the PATH (or FFMPEG), and a Chromium: the
+// executable in CAPTURE_BROWSER_PATH, else CHROME_PATH (OMA points it at its own Chromium for
+// every agent command), else Playwright's own Chromium. CAPTURE_BROWSER picks a channel
+// (chrome, msedge) only when set on purpose: the installed browsers are never a fallback.
 //
 // The storyboard module exports `url`, and optionally `viewport` ({ width, height }, default
 // 1280x720), `scale` (default 2), `colorScheme` ("light" or "dark"), `async prepare(page)`
@@ -54,16 +55,12 @@ function loadPlaywright() {
 }
 
 async function launch(chromium) {
-	if (process.env.CAPTURE_BROWSER_PATH) {
-		return chromium.launch({
-			executablePath: process.env.CAPTURE_BROWSER_PATH,
-			headless: true,
-			args: ["--lang=en-US"],
-		});
+	const executablePath = process.env.CAPTURE_BROWSER_PATH || process.env.CHROME_PATH;
+	if (executablePath) {
+		return chromium.launch({ executablePath, headless: true, args: ["--lang=en-US"] });
 	}
-	const channels = process.env.CAPTURE_BROWSER
-		? [process.env.CAPTURE_BROWSER]
-		: ["chrome", "msedge", undefined];
+	// Playwright's own Chromium; an installed browser only when CAPTURE_BROWSER names it.
+	const channels = process.env.CAPTURE_BROWSER ? [process.env.CAPTURE_BROWSER] : [undefined];
 	for (const channel of channels) {
 		try {
 			return await chromium.launch({ channel, headless: true, args: ["--lang=en-US"] });
@@ -72,7 +69,7 @@ async function launch(chromium) {
 		}
 	}
 	fail(
-		"No browser could be launched. Install Chrome or Edge, or ask the user before running npx playwright install chromium; CAPTURE_BROWSER_PATH points at any Chromium-based browser.",
+		"No browser could be launched. Set CHROME_PATH or CAPTURE_BROWSER_PATH to a Chromium (OMA's own, from an agent's terminal), or ask the user before running npx playwright install chromium.",
 	);
 }
 

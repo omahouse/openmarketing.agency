@@ -40,7 +40,7 @@ test("shows eight and counts the rest, and says when the board can't be read", a
   const unreadable = await readCampaignBlockers(launch, async () => [board("campaign-launch", [], true)], read);
   assert.match(unreadable.error ?? "", /Couldn’t read the campaign’s board/);
   const failed = await readCampaignBlockers(launch, async () => { throw new Error("down"); }, read);
-  assert.match(failed.error ?? "", /Couldn’t load the blocked tasks/);
+  assert.match(failed.error ?? "", /Couldn’t load the tasks that need you/);
   assert.deepEqual(await readCampaignBlockers({ id: "missing", board: "Nowhere" }, async () => [many], read), { items: [], more: 0 },
     "no board of its own, nothing blocked");
 });

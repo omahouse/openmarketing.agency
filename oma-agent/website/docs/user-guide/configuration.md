@@ -43,7 +43,7 @@ Ordinary new named profiles do not enable either toolset by default. Existing
 
 A fresh file-backed OMA install also creates a `maintenance` profile. It enables
 `file`, `terminal`, `skills`, `memory`, `session_search`, `web`, `browser`, and `camofox`.
-`file`, `skills`, and `memory` are eager; the others are available
+`file`, `terminal`, `skills`, and `memory` are eager; the others are available
 through Tool Search where supported. Use `hermes -p maintenance` to select the
 profile. The installer uses `hermes_cli/data/profiles/maintenance/` for its tool config,
 `SOUL.md`, and `oma-operations` skill. The live profile is stored under
@@ -181,7 +181,7 @@ Both apply these settings from the saved OMA records:
   `kanban` for the campaign orchestrator, and refuses exclusions that conflict
   with it. An explicitly saved toolset list supplies the role-specific additions;
   omitting it preserves the native additions. Sync keeps Tool Search on with only
-  `file`, `skills`, and `memory` eager. Other authored disclosure and skill settings
+  `file`, `terminal`, `skills`, and `memory` eager. Other authored disclosure and skill settings
   are applied when present. Existing sessions can retain their pinned tools.
 - **Persona and skills:** The authored `SOUL.md` becomes the native persona,
   including generated campaign context and board routing for campaign members.
