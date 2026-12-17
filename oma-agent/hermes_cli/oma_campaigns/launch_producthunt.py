@@ -31,6 +31,8 @@ _HANDLE = re.compile(r"@?([A-Za-z0-9_]{1,40})\Z")
 # Composio's answer when several Product Hunt sign-ins are connected and the call names none of them.
 _SEVERAL = re.compile(r"Multiple product_hunt_mcp accounts connected")
 _ACCOUNT_ID = re.compile(r"product_hunt_mcp_[A-Za-z0-9_-]{1,64}")
+# A launch Product Hunt holds but hasn't booked: OMA still attaches the approved images and submits it.
+_DRAFT = {"draft", "unscheduled"}
 _REQUIRED = {"tagline", "description", "pricing", "topics", "thumbnail_url"}
 _PRICING = ("free", "free_options", "payment_required")
 _LAUNCH_ID = re.compile(r"[A-Za-z0-9-]{1,64}\Z")
@@ -403,7 +405,8 @@ class ProductHuntProvider:
         if status == "live":
             link = public_launch_url(launch)
             return {"status": "live", **receipt, "listing_url": link} if link and receipt else {"status": "unknown"}
-        if status in {"scheduled", "unscheduled"}:
+        # "unscheduled" is Product Hunt's saved draft: nothing is booked until the submit is confirmed.
+        if status == "scheduled":
             return {"status": "queued", **receipt}
         return {"status": "unknown", **receipt}
 
@@ -540,7 +543,8 @@ class ProductHuntProvider:
         launch_id = launch.get("launch_id")
         if not isinstance(launch_id, str) or not _LAUNCH_ID.fullmatch(launch_id):
             raise DirectoryProviderError("Product Hunt did not return the launch.")
-        if launch.get("status") != "draft":
+        # Product Hunt calls a saved draft "unscheduled" (older servers said "draft"); finish and submit either one.
+        if launch.get("status") not in _DRAFT:
             return self._receipt(launch)
         changes = {}
         if launch.get("created") is False:
@@ -572,7 +576,7 @@ class ProductHuntProvider:
         preview = self._call("submit_launch", {"launch_id": launch_id, "preview": True,
                                                "idempotency_key": f"oma-{key}-preview-{revision}"})
         if preview.get("outcome") != "needs_confirmation" or not isinstance(preview.get("confirmation_token"), str):
-            if preview.get("status") in {"scheduled", "live", "unscheduled"}:
+            if preview.get("status") in {"scheduled", "live"}:
                 return self._receipt(preview)
             raise DirectoryProviderError("Product Hunt did not return a submission preview.")
         submission = (preview.get("preview") or {}).get("submit") or {}
