@@ -4,12 +4,15 @@ Checks: audio present, loudness -16 +-1.5 LUFS and true peak <= -1 dBTP, no blac
 (outside the last 3.5 s), transcript vs script >= 0.95 (a word respelled in the plan's "say" counts when the transcript has
 the word, the respelling or a close spelling), wpm <= 170, and the frame check (frames.py): the voice names each control
 before it is used (voice_after_action_s <= 0.5), what the voice talks about stays in view and uncovered, the control in use
-is not under a caption, on 9:16 the app fills the safe box with no text cut at its edges, the step chip is off the app,
+is not under a caption, on 9:16 the app fills the safe box with no text cut at its edges, the app's read text reaches
+22 px on 9:16 and 15 px on 16:9, the step chip is off the app,
 the intro title is gone before the card reaches it, and text colours reach their contrast.
 Host videos (a plan scene has host full/split): a face is found in each host-visible scene (>= 80% of samples, 2 per s);
 warns on two faces, a face size jump inside a scene, or a face in an 'off' scene. Haar frontal-face finds a missing or
 badly broken face, not a subtly wrong one.
 A pass here is necessary, not enough: the frame sheet (<video>.frames.jpg) goes on the approval card for the owner."""
+import sys
+if '--help' in sys.argv: print(__doc__); sys.exit(0)
 import json, os, re, subprocess, sys, difflib
 # the tool paths setup.sh found (kit.env.json, e.g. OMA's own ffmpeg), and kit/bin (ffmpeg with a thread cap), first on PATH
 KIT = os.path.dirname(os.path.abspath(__file__))

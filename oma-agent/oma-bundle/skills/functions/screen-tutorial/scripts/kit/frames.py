@@ -1,6 +1,6 @@
 """Frame check: what the viewer sees and hears, step by step, with no person looking. qa.py runs it; it also runs alone.
 usage: .venv/bin/python -I frames.py <video.mp4> <plan.json> [--render renders/<id>/<format>] [--json]
-   -> <video>.frames.json and <video>.frames.jpg (the checked frames; a red frame failed); exit 1 on fail.
+   -> <video>.frames.json and <video>.frames.jpg (the checked frames: red = a FAIL line, amber = a warn line); exit 1 on fail.
 Reads the take log (.argo/<id>.input.json), the word times (.argo/<id>/words.json) and the render's camera.json + index.html.
 Checks, per step:
  1. Voice vs action: the voice names a control before or while it is used, not after (voice_after_action_s <= 0.5).
@@ -12,8 +12,12 @@ Checks, per step:
  5. The step chip never sits on the app (a cut heading under a chip reads as a doubled heading).
  6. The intro title has left before the rising app card reaches it.
  7. Text colours reach their contrast on the backdrop and on the caption pill (from the render's camera.json).
+ 8. Read text size: the app's read text (the size of the controls the take uses) reaches about 22 px on 9:16 and 15 px
+    on 16:9 for most of the steps (from the camera, no decode).
 Carousel renders have no camera: only check 1 runs. Low cost: one decode pass at 4 fps, short side 720 px, gray,
 and one of the first 3.6 s at 8 fps for the intro."""
+import sys
+if '--help' in sys.argv: print(__doc__); sys.exit(0)
 import bisect, json, math, os, re, subprocess, sys
 import numpy as np, cv2, difflib
 
@@ -36,7 +40,12 @@ rdir = flag('render') or f"renders/{pid}/{base[len(pid) + 1:] if base.startswith
 camj = load(f'{rdir}/camera.json')
 probe = json.loads(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', vid], capture_output=True, text=True).stdout)
 VWID, VHEI, DUR = probe['streams'][0]['width'], probe['streams'][0]['height'], float(probe['format']['duration'])
-VW, VH = 1600, 900  # the clean take's page, CSS px
+def page_size():
+    """The clean take's page, CSS px: the take log's view (newer takes), else the plan's `view`, else 1600x900."""
+    v = log.get('view') or plan.get('view')
+    if isinstance(v, str) and re.fullmatch(r'\d+x\d+', v): v = dict(zip(('w', 'h'), map(int, v.split('x'))))
+    return (int(v['w']), int(v['h'])) if isinstance(v, dict) and v.get('w') and v.get('h') else (1600, 900)
+VW, VH = page_size()
 
 # ---------- clocks: log ms -> video s (median offset of the scene marks, as the camera does)
 offs = sorted(timing[m['scene']] - m['t'] for m in log['marks'] if m['scene'] in timing)
@@ -384,7 +393,7 @@ def dom_on(a, t0, t1):
     return (off_at is None, off_at)
 
 # ---------- 1 + 2: voice vs action, and what the voice names stays on screen
-lags, vva, marks_bad = {}, [], []
+lags, vva, marks_bad = {}, [], []  # (t, scene, 'FAIL' | 'warn')
 FIX_KEEP = 'Fix: keep it on screen until the sentence ends (add a wait before the next action, or split the step).'
 for a in timed:
     ph = a.get('ph')
@@ -396,7 +405,7 @@ for a in timed:
         if lag > 0.5:
             (fail if ph['strong'] else warn)(f'{where(a["scene"])}: the voice says "{ph["text"]}" at {ph["s"]:.1f} s, {lag:.1f} s after the {label(a)} ({a["t"]:.1f} s). '
                 f'The viewer sees it happen before hearing it. Fix: add {{"do": "wait", "ms": {int(round((lag - 0.2) * 10)) * 100}}} before that action, or say it earlier in the line.')
-            if ph['strong']: marks_bad.append((a['t'] + 0.4, a['scene']))
+            if ph['strong']: marks_bad.append((a['t'] + 0.4, a['scene'], 'FAIL'))
         elif a['t'] > ph['e'] + 3.0:
             warn(f'{where(a["scene"])}: the voice names "{a["name"]}" {a["t"] - ph["e"]:.1f} s before the {label(a)}; the viewer waits.')
     if not a.get('win') or a['win'][1] - a['win'][0] < 0.3: continue
@@ -405,14 +414,14 @@ for a in timed:
     by = f' (after the {label(mv)} at {mv["t"]:.1f} s)' if mv else ''
     dom = dom_on(a, max(t0, a['t']), t1)
     if dom is not None:
-        if not dom[0]: fail(f'{where(a["scene"])}: {said_txt} "{a["name"]}" is covered or gone from {dom[1]:.1f} s{by}. {FIX_KEEP}'); marks_bad.append((dom[1] + 0.3, a['scene']))
+        if not dom[0]: fail(f'{where(a["scene"])}: {said_txt} "{a["name"]}" is covered or gone from {dom[1]:.1f} s{by}. {FIX_KEEP}'); marks_bad.append((dom[1] + 0.3, a['scene'], 'FAIL'))
         continue
     if CAMOK and a.get('wt'):
         bad = next(((t, why) for t in a['wt'] for ok, why in [visible(a, t)] if ok is False), None)
         if bad:
             sure = ph['strong'] or bad[1] == 'out of the picture' or a.get('diffs', {}).get(bad[0], 0) > 40
             (fail if sure else warn)(f'{where(a["scene"])}: {said_txt} at {bad[0]:.1f} s "{a["name"]}" is {bad[1]}{by}. {FIX_KEEP}')
-            marks_bad.append((bad[0], a['scene'])); continue
+            marks_bad.append((bad[0], a['scene'], 'FAIL' if sure else 'warn')); continue
     if mv and a['look']: warn(f'{where(a["scene"])}: the {label(mv)} at {mv["t"]:.1f} s comes while the voice still says "{ph["text"]}" (until {ph["e"]:.1f} s); check that "{a["name"]}" stays in view.')
 res['checks']['voice_after_action_s'] = {k: round(v, 2) for k, v in lags.items()}
 res['checks']['voice_vs_action'] = vva
@@ -426,16 +435,16 @@ if CAMOK:
         msg = f'{where(a["scene"])}: the {label(a)} holds until {end:.1f} s, but the {label(mv)} at {mv["t"]:.1f} s changes the screen inside it'
         if ok is False:
             fail(msg + '; the zoom then shows a covered page. Fix: add a wait after the zoom so the next action comes after it, or end the zoom earlier (holdMs).')
-            marks_bad.append((a['hold_t'], a['scene']))
+            marks_bad.append((a['hold_t'], a['scene'], 'FAIL'))
         elif ok is None: warn(msg + '; check the zoom frames.')
     for a in timed:
         if a.get('tc') not in frames or not a['box']: continue
         t = a['tc']; r = to_out(t, a['box']); port = view(t)[2]; cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
         if not (port[0] <= cx <= port[2] and port[1] <= cy <= port[3]):
-            fail(f'{where(a["scene"])}: the {label(a)} at {a["t"]:.1f} s happens outside the picture. Fix: zoom less or aim the camera at it.'); marks_bad.append((t, a['scene'])); continue
+            fail(f'{where(a["scene"])}: the {label(a)} at {a["t"]:.1f} s happens outside the picture. Fix: zoom less or aim the camera at it.'); marks_bad.append((t, a['scene'], 'FAIL')); continue
         if max((inter(r, o_) for kind, o_ in occluders(t) if kind == 'caption'), default=0) > 0.25 * area(r):
             fail(f'{where(a["scene"])}: the caption covers "{a["what"]}" when it is used ({a["t"]:.1f} s). Fix: zoom less or aim higher, so the control stays above the caption.')
-            marks_bad.append((t, a['scene']))
+            marks_bad.append((t, a['scene'], 'FAIL'))
         if safe and not (safe['x'] <= cx <= safe['x'] + safe['w'] and safe['y'] <= cy <= safe['y'] + safe['h']):
             warn(f'{where(a["scene"])}: the {label(a)} at {a["t"]:.1f} s is outside the 9:16 safe box (x 65-888, y 288-1248), where app buttons may cover it.')
     if safe:
@@ -469,7 +478,7 @@ if CAMOK:
         if big:
             (fail if H > W else warn)(f'layout: text is cut at the {side} edge of the app view at {", ".join(f"{s[0][0]:.1f}-{s[-1][0]:.1f} s" for s in big[:4])}. '
                                       'Fix: zoom less there, or aim the zoom so whole lines stay in view.')
-            marks_bad.extend((s[0][0] + 0.25, '') for s in big[:3])
+            marks_bad.extend((s[0][0] + 0.25, '', 'FAIL' if H > W else 'warn') for s in big[:3])
     if chip_hits:
         spans, cur = [], [chip_hits[0]]
         for t in chip_hits[1:]:
@@ -480,14 +489,31 @@ if CAMOK:
             res['checks']['chip_on_app'] = [[s[0], s[-1]] for s in spans]
             fail(f'layout: the step chip sits on the app at {", ".join(f"{s[0]:.1f}-{s[-1]:.1f} s" for s in spans[:4])}, over the app\'s own text (a heading under a chip reads as doubled). '
                  'Fix: render again with this kit (studio.mjs hides the chip while a zoom covers its spot), or zoom less there.')
-            marks_bad.extend((s[0] + 0.25, '') for s in spans[:2])
+            marks_bad.extend((s[0] + 0.25, '', 'FAIL') for s in spans[:2])
     if intro_hits:
         res['checks']['intro_title_covered'] = intro_hits
         fail(f'intro: the app card covers up to {max(h[1] for h in intro_hits)} px of the title at {intro_hits[0][0]:.2f}-{intro_hits[-1][0]:.2f} s while the title is still on screen. '
              'Fix: render again with this kit (the title leaves before the card rises, or sits above it), or shorten the title.')
-        marks_bad.append((intro_hits[len(intro_hits) // 2][0], ''))
+        marks_bad.append((intro_hits[len(intro_hits) // 2][0], '', 'FAIL'))
 elif not camj:
     warn(f'frame checks skipped: no camera.json in {rdir} (a carousel, or not a studio render); only voice vs action ran')
+# ---------- 8: read text size. The take log has the font size of each control it clicks or types into; the camera
+# says how big a page px is in the output at each moment. A desktop page shown whole in a 9:16 frame reads at 9-13 px.
+if CAMOK:
+    fs_ = sorted(c['fs'] for c in log.get('clicks', []) + log.get('typing', []) if c.get('fs'))
+    if fs_:
+        read_fs = fs_[int(0.25 * (len(fs_) - 1))]  # the same read size as studio.mjs (a small label is not the read text)
+        need_px = 22 if H > W else 15
+        px = [read_fs * view(i / FPS)[1] for i in range(int(T_IN * FPS), int(T_OUT * FPS))]
+        if px:
+            px_s = sorted(px); under = sum(p_ < need_px - 1 for p_ in px) / len(px)
+            res['checks']['read_text_px'] = {'median': round(px_s[len(px_s) // 2], 1), 'low': round(px_s[len(px_s) // 10], 1), 'under_share': round(under, 2), 'want': need_px}
+            msg = (f'layout: the app\'s text shows at {px_s[len(px_s) // 2]:.0f} px (want about {need_px} px) for {under:.0%} of the steps. ')
+            if H > W and under > 0.34:
+                fail(msg + 'Fix: record this video at a narrow page when the app reflows (plan "view": {"w": 600, "h": 850}, see SKILL.md, 9:16 from a wide app), or a format that zooms closer (vertical-follow).')
+            elif under > 0.34 or (H > W and under > 0.1):
+                warn(msg + 'Fix: add zoom actions on the steps where the voice names small text.')
+
 # ---------- 7: text colours (studio.mjs records the lowest contrast of each kind of text in camera.json)
 if camj and camj.get('contrast') and L:
     style = L.get('capStyle'); need_c = {'title': 3.0, 'kicker': 3.0, 'subtitle': 3.0}
@@ -495,6 +521,7 @@ if camj and camj.get('contrast') and L:
     if style in ('big', 'big-low'): need_c.update(big_highlight=4.5)
     if style == 'band-top': need_c.update(band_next=3.0)
     if L.get('host'): need_c = {k: v for k, v in need_c.items() if k.startswith('big')}
+    if 'caption_box' in camj['contrast']: need_c['caption_box'] = 4.5  # style caption box: white on a brand colour
     low = {k: camj['contrast'][k] for k, v in need_c.items() if k in camj['contrast'] and camj['contrast'][k] < v}
     res['checks']['contrast'] = camj['contrast']
     if low: fail(f'colours: {", ".join(f"{k.replace(chr(95), chr(32))} {v}:1 (want {need_c[k]})" for k, v in low.items())}: the text is faint on its background. '
@@ -502,20 +529,24 @@ if camj and camj.get('contrast') and L:
 elif L and L.get('tilt'):
     warn('frame checks skipped: the tilted format moves the whole card; only voice vs action ran')
 
-# ---------- frame sheet for the approval card: the start and end of each step's line, plus each failed moment (red)
+# ---------- frame sheet for the approval card: the start and end of each step's line, plus each checked moment:
+# red = a FAIL line, amber = a warn line (the same verdict as the result lines, so a passed video shows no red frame)
 def sheet():
     pts = [(ws[0]['s'] + 0.3, s['scene'], 'start') for s in steps for ws in [said.get(s['scene'])] if ws] \
         + [(ws[-1]['e'] - 0.2, s['scene'], 'end') for s in steps for ws in [said.get(s['scene'])] if ws]
     bad = {}
-    for t, sc in marks_bad: bad.setdefault(round(t, 1), sc)
-    pts = sorted(pts + [(t, sc, 'FAIL') for t, sc in bad.items()])[:24]
+    for t, sc, kind in marks_bad:  # one tile per moment; a FAIL wins over a warn at the same moment
+        k_ = round(t, 1)
+        if k_ not in bad or kind == 'FAIL': bad[k_] = (sc, kind)
+    pts = sorted(pts + [(t, sc, kind) for t, (sc, kind) in bad.items()])[:24]
     if not pts: return None
     vert = VHEI > VWID; tw = 240 if vert else 400; th = round(tw * VHEI / VWID) // 2 * 2; tiles = []
     for t, sc, kind in pts:
         im = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{max(0, t):.2f}', '-i', vid, '-frames:v', '1', '-vf', f'scale={tw}:{th}', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'], capture_output=True).stdout
         if len(im) < tw * th * 3: continue
-        im = np.frombuffer(im, np.uint8)[:tw * th * 3].reshape(th, tw, 3).copy(); red = kind == 'FAIL'
-        cv2.rectangle(im, (0, 0), (tw - 1, th - 1), (40, 40, 230) if red else (200, 200, 200), 5 if red else 1)
+        im = np.frombuffer(im, np.uint8)[:tw * th * 3].reshape(th, tw, 3).copy()
+        edge = {'FAIL': ((40, 40, 230), 5), 'warn': ((0, 170, 255), 4)}.get(kind, ((200, 200, 200), 1))  # BGR: red, amber, gray
+        cv2.rectangle(im, (0, 0), (tw - 1, th - 1), *edge)
         cv2.rectangle(im, (0, th - 22), (tw, th), (0, 0, 0), -1)
         cv2.putText(im, f'{t:.1f}s  {step_no.get(sc, "")} {sc} {kind}'[:36], (5, th - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (255, 255, 255), 1, cv2.LINE_AA)
         tiles.append(im)

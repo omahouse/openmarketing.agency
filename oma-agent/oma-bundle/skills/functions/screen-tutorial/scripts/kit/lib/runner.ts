@@ -21,7 +21,7 @@ type Action =
   | { do: 'waitFor'; target: Target; timeoutMs?: number }
   | { do: 'upload'; target?: Target; input?: string; file: string };
 export type Scene = { scene: string; say?: string; chip?: string; actions?: Action[] };
-export type Plan = { id: string; title: string; subtitle?: string; kicker?: string; url: string; setup?: Action[]; scenes: Scene[] };
+export type Plan = { id: string; title: string; subtitle?: string; kicker?: string; url: string; view?: unknown; setup?: Action[]; scenes: Scene[] };
 
 function loc(page: Page, t: Target, exact: boolean = (t as any).exact ?? false): Locator {
   let l: Locator;
@@ -161,8 +161,12 @@ async function seenNow(page: Page, scene: string, targets: [number, Target][]) {
 
 export async function runPlan(page: Page, narration: any, plan: Plan) {
   const log: any[] = [];
-  // the clean take lays the page out at 1600x900 CSS (captured at 2x = 3200x1800); every log coordinate and the studio camera use that space
-  await page.setViewportSize(CLEAN ? { width: 1600, height: 900 } : { width: 1920, height: 1080 }).catch(() => {});
+  // the clean take lays the page out at the plan's view, 1600x900 CSS by default (captured at 2x = 3200x1800); every log
+  // coordinate and the studio camera use that space. make.mjs sets TUT_VW/TUT_VH from the plan (lib/view.mjs), so the
+  // page and Argo's capture always have the same size; the log keeps it for studio.mjs, pick.mjs and frames.py.
+  const VIEW = { w: Number(process.env.TUT_VW || 1600), h: Number(process.env.TUT_VH || 900) };
+  await page.setViewportSize(CLEAN ? { width: VIEW.w, height: VIEW.h } : { width: 1920, height: 1080 }).catch(() => {});
+  if (CLEAN) LOG.view = VIEW;
   await act(page, { do: 'goto', url: plan.url });
   for (const a of plan.setup ?? []) await act(page, a);
   await page.mouse.move(960, 600);

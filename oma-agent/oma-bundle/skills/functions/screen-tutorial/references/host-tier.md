@@ -82,3 +82,31 @@ Kit parts that stay ours (0 cr): the clean take, camera, brand look, formats, ca
    - Cost for a 45 s short with 12 s full, 17 s split and 14 s off: about 192 + 119 + 42 = 353 cr. All at 720p with off scenes as drafts: about 245 cr.
    - Cost formula: 16 cr/s full + 7 cr/s split + 3 cr/s off, plus about 12 for music, casting and voice.
    - Draft first for full scenes adds 3 cr/s, but then a bad take costs only 18 cr instead of 96. The price to finish a draft is not known yet; write it in the ledger on the first run.
+
+## 5. Run steps (moved from SKILL.md; the kit commands are the same)
+Use this tier only when all of these are true:
+- The brand has a Higgsfield connection.
+- The brand set a credit budget for the run.
+- The video is a demo, or the client expects premium quality.
+Every other video uses the kit alone. Formats H1–H19, prices and budget rules: sections 3 and 4 above.
+
+1. **Budget.** Set a hard cap for the run. Before every paid call, get a quote and write it in the run's ledger, `hf/<run>/ledger.md`. Stop and report at 90 % of the cap. Never use free gens or unlimited mode unless the brand asks. Retake only on a hard fail: wrong words, a broken face or the wrong voice.
+2. **Cast.**
+   - Make 2 host stills with `soul_2` and pick one. The host is a made-up person.
+   - Test 2 voices with `seed_audio`, using a line that has the brand name. Keep the voice that says the name right.
+3. **Takes.** The default model is `seedance_2_5` (`mode: omni_reference`, `generate_audio: true`, 9:16). Use `wan3_0_prime` only when the brand picks the low-cost option. Make one take per scene.
+   - References: the host still as `image_references`, the voice sample as `audio_references`.
+   - Length: the line plus 1 s (4 s minimum).
+   - The prompt ends with `Character says: "<line>"`. Respell hard names in the prompt only.
+   - Scenes with `host: split` or `off` use a "medium close-up, locked-off" shot. Scenes with `host: full` use a "medium shot, slow push-in" shot.
+   - Resolution per scene:
+     - `full` scenes: 1080p. Make a 480p `draft` first, check it (`hostkit.mjs prep`), then finish only the good drafts with `draft_job_id`.
+     - `split` scenes: 720p (the host card is at most 540 px wide).
+     - `off` scenes: a 480p draft only. The face is never shown; only the voice is used.
+4. Add `host: full | split | off` to each scene of the plan. Use `full` for the hook and the CTA. Use `off` for at least a third of the steps.
+5. Run `node hostkit.mjs prep plans/<id>.json hf/<run>`. Every line must print `ok` (Whisper match ≥ 0.9).
+6. Record the clean take with the host's voice: `TUT_CLEAN=1 TUT_VOICE=hf-<run> TUT_AUDIO_MAP=$PWD/hf/<run>/audio-map.json node make.mjs plans/<id>.json`.
+7. Make the host track with `node hostkit.mjs track plans/<id>.json hf/<run>`. Make the music with `node hostkit.mjs music hf/<run> <bed.mp3>`.
+8. Run `node studio.mjs plans/<id>.json --format host-split|host-studio --look <look> --host hf/<run>`. Then do steps 6–8 of SKILL.md (machine gate, frame check, fix).
+   - The "AI presenter" label must show in every frame.
+   - The frame check also fails a caption over the mouth, a cut-off head in the host card, and a chip over a full-frame host.
