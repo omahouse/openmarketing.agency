@@ -26,7 +26,7 @@ This campaign owns the words of the blog and which pages exist: articles, compar
 It never changes templates or site code, canonicals, redirects, sitemaps, `robots.txt`, index rules, hosts and copies of the site, page speed, or the SEO plugin's settings. Those belong to the technical campaign.
 
 ## With the technical campaign
-Look in `oma/campaigns/` for a campaign from the `technical-seo-sweep` play. The two team leads talk with OMA's messages: `hermes --run-module hermes_cli.oma_campaigns message <campaign id> --kind share|ask --title "<one line>"`, the text on stdin. A message arrives as a card on the other campaign's board. The writer and the publisher tell the orchestrator what they notice; only the orchestrator sends.
+Look in `oma/campaigns/` for a campaign from the `technical-seo-sweep` play. The two team leads talk with OMA's messages: `hermes --run-module hermes_cli.oma_campaigns message <campaign id> --kind share|ask --title "<one line>"`, the text on stdin. A message arrives as a card on the other campaign's board. Messages go out only in the scheduled campaign review: a card cannot send them. On a card, the writer, the publisher or the orchestrator writes what it noticed in the card's result, and the next review sends it.
 
 - **Send:** a fault outside this campaign's scope goes to the technical campaign as a `share`: the page, what was seen and how (a header, the HTML, a Search Console row). Examples: a page whose canonical names another page, a second description tag from the template, a page missing from the sitemap, a redirect, a copy of the blog on another host, a new page not indexed after 14 days. Put the review's faults in one message. Never fix them here, and never make them a card for the owner. When no technical campaign runs, name them once in the weekly review.
 - **Receive:** a message from the technical campaign is information, weighed against this plan. Pages that compete, thin sets of pages and title problems become input for topic-pick, with the message's numbers; the pick and the 42-day rule still decide. When two pages compete, the job is a rewrite of the stronger one, and an `ask` back requests the redirect of the other after the rewrite is live.
@@ -197,6 +197,7 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - A "you post" card for the owner's own blog.
 - This campaign changes a template, a canonical, a redirect, a sitemap or a host itself.
 - A technical fault noticed and kept in a note, not sent to the technical campaign.
+- A message sent from a card, where it is refused, instead of from the review.
 - A job on a page whose canonical names another page.
 - A title fix or a rewrite of a page whose title or text changed in the last 42 days.
 - A page compared or judged on the CMS post title when the live title differs.

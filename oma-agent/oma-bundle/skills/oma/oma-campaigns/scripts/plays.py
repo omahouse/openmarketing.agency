@@ -835,8 +835,10 @@ def build_prompt(cid: str, job: dict, owner_is_orchestrator: bool, cfg_path: Pat
     text += (
         "Queue only new work. Submit new posts and replies through the OMA publication workflow; "
         "save changes you plan to live pages as publications too, so the approval mode applies; route only an edit "
-        "the person asked for to the publisher without new approval. Do not post or send "
-        "messages from this job. Record material decisions and stop when nothing meaningful changed."
+        "the person asked for to the publisher without new approval. Do not post, or send messages "
+        "to people, from this job. A team message to another OMA campaign's team lead (`message`) is fine, and "
+        "this job is where the team lead sends them: a card can't. Record material decisions and stop when "
+        "nothing meaningful changed."
     )
     return text
 

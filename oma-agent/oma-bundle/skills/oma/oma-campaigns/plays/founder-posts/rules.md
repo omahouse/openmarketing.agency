@@ -51,7 +51,7 @@ Which account gets which job:
 | proof | yes | yes | yes, with permission |
 | story | yes | only a short form | no |
 
-- One idea feeds at most two posts, one for each platform, on different days. On one account, two posts never share their main news. An idea that an account posted in the last 14 days does not go on that account again; check last week's posts first.
+- One idea feeds at most two posts, one for each platform, on different days. The two posts take different angles, so a reader who follows both accounts gets two different posts, not one story told twice. On one account, two posts never share their main news. An idea that an account posted in the last 14 days does not go on that account again; check last week's posts first.
 - The plan names the angle for each post from the angle list in the functions' contract. No angle twice in a row on one account.
 - Cadence tiers (the founder picks one; play.yaml lists standard):
 
@@ -69,25 +69,25 @@ Which account gets which job:
 Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
 1. Build the input from the contract: `brand`, `account` (with `x_subscription`), `voice` (the samples and the voice notes from the founder's edits), `brief` (job, idea, angle, material ids, `link_allowed`, `utm_campaign: founder-posts`), `material`, `limits`.
-2. `link_allowed` is true for every launch post, and false for the other posts. On X, only one launch post a week has a link; the week's other X posts point to the tracked link on the X profile. A launch that asks the reader to try it has its tracked link. Every link carries the tracking tags from "Measuring" (`utm_content` is the publication id); the gate fails a link without `utm_campaign=founder-posts`.
+2. A post about a new release or a new version is a launch post. `link_allowed` is true for every launch post, and false for the other posts. A launch post goes out with its tracked link (on X, the week's one link post); the orchestrator sends a saved launch post without a link back to the writer. On X, only one launch post a week has a link; the week's other X posts point to the tracked link on the X profile. A launch that asks the reader to try it has its tracked link. Every link carries the tracking tags from "Measuring" (`utm_content` is the publication id); the gate fails a link without `utm_campaign=founder-posts`.
 3. Check the gates in two steps: `gates.py` on the output, then the claim check. The claim check is a fresh agent with the function skill's `references/claim-check.md` as its prompt; it sees only `brand`, the named items and the drafts with their `claims`. A draft that fails either step goes back to the function once, with the reason. If it fails again, drop the post and tell the orchestrator.
 4. `needs_input`: send the `needs` list to the orchestrator. It goes into the next intake, or the post is swapped for one the material can carry.
 5. Do not edit the function's words to make them "better" before the founder sees them. Edits come from the founder.
 
-## Video
-X ranks posts with a watched video highest (channels/x.md, Formats and media). Give a post a video whenever its material shows something in the product; a post about an opinion or a lesson stays text. Each plan row names its media and the function that makes it:
+## Images and video
+Text is the default. A post can carry an image or a short video when it makes the post clearer, for example one screen of the product or one task done in it. There is no quota: most posts need neither. The plan row names the media and the function that makes it, or "none":
 
-| The post | Video | Function (pinned) |
+| Media | When it helps | How |
 |---|---|---|
-| feature or how-to that shows one task in the product | a 20 to 60 second screen recording of that task, 16:9 for LinkedIn and X | `screen-tutorial`, `channel: x` or `linkedin`, the task as `topic` |
-| launch, or "how it works" | a 30 to 60 second motion explainer from the release notes and docs | `motion-explainer` |
-| numbers, lesson, story, opinion | none; an image only when the material has one | — |
+| image or screenshot | one screen, a chart, a before and after | a screenshot, or the material's own image |
+| short screen recording, 20 to 60 seconds, 16:9 | one task in the product that words cannot show | `screen-tutorial`, `channel: x` or `linkedin`, the task as `topic` |
+| short motion explainer, 30 to 60 seconds | a launch, or "how it works" | `motion-explainer` |
 
-- The designer makes the videos. Once per campaign it sets up the tutorial kit with `--motion` (screen-tutorial, Setup) and makes the brand look with `brand-look`; it renders one video at a time.
-- A task behind a sign-in uses the campaign's saved test account (screen-tutorial, Sign in). Without one, pick a task on the public pages or the self-hosted build, or make a motion explainer instead. Never a card that asks the founder to record.
-- Each video goes out in one post only (references/social-publishing.md). The same task on LinkedIn and X gets two cuts from one take, with different words in each post.
-- A video that fails its check (`qa.py`, the frame check) goes back once. If it fails again, the post goes out with a screenshot, and the orchestrator notes it.
-- Weekly reach: at least two of the week's X posts carry a video when the week's material shows the product.
+- The designer makes the media. The first time a plan has a video, it sets up the tutorial kit with `--motion` (screen-tutorial, Setup) and makes the brand look with `brand-look`; it renders one video at a time.
+- A task behind a sign-in uses the campaign's saved test account (screen-tutorial, Sign in). Without one, use a screenshot of a public page. Never a card that asks the founder to record.
+- Each video goes out in one post only (references/social-publishing.md).
+- A video that fails its check (`qa.py`, the frame check) goes back once. If it fails again, the post goes out with a screenshot or as text, and the orchestrator notes it.
+- The media serves the post. If the media cannot show the post's point, the post keeps its point and goes out without it.
 
 ## The comment desk
 Replies are worth most in a post's first hours. Comments reach the desk in two ways:

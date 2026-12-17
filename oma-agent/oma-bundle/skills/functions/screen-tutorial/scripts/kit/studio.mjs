@@ -10,6 +10,7 @@ import { layoutOf } from './lib/layout.mjs';
 import { rgb, over, worst, backdropColors, readable, alphaFor } from './lib/look.mjs';
 import { needSpeedPass } from './lib/guard.mjs';
 import { typeSet, installFonts } from './lib/type.mjs';
+import { addressText, ctaAddress } from './lib/address.mjs';
 
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const planPath = args[0]; const plan = JSON.parse(fs.readFileSync(planPath, 'utf8')); const id = plan.id;
@@ -103,7 +104,8 @@ const blobs = (bd.type === 'flat' ? [] : bd.blobs ?? []).map((c, i) => {
   return `<div class="blob" id="blob${i}" style="width:${sz}px;height:${sz}px;left:${Math.round(x)}px;top:${Math.round(y)}px;background:radial-gradient(circle at 50% 50%, ${c} 0%, transparent 62%)"></div>`;
 }).join('');
 const grain = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
-const host = (plan.url ?? `https://${look.site}`).replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+const host = addressText(plan, look); // never a local address (lib/address.mjs); '' leaves the bar empty
+const ctaUrl = ctaAddress(plan, look);
 const chrome = F.chrome ? `<div id="chrome"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i><div id="url"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M7 10V8a5 5 0 0 1 10 0v2h1v11H6V10h1zm2 0h6V8a3 3 0 0 0-6 0v2z" fill="#6b6b76"/></svg><span>${esc(host)}</span></div></div>` : '';
 const innerBox = F.chrome ? { w: C.w, h: C.h } : { w: C.w, h: C.h };
 const cardH = C.h + (F.chrome ?? 0);
@@ -239,7 +241,7 @@ ${BAND ? `#intro{bottom:auto;height:${BAND.bottom}px;justify-content:flex-end;pa
   <div id="outro" class="clip" data-start="${HP ? r2(HP.ctaAt) : r2(D - OUTRO + 0.6)}" data-duration="${HP ? r2(D - HP.ctaAt) : r2(OUTRO - 0.6)}" data-track-index="3"><div class="oi">
     <div class="lg">${logoFile ? `<img src="assets/${logoFile}" alt="">` : esc(look.logo?.text ?? look.brand)}</div>
     <div class="c">${esc(look.cta?.text ?? 'Try it today')}</div>
-    <div class="u">${esc(look.cta?.url ?? look.site)}</div>
+    ${ctaUrl ? `<div class="u">${esc(ctaUrl)}</div>` : ''}
   </div></div>
   ${HP ? HP.html : ''}
   <div id="prog2"></div>

@@ -9,9 +9,11 @@ import { captionGroups } from './lib/captions.mjs';
 import { backdropColors, readable, alphaFor } from './lib/look.mjs';
 import { needSpeedPass } from './lib/guard.mjs';
 import { typeSet, installFonts } from './lib/type.mjs';
+import { ctaAddress } from './lib/address.mjs';
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const plan = JSON.parse(fs.readFileSync(args[0], 'utf8')); const id = plan.id; const lookDir = flag('look');
 const look = JSON.parse(fs.readFileSync(path.join(lookDir, 'look.json'), 'utf8')); const P = look.palette; const hi = P.highlight ?? P.accent;
+const ctaUrl = ctaAddress(plan, look); // never a local address (lib/address.mjs)
 const A = `.argo/${id}`; const KIT = process.cwd(); const W = 1080, H = 1920;
 const sh = (c, a, o = {}) => execFileSync(c, a, { stdio: 'pipe', ...o });
 const r2 = v => Math.round(v * 100) / 100; const r3 = v => Math.round(v * 1000) / 1000; const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -149,7 +151,7 @@ const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta
   <div id="pre" class="clip" data-start="0.4" data-duration="${r2(steps[0].t0 - 0.2)}" data-track-index="6"><div class="pi"><div class="pl">What you will make</div><img src="assets/final.png" alt=""></div></div>
   ${cards}
   <div id="dots">${dots}</div>
-  <div id="fin" class="clip" data-start="${r2(D - 2.6)}" data-duration="2.6" data-track-index="5"><div class="fi"><img src="assets/final.png" alt=""><div class="c">${esc(look.cta?.text ?? 'Try it today')}</div><div class="u">${esc(look.cta?.url ?? look.site)}</div></div></div>
+  <div id="fin" class="clip" data-start="${r2(D - 2.6)}" data-duration="2.6" data-track-index="5"><div class="fi"><img src="assets/final.png" alt=""><div class="c">${esc(look.cta?.text ?? 'Try it today')}</div>${ctaUrl ? `<div class="u">${esc(ctaUrl)}</div>` : ''}</div></div>
   <div id="caps">${caps}</div>
   <div id="bar"></div>
   <audio id="vo" src="assets/narration.wav" data-start="0" data-duration="${r2(narrEnd)}" data-track-index="10" data-volume="1"></audio>

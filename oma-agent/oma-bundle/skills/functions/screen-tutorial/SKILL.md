@@ -19,6 +19,7 @@ Paths in this file are relative to the kit's work folder unless they start with 
 
 ## Input
 - `url`, `topic` (a job: "Make a flowchart"), optional `login` (the app needs a sign-in; see Sign in).
+- The address bar and end card never show a local or private address (such as `127.0.0.1` or `localhost`): they show the product's public host from the plan's `site`, the look's `site` or its CTA URL, or no address when none is known.
 - `look`: a folder with `look.json` made by `brand-look` (palette, type set, logo, backdrop, voice, name spellings, CTA). The kit sets all text in the look's type set (`lib/type.mjs`; rules in the `brand-look` skill, `references/type-sets.md`). `node fonts.mjs show <look>` names the fonts.
 - `channel`: one or more of `youtube`, `help`, `linkedin`, `x`, `shorts`.
 - `recent`: the formats and hooks of this brand's last 5 videos (may be empty).
