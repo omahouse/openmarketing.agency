@@ -202,7 +202,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
       const fix = login && task.campaign && <AppLoginFix campaignId={task.campaign.id} login={login} update={updateAppLoginAction}
         onSaved={() => done(`Saved. ${login.saved ? "OMA tries the new account." : "OMA tries it."}`)} />;
       return <TaskBlocker key={row.key} task={task} onDone={done} fix={fix || undefined} head={<>
-        <DetailHead mark={<RowMark row={row} size={24} />} place={task.stopped ? "Paused by OMA" : "Blocked"}
+        <DetailHead mark={<RowMark row={row} size={24} />} place={task.stopped ? "Paused by OMA" : "Needs you"}
           campaign={rowWhere(row) || undefined} pager={pager} />
         <ByLine role={task.assignee ? agentRole(task.assignee) : "lead"} name={rowPlace(row)} when={times.long} />
       </>} />;

@@ -8,19 +8,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clock, Copy, Monitor, Smartphone, Sparkles, Star } from "lucide-react";
 
+import { HtmlArticle } from "@/components/html-article";
 import { MarkdownImages, type FindImage } from "@/components/markdown-image";
 import { useNow } from "@/components/use-now";
 import { MarkdownContent } from "@/components/workspace-document";
 import { articlePage, filePath, findPicture, picturesInText, type PageField } from "@/lib/article-page";
 import { missedTime } from "@/lib/campaign-overview";
 import { docsPage, draftShape, personName } from "@/lib/draft-identity";
-import { emailDocument, isHtmlEmail, plainWords } from "@/lib/email-html";
+import { emailDocument, isHtmlArticle, isHtmlEmail, plainWords } from "@/lib/email-html";
 import { platformName } from "@/lib/publication-labels";
-import { markdownText } from "@/lib/workspace-document";
 import { PlatformMark } from "./mark";
 import { Face, Folded, Media, OtherFace, Rich, Visual, Words, address, host, images, useAgo, who, type DraftEdit, type Item } from "./parts";
 
 const markdown = (text: string) => <MarkdownContent className="np-prose" text={text} />;
+/** An article body as its site draws it: HTML from the CMS as formatted prose, or Markdown. */
+const article = (text: string) => isHtmlArticle(text) ? <HtmlArticle className="np-prose" html={text} /> : markdown(text);
 
 /**
  * An HTML email, drawn as a mail app draws it and grown to its full height. Nothing in it runs: the sandbox allows no
@@ -105,13 +107,13 @@ export function BlogLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   // The cover is the first picture the text does not place itself, so no picture shows twice.
   const cover = pictures.find(({ assetId, url }) => !placed.has(filePath(assetId)) && !placed.has(url));
   const findImage: FindImage = (src) => findPicture(pictures, src);
-  const words = markdownText(page.body).split(" ").filter(Boolean).length;
+  const words = plainWords(page.body).split(" ").filter(Boolean).length;
   const site = address(item.result?.url) || address(item.target?.url) || platformName(item.platform);
   const { name } = who(item);
   const own = item.content.fields ?? [];
   const fields = [...own, ...page.fields.filter(({ label }) => !own.some((field) => field.label === label))];
   const body = (text: string) =>
-    <MarkdownImages.Provider value={findImage}>{markdown(articlePage(text, item.content.title).body)}</MarkdownImages.Provider>;
+    <MarkdownImages.Provider value={findImage}>{article(articlePage(text, item.content.title).body)}</MarkdownImages.Provider>;
   return (
     <article className="np np-blog" aria-label={docsPage(item) ? "Preview as a docs page" : "Preview as a blog article"}>
       <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{site}</span></div>
@@ -186,7 +188,7 @@ export function GenericLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
         {(item.content.title || (edit && shape === "post")) && <Words className="np-fd-title" field="title" single
           value={item.content.title ?? ""} edit={edit} label="the title" show={(title) => title} placeholder="Add a title" />}
         <Words className="np-fd-text" value={item.content.text} edit={edit} label={item.target ? "the reply" : "the post"}
-          show={(text) => <Folded lines={8}><Rich text={text} /></Folded>} />
+          show={(text) => <Folded lines={8}>{isHtmlArticle(text) ? article(text) : <Rich text={text} />}</Folded>} />
         <Media item={item} className="np-fd-media" />
       </div>
     </article>
@@ -239,7 +241,8 @@ export function ProfileLook({ item }: { item: Item }) {
   const handle = item.account?.handle ? `@${item.account.handle.replace(/^@/, "")}` : item.account?.displayName ?? "";
   return (
     <article className="np np-profile" aria-label={`Preview of the ${platform} profile`}>
-      {item.content.text && <p className="np-profile-why">{item.content.text}</p>}
+      {/* The agent's steps for the owner, in Markdown: numbered steps, links and bold, not raw syntax. */}
+      {item.content.text && <MarkdownContent className="np-profile-why" text={item.content.text} />}
       {/* No new header image: show no empty header, only the parts that change. */}
       <div className="np-profile-card" data-banner={banner ? "" : undefined}>
         {banner && <div className="np-profile-banner"><Visual media={{ ...banner, alt: banner.alt || `${platform} header` }} /></div>}
@@ -270,7 +273,7 @@ export function PullRequestLook({ item }: { item: Item }) {
       <div className="np-blog-page">
         <span className="np-blog-eyebrow">Pull request{item.target?.providerId ? ` into ${item.target.providerId}` : ""} · {repository}</span>
         {item.content.title && <h3 className="np-blog-title">{item.content.title}</h3>}
-        <Folded lines={12} label="Show the whole change" className="np-blog-body">{markdown(item.content.text)}</Folded>
+        <Folded lines={12} label="Show the whole change" className="np-blog-body">{article(item.content.text)}</Folded>
       </div>
     </article>
   );

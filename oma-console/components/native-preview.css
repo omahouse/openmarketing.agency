@@ -357,6 +357,20 @@ video.np-ig-photo { aspect-ratio: 9 / 16; max-height: 560px; background: #000; o
 .np-email-foot { padding: 18px 28px 24px; background: #faf8f5; color: #80868b; font-family: Roboto, Arial, sans-serif; font-size: 12px; line-height: 1.6; text-align: center; }
 .np-prose.doc-prose { max-width: none; color: #374151; font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.55; }
 .np-email .np-prose.doc-prose { color: #1f2a2e; font-size: 16.5px; line-height: 1.6; }
+/* An article the CMS stores as HTML: its headings, lists, quotes, pictures and tables in the blog's type. */
+.np-html.doc-prose { gap: 14px; }
+.np-html :is(h1, h2, h3, h4, h5, h6) { margin: 6px 0 0; color: #111; font-family: var(--ds-display, system-ui); font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
+.np-html h1, .np-html h2 { font-size: 22px; }
+.np-html :is(h3, h4, h5, h6) { font-size: 18px; }
+.np-html :is(ul, ol) { display: grid; gap: 6px; margin: 0; padding-left: 1.4em; }
+.np-html li > :is(ul, ol) { margin-top: 6px; }
+.np-html :is(blockquote, figure, pre, dl) { margin: 0; }
+.np-html blockquote { padding-left: 14px; border-left: 3px solid #e5e7eb; color: #4b5563; }
+.np-html img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
+.np-html figcaption { margin-top: 6px; color: #6b7280; font-size: 13px; }
+.np-html pre { overflow-x: auto; padding: 10px 12px; border-radius: 8px; background: #f3f4f6; font-size: 13.5px; }
+.np-html table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.np-html :is(th, td) { padding: 6px 8px; border: 1px solid #e5e7eb; text-align: left; vertical-align: top; }
 
 /* A blog article or a directory page in a browser window. */
 .np-blog-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #f1f3f4; }
@@ -471,6 +485,7 @@ video.np-ig-photo { aspect-ratio: 9 / 16; max-height: 560px; background: #000; o
 /* A profile change: why, then the profile with its new fields. */
 .np-profile { display: grid; gap: 12px; }
 .np-profile-why { margin: 0; font-size: 15px; line-height: 1.5; }
+.np-profile-why.doc-prose { gap: 8px; font-size: 15px; line-height: 1.5; }
 .np-profile-card { border: 1px solid #e3e6e8; border-radius: 14px; overflow: hidden; background: #fff; }
 .np-profile-banner { aspect-ratio: 3 / 1; background: #eef1f3; }
 .np-profile-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }

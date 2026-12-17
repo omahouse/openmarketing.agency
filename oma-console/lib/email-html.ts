@@ -1,4 +1,4 @@
-/** Newsletter bodies written as HTML, as an email template gives them, rather than as Markdown. */
+/** Bodies written as HTML rather than as Markdown: a newsletter from an email template, or a blog article from its CMS. */
 
 import { markdownText } from "@/lib/workspace-document";
 
@@ -8,12 +8,18 @@ export function isHtmlEmail(text: string) {
     && /<\/(?:table|div|p|td|body|html|center|h[1-6])>/i.test(text);
 }
 
+/** Whether a body is an HTML article, as WordPress, Ghost or Webflow store one: it starts with a block and closes one. */
+export function isHtmlArticle(text: string) {
+  return /^\s*(?:<!--|<(?:p|h[1-6]|div|section|article|header|figure|ul|ol|blockquote|pre|table|img|hr)\b)/i.test(text)
+    && /<\/(?:p|h[1-6]|div|section|article|figure|ul|ol|li|blockquote|pre|table)>/i.test(text);
+}
+
 const named: Record<string, string> = {
   nbsp: " ", amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", mdash: "—", ndash: "–", hellip: "…", rsquo: "’", lsquo: "‘",
   rdquo: "”", ldquo: "“", middot: "·", bull: "•", copy: "©", reg: "®", trade: "™", zwnj: "", zwj: "",
 };
 
-function decode(text: string) {
+export function decodeEntities(text: string) {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
     if (code[0] !== "#") return named[code.toLowerCase()] ?? entity;
     const point = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
@@ -23,12 +29,12 @@ function decode(text: string) {
 
 /** The words an HTML email shows, in reading order: no comments, styles or tags. */
 export function htmlText(html: string) {
-  return decode(html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(style|script|head|title)\b[\s\S]*?<\/\1\s*>/gi, " ")
+  return decodeEntities(html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(style|script|head|title)\b[\s\S]*?<\/\1\s*>/gi, " ")
     .replace(/<[^>]*>/g, " ")).replace(/[­͏​-‍⁠﻿]/g, "").replace(/\s+/g, " ").trim();
 }
 
-/** A draft's words without their markup, whether Markdown or an HTML email. */
-export const plainWords = (text: string) => isHtmlEmail(text) ? htmlText(text) : markdownText(text);
+/** A draft's words without their markup, whether Markdown, an HTML email or an HTML article. */
+export const plainWords = (text: string) => isHtmlEmail(text) || isHtmlArticle(text) ? htmlText(text) : markdownText(text);
 
 /**
  * The page an HTML email is drawn in. Nothing in it can run, submit or open anything: the frame's sandbox allows no

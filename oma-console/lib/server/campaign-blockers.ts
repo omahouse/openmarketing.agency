@@ -1,7 +1,8 @@
 /** The tasks on a campaign's board that stopped and wait for someone, each with the reason its agent gave. */
 
 import { isPlain, isRunFailure, type CampaignBlocker } from "../campaign-overview";
-import { blockedReason, type TaskBoard, type TaskDetail } from "../tasks";
+import { clip } from "../onboarding-findings";
+import { blockedReason, type TaskBoard, type TaskDetail, type TaskThread } from "../tasks";
 import { listWorkspaceTasks, readWorkspaceTask } from "./workspace-tasks";
 
 /** At most this many are read in full; the rest are counted and open from Tasks. */
@@ -34,7 +35,8 @@ function stoppedSummary(reason: string) {
 
 /**
  * What a blocked task shows the reviewer. The plain words come first: the agent's summary of its question, or why
- * OMA stopped it. Worker errors, task ids and timestamps go to the technical details, never to the card's text.
+ * OMA stopped it. Worker errors, task ids and timestamps go to the technical details, never to the card's text; the
+ * task's description and its comments are in the card's thread.
  */
 export function blockerText(detail: TaskDetail | undefined, reason: string, failure = "") {
   const stopped = Boolean(detail?.stopSummary?.trim()) || (!detail?.block?.options.length && isRunFailure(reason));
@@ -46,12 +48,37 @@ export function blockerText(detail: TaskDetail | undefined, reason: string, fail
   const summary = stopped ? detail?.stopSummary?.trim() || stoppedSummary(error)
     : [asked?.userSummary, reason, detail?.userSummary].map((text) => text?.trim() ?? "").find(isPlain)
       ?? "The agent needs an answer before it can continue.";
-  const last = comments.at(-1);
-  const newer = last && last !== asked ? last : undefined;
-  const plain = newer?.userSummary?.trim();
-  const latest = plain && isPlain(plain) && squash(plain) !== squash(summary) ? plain.slice(0, 600) : undefined;
-  const technical = newer && !latest ? (plain || newer.body.trim()).slice(0, 600) : undefined;
-  return { reason: error, summary, stopped, ...(latest && { latest }), ...(technical && { technical }) };
+  return { reason: error, summary, stopped };
+}
+
+/** The newest comments a card carries; the older ones are counted, and open from the task. */
+const threadComments = 12;
+/** Caps on each text a card carries, so a long thread stays a small page; the task shows them whole. */
+const threadLimits = { body: 4000, summary: 600, comment: 1500 };
+
+/**
+ * The task as written and its comments, oldest first, for the card's thread. A card keeps the newest comments and
+ * counts the rest with the ones Kanban already left out, so nothing goes missing without a note.
+ */
+export function taskThread(detail: TaskDetail | undefined): TaskThread {
+  if (!detail) return { comments: [], commentsOmitted: 0 };
+  const kept = detail.comments.slice(-threadComments);
+  // A summary that only repeats the text, or text that only repeats the summary, shows once: compared before the caps.
+  const pair = (text: string, summary: string | null | undefined) => {
+    const plain = summary?.trim() ?? "";
+    const full = text.trim() === plain ? "" : text.trim();
+    return { full: clip(full, threadLimits.comment), plain: plain ? clip(plain, threadLimits.summary) : undefined };
+  };
+  const task = pair(detail.body, detail.userSummary);
+  const body = task.full && clip(detail.body.trim(), threadLimits.body);
+  return {
+    ...(body && { body }), ...(task.plain && { bodySummary: task.plain }),
+    comments: kept.map((comment) => {
+      const { full, plain } = pair(comment.body, comment.userSummary);
+      return { ...comment, body: full, userSummary: plain ?? null };
+    }),
+    commentsOmitted: detail.commentsOmitted + detail.comments.length - kept.length,
+  };
 }
 
 export async function readCampaignBlockers(campaign: { id: string; board: string }, load = listWorkspaceTasks,
@@ -66,7 +93,7 @@ export async function readCampaignBlockers(campaign: { id: string; board: string
       const reason = (detail && blockedReason({ blockReason: detail.blockReason, failure: task.failure }))
         || detail?.userSummary?.trim() || firstParagraph(detail?.body) || blockedReason({ blockReason: "", failure: task.failure });
       return { board: found.slug, id: task.id, title: task.title || "Untitled task", assignee: task.assignee,
-        ...blockerText(detail, reason, task.failure), ...(detail?.block && { block: detail.block }) };
+        ...blockerText(detail, reason, task.failure), ...taskThread(detail), ...(detail?.block && { block: detail.block }) };
     }));
     return { items, more: Math.max(0, blocked.length - shown) };
   } catch {

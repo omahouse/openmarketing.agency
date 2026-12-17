@@ -62,7 +62,7 @@
 .task-detail { display: flex; flex-direction: column; min-width: 0; min-block-size: 0; border-radius: 24px; background: #fff; box-shadow: var(--harbor-card-shadow); overflow-wrap: anywhere; }
 .task-detail-heading { display: flex; flex: none; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 18px 20px 14px; border-bottom: 1px solid #eeeae4; }
 .task-detail-heading h2 { margin: 6px 0; font-family: var(--ds-display); font-size: 21px; font-weight: 800; line-height: 1.2; }
-.task-detail-meta, .task-feedback, .task-comments time { color: var(--ds-muted); font-size: 12.5px; font-weight: 600; }
+.task-detail-meta, .task-feedback { color: var(--ds-muted); font-size: 12.5px; font-weight: 600; }
 .task-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0; }
 .task-detail-close { flex: none; }
 .task-detail-content { flex: 1; min-block-size: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 4px 20px 12px; }
@@ -83,26 +83,7 @@
 .task-detail-update h4 { color: #1f4e6e; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .task-detail-update > * { margin: 0; }
 .task-actions label { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 800; }
-.task-comments { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.task-comments > li { display: grid; gap: 6px; }
-.task-comments > li + li { padding-top: 14px; border-top: 1px solid #f0ece6; }
-.task-comment-heading { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13.5px; }
-.task-comment-heading strong { min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.task-comment-heading time { flex: none; margin-left: auto; }
-.task-comment-avatar {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, var(--harbor-lemon-top) 0%, var(--harbor-lemon) 60%, var(--harbor-lemon-deep) 100%);
-  box-shadow: 0 0 0 2px #fff, 0 3px 6px -3px rgba(10, 37, 48, 0.35);
-  color: var(--ds-ink);
-  font-size: 10px;
-  font-weight: 800;
-}
-.task-comments > li > .task-detail-text { padding-left: 34px; }
+/* The comment list's own rules are in components/task-thread.css, shared with blocked tasks' cards. */
 .task-actions { flex: none; padding: 14px 20px 18px; border-top: 1px solid #eeeae4; }
 .task-actions .ds-input { display: block; width: 100%; min-height: 64px; margin-bottom: 8px; resize: none; }
 .task-action-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -29,6 +29,7 @@ import { ReplyView } from "./reply-view";
 import "./hermes-chat.css";
 import "./workspace-document.css";
 import "./native-preview.css";
+import "./task-thread.css";
 // A reply opens Approvals' own cards, so it carries their styles.
 import "@/app/(console)/(workspace)/approvals/approvals.css";
 import "./publication-editor.css";
