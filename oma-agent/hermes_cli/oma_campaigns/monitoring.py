@@ -282,7 +282,10 @@ def _task_body(plan: dict, campaign_id: str) -> str:
         f"Save each with `{CLI} analytics-collector-save {campaign_id} <measure-id> < collector.py`. "
         "A rejected save says why; fix and save again.",
         f"OMA saves `{PUBLICATIONS}` {' and '.join(f'`{name}`' for name in BUILTIN_METRICS[PUBLICATIONS])} itself, "
-        "so those aren't listed here. Measures you can't reach: say which and why.",
+        "so those aren't listed here. Measures you can't reach: say which and why in your completion summary, and "
+        "complete the card. A tool that isn't connected is never a blocker: never block this card or open a card "
+        "asking the person to connect it, since Campaign → Tools already shows them every tool that isn't "
+        "connected; the measure is written once the tool is.",
         f"Read the plan with `{CLI} analytics-plan {campaign_id}`. The next card tests your collectors.",
     ]
     return "\n".join(lines)
@@ -303,7 +306,9 @@ def _test_body(plan: dict, campaign_id: str) -> str:
         "the first observations.",
         f"`{CLI} analytics-collectors {campaign_id}` lists each collector's state; its `missing` list must be "
         "empty when you finish. A measure you truly can't collect is a failure to report, not a pass: reply with "
-        "what passed, what you fixed, and which measures are still missing and why.",
+        "what passed, what you fixed, and which measures are still missing and why, and complete the card. A "
+        "measure missing only because its tool isn't connected never blocks this card or asks the person to "
+        "connect it.",
     ])
 
 
