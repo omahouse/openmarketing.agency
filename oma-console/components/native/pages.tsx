@@ -1,6 +1,6 @@
 /**
- * Drafts that are pages more than posts: a newsletter in an inbox, an article on the blog, a pin, a reply to a review,
- * a directory listing, a pull request, and the plain card for any other platform.
+ * Drafts that are pages more than posts: a newsletter in an inbox, an article on the blog or a guide in the docs, a
+ * pin, a reply to a review, a directory listing, a pull request, and the plain card for any other platform.
  */
 
 "use client";
@@ -9,10 +9,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clock, Copy, Monitor, Smartphone, Sparkles, Star } from "lucide-react";
 
 import { HtmlArticle } from "@/components/html-article";
+import { MarkdownImages, type FindImage } from "@/components/markdown-image";
 import { useNow } from "@/components/use-now";
 import { MarkdownContent } from "@/components/workspace-document";
+import { articlePage, filePath, findPicture, picturesInText, type PageField } from "@/lib/article-page";
 import { missedTime } from "@/lib/campaign-overview";
-import { draftShape, personName } from "@/lib/draft-identity";
+import { docsPage, draftShape, personName } from "@/lib/draft-identity";
 import { emailDocument, isHtmlArticle, isHtmlEmail, plainWords } from "@/lib/email-html";
 import { platformName } from "@/lib/publication-labels";
 import { PlatformMark } from "./mark";
@@ -87,7 +89,7 @@ export function EmailLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
 
 /** A blog article's page fields (slug, description, byline…): the publisher sets them on the post, so they show
  * beside the article, never inside it. A live page's field shows its value now when it changes. */
-function PageDetails({ fields }: { fields: Item["content"]["fields"] }) {
+function PageDetails({ fields }: { fields: PageField[] }) {
   if (!fields?.length) return null;
   return <dl className="np-blog-fields" aria-label="Page details">
     {fields.map((field) => <div key={field.label}>
@@ -99,24 +101,33 @@ function PageDetails({ fields }: { fields: Item["content"]["fields"] }) {
 }
 
 export function BlogLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
-  const cover = images(item)[0];
-  const words = plainWords(item.content.text).split(" ").filter(Boolean).length;
+  const page = articlePage(item.content.text, item.content.title);
+  const pictures = images(item);
+  const placed = picturesInText(page.body);
+  // The cover is the first picture the text does not place itself, so no picture shows twice.
+  const cover = pictures.find(({ assetId, url }) => !placed.has(filePath(assetId)) && !placed.has(url));
+  const findImage: FindImage = (src) => findPicture(pictures, src);
+  const words = plainWords(page.body).split(" ").filter(Boolean).length;
   const site = address(item.result?.url) || address(item.target?.url) || platformName(item.platform);
   const { name } = who(item);
+  const own = item.content.fields ?? [];
+  const fields = [...own, ...page.fields.filter(({ label }) => !own.some((field) => field.label === label))];
+  const body = (text: string) =>
+    <MarkdownImages.Provider value={findImage}>{article(articlePage(text, item.content.title).body)}</MarkdownImages.Provider>;
   return (
-    <article className="np np-blog" aria-label="Preview as a blog article">
+    <article className="np np-blog" aria-label={docsPage(item) ? "Preview as a docs page" : "Preview as a blog article"}>
       <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{site}</span></div>
       <div className="np-blog-site" aria-hidden="true"><strong>{host(item.target?.url) || name}</strong></div>
       <div className="np-blog-page">
-        <Words className="np-blog-title" field="title" single value={item.content.title ?? ""} edit={edit} label="the title"
-          show={(title) => title} placeholder="Add a title" />
+        <Words className="np-blog-title" field="title" single value={item.content.title || (edit ? "" : page.title)} edit={edit}
+          label="the title" show={(title) => title} placeholder="Add a title" />
         <span className="np-blog-byline"><Face item={item} size={32} /><span><b>{name}</b>
           {Math.max(1, Math.round(words / 230))} min read · {new Intl.NumberFormat("en").format(words)} words</span></span>
-        <PageDetails fields={item.content.fields} />
+        <PageDetails fields={fields} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {cover && <img className="np-blog-cover" src={cover.url} alt={cover.alt} referrerPolicy="no-referrer" />}
         <Words className="np-blog-body" value={item.content.text} edit={edit} label="the article"
-          show={(text) => edit ? article(text) : <Folded lines={9} label="Read the whole article">{article(text)}</Folded>} />
+          show={(text) => edit ? body(text) : <Folded lines={9} label="Read the whole article">{body(text)}</Folded>} />
       </div>
     </article>
   );

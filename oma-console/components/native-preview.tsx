@@ -1,7 +1,8 @@
 /**
  * A draft drawn the way its platform shows it: a post, a thread or a video; a comment under the post it answers or a
- * reply under the comment it answers; a message in its channel; an email, a blog article, a directory listing, or a
- * product launch drawn as its board's own submission form. In the draft editor the words can be changed in place.
+ * reply under the comment it answers; a message in its channel; an email, a blog article or docs page, a directory
+ * listing, or a product launch drawn as its board's own submission form. In the draft editor the words can be changed
+ * in place.
  */
 
 "use client";
@@ -9,7 +10,7 @@
 import type { ReactNode } from "react";
 
 import { LaunchPreview } from "@/components/launch-preview";
-import { blogs, draftShape, newsletters, threadParts } from "@/lib/draft-identity";
+import { blogs, docsPage, draftShape, newsletters, threadParts } from "@/lib/draft-identity";
 import { FeedLook } from "./native/feeds";
 import { InstagramLook } from "./native/instagram";
 import { MicroblogLook } from "./native/microblog";
@@ -72,7 +73,7 @@ export function previewKind({ platform, kind }: Pick<Item, "platform" | "kind">)
   if (kind === "pull-request") return "pull-request";
   if (kind === "profile-update") return "profile";
   if (newsletters.has(platform)) return "email";
-  if (blogs.has(platform)) return "blog";
+  if (blogs.has(platform) || docsPage({ platform, kind })) return "blog";
   return looks[platform] ? platform : "generic";
 }
 

@@ -2,7 +2,8 @@
 
 Usage: python3 -I answer_publication.py thread.json check.json decision.json answer.json --input INPUT.json
                                         --now 2035-01-01T09:00:00Z [--venues venues.json] [--account <the connected account's user name>]
-                                        [--handle <the owner's user name there>] [--followup]
+                                        [--handle <the owner's user name there>] [--avatar <its profile picture link>]
+                                        [--followup]
 
 Who posts depends on the site (`delivery` in venues.json; the owner's choice in listen.owner.delivery wins):
 - oma: OMA posts it as a reply through the campaign's connected account (`--account`) once it is approved, or at once in
@@ -63,7 +64,7 @@ def community(thread, venues=None):
     return "" if not bare or bare.isdigit() else bare
 
 
-def build(thread, check, decision, answer, now, handle=None, venues=None, followup=False, account=None):
+def build(thread, check, decision, answer, now, handle=None, venues=None, followup=False, account=None, avatar=None):
     text = (answer.get("text") or "").strip()
     if answer.get("status") != "ok" or not text:
         raise ValueError("no answer to save: the writer skipped this thread")
@@ -111,15 +112,21 @@ def build(thread, check, decision, answer, now, handle=None, venues=None, follow
         draft["rationale"] = cut(why, 600)
     if delivery == "oma":
         name = account.strip().lstrip("@").removeprefix("u/")
-        draft["account"] = {"id": name, "handle": name}
+        draft["account"] = face({"id": name, "handle": name}, avatar)
         return draft
     draft["delivery"] = "person"
     if decision.get("deadline") and INSTANT.match(decision["deadline"]):
         draft["post_by"] = decision["deadline"]
     if handle and handle.strip():
         name = handle.strip().lstrip("@").removeprefix("u/")
-        draft["account"] = {"id": name, "handle": name}
+        draft["account"] = face({"id": name, "handle": name}, avatar)
     return draft
+
+
+def face(account, avatar):
+    """The account with its profile picture, so Approvals shows its own face: an https link only."""
+    link = (avatar or "").strip()
+    return {**account, "avatar_url": link} if link.startswith("https://") and len(link) <= 2048 else account
 
 
 def _site(venue):
@@ -172,6 +179,7 @@ def main(argv):
     ap.add_argument("--now", required=True)
     ap.add_argument("--handle")
     ap.add_argument("--account")
+    ap.add_argument("--avatar")
     ap.add_argument("--venues")
     ap.add_argument("--followup", action="store_true")
     a = ap.parse_args(argv)
@@ -189,7 +197,7 @@ def main(argv):
         return 1
     try:
         venues = json.load(open(a.venues)) if a.venues else None
-        draft = build(*files, a.now, a.handle, venues, a.followup, a.account)
+        draft = build(*files, a.now, a.handle, venues, a.followup, a.account, a.avatar)
         if record is not None:
             log_answer(record, files[0], files[2], files[3], a.now)
             with open(a.record, "w") as fh:

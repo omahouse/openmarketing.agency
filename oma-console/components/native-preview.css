@@ -390,6 +390,7 @@ video.np-ig-photo { aspect-ratio: 9 / 16; max-height: 560px; background: #000; o
 .np-blog-fields dd { margin: 0; color: #111; overflow-wrap: anywhere; }
 .np-blog-fields small { display: block; margin-top: 2px; color: #9ca3af; }
 .np-blog-cover { display: block; width: 100%; max-height: 300px; border-radius: 10px; object-fit: cover; }
+.np-prose .doc-image { display: block; max-width: 100%; height: auto; margin: 14px 0; border: 1px solid #e5e7eb; border-radius: 8px; }
 .np-blog-body .np-fold-text { white-space: normal; }
 .np-blog-body .np-fold-more, .np-listing-text .np-fold-more { margin-top: 8px; color: #1d4ed8; font-weight: 700; }
 

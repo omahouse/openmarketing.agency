@@ -75,11 +75,20 @@ export function Face({ item, size, square }: { item: Item; size: number; square?
   return (
     <span className="np-face" data-square={square || undefined} style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
       aria-hidden="true">
-      {/* Account pictures come from the publishing platform. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : initial}
+      <Picture link={avatar} letter={initial} />
     </span>
   );
+}
+
+/** A profile picture from the platform, or the first letter when there is none or its link no longer loads. */
+function Picture({ link, letter }: { link?: string; letter: string }) {
+  const [broken, setBroken] = useState<string>();
+  if (!link || broken === link) return letter;
+  // Account pictures come from the platform, which signs its links and lets some of them run out.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={link} alt="" referrerPolicy="no-referrer" onError={() => setBroken(link)}
+    // A link that failed before the page came alive fired its error with no one listening.
+    ref={(img) => { if (img?.complete && !img.naturalWidth) setBroken(link); }} />;
 }
 
 const tones = ["peach", "sky", "mint", "lilac", "sun", "sand"];
@@ -90,8 +99,7 @@ export function OtherFace({ name, avatar, size, square }: { name: string; avatar
   return (
     <span className="np-face np-face-other" data-tone={tone} data-square={square || undefined}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }} aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : initialOf(name)}
+      <Picture link={avatar} letter={initialOf(name)} />
     </span>
   );
 }
@@ -119,15 +127,25 @@ export function Visual({ media, className, poster }: { media: Item["content"]["m
   return <img className={className} src={media.url} alt={media.alt} referrerPolicy="no-referrer" />;
 }
 
+/** "3 more pictures": what the post holds past the few its grid shows, the way the platform counts them. */
+function moreVisuals(hidden: Item["content"]["media"]) {
+  const noun = hidden.every(({ kind }) => kind === "image") ? ["picture", "pictures"]
+    : hidden.every(({ kind }) => kind === "video") ? ["video", "videos"] : ["picture or video", "pictures and videos"];
+  return `${hidden.length} more ${hidden.length === 1 ? noun[0] : noun[1]}`;
+}
+
 export function Media({ item, className, limit = 4 }: { item: Item; className?: string; limit?: number }) {
-  const shown = visuals(item).slice(0, limit);
+  const all = visuals(item);
+  const shown = all.slice(0, limit);
   const poster = cover(item);
-  const files = item.content.media.filter(({ role }) => role !== "cover").length - shown.length;
+  // Files the Console has no picture of (no address); pictures past the grid are counted apart, as "more".
+  const files = item.content.media.filter(({ role }) => role !== "cover").length - all.length;
   if (!shown.length && !files) return null;
   return <>
     {shown.length > 0 && <div className={"np-media" + (className ? " " + className : "")} data-count={shown.length}>
       {shown.map((media) => <Visual key={media.assetId + media.url} media={media} poster={poster} />)}
     </div>}
+    {all.length > shown.length && <p className="np-files">{moreVisuals(all.slice(limit))}</p>}
     {files > 0 && <p className="np-files">{files} {files === 1 ? "attachment" : "attachments"} without a preview</p>}
   </>;
 }
