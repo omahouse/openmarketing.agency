@@ -1,5 +1,5 @@
 id: product-hunt-launch
-version: 3
+version: 4
 name: Product Hunt Launch
 summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. Social posts are the brand's social campaign's work; this campaign hands it the launch plan and the film through campaign messages.
 ideas: [109, 110]
@@ -55,7 +55,7 @@ roster:
     untrusted_input: true
     skills: [launch-page, launch-email]
   - role: designer
-    does: Captures the live product with product-capture (a demo account and sample data, every capture checked for personal data) and keeps the captures manifest; makes the thumbnail and gallery with ph-gallery in the order the study found. Renders in OMA's own Chromium, looks at every image, measures every file with the gates, and keeps every image new to the campaign. Reads only the brand's own site and product.
+    does: Captures the live product with product-capture (a free account the designer signs up for itself with sample data it enters, never the maker's own, every capture checked for personal data) and keeps the captures manifest; makes the thumbnail and gallery with ph-gallery in the order the study found. Renders in OMA's own Chromium, looks at every image, measures every file with the gates, and keeps every image new to the campaign. Reads only the brand's own site and product.
     per_run: One finished asset set per task as a campaign preview (the captures manifest, or the thumbnail and gallery), with the spec, the gates' PASS and the claim check's verdict.
     toolsets: [file, terminal, web, browser, vision, skills, memory, kanban]
     untrusted_input: false
@@ -140,17 +140,16 @@ slots:
   - {id: audience, required: true, source: playbook, ask: "Who the launch is for."}
   - {id: product, required: true, source: brand, ask: "The product as Product Hunt should name it."}
   - {id: release, required: true, source: research, ask: "What people can try today that the launch is about."}
-  - {id: maker, required: true, source: user, ask: "The maker who posts on Product Hunt and answers comments: name, Product Hunt profile and the hours they can be online on launch day."}
-  - {id: maker_story, required: false, source: user, ask: "In a sentence or two, the moment or problem that made the maker build the product, and any numbers they're glad to share (users, results, a past launch's rank). It opens the first comment; the draft works without it."}
+  - {id: maker, required: true, source: integration, ask: "The maker who posts on Product Hunt and answers comments: the connected Product Hunt account's name and username (get_my_account). A card asks only when no account, or several, are connected."}
+  - {id: maker_story, required: false, source: user, ask: "In a sentence or two, the moment or problem that made the maker build the product, and any numbers they're glad to share (users, results, a past launch's rank). It opens the first comment when the maker offers it; never asked for, and the draft works without it."}
   - {id: conversion, required: true, source: playbook, ask: "What launch visitors should do, such as start the free plan."}
-  - {id: demo_account, required: false, source: user, ask: "A demo account with sample data, for screens of the product behind its sign-in."}
   - {id: offer, required: false, source: user, ask: "A Product Hunt-only offer, if the brand has one."}
   - {id: email_list, required: false, source: integration, ask: "The opted-in list for the launch email, in the connected newsletter platform."}
 
 kickoff:
-  - {owner: researcher, task: "Check the maker's Product Hunt account and eligibility (get_my_account, get_launch_context), walk the signup, and gather launch-plan's inputs: each social account's median engagements over its last 10 posts, the brand's active community, the opted-in list size, the maker's followers, and 8 weeks of daily leaderboards. Read what the brand's channels already have."}
+  - {owner: researcher, task: "Check the maker's Product Hunt account and eligibility (get_my_account, get_launch_context), walk the signup, and gather launch-plan's inputs: each social account's median engagements over its last 10 posts, the brand's active community, the opted-in list size, the maker's followers, and 8 weeks of daily leaderboards. Read what the brand's channels already have. Read the username and followers yourself and ask the maker nothing (rules.md, Asking the maker)."}
   - {owner: orchestrator, task: "Run launch-plan's plan.py on the researcher's inputs: set the week plan, the launch day and the waves, write them into the plan and state.yaml, and queue week 1's work. Then find the campaign that posts on the brand's social accounts (oma-campaign-comms) and share the launch day, the waves and what the launch will hand it."}
-  - {owner: designer, task: "Capture the live product with product-capture: the main result first, then each feature, setup and the offer page, with the demo account and sample data. Check each capture for personal data."}
+  - {owner: designer, task: "Capture the live product with product-capture: the main result first, then each feature, setup and the offer page, with a free account the designer signs up for itself and sample data it enters (the public pages and free tools when the product has no free signup). Check each capture for personal data."}
   - {owner: researcher, task: "Study 15 to 20 past launches in the product's topics from the last 12 months (taglines, gallery order, film length and style, the first comment's shape, weekday, votes, featuring), and write the first-comment and Forums notes with maker-notes."}
   - {owner: writer, task: "Write the maker's Product Hunt profile kit and the launch page with launch-page from the study and the captures, with the maker's first comment drafted for them to edit."}
 

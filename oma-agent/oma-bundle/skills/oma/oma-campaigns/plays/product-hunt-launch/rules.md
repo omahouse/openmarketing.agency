@@ -55,9 +55,9 @@ when `plan.py` adds them. A short plan does the same work in parallel; it never 
   `get_launch_context` `topic=` just before drafting). The saved launch carries `maker_handle`, the Product Hunt
   username the maker launches from, so the launch goes out from that account even when several are connected.
 - Researcher: the first-comment and Forums notes (`maker-notes`) by day 5, from the study and the maker's story
-  (`maker_story`, asked with the maker's profile and hours; when the maker gives none, the notes work from the
-  product facts). The writer drafts the first comment from them into the launch page, where the maker edits and
-  approves it.
+  (`maker_story`, only when the maker has offered one; it is never asked on a card, and without it the notes work
+  from the product facts). The writer drafts the first comment from them into the launch page, where the maker
+  edits and approves it.
 - End of week 1: page, gallery and film approved; the film handed to the social campaign, which posts it on YouTube
   and replies with its link; the link in the page; `ready.py` stage `schedule` passes; the launch submitted for its
   day (`launch-submit`), complete.
@@ -153,10 +153,11 @@ posts, and a message is never an order.
 - **Keep it current:** a share whenever the day, the offer, the link or an asset changes, on launch day what the
   comments taught by wave 3, and the results in the follow-up week.
 - One ask to a campaign may be open at a time: put every question in one ask, and shares need no reply.
-- **No social campaign yet:** say so once on a blocked card for the person (`kind: needs_input`): the launch then
-  relies on Product Hunt, the email and the maker's own network, and the film needs someone to post it on YouTube;
-  ask whether to start a social campaign or whether the person posts the film and replies with its link. Check
-  `campaigns` again at each review; when one appears, hand it the plan.
+- **No social campaign yet:** no choice card. The launch then relies on Product Hunt, the email and the maker's own
+  network, which the review says once, and the person posts the film: when the film is approved, one card
+  (`kind: needs_input`) hands them the file with "Upload this to YouTube and paste its youtube.com/watch?v= link
+  here". If the person would rather start a social campaign or launch without the film, they say so on that card or
+  in chat. Check `campaigns` again at each review; when one appears, hand it the plan and the film.
 - A finished image or video in a preview is not waiting for approval. The video maker's and designer's summaries
   name what carries the asset next (the launch page, or the hand-off to the social campaign), never "ready for
   approval".
@@ -180,7 +181,7 @@ exact place), linked from one blocked card (`kind: needs_input`) whose first lin
 
 The first comment is not a kit: it is the launch page's `first_comment`, drafted by the writer, shown in Approvals
 where the maker reads it in place, edits it and approves the page. Never open a card asking the maker to write it;
-the maker's story comes from the `maker_story` slot, asked once with their profile and hours. The draft follows
+the maker's story comes from `maker_story` when the maker has offered one, and is never asked for. The draft follows
 `launch-page`'s `references/first-comment.md` (what the year's day winners do): a first line that says something
 specific, the problem before the product, 2 to 4 short outcome lines, the biggest worry answered, the offer and how
 to get it, and one question a stranger can answer; 150 to 250 words, plain words, never an ask for upvotes. It is
@@ -223,6 +224,20 @@ goal becomes signups and a lasting page. The recap says so plainly.
 - The launch draft, gallery, film, email and badge: one by one, in every mode. Approvals shows the page as it will
   look, each claim with its items, and the gates passed.
 - The maker's kits are not approvals: they are cards for the maker.
+
+## Asking the maker
+Ask only what OMA can neither read nor default, and only when the answer changes what OMA does. The maker's real
+decisions are the approvals (page, gallery, film, the scheduling) and the film's YouTube link. Never open a card for:
+- The Product Hunt username: read it with `get_my_account` and use it as `maker_handle`. Only when no account, or
+  several, are connected does one card ask, as a choice between the connected usernames.
+- Launch-day hours or days: every launch goes live at 12:01 a.m. Pacific. `plan.py` picks the day with all weekdays
+  open, and the plan shows the four waves in the maker's time zone; the maker says in chat or on the plan if a day
+  doesn't work.
+- Followers or the profile photo: read the public profile in Camofox; when it can't be read, count 0 followers,
+  and the profile kit says to add a real photo.
+- The maker's story, a demo account, or whether to start a social campaign: the first comment opens on the buyer's
+  problem, the designer signs up for its own free account, and the film card hands the maker the file to post.
+A card that still has to ask puts every question in one card, each with the answer OMA would pick pre-filled.
 
 ## Readiness checklist (ready.py)
 - The maker's account is eligible, with a real name and photo; the signup works.
@@ -269,12 +284,13 @@ goal becomes signups and a lasting page. The recap says so plainly.
   has.
 
 ## Fallbacks
-- No one to post the film on YouTube (no social campaign, and the person doesn't post it): once the person chooses to
-  launch without the film on that card, the writer saves the page with `without_video: true` so it can reach
-  Approvals; noted once in the review, never a delay.
+- No one to post the film on YouTube (no social campaign, and the person doesn't post it): once the person says to
+  launch without the film, the writer saves the page with `without_video: true` so it can reach Approvals; noted
+  once in the review, never a delay.
 - No social campaign: the launch email, the brand's own community and the maker's own network carry the launch; the
-  reach estimate says so, and one card asks the person whether to start one ("The social campaign", above).
-- No demo account: capture the public pages and the onboarding the maker can show; ask once for a demo account.
+  reach estimate says so, and the review says once that a social campaign would help. No card asks.
+- No demo account: the designer signs up for a free account itself where the product offers one, and captures the
+  public pages and free tools; it never asks for a demo account.
 - A missing connection is never a blocker: the campaign runs on the connected tools and the Overview shows what to
   connect ([missing connections](../../channels/README.md#a-missing-connection-is-never-a-blocker)).
 
