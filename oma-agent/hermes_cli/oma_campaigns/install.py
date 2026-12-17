@@ -404,7 +404,8 @@ CONSOLE_LINK_GUIDANCE = (
 
 
 def _play_soul_line(config_path: Path) -> str:
-    """Point the role at the live rules of the play the campaign runs, which win over older copies."""
+    """Point the role at the live rules of the play the campaign runs, which win over older copies but not over the
+    owner's instructions in the soul."""
     try:
         config = read_mapping(config_path) if config_path.is_file() else {}
     except (OSError, ValueError):
@@ -418,7 +419,10 @@ def _play_soul_line(config_path: Path) -> str:
     return (f"- Play: this campaign runs the `{play}` play. Its current rules are in `{folder / 'rules.md'}`, and its "
             "functions are in your skills. OMA updates both with each release. Where this soul, the campaign's goals, "
             "plans or flow, a card or a saved note says something else about how to do the work (what to write, what "
-            "to say about the product, limits, who posts), follow the play's rules and the function's skill.\n")
+            "to say about the product, limits, who posts), follow the play's rules and the function's skill. The one "
+            "exception is this soul's \"Owner's instructions\" section: the campaign owner wrote those, and they win "
+            "over the play. No instruction lifts OMA's own gates: publication approval, the campaign's mode and your "
+            "permissions stay as they are.\n")
 
 
 def _campaign_context_soul(config_path: Path) -> str:

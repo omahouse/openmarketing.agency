@@ -7,6 +7,7 @@ import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { campaignTone } from "@/app/onboarding/campaign-look";
 import { CampaignDetail } from "@/components/campaign-detail";
+import { CampaignInstructions } from "@/components/campaign-instructions";
 import { CampaignOverviewPanel } from "@/components/campaign-overview";
 import { CampaignAgentsPanel } from "@/components/campaign-agents";
 import { CampaignPlan } from "@/components/campaign-plan";
@@ -26,7 +27,8 @@ import { planLayoutMessage } from "@/lib/plan-layout";
 import { readCampaignBlockers } from "@/lib/server/campaign-blockers";
 import { toolsLaterCampaigns, toolsLaterCookie } from "@/lib/tools-later";
 import {
-  loadAgentWorkspace, readCampaignKanbanStatus, refreshCampaignToolConnections, workspaceId, WorkspaceRequestError,
+  loadAgentWorkspace, readCampaignInstructions, readCampaignKanbanStatus, refreshCampaignToolConnections, workspaceId,
+  WorkspaceRequestError, type CampaignInstructions as CampaignInstructionsRecord,
 } from "@/lib/server/agent-workspace";
 import "@/components/app-login.css";
 import "@/components/campaign-pages.css";
@@ -42,8 +44,8 @@ import "./campaign.css";
 
 type Props = {
   params: Promise<{ id: string }>;
-  /** The chat's own parameters, and `ask`: a draft to open the chat on. */
-  searchParams: Promise<Awaited<ConversationParams> & { ask?: string | string[] }>;
+  /** The chat's own parameters, `ask`: a draft to open the chat on, and `view`: the open tab. */
+  searchParams: Promise<Awaited<ConversationParams> & { ask?: string | string[]; view?: string | string[] }>;
 };
 
 export default function Page(props: Props) {
@@ -53,7 +55,7 @@ export default function Page(props: Props) {
 async function Detail({ params, searchParams }: Props) {
   const { id } = await params;
   if (!workspaceId.safeParse(id).success) notFound();
-  const { ask } = await searchParams;
+  const { ask, view } = await searchParams;
   const user = await requireUser();
   // Refreshing saves Composio for a toolkit that already works, such as one that needs no sign-in, so it runs before
   // the campaign is read and the page gets the revision that includes that choice.
@@ -80,8 +82,10 @@ async function Detail({ params, searchParams }: Props) {
     started, later, unconnected: unconnectedTools(tools).length, appLogin: needsAppLogin(saved.appLogin),
   })) redirect(`/campaigns/${id}/connect`);
 
-  const [kanban, published, blockers] = await Promise.all([
-    readCampaignKanbanStatus(saved), readPublications(saved.id), readCampaignBlockers(saved)]);
+  const [kanban, published, blockers, instructions] = await Promise.all([
+    readCampaignKanbanStatus(saved), readPublications(saved.id), readCampaignBlockers(saved),
+    // Read only while its tab is open: the other tabs don't show the text.
+    view === "instructions" ? readInstructions(saved.id) : undefined]);
   const agents = campaignAgentIds(records, saved);
   const waiting = waitingForYou(published.items).length;
   // The Overview tab counts everything there that waits on the reviewer: the listings' details are one card in its deck.
@@ -122,6 +126,8 @@ async function Detail({ params, searchParams }: Props) {
         crew={[...agents.filter((agent) => agent === saved.orchestrator), ...agents.filter((agent) => agent !== saved.orchestrator)]
           .map((agent) => agent === saved.orchestrator ? "Team lead" : roleLabel(agentRole(agent)))} />}
       agentNames={agentNames}
+      instructions={instructions && <CampaignInstructions key={instructions.saved?.revision ?? "error"}
+        campaignId={saved.id} instructions={instructions.saved} error={instructions.error} />}
       tone={campaignTone(records.campaigns.indexOf(saved))}
       waiting={attention}
       tools={tools}
@@ -136,6 +142,15 @@ async function readPublications(id: string): Promise<{ items: CampaignPublicatio
   } catch (error) {
     const old = error instanceof WorkspaceRequestError && error.status === 404 && error.message === "Unknown workspace request.";
     return { items: [], error: old ? "Reviewing drafts here needs a newer oma-agent." : "Couldn’t load the drafts waiting for you. Refresh to try again." };
+  }
+}
+
+/** The owner's instructions for the Instructions tab. A failed read shows its reason in the tab. */
+async function readInstructions(id: string): Promise<{ saved?: CampaignInstructionsRecord; error?: string }> {
+  try {
+    return { saved: await readCampaignInstructions(id) };
+  } catch (error) {
+    return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t load the campaign’s instructions." };
   }
 }
 
