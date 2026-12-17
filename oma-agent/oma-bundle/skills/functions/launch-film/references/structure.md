@@ -48,9 +48,10 @@ and End. With two features, give each round more time rather than adding a tour.
   light), with at most two other grounds from its palette (a light neutral, an accent). Change the ground only between
   sections, with a full-frame wipe or a hard cut on the beat (Lucky Carrot's blue, white and orange; Motion's dark and
   light). The product floats on it with a soft shadow.
-- **One component, large.** The product beat shows the part that does the work (the prompt field, the step list,
-  the result card), never the whole app or a page section in a window. Crop and push in until its smallest text is
-  28 px or more at 1080 p.
+- **One component, large, and the same size each time.** The product beat shows the part that does the work (the
+  prompt field, the step list, the result card), never the whole app or a page section in a window. Crop and push in
+  until its smallest text is 28 px or more at 1080 p; a short card still fills about two thirds of the frame's width,
+  so every product beat sits at about the same scale.
 - **The interface moves.** Text types in, steps tick, cards slide in and stack, numbers count up, a cursor clicks.
   A static screenshot that only zooms is the slideshow look.
 - **Statements are short and plain, and they move.** The brand's display face, sentence case, the size of a headline
