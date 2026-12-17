@@ -1,16 +1,17 @@
-// Brand look loader: look.json -> CSS (font faces + variables) usable in any HTML layer (title cards, captions, HyperFrames).
+// Brand look loader: look.json -> CSS (font faces of its type set + variables) usable in any one-file HTML layer.
 import fs from 'node:fs'; import path from 'node:path';
+import { typeSet, inlineFonts } from './type.mjs';
 export function loadLook(dir) {
   const look = JSON.parse(fs.readFileSync(path.join(dir, 'look.json'), 'utf8'));
   const url = f => 'data:' + (f.endsWith('.woff2') ? 'font/woff2' : f.endsWith('.png') ? 'image/png' : f.endsWith('.webp') ? 'image/webp' : f.endsWith('.svg') ? 'image/svg+xml' : 'application/octet-stream') + ';base64,' + fs.readFileSync(path.join(dir, f)).toString('base64');
-  const p = look.palette;
+  const p = look.palette; const T = typeSet(look, dir);
   const css = `
-@font-face{font-family:'${look.fonts.display.family}';src:url(${url(look.fonts.display.file)}) format('woff2');font-weight:100 900}
-@font-face{font-family:'${look.fonts.body.family}';src:url(${url(look.fonts.body.file)}) format('woff2');font-weight:100 900}
+${inlineFonts(T)}
 :root{--ground:${p.ground};--surface:${p.surface};--ink:${p.ink};--primary:${p.primary};--brand:${p.brand};--accent:${p.accent};
 --g1:${p.gradient[0]};--g2:${p.gradient[1]};--dark:${p.dark_ground};--border:${p.border};
---font-display:'${look.fonts.display.family}',sans-serif;--font-body:'${look.fonts.body.family}',sans-serif}`;
-  return { look, css, asset: f => url(f) };
+--font-title:${T.title.stack};--font-caption:${T.caption.stack};--font-ui:${T.ui.stack};--font-mono:${T.mono.stack};
+--font-display:${T.title.stack};--font-body:${T.ui.stack};--weight-title:${T.title.weight};--weight-caption:${T.caption.weight}}`;
+  return { look, css, type: T, asset: f => url(f) };
 }
 
 // ---- colour: text colours that stay readable on every colour behind them (WCAG 2 contrast)

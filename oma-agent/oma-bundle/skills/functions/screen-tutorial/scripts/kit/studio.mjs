@@ -9,6 +9,7 @@ import { captionGroups } from './lib/captions.mjs';
 import { layoutOf } from './lib/layout.mjs';
 import { rgb, over, worst, backdropColors, readable, alphaFor } from './lib/look.mjs';
 import { needSpeedPass } from './lib/guard.mjs';
+import { typeSet, installFonts } from './lib/type.mjs';
 
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const planPath = args[0]; const plan = JSON.parse(fs.readFileSync(planPath, 'utf8')); const id = plan.id;
@@ -63,7 +64,7 @@ fs.copyFileSync(`${A}/narration-aligned.wav`, `${out}/assets/narration.wav`);
 for (const f of ['click.wav', 'whoosh.wav']) fs.copyFileSync(`sfx/${f}`, `${out}/assets/${f}`);
 const music = hostDir && fs.existsSync(`${hostDir}/music.wav`);
 if (hostDir) { fs.copyFileSync(`${hostDir}/host.mp4`, `${out}/assets/host.mp4`); if (music) fs.copyFileSync(`${hostDir}/music.wav`, `${out}/assets/bed.wav`); }
-const fontCss = ['display', 'body'].map(k => look.fonts[k]).filter(f => f.file).map(f => { fs.copyFileSync(path.join(lookDir, f.file), `${out}/assets/fonts/${f.file}`); return `@font-face{font-family:'${f.family}';src:url('assets/fonts/${f.file}') format('woff2');font-weight:100 900}`; }).join('\n');
+const T = typeSet(look, lookDir); const fontCss = installFonts(T, `${out}/assets/fonts`); // the look's type set (lib/type.mjs)
 const logoFile = look.logo?.on_dark; if (logoFile) fs.copyFileSync(path.join(lookDir, logoFile), `${out}/assets/${logoFile}`);
 const bdImg = look.backdrop?.image; if (bdImg) fs.copyFileSync(path.join(lookDir, bdImg), `${out}/assets/${bdImg}`);
 
@@ -77,7 +78,7 @@ if (F.speed && !SPD.length) throw new Error(fmtName + ' needs a sped-up take: no
 const realAt = (r, t) => (t < r.ma ? t - r.a : t < r.mb ? r.head + (t - r.ma) * r.mid / (r.mb - r.ma) : r.head + r.mid + (t - r.mb));
 const FF = '<svg viewBox="0 0 24 24" width="1em" height="1em"><path d="M3 5l8 7-8 7zM12 5l8 7-8 7z" fill="currentColor"/></svg>';
 const spdHtml = SPD.map((r, i) => `<div class="spd clip" id="spd${i}" data-start="${r2(r.a)}" data-duration="${r2(r.b - r.a + 0.5)}" data-track-index="8"><div class="si">${FF}<b id="spn${i}">0.0 s</b><span id="spx${i}">real speed</span></div></div>`).join('');
-const fd = `'${look.fonts.display.family}',sans-serif`, fb = `'${look.fonts.body.family}',sans-serif`;
+const fd = T.title.stack, fb = T.ui.stack, fc = T.caption.stack, fm = T.mono.stack, TW = T.title.weight, CW = T.caption.weight;
 const bdName = flag('backdrop'); const bd = (bdName && look.backdrops?.[bdName]) ?? look.backdrop ?? { base: P.gradient, blobs: [P.primary, P.accent], grain: 0.06 };
 // text on the backdrop follows its lightness (WCAG relative luminance)
 const lum = h => { const n = parseInt(h.slice(1, 7), 16); const c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
@@ -111,7 +112,7 @@ const rail = F.rail ? `<div id="rail">
   <div class="rk">${esc(plan.kicker ?? '')}</div><div class="rt">${esc(plan.title)}</div>
   <div id="steps">${steps.map((s, i) => `<div class="st" id="st${i}"><span class="n">${/^Step/i.test(s.chip) ? stepTag(s.chip).replace(/Step\s*/i, '') : (/^Tip/i.test(s.chip) ? '★' : '✓')}</span><span class="l">${esc(stepLabel(s.chip))}</span></div>`).join('')}</div>
   <div id="prog"><div id="progf"></div></div></div>` : '';
-const HP = hostDir ? hostParts({ F, spans: hostSpans(plan, timing, D), D, narrEnd, OUTRO, P, hi: bigHi, fd, fb, esc, r2, music }) : null;
+const HP = hostDir ? hostParts({ F, spans: hostSpans(plan, timing, D), D, narrEnd, OUTRO, P, hi: bigHi, fd, fb, fc, TW, CW, esc, r2, music }) : null;
 const FOOT = layoutOf(F).foot;
 const foot = FOOT && steps.length ? `<div id="foot"><div class="fb">${logoFile ? `<img src="assets/${logoFile}" alt="">` : esc(look.logo?.text ?? look.brand)}</div>
   <div class="fd">${steps.map((s, i) => `<i id="fd${i}"></i>`).join('')}</div></div>` : '';
@@ -145,8 +146,8 @@ const CHIP_OFF = (() => {
 const capCss = CB ? `#caps{position:absolute;left:${CB.x}px;width:${CB.w}px;top:${CB.y}px;height:${CB.h}px;display:flex;align-items:center;justify-content:center}` : '';
 const capStyle = F.captions === 'host' ? '' : big
   ? (F.captions === 'band-top'
-    ? `.cgi{font-family:${fd};font-weight:800;font-size:80px;line-height:1.06;color:${FG};text-align:center;letter-spacing:-0.015em} .cgi span{opacity:${aNext}} .cgi span.on,.cgi span.done{opacity:1} .cgi span.on{color:${HL}}`
-    : `.cgi{font-family:${fd};font-weight:800;font-size:66px;line-height:1.32;text-align:center;letter-spacing:-0.01em} .cgi .ln{display:inline;background:rgba(14,14,24,${BIG_PILL});color:#fff;padding:6px 20px 12px;border-radius:18px;-webkit-box-decoration-break:clone;box-decoration-break:clone} .cgi .ln span.on{color:${bigHi}}`)
+    ? `.cgi{font-family:${fc};font-weight:${CW};font-size:80px;line-height:1.06;color:${FG};text-align:center;letter-spacing:-0.015em} .cgi span{opacity:${aNext}} .cgi span.on,.cgi span.done{opacity:1} .cgi span.on{color:${HL}}`
+    : `.cgi{font-family:${fc};font-weight:${CW};font-size:66px;line-height:1.32;text-align:center;letter-spacing:-0.01em} .cgi .ln{display:inline;background:rgba(14,14,24,${BIG_PILL});color:#fff;padding:6px 20px 12px;border-radius:18px;-webkit-box-decoration-break:clone;box-decoration-break:clone} .cgi .ln span.on{color:${bigHi}}`)
   : `.cgi{font-family:${fb};font-weight:700;font-size:${F.captions === 'overlay' ? 40 : 38}px;line-height:1.25;color:#fff;background:rgba(12,12,20,${PILL});border:1px solid rgba(255,255,255,.10);padding:12px 26px 14px;border-radius:18px;max-width:${Math.min(1400, W - 160)}px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.3)} .cgi span{color:${CAP_NEXT}} .cgi span.on{color:${capHi}} .cgi span.done{color:#fff}`;
 const chipCss = {
   'top-left': `.chip{position:absolute;left:${C.x + 18}px;top:${Math.max(6, C.y - 50)}px}`,
@@ -175,7 +176,7 @@ html,body{width:${W}px;height:${H}px;overflow:hidden;background:${bd.base?.[0] ?
   box-shadow:${F.radius ? `0 0 0 1px rgba(255,255,255,.14),0 0 105px rgba(0,0,0,.31),0 44px 90px -24px rgba(0,0,0,.5)` : 'none'};transform-origin:0 0}
 #chrome{position:absolute;left:0;top:0;width:100%;height:${F.chrome ?? 0}px;background:#F2F2F5;border-bottom:1px solid #E2E2E8;display:flex;align-items:center;padding-left:20px;gap:9px}
 #chrome i{width:13px;height:13px;border-radius:50%;display:block}
-#url{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;height:30px;border-radius:15px;background:#fff;border:1px solid #E0E0E6;display:flex;align-items:center;justify-content:center;gap:7px;font:600 15px ${fb};color:#3b3b45}
+#url{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;height:30px;border-radius:15px;background:#fff;border:1px solid #E0E0E6;display:flex;align-items:center;justify-content:center;gap:7px;font:500 14px ${fm};color:#3b3b45}
 #view{position:absolute;left:0;top:${F.chrome ?? 0}px;width:${C.w}px;height:${C.h}px;overflow:hidden}
 #content{position:absolute;left:0;top:0;width:${VW}px;height:${VH}px;transform-origin:0 0${F.mode === 'card' ? `;transform:scale(${C.w / VW})` : ''}}
 #take{position:absolute;left:0;top:0;width:${VW}px;height:${VH}px}
@@ -189,9 +190,9 @@ ${capStyle}
 ${chipCss}
 ${HP ? HP.css : ''}
 #rail{position:absolute;left:${F.rail?.x ?? 0}px;top:${C.y}px;width:${F.rail?.w ?? 0}px;height:${cardH}px;color:${FG};font-family:${fb}}
-#rail .brand{height:44px;margin-bottom:34px;font:800 30px ${fd}} #rail .brand img{height:40px}
+#rail .brand{height:44px;margin-bottom:34px;font:${TW} 30px ${fd}} #rail .brand img{height:40px}
 #rail .rk{font:800 15px ${fb};letter-spacing:.18em;text-transform:uppercase;color:${HL};margin-bottom:12px}
-#rail .rt{font:800 48px/1.05 ${fd};letter-spacing:-0.02em;margin-bottom:40px}
+#rail .rt{font:${TW} 48px/1.05 ${fd};letter-spacing:-0.02em;margin-bottom:40px}
 .st{display:flex;align-items:center;gap:16px;height:68px;padding:0 18px;border-radius:16px;margin-bottom:8px;font-size:26px;font-weight:700;color:${FG3}}
 .st .n{width:40px;height:40px;border-radius:50%;border:2px solid ${FG3};display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;flex:none}
 .st.on{background:${TINT};color:${FG}} .st.on .n{background:${P.primary};border-color:${P.primary};color:#fff}
@@ -200,21 +201,21 @@ ${HP ? HP.css : ''}
 #intro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:${vert ? 'flex-start' : 'center'};padding-top:${vert ? 330 : 0}px;text-align:center;color:${FG}}
 ${BAND ? `#intro{bottom:auto;height:${BAND.bottom}px;justify-content:flex-end;padding-top:0}` : ''}
 #intro .k{font:800 ${vert ? 26 : 22}px ${fb};letter-spacing:.2em;text-transform:uppercase;color:${HL};margin-bottom:${vert ? 26 : 22}px}
-#intro .t{font:800 ${vert ? 104 : 128}px/1.0 ${fd};letter-spacing:-0.03em;max-width:${vert ? 900 : 1500}px}
+#intro .t{font:${TW} ${vert ? 104 : 128}px/1.0 ${fd};letter-spacing:-0.03em;max-width:${vert ? 900 : 1500}px}
 #intro .t span{display:inline-block;margin:0 .12em}
 #intro .s{font:600 ${vert ? 34 : 30}px ${fb};color:${FG2};margin-top:${vert ? 30 : 26}px}
 #foot{position:absolute;left:${FOOT?.x ?? 0}px;top:${FOOT?.y ?? 0}px;width:${FOOT?.w ?? 0}px;display:flex;flex-direction:column;align-items:center;gap:26px;color:${FG2}}
-#foot .fb{font:800 40px ${fd};letter-spacing:-0.01em;opacity:.9} #foot .fb img{height:52px}
+#foot .fb{font:${TW} 40px ${fd};letter-spacing:-0.01em;opacity:.9} #foot .fb img{height:52px}
 #foot .fd{display:flex;gap:16px} #foot .fd i{width:16px;height:16px;border-radius:8px;background:${FG3};transition:none}
 #foot .fd i.on{width:56px;background:${hi}} #foot .fd i.done{background:${FG2}}
 #outro{position:absolute;left:0;right:0;top:${F.outro === 'cta-fade' ? (vert ? 760 : 380) : (vert ? 900 : 650)}px;display:flex;flex-direction:column;align-items:center;color:${FG};text-align:center}
-#outro .lg{height:${vert ? 64 : 52}px;margin-bottom:22px;font:800 ${vert ? 56 : 46}px ${fd}} #outro .lg img{height:100%}
-#outro .c{font:800 ${vert ? 54 : 50}px/1.1 ${fd};letter-spacing:-0.02em;max-width:${vert ? 900 : 1400}px}
+#outro .lg{height:${vert ? 64 : 52}px;margin-bottom:22px;font:${TW} ${vert ? 56 : 46}px ${fd}} #outro .lg img{height:100%}
+#outro .c{font:${TW} ${vert ? 54 : 50}px/1.1 ${fd};letter-spacing:-0.02em;max-width:${vert ? 900 : 1400}px}
 #outro .u{margin-top:18px;font:700 ${vert ? 30 : 26}px ${fb};color:${HL};padding:10px 24px;border:2px solid ${HL}66;border-radius:40px}
 #bd{z-index:0} #rail{z-index:1} #foot{z-index:1} #intro{z-index:${['title-over', 'hook-over'].includes(F.intro) ? 3 : 1}} #rig{z-index:2} .chip{z-index:4} #caps{z-index:5} #outro{z-index:4} #prog2{z-index:6}
 .spd{position:absolute;right:${W - (C.x + C.w - 24)}px;top:${C.y + 24}px;z-index:6}
 .spd .si{display:flex;align-items:center;gap:12px;white-space:nowrap;background:rgba(12,12,20,.86);color:#fff;font:700 ${vert ? 32 : 24}px ${fb};padding:10px 20px;border-radius:40px;border:1px solid rgba(255,255,255,.14)}
-.spd b{font-variant-numeric:tabular-nums;min-width:3.4em} .spd svg{color:${hi}}
+.spd b{font-family:${fm};font-variant-numeric:tabular-nums;min-width:3.4em} .spd svg{color:${hi}}
 #prog2{position:absolute;left:0;bottom:0;height:${vert ? 8 : 5}px;width:100%;background:${hi};transform-origin:0 50%;opacity:.9}
 </style></head>
 <body>

@@ -19,7 +19,7 @@ Paths in this file are relative to the kit's work folder unless they start with 
 
 ## Input
 - `url`, `topic` (a job: "Make a flowchart"), optional `login` (the app needs a sign-in; see Sign in).
-- `look`: a folder with `look.json` made by `brand-look` (palette, fonts, logo, backdrop, voice, name spellings, CTA).
+- `look`: a folder with `look.json` made by `brand-look` (palette, type set, logo, backdrop, voice, name spellings, CTA). The kit sets all text in the look's type set (`lib/type.mjs`; rules in the `brand-look` skill, `references/type-sets.md`). `node fonts.mjs show <look>` names the fonts.
 - `channel`: one or more of `youtube`, `help`, `linkedin`, `x`, `shorts`.
 - `recent`: the formats and hooks of this brand's last 5 videos (may be empty).
 
@@ -67,7 +67,7 @@ It measures the take and ranks the formats. The measures are: the view each step
    - Explore and rehearse change the app (a list made twice, a user added twice). Reset the app or its test data before the clean take.
    - Wait for the app with `waitFor` on the result, not a fixed `wait`. The kit measures `waitFor` time; that is how it finds real waits. A `waitFor` gives up after 15 s; for a slow app step, add `"timeoutMs": 120000`.
    - To give the app a file, use `{"do": "upload", "target": <the drop zone or button>, "file": "assets/<file>"}`. The cursor goes to the target, then the file goes in (no system file dialog shows). The file must be inside the kit work folder: make a small file with made-up, neutral content there. Add `"input": "<css>"` when the page has more than one file input.
-3b. **Voice (default: ElevenLabs through Composio; fallback: Kokoro).**
+3b. **Voice: the look's voice (`look.voice`, picked once by `brand-look`); fallback: Kokoro.** Never pick another voice for one video.
    - `node cloudvoice.mjs lines plans/<id>.json` prints the exact text of each line (respellings applied).
    - Use the brand's own ElevenLabs connection when it has one (any voice, its cloned voice). Otherwise make one clip per line with the Composio tool `ELEVENLABS_TEXT_TO_SPEECH` (`voice_id` from `look.voice`, `model_id` `eleven_multilingual_v2`, `seed` from `look.voice`). Save `voice/<run>/lines.json` as `[{scene, text, url}]` and run `node cloudvoice.mjs map plans/<id>.json voice/<run>` at once (the links expire in 1 hour). It sets one even pace (about 155 wpm) for the whole video.
    - Record step 4 with `TUT_VOICE=<run> TUT_AUDIO_MAP=$PWD/voice/<run>/audio-map.json` added.
@@ -121,7 +121,7 @@ Every other video uses the kit alone. Formats H1–H19, prices and budget rules:
 
 ## Never
 - Never show or type the account values. Never invent UI, data, customers or numbers.
-- Never use another brand's colours, fonts or logo. Never stretch or recolour the logo.
+- Never use another brand's colours or logo, or a font outside the look's type set. Never stretch or recolour the logo.
 - Never add music or sound that is not in the kit's licensed set.
 - Never post or send the video. The approval card goes to OMA's approval settings.
 

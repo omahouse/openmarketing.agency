@@ -8,6 +8,7 @@ import { planCamera, frameInner } from './lib/camera.mjs';
 import { captionGroups } from './lib/captions.mjs';
 import { backdropColors, readable, alphaFor } from './lib/look.mjs';
 import { needSpeedPass } from './lib/guard.mjs';
+import { typeSet, installFonts } from './lib/type.mjs';
 const args = process.argv.slice(2); const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const plan = JSON.parse(fs.readFileSync(args[0], 'utf8')); const id = plan.id; const lookDir = flag('look');
 const look = JSON.parse(fs.readFileSync(path.join(lookDir, 'look.json'), 'utf8')); const P = look.palette; const hi = P.highlight ?? P.accent;
@@ -27,8 +28,8 @@ const out = `renders/${id}/step-carousel`; fs.rmSync(out, { recursive: true, for
 sh(bin('hyperframes', path.join(KIT, 'motion')), ['init', path.resolve(out), '--skip-skills', '--skill=hyperframes'], { cwd: path.join(KIT, 'motion') });
 fs.mkdirSync(`${out}/assets/fonts`, { recursive: true });
 fs.copyFileSync(`${A}/narration-aligned.wav`, `${out}/assets/narration.wav`);
-const fontCss = ['display', 'body'].map(k => look.fonts[k]).filter(f => f.file).map(f => { fs.copyFileSync(path.join(lookDir, f.file), `${out}/assets/fonts/${f.file}`); return `@font-face{font-family:'${f.family}';src:url('assets/fonts/${f.file}') format('woff2');font-weight:100 900}`; }).join('\n');
-const fd = `'${look.fonts.display.family}',sans-serif`, fb = `'${look.fonts.body.family}',sans-serif`;
+const T = typeSet(look, lookDir); const fontCss = installFonts(T, `${out}/assets/fonts`); // the look's type set (lib/type.mjs)
+const fd = T.title.stack, fb = T.ui.stack, fc = T.caption.stack, TW = T.title.weight, CW = T.caption.weight;
 
 // per step: crop box = the scene's zoom box, else the box around its clicks, padded; still = the scene's last moment
 const VW = 1600, VH = 900, DSF = 2; const ASPECT = 872 / 400;
@@ -123,11 +124,11 @@ const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta
 #bd{position:absolute;inset:0;background:${bd.type === 'flat' ? (bd.base ?? P.gradient)[0] : `linear-gradient(160deg,${(bd.base ?? P.gradient)[0]},${(bd.base ?? P.gradient)[1]})`}}
 #hd{position:absolute;left:65px;right:192px;top:300px;color:#fff}
 #hd .k{font:800 26px ${fb};letter-spacing:.16em;text-transform:uppercase;color:${hiT};margin-bottom:14px}
-#hd .t{font:800 72px/1.04 ${fd};letter-spacing:-0.02em;max-width:823px}
+#hd .t{font:${TW} 72px/1.04 ${fd};letter-spacing:-0.02em;max-width:823px}
 .card{position:absolute;left:60px;top:540px;width:960px;height:720px}
 .ci{position:absolute;inset:0;background:#fff;border-radius:40px;box-shadow:0 40px 90px -20px rgba(0,0,0,.5);padding:44px 44px 0;overflow:hidden}
-.top{display:flex;align-items:baseline;gap:16px} .n{font:800 120px/1 ${fd};color:${P.primary};letter-spacing:-0.04em} .of{font:700 30px ${fb};color:#8a8a96}
-.l{font:800 54px/1.08 ${fd};color:${P.ink};letter-spacing:-0.02em;margin:14px 0 28px;max-width:860px}
+.top{display:flex;align-items:baseline;gap:16px} .n{font:${TW} 120px/1 ${fd};color:${P.primary};letter-spacing:-0.04em} .of{font:700 30px ${fb};color:#8a8a96}
+.l{font:${TW} 54px/1.08 ${fd};color:${P.ink};letter-spacing:-0.02em;margin:14px 0 28px;max-width:860px}
 .shot{position:absolute;left:44px;right:44px;bottom:44px;height:400px;border-radius:24px;overflow:hidden;border:2px solid ${P.border ?? '#e6e6ee'};background:#f6f6f9}
 .shot img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;transform-origin:50% 50%}
 .ct{position:absolute;left:0;top:0;width:${VW}px;height:${VH}px;transform-origin:0 0} .ct video{position:absolute;left:0;top:0;width:${VW}px;height:${VH}px}
@@ -137,9 +138,9 @@ const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><meta
 #pre{position:absolute;left:60px;top:540px;width:960px} #pre .pl{font:800 30px ${fb};letter-spacing:.14em;text-transform:uppercase;color:${hiT};margin-bottom:18px} #pre img{width:960px;border-radius:32px;box-shadow:0 40px 90px -20px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.2)}
 #dots{position:absolute;left:0;right:0;top:1296px;display:flex;justify-content:center;gap:14px} #dots i{display:block;width:14px;height:14px;border-radius:7px;background:rgba(255,255,255,.35)}
 #fin{position:absolute;left:60px;top:560px;width:960px;color:#fff;text-align:center}
-#fin img{width:960px;border-radius:32px;box-shadow:0 40px 90px -20px rgba(0,0,0,.5)} #fin .c{font:800 60px/1.08 ${fd};margin-top:46px} #fin .u{display:inline-block;margin-top:22px;font:700 32px ${fb};color:${hiT};padding:10px 26px;border:2px solid ${hiT}66;border-radius:40px}
+#fin img{width:960px;border-radius:32px;box-shadow:0 40px 90px -20px rgba(0,0,0,.5)} #fin .c{font:${TW} 60px/1.08 ${fd};margin-top:46px} #fin .u{display:inline-block;margin-top:22px;font:700 32px ${fb};color:${hiT};padding:10px 26px;border:2px solid ${hiT}66;border-radius:40px}
 #caps{position:absolute;left:60px;width:960px;top:1370px;height:330px} .cg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-.cgi{font:800 64px/1.12 ${fd};color:#fff;text-align:center;letter-spacing:-0.015em;max-width:900px} .cgi span{opacity:${aNext}} .cgi span.on,.cgi span.done{opacity:1} .cgi span.on{color:${hiT}}
+.cgi{font:${CW} 64px/1.12 ${fc};color:#fff;text-align:center;letter-spacing:-0.015em;max-width:900px} .cgi span{opacity:${aNext}} .cgi span.on,.cgi span.done{opacity:1} .cgi span.on{color:${hiT}}
 #bar{position:absolute;left:0;bottom:0;height:8px;width:100%;background:${hi};transform-origin:0 50%}
 </style></head><body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="${D}" data-width="${W}" data-height="${H}">
