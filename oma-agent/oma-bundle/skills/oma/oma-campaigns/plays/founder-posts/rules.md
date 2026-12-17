@@ -23,7 +23,7 @@ These four jobs (intake, comment desk, daily read, Monday review) are the campai
 
 The founder can answer in a voice note or a few lines. A missing answer is fine: the plan uses product material only that week. Never fill a gap with an invented story, customer or number.
 
-How to ask: one card a week, on the campaign board, assigned to the orchestrator and titled "Founder intake: week of <date>". Create it with `kanban_create`, `initial_status: blocked`, a one-line `block_reason` ("Four questions for this week's posts. Skip any of them.") and the questions as `questions`, so the owner gets a form with one field per question. Every question is `optional: true`. Split a question that asks permission: the yes/no part is its own `yes_no` question. Add any other thing the founder must decide that week (a profile link to paste, the signup form question) as one more question. The answers come back on the card as one line per question; "skipped" means no answer.
+How to ask: one card a week, on the campaign board, assigned to the orchestrator and titled "Founder intake: week of <date>". Create it with `kanban_create`, `initial_status: blocked`, a one-line `block_reason` ("Four questions for this week's posts. Skip any of them.") and the questions as `questions`, so the owner gets a form with one field per question. Every question is `optional: true`. Split a question that asks permission: the yes/no part is its own `yes_no` question. The form holds only questions: each label ends with a question mark or names the fact to give, and the founder answers it there. A thing to do is not a question. The tracked profile links go out as profile updates (channels/README.md, "The profile change"), and the form asks about the signup form once, in week one, as the last question below. The answers come back on the card as one line per question; "skipped" means no answer.
 
 Example `questions` for week one:
 ```json
@@ -32,8 +32,11 @@ Example `questions` for week one:
  {"label": "May we publish that number?", "type": "yes_no", "optional": true},
  {"label": "One moment: a customer talk, a mistake, a decision", "hint": "When, where, who", "optional": true},
  {"label": "May we name the people in it?", "type": "yes_no", "optional": true},
- {"label": "One opinion you hold about your market, and why", "optional": true}]
-``` Never put a founder question only in a note, a card comment or a file. Do not wait for the card: plan the week from product material, and an answer that comes later feeds the next free slot. This card is not an access request.
+ {"label": "One opinion you hold about your market, and why", "optional": true},
+ {"label": "Does your signup form ask \"How did you hear about us?\"", "type": "yes_no", "hint": "It shows which signups come from your posts", "optional": true}]
+```
+
+Never put a founder question only in a note, a card comment or a file. Do not wait for the card: plan the week from product material, and an answer that comes later feeds the next free slot. This card is not an access request.
 
 ## The plan
 Which account gets which job:
@@ -174,7 +177,7 @@ A measure that no connected tool can give goes under the plan's gaps; the review
 | The connected account does not give the comments | Read them with the paid LinkedIn read API (see "The comment desk"). Only if that fails too: the founder pastes new comments into the OMA chat. |
 | A reply cannot be posted through the connected account | The founder gets the approved reply as copy-ready text and posts it; the desk logs it as replied. |
 | The connected account does not give post numbers | LinkedIn: the analyst's collector reads the public numbers with `GETANYAPI_LINKEDIN_PROFILE_POSTS_THIN`. X: the analyst's collector reads the public numbers. Else the review lists the gap. No access request to the founder. |
-| No analytics, or no signup form question | The review says signups are not measured, and asks the founder once. |
+| No analytics, or no signup form question | The review says signups are not measured, and suggests the fix once. Never a card. |
 
 ## Failure modes
 - Posts from a topic with no first-hand material.
