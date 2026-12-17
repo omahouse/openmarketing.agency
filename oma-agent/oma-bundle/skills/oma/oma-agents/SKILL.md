@@ -66,6 +66,8 @@ Include this workflow in each campaign orchestrator's `SOUL.md`. When another ca
 
 OMA also gives every campaign orchestrator two skills it uses whenever it decides to, on these follow-ups or any other run: [`oma-activity-watchers`](../oma-activity-watchers/SKILL.md) to add, retune, fix, re-test, skip or remove the watcher that brings new messages and comments from a connected tool to it, and [`oma-campaign-analytics`](../oma-campaign-analytics/SKILL.md) to read the campaign's results or ask for fresh numbers. For any change to what is measured or how, the orchestrator assigns a Kanban task to the campaign's analyst, which revises the plan with `analytics-plan-save` and writes and tests the collectors; say so in the SOUL. Name both in the orchestrator's `SOUL.md`; don't add them to `oma_skills`, which OMA fills for every team lead.
 
+Each role's `## Owner's instructions` SOUL section, the orchestrator's included, belongs to the owner's instructions. The orchestrator keeps it with [`oma-campaign-instructions`](../oma-campaign-instructions/SKILL.md) when OMA's card says they changed, and never rewrites it otherwise. When you write or update a SOUL here, leave an existing section as it is and don't add one.
+
 ## Record Format
 
 ```text

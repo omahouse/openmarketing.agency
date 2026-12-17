@@ -1,11 +1,11 @@
-/** Shows a saved campaign: its Overview first, then its plan, results, agents and setup. */
+/** Shows a saved campaign: its Overview first, then its plan, the owner's instructions, results, agents and setup. */
 
 "use client";
 
 import { useActionState, useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bot, ChartNoAxesColumn, LayoutGrid, Map as MapIcon, Pause, Play, Settings } from "lucide-react";
+import { Bot, ChartNoAxesColumn, LayoutGrid, Map as MapIcon, Pause, Play, ScrollText, Settings } from "lucide-react";
 
 import { changeCampaignRunAction, syncCampaignAgentsAction, updateAppLoginAction } from "@/app/actions/workspace";
 import { campaignWord } from "@/app/onboarding/campaign-look";
@@ -24,12 +24,13 @@ import { parseTaskGroup } from "@/lib/campaign-task-groups";
 import type { CampaignKanbanStatus, CampaignToolConnections, SavedCampaign } from "@/lib/server/agent-workspace";
 
 // The URL names stay as they were, so links the agent builds (?view=overview for the plan) keep working.
-const views = ["progress", "overview", "analytics", "agents", "tools", "settings", "activity", "tasks"] as const;
+const views = ["progress", "overview", "instructions", "analytics", "agents", "tools", "settings", "activity", "tasks"] as const;
 type View = typeof views[number];
 
 const tabs: { label: string; view: View; also?: View[]; icon: typeof LayoutGrid }[] = [
   { label: "Overview", view: "progress", also: ["activity", "tasks"], icon: LayoutGrid },
   { label: "Plan", view: "overview", icon: MapIcon },
+  { label: "Instructions", view: "instructions", icon: ScrollText },
   { label: "Results", view: "analytics", icon: ChartNoAxesColumn },
   { label: "Agents", view: "agents", icon: Bot },
   { label: "Setup", view: "tools", also: ["settings"], icon: Settings },
@@ -41,6 +42,7 @@ export function CampaignDetail({
   overview,
   dashboard,
   agents,
+  instructions,
   agentNames,
   tone,
   waiting,
@@ -53,6 +55,8 @@ export function CampaignDetail({
   /** The Overview tab: what's waiting for the reviewer and the agents' activity. */
   dashboard: ReactNode;
   agents: ReactNode;
+  /** The Instructions tab: the owner's standing instructions, read only while the tab is open. */
+  instructions?: ReactNode;
   agentNames: Record<string, string>;
   /** The campaign's colour, the same as its card on the dashboard. */
   tone: HarborTone;
@@ -186,6 +190,7 @@ export function CampaignDetail({
           </CampaignPlanEditor>
           : overview}
       </>}
+      {view === "instructions" && <div className="set-page">{instructions}</div>}
       {view === "analytics" && <WorkspaceAnalytics key={campaign.id} id={campaign.id} />}
       {view === "agents" && <>
         {agents}

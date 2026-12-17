@@ -46,7 +46,7 @@ from .channels import ChannelSettingsError, read_channel_settings, update_channe
 from .custom_mcp import MCPCheckError, check_tools
 from . import integration_bindings as bindings
 from . import composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
-from . import default_tools, owner_time, plan_flow, previews, task_trace, uploads, wordpress_brand
+from . import campaign_instructions, default_tools, owner_time, plan_flow, previews, task_trace, uploads, wordpress_brand
 from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
 from .kanban_projection import progress_content, progress_task, progress_text, progress_timestamp
@@ -526,7 +526,7 @@ def project(collection, source, directory, record_id=None, *, home):
             "board": string(data.get("kanban_board_name")) or string(data.get("kanban_board")),
             "installationState": installation, "model": model_name(data.get("model")),
             "mode": string(data.get("mode"), "approve"), "lifecycleState": lifecycle,
-            **campaign_app_login(home, data),
+            **campaign_app_login(home, data), **campaign_instructions.projection(data, directory),
         }
     jobs = data.get("jobs")
     return {
@@ -2652,12 +2652,10 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             return self.reply(200, {"status": "ok"})
-        if self.path == external_mcp.ADMIN_PATH:
-            return external_mcp.serve_admin(self)
-        if self.path == default_tools.PATH:
-            return default_tools.serve(self)
-        if self.path == owner_time.PATH:
-            return owner_time.serve(self)
+        served = {external_mcp.ADMIN_PATH: external_mcp.serve_admin, default_tools.PATH: default_tools.serve,
+                  owner_time.PATH: owner_time.serve}.get(self.path) or campaign_instructions.route(self.path)
+        if served:
+            return served(self)
         if self.path in (model_catalog.PATH, model_catalog.PATH + "?refresh=1"):
             refresh = self.path.endswith("?refresh=1")
             return reply_with(self, lambda: model_catalog.catalog(self.server.root.parent, refresh=refresh))
@@ -3075,6 +3073,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
     def do_PUT(self):
         if self.path == "/workspace/channels":
             return self.put_channels()
+        if served := campaign_instructions.route(self.path):
+            return served(self)
         if self.path.startswith(uploads.CHUNKED_PATH + "/"):
             return uploads.serve_chunk(self)
         path = re.fullmatch(r"/workspace/([^/]+)/([^/]+)(/knowledge|/config|/plan|/lifecycle|/mode)?", self.path)
