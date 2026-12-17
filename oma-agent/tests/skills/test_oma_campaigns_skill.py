@@ -1682,7 +1682,8 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
         job = jobs[job_id]["job"]
         assert parse_schedule(job["schedule"])["kind"] == "cron"
         assert "Verified LinkedIn comments" in job["prompt"]
-        assert "Do not post or send messages" in job["prompt"]
+        assert "Do not post, or send messages to people" in job["prompt"]
+        assert "team message to another OMA campaign's team lead (`message`) is fine" in job["prompt"]
         assert "OMA publication workflow" in job["prompt"]
         assert "publication mode" not in job["prompt"]
     assert jobs["campaign-review"]["job"]["schedule"].split()[2:] == ["*"] * 3  # the team lead reviews daily
