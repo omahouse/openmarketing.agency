@@ -151,12 +151,15 @@ def validate_rows(rows, measure: dict, campaign_id: str) -> list[dict]:
 
 
 def _servers(profile: Path) -> dict:
-    """The analyst profile's MCP routes with their ${VAR} headers filled from its environment."""
+    """The profile's MCP routes with their ${VAR} headers filled from its environment.
+
+    The profile's own `.env` wins: the gateway runs scheduled watchers and collectors with the
+    default agent's environment, and its OMA_MCP_KEY is not the campaign's route key."""
     from agent.secret_scope import load_env_file
 
     config = read_mapping(_member(profile, "config.yaml"))
     try:
-        env = {**load_env_file(_member(profile, ".env")), **os.environ}
+        env = {**os.environ, **load_env_file(_member(profile, ".env"))}
     except (OSError, ValueError):
         env = dict(os.environ)
     servers = {}
