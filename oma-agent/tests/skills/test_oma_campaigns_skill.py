@@ -1693,6 +1693,7 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
     ("founder-posts", "daily", None),        # already daily: kept
     ("buying-intent-listening", "daily", None),
     ("tutorials", "daily", None),
+    ("directory-listings", "2/day", None),  # listings keep their pace by program; two reviews a day, not 2n
 ])
 def test_team_lead_review_runs_at_least_daily(bundle, run_campaign_script, play, cadence, raised_from):
     from hermes_cli._startup_fast import project_root_str

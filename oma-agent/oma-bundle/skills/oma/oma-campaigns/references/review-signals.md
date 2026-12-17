@@ -38,6 +38,7 @@ The orchestrator's `campaign-review` keeps the board on the plan's pace, so its 
 - At least once a day, even when the plan ships less often (two articles a week still gets a daily review).
 - When the plan ships `n` items a day across all its channels (posts, articles, emails, replies the plan schedules), run it `2n` times a day, spread evenly over the day. Three posts a day means six reviews, about every four hours; one a day means two.
 - Count from the plan as saved; when the plan's pace changes, change the schedule with it.
+- Directory listings are not slots ([pace](directory-listings.md#pace-five-to-start-then-three-a-day)): a listings campaign reviews twice a day, since the `directory-listings` play's `shortlist.py` keeps their pace and card completions wake the team lead in between.
 
 This applies only to the orchestrator's `campaign-review`. Activity checks keep their own cadence (hourly for social and community), and weekly performance reviews stay weekly.
 
