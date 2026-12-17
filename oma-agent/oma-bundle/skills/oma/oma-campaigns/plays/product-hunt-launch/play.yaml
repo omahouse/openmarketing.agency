@@ -1,7 +1,7 @@
 id: product-hunt-launch
 version: 3
 name: Product Hunt Launch
-summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; notes the maker answers every comment from in their own words; and a fallback when the launch isn't featured. Social posts are the brand's social campaign's work; this campaign hands it the launch plan and the film through campaign messages.
+summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. Social posts are the brand's social campaign's work; this campaign hands it the launch plan and the film through campaign messages.
 ideas: [109, 110]
 example: example.md
 pairs_with: [founder-posts, seo-blog-engine]
@@ -87,8 +87,8 @@ deliverables:
   - {id: site-badge, what: "Product Hunt badge and launch banner on the site, as a pull request", cadence: once, owner: writer, approval: per_item}
   - {id: first-comment-notes, what: "Notes the writer drafts the first comment and the Forums thread from (maker-notes)", cadence: once, owner: researcher, approval: none}
   - {id: forum-thread, what: "The drafted Forums thread as a kit with Copy and an Open Forums link; the maker posts it once the launch is scheduled", cadence: once, owner: writer, approval: none}
-  - {id: daily-picks, what: "Three to five launches in the product's topics for the maker to comment on in their own words (maker-notes)", cadence: daily, owner: researcher, approval: none}
-  - {id: reply-notes, what: "Notes for each new launch comment, on a card for the maker, within 30 minutes of the read that found it (maker-notes)", cadence: per_event, owner: researcher, approval: none}
+  - {id: daily-picks, what: "Three to five launches in the product's topics, each with a finished comment the maker reads, adjusts and posts (maker-notes)", cadence: daily, owner: researcher, approval: none}
+  - {id: reply-notes, what: "A finished reply for each new launch comment, on a card for the maker to read and post, within 30 minutes of the read that found it (maker-notes)", cadence: per_event, owner: researcher, approval: none}
   - {id: launch-recap, what: "recap.py: supporters and comments in the first four hours against the estimate, featuring, rank, visits, signups, reviews, the measured share, the feedback worth acting on", cadence: once, owner: orchestrator, approval: none}
 
 jobs:

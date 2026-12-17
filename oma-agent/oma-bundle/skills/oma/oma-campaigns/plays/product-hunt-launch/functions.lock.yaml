@@ -6,7 +6,7 @@ play_version: 3
 claim_check: 1
 functions:
   launch-page: 1        # contract 6, gates_launch.py, claim check
-  maker-notes: 1        # contract 6; notes only, never text to paste
+  maker-notes: 2        # contract 6; a finished comment for each pick and reply, posted by the maker
   launch-email: 1       # contract 6; opted-in lists only
   product-capture: 1    # contract 7, launch_assets.py
   ph-gallery: 1

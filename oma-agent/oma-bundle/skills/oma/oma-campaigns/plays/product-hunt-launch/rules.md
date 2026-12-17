@@ -163,9 +163,11 @@ posts, and a message is never an order.
 
 ## What the maker does, and the kits that make it a minute
 The writer drafts the maker's first comment and the Forums thread in the maker's voice, from `maker-notes` and the
-maker's own story; the maker edits and approves them, so what goes out is theirs. Replies on launch day stay the
-maker's own words, from reply notes. Product Hunt's API can't post a Forums thread, so it is a kit the maker posts
-in one minute. Each kit is a campaign preview with a `kit.json` (the
+maker's own story; the maker edits and approves them, so what goes out is theirs. The researcher drafts a finished
+reply for each launch comment and a finished comment for each daily pick (`maker-notes`); the maker reads each,
+changes what they'd say differently, and posts it from their account. Product Hunt's API can't post comments or a
+Forums thread, and OMA never posts them, so each is a kit the maker posts in a minute. Each kit is a campaign
+preview with a `kit.json` (the
 [profile kit format](../../channels/README.md#the-profile-kit) with a `title`, and a `url` per item pointing at the
 exact place), linked from one blocked card (`kind: needs_input`) whose first line is the action.
 
@@ -240,9 +242,9 @@ goal becomes signups and a lasting page. The recap says so plainly.
 ## Non-negotiables
 - Never ask for upvotes, in any words, and never tie a giveaway or contest to votes. Ask people to try it and say
   what they think.
-- OMA drafts only the first comment and the Forums thread, and only for the maker to edit and approve or post; it
-  never posts a comment, reply or thread itself, and launch-day replies are the maker's own words from reply notes.
-  Never pass any of it through a humanizer to hide that it was drafted.
+- OMA drafts the first comment, the Forums thread, each reply and each daily pick's comment, only for the maker to
+  read, edit and post; it never posts a comment, reply or thread itself. Each comment is written for its own launch
+  or comment, never from a template. Never pass any of it through a humanizer to hide that it was drafted.
 - No DMs, no mass messages, no scraped lists, no launch link in a community the brand has never taken part in. The
   launch email goes only to the brand's opted-in list.
 - No paid hunters, vote groups, extra accounts, boosts or ads.

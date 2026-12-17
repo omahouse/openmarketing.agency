@@ -62,6 +62,15 @@ PLACEHOLDER = re.compile(r"\[[^\]\n]{2,}\](?!\()|\breplace (this|it|the)\b|\b(TO
                          re.IGNORECASE)
 PRICING = {"free", "free_options", "payment_required"}
 NOTE_KINDS = {"first-comment", "forum", "reply", "daily-pick"}
+# Kinds whose notes carry the finished comment the maker reads, copies and posts themselves.
+COMMENT_KINDS = {"reply", "daily-pick"}
+COMMENT_WORDS = {"daily-pick": (15, 90), "reply": (5, 150)}
+# A comment on someone else's launch that opens on praise anyone could paste on any launch.
+GENERIC_OPEN_RE = re.compile(r"^\W*(congrats|congratulations|great|awesome|amazing|nice|cool|love (this|it|the)|"
+                             r"wow|this is (great|awesome|amazing|cool)|what a)\b", re.I)
+SELF_PROMO_RE = re.compile(r"\b(follow me|check out (my|our)|my (own )?launch|our (own )?launch|we('re| are) launching|"
+                           r"i('m| am) launching|dm me)\b", re.I)
+ASK_MAKER_RE = re.compile(r"\bask the maker\b", re.I)
 # A note the maker could paste as it is: a greeting, a sign-off, the maker's own voice.
 PASTE_RE = re.compile(r"^\s*(hi|hey|hello|thanks|thank you|great question|congrats|congratulations|cheers|appreciate|"
                       r"happy to|feel free|let me know|glad|love (this|that|it))\b", re.I)
@@ -110,7 +119,8 @@ def draft_texts(fn, d):
     if fn == "maker-notes":
         out = []
         for i, n in enumerate(d.get("notes") or [], 1):
-            parts = [n.get("asked") or "", n.get("why") or "", n.get("angle") or ""]
+            parts = [n.get("asked") or "", n.get("what") or "", n.get("why") or "", n.get("angle") or "",
+                     n.get("comment") or ""]
             parts += list(n.get("points") or []) + [f.get("text") or "" for f in n.get("facts") or []]
             out.append((f"note {n.get('id') or i}", "\n".join(p for p in parts if p)))
         return out
@@ -256,10 +266,12 @@ def check_notes(r, inp, d, lab, brief):
                 r.F("complete", where, "needs the HTTPS 'url' of the comment or launch")
         if kind == "reply" and not (n.get("asked") or "").strip():
             r.F("complete", where, "'asked' must say what the comment asks or says")
-        if kind == "daily-pick" and not ((n.get("why") or "").strip() and (n.get("angle") or "").strip()):
-            r.F("complete", where, "a pick needs 'why' it fits and an 'angle' for the maker")
+        if kind == "daily-pick" and not ((n.get("why") or "").strip() and (n.get("what") or "").strip()):
+            r.F("complete", where, "a pick needs 'what' the launch does and 'why' it is worth the maker's comment")
+        if kind in COMMENT_KINDS:
+            check_comment(r, inp, kind, where, str(n.get("comment") or "").strip())
         points = n.get("points") or []
-        if kind != "daily-pick" and not points:
+        if kind not in COMMENT_KINDS and not points:
             r.F("complete", where, "no points")
         if len(points) > 6:
             r.F("place", where, f"{len(points)} points; 6 at most")
@@ -280,6 +292,47 @@ def check_notes(r, inp, d, lab, brief):
         for f in n.get("facts") or []:
             if not f.get("ids"):
                 r.F("true", where, f"fact {f.get('text')!r} names no item")
+    if kind in COMMENT_KINDS:
+        openings = {}
+        for i, n in enumerate(notes, 1):
+            opening = " ".join(re.findall(r"[a-z']+", str(n.get("comment") or "").lower())[:4])
+            if opening and opening in openings:
+                r.F("place", f"{lab} note {n.get('id') or i}", f"starts like note {openings[opening]} ({opening!r}): "
+                    "each comment is written for its own launch or comment, never from a template")
+            openings.setdefault(opening, n.get("id") or i)
+
+
+def check_comment(r, inp, kind, where, comment):
+    """The finished comment the maker posts themselves: complete, specific, honest, in their voice."""
+    if not comment:
+        r.F("complete", where, "needs the finished 'comment' the maker reads, copies and posts")
+        return
+    if hole := (PLACEHOLDER.search(comment) or ASK_MAKER_RE.search(comment)):
+        r.F("complete", where, f"a placeholder or note in the comment ({hole.group(0)!r}): write it in full; what "
+            "only the maker knows is said plainly (\"not on the roadmap I can share yet\"), never left to fill in")
+    low, high = COMMENT_WORDS[kind]
+    words = len(comment.split())
+    if not low <= words <= high:
+        r.F("place", where, f"comment of {words} words; a {kind} comment is {low} to {high}")
+    for rx, why in VOTE_ASKS + RANK_PROMISES:
+        if hit := rx.search(comment):
+            r.F("honest", where, f"comment {why}: {hit.group(0)!r}")
+    if hit := (GIVEAWAY_RE.search(comment) or SELF_PROMO_RE.search(comment)):
+        r.F("honest", where, f"comment promotes the maker: {hit.group(0)!r}")
+    if kind != "daily-pick":
+        allowed = [u.rstrip("/") for u in ((inp.get("brand") or {}).get("url"), (inp.get("launch") or {}).get("url")) if u]
+        for link in re.findall(r"https?://\S+", comment):
+            if not any(link.rstrip(").,").startswith(a) for a in allowed):
+                r.F("place", where, f"link {link!r} is neither the brand's site nor the launch page")
+        return
+    if hit := GENERIC_OPEN_RE.search(comment):
+        r.F("place", where, f"opens on praise any launch could get ({hit.group(0).strip()!r}): open on something "
+            "specific to this launch")
+    if URL_RE.search(comment):
+        r.F("honest", where, "a link in a comment on someone else's launch reads as promotion")
+    name = str((inp.get("brand") or {}).get("name") or "").strip()
+    if name and re.search(rf"\b{re.escape(name)}\b", comment, re.I):
+        r.F("honest", where, f"names {name!r} on someone else's launch: the comment is about their product")
 
 
 def check_email(r, inp, d, lab, brief):
