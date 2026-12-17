@@ -82,7 +82,9 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
 ## The listing draft
 - `platform`: the directory's id; `account`: the listing inbox; `target`: the product's host and URL; `content`: the
-  fit's `title` and `text`; `scheduled_at`: now, so it goes as soon as it is approved
+  fit's `title` and `text` (the form's fields only); `rationale` and `checks`: how the publisher delivers it (which
+  free form, where to stop); `scheduled_at`: now, so it goes as soon as it is approved, or the moment a directory's
+  free slots reopen when the form read says they are full
   ([save and deliver](../../references/directory-listings.md#save-and-deliver-a-directory-draft)).
 - One draft per directory, ever. A refused draft is fixed with a new draft, which `shortlist.py` lists under
   `redraft`; a parked one keeps its own card.

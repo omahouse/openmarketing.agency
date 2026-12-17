@@ -64,13 +64,16 @@ every listing worth reading.
    sentences, keep every fact. The gates compare 3-word runs with the earlier listings.
 4. `url` fields: `listing.product_url`, or a link in `listing.extra_urls` (pricing, docs) when the field asks for it.
 5. `content`: `title` is the deck's `name`; `text` is the fields as plain text (`directory.format: text`), or a JSON
-   object of the fields (`format: json`, for routes that take JSON).
+   object of the fields (`format: json`, for routes that take JSON). Only the form's fields: how to deliver it (which
+   free form, when the free slots reset, where to stop) goes in the draft's `rationale` and `checks`, never in `text`,
+   which the owner reviews and edits as the listing.
 6. `claims` name `deck` for facts the deck holds, or the item ids.
-7. **Questions the form asks** (a maker or founder story, why it was built, what was hard, what's next): answer only
-   from the deck's `about` and the items, in their words. Leave an optional question no item answers empty. Never
-   give the team motives, a history or a "we chose not to" that no item states: the claim check fails them, and a
-   whole-product claim from a line about one feature ("we left out publishing" from "you decide where to publish the
-   video") is the usual slip.
+7. **Leave out what no fact answers.** An optional field or question (open source, team size, a maker or founder
+   story, why it was built, what was hard, what's next) that no item answers stays empty: never a guessed "No" or
+   "1-10", which the claim check fails and which costs the listing a rewrite. Answer the ones the items do answer
+   from the deck's `about` and the items, in their words. Never give the team motives, a history or a "we chose not
+   to" that no item states: a whole-product claim from a line about one feature ("we left out publishing" from "you
+   decide where to publish the video") is the usual slip.
 
 ## Sample (made up)
 
