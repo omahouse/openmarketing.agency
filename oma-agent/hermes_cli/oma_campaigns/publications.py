@@ -548,15 +548,17 @@ def review_pending_publication(home: Path, campaign_id: str, publication_id: str
 
 def _page_waits_for(home: Path, campaign_id: str, draft: dict, config: dict) -> list[str]:
     """What a Product Hunt launch page still lacks before the owner can review it whole (launch_producthunt). The
-    page waits for the film's link when the campaign posts on YouTube itself or has made a launch film, which another
-    campaign (the brand's social team) may post."""
+    page waits for the film's link when the campaign posts on YouTube itself, has a video maker making the film, or
+    has made a launch film, which another campaign (the brand's social team) or the person may post. The page often
+    finishes before the film, so the film's preview existing is not enough to know one is coming."""
     if draft.get("kind") != LAUNCH_KIND or draft.get("platform") != "product-hunt":
         return []
     from hermes_cli.oma_workspace.previews import previews_root
 
     from .launch_producthunt import page_waits_for
 
-    film = (previews_root(home) / campaign_id / "launch-film").is_dir()
+    film = ((previews_root(home) / campaign_id / "launch-film").is_dir()
+            or any(str(agent).endswith("__video-maker") for agent in config.get("agents") or []))
     return page_waits_for((draft.get("content") or {}).get("text", ""),
                           video=film or "youtube" in (config.get("integrations") or []))
 
