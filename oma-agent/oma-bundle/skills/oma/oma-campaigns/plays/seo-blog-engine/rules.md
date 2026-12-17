@@ -21,7 +21,7 @@ Each article answers one buying question better than the pages that rank for it 
 - These four jobs (campaign review daily, item watch, founder questions, weekly review) are the campaign's schedule. Do not add faster model checks.
 
 ## What this campaign changes
-This campaign owns the words of the blog and which pages exist: articles, comparison pages, refreshes, and each page's title, description, H1, byline, links inside the article, and the JSON-LD types of its own articles, set through the SEO plugin's fields.
+This campaign owns the words of the blog and which pages exist: articles, comparison pages, refreshes, and each page's title, description, H1, byline, thumbnail, links inside the article, and the JSON-LD types of its own articles, set through the SEO plugin's fields.
 
 It never changes templates or site code, canonicals, redirects, sitemaps, `robots.txt`, index rules, hosts and copies of the site, page speed, or the SEO plugin's settings. Those belong to the technical campaign.
 
@@ -106,8 +106,22 @@ The card shows the page as it will look, so the publication holds the page and n
 - `content.title`: the page's `title`.
 - `content.fields`: the page fields the publisher sets, each as `{label, value}`, and for a live page with `current`, its value now: `URL` (a live page), `Slug`, `Description`, `H1`, `Byline`, `Schema` (the JSON-LD types), and for a rewrite or refresh `Updated` and `Changelog`.
 - `content.text`: only what a reader sees on the page, in Markdown: `answer`, `disclosure`, `body_md`, the FAQ once, and `sources`. When `body_md` already ends with an FAQ section, that is the FAQ; else add `faq` as one `## FAQ` section. No line about the function, the gates, the items or the edit.
+- `content.media`: the thumbnail, first (see "Thumbnails").
 - `checks`: the function and its version, the gates passed, the claim check, and the items used with their dates.
 - `rationale`: why this job, in plain words.
+
+## Thumbnails
+Each post has one thumbnail: the image the blog shows on the post and in its lists, and that search and social previews take.
+
+- Every new article and rewrite goes out with a thumbnail. A refresh or a title fix keeps the post's own thumbnail.
+- A live post with no thumbnail gets one as a thumbnail job that changes nothing else: at most 3 a week, the post with the most clicks first. It goes through approval like any other job.
+- **Style:** the blog's own. The site record keeps up to 3 of its thumbnails and one line on what they have in common, for example "paper-craft scene on a wooden table, brand colours, no text". A blog with no thumbnails gets a plain scene in the brand's colours from the brand record.
+- **Make:** the designer writes a prompt for a scene about the post's subject and calls `GEMINI_GENERATE_IMAGE` through Composio at `image_size: 2K` (about $0.07 an image). The Composio instant account makes square images only: ask for a wide scene in the middle of the frame, then crop to the blog's thumbnail shape (the shape of its existing thumbnails, else 1200 x 630). The crop is at least as wide as the blog's thumbnails. With the owner's own Gemini connection, ask for that shape directly. One image per job; a second try only when the check fails.
+- **Never in a thumbnail:** text or letter shapes, a logo or brand mark of any company, a product screen that is not real, the face of a real person.
+- **Check:** look at the image before saving it. It fails on any of the above, or when it does not match the style. A second failure saves the job without a thumbnail, and the card says so.
+- **Save:** the first image in the publication's `content.media` (`kind: image`, its `url` and `alt_text`: what the image shows, in one sentence). The card shows it as the cover.
+- **Publish:** upload it through the blog connection's image upload with the post's ID, so it becomes the featured image, and read back that the live page's `og:image` is the new file.
+- **When image generation is not available** (no credits, no connection), the job goes on without a thumbnail, its card says so, and the weekly review names it once. No card for the owner only for an image.
 
 ## Who posts
 The blog is the owner's own site, so OMA posts there once the owner approves: no platform rule limits it. A job on the blog is never "you post".
@@ -199,6 +213,8 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - A technical fault noticed and kept in a note, not sent to the technical campaign.
 - A message sent from a card, where it is refused, instead of from the review.
 - A job on a page whose canonical names another page.
+- A thumbnail with text, a logo, a made-up product screen or a real person's face.
+- A post's thumbnail replaced in a refresh or a title fix.
 - A title fix or a rewrite of a page whose title or text changed in the last 42 days.
 - A page compared or judged on the CMS post title when the live title differs.
 - A product in the brand's category cited for general advice in the brand's article.
