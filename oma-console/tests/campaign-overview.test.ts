@@ -401,8 +401,9 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   const crowded = render([blog, xReply, redditReply, reply("r1", "LocalLLaMA", "pending_approval"), reply("r2", "opensource", "pending_approval")], [],
     { items: [blocker], more: 0 });
   assert.equal(crowded.match(/role="tab"/g)?.length, 6);
-  assert.equal(crowded.match(/data-icon=""/g)?.length, 5, "with many cards, the drafts' tabs show only their marks");
-  assert.match(crowded, /data-blocked="true"[^>]*>[^]*?<span>Write the comparison page<\/span>/, "a red tab keeps its name");
+  assert.deepEqual([...crowded.matchAll(/role="tab"[^>]* title="([^"]*)">(?:(?!<\/button>).)*<span>([^<]*)<\/span><\/button>/g)].map(([, title, name]) => [title, name]),
+    ["Write the comparison page", "r/opensource", "r/LocalLLaMA", "r/selfhosted", "@dana_ships", "WordPress"].map((name) => [name, name]),
+    "however many cards wait, every tab has its name: the tabs narrow, and the name shows on hover");
 });
 
 test("holds the campaign's chat beside what needs the reviewer, with Ask for changes pointed at it", () => {
