@@ -493,6 +493,66 @@ def test_product_hunt_asks_to_connect_when_it_is_not_signed_in(tmp_path):
     assert raised.value.next_step == "reconnect" and "Connect Product Hunt" in str(raised.value)
 
 
+class _Composio:
+    """Composio's router with three Product Hunt sign-ins: a call that names none of them is refused."""
+
+    users = {"product_hunt_mcp_a": "founder", "product_hunt_mcp_b": "demoapp", "product_hunt_mcp_c": "otherbrand"}
+
+    def __init__(self):
+        self.accounts = []
+
+    def __call__(self, home, tool, arguments):
+        step = arguments["tools"][0]
+        self.accounts.append(step.get("account"))
+        if step.get("account") is None:
+            body = {"successful": False, "data": {"results": [{"error": "Multiple product_hunt_mcp accounts connected. "
+                    "Specify which to use via the 'account' field:\n" + "\n".join(f'- "{a}"' for a in self.users),
+                    "tool_slug": step["tool_slug"], "index": 0}]}}
+        else:
+            user = {"id": "42", "username": self.users[step["account"]], "scopes": ["launches:write"]}
+            body = {"successful": True, "data": {"results": [{"response": {"successful": True, "data": {
+                "data": user, "status": "ok"}}, "tool_slug": step["tool_slug"], "index": 0}]}}
+        return type("Result", (), {"structured_content": None,
+                                   "content": [type("Text", (), {"text": json.dumps(body)})()]})()
+
+
+def test_product_hunt_launches_from_the_approved_account_when_several_are_signed_in(tmp_path, monkeypatch):
+    from hermes_cli.oma_campaigns import launch_producthunt
+
+    router = _Composio()
+    monkeypatch.setattr(launch_producthunt, "_call_router", router)
+    monkeypatch.setattr(ProductHuntProvider, "_direct_tokens", lambda self: False)
+    provider = ProductHuntProvider(tmp_path)
+    assert provider.mailbox(MAILBOX, handle="@demoapp") == "product_hunt_mcp_b"
+    provider._call("get_my_account", {})
+    assert router.accounts[-1] == "product_hunt_mcp_b", "every later step uses the chosen sign-in"
+    # The next step of the same launch starts from the stored sign-in.
+    again = ProductHuntProvider(tmp_path)
+    assert again.mailbox(MAILBOX, "product_hunt_mcp_b") == "product_hunt_mcp_b"
+
+    with pytest.raises(DirectoryProviderError) as raised:
+        ProductHuntProvider(tmp_path).mailbox(MAILBOX)
+    assert raised.value.next_step == "revise" and "@founder, @demoapp, @otherbrand" in str(raised.value)
+    with pytest.raises(DirectoryProviderError) as raised:
+        ProductHuntProvider(tmp_path).mailbox(MAILBOX, handle="someoneelse")
+    assert raised.value.next_step == "reconnect" and "is @someoneelse" in str(raised.value)
+    # A single sign-in that is not the approved account never launches it.
+    with pytest.raises(DirectoryProviderError) as raised:
+        ProductHuntProvider(tmp_path).mailbox(MAILBOX, "product_hunt_mcp_a", handle="demoapp")
+    assert "is @founder, not @demoapp" in str(raised.value)
+
+
+def test_a_product_hunt_launch_may_name_the_account_that_launches_it():
+    from hermes_cli.oma_campaigns.launch_producthunt import maker_handle
+
+    named = {**HUNT, "maker_handle": "@DemoApp"}
+    assert producthunt_details(json.dumps(named), PRODUCT)["maker_handle"] == "@DemoApp"
+    assert maker_handle(json.dumps(named)) == "demoapp"
+    assert maker_handle(json.dumps(HUNT)) is None
+    with pytest.raises(ValueError, match="maker_handle"):
+        producthunt_details(json.dumps({**HUNT, "maker_handle": "not a handle"}), PRODUCT)
+
+
 def test_the_launch_page_is_the_public_post_not_the_editor():
     assert public_launch_url({"url": "https://www.producthunt.com/launches/L1/edit",
                               "post": {"url": "https://www.producthunt.com/posts/demo"}}) == \

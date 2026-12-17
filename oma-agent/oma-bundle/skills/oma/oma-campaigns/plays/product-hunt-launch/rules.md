@@ -52,7 +52,8 @@ when `plan.py` adds them. A short plan does the same work in parallel; it never 
 - Designer: from day 2, `product-capture`; days 4 to 6, `ph-gallery` in the order the study found.
 - Video maker: days 4 to 7, `launch-film`, then its 9:16 cut.
 - Writer: the profile kit on day 2; `launch-page` with the drafted first comment on days 4 to 5 (topics read with
-  `get_launch_context` `topic=` just before drafting).
+  `get_launch_context` `topic=` just before drafting). The saved launch carries `maker_handle`, the Product Hunt
+  username the maker launches from, so the launch goes out from that account even when several are connected.
 - Researcher: the first-comment and Forums notes (`maker-notes`) by day 5, from the study and the maker's story
   (`maker_story`, asked with the maker's profile and hours; when the maker gives none, the notes work from the
   product facts). The writer drafts the first comment from them into the launch page, where the maker edits and

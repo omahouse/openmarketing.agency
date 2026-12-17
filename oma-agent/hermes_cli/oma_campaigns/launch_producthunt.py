@@ -26,7 +26,11 @@ _SLUG = "PRODUCT_HUNT_MCP_"
 _MULTI = "COMPOSIO_MULTI_EXECUTE_TOOL"
 _MAX_BODY = 4 * 1024 * 1024
 _FIELDS = {"tagline", "description", "first_comment", "pricing", "topics", "thumbnail_url", "gallery_urls",
-           "launch_date", "additional_links", "maker", "twitter_handle", "video_url", "without_video"}
+           "launch_date", "additional_links", "maker", "twitter_handle", "video_url", "without_video", "maker_handle"}
+_HANDLE = re.compile(r"@?([A-Za-z0-9_]{1,40})\Z")
+# Composio's answer when several Product Hunt sign-ins are connected and the call names none of them.
+_SEVERAL = re.compile(r"Multiple product_hunt_mcp accounts connected")
+_ACCOUNT_ID = re.compile(r"product_hunt_mcp_[A-Za-z0-9_-]{1,64}")
 _REQUIRED = {"tagline", "description", "pricing", "topics", "thumbnail_url"}
 _PRICING = ("free", "free_options", "payment_required")
 _LAUNCH_ID = re.compile(r"[A-Za-z0-9-]{1,64}\Z")
@@ -43,6 +47,14 @@ class ProductHuntError(DirectoryProviderError):
     def __init__(self, code: str, message: str, **flags):
         super().__init__(message, **flags)
         self.code = code
+
+
+class _SeveralAccounts(DirectoryProviderError):
+    """Composio holds several Product Hunt sign-ins and the call named none; `accounts` are their ids."""
+
+    def __init__(self, accounts: list[str]):
+        super().__init__(_CONNECT, needs_action=True, next_step="reconnect")
+        self.accounts = accounts
 
 
 def _text(value: object, minimum: int, maximum: int) -> bool:
@@ -81,8 +93,8 @@ def validate_details(description: str, url: str) -> dict:
         raise ValueError("Product Hunt needs the approved launch fields as JSON.") from None
     if not isinstance(data, dict) or not _REQUIRED <= data.keys() <= _FIELDS:
         raise ValueError("Product Hunt needs tagline, description, pricing, topics and thumbnail_url, with optional "
-                         "first_comment, gallery_urls, launch_date, additional_links, maker, twitter_handle, video_url "
-                         "and without_video.")
+                         "first_comment, gallery_urls, launch_date, additional_links, maker, twitter_handle, video_url, "
+                         "without_video and maker_handle.")
     if not _text(data["tagline"], 1, 60) or "\n" in data["tagline"] or "\r" in data["tagline"]:
         raise ValueError("Product Hunt needs a one-line tagline of 1 to 60 characters.")
     if not _text(data["description"], 1, 500):
@@ -116,7 +128,21 @@ def validate_details(description: str, url: str) -> dict:
         raise ValueError("Product Hunt's maker is true or false.")
     if "twitter_handle" in data and not _text(data["twitter_handle"], 1, 100):
         raise ValueError("Product Hunt's twitter_handle is up to 100 characters.")
+    # `maker_handle` is the Product Hunt username that launches, so OMA uses that sign-in and no other.
+    if "maker_handle" in data and not (isinstance(data["maker_handle"], str) and _HANDLE.fullmatch(data["maker_handle"])):
+        raise ValueError("Product Hunt's maker_handle is the launching account's username, such as useadlume.")
     return data
+
+
+def maker_handle(description: str) -> str | None:
+    """The approved launch's Product Hunt username, without the @, when the draft names one."""
+    try:
+        data = json.loads(description)
+    except (TypeError, ValueError, RecursionError):
+        return None
+    found = data.get("maker_handle") if isinstance(data, dict) else None
+    match = _HANDLE.fullmatch(found) if isinstance(found, str) else None
+    return match.group(1).casefold() if match else None
 
 
 # What a Product Hunt visitor sees beyond the required fields. A launch page missing any of them is kept out of
@@ -224,6 +250,8 @@ class ProductHuntProvider:
         self._call_tool = call
         self._sleep = sleep
         self._clock = clock
+        # The Composio sign-in to use when several are connected, chosen by `mailbox`.
+        self._account: str | None = None
 
     # Transport ---------------------------------------------------------------------------------
 
@@ -268,12 +296,20 @@ class ProductHuntProvider:
 
     def _composio(self, tool: str, arguments: dict) -> dict | None:
         slug = _SLUG + tool.upper()
+        step = {"tool_slug": slug, "arguments": arguments}
+        if self._account:
+            step["account"] = self._account
         result = _call_router(self.home, _MULTI, {
-            "tools": [{"tool_slug": slug, "arguments": arguments}], "sync_response_to_workbench": False,
+            "tools": [step], "sync_response_to_workbench": False,
             "thought": "Run the approved product launch step.",
             "current_step": "PROCESSING_PRODUCT_LAUNCH", "current_step_metric": "1/1 tools",
         })
-        return _composio_payload(result, slug)
+        payload = _composio_payload(result, slug)
+        if payload is None and not self._account:
+            text = json.dumps(_result_payload(result), default=str)[:20_000]
+            if _SEVERAL.search(text):
+                raise _SeveralAccounts(list(dict.fromkeys(_ACCOUNT_ID.findall(text))))
+        return payload
 
     def _call(self, tool: str, arguments: dict, *, may_write: bool = False) -> dict:
         try:
@@ -283,6 +319,8 @@ class ProductHuntProvider:
                 payload = self._direct(tool, arguments)
             else:
                 payload = self._composio(tool, arguments)
+        except _SeveralAccounts:
+            raise
         except DirectoryProviderError as error:
             raise DirectoryProviderError(str(error), may_have_written=may_write) from None
         except Exception:
@@ -306,17 +344,53 @@ class ProductHuntProvider:
 
     # Route interface ---------------------------------------------------------------------------
 
-    def mailbox(self, address: str, account_id: str | None = None) -> None:
-        """Product Hunt signs in with OAuth, not an inbox: confirm the connection instead."""
+    def mailbox(self, address: str, account_id: str | None = None, *, handle: str | None = None) -> str | None:
+        """Product Hunt signs in with OAuth, not an inbox: confirm the connection instead.
+
+        With several Composio sign-ins, use the one whose username is the launch's `handle`, and return its id so
+        every later step of the same launch uses it. A sign-in that isn't the approved handle never launches it.
+        """
+        if account_id and _ACCOUNT_ID.fullmatch(account_id):
+            self._account = account_id
         try:
             account = self._call("get_my_account", {})
+        except _SeveralAccounts as several:
+            account = self._choose(several.accounts, handle)
         except ProductHuntError:
             raise
         except DirectoryProviderError:
             raise DirectoryProviderError(_CONNECT, needs_action=True, next_step="reconnect") from None
+        username = str(account.get("username") or "").casefold()
+        if handle and username and username != handle.casefold().lstrip("@"):
+            raise DirectoryProviderError(f"The connected Product Hunt account is @{username}, not @{handle.lstrip('@')} "
+                                         "that this launch was approved for. Connect @" + handle.lstrip("@")
+                                         + " in Campaign > Tools.", needs_action=True, next_step="reconnect")
         if "launches:write" not in (account.get("scopes") or ["launches:write"]):
             raise DirectoryProviderError("Reconnect Product Hunt with permission to write launches.",
                                          needs_action=True, next_step="reconnect")
+        return self._account
+
+    def _choose(self, accounts: list[str], handle: str | None) -> dict:
+        """Read each connected sign-in's username and keep the one that launches."""
+        found = {}
+        for candidate in accounts:
+            self._account = candidate
+            try:
+                account = self._call("get_my_account", {})
+            except DirectoryProviderError:
+                continue
+            username = str(account.get("username") or "").casefold()
+            found[username] = (candidate, account)
+            if handle and username == handle.casefold().lstrip("@"):
+                return account
+        self._account = None
+        names = ", ".join("@" + name for name in found if name) or "several accounts"
+        if handle:
+            raise DirectoryProviderError(f"None of the connected Product Hunt accounts ({names}) is @{handle.lstrip('@')}. "
+                                         "Connect it in Campaign > Tools.", needs_action=True, next_step="reconnect")
+        raise DirectoryProviderError(f"Several Product Hunt accounts are connected ({names}). Revise the launch with "
+                                     "maker_handle set to the username that launches, and approve it again.",
+                                     needs_action=True, next_step="revise")
 
     def _receipt(self, launch: dict) -> dict:
         launch_id = launch.get("launch_id")
