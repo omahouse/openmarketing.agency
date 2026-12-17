@@ -4,8 +4,8 @@
  */
 
 import type { BlockQuestion } from "@/lib/block-questions";
-import { blockedReason, type TaskBoard } from "../tasks";
-import { blockerText, campaignBoard } from "./campaign-blockers";
+import { blockedReason, type TaskBoard, type TaskThread } from "../tasks";
+import { blockerText, campaignBoard, taskThread } from "./campaign-blockers";
 import { readTaskPreviews, type TaskPreview } from "./task-previews";
 import { listWorkspaceTasks, readWorkspaceTask } from "./workspace-tasks";
 
@@ -26,10 +26,6 @@ export type BlockedTask = {
   stopped: boolean;
   /** Why it stopped in the agent's or the worker's own words, for the technical details. */
   reason: string;
-  /** The newest comment's plain words, when they say something new. */
-  latest?: string;
-  /** Raw text kept out of the card: the newest comment when it isn't plain, for the technical details. */
-  technical?: string;
   /** The question or step in the agent's own words, when it says more than the summary: a person step's instructions. */
   details?: string;
   /** Campaign previews the task links, read whole: a profile kit's fields and pictures, or another preview's files. */
@@ -37,7 +33,7 @@ export type BlockedTask = {
   /** The open blocker an answer must still match, and when it started; absent when the task's detail couldn't be read. */
   block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null };
   createdAt: number | null;
-};
+} & TaskThread;
 
 export type BlockedTasks = { items: BlockedTask[]; more: number; error?: string };
 
@@ -68,7 +64,7 @@ async function blockedTask(board: TaskBoard, task: TaskBoard["tasks"][number], c
     .catch(() => []) : [];
   return {
     board: board.slug, boardName: board.name, id: task.id, title: task.title || "Untitled task", assignee: task.assignee,
-    createdAt: task.createdAt, ...text, ...(details && { details }), ...(linked.length && { previews: linked }),
+    createdAt: task.createdAt, ...text, ...taskThread(detail), ...(details && { details }), ...(linked.length && { previews: linked }),
     ...(campaign && { campaign }), ...(detail?.block && { block: detail.block }),
   };
 }

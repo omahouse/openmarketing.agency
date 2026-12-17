@@ -20,6 +20,7 @@ from pm.environments import project_python
 
 from . import uploads
 from .errors import WorkspaceError
+from .kanban_projection import progress_excerpt
 from .paths import managed_path, open_directory, read_file
 from .process import run_campaign_command
 
@@ -62,7 +63,7 @@ def _block_reason(conn: sqlite3.Connection, task: kanban_db.Task) -> str:
         return ""
     for event in reversed(kanban_db.list_events(conn, task.id)):
         if event.kind == "blocked":
-            return _text((event.payload or {}).get("reason"), 1000)
+            return progress_excerpt((event.payload or {}).get("reason"), 4000)
     return ""
 
 

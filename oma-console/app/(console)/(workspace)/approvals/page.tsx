@@ -14,6 +14,7 @@ import "@/components/workspace-document.css";
 import "@/components/publication-editor.css";
 import "@/components/native-preview.css";
 import "@/components/block-questions-form.css";
+import "@/components/task-thread.css";
 import "./approvals.css";
 
 export const metadata = { title: "Approvals" };

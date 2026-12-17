@@ -6,10 +6,22 @@ interface KanbanBodyProps {
   originalLabel: string;
   className?: string;
   plain?: boolean;
+  /**
+   * Show the summary and the full body together, with no fold around the body. A blocked task's thread opens inside
+   * its own fold, so a second one would hide what the person opened it to read.
+   */
+  expanded?: boolean;
 }
 
-export function KanbanBody({ body, userSummary, originalLabel, className, plain }: KanbanBodyProps) {
+export function KanbanBody({ body, userSummary, originalLabel, className, plain, expanded }: KanbanBodyProps) {
   const summary = userSummary?.trim();
+  if (expanded) {
+    const full = body.trim() && body.trim() !== summary ? body : "";
+    return <>
+      {summary && <p className={"kanban-summary" + (className ? " " + className : "")}>{summary}</p>}
+      {full && <MarkdownContent text={full} className={className} plain={plain} />}
+    </>;
+  }
   if (!summary) return body ? <MarkdownContent text={body} className={className} plain={plain} /> : null;
   return (
     <>

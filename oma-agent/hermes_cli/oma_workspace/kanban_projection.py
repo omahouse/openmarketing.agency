@@ -13,6 +13,16 @@ def progress_content(value, limit):
     return redact_credential_shapes(value, force=True, redact_url_credentials=True).strip()[:limit]
 
 
+def progress_excerpt(value, limit):
+    """Prose a person reads, such as an agent's step-by-step instructions: a cut ends on a word, with an ellipsis."""
+    text = progress_content(value, None)
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    space = max(cut.rfind(" "), cut.rfind("\n"))
+    return (cut[:space] if space > limit // 2 else cut).rstrip(" \n,;:—–-") + "…"
+
+
 def progress_timestamp(value):
     return value if type(value) is int and 0 < value < 253402300800 else None
 
