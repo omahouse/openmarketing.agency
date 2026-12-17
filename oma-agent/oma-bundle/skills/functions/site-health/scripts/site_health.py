@@ -273,6 +273,9 @@ class Page(HTMLParser):
             self._grab[1].append(data)
 
 
+OLD_VERSION = re.compile(r"/(archive|legacy|old|v?\d+\.(\d+|x)[\w.-]*)/")
+
+
 def noindex(page, headers, bot="googlebot"):
     """Why this bot may not index the page, or None. A rule with the bot's name counts, and so does a general one."""
     for part in headers.get("x-robots-tag", "").lower().split(","):
@@ -613,7 +616,9 @@ def crawl(site, web, mode, search=None, inspect=None, only=None):
         else:
             page = pages.get(url, (None, None))[0]
             if page and noindex(page, reply.headers):
-                found.add("sitemap-noindex", "P1", scope, "The sitemap lists pages that say noindex", {"url": url}, checked=from_map[scope], route="cms-or-code")
+                # docs platforms keep a hidden old version in the sitemap, and nobody can take it out there
+                if not OLD_VERSION.search(urlsplit(url).path):
+                    found.add("sitemap-noindex", "P1", scope, "The sitemap lists pages that say noindex", {"url": url}, checked=from_map[scope], route="cms-or-code")
             elif page and page.canonical and slashless(page.canonical) != slashless(url):
                 found.add("sitemap-not-canonical", "P1", scope, "The sitemap lists pages that name another page as the main one",
                           {"url": url, "canonical": page.canonical}, checked=from_map[scope], route="cms-or-code")
@@ -690,7 +695,7 @@ def crawl(site, web, mode, search=None, inspect=None, only=None):
     if mode == "full" and only is None:
         indexable = [end for end, (page, reply) in pages.items() if not noindex(page, reply.headers)
                      and (not page.canonical or slashless(page.canonical) == slashless(end))]
-        old = [end for end in indexable if re.search(r"/(archive|legacy|old|v?\d+\.(\d+|x)[\w.-]*)/", urlsplit(end).path)]
+        old = [end for end in indexable if OLD_VERSION.search(urlsplit(end).path)]
         parts = [end for end in indexable if re.search(r"/(elementor-hf|elementor_library|elementskit_template|wp_block|fl-builder-template|et_pb_layout)/", urlsplit(end).path)]
         for end in old:
             found.add("old-version-indexable", "P1", template(end), "Pages of an old version can win in search over the current page",

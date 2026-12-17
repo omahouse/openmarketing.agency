@@ -40,6 +40,7 @@ The script finds and counts. You find the hosts, explain the causes and decide n
 For each new issue, find the cause before anyone writes a fix. Read the files with `show`, not by hand: a snapshot can be very large.
 - Read the examples in the raw HTML and the headers (`curl -sI`, `curl -s`), not in a browser.
 - Say which part makes the fault: the app's code, a setting in the CMS, the SEO plugin, the proxy between them, the hosting, or the CDN. Prove it with one header, file or setting.
+- A site can answer with a different address for each host name it is asked through. Ask for the same page or for `/wp-json/` through two host names before you blame a setting: when each names its own host, no saved address is wrong, and the cause is that the second host is open.
 - Two issues with the same cause get one fix. Name both.
 - When two causes are possible, write both and the test that separates them.
 

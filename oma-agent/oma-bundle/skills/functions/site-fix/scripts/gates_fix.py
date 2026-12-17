@@ -104,6 +104,12 @@ def check(given, out):
             fail("tested", "the change has code: give `tested` with what, source (what the code gets from the software it hooks into) and the result of running it")
     if re.search(r"sitemap/entry|wpseo_sitemap_entry", everything) and not re.search(r"\[\s*['\"]loc['\"]\s*\]", everything):
         fail("sitemap-hook", "this hook passes a list with the address in `loc`; a function for texts stops the sitemap with a fatal error")
+    if re.search(r"\b(siteurl|WP_HOME|WP_SITEURL)\b|WordPress Address|Site Address|permalink_structure", text_of(change), re.I):
+        fail("site-address", "never change the address settings of a WordPress that another app loads: it can take the blog, its admin and OMA's connection down")
+    if "add_filter" in text_of(change) and not re.search(r"\b(cache|purge)", text_of(change), re.I):
+        fail("cache", "add the step that clears the page cache and the SEO plugin's sitemap copy before the checks, or the owner still sees the old page after a good fix")
+    if "add_filter" in text_of(change) and re.search(r"PHP_URL_HOST|HTTP_HOST['\"]|SERVER_NAME", text_of(change)):
+        fail("host-condition", "take the host name condition out of the filter: WordPress can pass another host than the live page shows, and then the code does nothing without an error")
     if re.search(r"functions\.php", everything):
         fail("theme", "put WordPress code in its own file in wp-content/mu-plugins, not in the theme's functions.php")
     if re.search(r"createElement\(|document\.(head|querySelector|title)|appendChild|tag ?manager|googletagmanager", everything, re.I):

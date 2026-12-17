@@ -21,15 +21,16 @@ The first two weeks or so are a clean-up, with a fix on most days. After that th
 ## Setup
 - Read first, ask once. The systems, the hosting companies, the SEO plugin and most hosts are in the headers, the HTML and the connected tools.
 - A hosting company gives each site a second address. For each company that `discover` names, find this site's address: in the connected CMS or hosting tool (the address it connects to is often the temporary one), in the repository's deployments, or with a search for an exact sentence from a page. A copy that nobody knows is the most common serious fault.
-- The setup note goes to the owner once, with the first results in it: the P0 issues, the number of other issues, and the connections that let OMA make the fixes itself, each with what it unlocks ("GitHub: OMA opens the fix for your app as a pull request"). Never ask for a password or a key.
+- The setup note goes to the owner once, with the first results in it: the P0 issues, the number of other issues, and the connections that let OMA make the fixes itself, each with what it unlocks ("GitHub: OMA opens the fix for your app as a pull request"). Never ask for a password or a key. The note offers no change and has no "Do it": it says what was found, and that each fix comes on its own card.
 - Work goes on while a connection is missing. The fix for that system becomes the owner's steps.
 
 ## From issue to fix
 1. Take the open issue at the top of `report`: P0 first, then by rank. Skip issues that wait for the owner. The owner's time is the scarce thing: a fix that costs them more work than it is worth goes to `accepted` with one line in the monthly note, not to a card.
 2. Join all issues with the same cause. They get one fix and one card.
-3. The cause must be proven by the auditor: a header, a file or a setting that shows it. No fix from a guess.
-4. The engineer calls the pinned `site-fix` with the issues, the cause, the stack and the files as they are now, and runs its gates. A FAIL goes back to the function once. After a second FAIL the card says what is missing.
-5. Save it by its route:
+3. **A yes needs a finished fix.** Only a fix card offers "Do it" or "Done", and only when the fix is written: the exact setting, its value now, the new value, the risk, the undo, and passed gates. No card says "the fix is ready" before that, and no card describes a change in general words and asks for a yes. "Do it" means that OMA can and will make the change with a connected tool. When the owner makes the change, the answer is "Done", and the card never says that OMA applies it. One card for one fix. When a fix is corrected, the orchestrator makes a new card with the whole corrected fix and closes the old card with a link to it. A comment under the old text is not a correction: the owner copies what the card shows.
+4. The cause must be proven by the auditor: a header, a file or a setting that shows it. No fix from a guess.
+5. The engineer calls the pinned `site-fix` with the issues, the cause, the stack and the files as they are now, and runs its gates. A FAIL goes back to the function once. After a second FAIL the card says what is missing. Before a pull request is saved, read the open pull requests that change the same file. Two can merge without a conflict and still break each other: two blocks with the same name in one settings file, and only one counts. Then say on the approval which one to merge first, and correct the other after that.
+6. Save it by its route:
 
 | Route | How it is saved | What the approval means |
 |---|---|---|
@@ -38,9 +39,9 @@ The first two weeks or so are a clean-up, with a fix on most days. After that th
 | `tool`, a setting of the site, the hosting or the CDN | The card blocks for the owner with the setting, its value now and the new value. Answers: "Do it", "Not now", "We want it this way" | "Do it" lets the publisher change that one setting |
 | `owner-steps` | The card blocks for the owner with the steps. Answers: "Done", "Not now", "We want it this way" | OMA tests it after "Done", and every day without an answer |
 
-6. `mark` the issues `proposed` with the publication or card, and `applied` when it is merged or changed.
-7. An issue with the route `decision` is a question, not a fix: the orchestrator asks the owner on a card, with the numbers, the choices and one advice. The engineer writes a fix only after the answer.
-8. "We want it this way" is a decision: add it to `accepted` in `SITE.json` with the date, and `mark` it `accepted`. Never raise it again.
+7. `mark` the issues `proposed` with the publication or card, and `applied` when it is merged or changed.
+8. An issue with the route `decision` is a question, not a fix. The orchestrator asks the owner on a card, with the numbers for the whole set: pages, visits and impressions in 28 days, their share of all visits, and how many pages have visits or impressions. For a large set of similar pages the choices are, in this order: keep them all (your advice when the set brings visits); take out only pages with no impression in 90 days; make the pages differ more. Never offer to remove the whole set when it brings visits, and never call a page with impressions useless. The engineer writes a fix only after the answer.
+9. "We want it this way" is a decision: add it to `accepted` in `SITE.json` with the date, and `mark` it `accepted`. Never raise it again.
 
 A fix that waits for the owner is not in progress: the review starts the next one. At most 3 fixes wait. When 3 wait, no new fix starts, except a P0.
 
@@ -77,6 +78,7 @@ Look in `oma/campaigns/` for a campaign from the `seo-blog-engine` play. The tea
 - **OMA opens pull requests and never merges them.** No merge, no auto-merge, no push or file write to the main branch, in any mode, also when the fix is urgent, small or already approved. An approval opens the pull request; it is not a yes to merge. The owner merges on GitHub.
 - Fix the source. Never change a canonical, a noindex, a redirect or a title with a script in the browser or a tag manager.
 - Never add `Disallow: /` or a site-wide noindex. Never close a host with robots.txt alone.
+- Never change, or offer to change, the WordPress Address, the Site Address, the main host name or the permalink structure of a blog that another app loads. It can take the blog down, lock the owner out and cut OMA's own connection.
 - A rule for a copy applies only to the copy's own host name.
 - Never remove or add addresses in bulk without a list of the addresses that change.
 - Nothing leaves search without its visits in front of the owner: the clicks and impressions of those pages in the last 28 days, and their share of all visits. Pages that people reach stay, unless the owner says in their own words that they go.
@@ -116,6 +118,7 @@ Count fixes by state, never by a tool's score: **found → proposed → applied 
 - A copy of the site on a host that nobody checked.
 - A redirect rule on a host that the real site loads its pages from.
 - Code for the owner that nobody ran.
+- A card that asks for a yes to a change that is not written yet.
 - Checking in a browser, where the redirect and the script hide the fault.
 - Pages that bring visits taken out of search because there are many of them.
 - "Fixed" before anyone read the live page again.
