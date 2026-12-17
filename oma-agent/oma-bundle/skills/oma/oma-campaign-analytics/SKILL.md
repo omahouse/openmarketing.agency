@@ -8,7 +8,7 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, analytics, monitoring]
-    related_skills: [oma-learning, oma-campaign-state, oma-activity-watchers]
+    related_skills: [oma-campaign-learning, oma-campaign-state, oma-activity-watchers]
 ---
 
 # OMA Campaign Analytics Skill
@@ -21,7 +21,7 @@ skills.
 
 ## When to Use
 
-- You review how the campaign is doing and need its numbers. In the daily review, `oma-learning` says when to read
+- You review how the campaign is doing and need its numbers. In the daily review, `oma-campaign-learning` says when to read
   them.
 - A measure is missing, measures the wrong thing, or no longer matches the goals or plan.
 - A newly connected tool can measure a goal that sits under `gaps`, or a measure's source was disconnected.
@@ -29,7 +29,7 @@ skills.
 - The data you need is stale. In Control mode there are no scheduled refreshes, so a refresh is the only way to
   get new data.
 
-Don't use for: changing goals or plans or `learnings.md` (`oma-learning`), or people's messages and comments
+Don't use for: changing goals or plans or `learnings.md` (`oma-campaign-learning`), or people's messages and comments
 (`oma-activity-watchers`).
 
 ## Prerequisites

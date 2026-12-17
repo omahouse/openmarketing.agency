@@ -245,10 +245,10 @@ def test_campaign_profile_reads_oma_campaigns_guidance_but_not_the_skill(tmp_pat
     profile = tmp_path / "profiles" / "demo__publisher"
     profile.mkdir(parents=True)
     (profile / "config.yaml").write_text("model: provider/test-model\n", encoding="utf-8")
-    # The learn step loads its own skill (oma-learning); the flow card still points at oma-campaigns' guidance.
+    # The learn step loads its own skill (oma-campaign-learning); the flow card still points at oma-campaigns' guidance.
     named = re.findall(r"load `([^`]+)` with `skill_view` in `([^`]+)`", FLOW_CARD, re.IGNORECASE)
     assert len(named) == 1
-    assert "`oma-learning` skill with `skill_view`" in LEARN_STEP
+    assert "`oma-campaign-learning` skill with `skill_view`" in LEARN_STEP
 
     with bind_profile_scope(profile, hydrate_secrets=False):
         for file_path, name in [*named, ("channels/github.md", "oma-campaigns")]:

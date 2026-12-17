@@ -533,7 +533,7 @@ def test_sync_updates_and_prunes_managed_packages_without_touching_unrelated_ski
 
 
 def test_sync_drops_lead_only_skills_from_a_default_record_seeded_before_they_were_reserved(tmp_path, monkeypatch):
-    """Default records seeded while oma-learning was a starter keep syncing once only team leads may load it."""
+    """Default records seeded while oma-campaign-learning was a starter keep syncing once only team leads may load it."""
     from agent.skill_selection import OMA_LEAD_ONLY_SKILLS
     from hermes_cli.oma_campaigns.standalone import seed_standalone_agents, sync_standalone_agent
 

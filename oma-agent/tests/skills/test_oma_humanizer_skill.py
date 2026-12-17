@@ -27,7 +27,7 @@ def test_new_campaign_profiles_install_humanizer_on_demand(bundle, tmp_path, cap
 
     for role, expected in {
         "orchestrator": ["shared", "humanizer", "oma-activity-watchers", "oma-campaign-analytics",
-                         "oma-campaign-comms", "oma-campaign-instructions", "oma-campaign-state", "oma-learning"],
+                         "oma-campaign-comms", "oma-campaign-instructions", "oma-campaign-learning", "oma-campaign-state"],
         "worker": ["humanizer"],
         "publisher": ["humanizer", "shared"], "analyst": ["humanizer"],
     }.items():

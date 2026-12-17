@@ -28,7 +28,7 @@ over the play. They never lift OMA's gates: publication approval, the campaign's
 
 - A card says the owner changed this campaign's instructions and asks you to load this skill.
 
-Don't use for: revising the plan from results (`oma-learning`), authoring or editing a SOUL for any other reason
+Don't use for: revising the plan from results (`oma-campaign-learning`), authoring or editing a SOUL for any other reason
 (`oma-agents`), or writing instructions yourself. Only the team lead can run these commands.
 
 ## Prerequisites
@@ -44,7 +44,7 @@ Don't use for: revising the plan from results (`oma-learning`), authoring or edi
 | `instructions` | The current instructions, their `revision`, `instructions_applied` (the revision last applied, when, and its summary), the roster, and each role's authored SOUL with its revision. |
 | `soul-save <agent-id> --revision <soul revision> < <file>` | Saves the role's authored SOUL and applies it to the role's profile, adding OMA's own sections. Only roles of your campaign, yourself included. Refuses when the SOUL changed since you read it. |
 | `instructions-applied --revision <revision> --summary "..."` | Records that you applied that revision. Refuses when the instructions changed since. |
-| `plan-tools`, `plan-save --reviewed <tools_digest> --revision <plans_revision> --reason "..." < <file>` | Read and save the goals, plan and flow, as in [`oma-learning`](../oma-learning/SKILL.md#4-save). `plan-tools` also gives `instructions` and `instructions_revision`. |
+| `plan-tools`, `plan-save --reviewed <tools_digest> --revision <plans_revision> --reason "..." < <file>` | Read and save the goals, plan and flow, as in [`oma-campaign-learning`](../oma-campaign-learning/SKILL.md#4-save). `plan-tools` also gives `instructions` and `instructions_revision`. |
 
 ## Procedure
 
@@ -92,7 +92,7 @@ Done when every changed SOUL saved.
 
 When an instruction changes what the campaign aims at or does (drop a channel, cover a topic, change a pace), run
 `plan-tools`, then `plan-save` with `--reason "Owner's instructions: <what they ask>."`, following step 4 of
-[`oma-learning`](../oma-learning/SKILL.md#4-save): full lists, unchanged items copied word for word, the flow rewritten.
+[`oma-campaign-learning`](../oma-campaign-learning/SKILL.md#4-save): full lists, unchanged items copied word for word, the flow rewritten.
 
 Then bring the board in line (`kanban_list`, `kanban_show`). On a card the instructions made pointless, comment
 `Superseded by the owner's instructions: complete this card without redoing the work.` and `kanban_unblock` it when
