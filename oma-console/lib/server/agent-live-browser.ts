@@ -4,7 +4,8 @@ import { z } from "zod";
 import { publicationId, workspaceId, workspaceRequest, WorkspaceRequestError } from "./agent-workspace";
 
 const picture = z.object({
-  image: z.string().regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/),
+  // Camofox screenshots arrive as PNG, the other browser backend's as JPEG.
+  image: z.string().regex(/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/),
   width: z.number().positive(), height: z.number().positive(), url: z.string(), reason: z.string(),
 });
 export type LiveBrowserPicture = z.infer<typeof picture>;
