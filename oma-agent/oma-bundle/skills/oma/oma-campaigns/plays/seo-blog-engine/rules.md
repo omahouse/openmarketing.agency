@@ -93,7 +93,7 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
    - Keep the URL, the slug and the byline. The card shows the old page beside the new one and gives topic-pick's reasons.
    - The brief keeps the page's own query and page type. topic-pick's reasons add material (a price table, a new section); they never change what the page is about.
    - The whole page is new, so it gets an "Updated" date and one changelog line. From then on, `article-refresh` keeps it true.
-4. **Gates:** `gates_article.py` (new page or rewrite) or `gates_refresh.py` (refresh), then the claim check. The claim check is a fresh agent with the function skill's `references/claim-check.md` as its prompt. It sees only `brand`, the query, the named items and the article with its `claims`.
+4. **Gates:** `gates_article.py` (new page or rewrite) or `gates_refresh.py` (refresh), then the claim check. Before saving a new page, compare its sentences with every live page and waiting draft of the blog: when more than a third of them are the same as on one page, the page is a near-copy. Send it back to the function once with the page it copies; a second near-copy drops the job, and the next review picks another. The claim check is a fresh agent with the function skill's `references/claim-check.md` as its prompt. It sees only `brand`, the query, the named items and the article with its `claims`.
 5. **Retry:** an output that fails goes back to the function once, with its FAIL lines. If it fails again, the facts it lacks become requests (the find-first step), and the job waits as a blocked card that names them. The next review calls topic-pick for another job.
 6. **`needs_input`:** send the `needs` list as requests, as above.
 7. Do not edit the function's words before approval, and do not run another skill on them (humanizer, copy-editing, seo-page). A change after the gates and the claim check goes back to the function, and the gates run again.
@@ -217,6 +217,7 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - A thumbnail with text, a logo, a made-up product screen or a real person's face.
 - A post's thumbnail replaced in a refresh or a title fix.
 - A new page for a query that another page of the site already answers.
+- Pages from one template that repeat most of each other's sentences ("Open-source X alternative" for X after X).
 - A page body written back from a card's text.
 - A title fix or a rewrite of a page whose title or text changed in the last 42 days.
 - A page compared or judged on the CMS post title when the live title differs.
