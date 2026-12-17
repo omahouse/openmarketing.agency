@@ -10,6 +10,7 @@ Plays are only examples. Campaigns start by picking ideas from the catalog for t
 | `founder-posts` | Rotafox, its founder Ines on LinkedIn and X | The founder's weekly material as posts in their voice, comment replies and a weekly review |
 | `buying-intent-listening` | Pingorca, uptime monitoring | Young buyer threads found on Hacker News, Reddit, X and other communities, answered on cards the owner posts |
 | `tutorials` | Tallyloop, shared expenses for small teams | Narrated tutorials of the real web app for the tasks people ask about: one clean take styled as a YouTube film, a Short, slides and a docs guide, recorded again when the screens change |
+| `product-hunt-launch` | Tidewell, a meeting-notes app | A Product Hunt launch as its own campaign, aimed at being featured: a plan sized by the maker's account and reach, the page, gallery and film from real captures, new media in every post, four launch-day waves, and notes the maker answers every comment from |
 
 Channel rules were checked on 2026-11-24. Re-check them every quarter.
 

@@ -34,7 +34,7 @@
             "properties": {
               "asset_id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["image", "video", "document"]},
               "url": {"$ref": "#/$defs/url"}, "alt_text": {"type": "string", "maxLength": 2000},
-              "role": {"enum": ["avatar", "banner"], "description": "In a profile-update: the profile picture or the header/banner image."},
+              "role": {"enum": ["avatar", "banner", "cover"], "description": "In a profile-update: the profile picture or the header/banner image. In a video post: the image the platform shows before the video plays (Instagram Reel cover, YouTube thumbnail)."},
               "preview": {
                 "type": "object", "additionalProperties": false, "required": ["name", "version", "file"],
                 "description": "A file in one of the campaign's published previews, uploaded at delivery where the platform takes files.",

@@ -41,6 +41,7 @@ toolsets:
   terminal: Run commands. Never for roles that read untrusted input.
   web: Search and fetch public pages.
   browser: Drive a browser to read pages. Never for publishing.
+  vision: Look at images and video frames the role makes or reads (stills, gallery, posts) with the vision tool.
   skills: Load OMA skills and play rules.
   memory: Agent memory.
   session_search: Search past sessions.
