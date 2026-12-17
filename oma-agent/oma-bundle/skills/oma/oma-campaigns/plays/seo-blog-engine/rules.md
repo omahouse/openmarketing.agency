@@ -4,7 +4,7 @@
 Each article answers one buying question better than the pages that rank for it now. It carries first-hand proof (found by OMA, or given by the founder) and dated facts from each product's own pages. One blog job is in progress at a time. Every fact on a live page stays true: when a competitor changes a price, the page changes in every place that uses it. The blog grows by pages that buyers need, never by sets of near-identical pages. The review counts signups and non-brand clicks, not pages or words. Citations in AI answers are not measured here; the ai-search-citations play measures them.
 
 ## Rhythm
-1. **Site record (orchestrator):** one entry for each live article: URL, the title, description and H1 that the live page shows, the CMS's own post title, query, page type, published, updated, `changed` (see "When a page last changed"), and the items it uses with their dates. Update it after each publish and each refresh.
+1. **Site record (orchestrator):** one entry for each live article: URL, the title, description and H1 that the live page shows, the CMS's own post title, query, page type, published, updated, `changed` (see "When a page last changed"), and the items it uses with their dates. It also lists the site's other pages that answer the same kinds of query (landing, comparison and alternatives pages from the site's sitemaps), each with its URL, live title and query, marked `editable: false`: this campaign never changes them, and no new page competes with them. Update it after each publish and each refresh.
 2. **Item watch, weekly (researcher):** read again the source page of every item that a live article uses. Save a new item when a fact changed, and a "same facts" item when it did not. A changed price or plan is a refresh job for every live page that uses it.
 3. **Find first, then ask (researcher, orchestrator):** OMA looks for each missing fact itself. Only a fact it cannot find becomes a founder question, at most 3 a week. See "Finding first-hand facts".
 4. **Pick (orchestrator, in the daily campaign review, when no job is in progress):** call topic-pick. Queue its pick as one card. Never before the site record is saved: until then the review starts no job.
@@ -67,7 +67,7 @@ Read each page as search shows it: the HTML `<title>`, the meta description and 
 
 ## Picking the next job
 Call the pinned `topic-pick` with the contract 5 input:
-- `site.pages` from the site record, with each page's live `title` and `meta_description`.
+- `site.pages` from the site record, with each page's live `title` and `meta_description`, and the pages marked `editable: false`. A query that one of those pages already answers gets no new page; its title or content problem goes to the weekly review as a note for the owner's team.
 - `plan`: the pace (`titles_per_month` from `max_title_fixes_per_month`) and this month's counts of new pages, comparison pages, refreshes and title fixes.
 - `search`: the saved `query_rows` and `question_rows` of the last 28 days against the 28 days before. Question rows carry `pull: "questions"`. When Search Console is not connected, `search.source` is `null`.
 - Leave out of `search` the rows of every page whose `changed` is fewer than 42 days before today (one 28-day window, Search Console's delay, and a margin). Their numbers mix the old page and the new one. Save in the site record that these pages wait, and until which date. A wrong fact on such a page is still a refresh: that pick needs no rows. The weekly review and the analyst keep all rows.
@@ -87,7 +87,7 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
 1. **New page:** `article-write` with the contract 3 input: `brand`, `site` (date, blog URL, and as `pages` the live articles and the product pages the article may link to), `author`, `voice`, `brief` (from topic-pick), `material` (only the brief's ids), `limits`.
 2. **Refresh:** `article-refresh` with `page` (the site record entry and the article as it was published) and `task` (topic-pick's reasons and material ids). For a refresh of kind `question`, the edit answers the question in a short part near the top, from items only.
-   **Title fix** (`action: title`): `article-refresh` with the same input. The task changes only `title` and `meta_description`, so that they say what the page answers for the query in the reasons. The URL, the slug, the H1 and the body stay the same. A title fix gets no "Updated" date and no changelog line.
+   **Title fix** (`action: title`): `article-refresh` with the same input. The task changes only `title` and `meta_description`, so that they say what the page answers for the query in the reasons. The URL, the slug, the H1 and the body stay the same. Keep the brand ending that the blog's titles use (such as " - Acme") when the title still fits in 60 characters with it. A title fix gets no "Updated" date and no changelog line.
 3. **Rewrite of an older page:** pages that were live before this play have no items, claims or disclosure. At kickoff, bring each one into the article format with no word changed, and run `gates_article.py` on it. When topic-pick picks a refresh of a page that fails those gates, and the page's `changed` is 42 days before today or older, call `article-write` in place of `article-refresh`:
    - `brief`: the page's query, its page type and its reader; `material_ids`: topic-pick's items, and every usable item about each product on the page, and the first-hand items that fit the query (founder, customer, product steps and limits).
    - Keep the URL, the slug and the byline. The card shows the old page beside the new one and gives topic-pick's reasons.
@@ -104,8 +104,9 @@ The card shows the page as it will look, so the publication holds the page and n
 
 - `kind: post`, `platform`: the blog's tool (`wordpress`, `ghost` or `webflow`), `account`: the blog.
 - `content.title`: the page's `title`.
-- `content.fields`: the page fields the publisher sets, each as `{label, value}`, and for a live page with `current`, its value now: `URL` (a live page), `Slug`, `Description`, `H1`, `Byline`, `Schema` (the JSON-LD types), and for a rewrite or refresh `Updated` and `Changelog`.
+- `content.fields`: the page fields the publisher sets, each as `{label, value}`, and for a live page with `current`, its value now: `URL` and `Title` (a live page; `Title` repeats `content.title` so the card shows the old title beside the new one), `Slug`, `Description`, `H1`, `Byline`, `Schema` (the JSON-LD types), and for a rewrite or refresh `Updated` and `Changelog`.
 - `content.text`: only what a reader sees on the page, in Markdown: `answer`, `disclosure`, `body_md`, the FAQ once, and `sources`. When `body_md` already ends with an FAQ section, that is the FAQ; else add `faq` as one `## FAQ` section. No line about the function, the gates, the items or the edit.
+- A title fix changes no words on the page, so its `content.text` is one sentence on what changes and why, and the publisher writes only the title and description fields. The body of a live page never goes back to the page from a card's text: a card's text can be cut to fit.
 - `content.media`: the thumbnail, first (see "Thumbnails").
 - `checks`: the function and its version, the gates passed, the claim check, and the items used with their dates.
 - `rationale`: why this job, in plain words.
@@ -215,6 +216,8 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - A job on a page whose canonical names another page.
 - A thumbnail with text, a logo, a made-up product screen or a real person's face.
 - A post's thumbnail replaced in a refresh or a title fix.
+- A new page for a query that another page of the site already answers.
+- A page body written back from a card's text.
 - A title fix or a rewrite of a page whose title or text changed in the last 42 days.
 - A page compared or judged on the CMS post title when the live title differs.
 - A product in the brand's category cited for general advice in the brand's article.
