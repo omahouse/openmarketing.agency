@@ -346,6 +346,9 @@ const LineText: React.FC<{
   const pOut = f >= leave ? at(f, leave, LINE_OUT, ease.in) : 0;
   if (pOut >= 1) return null;
   const rise = mix(pIn, 18, 0) - mix(pOut, 0, 14);
+  // a centred line may stand alone on the ground: a slow push while it holds keeps the frame alive (a line beside the
+  // product stays still; the product moves)
+  const push = align === 'center' ? 1 + 0.03 * at(f, arrive + LINE_IN, 90, ease.linear) : 1;
   return (
     <div
       style={{
@@ -360,7 +363,7 @@ const LineText: React.FC<{
         opacity: pIn * (1 - pOut),
         filter: `blur(${(1 - pIn) * 6 + pOut * 4}px)`,
         transformOrigin: align === 'center' ? 'center' : 'left center',
-        transform: `translateY(calc(-50% + ${rise}px)) scale(${fit})`,
+        transform: `translateY(calc(-50% + ${rise}px)) scale(${fit * push})`,
         ...style,
       }}
     >
@@ -487,6 +490,7 @@ export const Steps: React.FC<{
   every?: number;
 }> = ({ brand, title = 'How it works', steps, enter, leave, every = 24 }) => {
   const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
   const reg = React.useContext(StageContext);
   useSection('Product', enter + 1, leave + 9, `the steps entering at frame ${enter}`);
   if (reg && !reg.lines.some((l) => l.at === enter && l.text === title)) reg.lines.push({ at: enter, text: title, role: 'how' });
@@ -497,11 +501,19 @@ export const Steps: React.FC<{
   const pIn = at(f, enter, 14, ease.out);
   const pOut = f >= leave ? at(f, leave, 10, ease.in) : 0;
   if (f < enter - 1 || pOut >= 1) return null;
+  const idle = live(f, { fps, drift: 3, push: 0.012, start: enter, roll: 0, seed: 7 });
   const n = steps.length;
   const gap = 56;
   const cw = (W - 2 * 150 - (n - 1) * gap) / n;
   return (
-    <AbsoluteFill data-block="steps" style={{ opacity: pIn * (1 - pOut), transform: `translateY(${mix(pIn, 30, 0) - mix(pOut, 0, 60)}px)` }}>
+    <AbsoluteFill
+      data-block="steps"
+      style={{
+        opacity: pIn * (1 - pOut),
+        // a slow drift and push while the steps hold, so the shot is never dead still between clicks
+        transform: `translate(${idle.x}px, ${idle.y + mix(pIn, 30, 0) - mix(pOut, 0, 60)}px) scale(${idle.scale})`,
+      }}
+    >
       <div style={{ position: 'absolute', top: 190, width: W, textAlign: 'center', fontFamily: brand.font, fontSize: 72, fontWeight: 560, letterSpacing: '-0.025em', color: brand.ink }}>
         {title}
       </div>
@@ -1693,8 +1705,10 @@ export const Lockup: React.FC<{
   const R = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 40;
   const r0 = Math.min(from.w, from.h) / 2;
   const S = 132;
+  // the end card holds for seconds: a slow push keeps it alive (the flood reaches past the frame, so it stays covered)
+  const hold = 1 + 0.025 * at(f, start + Math.round(fps * 1.2), Math.round(fps * 5), ease.linear);
   return (
-    <AbsoluteFill data-block="end card">
+    <AbsoluteFill data-block="end card" style={{ transform: `scale(${hold})` }}>
       <div
         style={{
           position: 'absolute',
