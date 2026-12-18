@@ -6,6 +6,7 @@ later resume or restart never queues them again. Keys make a retry after a crash
 """
 
 from datetime import UTC, datetime
+from functools import lru_cache
 import re
 from pathlib import Path
 
@@ -73,6 +74,27 @@ def campaign_play(home: Path, config: dict) -> str | None:
         if play_dir(home, candidate):
             return candidate
     return None
+
+
+@lru_cache(maxsize=64)
+def _notice(path: Path, _modified: int) -> str:
+    from hermes_cli.oma_campaigns.source import read_mapping
+
+    notice = read_mapping(path).get("notice")
+    return " ".join(notice.split()) if isinstance(notice, str) else ""
+
+
+def play_notice(home: Path, config: dict) -> str:
+    """What the owner must know before they start this campaign: its play's ``notice``, or an empty string.
+    A play that can't be read has no notice, so it never hides the campaign itself."""
+    play_id = campaign_play(home, config)
+    folder = play_dir(home, play_id) if play_id else None
+    if folder is None:
+        return ""
+    try:
+        return _notice(folder / "play.yaml", (folder / "play.yaml").stat().st_mtime_ns)
+    except (OSError, ValueError):
+        return ""
 
 
 def play_kickoff(home: Path, play_id: str) -> list[dict]:

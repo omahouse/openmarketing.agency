@@ -6,7 +6,7 @@
 
 "use client";
 
-import { MessageSquare, Plus, X } from "lucide-react";
+import { Info, MessageSquare, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useState } from "react";
@@ -214,6 +214,7 @@ function IdeaCard({ campaign, index, mark, off, removedInChat, busy, onToggle }:
       <div className="flow-idea-body">
         <h2>{campaign.name}</h2>
         {campaign.description && <p>{campaign.description}</p>}
+        {campaign.notice && <p className="flow-idea-notice"><Info size={14} strokeWidth={2.4} aria-hidden="true" />{campaign.notice}</p>}
         {campaign.tools.length > 0 && (
           <section>
             <h3>Channels</h3>

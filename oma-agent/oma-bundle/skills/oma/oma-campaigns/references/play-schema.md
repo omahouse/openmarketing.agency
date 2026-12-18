@@ -11,6 +11,7 @@ A play is a folder with a `play.yaml`, a `rules.md` and an `example.md`. Bundled
 | `based_on` | no | `<play-id>@<version>` of the play this one was adapted from. `plays.py new --from` sets it. |
 | `name` | yes | Display name. |
 | `summary` | yes | One sentence used when choosing plays. |
+| `notice` | no | One line of at most 160 characters that the owner must know before they start, such as a play that needs a large model. The Console shows it on the cards of every campaign with this `play`; don't copy it into the campaign's description. |
 | `fits` | yes | `product_types`, `stages`, `best_when`, `avoid_when`. |
 | `outcome` | yes | Goal template. Every `{slot}` placeholder must be a slot id. Becomes the campaign's first goal once filled. |
 | `horizon` | yes | `ongoing`, or a duration such as `4w` for a time-boxed play. |

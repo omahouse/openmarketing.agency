@@ -51,7 +51,8 @@ TOP_REQUIRED = [
     "requires", "roster", "deliverables", "jobs", "kpis", "limits", "slots", "kickoff",
     "plan", "rules",
 ]
-TOP_OPTIONAL = ["tools", "pairs_with", "based_on", "example", "ideas"]
+TOP_OPTIONAL = ["notice", "tools", "pairs_with", "based_on", "example", "ideas"]
+NOTICE_LENGTH = 160
 FITS_KEYS = {"product_types", "stages", "best_when", "avoid_when"}
 REQUIRE_KEYS = {"channel", "mode", "fallback", "optional", "note"}
 ROLE_KEYS = {"role", "does", "per_run", "toolsets", "reads", "writes", "untrusted_input", "skills"}
@@ -367,6 +368,9 @@ def _load_play_manifest(pid: str, info: dict, where: str, rep: Report):
     for key in ("name", "summary", "outcome", "time_to_signal"):
         if key in data and not nonempty_str(data[key]):
             rep.err(where, f"{key} must be a non-empty string")
+    notice = data.get("notice")
+    if "notice" in data and not (nonempty_str(notice) and len(notice) <= NOTICE_LENGTH and "\n" not in notice.strip()):
+        rep.err(where, f"notice must be one line of 1 to {NOTICE_LENGTH} characters")
     return data
 
 
@@ -1010,6 +1014,7 @@ def cmd_show(args) -> int:
         "source": info["source"],
         "name": data.get("name"),
         "summary": data.get("summary"),
+        "notice": data.get("notice"),
         "based_on": data.get("based_on"),
         "play_yaml": str(info["dir"] / "play.yaml"),
         "rules_md": str(info["dir"] / rules),

@@ -355,6 +355,9 @@
 /* The design's type: a 16 semibold title, 14 regular copy 4 below it, and 10 semibold labels 12 above their row. */
 .flow-idea-body h2 { margin: 0; color: #191919; font-size: 16px; font-weight: 600; letter-spacing: -0.16px; line-height: normal; }
 .flow-idea-body > p { margin: 4px 0 0; color: var(--ds-warm); font-size: 14px; font-weight: 400; line-height: normal; }
+/* One line the owner must know before they tick the card, such as a play that needs a large model. */
+.flow-idea-body > .flow-idea-notice { display: flex; align-items: flex-start; gap: 7px; margin-top: 12px; padding: 8px 10px; border-radius: 8px; background: #fff4d6; color: #6b4a00; font-size: 13px; font-weight: 500; line-height: 1.4; }
+.flow-idea-notice svg { flex: none; margin-top: 2px; }
 .flow-idea-body h3 { margin: 12px 0 4px; color: var(--ds-label); font-size: 10px; font-weight: 600; letter-spacing: 1px; line-height: normal; text-transform: uppercase; }
 /* Channels as 24 tiles: the design's brand colours with a white mark, and the rest on beige. */
 .flow-idea-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 7px 0 9px; padding: 0; list-style: none; }
