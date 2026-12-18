@@ -116,10 +116,20 @@ def page_tokens(scan: dict) -> dict[str, int]:
     return tokens
 
 
+def viewport_size(scan: dict) -> tuple[float, float]:
+    """The page's real size in CSS pixels. Camoufox fakes innerWidth/innerHeight (and the screen) as part of its
+    fingerprint, so they can disagree with what is drawn: use the browser's own viewport, then the layout's
+    clientWidth/clientHeight, and innerWidth only as a last resort."""
+    main = _main_facts(scan)
+    real = scan.get("viewport") or {}
+    width = real.get("width") or main.get("clientWidth") or main.get("width") or 1920
+    height = real.get("height") or main.get("clientHeight") or main.get("height") or 1080
+    return float(width), float(height)
+
+
 def classify(scan: dict) -> list[Challenge]:
     main = _main_facts(scan)
-    viewport = (float(main.get("width") or (scan.get("viewport") or {}).get("width") or 1920),
-                float(main.get("height") or (scan.get("viewport") or {}).get("height") or 1080))
+    viewport = viewport_size(scan)
     tokens = page_tokens(scan)
     found: dict[str, Challenge] = {}
 
@@ -235,6 +245,9 @@ def classify(scan: dict) -> list[Challenge]:
                 challenge.facts.update(image={**image_fact, "box": image.as_dict()},
                                        input={**input_fact, "box": answer.as_dict()})
             challenge.state = "open"
+        elif kind == "geetest" and (tokens.get("geetest_validate", 0) > 0 or tokens.get("pass_token", 0) > 0
+                                    or (challenge.facts.get("geetest") or {}).get("success")):
+            challenge.state = "solved"              # its answer fields in the form, or its widget showing success
         elif kind in POW_KINDS:
             challenge.state = "solved" if tokens.get(token, 0) > 0 else "waiting"
         elif kind == "recaptcha-invisible":

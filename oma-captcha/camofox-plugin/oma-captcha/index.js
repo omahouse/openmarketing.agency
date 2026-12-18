@@ -67,7 +67,7 @@ export function probeFrame() {
   const tokens = {};
   for (const name of ['g-recaptcha-response', 'h-captcha-response', 'cf-turnstile-response', 'frc-captcha-solution',
     'frc-captcha-response', 'altcha', 'cap-token', 'mtcaptcha-verifiedtoken', 'procaptcha-response',
-    'smart-token', 'captcha_token', 'aws-waf-token']) {
+    'smart-token', 'captcha_token', 'aws-waf-token', 'geetest_validate', 'pass_token']) {
     const els = all(`[name="${name}"]`);
     if (els.length) tokens[name] = Math.max(...els.map((el) => String(el.value || '').length));
   }
@@ -105,7 +105,8 @@ export function probeFrame() {
     }
   }
 
-  const images = all('img, canvas').filter((el) => {
+  // Pictures may be <img>, <canvas> or a box drawing it as a background (MTCaptcha's labelled div).
+  const images = all('img, canvas, [role="img"], [aria-label*="captcha" i], [class*="captcha" i][style*="background"], .mtcap-image').filter((el) => {
     if (!visible(el)) return false;
     const r = el.getBoundingClientRect();
     return r.width >= 40 && r.width <= 500 && r.height >= 15 && r.height <= 300
@@ -159,6 +160,9 @@ export function probeFrame() {
     v3canvas: !!one('.geetest_canvas_bg, .geetest_canvas_slice'),
     panel: visible(one('.geetest_box, .geetest_panel_box, .geetest_widget')),
     title: text(one('.geetest_title, .geetest_tip_content, .geetest_text_tips'), 160),
+    // Passed: GeeTest marks its widget with a *success* class and says so in its tip (v3 radar, v4 button).
+    success: all('[class*="geetest_"][class*="success"]').some(visible)
+      || /verification success|success|验证成功|通过/i.test(text(one('.geetest_radar_tip_content, .geetest_btn_click, .geetest_tip_content, .geetest_result_tip'), 80)),
   };
 
   const title = doc.title || '';
@@ -170,6 +174,9 @@ export function probeFrame() {
     title: title.slice(0, 200),
     width: innerWidth,
     height: innerHeight,
+    // The layout's own size: Camoufox fakes innerWidth/innerHeight for its fingerprint, not these.
+    clientWidth: doc.documentElement ? doc.documentElement.clientWidth : 0,
+    clientHeight: doc.documentElement ? doc.documentElement.clientHeight : 0,
     dpr: window.devicePixelRatio || 1,
     cloudflare: /just a moment|attention required|checking your browser|un instant/i.test(title)
       || !!one('#challenge-form, #challenge-stage, #cf-challenge-running, #challenge-running'),

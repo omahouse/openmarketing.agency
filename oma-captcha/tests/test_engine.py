@@ -186,3 +186,31 @@ def test_a_firewall_block_page_is_reported_at_once_not_waited_on(tmp_path, clock
     assert (report.status, report.attempts, browser.actions) == ("blocked", [], [])
     assert "firewall block, not a check" in report.next and "Sorry, you have been blocked" in report.next
     assert clock.now - 1000.0 < 5
+
+
+def test_a_blocked_browser_call_cannot_outlive_the_budget(tmp_path, monkeypatch):
+    # nopecha.com's hCaptcha demo: a call into the page never returned, and solve ran past its time limit.
+    import threading
+    from oma_captcha import cli
+
+    release = threading.Event()
+
+    class Stuck(FakeBrowser):
+        def scan(self, tab):
+            if getattr(self, "seen", False):
+                release.wait(30)                        # the second look at the page never comes back
+            self.seen = True
+            return {"url": "https://nopecha.com/demo/hcaptcha", "frames": [
+                {"index": 0, "url": "https://nopecha.com/demo/hcaptcha", "main": True, "box": None,
+                 "facts": {**MAIN}}, {**TURNSTILE}]}
+
+    monkeypatch.setattr(cli, "GRACE", 0.3)
+    browser = Stuck()
+    ctx = Context(browser=browser, tab="t1", vision=None,  # type: ignore[arg-type]
+                  deadline=engine.time.monotonic() + 20, evidence=tmp_path)
+    started = engine.time.monotonic()
+    report = cli.run_with_watchdog(ctx, None, 0.5)
+    release.set()
+    assert engine.time.monotonic() - started < 3
+    assert report.status == "unsolved" and "ran out of time on turnstile" in report.next
+    assert report.notes[-1].endswith("out of time")

@@ -14,13 +14,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import threading
 import time
 
 from . import __version__
 from .browser import Browser, BrowserError
 from .config import ConfigError, browser_settings, evidence_dir, vision_settings
 from .detect import classify, summary
-from .engine import Context, solve
+from .engine import Context, Report, out_of_time, solve
 from .vision import Vision
 
 
@@ -37,6 +38,31 @@ def cmd_scan(args) -> int:
     return 0
 
 
+GRACE = 15.0   # seconds past the budget before the watchdog answers for a blocked solver
+
+
+def run_with_watchdog(ctx: Context, kinds: set[str] | None, budget: float) -> Report:
+    """Solve in a worker thread and answer by budget + GRACE whatever happens: a browser or model call that blocks
+    must never leave the agent waiting on this command."""
+    started = time.monotonic()
+    result: dict = {}
+
+    def work() -> None:
+        try:
+            result["report"] = solve(ctx, kinds)
+        except Exception as error:   # reported like any failed attempt
+            result["error"] = error
+
+    worker = threading.Thread(target=work, name="oma-captcha-solve", daemon=True)
+    worker.start()
+    worker.join(budget + GRACE)
+    if "report" in result:
+        return result["report"]
+    if "error" in result:
+        ctx.note(f"solver failed: {type(result['error']).__name__}: {result['error']}")
+    return out_of_time(ctx, started)
+
+
 def cmd_solve(args) -> int:
     browser, tab, _url = _browser(args)
     settings = vision_settings()
@@ -46,8 +72,8 @@ def cmd_solve(args) -> int:
                   deadline=deadline, evidence=run)
     if settings is None:
         ctx.note("no vision model configured: picture puzzles can't be read")
-    report = solve(ctx, set(args.kind) if args.kind else None)
-    print(report.to_json())
+    report = run_with_watchdog(ctx, set(args.kind) if args.kind else None, args.timeout)
+    print(report.to_json(), flush=True)
     return 0 if report.status in ("solved", "no_captcha", "score_only") else 2
 
 

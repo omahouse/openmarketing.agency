@@ -168,3 +168,23 @@ def test_mtcaptcha_text_inside_its_frame_is_paired_on_screen():
     assert challenge.facts["input"]["box"]["y"] == 421
     main["tokens"] = {"mtcaptcha-verifiedtoken": 300}
     assert kinds(page(widget, main_facts=main)) == [("mtcaptcha", "solved")]
+
+
+def test_coordinates_use_the_real_viewport_not_the_fingerprints_inner_width():
+    # Camoufox reported innerWidth 2560 while drawing a 1920-wide page: crops scaled by 0.75 missed the puzzle.
+    from oma_captcha.detect import viewport_size
+    scan = page(main_facts={"width": 2560, "height": 1384, "clientWidth": 1905, "clientHeight": 984})
+    assert viewport_size(scan) == (1905, 984)
+    scan["viewport"] = {"width": 1920, "height": 984}
+    assert viewport_size(scan) == (1920, 984)
+
+
+def test_geetest_counts_as_passed_once_its_answer_fields_are_in_the_form():
+    # 2captcha.com/demo/geetest-v4 passed on the verify button alone; the solver kept looking for a slider.
+    panel = {"geetest": {"panel": True, "slider": False}}
+    assert kinds(page(main_facts={**panel, "tokens": {"pass_token": 0}})) == [("geetest", "open")]
+    assert kinds(page(main_facts={**panel, "tokens": {"pass_token": 64}})) == [("geetest", "solved")]
+    assert kinds(page(main_facts={**panel, "tokens": {"geetest_validate": 32}})) == [("geetest", "solved")]
+    # 2captcha's v4 page: no answer fields, but the widget's button turns to "Verification Success".
+    shown = {"geetest": {"panel": True, "slider": False, "success": True}}
+    assert kinds(page(main_facts=shown)) == [("geetest", "solved")]

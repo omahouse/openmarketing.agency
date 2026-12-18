@@ -12,7 +12,7 @@ from PIL import Image
 
 from . import imaging
 from .browser import Box, Browser, BrowserError
-from .detect import Challenge, classify, summary
+from .detect import Challenge, classify, summary, viewport_size
 from .vision import Vision
 
 # How many times one kind may be attempted in one run before the run reports it unsolved.
@@ -61,8 +61,7 @@ class Context:
         return {}
 
     def viewport_width(self) -> float:
-        main = next((f for f in self.scan.get("frames", []) if f.get("main")), {})
-        return float((main.get("facts") or {}).get("width") or (self.scan.get("viewport") or {}).get("width") or 1920)
+        return viewport_size(self.scan)[0]
 
     def screen(self) -> tuple[Image.Image, float]:
         image = imaging.load(self.browser.screenshot(self.tab))
@@ -144,6 +143,18 @@ def _next_step(status: str, left: list[Challenge], attempts: list[Outcome]) -> s
             ". Go on with the CAPTCHA steps: hold the task and try again later, or hand the check to the person.")
 
 
+def out_of_time(ctx: Context, started: float) -> Report:
+    """The report when a solver call blocked past the run's time: what was found, and the last thing it did."""
+    left = [c for c in ctx.challenges if not c.solved and c.state not in ("score", "blocked")]
+    last = ctx.notes[-1][9:] if ctx.notes else "the first look at the page"
+    names = ", ".join(sorted({c.kind for c in left})) or "the check"
+    return Report(status="unsolved", url=str(ctx.scan.get("url", "")), seconds=round(time.monotonic() - started, 1),
+                  found=summary(ctx.challenges), left=summary(left), attempts=[],
+                  next=(f"OMA's solver ran out of time on {names} (stuck after: {last}). Go on with the CAPTCHA steps: "
+                        "hold the task and try again later, or hand the check to the person."),
+                  evidence=str(ctx.evidence), notes=ctx.notes[-40:] + [f"{time.strftime('%H:%M:%S')} out of time"])
+
+
 def solve(ctx: Context, kinds: set[str] | None = None) -> Report:
     from .solvers import SOLVERS   # the solvers import this module
 
@@ -203,8 +214,7 @@ def region_of(ctx: Context, challenge: Challenge) -> Box | None:
     """Where the challenge is on screen: its frame or widget box, else the whole viewport."""
     if challenge.box:
         return challenge.box
-    main = next((f for f in ctx.scan.get("frames", []) if f.get("main")), {})
-    facts = main.get("facts") or {}
-    if facts.get("width") and facts.get("height"):
-        return Box(0, 0, float(facts["width"]), float(facts["height"]))
+    if ctx.scan.get("frames"):
+        width, height = viewport_size(ctx.scan)
+        return Box(0, 0, width, height)
     return None

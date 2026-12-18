@@ -48,21 +48,32 @@ def turnstile(ctx: Context, challenge: Challenge) -> Outcome:
 
 
 def cloudflare(ctx: Context, challenge: Challenge) -> Outcome:
-    """The full-page "Just a moment..." check: it usually passes alone, else it shows a Turnstile box."""
-    for second in range(0, 24, 3):
+    """The full-page "Just a moment..." check: it usually passes alone, else it shows a Turnstile box (clicked once
+    it is there). When it neither passes nor shows a box, Cloudflare has judged this browser: report it in time."""
+    clicked = False
+    for _ in range(10):
+        if ctx.remaining() < 8:
+            break
         ctx.rescan()
         if ctx.find("cloudflare") is None:
-            return Outcome("cloudflare", "solved", "passed by itself", rounds=second // 3)
+            return Outcome("cloudflare", "solved", "checkbox" if clicked else "passed by itself")
         widget = ctx.find("turnstile")
-        if widget is not None and not widget.solved and widget.box is not None and second >= 6:
-            turnstile(ctx, widget)
-            ctx.wait(4)
-            continue
+        if widget is not None and not widget.solved and widget.box is not None and not clicked:
+            ctx.wait(2)                                    # let it draw its checkbox
+            point = _turnstile_point(ctx, widget)
+            if point is not None:
+                ctx.note("cloudflare: clicking its Turnstile box")
+                ctx.human_click(*point)
+                clicked = True
+                ctx.wait(6)
+                continue
         ctx.wait(3)
     ctx.rescan()
     if ctx.find("cloudflare") is None:
-        return Outcome("cloudflare", "solved", "checkbox")
-    return Outcome("cloudflare", "unsolved", "waited", "Cloudflare's page check did not let this browser through")
+        return Outcome("cloudflare", "solved", "checkbox" if clicked else "passed by itself")
+    return Outcome("cloudflare", "unsolved", "checkbox" if clicked else "waited",
+                   "Cloudflare's page check did not let this browser through" +
+                   ("" if clicked else " and never showed a box to click"))
 
 
 POW_BUTTONS = {"friendly": ".frc-button, .frc-container button", "altcha": "altcha-widget input[type=checkbox], .altcha-checkbox input",
