@@ -36,6 +36,24 @@ CREATE TABLE IF NOT EXISTS publication_revisions (
 );
 """
 _INDEX = "CREATE INDEX IF NOT EXISTS idx_publications_task ON publications(task_id);"
+# A publication a person rejected or cancelled before it went out. It leaves the publications table, so no queue,
+# calendar or check sees it, but its row and stopped revision stay here for the History page and for putting it back.
+_STOPPED = """
+CREATE TABLE IF NOT EXISTS stopped_publications (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    stopped_at TEXT NOT NULL,
+    stopped_by TEXT NOT NULL,
+    reason TEXT,
+    publication TEXT NOT NULL,
+    draft TEXT NOT NULL,
+    restored_at TEXT,
+    restored_by TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_stopped_publications_id ON stopped_publications(id);
+"""
 
 
 def _existing_file(directory: Path, name: str) -> Path | None:
@@ -144,6 +162,10 @@ def connect_campaign_data(directory: Path, *, write: bool = False):
                 if "author" not in columns:
                     # The campaign agent that wrote the current revision, so a reviewer knows whom to ask.
                     conn.execute("ALTER TABLE publications ADD COLUMN author TEXT")
+                if not conn.execute("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'stopped_publications'").fetchone():
+                    # One statement at a time: executescript would commit the open write transaction.
+                    for statement in filter(str.strip, _STOPPED.split(";")):
+                        conn.execute(statement)
             yield conn
 
 
