@@ -358,6 +358,17 @@ export async function dropCampaignPublication(campaignId: string, id: string, in
   return mutateWorkspacePublication(campaignId, id, "drop", reviewed.data);
 }
 
+/** Undo a person's approval while nothing has gone out: it waits for approval again, and its delivery card is
+ * archived. oma-agent refuses (409) once it is going out, went out or was settled, and in a campaign that approves
+ * publications itself. */
+export async function unapproveCampaignPublication(campaignId: string, id: string, input: unknown) {
+  if (!workspaceId.safeParse(campaignId).success) throw new WorkspaceRequestError(404, "Publication not found.");
+  const reviewed = z.object({ revision: publicationRevision, schedule_version: publicationScheduleVersion,
+    approver: z.string().min(1).max(128) }).safeParse(input);
+  if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
+  return mutateWorkspacePublication(campaignId, id, "unapprove", reviewed.data);
+}
+
 export async function postCampaignPublicationNow(campaignId: string, id: string, input: unknown) {
   const reviewed = reviewedSchedule.extend({ approver: z.string().min(1).max(128) }).safeParse(input);
   if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and review the publication before posting now.");

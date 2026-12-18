@@ -3966,6 +3966,29 @@ def hold_publication_task(
         return True
 
 
+def archive_idle_publication_task(conn: sqlite3.Connection, task_id: str) -> bool:
+    """Archive a publication card that is not running and holds no claim (held, todo, ready or blocked), under the
+    caller's board transaction: its approval was undone, so it never runs, and archiving starts no follow-up. False
+    when it is running, closed or claimed meanwhile."""
+    with write_txn(conn, allow_nested=True):
+        cur = conn.execute(
+            """
+            UPDATE tasks
+               SET status = 'archived', publication_hold = 0,
+                   claim_lock = NULL, claim_expires = NULL, worker_pid = NULL, worker_started_at = NULL,
+                   -- Free its key, so approving the same revision again queues a fresh card.
+                   idempotency_key = idempotency_key || ':undone:' || lower(hex(randomblob(4)))
+             WHERE id = ? AND created_by = 'oma-publications' AND claim_lock IS NULL
+               AND status IN ('scheduled', 'todo', 'ready', 'blocked')
+            """,
+            (task_id,),
+        )
+        if cur.rowcount != 1:
+            return False
+        _append_event(conn, task_id, "archived", {"reason": "publication approval undone"})
+        return True
+
+
 # --- Worker context builder (what a spawned worker sees) ---
 
 def build_worker_context(conn: sqlite3.Connection, task_id: str) -> str:

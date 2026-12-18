@@ -1312,7 +1312,7 @@ export async function answerWorkspacePublication(id: string, item: string,
 }
 
 export async function mutateWorkspacePublication(id: string, item: string,
-  operation: "approve" | "schedule" | "post-now" | "person-done" | "posted" | "retry" | "drop",
+  operation: "approve" | "unapprove" | "schedule" | "post-now" | "person-done" | "posted" | "retry" | "drop",
   body: { revision: number; schedule_version?: number; [key: string]: unknown }) {
   const path = publicationsPath(id);
   if (!publicationId.safeParse(item).success) throw new WorkspaceRequestError(404, "Publication not found.");

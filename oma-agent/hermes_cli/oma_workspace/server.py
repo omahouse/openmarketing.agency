@@ -1720,6 +1720,8 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
         "schedule": (pub.change_publication_schedule, {"revision", "schedule_version", "status", "scheduled_at"}, set()),
         "post-now": (pub.post_publication_now, {"revision", "schedule_version", "status", "approver"}, set()),
         "approve": (pub.approve_publication, {"revision", "approver"}, {"schedule_version", "account_id"}),
+        # Undo a person's approval while nothing has gone out: it waits for approval again.
+        "unapprove": (pub.unapprove_publication, {"revision", "schedule_version", "approver"}, set()),
         "answer": (pub.answer_publication, {"revision", "approver", "answers"}, set()),
         "person-done": (pub.finish_person_step, {"revision", "approver"}, set()),
         "delete": (pub.delete_publication, {"revision", "approver"}, {"reason"}),
@@ -2916,7 +2918,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             else:
                 self.reply(202, result)
             return
-        approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|schedule|post-now|answer|person-done|posted|edit|delete|retry|drop)", self.path)
+        approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|unapprove|schedule|post-now|answer|person-done|posted|edit|delete|retry|drop)", self.path)
         preview_asset = re.fullmatch(r"/workspace/previews/([a-z0-9-]{1,64})/([a-z0-9-]{1,64})", self.path)
         live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/browser", self.path)
         listing_account = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/account", self.path)

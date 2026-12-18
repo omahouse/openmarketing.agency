@@ -13,6 +13,8 @@ import type { OpenStep } from "@/lib/first-session";
 import type { CalendarPublication, PublicationCalendar } from "@/lib/server/agent-publications";
 import { personPosts, youPostApproved, youPostNote, youPostStatus } from "@/lib/you-post";
 import { BlockedDelivery } from "../approvals/blocked-delivery";
+import { canUnapprove } from "../approvals/queue";
+import { UndoApproval } from "../approvals/undo-approval";
 import { CalendarSchedule } from "./calendar-schedule";
 import { shiftMonth } from "./calendar-range";
 
@@ -195,6 +197,9 @@ export function PublicationDetail({ item, zone, full, onClose }: {
         <Link href={approvalPath(item.campaignId, item.id)}>Post it yourself</Link></Cushion>}
       {item.status !== "draft" && item.status !== "pending_approval" && !(person && item.status === "approved") && <Cushion asChild size="control">
         <Link href={approvalPath(item.campaignId, item.id)}>Open in Approvals</Link></Cushion>}
+      {canUnapprove({ status: item.status, human: item.approvalSource === "human", delivery: item.delivery,
+        deliveryState: item.deliveryState }) && <UndoApproval campaignId={item.campaignId} id={item.id} revision={item.revision}
+        scheduleVersion={item.scheduleVersion} className="cb wh" onDone={onClose} />}
       {item.url && <Cushion asChild size="control"><a href={item.url} target="_blank" rel="noreferrer">View live <ArrowUpRight size={16} strokeWidth={2.4} aria-hidden="true" /></a></Cushion>}
     </div>
   </aside>;

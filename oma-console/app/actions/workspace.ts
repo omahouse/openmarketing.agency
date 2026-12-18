@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/dal";
-import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, retryCampaignPublication } from "@/lib/server/agent-publications";
+import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, retryCampaignPublication, unapproveCampaignPublication } from "@/lib/server/agent-publications";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
 import { saveCampaignInstructions, saveCampaignIntegrationConnection, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
@@ -233,6 +233,11 @@ export async function updateCampaignPublicationAction(
       const at = typeof scheduledAt === "string" && scheduledAt ? scheduledAt : undefined;
       await retryCampaignPublication(campaignId, publicationId, { ...blocked, ...(at && { scheduled_at: at }) });
       return { message: at ? "It goes out again at the time you picked." : "Trying it again now." };
+    }
+    if (operation === "unapprove") {
+      await unapproveCampaignPublication(campaignId, publicationId,
+        { revision: reviewed.revision, schedule_version: reviewed.schedule_version, approver: user.id });
+      return { message: "Approval undone. It waits for approval again." };
     }
     if (operation === "answer") {
       const questions = form.getAll("question");

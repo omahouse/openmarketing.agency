@@ -29,9 +29,10 @@ import { LiveBrowser } from "./live-browser";
 import { markAsked } from "./asked";
 import { BlockedDelivery } from "./blocked-delivery";
 import { canDelete, DeletePublication } from "./delete-publication";
-import { entryKey, isSubmission, issueTitle, type Entry } from "./queue";
+import { canUnapprove, entryKey, isSubmission, issueTitle, type Entry } from "./queue";
 import { sendDraftNote } from "./send-note";
 import { TaskPreviews } from "./task-previews";
+import { UndoApproval } from "./undo-approval";
 
 /** The person's answer when they try a paused task again without saying what to change. */
 const retryNote = "Try again from where the last run stopped.";
@@ -188,6 +189,10 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
     </>}
     {canDelete(publication) && <div className="ap-acts">
       <DeletePublication campaignId={campaignId} publication={publication} className="cb wh q-cush ml" onDone={onDone} onError={setError} />
+    </div>}
+    {canUnapprove({ status: publication.status, human: publication.approval?.source === "human", delivery: publication.delivery,
+      deliveryState: publication.deliveryState }) && <div className="ap-acts">
+      <UndoApproval campaignId={campaignId} id={id} revision={revision} scheduleVersion={publication.scheduleVersion} onDone={onDone} />
     </div>}
     {error && <p className="ds-problem" role="alert">{error}</p>}
     <Technical lines={[`Publication ${id}, revision ${revision}, on ${directory}`,

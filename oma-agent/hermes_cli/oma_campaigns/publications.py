@@ -937,6 +937,55 @@ def post_publication_now(home: Path, campaign_id: str, publication_id: str, revi
     return _edit_schedule(home, campaign_id, publication_id, revision, schedule_version, status, None)
 
 
+def unapprove_publication(home: Path, campaign_id: str, publication_id: str, revision: int,
+                          schedule_version: int, approver: str) -> dict:
+    """Undo a person's approval while nothing has gone out: the publication waits for approval again, with the same
+    revision, copy, account and release time, and its delivery card is archived and unlinked (archiving starts no
+    follow-up). Approving it again queues a fresh card. Refused once it is claimed, running or settled."""
+    directory, config = _campaign(home, campaign_id)
+    if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
+        raise PublicationError(422, "A valid approver is required.")
+    if config.get("mode", DEFAULT_CAMPAIGN_MODE) not in ("approve", "control"):
+        raise PublicationError(409, "This campaign approves publications itself, so an approval can't be undone here.")
+    if not campaign_data_exists(directory):
+        raise PublicationError(404, "Publication not found.")
+    # As in _edit_schedule: the campaign lock, then the board lock held through the campaign commit, so the
+    # dispatcher can't claim the card in between.
+    with ExitStack() as board_lock, connect_campaign_data(directory, write=True) as conn:
+        row = _row(conn, publication_id)
+        _check_revision(row, revision)
+        _check_schedule_version(row, schedule_version)
+        result = json.loads(row["result"]) if row["result"] else None
+        stopped = isinstance(result, dict) and "error" in result  # only a stopped try's receipt digest is kept
+        if row["status"] == "publishing" or (row["status"] == "approved" and row["claim_token"] and not stopped):
+            raise PublicationError(409, "This publication is already going out, so its approval can't be undone.")
+        if row["status"] in ("published", "failed"):
+            raise PublicationError(409, "This publication already went out or was settled, so its approval can't be "
+                                        "undone.")
+        if row["status"] != "approved":
+            raise PublicationError(409, "This publication is not approved.")
+        if not row["approved_by"]:
+            raise PublicationError(409, "OMA approved this one itself, so there is no approval of yours to undo.")
+        if row["task_id"]:
+            _publisher_id, board = _publisher(home, config)
+            board_lock.enter_context(bind_profile_scope(home, hydrate_secrets=False))
+            board_conn = board_lock.enter_context(connect_closing(board=board))
+            board_lock.enter_context(write_txn(board_conn))
+            card = board_conn.execute("SELECT status FROM tasks WHERE id = ?", (row["task_id"],)).fetchone()
+            if card is not None and card[0] == "running":
+                raise PublicationError(409, "This publication is already going out, so its approval can't be undone.")
+            if card is not None and card[0] not in ("done", "archived") \
+                    and not kanban_db.archive_idle_publication_task(board_conn, row["task_id"]):
+                raise PublicationError(409, "This publication is already going out, so its approval can't be undone.")
+        conn.execute("UPDATE publications SET status = 'pending_approval', approved_by = NULL, approved_at = NULL, "
+                     "task_id = NULL, claim_token = NULL, result = NULL, delivery_attempts = 0, retry_reason = NULL, "
+                     "updated_at = ? WHERE id = ?", (_now(), publication_id))
+        _clear_person_step(conn, publication_id)
+        view = _view(_row(conn, publication_id))
+    _LOG.info("Approval of publication %s of campaign %s undone by %s.", publication_id, campaign_id, approver)
+    return view
+
+
 def edit_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
                      text: str, title: str | None = None) -> dict:
     """A reviewer's own wording for a draft awaiting approval. It becomes the next revision, still awaiting approval,

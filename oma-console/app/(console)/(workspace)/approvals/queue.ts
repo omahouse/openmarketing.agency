@@ -42,6 +42,17 @@ export function heldOnReviewer(item: CampaignPublication) {
     || (item.status === "failed" && Boolean(item.deliveryIssue) && !item.deliveryIssue?.dropped);
 }
 
+/** Whether a person can still undo its approval: a person approved it, OMA sends it, and it isn't going out yet
+ * (oma-agent checks again and refuses once its card runs). */
+export function canUnapprove(item: { status: string; human: boolean; delivery?: string; deliveryState?: string }) {
+  return item.status === "approved" && item.human && item.delivery !== "person" && item.deliveryState !== "going_out";
+}
+
+/** The form fields an undo sends: the exact revision and release-time version, so a stale click is refused. */
+export function unapproveFields(revision: number, scheduleVersion: number) {
+  return { operation: "unapprove", revision: String(revision), schedule_version: String(scheduleVersion) };
+}
+
 /** How long after its release time a draft can still be approved as it is; then the reviewer picks a new time or
  * posts it now (oma-agent refuses the approval with `schedule_expired`). */
 export const scheduleGraceMs = 15 * 60_000;

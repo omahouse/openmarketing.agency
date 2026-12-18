@@ -29,8 +29,9 @@ import { canDelete, DeletePublication } from "./delete-publication";
 import { AskBox } from "./detail-parts";
 import { directoryProgress } from "./directory-progress";
 import { ListingSignIn } from "./listing-account";
-import { approveLabel, approvedLine, entryKey, isSubmission, missedTimeLine, readyToPost, sameTimeAhead, scheduleExpired, type Entry } from "./queue";
+import { approveLabel, approvedLine, canUnapprove, entryKey, isSubmission, missedTimeLine, readyToPost, sameTimeAhead, scheduleExpired, type Entry } from "./queue";
 import { sendDraftNote } from "./send-note";
+import { UndoApproval } from "./undo-approval";
 import { ConnectToApprove } from "@/components/connect-to-approve";
 import { YouPost } from "./you-post";
 
@@ -142,6 +143,9 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
   const late = stale || (now !== null && missedTime(publication, now) !== null);
   const missed = now === null ? "" : missedTimeLine(publication, others, now);
   const person = publication.delivery === "person";
+  // Approved by a person and not going out yet: they can take the approval back.
+  const undoable = canUnapprove({ status, human: publication.approval?.source === "human", delivery: publication.delivery,
+    deliveryState: publication.deliveryState });
   const ready = readyToPost(publication);
   // The words can be clicked and corrected on the card while it waits for a yes, or, for one the owner posts, until
   // they post it.
@@ -261,8 +265,10 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
           : now === null ? "Approve" : approveLabel(publication, now)}</button>}
     </div>}
     {ready && <YouPost item={publication} text={text} busy={busy} dirty={dirty} now={now} run={(fields) => run(fields, () => undefined)} />}
-    {!pending && !ready && canDelete(publication) && <div className="ap-acts">
-      <DeletePublication campaignId={campaignId} publication={publication} className="cb wh q-cush ml" onDone={onDone} onError={setError} />
+    {!pending && !ready && (canDelete(publication) || undoable) && <div className="ap-acts">
+      {undoable && <UndoApproval campaignId={campaignId} id={id} revision={publication.revision}
+        scheduleVersion={publication.scheduleVersion} onDone={onDone} />}
+      {canDelete(publication) && <DeletePublication campaignId={campaignId} publication={publication} className="cb wh q-cush ml" onDone={onDone} onError={setError} />}
     </div>}
     {!person && (pending || publication.scheduleEditable || publication.canPostNow) && <Timing item={publication} busy={busy} run={run} late={late}>
       {pending && <DeletePublication campaignId={campaignId} publication={publication} label="Reject" className="qb ap-reject"
