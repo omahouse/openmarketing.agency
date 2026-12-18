@@ -8,6 +8,7 @@ import { answersSomeone, draftHeadline, draftPlace, draftShape } from "./draft-i
 import { agentRole } from "./onboarding-progress";
 import { platformName } from "./publication-labels";
 import type { CampaignPublication } from "./server/agent-publications";
+import type { TeamStateItem } from "./server/agent-workspace";
 import type { CampaignActivityEntry } from "./server/campaign-activity";
 import type { TaskThread } from "./tasks";
 import { personPosts, readyToPost, youPostApproved } from "./you-post";
@@ -326,4 +327,20 @@ export function waitedFor(since: number, now = new Date()) {
   if (hours < 24) return `${hours} h`;
   const days = Math.floor(hours / 24);
   return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** Where a publication on the team's Done, Doing or Next goes out: "X @acme"; null for cards and jobs. */
+export function teamStateWhere(item: Pick<TeamStateItem, "source" | "platform" | "account">) {
+  if (item.source !== "publication" || !item.platform) return null;
+  return item.account ? `${platformName(item.platform)} ${item.account}` : platformName(item.platform);
+}
+
+const stateWords: Record<string, string> = { blocked: "Blocked", held: "Held", publishing: "Going out", running: "Running" };
+
+/** What a person reads beside an item on the team's Done, Doing or Next, after its role: where, when and how it stands. */
+export function teamStateDetails(item: TeamStateItem, now = new Date()) {
+  const at = validDate(item.at);
+  return [
+    stateWords[item.status] ?? null, teamStateWhere(item), at && shortWhen(at, now), item.reason || null,
+  ].filter((part): part is string => Boolean(part));
 }

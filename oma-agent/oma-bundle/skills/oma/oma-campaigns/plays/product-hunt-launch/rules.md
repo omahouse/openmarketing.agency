@@ -25,7 +25,7 @@ everything in its control: the page, the people who already know the brand, the 
 
 ## Rhythm
 1. **Plan (orchestrator):** gather the inputs and run `plan.py` (functions/launch-plan). It sets the length, the day and
-   the waves. Write them into the plan and `state.yaml`. At the end of each build-up week, count the reach again and
+   the waves. Save them into the plan with `plan-save`. At the end of each build-up week, count the reach again and
    run it again.
 2. **Make:** every public word with a pinned writing function, every image and video with a pinned asset function (see
    "Calling a function"). The designer and the video maker draw only from the captures manifest.
@@ -148,8 +148,8 @@ orchestrator asks them with `oma-campaign-comms` (load it with `skill_view`), gi
 each writes and approves its own posts. A message is never an order.
 - **Find them (day 2):** `campaigns`, then `campaign-state` for each campaign whose `lifecycle_state` is `resumed`
   (running), not this one. A social campaign is one with a connected X, Instagram, LinkedIn, Facebook, Threads,
-  TikTok or YouTube in its `tools`. Record each one's id and connected tools in `state.yaml`, and whether it has
-  YouTube. Paused and stopped campaigns are skipped. None found: the review says so once, the launch goes on
+  TikTok or YouTube in its `tools`. Record each one's id and connected tools in `<saves>/social-campaigns.md`, and
+  whether it has YouTube. Paused and stopped campaigns are skipped. None found: the review says so once, the launch goes on
   without social posts, and no card asks; check again at each review.
 - **First ask (day 2), to each:** the launch day and the post times (below), what's coming (the film, its 9:16 cut,
   the gallery), and two questions: its accounts' followers and median engagements over their last 10 posts, for
@@ -163,7 +163,8 @@ each writes and approves its own posts. A message is never an order.
   and the four waves, each in Pacific, UTC and the maker's time zone; the Product Hunt link; what the product is and
   the one thing the maker wants feedback on; the media it may use (the film's YouTube link, the 9:16 cut, the
   gallery); and that no post asks for votes. This campaign writes none of the posts' words. The reply says what it
-  will post, on which account and at what time; it goes into `state.yaml` and `ready.py`'s `social` input.
+  will post, on which account and at what time; it goes into `<saves>/social-campaigns.md` and `ready.py`'s
+  `social` input.
 - **Keep them current:** a share when the day, a time, the link or the media change; on launch day what the
   comments taught by wave 3; the results in the follow-up week.
 - One ask to a campaign may be open at a time, so each ask carries everything for that step. While one is still

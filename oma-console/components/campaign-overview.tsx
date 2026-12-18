@@ -17,7 +17,7 @@ import type { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { AppLoginAlert } from "@/components/app-login";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { ConnectToApprove } from "@/components/connect-to-approve";
-import { CrewAvatar, Cushion, objects } from "@/components/design-system";
+import { CrewAvatar, Cushion, objects, roleLabel } from "@/components/design-system";
 import { CampaignChatContext, type ChatAbout } from "@/components/campaign-chat-context";
 import { RunView } from "@/components/campaign-run-view";
 import { ToolSyncFailed } from "@/components/campaign-tool-sync";
@@ -27,8 +27,8 @@ import { useNow } from "@/components/use-now";
 import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import {
-  activityDays, comingUp, draftLabels, goesOutAt, justStarted, listingAsk, missedTime, publicationIssues, waitedFor, waitingForYou,
-  wasDueAt, wentOutToday,
+  activityDays, comingUp, draftLabels, goesOutAt, justStarted, listingAsk, missedTime, publicationIssues, teamStateDetails, waitedFor,
+  waitingForYou, wasDueAt, wentOutToday,
   type ActivityRow, type CampaignBlocker, type ListingAsk, type PublicationIssue, type ScheduledRun,
 } from "@/lib/campaign-overview";
 import { approvalPath, approvalsPath, campaignPath, campaignTasksPath, draftEditorPath, taskPath } from "@/lib/console-links";
@@ -41,7 +41,7 @@ import { maxTaskComment } from "@/lib/tasks";
 import { useCampaignToolsContext, type CampaignToolsState } from "@/lib/use-campaign-tools-state";
 import { markdownText } from "@/lib/workspace-document";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import type { CampaignAppLogin, CampaignKanbanStatus, SavedCampaign } from "@/lib/server/agent-workspace";
+import type { CampaignAppLogin, CampaignKanbanStatus, SavedCampaign, TeamStateItem } from "@/lib/server/agent-workspace";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
 import { approveWord, personPosts, youPostConnectHref, youPostWhy } from "@/lib/you-post";
@@ -65,7 +65,7 @@ export function draftAbout(item: CampaignPublication, key: number): ChatAbout {
 
 export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, appLogin, agents, update, blockers, taskCounts, tasks, chat, crew = noCrew, askDraft, running = false, approves = true, teamState }: {
   campaignId: string;
-  /** What the team did, is doing and will do next, from its team lead's `state.yaml`. */
+  /** What the team did, is doing and will do next, read live from its board, publications and schedules. */
   teamState?: SavedCampaign["state"];
   /** The campaign runs now, so a new one shows its first run's steps. */
   running?: boolean;
@@ -727,8 +727,11 @@ function listed(names: string[]) {
   return names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** What the team did recently, is doing now and will do next, as its team lead keeps it in `state.yaml`. */
-export function TeamState({ state }: { state: NonNullable<SavedCampaign["state"]> }) {
+/**
+ * What the team did recently, is doing now and will do next, read live from the campaign's board, publications and
+ * schedules: each card, post or scheduled run with who does it, where it goes out and when.
+ */
+export function TeamState({ state, now }: { state: NonNullable<SavedCampaign["state"]>; now?: Date }) {
   const columns = [
     { id: "done", label: "Done", items: state.done },
     { id: "doing", label: "Doing", items: state.doing },
@@ -738,18 +741,29 @@ export function TeamState({ state }: { state: NonNullable<SavedCampaign["state"]
     <section className="cmp-state" aria-labelledby="cmp-state-h">
       <div className="cmp-section-head">
         <h2 id="cmp-state-h" className="cmp-h2">What the team is up to</h2>
-        <span className="cmp-state-note">Kept current by the team lead</span>
+        <span className="cmp-state-note">From the board, posts and schedules</span>
       </div>
       <div className="cmp-state-cols">
         {columns.map(({ id, label, items }) => (
           <section key={id} className="cmp-state-col" data-col={id} aria-label={label}>
             <h3 className="cmp-state-h"><i aria-hidden="true" />{label}<span className="cmp-glance-n">{items.length}</span></h3>
-            {items.length ? <ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul>
+            {items.length ? <ul>{items.map((item) => <TeamStateLine key={`${item.source}:${item.id}`} item={item} now={now} />)}</ul>
               : <p className="cmp-state-none">Nothing yet.</p>}
           </section>
         ))}
       </div>
     </section>
+  );
+}
+
+function TeamStateLine({ item, now }: { item: TeamStateItem; now?: Date }) {
+  const who = item.role ? (item.role === "orchestrator" ? "Team lead" : roleLabel(agentRole(item.role))) : null;
+  const details = [...(who ? [who] : []), ...teamStateDetails(item, now)];
+  return (
+    <li data-source={item.source}>
+      {item.url ? <a href={item.url} target="_blank" rel="noreferrer">{item.summary}</a> : item.summary}
+      {details.length > 0 && <span className="cmp-state-meta">{details.join(" · ")}</span>}
+    </li>
   );
 }
 

@@ -11,7 +11,8 @@ import type { ToolSyncNotice } from "../lib/campaign-tools-view";
 import { CampaignToolsContext, type CampaignToolsState } from "../lib/use-campaign-tools-state";
 import type { CampaignKanbanStatus } from "../lib/server/agent-workspace";
 import {
-  activityDays, comingUp, draftLabels, goesOutAt, justStarted, listingAsk, publicationIssues, shortWhen, waitedFor, waitingForYou, wentOutToday,
+  activityDays, comingUp, draftLabels, goesOutAt, justStarted, listingAsk, publicationIssues, shortWhen, teamStateDetails, waitedFor,
+  waitingForYou, wentOutToday,
   type CampaignBlocker,
 } from "../lib/campaign-overview";
 import type { CampaignPublication } from "../lib/server/agent-publications";
@@ -420,13 +421,35 @@ test("holds the campaign's chat beside what needs the reviewer, with Ask for cha
   assert.match(about.prefix, /^\[About the draft "Reply in r\/selfhosted" waiting for my approval in this campaign \(publication p-reddit, revision 3\)\. It reads:\nPresenton does this\.\nWhat should change:\]$/);
 });
 
-test("shows what the team did, is doing and will do next, each column counted", () => {
+test("shows what the team did, is doing and will do next, each column counted, with who, where and when", () => {
+  const now = new Date(2035, 0, 1, 8, 0);
   const html = renderToStaticMarkup(createElement(TeamState, {
-    state: { done: ["Notion page went live (Dec 18)."], doing: ["X @acme: one link post per page, 12:00 UTC."], next: [] },
+    now,
+    state: {
+      done: [{ source: "publication", id: "p-1", summary: "Notion page went live.", status: "published",
+        at: new Date(2034, 11, 30, 9, 0).toISOString(), kind: "post", platform: "x", account: "@acme",
+        url: "https://x.com/acme/status/1" }],
+      doing: [
+        { source: "card", id: "t_1", summary: "Write the launch thread.", status: "running", at: now.toISOString(), role: "writer" },
+        { source: "card", id: "t_2", summary: "Post the Reddit answer.", status: "blocked", at: null, role: "publisher",
+          reason: "Needs the Reddit password." },
+      ],
+      next: [],
+      awaitingApproval: 0, asOf: now.toISOString(),
+    },
   }));
   assert.match(html, /<h2 id="cmp-state-h" class="cmp-h2">What the team is up to<\/h2>/);
   for (const label of ["Done", "Doing", "Next"]) assert.match(html, new RegExp(`aria-label="${label}"`));
-  assert.match(html, /<li>Notion page went live \(Dec 18\)\.<\/li>/);
+  assert.match(html, /<a href="https:\/\/x\.com\/acme\/status\/1"[^>]*>Notion page went live\.<\/a><span class="cmp-state-meta">X @acme · Dec 30<\/span>/);
+  assert.match(html, /Write the launch thread\.<span class="cmp-state-meta">Writer · Running · 8:00\sAM<\/span>/);
+  assert.match(html, /Post the Reddit answer\.<span class="cmp-state-meta">Publisher · Blocked · Needs the Reddit password\.<\/span>/);
   assert.match(html, /data-col="next"[^]*Nothing yet\./);
   assert.ok(html.indexOf('data-col="done"') < html.indexOf('data-col="doing"'));
+});
+
+test("a publication on the team's state names its platform and account, and how it stands", () => {
+  assert.deepEqual(teamStateDetails({ source: "publication", id: "p", summary: "s", status: "held", at: null,
+    platform: "linkedin", account: null }), ["Held", "LinkedIn"]);
+  assert.deepEqual(teamStateDetails({ source: "job", id: "review", summary: "Campaign review", status: "scheduled",
+    at: null, role: "orchestrator" }), []);
 });

@@ -244,7 +244,7 @@ def test_only_the_campaign_review_gets_steps_and_learns_on_its_first_fire_each_d
     assert early is None and extra == f"{RECHECK_STEP}\n\n{learn_step(None)}"
     built = _build_job_prompt(review, extra_prompt=extra)
     assert "Review new evidence." in built and RECHECK_STEP in built and LEARN_STEP in built
-    assert "oma-campaign-state" not in built  # The team lead's SOUL decides when to update state, not the review.
+    assert "state-save" not in built  # Nobody writes the campaign's state; OMA reads it live.
     directory = campaign_dir(home, "news")
     learned = last_learned_at(directory)
     assert learned and learned[:10] == datetime.now(UTC).date().isoformat()

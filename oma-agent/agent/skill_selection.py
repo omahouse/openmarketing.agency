@@ -13,21 +13,24 @@ logger = logging.getLogger(__name__)
 
 # Old bundled copies can remain on disk after sync; never offer the retired workflow.
 OMA_RETIRED_SKILLS = frozenset({"oma-brands", "oma-playbooks", "omactl"})
+# Team-lead skills OMA no longer ships. Sync drops them from a team lead's ``oma_skills``; a copy left in a profile is
+# never offered. ``oma-campaign-state`` kept a hand-written state file that OMA now reads live from the campaign's
+# records (``oma_campaigns.campaign_status``).
+OMA_RETIRED_LEAD_SKILLS = frozenset({"oma-campaign-state"})
 OMA_DEFAULT_STARTER_SKILLS = frozenset({
     "oma-agents", "oma-brand", "oma-campaign-comms", "oma-campaigns", "oma-competitors", "oma-creatives",
     "oma-onboarding", "oma-playbook",
     # Not an OMA skill: shipped at oma-bundle/skills/ui/openui and kept outside the oma/ folder.
     "openui",
 })
-OMA_DEFAULT_ONLY_SKILLS = OMA_RETIRED_SKILLS | OMA_DEFAULT_STARTER_SKILLS
-# Only a campaign's team lead keeps its state, learns, applies the owner's instructions, tunes its activity watchers
-# and revises what its analytics measure; the default agent reads state and learnings with oma-campaign-comms.
+OMA_DEFAULT_ONLY_SKILLS = OMA_RETIRED_SKILLS | OMA_RETIRED_LEAD_SKILLS | OMA_DEFAULT_STARTER_SKILLS
+# Only a campaign's team lead learns, applies the owner's instructions, tunes its activity watchers and revises what
+# its analytics measure; the default agent reads campaigns' state and learnings with oma-campaign-comms.
 OMA_LEAD_ONLY_SKILLS = frozenset({
     "oma-activity-watchers", "oma-campaign-analytics", "oma-campaign-instructions", "oma-campaign-learning",
-    "oma-campaign-state",
 })
 # What a campaign's team lead gets beyond its teammates: talking to other campaigns (which the default agent shares),
-# keeping the campaign's state, learning, applying the owner's instructions, its activity watchers and its analytics.
+# learning, applying the owner's instructions, its activity watchers and its analytics.
 OMA_LEAD_SKILLS = frozenset({"oma-campaign-comms"}) | OMA_LEAD_ONLY_SKILLS
 OMA_MAINTENANCE_ONLY_SKILLS = frozenset({"oma-operations"})
 OMA_ANALYST_SKILLS = frozenset({
@@ -68,7 +71,8 @@ def profile_excluded_skills(home: Path | None = None, *, include_pruned: bool = 
     root = get_default_hermes_root(home=home).resolve()
     resolved = home.resolve()
     if resolved == root:
-        excluded = OMA_RETIRED_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS | OMA_ANALYST_SKILLS | OMA_LEAD_ONLY_SKILLS
+        excluded = (OMA_RETIRED_SKILLS | OMA_RETIRED_LEAD_SKILLS | OMA_MAINTENANCE_ONLY_SKILLS | OMA_ANALYST_SKILLS
+                    | OMA_LEAD_ONLY_SKILLS)
         starters = OMA_DEFAULT_STARTER_SKILLS
     elif resolved == root / "profiles" / "maintenance":
         excluded = OMA_DEFAULT_ONLY_SKILLS | OMA_ANALYST_SKILLS | OMA_LEAD_ONLY_SKILLS

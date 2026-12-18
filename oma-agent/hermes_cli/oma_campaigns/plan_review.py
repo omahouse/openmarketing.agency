@@ -16,6 +16,7 @@ from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.config import atomic_config_replace
 from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.oma_campaigns.campaign_status import campaign_status
 from hermes_cli.oma_campaigns.connection_state import PLAN_TOOLS, PLAN_TOOLS_AT, effective_sources, plan_review_fields
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock
 from hermes_cli.oma_campaigns.instructions import saved_text as read_instructions
@@ -24,7 +25,6 @@ from hermes_cli.oma_campaigns.learning import (
     LEARNINGS_FILE, checked_results_day, learnings, mark_results_learned, plan_changes, record_plan_change,
     results_state,
 )
-from hermes_cli.oma_campaigns.liaison import STATE_FILE, read_state
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
 from hermes_cli.oma_campaigns.schema import retired_flow, retired_flow_field, validate_record
 from hermes_cli.oma_campaigns.source import read_mapping
@@ -139,18 +139,12 @@ def plan_tools(home: Path, campaign_id: str) -> dict:
         "instructions_revision": instructions_revision,
         "learnings_path": str(path.parent / LEARNINGS_FILE),
         "learnings": learnings(path.parent),
-        "state_path": str(path.parent / STATE_FILE),
-        **_state_fields(path.parent),
+        # What the team did, is doing and will do next, read live from the board, publications and schedules.
+        "state": campaign_status(home, campaign_id, config),
         "recent_changes": [{"at": change.get("at"), "reason": change.get("reason")}
                            for change in plan_changes(path.parent)[:_SHOWN_CHANGES]],
         **results_state(path.parent),
     }
-
-
-def _state_fields(directory: Path) -> dict:
-    """The campaign's state as the team lead last saved it, and why it must be rewritten when it doesn't validate."""
-    state, problem = read_state(directory)
-    return {"state": state, **({"state_error": problem} if problem else {})}
 
 
 def _items(payload: dict, key: str) -> list[str] | None:

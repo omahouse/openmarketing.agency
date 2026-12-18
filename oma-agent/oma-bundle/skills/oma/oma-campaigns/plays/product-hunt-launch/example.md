@@ -37,7 +37,7 @@ plans:
   - Never ask for upvotes. Ana edits and approves her first comment and writes every reply herself, from the notes.
 kickoff:
   - {owner: researcher, task: "Check Ana's Product Hunt account and eligibility, walk Tidewell's signup, and gather launch-plan's inputs (the Listmonk list size, Ana's followers, 8 weeks of leaderboards; the social accounts' reach comes from tidewell-social)."}
-  - {owner: orchestrator, task: "Find the running social campaigns (tidewell-social: X, LinkedIn, Instagram and YouTube connected) and send it the first ask: the launch day and times, what's coming, its accounts' median engagements, and whether it will post. Run plan.py on the inputs: the week plan, the launch day and the waves; write them into the plan and state.yaml and queue week 1."}
+  - {owner: orchestrator, task: "Find the running social campaigns (tidewell-social: X, LinkedIn, Instagram and YouTube connected) and send it the first ask: the launch day and times, what's coming, its accounts' median engagements, and whether it will post. Run plan.py on the inputs: the week plan, the launch day and the waves; save them into the plan with plan-save and queue week 1."}
   - {owner: designer, task: "Capture the decision log, the Linear issue it creates, setup and pricing with product-capture, using the demo workspace; check each capture for personal data."}
   - {owner: researcher, task: "Study 18 past launches in Meetings and Productivity, and write Ana's first-comment and Forums notes with maker-notes."}
   - {owner: writer, task: "Write Ana's Product Hunt profile kit, then the launch page with launch-page from the study and the captures, with her first comment drafted for her to edit."}

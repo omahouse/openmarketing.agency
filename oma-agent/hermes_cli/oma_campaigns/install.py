@@ -542,13 +542,11 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         if agent_id == orchestrator else ""
     )
     lead_guidance = (
-        "## Campaign state and other campaigns\n\n"
-        "- State: before you finish any run in which you queued, finished, blocked, dropped or rescheduled work, or "
-        "changed the goals or plan, run `hermes --run-module hermes_cli.oma_campaigns state-status` in `terminal`. "
-        "Only when it says `state_update_due` is true, load `oma-campaign-state` with `skill_view` and update the "
-        "campaign's state as it says. OMA allows one update an hour and records each one.\n"
-        "- Other campaigns: to see what they are doing and know, or to tell or ask their team leads something, load "
-        "`oma-campaign-comms` with `skill_view`. Check it before working on ground another campaign may cover.\n"
+        "## Other campaigns, activity and analytics\n\n"
+        "- Other campaigns: to see what they did, are doing and will do next, or to tell or ask their team leads "
+        "something, load `oma-campaign-comms` with `skill_view`. Check it before working on ground another campaign "
+        "may cover. OMA reads each campaign's state, yours included, live from its board, publications and "
+        "schedules, so you never write it down.\n"
         "- Activity watchers: to add, retune, fix, re-test, skip or remove the watcher that brings new messages and "
         "comments from a connected tool to you, load `oma-activity-watchers` with `skill_view`.\n"
         "- Analytics: to read the campaign's results or ask for fresh numbers, load `oma-campaign-analytics` with "

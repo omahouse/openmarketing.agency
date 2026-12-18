@@ -8,7 +8,7 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, learning, memory]
-    related_skills: [oma-campaign-comms, oma-campaign-state, oma-campaign-analytics, oma-campaigns, oma-agents]
+    related_skills: [oma-campaign-comms, oma-campaign-analytics, oma-campaigns, oma-agents]
 ---
 
 # OMA Campaign Learning Skill
@@ -17,8 +17,9 @@ A campaign's team lead owns its goals and plan and keeps them true to what the c
 once a day, in the day's first campaign review. There is no fixed checklist for what counts as new: look at what has happened since you
 last learned (in the campaign's own history, its results, other campaigns and the world it works in), decide yourself
 whether any of it should shape later work, and only then keep what it knows in `learnings.md` and change the goals or
-plan when the evidence calls for it. It does not keep `state.yaml` (`oma-campaign-state`), design or provision
-campaigns (`oma-campaigns`), or read and message other campaigns itself (`oma-campaign-comms`).
+plan when the evidence calls for it. It does not design or provision campaigns (`oma-campaigns`), or read and
+message other campaigns itself (`oma-campaign-comms`). What the team did, is doing and will do next needs no
+keeping: `plan-tools` gives it as `state`, read live from the board, publications and schedules.
 
 ## When to Use
 
@@ -26,9 +27,8 @@ campaigns (`oma-campaigns`), or read and message other campaigns itself (`oma-ca
   other scheduled runs don't, and saving results queues no card.
 - The default agent is asked to revise an installed campaign's goals or plan from its results.
 
-Don't use for: drafting a new campaign or editing one that isn't installed (`oma-campaigns`), or keeping
-`state.yaml` (`oma-campaign-state`). Workers, publishers, analysts and `maintenance` can't load this skill, and
-OMA refuses `plan-tools` and `plan-save` from them.
+Don't use for: drafting a new campaign or editing one that isn't installed (`oma-campaigns`). Workers, publishers,
+analysts and `maintenance` can't load this skill, and OMA refuses `plan-tools` and `plan-save` from them.
 
 ## Prerequisites
 
@@ -41,7 +41,7 @@ OMA refuses `plan-tools` and `plan-save` from them.
 
 | Command | What it gives you |
 | --- | --- |
-| `plan-tools [<id>]` | `goals`, `plans`, `flow`, `tools` and their `changes`, `learnings` and `learnings_path`, `state`, `recent_changes` (the last five revisions and their reasons), `tools_digest`, `plans_revision`, `results_through` (latest saved results day) and `results_learned_through` (day last learned from). |
+| `plan-tools [<id>]` | `goals`, `plans`, `flow`, `tools` and their `changes`, `learnings` and `learnings_path`, `state` (`done`, `doing` and `next`, read live as in `campaign-state`), `recent_changes` (the last five revisions and their reasons), `tools_digest`, `plans_revision`, `results_through` (latest saved results day) and `results_learned_through` (day last learned from). |
 | `analytics-read <id> [--source S] [--account A] [--metric M] [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--limit N] [--before C]` | Saved results, newest first, `--limit` rows (default 50, at most 100). When `next_cursor` is set, pass it as `--before` for the next page. Never calls a provider. |
 | `plan-save [<id>] --reviewed <tools_digest> --revision <plans_revision> [--reason "..."] [--results-through <date>] < <file>` | Saves the revised goals, plans and flow from the JSON file (step 4). Answers with `changed_items`, `flow_cleared` and `results_learned_through`. |
 | `messages [--open]`, `campaign-learnings <id>` | What other campaigns told you, and what they know (`oma-campaign-comms`). |

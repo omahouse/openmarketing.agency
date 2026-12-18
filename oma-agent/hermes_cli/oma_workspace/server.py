@@ -47,7 +47,7 @@ from .channels import ChannelSettingsError, read_channel_settings, update_channe
 from .custom_mcp import MCPCheckError, check_tools
 from . import integration_bindings as bindings
 from . import composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
-from . import campaign_instructions, default_tools, owner_time, plan_flow, previews, task_trace, uploads, wordpress_brand
+from . import campaign_instructions, default_tools, owner_time, plan_flow, previews, task_trace, team_state, uploads, wordpress_brand
 from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
 from .kanban_projection import progress_content, progress_task, progress_text, progress_timestamp
@@ -523,7 +523,7 @@ def project(collection, source, directory, record_id=None, *, home):
             **record, "configuration": campaign_configuration(source), "playbookId": string(data.get("playbook")), "version": string(data.get("version")),
             "orchestrator": string(data.get("orchestrator")), "agentIds": strings(data.get("agents")),
             "goals": strings(data.get("goals")), "plans": _campaign_plan_steps(data), **plan_flow.projection(data, directory),
-            **campaign_integrations(data),
+            **campaign_integrations(data), **team_state.projection(home, record_id, data, installation),
             "board": string(data.get("kanban_board_name")) or string(data.get("kanban_board")),
             "installationState": installation, "model": model_name(data.get("model")),
             "mode": string(data.get("mode"), "approve"), "lifecycleState": lifecycle,
