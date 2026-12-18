@@ -1994,13 +1994,18 @@ def ask_browser_step(home: Path, campaign_id: str, agent_id: str, task_id: str, 
     temporary.write_text(json.dumps(steps), encoding="utf-8")
     os.replace(temporary, directory / _BROWSER_STEPS)
     _close_finished_tabs(home, campaign_id, directory, config, url)
-    block = (f"{step['reason']} OMA's browser is open on {parts.hostname}: do just that step in it here, then answer "
-             "Done. OMA does the rest itself.")
+    # A solved check lasts about two minutes and this card resumes later than that, so the person finishes the page's
+    # own button too (Create account, Sign up): OMA clicking it on its next run comes too late.
+    block = (f"{step['reason']} OMA's browser is open on {parts.hostname}: solve the check there, then press the page's "
+             "own button right away (Create account, Sign up, Log in or Continue) before the check runs out, and "
+             "answer Done. OMA does the rest itself: the email, signing in and the form.")
     return {"status": "asked", "block_card": {"tool": "kanban_block", "task_id": task_id, "reason": block},
             "message": "Block your card now with kanban_block, using block_card's task_id and reason, and end this "
-                       "run. Leave the tab open. When the card resumes, open the same page in your browser again (the "
-                       "session keeps its cookies), see where it is, and carry on yourself: confirm an email from the "
-                       "listing inbox, finish signing in, read the form."}
+                       "run. Leave the tab open. The person presses the form's own button right after the check (a "
+                       "solved check expires before your next run), so never tell them you will click it. When the "
+                       "card resumes, open the same page in your browser again (the session keeps its cookies), see "
+                       "where it is, and carry on yourself: confirm an email from the listing inbox, finish signing "
+                       "in, read the form."}
 
 
 def active_browser_step(home: Path, campaign_id: str, task_id: str) -> dict | None:

@@ -1208,6 +1208,8 @@ def test_a_sign_up_card_hands_only_the_captcha_to_a_person_and_carries_on_after_
     # The publisher blocks its own card (its terminal may not write the board) and ends the run.
     assert asked["status"] == "asked" and asked["block_card"]["tool"] == "kanban_block"
     assert asked["block_card"]["task_id"] == card_id and "OMA does the rest itself" in asked["block_card"]["reason"]
+    # A solved check expires before the card's next run: the person presses the form's own button straight after it.
+    assert "press the page's own button right away" in asked["block_card"]["reason"]
     # Nothing to show while the card still runs: the step opens once it blocks on it.
     with pytest.raises(WorkspaceError, match="not waiting for you"):
         campaign_browser_step(home / "oma", "demo", card_id)
