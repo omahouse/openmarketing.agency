@@ -216,10 +216,12 @@ def _png_size(data: bytes) -> tuple[int, int]:
     return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
 
 
-class _CamofoxTab:
-    """The asked tab in OMA's own Camofox browser, through its REST API (works headless, on a server)."""
+class _Camofox:
+    """The campaign publisher's session in OMA's own Camofox browser, through its REST API (works headless)."""
 
-    def __init__(self, home: Path, campaign_id: str, step: dict):
+    _asked = ""
+
+    def __init__(self, home: Path, campaign_id: str):
         profile = _publisher_profile(home, campaign_id)
         saved = load_env_file(profile / ".env")
         try:
@@ -233,8 +235,6 @@ class _CamofoxTab:
                                         "campaign so its publisher gets OMA's browser.")
         key = saved.get("CAMOFOX_API_KEY", "").strip()
         self._headers = {"Authorization": f"Bearer {key}"} if key else {}
-        self._asked = urlsplit(step["url"]).hostname or ""
-        self._tab, self._url, self._size = self._find(), "", (0, 0)
 
     def __enter__(self):
         return self
@@ -259,6 +259,25 @@ class _CamofoxTab:
     def _tabs(self) -> list[dict]:
         tabs = self._call("GET", "/tabs", params={"userId": self._user}).json().get("tabs", [])
         return [tab for tab in tabs if isinstance(tab, dict)] if isinstance(tabs, list) else []
+
+    def close_tabs_except(self, sites: set[str]) -> int:
+        """Close the session's tabs on any other site; the number closed."""
+        closed = 0
+        for tab in self._tabs():
+            host = urlsplit(str(tab.get("url", ""))).hostname or ""
+            if tab.get("tabId") and not any(_same_site(host, site) for site in sites):
+                self._call("DELETE", f"/tabs/{tab['tabId']}", params={"userId": self._user})
+                closed += 1
+        return closed
+
+
+class _CamofoxTab(_Camofox):
+    """The asked tab in OMA's own Camofox browser."""
+
+    def __init__(self, home: Path, campaign_id: str, step: dict):
+        super().__init__(home, campaign_id)
+        self._asked = urlsplit(step["url"]).hostname or ""
+        self._tab, self._url, self._size = self._find(), "", (0, 0)
 
     def _find(self) -> str:
         for tab in reversed(self._tabs()):
@@ -324,6 +343,21 @@ def screen_password(key: str) -> str:
 def _tab(home: Path, campaign_id: str, step: dict):
     """The publisher's own browser: OMA's Camofox unless the campaign switched to the user's Chrome copy."""
     return (_ChromeTab if real_browser(home, campaign_id) else _CamofoxTab)(home, campaign_id, step)
+
+
+def close_finished_tabs(home: Path, campaign_id: str, keep: set[str]) -> int:
+    """Close the publisher's tabs left from finished cards, keeping the sites people are asked to work on.
+
+    Camofox restarts its whole browser past its memory limit, and that closes a tab a person was asked about with
+    the rest; finished cards' tabs are what fill it. Never touches the user's own Chrome. Best effort: 0 on failure.
+    """
+    if real_browser(home, campaign_id) or not keep:
+        return 0
+    try:
+        with _Camofox(home, campaign_id) as browser:
+            return browser.close_tabs_except(keep)
+    except (LiveBrowserError, OSError, TimeoutError, ValueError):
+        return 0
 
 
 def _step(home: Path, campaign_id: str, publication_id: str) -> dict:

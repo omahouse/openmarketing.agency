@@ -1119,6 +1119,51 @@ def test_a_person_sees_the_publishers_real_browser_screen_while_they_are_asked(d
         campaign_live_screen(home / "oma", "demo", publication_id)
 
 
+def test_asking_a_person_closes_finished_cards_tabs_but_keeps_every_asked_page(directory_campaign, monkeypatch):
+    import requests
+
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    # No browser set up: asking still works, nothing is closed.
+    publications.ask_person(home, "demo", PUBLISHER, publication_id, 1, token, "https://tracxn.com/submit",
+                            "Tick the box on Tracxn", wait=0)
+    profile = home / "profiles" / PUBLISHER
+    config = read_mapping(profile / "config.yaml")
+    atomic_config_replace(profile / "config.yaml", {**config, "browser": {"camofox": {"user_id": "oma-demo__publisher"}}})
+    with (profile / ".env").open("a", encoding="utf-8") as env:
+        env.write("CAMOFOX_URL=http://127.0.0.1:9377\nCAMOFOX_API_KEY=fixture-camofox-key\n")
+    tabs = [{"tabId": "t-tracxn", "url": "https://www.tracxn.com/submit"},
+            {"tabId": "t-done", "url": "https://peerpush.com/p/adlume"},
+            {"tabId": "t-sign-up", "url": "https://alternativeto.net/account/signup"},
+            {"tabId": "t-old", "url": "https://smollaunch.com/dashboard"}]
+
+    class Reply:
+        def __init__(self, body):
+            self.status_code, self.ok, self._body = 200, True, body
+
+        def json(self):
+            return self._body
+
+    def fake(method, url, *, headers, timeout, **kwargs):
+        path = url.removeprefix("http://127.0.0.1:9377")
+        assert kwargs["params"] == {"userId": "oma-demo__publisher"}
+        if method == "DELETE":
+            tabs[:] = [tab for tab in tabs if f"/tabs/{tab['tabId']}" != path]
+        return Reply({"tabs": list(tabs)})
+
+    monkeypatch.setattr(requests, "request", fake)
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        card_id = kanban_db.create_task(conn, title="Sign up on AlternativeTo and read its add-app form",
+                                        assignee=PUBLISHER, created_by="directory-listings__orchestrator")
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+    publications.ask_browser_step(home, "demo", PUBLISHER, card_id, "https://alternativeto.net/account/signup",
+                                  "Solve the hCaptcha on AlternativeTo's sign-up")
+    # The listing still waiting on Tracxn keeps its tab; finished cards' tabs go.
+    assert [tab["tabId"] for tab in tabs] == ["t-tracxn", "t-sign-up"]
+
+
 def test_a_sign_up_card_hands_only_the_captcha_to_a_person_and_carries_on_after_done(directory_campaign):
     from hermes_cli.oma_workspace.server import WorkspaceError, campaign_browser_step
 

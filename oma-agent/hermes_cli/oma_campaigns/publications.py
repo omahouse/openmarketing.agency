@@ -1830,6 +1830,24 @@ def _keep_tab_open(home: Path, campaign_id: str, step: dict) -> bool:
     return keep_open(home, campaign_id, step)
 
 
+def _close_finished_tabs(home: Path, campaign_id: str, directory: Path, config: dict, asked: str) -> None:
+    """Free the publisher's browser when it asks a person, keeping every page someone is asked to work on."""
+    from .directory_live import close_finished_tabs
+
+    keep = {urlsplit(asked).hostname or ""}
+    _, board = _publisher(home, config)
+    for task_id, step in _browser_steps(directory).items():
+        card, run_id = _publisher_card(home, board, task_id) if TASK_ID.fullmatch(task_id) else (None, None)
+        if card is not None and card[1] == "blocked" and isinstance(step, dict) and run_id == step.get("run_id"):
+            keep.add(urlsplit(str(step.get("url", ""))).hostname or "")
+    with connect_campaign_data(directory) as conn:
+        for row in (conn.execute("SELECT * FROM publications WHERE status = 'publishing'") if conn else []):
+            step = _person_step(row)
+            if step and not step.get("done_at"):
+                keep.add(urlsplit(str(step.get("url", ""))).hostname or "")
+    close_finished_tabs(home, campaign_id, keep - {""})
+
+
 def ask_person(home: Path, campaign_id: str, agent_id: str, publication_id: str, revision: int, token: str,
                url: str, reason: str, *, wait: float = PERSON_WAIT_SECONDS, sleep=time.sleep) -> dict:
     """Ask a person to do one step (a CAPTCHA) in the publisher's open browser tab, and wait for them.
@@ -1855,6 +1873,11 @@ def ask_person(home: Path, campaign_id: str, agent_id: str, publication_id: str,
             step = {"kind": "captcha", "url": url, "reason": reason.strip(), "asked_at": _now()}
             conn.execute("UPDATE publications SET person_step = ?, updated_at = ? WHERE id = ?",
                          (json.dumps(step), _now(), publication_id))
+            asked = True
+        else:
+            asked = False
+    if asked:
+        _close_finished_tabs(home, campaign_id, directory, config, url)
     deadline = time.monotonic() + max(0.0, wait)
     while True:
         with connect_campaign_data(directory, write=True) as conn:
@@ -1958,6 +1981,7 @@ def ask_browser_step(home: Path, campaign_id: str, agent_id: str, task_id: str, 
     temporary = directory / f".{_BROWSER_STEPS}.{uuid4().hex}"
     temporary.write_text(json.dumps(steps), encoding="utf-8")
     os.replace(temporary, directory / _BROWSER_STEPS)
+    _close_finished_tabs(home, campaign_id, directory, config, url)
     block = (f"{step['reason']} OMA's browser is open on {parts.hostname}: do just that step in it here, then answer "
              "Done. OMA does the rest itself.")
     return {"status": "asked", "block_card": {"tool": "kanban_block", "task_id": task_id, "reason": block},
