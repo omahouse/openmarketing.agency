@@ -1,16 +1,16 @@
 ---
 name: launch-film
-version: 6
+version: 8
 contract: 7
 description: >-
-  Makes a Product Hunt launch film (25 to 40 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
+  Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
   real product: directed by cinetic-studio's launch treatment, built with cinetic's Remotion kit, and checked
   by programs for the files and the credits. Returns the spec and the files, or missing inputs. It does not
   upload or show the roadmap as shipped.
 humanize: false
 ---
 
-# Launch film (v6)
+# Launch film (v8)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 
@@ -28,7 +28,7 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
 | `beats[].job` | `problem`, `product`, `feature`, `proof`, `offer`, `cta`. The first `product` or `feature` beat starts by 6 s (aim for 2 s); the last beat is a `cta` of 4 s or more |
 | `beats[].captures` | Capture ids shown in the beat; required for `product` and `feature` beats |
 | `beats[].words` | The words on screen, from the named items; read by the claim check |
-| `beats[].seconds` | All beats together: 20 to 60 seconds; 25 to 40 is the target |
+| `beats[].seconds` | All beats together: 40 to 75 seconds; 45 to 65 is the target |
 | `music` | `{"source", "license"}` from cinetic's licensed shortlist, or `{"source": "none"}` |
 
 ## Rules the films so far broke
@@ -63,9 +63,47 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
 3. Write the storyboard in `references/structure.md`'s beats. For the hardest second (the main transformation), draw
    the five frames `launch.md` § Direct the hardest second asks for. If the captures cannot show the product doing its
    main job, return `needs_input`.
-4. Build it with `cinetic`: load the skill with `skill_view`, scaffold a new project (`new-film.mjs`; never reuse an
-   earlier film's project), put the captures in its `public/` folder, rebuild the components at final size and take
-   moves, turns and type from its library. 1920 x 1080 at 60 fps.
+4. Build it with `cinetic` on this function's stage: load `cinetic` with `skill_view`, scaffold a new project
+   (`new-film.mjs`; never reuse an earlier film's project), and copy `templates/stage.tsx` into it as
+   `src/films/main/stage.tsx`. Read `templates/Film.example.tsx` for how the pieces fit (never its words or data), then
+   write `src/films/main/Film.tsx` from the stage's blocks only:
+   - `<Stage brand={BRAND} product="Name">` as the root, around the whole launch story, so a viewer who has never
+     heard of the product leaves knowing what it is, who it is for, what it does and what it costs:
+     1. the problem in the viewer's words (a `<Run>` of what they are up against, or a `<Line>`, with `role="problem"`);
+     2. what it is, named within 8 seconds, over the product working, and who it is for (a line with `role="who"`);
+     3. how it works in 3 plain steps (`<Steps>`);
+     4. 4 to 6 features from the brand's own feature list, in the order a user meets them, each a
+        `<Feature n name line detail>` (what it does for the viewer, then one line of how) over its own screen in use,
+        held 3.5 seconds or more, `place="top"` over STAGE or `place="left"` beside STAGE_RIGHT;
+     5. the outcome big (`<Result>`);
+     6. the offer from the brand's own pricing (a line with `role="offer"`), then `<Lockup>`.
+     The render stops and names what is missing, and when a film runs under 40 or over 75 seconds. In every 2.5
+     seconds something happens (a click, typing, a row arriving, the camera moving on); the render names a longer hold.
+   - `<Screen>` for the product's real screens, the first choice whenever a 2x capture shows the moment: the capture
+     itself, sharp, never upscaled, the camera moving between `focus` boxes measured on the capture (read each box's
+     edges off a crop of the capture; an edge runs between elements). Mark a move down the page `scroll`.
+   - `<Product>` for every product shot no capture shows sharp enough: rebuild the component from the capture at its own measured size with its real
+     strings, pass its smallest text as `minText`, and move the camera between `focus` boxes on the product's turns. Only
+     the focused region shows, on a card, at the zoom that puts `minText` at 30 px on screen; do not scale a component
+     down yourself or show a screenshot as a card. Frame whole elements: each box's edge runs between elements, never
+     through a word. The render stops and names the fix when a box is too big for the stage, a text is set under
+     `minText`, or a box cuts a text; make the fix it names (a smaller box, a larger text, a moved edge) and render again.
+   - `<Line>` for the words: one line above the product, each cue replacing the last. For at least one feature, use
+     the other composition: `stage={STAGE_RIGHT}` with the line beside it (`align="left"`, `LEFT_LINE`, `y={540}`).
+   - `<Result>` for the output big, grown `from` the row it came from (`onScreen` gives the box).
+   - `<Run>` for real alternatives passing one fixed line.
+   - `<Lockup>` for the end card, flooding `from` the last object on screen.
+   - Someone uses the product, inside its shot, in the shot's own px: `<Cursor>` travels to the real control and clicks
+     it (the product reacts 3 to 5 frames after the press), `<Type>` writes the real text into the real field (cover the
+     field's captured text with its own background and match its size, weight and left edge), `<Count>` counts a real
+     number up. At least one click or typed field per film; the render stops without one.
+   - `<Score>` last inside `<Stage>`: the music bed (`sfx.mjs shortlist`, `sfx.mjs music <id> --as bed`, `sfx.mjs fit`
+     for `startFrom`) and every sound the blocks place: the click on each press, a key per character, scroll notches,
+     a tick per counted step or passing tile, a whoosh as a shot leaves, a riser into one low hit on the reveal, the
+     end card's hit. Write the sound files first: `python3 -I scripts/ui_sounds.py public/sfx` (made from code, no
+     credit needed). Add a sound by hand only for an event no block covers (`useCue(frame, 'pop' | 'success')`).
+   Load the brand's typeface with `useBrandFont` and put its mark and the captures in `public/`. 1920 x 1080 at 30 fps.
+   Take extra moves from cinetic's library only inside a component (a typed field, a streaming list, a press).
 5. Measure, then fix what the measurements report: `frames.mjs check`, `motion` and `joins` (cinetic), and
    `tempo.py` on a proxy (`cinetic-studio` `references/effects.md` § Review the weak seconds): tighten the weakest
    passage, cut a held screen where nothing new happens. These are measurements, not a score: this function has no
@@ -79,7 +117,7 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
 
 Paths are relative to this skill's folder.
 - `python3 -I scripts/launch_assets.py check SPEC.json OUT --input INPUT.json --seen <saves>/assets-seen.json`. It fails
-  a film that is not 1920 x 1080 H.264, outside 20 to 60 seconds, without `CREDITS.md`, with sound the credits don't
+  a film that is not 1920 x 1080 H.264, outside 40 to 75 seconds, without `CREDITS.md`, with sound the credits don't
   name, without the 9:16 cut, with a product beat that shows no capture, with the product later than 6 s, or without a
   4 s `cta` end.
 - Claim check: `pack SPEC.json INPUT.json > PACK.json`, a fresh agent with `references/claim-check.md`, then `check` with

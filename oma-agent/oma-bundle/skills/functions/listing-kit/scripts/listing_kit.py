@@ -227,7 +227,9 @@ def shoot(doc, w, h, out, transparent=False):
         src = os.path.join(td, "card.html")
         with open(src, "w", encoding="utf-8") as f:
             f.write(doc)
+        # a throwaway profile keeps no passwords: the mock keychain and basic store stop macOS asking for the login keychain
         args = [chrome(), "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+                "--use-mock-keychain", "--password-store=basic",
                 "--allow-file-access-from-files", f"--user-data-dir={profile}", f"--window-size={w},{h}",
                 f"--screenshot={os.path.abspath(out)}", "--virtual-time-budget=2000"]
         if transparent:
