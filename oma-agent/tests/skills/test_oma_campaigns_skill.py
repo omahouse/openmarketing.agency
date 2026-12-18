@@ -2236,6 +2236,8 @@ def test_new_campaign_camofox_respects_opt_out_and_rejects_legacy_selection(bund
     assert set(worker_policy["enabled_toolsets"]) == BASE_TOOLSETS
     assert worker_policy["disabled_toolsets"] == ["camofox"]
     assert "camofox" in read_mapping(profiles / "demo__worker/config.yaml")["plugins"]["disabled"]
+    for role in ("demo__orchestrator", "demo__worker"):
+        assert read_mapping(profiles / role / "config.yaml")["_default_plugins_only"] == ["camofox"]
 
 
 def test_generated_cron_belongs_to_the_verified_owner(bundle, capsys):

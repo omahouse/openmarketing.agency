@@ -54,6 +54,29 @@ def test_default_is_installed_once_and_a_removal_sticks(tmp_path, installs):
     assert default_plugins.install_defaults(home, entries=entries)["installed"] == ["second"]
 
 
+def test_a_home_with_an_allowlist_gets_only_those_defaults(tmp_path, installs):
+    # A campaign role lists the defaults it may get: the others are recorded, never fetched, so a new
+    # role does not rebuild the shared dependency environment once for each chat connector.
+    home = tmp_path / "role"
+    home.mkdir()
+    (home / "config.yaml").write_text(f"{default_plugins._ONLY_KEY}: [camofox]\n", encoding="utf-8")
+    entries = [_entry("camofox"), _entry("qqbot"), _entry("weixin")]
+
+    assert default_plugins.install_defaults(home, entries=entries)["installed"] == ["camofox"]
+    assert installs == [(home, "camofox")]
+    assert {"camofox", "qqbot", "weixin"} <= default_plugins._recorded(home)
+    assert default_plugins.install_defaults(home, entries=entries) == {"installed": [], "owed": []}
+    assert installs == [(home, "camofox")]
+    assert not (home / "plugins" / "qqbot").exists()
+
+
+def test_a_home_without_an_allowlist_gets_every_default(tmp_path, installs):
+    home = tmp_path / "home"
+    home.mkdir()
+    entries = [_entry("camofox"), _entry("qqbot")]
+    assert default_plugins.install_defaults(home, entries=entries)["installed"] == ["camofox", "qqbot"]
+
+
 def test_oma_camofox_default_survives_newer_live_catalog_pin(tmp_path, installs, monkeypatch):
     from hermes_cli import plugin_catalog
 
