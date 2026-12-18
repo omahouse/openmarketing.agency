@@ -109,7 +109,7 @@ Every refusal is one of five kinds:
 
 | Kind | Examples | What the publisher does |
 |---|---|---|
-| wait | Rate limit, daily or monthly cap, media still processing, slow mode | Run `publications retry <id> <revision>` with `retry_at` from the platform's reset time and the reason. OMA holds the card and releases it then, at most 3 times. Never wait or loop inside a run. |
+| wait | Rate limit, daily or monthly cap, media still processing, slow mode | Run `publications retry <id> <revision>` with `retry_at` from the platform's reset time and `reason`: one short, polite sentence for the person on what the platform said and when it resets. A wait of up to an hour goes out again by itself, at most 3 times. A longer one goes back to Approvals with that sentence and the reset time as its new time, so the person approves it again or picks another time. Then complete the card; OMA queues a new one. Never wait or loop inside a run. |
 | not now | Closed messaging window, private reply already sent, replies limited by the author | Don't retry. Finish with `error` and `next_step: manual` when a person can still send it from the app, or `wait_for_message` when a new message from the person reopens the window |
 | not allowed | Messaging someone who never contacted the brand, DMs turned off, an action the API doesn't offer, a scope or auth method the connector's sign-in can't grant (X profile edits need OAuth 1.0a; Reddit's need `modconfig`) | Don't send. Reply publicly where that fits, or hand the material to a person |
 | content | Duplicate post, wrong media format, rejected by policy, removed by moderators | Finish with `next_step: revise` so the campaign revises it |
@@ -117,7 +117,7 @@ Every refusal is one of five kinds:
 
 An unclear outcome, such as a timeout, is checked on the platform before anything else. Never send twice.
 
-A `finish` with `next_step` `manual`, `wait_for_message`, `reconnect`, `needs_input` or `account_password` leaves the publication approved and OMA blocks the delivery card with the error: the card is where the delivery stands. The owner tries the same approved copy again on that card, now or at a time they pick, or drops it, in Approvals. Stop the run there: don't complete, block or retry that card, and nobody drafts a replacement. `revise`, `already_listed`, `paid_only`, `sign_in_only`, `site_broken`, `captcha_only` and an error without a next step are final.
+A `finish` with `next_step` `manual`, `wait_for_message`, `reconnect`, `needs_input` or `account_password` leaves the publication approved and answers `block_card`. Your terminal can't write the board, so block your own card with `kanban_block`, kind `needs_input`, and the error as `reason`: the card is where the delivery stands. The owner tries the same approved copy again on that card, now or at a time they pick, or drops it, in Approvals. Stop the run there: don't complete or retry that card, and nobody drafts a replacement. `revise`, `already_listed`, `paid_only`, `sign_in_only`, `site_broken`, `captcha_only` and an error without a next step are final.
 
 When a person must act, use the [blocked-work handoff](../channels/README.md#when-only-a-person-can-unblock-the-work). For a permitted manual reply, include the original message link and the approved reply; a handoff never bypasses a pending OMA decision.
 

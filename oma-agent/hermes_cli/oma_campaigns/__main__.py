@@ -322,7 +322,7 @@ def main(argv=None) -> int:
     directories.add_argument("--niche")
     directories.add_argument("--automated", action="store_true", help="Show directories with supported automatic submission")
     directories.add_argument("--include-social-sign-in", action="store_true",
-                             help="Also show directories that sign in only with Google or GitHub (skipped by default)")
+                             help="Also show directories that sign in only with an outside account (skipped by default)")
     directories.add_argument("--min-dr", type=int, help="Leave out directories below this Domain Rating")
     directories.add_argument("--limit", type=int, default=20)
     submit = commands.add_parser("directory-submit", help="Queue an approved directory listing from the publisher task")
@@ -337,6 +337,8 @@ def main(argv=None) -> int:
     launch_submit.add_argument("revision", type=int)
     commands.add_parser("launch-status", help="Read a product launch from its campaign profile").add_argument("publication_id")
     commands.add_parser("launch-list", help="List a campaign's launches and their launch pages").add_argument(
+        "id", nargs="?", help="Campaign ID; from a campaign profile, its own campaign")
+    commands.add_parser("directory-list", help="List a campaign's directory listings with their stage and links").add_argument(
         "id", nargs="?", help="Campaign ID; from a campaign profile, its own campaign")
     web_account = commands.add_parser("directory-account",
                                       help="Get the publisher's account for a catalog directory or browser launch board, "
@@ -354,8 +356,9 @@ def main(argv=None) -> int:
     existing.add_argument("--inbox", help="check: the listing inbox, for directories that look up by maker email")
     existing.add_argument("--outcome", choices=("accurate", "updated", "needs_person"),
                           help="reviewed: what the check of an existing listing found")
-    existing.add_argument("--reason", choices=("paid", "sign_in", "broken", "captcha"),
-                          help="skip: paid-only listing, sign-in only with Google or GitHub, or a broken form; list: only these skips")
+    existing.add_argument("--reason", choices=("paid", "sign_in", "broken", "captcha", "not_a_fit", "same_site"),
+                          help="skip: paid-only listing, sign-in only with an outside account, a broken form, entry "
+                               "rules the product doesn't meet, or the same site as another directory; list: only these skips")
     existing.add_argument("--detail", help="skip: what the directory showed, such as its price")
     imap = commands.add_parser("directory-imap",
                                help="Save IMAP access for a listing inbox that is not on Gmail (JSON on stdin)")
@@ -551,15 +554,17 @@ def main(argv=None) -> int:
             print(json.dumps({"launches": match_launches(no_person=args.no_person),
                               "own_campaigns": own_campaign_boards()}, indent=2))
             return 0
-        if args.command == "launch-list":
-            from .launches import campaign_launches
+        if args.command in {"launch-list", "directory-list"}:
+            from .launches import campaign_launches, campaign_listings
             from .publications import _agent_campaign
 
             if args.id is None:
                 home, campaign_id, _agent = _agent_campaign()
             else:
                 home, campaign_id = default_home(), args.id
-            print(json.dumps({"campaign_id": campaign_id, "launches": campaign_launches(home, campaign_id)}, indent=2))
+            key, read = (("launches", campaign_launches) if args.command == "launch-list"
+                         else ("listings", campaign_listings))
+            print(json.dumps({"campaign_id": campaign_id, key: read(home, campaign_id)}, indent=2))
             return 0
         if args.command == "directory-saas-page-key":
             from .directory_provider import DirectoryGmail

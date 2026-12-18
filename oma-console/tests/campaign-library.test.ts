@@ -43,6 +43,15 @@ test("shows a single setup action and explains when saved links need a retry", (
 const summary = { description: "", agentCount: 1, status: "Paused", installed: true, blocked: false };
 const changeRun = async () => ({});
 
+test("shows what the owner must know before they start, only on the campaign that has it", () => {
+  const html = renderLibrary({ saved: [
+    { ...summary, id: "cartoon", name: "Cartoon series", notice: "Needs a large model." },
+    { ...summary, id: "seo", name: "Retail search", notice: "" },
+  ] });
+  assert.match(html, /class="camp-notice"><svg[^>]*>.*?<\/svg>Needs a large model\.<\/p>/);
+  assert.equal(html.match(/camp-notice/g)?.length, 1);
+});
+
 test("lists an agent-saved campaign without a bundled fallback", () => {
   const html = renderLibrary({
     saved: [{ ...summary, id: "seo", name: "Retail search" }],

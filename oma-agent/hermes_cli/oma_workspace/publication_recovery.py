@@ -8,7 +8,7 @@ from threading import Event, Thread
 
 from hermes_cli.oma_campaigns import publications
 from hermes_cli.oma_campaigns.install import _campaigns_dir
-from hermes_cli.oma_campaigns.publication_retry import recover_orphaned_claims
+from hermes_cli.oma_campaigns.publication_retry import block_unblocked_errors, recover_orphaned_claims
 from hermes_cli.oma_campaigns.storage import campaign_data_exists, connect_campaign_data
 
 _LOG = logging.getLogger(__name__)
@@ -27,7 +27,8 @@ def recover_publication_handoffs(home: Path, *, stop: Event | None = None, edit_
             if directory.is_symlink() or not directory.is_dir() or not campaign_data_exists(directory):
                 continue
             # Drafts that waited only for a platform's connection are approved and queued once it is there, and a claim
-            # whose delivery run is gone is settled, so the card alone says where that delivery stands.
+            # whose delivery run is gone is settled, so the card alone says where that delivery stands. An error the
+            # publisher recorded but whose card it never blocked (its run ended first) is blocked for the owner.
             with edit_lock if edit_lock is not None else nullcontext():
                 try:
                     publications.release_connection_holds(home, directory.name)
@@ -37,6 +38,10 @@ def recover_publication_handoffs(home: Path, *, stop: Event | None = None, edit_
                     recover_orphaned_claims(home, directory.name)
                 except (OSError, sqlite3.Error, ValueError):
                     _LOG.debug("Stopped delivery runs of %s are checked again later.", directory.name)
+                try:
+                    block_unblocked_errors(home, directory.name)
+                except (OSError, sqlite3.Error, ValueError):
+                    _LOG.debug("Unblocked delivery errors of %s are checked again later.", directory.name)
             with connect_campaign_data(directory) as conn:
                 pending = conn.execute(
                     "SELECT id, revision FROM publications WHERE status = 'approved' "

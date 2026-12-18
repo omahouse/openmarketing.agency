@@ -6,6 +6,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useNow } from "@/components/use-now";
 import { platformName } from "@/lib/publication-labels";
@@ -148,6 +149,26 @@ export function Visual({ media, className, poster }: { media: Item["content"]["m
   if (media.kind === "video") return <Film media={media} className={className} poster={poster} />;
   // eslint-disable-next-line @next/next/no-img-element
   return <img className={className} src={media.url} alt={media.alt} referrerPolicy="no-referrer" />;
+}
+
+/** The post's pictures and videos one at a time, in its order, with "2/5" and arrows to the one before and the next. */
+export function Slides({ item, className, children }: { item: Item; className?: string; children?: ReactNode }) {
+  const shown = visuals(item);
+  const [at, setAt] = useState(0);
+  const index = Math.min(at, Math.max(0, shown.length - 1));
+  const picture = shown[index];
+  if (!picture) return null;
+  return <div className="np-slides">
+    <Visual key={picture.assetId + picture.url} media={picture} poster={cover(item)} className={className} />
+    {children}
+    {shown.length > 1 && <>
+      <span className="np-slides-count" aria-hidden="true">{index + 1}/{shown.length}</span>
+      {index > 0 && <button type="button" className="np-slides-step" data-side="left" aria-label="Previous slide" onClick={() => setAt(index - 1)}>
+        <ChevronLeft size={16} /></button>}
+      {index < shown.length - 1 && <button type="button" className="np-slides-step" data-side="right" aria-label="Next slide" onClick={() => setAt(index + 1)}>
+        <ChevronRight size={16} /></button>}
+    </>}
+  </div>;
 }
 
 /** "3 more pictures": what the post holds past the few its grid shows, the way the platform counts them. */

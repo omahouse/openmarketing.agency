@@ -202,7 +202,9 @@ export function rowSummary(row: Row) {
   if (row.type === "task") return row.task.title;
   if (row.type === "issue") return issueTitle(row.entry.publication);
   const item = row.entry.publication;
-  return isSubmission(item) ? (item.content.title || draftSummary(item)) : draftSummary(item);
+  const summary = isSubmission(item) ? (item.content.title || draftSummary(item)) : draftSummary(item);
+  // Back from its platform, which told OMA to wait: the card says what the platform said.
+  return item.platformWait && item.status === "pending_approval" ? `Not posted yet · ${summary}` : summary;
 }
 
 /** What the Approve button says: what happens, and when. A time that has passed doesn't wait, so it says "now". */

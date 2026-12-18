@@ -1,5 +1,5 @@
 id: product-hunt-launch
-version: 8
+version: 10
 name: Product Hunt Launch
 summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. This campaign has no social tools, so it finds the brand's running social campaigns and asks them, by campaign messages, to post about the launch at its times in their own words and, when one has YouTube connected, to upload the film.
 ideas: [109, 110]
@@ -58,11 +58,11 @@ roster:
     untrusted_input: false
     skills: [product-capture, ph-gallery, design-and-templates, platform-specs-and-validation]
   - role: video-maker
-    does: Makes the launch film with launch-film (storyboard, then cinetic, then its own look at stills of every beat on every round until it passes, the gates and the 9:16 cut) from the designer's captures and clips. One render at a time; long renders run in the background. Reads only the brand's own site and product.
-    per_run: The 1920 x 1080 film with CREDITS.md, its review stills and its 9:16 cut as a campaign preview, with the spec, its look record, the gates' PASS and the claim check's verdict.
+    does: Makes the launch film with launch-film (storyboard, then cinetic by the generation rules, the gates and the 9:16 cut) from the designer's captures and clips; the film is never judged or scored in a run. One render at a time; long renders run in the background. Reads only the brand's own site and product.
+    per_run: The 1920 x 1080 film with CREDITS.md and its 9:16 cut as a campaign preview, with the spec, the gates' PASS and the claim check's verdict.
     toolsets: [file, terminal, web, vision, skills, memory, kanban]
     untrusted_input: false
-    skills: [launch-film, cinetic, openscreen-capture]
+    skills: [launch-film, cinetic, cinetic-studio, openscreen-capture]
   - role: publisher
     does: Submits the approved launch through the Product Hunt MCP for its day, sends the approved launch email through the newsletter platform, ships the badge pull request, and records every live URL.
     per_run: The approved launch scheduled with its day and page recorded, or the email or badge delivered with its URL recorded, or finished with the refusal kind and next step.

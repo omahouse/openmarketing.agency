@@ -24,11 +24,11 @@ The publisher uses the official YouTube API. Submit new uploads and comment repl
 - Community posts can't be made through the API; hand them to a person.
 
 ## When the platform says no
-Kinds are explained in `references/social-publishing.md`.
+Kinds are explained in `references/social-publishing.md`. A `finish` with `next_step` `manual`, `wait_for_message` or `reconnect` answers `block_card`: your terminal can't write the board, so block your own card with `kanban_block`, kind `needs_input`, and that error as `reason`, then stop. For a wait, `retry` and complete your card.
 
 | What happens | Kind | What to do |
 |---|---|---|
-| The daily API quota is used up (an upload costs a large share) | wait | `retry` after the quota resets at midnight Pacific time |
+| The daily API quota is used up (an upload costs a large share) | wait | `retry` with the reset at midnight Pacific time, in the person's time, as `retry_at`. The quota belongs to the Google app the connection signs in with, so a shared app can run out before the campaign's first call. |
 | An unverified API project uploads as private | setup | Finish with `next_step: reconnect`; never count a private video as published |
 | The comment is held for review or comments are off | not now | Finish with the error |
 | Upload or processing failed | content | Finish with `next_step: revise` |

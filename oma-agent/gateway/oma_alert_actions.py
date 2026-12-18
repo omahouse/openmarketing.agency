@@ -163,7 +163,9 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
         lines = ["🚀 " + item.label, "", item.reason, "", "OMA keeps this launch page with the campaign's launches."]
         return OmaAlert(kind, code, "\n".join(lines), (), "", "")
     if kind == "approval":
-        lines = ["📝 A publication needs approval", "", item.label]
+        # A reason here means the platform told OMA to wait, and the post is back for a new yes.
+        lines = ["📝 Not posted yet: this needs your OK again" if item.reason else "📝 A publication needs approval",
+                 "", item.label, *(["", item.reason] if item.reason else [])]
         if details_above:
             lines += ["", "Review the full draft and release time in the preceding message."]
         elif item.preview:

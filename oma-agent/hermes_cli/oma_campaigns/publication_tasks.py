@@ -11,11 +11,13 @@ NEXT_STEPS = ("manual", "wait_for_message", "revise", "reconnect", "already_list
               "paid_only", "sign_in_only", "site_broken", "captcha_only")
 # An error with one of these next steps (or none) is final: OMA does not pursue it (already listed, revise, or a
 # directory it skips). Any other next step means the same approved copy can still go out once the owner acts, so the
-# publisher's card is blocked for them instead: they try again, at a time they choose, or drop it.
+# publisher blocks its own card for them instead: they try again, at a time they choose, or drop it. The publisher's
+# terminal may not write the board, so `finish` only records the error and the publisher's kanban_block tool blocks it.
 FINAL_STEPS = ("already_listed", "revise", "paid_only", "sign_in_only", "site_broken", "captcha_only")
-BLOCKED_FINISH = ("When `finish` records an `error` whose `next_step` the owner can act on, OMA blocks this card for "
-                  "them with the error: they try it again or drop it in Approvals. Stop there: don't complete, block or "
-                  "retry this card, and don't draft a replacement.")
+BLOCKED_FINISH = ("When `finish` records an `error` whose `next_step` the owner can act on, it answers `block_card`: "
+                  "block this card yourself with `kanban_block`, kind `needs_input`, and that error as `reason`, so the "
+                  "owner tries it again or drops it in Approvals. Stop there: don't complete or retry this card, and "
+                  "don't draft a replacement.")
 
 
 def _listing_form_guidance(command: str, venue: str) -> str:
@@ -82,7 +84,9 @@ def _captcha_guidance(command: str, publication_id: str, revision: int, venue: s
                 "audio or new-challenge option when one is unreadable (up to five challenges); (4) close the tab, open "
                 "the page in a new Camofox tab, fill it again and repeat 1-3; (5) if "
                 f"it still refuses, hold with `{command} retry` (`retry_at` 30-60 minutes ahead, `reason` \"Retrying "
-                f"the CAPTCHA on {venue}\") and go through 1-4 once more when the task resumes. Record which step "
+                f"the CAPTCHA on {venue}\") and end the run, never sleeping inside it (your other approved cards wait "
+                "behind this one), then go through 1-4 once more when the task resumes; skip (5) for a picture or drag "
+                "puzzle vision declined to read, since a later try brings the same puzzle. Record which step "
                 "cleared it. Only when the second round fails too, use the fallback, saying which steps you tried: ")
     if captcha == "skip":
         return question + (f"this campaign leaves CAPTCHA directories for the end: finish with `error` "
@@ -97,7 +101,10 @@ def _captcha_guidance(command: str, publication_id: str, revision: int, venue: s
                        "meanwhile), or `tab_closed` if the browser closed the tab (open the page again, fill it again "
                        "and ask again). After `done`, look at the page again and continue from where it is. If it is "
                        f"still waiting, hold the task with `{command} retry` (`retry_at` an hour ahead, `reason` "
-                       "\"Solve the CAPTCHA on <directory>\"). ")
+                       "\"Solve the CAPTCHA on <directory>\") while the step is still asked: that hold doesn't count "
+                       "against the limit, so keep asking this way until the person answers, and never finish the "
+                       "listing as failed or manual only because nobody has answered yet. Never ask the person to "
+                       "submit the form, sign up or confirm an email by hand: they do only the check, in your browser. ")
 
 
 def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask") -> str:
@@ -124,8 +131,9 @@ def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask") 
             f"{_captcha_guidance(command, publication_id, revision, 'the directory', captcha)}Never pay and never ask whether to pay: when the directory offers only a paid "
             "listing, finish at once with `error` \"Paid listing only on <directory>: <price>\" and `next_step` "
             "`paid_only`; OMA skips it and asks the person about paid directories once every free listing is done. "
-            "When it signs in only with Google or GitHub (no email sign-up or magic link), finish with `error` "
-            "\"<directory> signs in only with Google or GitHub\" and `next_step` `sign_in_only`. If the directory "
+            "When it signs in only with an outside account such as Google, GitHub, Microsoft or Discord (no email "
+            "sign-up or magic link), finish with `error` "
+            "\"<directory> signs in only with <those methods>\" and `next_step` `sign_in_only`. If the directory "
             "already lists or "
             "holds this product, do not submit again: finish with `error` \"Already listed on <directory>: "
             "<listing URL>\" and `next_step` `already_listed`.")
@@ -228,9 +236,13 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
             "and optional `url`, or `error` for a definitive blocker or rejection, with `next_step` when a person "
             f"or a new message can still deliver it ({', '.join(NEXT_STEPS)}). "
             f"When the platform says to wait (a rate limit, a daily cap, media still processing), run "
-            f"`{command} retry {publication_id} {revision}` with JSON `{{claim_token, retry_at, reason}}` on stdin, "
-            "using the platform's reset time; OMA holds this task until then and releases it to you, "
-            f"at most {MAX_DELIVERY_WAITS} times. Do not wait or loop inside this run. "
+            f"`{command} retry {publication_id} {revision}` with JSON `{{claim_token, retry_at, reason}}` on stdin: "
+            "`retry_at` is the platform's reset time, and `reason` is one short, polite sentence for the person, such as "
+            "\"Instagram's daily posting limit for this account is used up; it resets at 05:30 your time.\" "
+            "A wait of up to an hour goes out again by itself; a longer one goes back to Approvals with your reason and "
+            "the reset time as its new time, so the person approves it again or picks another time. "
+            "Then complete this task with that one sentence; OMA queues a new task for the new time. "
+            "Do not wait or loop inside this run. "
             "Until finish records the receipt, OMA shows the publication as publishing, not published. "
             "If receipt recording fails, retry finish with the same receipt, never the send. "
             "If claim refuses, do not publish. If delivery is uncertain, do not resend; report it for verification. "

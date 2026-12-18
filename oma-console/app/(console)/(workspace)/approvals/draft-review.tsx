@@ -2,12 +2,14 @@
  * One draft open in Approvals, as its platform will show it: why the agent wrote it, its words to click and correct
  * right on the card, a way to ask the agents for a new version, and Approve, which says when it goes out. A draft the
  * owner posts themselves shows, once approved, the steps to post it and "I posted it". A draft whose time passed while it
- * waited says so, since Approve then sends it at once, and offers a new time. A draft opened by its own link that
- * waits on nobody shows where it stands instead.
+ * waited says so, since Approve then sends it at once, and offers a new time. A post its platform told OMA to wait on
+ * comes back with what the platform said and the platform's reset time as its new time. A draft opened by its own link
+ * that waits on nobody shows where it stands instead.
  */
 
 "use client";
 
+import { livePageEdit } from "@/lib/page-edit";
 import Link from "next/link";
 import { useId, useMemo, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { ArrowUpRight, Check, MessageSquare, Pencil, RotateCcw } from "lucide-react";
@@ -56,8 +58,11 @@ function standing(item: CampaignPublication, now: number) {
       step: item.personStep?.reason, error: item.blockedReason }, (when) => goesOutAt(when, new Date(now)));
     return `${label}. ${detail}`;
   }
-  if (item.status === "approved" && Number.isFinite(at) && at > now) return `Approved. It goes out ${goesOutAt(new Date(at), new Date(now))}.`;
-  if (item.platformWait) return `Approved. It waits for ${name}’s limit (${item.platformWait.waits} of 3): ${item.platformWait.reason}`;
+  if (item.status === "approved" && item.platformWait && Number.isFinite(at) && at > now)
+    return `Approved. ${name} asked OMA to wait, so it tries again ${goesOutAt(new Date(at), new Date(now))}. ${item.platformWait.reason}`;
+  if (item.status === "approved" && Number.isFinite(at) && at > now) {
+    return `Approved. ${livePageEdit(item) ? "The page changes" : "It goes out"} ${goesOutAt(new Date(at), new Date(now))}.`;
+  }
   if (item.status === "approved" || item.status === "publishing") return "Approved. The publisher is sending it.";
   if (item.status === "failed") return item.deliveryIssue?.error ?? "It didn’t go out.";
   return "";
@@ -97,7 +102,7 @@ function Timing({ item, busy, run, late = false, children }: {
         <button type="submit" className="cb wh sm q-cush" disabled={busy}>Save time</button>
         <button type="button" className="qb" disabled={busy} onClick={() => { setEditing(false); setProblem(""); }}>Cancel</button>
       </form> : <>
-        <span suppressHydrationWarning>{at ? <>{late ? "Was due" : "Goes out"} <time dateTime={item.scheduledAt ?? undefined}>{shown || at.toISOString()}</time>{zone ? " your time" : " UTC"}</>
+        <span suppressHydrationWarning>{at ? <>{late ? "Was due" : livePageEdit(item) ? "Changes the page" : "Goes out"} <time dateTime={item.scheduledAt ?? undefined}>{shown || at.toISOString()}</time>{zone ? " your time" : " UTC"}</>
           : "Goes out as soon as you approve it."}</span>
         {item.scheduleEditable && <button type="button" className="qb" disabled={busy || !zone}
           onClick={() => { setValue(at ? localInput(late ? sameTimeAhead(at, Date.now()) : at) : ""); setEditing(true); }}>
@@ -205,6 +210,9 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
       {publication.kind === "product-launch" ? "Maker email" : "Listing contact"}: {publication.account.id}</p>}
     {publication.launchUrl && <p className="ap-note">{publication.launchDate ? `Launch day ${publication.launchDate}. ` : ""}
       <a href={publication.launchUrl} target="_blank" rel="noreferrer">View the launch <ArrowUpRight size={13} aria-hidden="true" /></a></p>}
+    {pending && publication.platformWait && <p className="ap-note" data-tone="late">
+      Not posted yet. {publication.platformWait.reason} Approve it to try again {late ? "now" : "at the time below"}, or pick
+      another time.</p>}
     {asked && pending && <p className="ap-note" data-tone="asked">You asked for changes to this version. The new one replaces it here when it’s ready.</p>}
 
     {pending && person && <p className="ap-note">{youPostWhy(publication)}{youPostConnectHref(publication, campaignId)

@@ -1,9 +1,12 @@
-# Look check (launch film)
+# Tuning rubric (testing only)
 
-After every render, look at your own film the way a viewer sees it in the Product Hunt gallery on a phone, and as
-the motion designer of a Linear or Raycast launch film would. Judge what is on screen, not what you meant to make:
-open every still with `vision_analyze` and read it as if someone else made it. You need one full-size still (1920 x
-1080) of every beat at its settled moment, every join image, and the end card.
+Not part of a campaign run: the launch film is never judged or scored when OMA makes it. This rubric is for tuning
+the generation in test runs. A tester looks at a finished film, scores it, and turns each lost point into a change in
+the generation rules (SKILL.md, `references/structure.md`, cinetic), until films score 20 of 20 the first time.
+
+Look at the film the way a viewer sees it in the Product Hunt gallery on a phone, and as the motion designer of a
+Linear or Raycast launch film would. Judge what is on screen, not what was meant: one full-size still (1920 x 1080) of
+every beat at its settled moment, every join image, and the end card.
 
 ## The checks
 
@@ -45,9 +48,9 @@ Score cinetic's 20-point rubric (`references/taste.md` in `cinetic`, section 4) 
 item as above; a statement alone on the ground is this film's structure, not an empty frame. A `false` check is a
 bug: the score is 14 at most while any check is `false`.
 
-## Your record
+## The tester's record
 
-Put this in the spec's `review` after each round (the last round's answer is the one the gates read):
+Keep this with the test run's notes (never in the spec):
 
 ```json
 {"checks": {"readable": true, "one_thing": true, "no_wrap": true, "no_ghost": true, "brand": true,
@@ -56,5 +59,5 @@ Put this in the spec's `review` after each round (the last round's answer is the
  "fixes": ["f260: 'Details' and 'Compare' break mid-word; widen the buttons or shorten the labels"]}
 ```
 
-`fixes` lists every problem you saw, most visible first, each with the still it is in. An empty list is a claim that
-you looked at every still and found nothing.
+`fixes` lists every problem seen, most visible first, each with the still it is in, and the generation rule that
+would have prevented it.

@@ -135,6 +135,59 @@ class TestSealedTrees:
             venv_sync.sync(root)
 
 
+class TestReleaseRefresh:
+    """A side-by-side OMA release syncs once, only when out of date, and never raises."""
+
+    @staticmethod
+    def _wire(monkeypatch, tmp_path, *, current, error=None):
+        import os
+        import pm
+
+        monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+        monkeypatch.delenv("HERMES_INSTALL_STATE_DIR", raising=False)
+        calls = []
+        monkeypatch.setattr(pm, "venv_is_current", lambda *, project_root: current)
+
+        def sync(extras=None, *, explicit, project_root, **rest):
+            calls.append((extras, explicit, project_root, rest))
+            os.write(1, b"uv output\n")  # a child's output goes to the log, not the caller
+            if error:
+                raise pm.InstallError("venv", error)
+
+        monkeypatch.setattr(pm, "sync_venv", sync)
+        return calls
+
+    def test_a_current_release_is_left_alone(self, tmp_path, monkeypatch):
+        calls = self._wire(monkeypatch, tmp_path, current=True)
+        assert venv_sync.refresh_release_dependencies(tmp_path) == {"state": "current", "ok": True}
+        assert calls == []
+
+    def test_an_out_of_date_release_syncs_the_discovered_selection(self, tmp_path, monkeypatch, capfd):
+        calls = self._wire(monkeypatch, tmp_path, current=False)
+        assert venv_sync.refresh_release_dependencies(tmp_path) == {"state": "synced", "ok": True}
+        # No extras and no plugin input: the recorded extras plus the plugins the data root enables.
+        assert calls == [(None, True, tmp_path.resolve(), {})]
+        assert "uv output" not in capfd.readouterr().out
+        assert "uv output" in (tmp_path / "home" / "logs" / "release-dependency-sync.log").read_text()
+
+    def test_a_failed_sync_is_reported_with_its_log(self, tmp_path, monkeypatch):
+        self._wire(monkeypatch, tmp_path, current=False, error="resolution failed")
+        out = venv_sync.refresh_release_dependencies(tmp_path)
+        assert out["state"] == "failed" and not out["ok"]
+        assert "resolution failed" in out["detail"] and "release-dependency-sync.log" in out["detail"]
+
+    def test_a_launcher_chosen_environment_is_not_synced(self, tmp_path, monkeypatch):
+        calls = self._wire(monkeypatch, tmp_path, current=False)
+        monkeypatch.setenv("HERMES_INSTALL_STATE_DIR", str(tmp_path / "named"))
+        assert venv_sync.refresh_release_dependencies(tmp_path) == {"state": "skipped", "ok": True}
+        assert calls == []
+
+    def test_cli_prints_one_json_line(self, tmp_path, monkeypatch, capsys):
+        self._wire(monkeypatch, tmp_path, current=True)
+        assert venv_sync.main(["--release", "--project-root", str(tmp_path), "--json"]) == 0
+        assert json.loads(capsys.readouterr().out) == {"state": "current", "ok": True}
+
+
 class TestCliContract:
     def test_json_output_and_exit_codes(self, tmp_path):
         """post_update and the installers read exactly this."""

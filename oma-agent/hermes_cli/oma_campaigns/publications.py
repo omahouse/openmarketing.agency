@@ -42,6 +42,8 @@ PULL_REQUEST_KIND = "pull-request"
 # Once a pull request is open, this card asks the person to merge it. OMA never offers to merge (see merge_guard).
 MERGE_AUTHOR = "oma-pull-requests"
 _MAX_WAIT = timedelta(days=7)
+# A platform wait up to this long goes out again by itself; a longer one goes back to Approvals (retry_publication).
+SHORT_WAIT = timedelta(hours=1)
 _SCHEDULE_GRACE = timedelta(minutes=15)
 # Directories OMA does not list on: recorded so they are never drafted again, and paid ones asked about at the end.
 SKIP_STEPS = {"paid_only": "paid", "sign_in_only": "sign_in", "site_broken": "broken", "captcha_only": "captcha"}
@@ -391,6 +393,10 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
             item["can_post_now"] = True
         if item["status"] == "publishing" and item["task_id"] and states is not None and state != "running":
             item["needs_verification"] = True
+        # A person's step stands only while its card can still carry on from it; a card closed meanwhile (its listing
+        # redrafted, say) leaves nothing for the person to do.
+        if item.get("person_step") and states is not None and state not in _STEP_CARD_STATES:
+            item.pop("person_step")
     return {"campaign_id": campaign_id, "mode": mode,
             "publications": publications,
             "next_cursor": rows[limit - 1]["seq"] if len(rows) > limit else None}
@@ -444,6 +450,8 @@ def with_delivery_states(home: Path, config: dict, views: list[dict]) -> dict | 
 
 
 _CALENDAR_SPAN = timedelta(days=62)
+# Card states from which a publisher still carries on after a person's step (asking, held for a retry, or queued).
+_STEP_CARD_STATES = frozenset({"running", "scheduled", "ready", "todo", "blocked"})
 _CALENDAR_LIMIT = 500
 # Only these go out without a release time (once approved), so the calendar lists them as unscheduled.
 _OPEN_STATUSES = ("draft", "pending_approval", "approved", "publishing")
@@ -1319,9 +1327,27 @@ def linked_publication_task(directory: Path, task_id: str, *, require_human: boo
         return False
 
 
+def _requeue(conn: sqlite3.Connection, row: sqlite3.Row, *, at: str, waits: int, reason: str, ask: bool) -> None:
+    """The same copy as a new revision at ``at``, so its delivery gets a fresh card; nothing here writes the board,
+    which the publisher's terminal may not do. With ``ask`` it goes back to Approvals for a person's yes; otherwise
+    it keeps its approval and the workspace queues its held card (``publication_recovery``)."""
+    revision = row["revision"] + 1
+    approved = (None, None) if ask else (row["approved_by"], row["approved_at"])
+    conn.execute("UPDATE publications SET revision = ?, status = ?, approved_by = ?, approved_at = ?, task_id = NULL, "
+                 "claim_token = NULL, result = NULL, scheduled_at = ?, schedule_version = schedule_version + 1, "
+                 "delivery_attempts = ?, retry_reason = ?, updated_at = ? WHERE id = ?",
+                 (revision, "pending_approval" if ask else "approved", *approved, at, waits, reason, _now(), row["id"]))
+    conn.execute("INSERT INTO publication_revisions VALUES (?, ?, ?)", (row["id"], revision, row["draft"]))
+    _clear_person_step(conn, row["id"])
+
+
 def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_id: str, revision: int,
                       token: str, retry_at: str, reason: str) -> dict:
-    """Hold a claimed publication until the platform's limit resets, then hand it back to the publisher."""
+    """The platform said to wait. A post or reply goes out again at ``retry_at`` by itself when the wait is short or the
+    campaign approves its own posts; a longer wait goes back to Approvals with the reason and ``retry_at`` as its new
+    time, so the person approves it again or picks another time. Either way it gets a new revision and card, and the
+    publisher completes its own card. A directory listing or launch holds its own card instead, or, when the
+    publisher's shell may not write the board, answers ``park_card`` for the publisher to park it itself."""
     directory, config = _campaign(home, campaign_id)
     publisher, board = _publisher(home, config)
     if agent_id != publisher:
@@ -1339,20 +1365,39 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
         _check_revision(row, revision)
         if row["status"] != "publishing" or not compare_digest(row["claim_token"] or "", token):
             raise PublicationError(409, "The publisher does not own this claim.")
-        waits = _column(row, "delivery_attempts", 0) + 1
+        # Waiting on a person's step (a CAPTCHA only they can clear) is not a platform limit: it never uses up the
+        # holds, so a listing is never given up just because nobody was there to answer yet.
+        waits = _column(row, "delivery_attempts", 0) + (0 if _person_step(row) else 1)
+        run_id = _active_publisher_task(home, board, publisher, row)
+        if _view(row)["kind"] not in SUBMISSION_KINDS:
+            automatic = automatic_approval(config, _view(row))
+            again = (automatic or datetime.fromisoformat(at) <= now + SHORT_WAIT) and waits <= MAX_DELIVERY_WAITS
+            if automatic and not again:
+                raise PublicationError(409, f"This publication already waited {MAX_DELIVERY_WAITS} times. Finish it "
+                                            "with an error and a next step.")
+            _requeue(conn, row, at=at, waits=waits, reason=reason.strip(), ask=not again)
+            return _view(_row(conn, publication_id))
         if waits > MAX_DELIVERY_WAITS:
             raise PublicationError(409, f"This publication already waited {MAX_DELIVERY_WAITS} times. Finish it with "
                                         "an error and a next step, or block the task for a person.")
-        run_id = _active_publisher_task(home, board, publisher, row)
         conn.execute("UPDATE publications SET status = 'approved', claim_token = NULL, scheduled_at = ?, "
                      "schedule_version = schedule_version + 1, delivery_attempts = ?, retry_reason = ?, updated_at = ? "
                      "WHERE id = ?", (at, waits, reason.strip(), _now(), publication_id))
         _clear_person_step(conn, publication_id)
+        hold = f"Waiting until {at}: {reason.strip()}"
         # The campaign row commits after the board; until then the held card cannot be released.
-        with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
-            if not kanban_db.hold_publication_task(board_conn, row["task_id"], expected_run_id=run_id,
-                                                   reason=f"Waiting until {at}: {reason.strip()}"):
-                raise PublicationError(409, "Run the retry from the assigned publisher's active Kanban task.")
+        try:
+            with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
+                held = kanban_db.hold_publication_task(board_conn, row["task_id"], expected_run_id=run_id,
+                                                       reason=hold)
+        except PermissionError:
+            # The publisher's own shell may not write its board (the worker's commands run fenced), so the
+            # publisher parks the card with its kanban_schedule tool; the board releases a parked publication
+            # card once this row is approved and due (``kanban_db._release_held_publications``).
+            return {**_view(_row(conn, publication_id)),
+                    "park_card": {"tool": "kanban_schedule", "task_id": row["task_id"], "reason": hold}}
+        if not held:
+            raise PublicationError(409, "Run the retry from the assigned publisher's active Kanban task.")
         return _view(_row(conn, publication_id))
 
 
@@ -1395,10 +1440,11 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
             if row["status"] != "publishing" or not compare_digest(row["claim_token"] or "", token):
                 raise PublicationError(409, "The publisher does not own this claim.")
             at = _now()
-            # An error the owner can act on blocks the delivery card for them, and the publication stays approved:
-            # the card is where it stands. Without a live card to hold it (a routed listing settled in the background),
-            # the error is final.
-            held = retryable(result) and _block_delivery_card(home, board, publisher, row, result["error"])
+            # An error the owner can act on keeps the publication approved with its claim released, and the publisher
+            # blocks its own card with it (``block_card``): the card is where it stands. Nothing here writes the board,
+            # which the publisher's terminal may not do. Without a live card to block (a routed listing settled in the
+            # background), the error is final.
+            held = retryable(result) and _live_delivery_card(home, board, publisher, row)
             status = "published" if "error" not in result else "approved" if held else "failed"
             result = {**result, "published_at": at} if status == "published" else result
             # Keep only the digest on a settled claim so a receipt can be replayed, but the token cannot be read back.
@@ -1410,7 +1456,7 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
     # An open pull request asks the person to merge it; idempotent on a replayed receipt.
     _try_ask_to_merge(home, config, view)
     if replayed:
-        return replayed
+        return _with_block_card(replayed)
     if result.get("next_step") in SKIP_STEPS and view.get("kind") == "directory-listing":
         from .directory_existing import ExistingListingError, skip
 
@@ -1419,7 +1465,7 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
                  how="publisher")
         except ExistingListingError:
             pass
-    return view
+    return _with_block_card(view)
 
 
 # What OMA adds to a recorded result: the publish time, and who dropped a blocked delivery.
@@ -1432,19 +1478,27 @@ def retryable(result: dict) -> bool:
     return "error" in result and bool(result.get("next_step")) and result["next_step"] not in FINAL_STEPS
 
 
-def _block_delivery_card(home: Path, board: str, publisher: str, row: sqlite3.Row, reason: str) -> bool:
-    """Block the publisher's running card with the error, instead of letting it complete: the board's Needs you list
-    shows it, and the orchestrator's follow-up never treats the slot as free. False when there is no live card run to
-    block (a routed listing settles in the background, after its card), so the error is final."""
+def _live_delivery_card(home: Path, board: str, publisher: str, row: sqlite3.Row) -> bool:
+    """Whether the publisher's own card is running this delivery, so it can block that card with the error (a read;
+    the publisher's terminal may not write the board). False for a routed listing, which settles in the background
+    after its card, so its error is final."""
     if _routed_listing(_view(row)):
         return False
     try:
-        run_id = _active_publisher_task(home, board, publisher, row)
+        _active_publisher_task(home, board, publisher, row)
     except (PublicationError, OSError, sqlite3.Error):
         return False
-    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
-        return kanban_db.block_task(board_conn, row["task_id"], kind="needs_input", reason=reason[:500],
-                                    expected_run_id=run_id)
+    return True
+
+
+def _with_block_card(view: dict) -> dict:
+    """An error the owner can act on answers ``block_card``: the publisher blocks its own card with its
+    ``kanban_block`` tool and the error as the reason, so the owner tries it again or drops it in Approvals."""
+    result = view.get("result") or {}
+    if view.get("status") != "approved" or not view.get("task_id") or not retryable(result):
+        return view
+    return {**view, "block_card": {"tool": "kanban_block", "task_id": view["task_id"], "kind": "needs_input",
+                                   "reason": result["error"][:500]}}
 
 
 def _questions(value: object) -> list[str]:
@@ -1790,6 +1844,24 @@ def _keep_tab_open(home: Path, campaign_id: str, step: dict) -> bool:
     return keep_open(home, campaign_id, step)
 
 
+def _close_finished_tabs(home: Path, campaign_id: str, directory: Path, config: dict, asked: str) -> None:
+    """Free the publisher's browser when it asks a person, keeping every page someone is asked to work on."""
+    from .directory_live import close_finished_tabs
+
+    keep = {urlsplit(asked).hostname or ""}
+    _, board = _publisher(home, config)
+    for task_id, step in _browser_steps(directory).items():
+        card, run_id = _publisher_card(home, board, task_id) if TASK_ID.fullmatch(task_id) else (None, None)
+        if card is not None and card[1] == "blocked" and isinstance(step, dict) and run_id == step.get("run_id"):
+            keep.add(urlsplit(str(step.get("url", ""))).hostname or "")
+    with connect_campaign_data(directory) as conn:
+        for row in (conn.execute("SELECT * FROM publications WHERE status = 'publishing'") if conn else []):
+            step = _person_step(row)
+            if step and not step.get("done_at"):
+                keep.add(urlsplit(str(step.get("url", ""))).hostname or "")
+    close_finished_tabs(home, campaign_id, keep - {""})
+
+
 def ask_person(home: Path, campaign_id: str, agent_id: str, publication_id: str, revision: int, token: str,
                url: str, reason: str, *, wait: float = PERSON_WAIT_SECONDS, sleep=time.sleep) -> dict:
     """Ask a person to do one step (a CAPTCHA) in the publisher's open browser tab, and wait for them.
@@ -1815,6 +1887,11 @@ def ask_person(home: Path, campaign_id: str, agent_id: str, publication_id: str,
             step = {"kind": "captcha", "url": url, "reason": reason.strip(), "asked_at": _now()}
             conn.execute("UPDATE publications SET person_step = ?, updated_at = ? WHERE id = ?",
                          (json.dumps(step), _now(), publication_id))
+            asked = True
+        else:
+            asked = False
+    if asked:
+        _close_finished_tabs(home, campaign_id, directory, config, url)
     deadline = time.monotonic() + max(0.0, wait)
     while True:
         with connect_campaign_data(directory, write=True) as conn:
@@ -1857,12 +1934,102 @@ def finish_person_step(home: Path, campaign_id: str, publication_id: str, revisi
 
 
 def active_person_step(home: Path, campaign_id: str, publication_id: str) -> dict | None:
-    """The open step a person may work on in the publisher's browser, read-only."""
-    directory, _config = _campaign(home, campaign_id)
+    """The open step a person may work on in the publisher's browser, read-only (only while its card can carry on)."""
+    directory, config = _campaign(home, campaign_id)
     with connect_campaign_data(directory) as conn:
         row = _row(conn, publication_id) if conn else None
         step = _person_step(row) if row is not None and row["status"] == "publishing" else None
-        return None if not step or step.get("done_at") else step
+    if row is None or not step or step.get("done_at"):
+        return None
+    board = config.get("kanban_board")
+    states = _publication_task_states(home, board, [row["task_id"]]) if board and row["task_id"] else None
+    if states is not None and states.get(row["task_id"], (None, False))[0] not in _STEP_CARD_STATES:
+        return None
+    return step
+
+
+# A step in the publisher's browser on a card that delivers no publication yet: signing up on a directory to read
+# the form behind its sign-in, or making the account a listing needs. Kept beside the campaign's data by card.
+TASK_ID = re.compile(r"t_[0-9a-f]{8}")
+_BROWSER_STEPS = "browser-steps.json"
+
+
+def _publisher_card(home: Path, board: str, task_id: str):
+    with bind_profile_scope(home, hydrate_secrets=False):
+        path = kanban_db.kanban_db_path(board=board).resolve()
+    with closing(connect_tracked(path.as_uri() + "?mode=ro", uri=True, timeout=0.25, tracking_path=path)) as conn:
+        card = conn.execute("SELECT assignee, status, created_by, current_run_id FROM tasks WHERE id = ?",
+                            (task_id,)).fetchone()
+        last_run = conn.execute("SELECT max(id) FROM task_runs WHERE task_id = ?", (task_id,)).fetchone()
+    return card, (last_run[0] if last_run else None)
+
+
+def _browser_steps(directory: Path) -> dict:
+    try:
+        steps = json.loads((directory / _BROWSER_STEPS).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    return steps if isinstance(steps, dict) else {}
+
+
+def ask_browser_step(home: Path, campaign_id: str, agent_id: str, task_id: str, url: str, reason: str) -> dict:
+    """Ask a person to do one step (a CAPTCHA) in the publisher's browser for a card with no publication yet.
+
+    The card then blocks (the publisher's own kanban_block, as the answer says) and its run ends, so the publisher
+    works on other cards meanwhile. Approvals shows the blocked card with the publisher's real browser on that page;
+    the person does the step there and answers Done, and the card's next run carries on in the same browser session.
+    """
+    directory, config = _campaign(home, campaign_id)
+    publisher, board = _publisher(home, config)
+    if agent_id != publisher:
+        raise PublicationError(403, "Only the campaign publisher can ask for a person's step.")
+    if not isinstance(task_id, str) or not TASK_ID.fullmatch(task_id):
+        raise PublicationError(422, "Give your card's task id (t_ and 8 hex digits).")
+    card, run_id = _publisher_card(home, board, task_id)
+    if card is None or card[0] != publisher or card[1] != "running" or type(run_id) is not int:
+        raise PublicationError(409, "Ask from your own running card on this campaign's board.")
+    if card[2] == "oma-publications":
+        raise PublicationError(409, "This card delivers a publication: use person-step with its claim token.")
+    parts = urlsplit(url) if isinstance(url, str) else None
+    if not parts or parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+        raise PublicationError(422, "Give the http(s) address of the page the person should work on.")
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 300 or not reason.isprintable():
+        raise PublicationError(422, "Say what the person should do, in at most 300 characters.")
+    step = {"kind": "captcha", "url": url, "reason": reason.strip(), "asked_at": _now(), "run_id": run_id}
+    steps = {key: value for key, value in _browser_steps(directory).items() if TASK_ID.fullmatch(key)}
+    steps[task_id] = step
+    temporary = directory / f".{_BROWSER_STEPS}.{uuid4().hex}"
+    temporary.write_text(json.dumps(steps), encoding="utf-8")
+    os.replace(temporary, directory / _BROWSER_STEPS)
+    _close_finished_tabs(home, campaign_id, directory, config, url)
+    # A solved check lasts about two minutes and this card resumes later than that, so the person finishes the page's
+    # own button too (Create account, Sign up): OMA clicking it on its next run comes too late.
+    block = (f"{step['reason']} OMA's browser is open on {parts.hostname}: solve the check there, then press the page's "
+             "own button right away (Create account, Sign up, Log in or Continue) before the check runs out, and "
+             "answer Done. OMA does the rest itself: the email, signing in and the form.")
+    return {"status": "asked", "block_card": {"tool": "kanban_block", "task_id": task_id, "reason": block},
+            "message": "Block your card now with kanban_block, using block_card's task_id and reason, and end this "
+                       "run. Leave the tab open. The person presses the form's own button right after the check (a "
+                       "solved check expires before your next run), so never tell them you will click it. When the "
+                       "card resumes, open the same page in your browser again (the session keeps its cookies), see "
+                       "where it is, and carry on yourself: confirm an email from the listing inbox, finish signing "
+                       "in, read the form."}
+
+
+def active_browser_step(home: Path, campaign_id: str, task_id: str) -> dict | None:
+    """The step a person may work on for a publisher card, while that card is blocked on it."""
+    if not isinstance(task_id, str) or not TASK_ID.fullmatch(task_id):
+        return None
+    directory, config = _campaign(home, campaign_id)
+    step = _browser_steps(directory).get(task_id)
+    if not isinstance(step, dict) or not isinstance(step.get("url"), str):
+        return None
+    publisher, board = _publisher(home, config)
+    card, run_id = _publisher_card(home, board, task_id)
+    # Only the block that asked it: once the card runs again (or blocks for something else), the step is over.
+    if card is None or card[0] != publisher or card[1] != "blocked" or run_id != step.get("run_id"):
+        return None
+    return step
 
 
 def _input() -> dict:
@@ -1909,6 +2076,10 @@ def main(argv=None) -> int:
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("id")
         sub.add_argument("revision", type=int)
+    browser_step = commands.add_parser(
+        "browser-step", help="Ask a person to solve a CAPTCHA in your browser for a card with no publication yet "
+                             "(signing up to read a form): {url, reason} on stdin (publisher only)")
+    browser_step.add_argument("task_id", help="Your running card's task id")
     args = parser.parse_args(argv)
     try:
         scope = _agent_campaign()
@@ -1930,6 +2101,11 @@ def main(argv=None) -> int:
             if not isinstance(data, dict) or set(data) != {"claim_token", "url", "reason"}:
                 raise PublicationError(422, "Supply {claim_token, url, reason} on stdin.")
             result = ask_person(*scope, args.id, args.revision, data["claim_token"], data["url"], data["reason"])
+        elif args.command == "browser-step":
+            data = _input()
+            if not isinstance(data, dict) or set(data) != {"url", "reason"}:
+                raise PublicationError(422, "Supply {url, reason} on stdin.")
+            result = ask_browser_step(*scope, args.task_id, data["url"], data["reason"])
         elif args.command == "found":
             data = _input()
             if not isinstance(data, dict) or set(data) != {"url"}:

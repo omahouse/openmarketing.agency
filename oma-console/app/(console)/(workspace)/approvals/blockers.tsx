@@ -17,7 +17,7 @@ import { NativePreview } from "@/components/native-preview";
 import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import { agentDisplayName } from "@/lib/agent-name";
-import { taskPath } from "@/lib/console-links";
+import { campaignPath, taskPath } from "@/lib/console-links";
 import { platformName } from "@/lib/publication-labels";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
 import { maxTaskComment, type TaskActionResult } from "@/lib/tasks";
@@ -80,6 +80,9 @@ export function TaskBlocker({ task, head, onDone, fix }: {
   const { board, id, title, summary, stopped, reason, details, previews, block, assignee } = task;
   const options = stopped ? [] : block?.options ?? [];
   const questions = stopped ? [] : block?.questions ?? [];
+  // Tools the task waits for the person to connect: OMA resumes it once they are, so connecting is the whole answer.
+  const tools = stopped || !task.campaign ? [] : block?.tools ?? [];
+  const toolNames = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(tools.map(({ name }) => name));
   const agent = assignee ? agentDisplayName({ id: assignee, name: assignee }) : "the agent";
 
   async function settle(key: string, send: () => Promise<TaskActionResult>, done: string) {
@@ -106,6 +109,11 @@ export function TaskBlocker({ task, head, onDone, fix }: {
     <MarkdownContent className="q-p" text={summary} />
     {details && <MarkdownContent className="q-details" text={details} />}
     {fix}
+    {tools.length > 0 && task.campaign && <div className="ap-acts">
+      <Link className="cb pri q-cush" href={campaignPath(task.campaign.id, "tools")} prefetch={false}>
+        <Plug size={16} strokeWidth={2.6} aria-hidden="true" />{tools.length > 2 ? "Connect in Tools" : `Connect ${toolNames}`}</Link>
+      <span className="q-closes">This closes by itself once {toolNames} {tools.length === 1 ? "is" : "are"} connected.</span>
+    </div>}
     {previews && previews.length > 0 && <TaskPreviews previews={previews} />}
     <details className="q-thread">
       <summary><ChevronDown size={15} strokeWidth={2.6} aria-hidden="true" />Task and comments ({threadSize(task)})</summary>
@@ -131,7 +139,7 @@ export function TaskBlocker({ task, head, onDone, fix }: {
       onSend={(body, skipped) => answer("form", { body }, skipped ? `Skipped. ${agent} carries on without the answers.`
         : `Sent your answers to ${agent}.`)} />}
     <AskBox label={`Tell ${agent} something else`} placeholder={stopped ? `Or tell ${agent} what to do differently`
-      : options.length || questions.length ? `Or tell ${agent} something else` : `Tell ${agent} what to do`}
+      : options.length || questions.length || tools.length ? `Or tell ${agent} something else` : `Tell ${agent} what to do`}
       busy={Boolean(busy)} maxLength={maxTaskComment}
       onSend={(body) => answer("note", { body }, `Sent to ${agent}. It’s off your list until they reply.`)} />
     {error && <p className="ds-problem" role="alert">{error}</p>}

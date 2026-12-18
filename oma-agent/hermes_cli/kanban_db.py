@@ -297,6 +297,12 @@ KANBAN_RATE_LIMIT_EXIT_CODE = 75
 # the FIRST occurrence instead of spending ``failure_limit`` identical spawns. 78 == BSD EX_CONFIG.
 KANBAN_TERMINAL_PROVIDER_EXIT_CODE = 78
 
+# Worker exit "the host could not save the work": the disk is full (ENOSPC, out of inodes) or the
+# session store is not writable. Nothing about the card failed, so the dispatcher requeues it
+# WITHOUT counting a failure and spaces the retries until the host can write again
+# (``hermes_cli.kanban_host_storage``). 74 == BSD EX_IOERR.
+KANBAN_HOST_STORAGE_EXIT_CODE = 74
+
 
 def _resolve_crash_grace_seconds() -> int:
     """``HERMES_KANBAN_CRASH_GRACE_SECONDS`` (0 = immediate, for tests) else default."""
@@ -1995,6 +2001,31 @@ def _has_sticky_block(conn: sqlite3.Connection, task_id: str) -> bool:
     return bool(trip) and bool(_json_dict(trip["payload"]).get("sticky"))
 
 
+def _host_storage_trip(conn: sqlite3.Connection, task_id: str) -> bool:
+    """True when the breaker tripped on a host storage fault and has not been retried for it yet.
+
+    Boards from before ``KANBAN_HOST_STORAGE_EXIT_CODE`` counted a full disk as the card's own
+    failure, so the card stayed blocked after space came back. The trip's error must be our own
+    report of that fault (``kanban_host_storage.is_host_storage_output``). Once per block: after
+    one such retry only an operator's unblock allows another, so a misread error cannot loop.
+    """
+    from hermes_cli.kanban_host_storage import is_host_storage_output
+    since = ("COALESCE((SELECT MAX(id) FROM task_events WHERE task_id = ? AND kind = 'unblocked'), 0)")
+    trip = conn.execute(
+        f"SELECT payload FROM task_events WHERE task_id = ? AND kind = 'gave_up' AND id > {since} "
+        "ORDER BY id DESC LIMIT 1", (task_id, task_id),
+    ).fetchone()
+    if trip is None or not is_host_storage_output(str(_json_dict(trip["payload"]).get("error") or "")):
+        return False
+    for row in conn.execute(
+        f"SELECT payload FROM task_events WHERE task_id = ? AND kind = 'promoted' AND id > {since}",
+        (task_id, task_id),
+    ):
+        if _json_dict(row["payload"]).get("host_storage_retry"):
+            return False
+    return True
+
+
 def _latest_event(
     conn: sqlite3.Connection, task_id: str, kind: str, run_id: Optional[int] = None,
 ) -> Optional[sqlite3.Row]:
@@ -2031,7 +2062,8 @@ def recompute_ready(conn: sqlite3.Connection, failure_limit: int | None = None) 
 
     ``blocked`` is skipped when sticky (explicit ``kanban_block``) or when
     ``consecutive_failures`` reached the limit (else the breaker could never
-    trip). Limit order matches ``_record_task_failure``: ``max_retries`` >
+    trip) — except once for a trip on a host storage fault (``_host_storage_trip``),
+    which resumes with one failure left before the breaker trips again. Limit order matches ``_record_task_failure``: ``max_retries`` >
     ``failure_limit`` > ``DEFAULT_FAILURE_LIMIT``.
 
     1. The most recent block event was a worker-initiated ``kanban_block`` — those stay blocked until an
@@ -2070,6 +2102,20 @@ def recompute_ready(conn: sqlite3.Connection, failure_limit: int | None = None) 
                         else int(failure_limit)
                     )
                     if failures >= effective_limit:
+                        if not _host_storage_trip(conn, task_id):
+                            continue
+                        # The full disk was the host's, not the card's: one more real
+                        # failure still trips the breaker.
+                        conn.execute(
+                            "UPDATE tasks SET status = ?, consecutive_failures = ? "
+                            "WHERE id = ? AND status = 'blocked'",
+                            (resume_status, max(0, effective_limit - 1), task_id),
+                        )
+                        _append_event(conn, task_id, "promoted", {
+                            **({"status": resume_status} if resume_status != "ready" else {}),
+                            "host_storage_retry": True,
+                        })
+                        promoted += 1
                         continue
                     conn.execute(
                         "UPDATE tasks SET status = ? "
@@ -2095,8 +2141,12 @@ def _release_held_publications(conn: sqlite3.Connection) -> int:
     from hermes_cli.oma_campaigns.admission import board_work_paused
 
     promoted = 0
+    # A publication card the publisher parked itself (its shell may not write the board, so it used
+    # kanban_schedule after `publications retry`) is released by the same rule as a held one: once its
+    # publication is approved, unclaimed and due.
     for row in conn.execute(
-        "SELECT id FROM tasks WHERE status IN ('scheduled', 'ready', 'todo') AND publication_hold = 1"
+        "SELECT id FROM tasks WHERE (status IN ('scheduled', 'ready', 'todo') AND publication_hold = 1) "
+        "OR (status = 'scheduled' AND created_by = 'oma-publications')"
     ).fetchall():
         task_id = row["id"]
         if board_work_paused(conn, task_id=task_id, publication_release=True):
@@ -3135,14 +3185,15 @@ def block_task(
     conn: sqlite3.Connection, task_id: str, *, reason: Optional[str] = None,
     kind: Optional[str] = None, expected_run_id: Optional[int] = None,
     comment_author: Optional[str] = None, user_summary: Optional[str] = None, options: Optional[list[str]] = None,
-    questions: Optional[list[dict]] = None,
+    questions: Optional[list[dict]] = None, tools: Optional[dict[str, Optional[str]]] = None,
 ) -> bool:
     """``running``/``ready`` -> ``blocked`` (or ``todo`` / ``triage``, see :func:`_route_block`).
     ``kind='dependency'`` with no incomplete parent is re-kinded to ``needs_input`` (sticky) so
     ``recompute_ready`` cannot promote it into a context-free respawn. ``transient`` still counts toward
     the loop breaker so a forever-flaky task escalates. True on any transition. A comment author + reason
     records the blocker comment in the same transaction; a ``needs_input`` block keeps the caller-validated
-    ``options`` (answers a human may pick) on its ``blocked`` event.
+    ``options`` (answers a human may pick), ``questions`` and ``tools`` (the campaign tools it waits for, each with its
+    connection then; see ``oma_campaigns.connect_waits``) on its ``blocked`` event.
 
     An already-``blocked`` card that the failure breaker parked UNTYPED
     (``block_kind IS NULL``, no live run) -- or one created ``blocked`` -- is classified in place when *kind*
@@ -3181,6 +3232,7 @@ def block_task(
                 "kind": kind, "reason": reason, "classified_in_place": True,
                 **({"options": list(options)} if options and kind == "needs_input" else {}),
                 **({"questions": list(questions)} if questions and kind == "needs_input" else {}),
+                **({"tools": dict(tools)} if tools and kind == "needs_input" else {}),
             })
             if comment_author and reason:
                 add_comment(conn, task_id, comment_author, reason, user_summary=user_summary)
@@ -3205,6 +3257,8 @@ def block_task(
             payload["options"] = list(options)
         if questions and kind == "needs_input" and new_status == "blocked":
             payload["questions"] = list(questions)
+        if tools and kind == "needs_input" and new_status == "blocked":
+            payload["tools"] = dict(tools)
         sql = f"""
                 UPDATE tasks
                    SET status        = '{new_status}',

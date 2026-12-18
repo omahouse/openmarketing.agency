@@ -31,8 +31,32 @@ plays:
     human_posted: []
     api_posts_only: []
     path: plays/buying-intent-listening/play.yaml
+  - id: directory-listings
+    version: 1
+    name: Public Directory Listings
+    summary: List the product on every free public directory that fits it, highest Domain Rating first, with nothing for the owner to do but approve. OMA finds where the product is already listed, builds the shortlist from the catalog and a web search, writes one checked copy deck and then each directory's own form from it in different words, makes the logo, cover and screenshot kit from real captures, keeps one account per directory on the brand's inbox, clears confirmations, codes and CAPTCHAs itself, submits five listings on the first day and three a day after, corrects existing listings, and checks every week that each listing is live and links to the product.
+    product_types:
+      - saas
+      - devtool
+      - oss
+      - consumer_app
+      - b2b
+    stages:
+      - launch
+      - early
+      - growth
+    horizon: ongoing
+    core_channels:
+      - directories
+      - inbox
+    optional_channels:
+      - github
+      - analytics
+    human_posted: []
+    api_posts_only: []
+    path: plays/directory-listings/play.yaml
   - id: founder-posts
-    version: 18
+    version: 20
     name: Founder Posts on LinkedIn and X
     summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
     product_types:
@@ -53,7 +77,7 @@ plays:
     api_posts_only: []
     path: plays/founder-posts/play.yaml
   - id: product-hunt-launch
-    version: 8
+    version: 10
     name: Product Hunt Launch
     summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. This campaign has no social tools, so it finds the brand's running social campaigns and asks them, by campaign messages, to post about the launch at its times in their own words and, when one has YouTube connected, to upload the film.
     product_types:
@@ -77,7 +101,7 @@ plays:
     api_posts_only: []
     path: plays/product-hunt-launch/play.yaml
   - id: seo-blog-engine
-    version: 13
+    version: 15
     name: SEO Blog Engine
     summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
     product_types:

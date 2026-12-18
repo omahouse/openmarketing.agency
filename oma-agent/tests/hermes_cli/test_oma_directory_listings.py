@@ -1,5 +1,6 @@
 """Exercise directory delivery through native approval, the publisher task, and background recovery."""
 
+from datetime import UTC, datetime, timedelta
 import json
 
 import pytest
@@ -567,6 +568,46 @@ def _task_body(publication):
         return conn.execute("SELECT body FROM tasks WHERE id = ?", (publication["task_id"],)).fetchone()[0]
 
 
+def test_directory_list_gives_each_listing_one_stage_a_plan_can_count(directory_campaign):
+    """The play's queue counts listings by stage, so each publication state maps to exactly one stage."""
+    from hermes_cli.oma_campaigns import launches
+
+    home, _ = directory_campaign
+    browser = {**DRAFT, "content": {"title": "Demo", "text": "Approved software listing for the directory form."}}
+    waiting = publications.save_publication(home, "demo", AUTHOR, {**browser, "platform": "dodopayments-com"})
+    sent = _prepare(home, {**browser, "platform": "tracxn-com"})
+    claim = publications.claim_publication(home, "demo", PUBLISHER, sent, 1)
+    publications.finish_publication(home, "demo", PUBLISHER, sent, 1, claim["claim_token"], {
+        "provider_id": "tracxn-com:demo", "url": "https://tracxn.com/d/demo"})
+    asking = _browser_listing_needs(home, "feedough-com", ["Company city and country"])
+    paid = _prepare(home, {**browser, "platform": "aivalley-ai"})
+    claim = publications.claim_publication(home, "demo", PUBLISHER, paid, 1)
+    publications.finish_publication(home, "demo", PUBLISHER, paid, 1, claim["claim_token"], {
+        "error": "Paid listing only on AI Valley: $49", "next_step": "paid_only"})
+    routed = _prepare(home)
+    provider = FixtureProvider()
+    directory_listings.start_submission(home, "demo", PUBLISHER, routed, 1, provider=provider, now=100)
+    _tick(home, provider, 100)
+    # Approved for the moment a directory's free slots reopen: the card waits for its time and keeps its place.
+    later = publications.save_publication(home, "demo", AUTHOR, {
+        **browser, "platform": "showmebest-ai", "scheduled_at": "2099-01-01T00:05:00+00:00"})
+    publications.approve_publication(home, "demo", later["id"], 1, "operator", schedule_version=later["schedule_version"])
+
+    records = {record["directory"]: record for record in launches.campaign_listings(home, "demo")}
+    assert {key: record["stage"] for key, record in records.items()} == {
+        "dodopayments-com": "waiting_approval", "tracxn-com": "submitted", "feedough-com": "parked",
+        "aivalley-ai": "skipped", "toolfound-mcp": "confirming", "showmebest-ai": "scheduled"}
+    assert records["showmebest-ai"]["scheduled_at"].startswith("2099-01-01")
+    assert records["dodopayments-com"]["publication_id"] == waiting["id"]
+    assert records["dodopayments-com"]["name"] == "Index by Dodo Payments"
+    assert records["dodopayments-com"]["domain_rating"] == 83
+    assert records["tracxn-com"]["listing_url"] == "https://tracxn.com/d/demo"
+    assert records["feedough-com"]["next_step"] == "needs_input" and asking["id"] == records["feedough-com"]["publication_id"]
+    assert records["aivalley-ai"]["error"].startswith("Paid listing only")
+    assert records["toolfound-mcp"]["ledger_state"] == "awaiting-verification"
+    assert all(record["created_at"] for record in records.values())
+
+
 @pytest.mark.parametrize("platform", ["not-in-catalog", "f6s-com"])
 def test_unknown_or_excluded_directories_cannot_be_drafted(directory_campaign, platform):
     home, _ = directory_campaign
@@ -635,6 +676,27 @@ def _claimed_browser_listing(home, platform="tracxn-com"):
     return publication_id, publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)["claim_token"]
 
 
+def test_a_persons_step_on_a_closed_card_is_no_longer_shown(directory_campaign):
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    publications.ask_person(home, "demo", PUBLISHER, publication_id, 1, token, "https://tracxn.com/sign-in",
+                            "Solve the CAPTCHA on Tracxn's sign-in", wait=0)
+
+    def listed():
+        page = publications.list_publications(home, "demo", id=publication_id)
+        return page["publications"][0]
+
+    assert listed()["person_step"]["url"] == "https://tracxn.com/sign-in"
+    assert publications.active_person_step(home, "demo", publication_id)
+    # The listing was redrafted and its card closed: nothing is left for the person to do.
+    with connect_closing(board="campaign-demo") as conn:
+        [card] = kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER)
+        assert kanban_db.complete_task(conn, card.id, summary="Replaced by a new draft.",
+                                       expected_run_id=card.current_run_id)
+    assert "person_step" not in listed()
+    assert publications.active_person_step(home, "demo", publication_id) is None
+
+
 def test_a_browser_listing_cut_off_mid_delivery_is_taken_over_by_its_cards_next_run(directory_campaign):
     home, _ = directory_campaign
     publication_id, token = _claimed_browser_listing(home)
@@ -668,6 +730,71 @@ def test_a_browser_listings_claim_is_released_when_its_run_is_gone_and_its_card_
         dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
     again = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)
     assert again["status"] == "publishing" and again["task_id"] == card.id
+
+
+def _frozen_clock(monkeypatch) -> list[datetime]:
+    now = [datetime.now(UTC).replace(microsecond=0)]
+    monkeypatch.setattr(publications, "_now", lambda: now[0].isoformat())
+    return now
+
+
+def _reclaim(home, publication_id: str, task: str) -> str:
+    """The board hands the held card back to the publisher, which claims the same revision again."""
+    with connect_closing(board="campaign-demo") as conn:
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        assert task in [card for card, assignee, *_ in result.spawned if assignee == PUBLISHER]
+    return publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)["claim_token"]
+
+
+def test_waiting_on_a_persons_captcha_never_uses_up_the_holds(directory_campaign, monkeypatch):
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    task = publications.get_publication(home, "demo", PUBLISHER, publication_id)["task_id"]
+    clock = _frozen_clock(monkeypatch)
+    # Nobody is there to tick the box, night after night: the listing keeps waiting for the person, never given up.
+    for _ in range(publications.MAX_DELIVERY_WAITS + 2):
+        publications.ask_person(home, "demo", PUBLISHER, publication_id, 1, token, "https://tracxn.com/submit",
+                                "Tick the box", wait=0)
+        listing = publications.retry_publication(home, "demo", PUBLISHER, publication_id, 1, token,
+                                                 (clock[0] + timedelta(hours=1)).isoformat(),
+                                                 "Solve the CAPTCHA on Tracxn")
+        assert listing["status"] == "approved" and listing.get("delivery_waits", 0) == 0
+        clock[0] += timedelta(hours=1, minutes=1)
+        token = _reclaim(home, publication_id, task)
+    # A platform limit still uses one up.
+    listing = publications.retry_publication(home, "demo", PUBLISHER, publication_id, 1, token,
+                                             (clock[0] + timedelta(hours=1)).isoformat(), "Rate limited")
+    assert listing["delivery_waits"] == 1
+
+
+def test_a_publisher_whose_shell_may_not_write_the_board_parks_the_listing_card_itself_and_gets_it_back(
+        directory_campaign, monkeypatch):
+    from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
+
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    task = publications.get_publication(home, "demo", PUBLISHER, publication_id)["task_id"]
+    clock = _frozen_clock(monkeypatch)
+    at = (clock[0] + timedelta(hours=1)).isoformat()
+    # The worker's terminal commands run with the board fenced: the CLI may record the wait but not hold the card.
+    monkeypatch.setenv(DELEGATED_CHILD_ENV_MARKER, str(kanban_db.kanban_home()))
+    waiting = publications.retry_publication(home, "demo", PUBLISHER, publication_id, 1, token, at,
+                                             "Retrying the CAPTCHA on the directory")
+    monkeypatch.delenv(DELEGATED_CHILD_ENV_MARKER)
+    assert waiting["status"] == "approved" and waiting["scheduled_at"] == at
+    assert waiting["park_card"] == {"tool": "kanban_schedule", "task_id": task,
+                                    "reason": f"Waiting until {at}: Retrying the CAPTCHA on the directory"}
+    with connect_closing(board="campaign-demo") as conn:
+        card = kanban_db.get_task(conn, task)
+        assert card is not None and card.status == "running"
+        # The publisher's own kanban_schedule tool ends the run and parks the card.
+        assert kanban_db.schedule_task(conn, task, reason=waiting["park_card"]["reason"],
+                                       expected_run_id=card.current_run_id)
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        assert task not in [card for card, *_ in result.spawned]
+    clock[0] += timedelta(hours=1, minutes=1)
+    # Due again: the board hands the card back to the publisher, which claims the same revision.
+    _reclaim(home, publication_id, task)
 
 
 def test_a_captcha_waits_in_the_open_tab_until_a_person_presses_done(directory_campaign):
@@ -779,6 +906,18 @@ def test_the_publisher_can_switch_to_the_users_chrome_sign_ins_and_back(director
         campaign_directory_browser(home / "oma", "other-campaign", {"real_browser": True})
 
 
+def test_directories_list_a_whole_niche_in_one_call(tmp_path, monkeypatch):
+    from hermes_cli.oma_campaigns import directory_catalog
+
+    monkeypatch.setattr(directory_catalog, "_added_path", lambda: tmp_path / "added.json")
+    niche = "General startups/SaaS"
+    in_catalog = [row for row in directory_catalog._catalog()["directories"] if row.get("niche") == niche]
+    assert len(in_catalog) > 100
+    # A shortlist is built from this list, so a niche bigger than the old 100-row cap must come back whole.
+    listed = directory_catalog.match_directories(niche=niche, limit=1000)
+    assert {row["id"] for row in listed} == {row["id"] for row in in_catalog}
+
+
 def test_directories_rank_free_without_a_badge_first_then_by_domain_rating_not_by_captcha(tmp_path, monkeypatch):
     from hermes_cli.oma_campaigns import directory_catalog
 
@@ -874,11 +1013,21 @@ def test_paid_and_social_sign_in_directories_are_skipped_and_earlier_submissions
     directory_existing.record(home, "demo", "tracxn-com", listed=False)
     assert directory_existing.skipped(home, "demo", "tracxn-com")["skipped"] == "paid"
 
-    # A directory the catalog shows with only Google or GitHub sign-in is skipped before any draft.
+    # A directory the catalog shows with only outside-account sign-in is skipped before any draft.
     (social,) = directory_existing.check(home, "demo", ["weliketools-com"])
     assert (social["skipped"], social["how"]) == ("sign_in", "catalog")
-    with pytest.raises(publications.PublicationError, match="signs in only with Google or GitHub"):
+    with pytest.raises(publications.PublicationError, match="signs in only with an outside account"):
         publications.save_publication(home, "demo", AUTHOR, {**DRAFT, "platform": "weliketools-com"})
+
+    # A form read that rules a directory out records why, and no draft is saved for it.
+    for directory_id, reason, shown in (("trustradius-com", "not_a_fit", "entry rules turn this product down"),
+                                        ("earlyhunt-com", "same_site", "the same site as another directory")):
+        directory_existing.skip(home, "demo", directory_id, reason, detail="Read on its submit page", how="researcher")
+        assert (directory_existing.skipped(home, "demo", directory_id) or {}).get("skipped") == reason
+        with pytest.raises(publications.PublicationError, match=shown):
+            publications.save_publication(home, "demo", AUTHOR, {**DRAFT, "platform": directory_id})
+    with pytest.raises(directory_existing.ExistingListingError, match="The reason is"):
+        directory_existing.skip(home, "demo", "saashub-com", "too_slow")
 
     # A directory OMA already sent the product to, in any campaign, counts as listed in a fresh check.
     sent_id, sent_token = _claimed_browser_listing(home, "dodopayments-com")
@@ -895,6 +1044,7 @@ def test_directory_search_leaves_out_social_sign_in_only_directories_unless_aske
     from hermes_cli.oma_campaigns.directory_catalog import match_directories, social_sign_in_only
 
     assert social_sign_in_only({"sign_in": ["Google", "GitHub"]})
+    assert social_sign_in_only({"sign_in": ["Google", "GitHub", "Microsoft", "Discord"]})
     assert not social_sign_in_only({"sign_in": ["Google", "Email"]}) and not social_sign_in_only({"sign_in": []})
     found = {item["id"] for item in match_directories("tools", limit=100, skip_social_sign_in=True)}
     everything = {item["id"] for item in match_directories("tools", limit=100)}
@@ -981,6 +1131,9 @@ def test_the_live_tab_uses_omas_own_camofox_browser_by_default(directory_campaig
     campaign_live_browser(home / "oma", "demo", publication_id, {"type": "text", "text": "hello"})
     campaign_live_browser(home / "oma", "demo", publication_id, {"type": "key", "key": "Enter"})
     campaign_live_browser(home / "oma", "demo", publication_id, {"type": "scroll", "dy": 300})
+    # A drag-to-match puzzle: the person presses on a piece, moves and lets go.
+    campaign_live_browser(home / "oma", "demo", publication_id,
+                          {"type": "drag", "x": 120, "y": 300, "toX": 640, "toY": 410.5})
     posts = [(path, body) for method, path, body, _ in sent if method == "POST"]
     assert posts == [
         # Watching the tab keeps it open: Camofox closes a tab after five idle minutes, and a screenshot doesn't count.
@@ -989,12 +1142,174 @@ def test_the_live_tab_uses_omas_own_camofox_browser_by_default(directory_campaig
         ("/tabs/t-1/type", {"userId": "oma-demo__publisher", "text": "hello", "mode": "keyboard"}),
         ("/tabs/t-1/press", {"userId": "oma-demo__publisher", "key": "Enter"}),
         ("/tabs/t-1/mouse-wheel", {"userId": "oma-demo__publisher", "deltaY": 300}),
+        ("/tabs/t-1/drag", {"userId": "oma-demo__publisher", "start": {"x": 120.0, "y": 300.0},
+                            "end": {"x": 640.0, "y": 410.5}}),
     ]
+    with pytest.raises(WorkspaceError, match="Click inside the page"):
+        campaign_live_browser(home / "oma", "demo", publication_id,
+                              {"type": "drag", "x": 10, "y": 10, "toX": 1500, "toY": 10})
     with pytest.raises(WorkspaceError, match="Click inside the page"):
         campaign_live_browser(home / "oma", "demo", publication_id, {"type": "click", "x": 1300, "y": 1})
     tabs[:] = [{"tabId": "t-other", "url": "https://example.org/"}]
-    with pytest.raises(WorkspaceError, match="tab on tracxn.com is no longer open"):
+    # Gone, not a conflict: the Console has OMA open the page again instead of leaving the person stuck.
+    with pytest.raises(WorkspaceError, match="tab on tracxn.com is no longer open") as gone:
         campaign_live_browser(home / "oma", "demo", publication_id)
+    assert gone.value.status == 410
+
+
+def test_a_person_sees_the_publishers_real_browser_screen_while_they_are_asked(directory_campaign, monkeypatch):
+    import requests
+
+    from hermes_cli.config import atomic_config_replace
+    from hermes_cli.oma_campaigns import directory_live
+    from hermes_cli.oma_workspace.server import WorkspaceError, campaign_live_screen, campaign_publications
+
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    profile = home / "profiles" / PUBLISHER
+    atomic_config_replace(profile / "config.yaml", {**read_mapping(profile / "config.yaml"),
+                                                    "browser": {"camofox": {"user_id": "oma-demo__publisher"}}})
+    with (profile / ".env").open("a", encoding="utf-8") as env:
+        env.write("CAMOFOX_URL=http://127.0.0.1:9377\nCAMOFOX_API_KEY=fixture-camofox-key\n")
+    sent, screen_on = [], {"running": False}
+
+    class Reply:
+        status_code, ok = 200, True
+
+        def __init__(self, body):
+            self._body = body
+
+        def json(self):
+            return self._body
+
+    def fake(method, url, *, headers, timeout, **kwargs):
+        path = url.removeprefix("http://127.0.0.1:9377")
+        sent.append((method, path, kwargs.get("json")))
+        if path == "/vnc/status":
+            return Reply(dict(screen_on))
+        if path == "/tabs":
+            return Reply({"tabs": [{"tabId": "t-2", "url": "https://tracxn.com/submit"},
+                                   {"tabId": "t-other", "url": "https://example.org/"}]})
+        return Reply({"ok": True})
+
+    monkeypatch.setattr(requests, "request", fake)
+    monkeypatch.setattr(directory_live, "_touched", {})
+    # Nothing to show before the publisher asks.
+    with pytest.raises(WorkspaceError, match="not waiting for you"):
+        campaign_live_screen(home / "oma", "demo", publication_id)
+    publications.ask_person(home, "demo", PUBLISHER, publication_id, 1, token, "https://tracxn.com/submit",
+                            "Tick the Cloudflare box on Tracxn, then press Done", wait=0)
+    # An older Camofox without its screen: the Console keeps the picture.
+    with pytest.raises(WorkspaceError, match="screen is off"):
+        campaign_live_screen(home / "oma", "demo", publication_id)
+    screen_on["running"] = True
+    shown = campaign_live_screen(home / "oma", "demo", publication_id)
+    # The screen sits on the loopback port after the API, behind the password the oma CLI gives Camofox.
+    assert shown == {"port": 9378, "password": "5f9569b9",  # the oma CLI pins the same value
+                     "url": "https://tracxn.com/submit", "reason": "Tick the Cloudflare box on Tracxn, then press Done"}
+    # The asked tab, not the newest one, comes to the front, and the screen keeps it open like the picture does.
+    posts = [(path, body) for method, path, body in sent if method == "POST"]
+    assert ("/tabs/t-2/activate", {"userId": "oma-demo__publisher"}) in posts
+    assert ("/tabs/t-2/evaluate", {"userId": "oma-demo__publisher", "expression": "document.readyState"}) in posts
+    # A campaign on the user's own Chrome has no Camofox screen to show.
+    atomic_config_replace(profile / "config.yaml", {**read_mapping(profile / "config.yaml"),
+                                                    "browser": {"use_real_profile": True}})
+    with pytest.raises(WorkspaceError, match="uses your Chrome"):
+        campaign_live_screen(home / "oma", "demo", publication_id)
+    # Once the person presses Done the screen closes: the Console's relay asks again and is refused.
+    atomic_config_replace(profile / "config.yaml", {**read_mapping(profile / "config.yaml"),
+                                                    "browser": {"camofox": {"user_id": "oma-demo__publisher"}}})
+    campaign_publications(home / "oma", "demo", publication_id=publication_id, operation="person-done",
+                          request={"revision": 1, "approver": "operator"})
+    with pytest.raises(WorkspaceError, match="not waiting for you"):
+        campaign_live_screen(home / "oma", "demo", publication_id)
+
+
+def test_asking_a_person_closes_finished_cards_tabs_but_keeps_every_asked_page(directory_campaign, monkeypatch):
+    import requests
+
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    # No browser set up: asking still works, nothing is closed.
+    publications.ask_person(home, "demo", PUBLISHER, publication_id, 1, token, "https://tracxn.com/submit",
+                            "Tick the box on Tracxn", wait=0)
+    profile = home / "profiles" / PUBLISHER
+    config = read_mapping(profile / "config.yaml")
+    atomic_config_replace(profile / "config.yaml", {**config, "browser": {"camofox": {"user_id": "oma-demo__publisher"}}})
+    with (profile / ".env").open("a", encoding="utf-8") as env:
+        env.write("CAMOFOX_URL=http://127.0.0.1:9377\nCAMOFOX_API_KEY=fixture-camofox-key\n")
+    tabs = [{"tabId": "t-tracxn", "url": "https://www.tracxn.com/submit"},
+            {"tabId": "t-done", "url": "https://peerpush.com/p/adlume"},
+            {"tabId": "t-sign-up", "url": "https://alternativeto.net/account/signup"},
+            {"tabId": "t-old", "url": "https://smollaunch.com/dashboard"}]
+
+    class Reply:
+        def __init__(self, body):
+            self.status_code, self.ok, self._body = 200, True, body
+
+        def json(self):
+            return self._body
+
+    def fake(method, url, *, headers, timeout, **kwargs):
+        path = url.removeprefix("http://127.0.0.1:9377")
+        assert kwargs["params"] == {"userId": "oma-demo__publisher"}
+        if method == "DELETE":
+            tabs[:] = [tab for tab in tabs if f"/tabs/{tab['tabId']}" != path]
+        return Reply({"tabs": list(tabs)})
+
+    monkeypatch.setattr(requests, "request", fake)
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        card_id = kanban_db.create_task(conn, title="Sign up on AlternativeTo and read its add-app form",
+                                        assignee=PUBLISHER, created_by="directory-listings__orchestrator")
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+    publications.ask_browser_step(home, "demo", PUBLISHER, card_id, "https://alternativeto.net/account/signup",
+                                  "Solve the hCaptcha on AlternativeTo's sign-up")
+    # The listing still waiting on Tracxn keeps its tab; finished cards' tabs go.
+    assert [tab["tabId"] for tab in tabs] == ["t-tracxn", "t-sign-up"]
+
+
+def test_a_sign_up_card_hands_only_the_captcha_to_a_person_and_carries_on_after_done(directory_campaign):
+    from hermes_cli.oma_workspace.server import WorkspaceError, campaign_browser_step
+
+    home, _ = directory_campaign
+    page = "https://alternativeto.net/account/signup"
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        card_id = kanban_db.create_task(conn, title="Sign up on AlternativeTo and read its add-app form",
+                                        assignee=PUBLISHER, created_by="directory-listings__orchestrator")
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        assert kanban_db.get_task(conn, card_id).status == "running"
+    reason = "Tick the Cloudflare box on AlternativeTo's sign-up"
+    with pytest.raises(publications.PublicationError, match="Only the campaign publisher"):
+        publications.ask_browser_step(home, "demo", AUTHOR, card_id, page, reason)
+    with pytest.raises(publications.PublicationError, match="http"):
+        publications.ask_browser_step(home, "demo", PUBLISHER, card_id, "file:///etc", reason)
+    with pytest.raises(publications.PublicationError, match="own running card"):
+        publications.ask_browser_step(home, "demo", PUBLISHER, "t_00000000", page, reason)
+    asked = publications.ask_browser_step(home, "demo", PUBLISHER, card_id, page, reason)
+    # The publisher blocks its own card (its terminal may not write the board) and ends the run.
+    assert asked["status"] == "asked" and asked["block_card"]["tool"] == "kanban_block"
+    assert asked["block_card"]["task_id"] == card_id and "OMA does the rest itself" in asked["block_card"]["reason"]
+    # A solved check expires before the card's next run: the person presses the form's own button straight after it.
+    assert "press the page's own button right away" in asked["block_card"]["reason"]
+    # Nothing to show while the card still runs: the step opens once it blocks on it.
+    with pytest.raises(WorkspaceError, match="not waiting for you"):
+        campaign_browser_step(home / "oma", "demo", card_id)
+    with connect_closing(board="campaign-demo") as conn:
+        run_id = kanban_db.get_task(conn, card_id).current_run_id
+        assert kanban_db.block_task(conn, card_id, reason=asked["block_card"]["reason"], expected_run_id=run_id)
+    shown = campaign_browser_step(home / "oma", "demo", card_id)
+    assert (shown["url"], shown["reason"]) == (page, reason)
+    # The person answers Done in Approvals: the card runs again and the step is over.
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.unblock_task(conn, card_id)
+    with pytest.raises(WorkspaceError, match="not waiting for you"):
+        campaign_browser_step(home / "oma", "demo", card_id)
+    with pytest.raises(WorkspaceError, match="Task not found"):
+        campaign_browser_step(home / "oma", "demo", "../t_0")
 
 
 def test_the_campaign_publisher_browses_with_its_own_camofox_profile_by_default(tmp_path):

@@ -148,3 +148,48 @@ def recover_orphaned_claims(home: Path, campaign_id: str) -> dict[str, list[str]
         _LOG.warning("Publication %s of campaign %s lost its delivery run before it finished.", publication_id,
                      campaign_id)
     return settled
+
+
+def _unblocked_errors(conn: sqlite3.Connection | None) -> dict[str, tuple[str, str]]:
+    """Approved publications whose last try stopped on an error the owner can act on: ``{publication_id: (task_id,
+    error)}``. A routed listing is left out: its error is final."""
+    rows = conn.execute(_SELECT + " WHERE p.status = 'approved' AND p.result IS NOT NULL AND p.task_id IS NOT NULL"
+                        ).fetchall() if conn else []
+    errors = {}
+    for row in rows:
+        result = json.loads(row["result"])
+        if isinstance(result, dict) and publications.retryable(result) and not _routed_listing(_view(row)):
+            errors[row["id"]] = (row["task_id"], result["error"])
+    return errors
+
+
+def block_unblocked_errors(home: Path, campaign_id: str) -> dict[str, list[str]]:
+    """The publisher blocks its own card after ``finish`` records an error the owner can act on (its terminal may not
+    write the board). When its run ended without doing so, settle it here: a card back in ``ready`` (its run is gone)
+    is blocked with the error, so the owner sees it in Approvals; a card that closed (completed, archived, missing)
+    leaves nothing to try again on, so the error is final. A running card is left to its run."""
+    settled: dict[str, list[str]] = {"blocked": [], "failed": []}
+    directory, config = _campaign(home, campaign_id)
+    board = config.get("kanban_board")
+    if not board or not campaign_data_exists(directory):
+        return settled
+    with connect_campaign_data(directory) as conn:
+        if not _unblocked_errors(conn):
+            return settled
+    # Writers take the campaign lock before the board's.
+    with connect_campaign_data(directory, write=True) as conn:
+        errors = _unblocked_errors(conn)
+        states = _publication_task_states(home, board, [task for task, _ in errors.values()]) if errors else None
+        if states is None:
+            return settled
+        for publication_id, (task_id, error) in errors.items():
+            card = states.get(task_id, ("missing",))[0]
+            if card == "ready":
+                with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
+                    if kanban_db.block_task(board_conn, task_id, kind="needs_input", reason=error[:500]):
+                        settled["blocked"].append(publication_id)
+            elif card in ("done", "archived", "missing"):
+                conn.execute("UPDATE publications SET status = 'failed', updated_at = ? WHERE id = ?",
+                             (publications._now(), publication_id))
+                settled["failed"].append(publication_id)
+    return settled

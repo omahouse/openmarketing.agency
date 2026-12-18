@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sqlite3
 import sys
 from dataclasses import dataclass, field
 from hashlib import sha256
@@ -424,6 +425,17 @@ def sync_campaign(home: Path, campaign_id: str, *, env: dict[str, str] | None = 
 
         synced = read_mapping(campaign_path)
         start_watchers(home, campaign_id, synced, resumed=synced.get("lifecycle_state") == "resumed")
+        # The roles have the new connections now, so a card that waited for them carries on.
+        from hermes_cli.oma_campaigns.connect_waits import resume_connected
+
+        try:
+            resumed = resume_connected(home, campaign.status["kanban_board"], synced)
+        except (sqlite3.Error, OSError) as error:
+            # The sync stands; the orchestrator's reviews still re-check blocked cards.
+            print(f"OMA sync: could not resume cards that waited for a connection: {error}", file=sys.stderr)
+        else:
+            if resumed:
+                print(f"OMA sync: resumed {len(resumed)} card(s) that waited for a connection", file=sys.stderr)
         agents = config["agents"]
         message = f"updated {len(updates)} profile(s)" if updates else "no agent changes"
         print(f"OMA sync: {message}", file=sys.stderr)

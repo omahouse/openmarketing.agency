@@ -146,6 +146,8 @@ const instructionsApplied = z.object({ revision, at: z.string(), summary: z.stri
 
 const campaign = record.extend({
   playbookId: z.string(), version: z.string(), orchestrator: z.string(), agentIds: strings,
+  /** What the owner must know before they start it, such as a play that needs a large model; its play's `notice`. */
+  notice: z.string().optional(),
   goals: strings, plans: strings, board: z.string(),
   /** The plan's short flow, as the team lead saved it; read with `readSavedPlanFlow`, which refuses a malformed one. */
   flow: z.unknown().optional(),

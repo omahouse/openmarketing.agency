@@ -72,22 +72,42 @@ def _approved(home, scheduled_at: str | None = None) -> dict:
     return publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
 
 
+def _block_own_card(answer: dict) -> None:
+    """What the publisher's kanban_block tool does with ``block_card``: block its own running card (the tool runs in
+    the worker, which may write its own card; only its terminal is fenced)."""
+    block = answer["block_card"]
+    card = _card(block["task_id"])
+    with connect_closing(board=BOARD) as conn:
+        assert kanban_db.block_task(conn, block["task_id"], kind=block["kind"], reason=block["reason"],
+                                    expected_run_id=card.current_run_id)
+
+
 def _blocked(home, next_step="manual") -> dict:
     approved = _approved(home)
     _, token = _running_claim(home, approved)
-    publications.finish_publication(home, "demo", PUBLISHER, approved["id"], approved["revision"], token,
-                                    {"error": ERROR, "next_step": next_step})
+    _block_own_card(publications.finish_publication(home, "demo", PUBLISHER, approved["id"], approved["revision"],
+                                                    token, {"error": ERROR, "next_step": next_step}))
     return _listed(home, approved["id"])
 
 
 @pytest.mark.parametrize("next_step", ["manual", "reconnect", "wait_for_message"])
-def test_a_retryable_error_leaves_the_publication_approved_and_blocks_its_card(bundle, clock, next_step):
+def test_a_retryable_error_leaves_the_publication_approved_and_blocks_its_card(bundle, clock, monkeypatch, next_step):
+    from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
+
     home = _campaign(bundle)
     approved = _approved(home)
-    _, token = _running_claim(home, approved)
+    task, token = _running_claim(home, approved)
     finish = (home, "demo", PUBLISHER, approved["id"], 1, token, {"error": ERROR, "next_step": next_step})
-    finished = publications.finish_publication(*finish)
+    # The publisher runs finish from its terminal, which may not write the board: finish records the error only.
+    with monkeypatch.context() as fenced:
+        fenced.setenv(DELEGATED_CHILD_ENV_MARKER, str(kanban_db.kanban_home()))
+        finished = publications.finish_publication(*finish)
+        with connect_closing(board=BOARD) as conn, pytest.raises(PermissionError):
+            kanban_db.block_task(conn, task, kind="needs_input", reason=ERROR)
     assert finished["status"] == "approved" and finished["result"] == {"error": ERROR, "next_step": next_step}
+    assert finished["block_card"] == {"tool": "kanban_block", "task_id": task, "kind": "needs_input", "reason": ERROR}
+    assert _card(task).status == "running"
+    _block_own_card(finished)
     # The claim is released: the run's token can't wait or record anything else, and a replay is idempotent.
     assert publications.finish_publication(*finish) == finished
     with pytest.raises(publications.PublicationError, match="different result"):
@@ -119,7 +139,7 @@ def test_final_errors_stay_failed_and_leave_the_card_to_its_run(bundle, clock, r
     approved = _approved(home)
     task, token = _running_claim(home, approved)
     done = publications.finish_publication(home, "demo", PUBLISHER, approved["id"], 1, token, result)
-    assert done["status"] == "failed" and _card(task).status == "running"
+    assert done["status"] == "failed" and _card(task).status == "running" and "block_card" not in done
     assert "delivery_state" not in _listed(home, approved["id"])
 
 
@@ -294,3 +314,33 @@ def test_a_database_from_the_unreleased_blocked_status_is_settled(tmp_path):
     with storage.connect_campaign_data(tmp_path) as conn:
         assert tuple(conn.execute("SELECT status, scheduled_at FROM publications").fetchone()) == ("failed", "s")
     assert "'blocked'" not in storage._PUBLICATIONS  # a new database never stores it
+
+
+def test_an_error_whose_card_the_publisher_never_blocked_is_settled_by_recovery(bundle, clock):
+    home = _campaign(bundle)
+
+    def errored() -> tuple[dict, str]:
+        approved = _approved(home)
+        task, token = _running_claim(home, approved)
+        publications.finish_publication(home, "demo", PUBLISHER, approved["id"], 1, token,
+                                        {"error": ERROR, "next_step": "manual"})
+        return approved, task
+
+    first, task = errored()
+    # While the run is still going, its own kanban_block is on the way: recovery leaves the card to it.
+    assert publication_retry.block_unblocked_errors(home, "demo") == {"blocked": [], "failed": []}
+    # The run ended without blocking (the card is ready again): recovery blocks it for the owner.
+    with connect_closing(board=BOARD) as conn:
+        assert kanban_db.reclaim_task(conn, task, reason="worker exited", signal_fn=lambda *_: None)
+    recover_publication_handoffs(home)
+    assert (_card(task).status, _card(task).block_kind) == ("blocked", "needs_input")
+    blocked = _listed(home, first["id"])
+    assert (blocked["status"], blocked["delivery_state"], blocked["blocked_reason"]) == ("approved", "blocked", ERROR)
+    # A publisher that completed its card instead leaves nothing to try again on: the error is final.
+    second, task = errored()
+    with connect_closing(board=BOARD) as conn:
+        assert kanban_db.complete_task(conn, task, summary="Done.")
+    assert publication_retry.block_unblocked_errors(home, "demo") == {"blocked": [], "failed": [second["id"]]}
+    closed = publications.get_publication(home, "demo", AUTHOR, second["id"])
+    assert closed["status"] == "failed" and closed["result"] == {"error": ERROR, "next_step": "manual"}
+    assert publication_retry.block_unblocked_errors(home, "demo") == {"blocked": [], "failed": []}
