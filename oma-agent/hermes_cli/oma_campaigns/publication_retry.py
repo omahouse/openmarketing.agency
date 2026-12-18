@@ -1,0 +1,195 @@
+"""The owner's answer to a delivery the publisher could not finish, and recovery of claims whose delivery run stopped.
+
+Where a delivery stands lives on its publisher card only. A delivery blocked on its owner is an approved publication
+whose last try stopped on an error (kept in ``result``) and whose card is blocked with that error. Trying again works
+on that same card: now (the card is unblocked) or at a time the owner picks (the card is held for release until
+then). Dropping it is final, and completes the card so the campaign's follow-up may fill its slot.
+"""
+
+from contextlib import ExitStack
+from hmac import compare_digest
+import json
+import logging
+from pathlib import Path
+import sqlite3
+
+from agent.runtime_scope import bind_profile_scope
+from hermes_cli import kanban_db
+from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.oma_campaigns import publications
+from hermes_cli.oma_campaigns.launch_catalog import SUBMISSION_KINDS
+from hermes_cli.oma_campaigns.publications import (
+    PublicationError, _SELECT, _campaign, _canonical_schedule, _check_revision, _clear_person_step, _publisher,
+    _publication_task_states, _routed_listing, _row, _store_schedule, _view, _waiting, result_digest,
+)
+from hermes_cli.oma_campaigns.storage import campaign_data_exists, connect_campaign_data
+
+_LOG = logging.getLogger(__name__)
+STOPPED = "The delivery stopped before it finished."
+_GONE = "This delivery is no longer waiting for you. Refresh to see where it is."
+
+
+def _check_approver(approver: object) -> str:
+    if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
+        raise PublicationError(422, "A valid approver is required.")
+    return approver
+
+
+def _blocked_delivery(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
+                      digest: object, stack: ExitStack) -> tuple[sqlite3.Connection, sqlite3.Connection, sqlite3.Row]:
+    """The campaign and board connections (held until the caller is done) and the publication, still blocked on the
+    exact error the owner saw, on its own card: a stale click is refused."""
+    _check_approver(approver)
+    directory, config = _campaign(home, campaign_id)
+    if not campaign_data_exists(directory):
+        raise PublicationError(404, "Publication not found.")
+    publisher, board = _publisher(home, config)
+    # Writers take the campaign lock before the board's.
+    conn = stack.enter_context(connect_campaign_data(directory, write=True))
+    row = _row(conn, publication_id)
+    _check_revision(row, revision)
+    stack.enter_context(bind_profile_scope(home, hydrate_secrets=False))
+    board_conn = stack.enter_context(connect_closing(board=board))
+    card = kanban_db.get_task(board_conn, row["task_id"]) if row["task_id"] else None
+    result = json.loads(row["result"]) if row["result"] else None
+    if (row["status"] != "approved" or not isinstance(result, dict) or "error" not in result or card is None
+            or card.status != "blocked" or card.assignee != publisher or card.created_by != "oma-publications"
+            or card.idempotency_key != f"oma-publication:{row['id']}:{row['revision']}"):
+        raise PublicationError(409, _GONE)
+    if not isinstance(digest, str) or not compare_digest(result_digest(result), digest):
+        raise PublicationError(409, "This delivery changed. Refresh and try again.")
+    return conn, board_conn, row
+
+
+def retry_blocked_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
+                              result_digest: str, scheduled_at: str | None = None) -> dict:
+    """Try the same approved copy again on the same card: now (the card is unblocked), or at ``scheduled_at`` (a
+    future time with an explicit offset; the card is held for release until then)."""
+    at = None if scheduled_at is None else _canonical_schedule(scheduled_at)
+    if at is not None and not _waiting(at):
+        raise PublicationError(422, "Choose a future time to try again.")
+    with ExitStack() as stack:
+        conn, board_conn, row = _blocked_delivery(home, campaign_id, publication_id, revision, approver,
+                                                  result_digest, stack)
+        # The owner's choice supersedes the error it answers.
+        conn.execute("UPDATE publications SET result = NULL, updated_at = ? WHERE id = ?",
+                     (publications._now(), publication_id))
+        if at is None:
+            moved = kanban_db.unblock_task(board_conn, row["task_id"])
+        else:
+            _store_schedule(conn, publication_id, at)
+            moved = kanban_db.hold_publication_task(board_conn, row["task_id"], expected_run_id=None,
+                                                    reason=f"{approver} tries it again at {at}.")
+        if not moved:
+            raise PublicationError(409, _GONE)
+        return _view(_row(conn, publication_id))
+
+
+def drop_blocked_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
+                             result_digest: str) -> dict:
+    """The owner gives up on a blocked delivery: it becomes final, and its card completes, so the campaign's next
+    follow-up may fill the slot."""
+    with ExitStack() as stack:
+        conn, board_conn, row = _blocked_delivery(home, campaign_id, publication_id, revision, approver,
+                                                  result_digest, stack)
+        at = publications._now()
+        result = {**json.loads(row["result"]), "dropped_by": approver, "dropped_at": at}
+        conn.execute("UPDATE publications SET status = 'failed', result = ?, updated_at = ? WHERE id = ?",
+                     (json.dumps(result), at, publication_id))
+        if not kanban_db.complete_task(board_conn, row["task_id"],
+                                       result=f"{approver} dropped this delivery: {result['error'][:300]}"):
+            raise PublicationError(409, _GONE)
+        return _view(_row(conn, publication_id))
+
+
+def _claims(conn: sqlite3.Connection | None) -> dict[str, tuple[str, bool]]:
+    """Claims held for a delivery card: ``{publication_id: (task_id, submission)}``. A routed listing is left out: its
+    card ends once the directory has the listing, and the directory ledger follows the claim."""
+    rows = conn.execute(_SELECT + " WHERE p.status = 'publishing' AND p.task_id IS NOT NULL").fetchall() if conn else []
+    return {row["id"]: (row["task_id"], _view(row)["kind"] in SUBMISSION_KINDS)
+            for row in rows if not _routed_listing(_view(row))}
+
+
+def recover_orphaned_claims(home: Path, campaign_id: str) -> dict[str, list[str]]:
+    """Settle claims whose delivery run is gone, so the card alone says where each delivery stands. A running card is
+    left alone. When the card is done, archived or missing, nothing will finish the claim: the publication fails with
+    ``STOPPED``. When the card is still open (ready after a restart, held or blocked), a listing or launch is released
+    to ``approved``, because its next run first looks for it on the site; a post keeps its claim, so it is never sent
+    twice, and fails once its card closes."""
+    settled: dict[str, list[str]] = {"failed": [], "released": []}
+    directory, config = _campaign(home, campaign_id)
+    board = config.get("kanban_board")
+    if not board or not campaign_data_exists(directory):
+        return settled
+    with connect_campaign_data(directory) as conn:
+        if not _claims(conn):
+            return settled
+    # Read the cards under the campaign lock: a card's next run can only take a claim over through it.
+    with connect_campaign_data(directory, write=True) as conn:
+        claims = _claims(conn)
+        states = _publication_task_states(home, board, [task for task, _ in claims.values()]) if claims else None
+        if states is None:
+            return settled  # a board OMA can't read right now says nothing about the run
+        at = publications._now()
+        for publication_id, (task_id, submission) in claims.items():
+            card = states.get(task_id, ("missing",))[0]
+            if card in ("done", "archived", "missing"):
+                conn.execute("UPDATE publications SET status = 'failed', claim_token = NULL, result = ?, "
+                             "updated_at = ? WHERE id = ?", (json.dumps({"error": STOPPED}), at, publication_id))
+                settled["failed"].append(publication_id)
+            elif card != "running" and submission:
+                conn.execute("UPDATE publications SET status = 'approved', claim_token = NULL, updated_at = ? "
+                             "WHERE id = ?", (at, publication_id))
+                settled["released"].append(publication_id)
+            else:
+                continue
+            _clear_person_step(conn, publication_id)
+    for publication_id in settled["failed"]:
+        _LOG.warning("Publication %s of campaign %s lost its delivery run before it finished.", publication_id,
+                     campaign_id)
+    return settled
+
+
+def _unblocked_errors(conn: sqlite3.Connection | None) -> dict[str, tuple[str, str]]:
+    """Approved publications whose last try stopped on an error the owner can act on: ``{publication_id: (task_id,
+    error)}``. A routed listing is left out: its error is final."""
+    rows = conn.execute(_SELECT + " WHERE p.status = 'approved' AND p.result IS NOT NULL AND p.task_id IS NOT NULL"
+                        ).fetchall() if conn else []
+    errors = {}
+    for row in rows:
+        result = json.loads(row["result"])
+        if isinstance(result, dict) and publications.retryable(result) and not _routed_listing(_view(row)):
+            errors[row["id"]] = (row["task_id"], result["error"])
+    return errors
+
+
+def block_unblocked_errors(home: Path, campaign_id: str) -> dict[str, list[str]]:
+    """The publisher blocks its own card after ``finish`` records an error the owner can act on (its terminal may not
+    write the board). When its run ended without doing so, settle it here: a card back in ``ready`` (its run is gone)
+    is blocked with the error, so the owner sees it in Approvals; a card that closed (completed, archived, missing)
+    leaves nothing to try again on, so the error is final. A running card is left to its run."""
+    settled: dict[str, list[str]] = {"blocked": [], "failed": []}
+    directory, config = _campaign(home, campaign_id)
+    board = config.get("kanban_board")
+    if not board or not campaign_data_exists(directory):
+        return settled
+    with connect_campaign_data(directory) as conn:
+        if not _unblocked_errors(conn):
+            return settled
+    # Writers take the campaign lock before the board's.
+    with connect_campaign_data(directory, write=True) as conn:
+        errors = _unblocked_errors(conn)
+        states = _publication_task_states(home, board, [task for task, _ in errors.values()]) if errors else None
+        if states is None:
+            return settled
+        for publication_id, (task_id, error) in errors.items():
+            card = states.get(task_id, ("missing",))[0]
+            if card == "ready":
+                with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
+                    if kanban_db.block_task(board_conn, task_id, kind="needs_input", reason=error[:500]):
+                        settled["blocked"].append(publication_id)
+            elif card in ("done", "archived", "missing"):
+                conn.execute("UPDATE publications SET status = 'failed', updated_at = ? WHERE id = ?",
+                             (publications._now(), publication_id))
+                settled["failed"].append(publication_id)
+    return settled

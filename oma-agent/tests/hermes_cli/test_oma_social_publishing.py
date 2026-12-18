@@ -12,7 +12,7 @@ from hermes_cli import kanban_db
 from hermes_cli.config import atomic_config_write
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_dispatch import dispatch_once
-from hermes_cli.oma_campaigns import platform_rules, publications
+from hermes_cli.oma_campaigns import platform_rules, publication_tasks, publications
 from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_workspace.publication_recovery import recover_publication_handoffs
 from tests import oma_campaign_fixtures
@@ -332,7 +332,10 @@ def test_a_campaign_that_approves_itself_waits_by_itself_up_to_three_times(bundl
                                         {"error": "Window closed.", "next_step": "later"})
     failed = publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 2, token,
                                              {"error": "X keeps refusing.", "next_step": "manual"})
-    assert failed["status"] == "failed" and failed["result"] == {"error": "X keeps refusing.", "next_step": "manual"}
+    # The owner can still act on it: it stays approved, and the publisher blocks its own card with the error.
+    assert failed["status"] == "approved" and failed["result"] == {"error": "X keeps refusing.", "next_step": "manual"}
+    assert failed["block_card"] == {"tool": "kanban_block", "task_id": task, "kind": "needs_input",
+                                    "reason": "X keeps refusing."}
 
 
 def test_agents_are_told_how_to_pick_accounts_media_and_waits(bundle):
@@ -348,7 +351,7 @@ def test_agents_are_told_how_to_pick_accounts_media_and_waits(bundle):
     assert "If media is missing, make a simpler compatible asset" in writer
     assert "invite the person to message the brand" in writer
     assert "do not compare it with the brand" in publisher and "Never drop media" in publisher
-    body = publications._task_body("pub-example", 3)
+    body = publication_tasks._task_body("pub-example", 3)
     assert "`hermes --run-module hermes_cli.oma_campaigns.publications retry pub-example 3`" in body
     assert "Do not wait or loop inside this run" in body
     assert "goes back to Approvals" in body and "Then complete this task" in body
