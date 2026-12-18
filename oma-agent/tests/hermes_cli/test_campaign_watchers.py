@@ -171,6 +171,7 @@ def test_a_failing_watcher_queues_one_repair_card_a_day(home, inbox):
     assert "Session has expired" in first["failed"][0]["error"] and first["repair_card"] == second["repair_card"]
     [(card, _)] = _tasks(home)
     assert card.title == "Repair the campaign's activity watchers" and "Campaign -> Tools" in card.body
+    assert "quota or rate limit is used up, the watcher is fine" in card.body
     assert [item["state"] for item in watchers.watcher_status(home, "news")["watchers"]] == ["missing", "failing"]
 
 
@@ -183,6 +184,8 @@ def test_setup_cards_follow_the_connected_tools(home):
     body = watchers.setup_body("news", "listmonk", False)
     assert "activity-watcher-test news listmonk" in body and "activity-watcher-skip news listmonk" in body
     assert "Never ask the owner to reconnect it or to grant more access" in body  # Read-only campaigns stay read-only.
+    # A used-up quota can make the platform's other calls say "forbidden": the card waits for the reset, it never skips.
+    assert "don't skip `listmonk`: park this card with `kanban_schedule` and `SCHEDULED_UNTIL=" in body
 
     # Watcher setup never starves the campaign's own work: a card queued later still runs first.
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=BOARD) as conn:

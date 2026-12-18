@@ -487,6 +487,8 @@ def queue_repair(home: Path, campaign_id: str, config: dict, failures: list[dict
         "",
         "First check the connection: when the error says the account is disconnected, expired or unauthorized, "
         "Campaign -> Tools already shows it to the person; note that once and don't rewrite the watcher for it.",
+        "When the error says the platform's quota or rate limit is used up, the watcher is fine: its next run tries "
+        "again. Don't rewrite or skip it; at most save the same code with a longer `--every` if this keeps happening.",
         "Otherwise find the cause (a changed tool, argument or response shape), fix the code, save it with "
         f"`{CLI} activity-watcher-save {campaign_id} <tool> < watcher.py` and test it with "
         f"`{CLI} activity-watcher-test {campaign_id} <tool>`. Only a passing watcher runs again. "
@@ -522,6 +524,11 @@ def setup_body(campaign_id: str, tool: str, changed: bool) -> str:
         "post or private-message scopes) for a watcher: many campaigns only read a platform, and their connection "
         "must stay read-only. Watch what the connection can read now and name what it can't see in your reply; if it "
         "can read nothing people send to the campaign, skip it with that plain reason.",
+        "A platform that says to wait (its quota or rate limit is used up: a 429, or a 403 with quotaExceeded, "
+        "rateLimitExceeded or dailyLimitExceeded) has not taken access away, and until it resets its other errors can "
+        "be that same limit in other words (\"forbidden\", \"check your permissions\"). Then judge nothing about "
+        f"access and don't skip `{tool}`: park this card with `kanban_schedule` and `SCHEDULED_UNTIL=<the reset time, "
+        "ISO 8601 UTC>` in the reason, and set the watcher up when the card wakes.",
         f"Write `def check(ctx):`, save it with `{save} [--every MINUTES] < watcher.py` ({MIN_EVERY}-{MAX_EVERY} "
         f"minutes, default {DEFAULT_EVERY}), and test it with `{test}`; fix until it passes. Only a passing watcher "
         "runs, starting where the test stopped.",
