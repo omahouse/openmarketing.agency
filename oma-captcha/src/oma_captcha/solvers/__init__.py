@@ -22,7 +22,8 @@ SOLVERS: dict[str, Solver] = {
     "hcaptcha": hcaptcha.solve,
     "geetest": geetest.solve,
     "text": text.solve,
+    "mtcaptcha": text.mtcaptcha,
     "generic": visual.visual,
 }
-for _kind in ("arkose", "awswaf", "datadome", "yandex", "tencent", "lemin", "procaptcha", "mtcaptcha", "slider"):
+for _kind in ("arkose", "awswaf", "datadome", "yandex", "tencent", "lemin", "procaptcha", "slider"):
     SOLVERS[_kind] = visual.visual

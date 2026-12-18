@@ -8,6 +8,7 @@ import base64
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 
@@ -60,11 +61,21 @@ class Vision:
     # answer at all. Room to think, and low effort on OpenRouter, keep a tile question at ~4 s.
     MIN_TOKENS = 4000
 
-    def __init__(self, settings: VisionSettings, timeout: float = 90.0, effort: str | None = None):
+    def __init__(self, settings: VisionSettings, timeout: float = 90.0, effort: str | None = None,
+                 deadline: float | None = None):
         self.settings = settings
         self.timeout = timeout
+        self.deadline = deadline          # time.monotonic() by which the whole solve must end
         self.calls = 0
         self.effort = os.environ.get("OMA_CAPTCHA_VISION_EFFORT", "low") if effort is None else effort
+
+    def _time_left(self) -> float:
+        if self.deadline is None:
+            return self.timeout
+        left = self.deadline - time.monotonic() - 3
+        if left < 6:
+            raise VisionError("out of time for another model question")
+        return min(self.timeout, left)
 
     def ask(self, prompt: str, images: list[bytes], max_tokens: int = 600) -> str:
         budget = max(max_tokens, self.MIN_TOKENS)
@@ -109,7 +120,7 @@ class Vision:
         request = urllib.request.Request(url, json.dumps(body).encode(), method="POST",
                                          headers={"Content-Type": "application/json", **headers})
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with urllib.request.urlopen(request, timeout=self._time_left()) as response:
                 return json.loads(response.read())
         except urllib.error.HTTPError as error:
             raise VisionError(f"model API {error.code}: {error.read().decode('utf-8', 'replace')[:200]}") from None

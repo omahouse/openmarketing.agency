@@ -17,6 +17,8 @@ from . import visual
 BG = ".geetest_bg, .geetest_canvas_bg"
 SLICE = ".geetest_slice_bg, .geetest_slice, .geetest_canvas_slice"
 BUTTON = ".geetest_btn, .geetest_slider_button"
+# The "Click to verify" button both versions show first; the puzzle panel opens only after it is pressed.
+OPENER = ".geetest_btn_click, .geetest_radar_tip, .geetest_radar_btn"
 
 
 def _download(ctx: Context, frame: int, url: str) -> bytes | None:
@@ -53,7 +55,8 @@ def _left_margin(png: bytes) -> int:
 
 
 def solve(ctx: Context, challenge: Challenge) -> Outcome:
-    for attempt in range(1, 4):
+    drags, opened = 0, 0
+    for attempt in range(1, 6):
         ctx.rescan()
         current = ctx.find("geetest")
         if current is None or current.solved:
@@ -63,6 +66,13 @@ def solve(ctx: Context, challenge: Challenge) -> Outcome:
         bg_box, slice_box, button = (_first_box(ctx, frame, BG), _first_box(ctx, frame, SLICE),
                                      _first_box(ctx, frame, BUTTON))
         if not (bg_box and button):
+            opener = _first_box(ctx, frame, OPENER)
+            if opener is not None and opened < 2:
+                opened += 1
+                ctx.note("geetest: pressing its verify button to open the puzzle")
+                ctx.human_click(*opener.center)
+                ctx.wait(2.5)
+                continue
             if facts.get("panel"):
                 return visual.visual(ctx, current, rounds=4)   # icon / word-order variants
             ctx.wait(2)
@@ -87,9 +97,15 @@ def solve(ctx: Context, challenge: Challenge) -> Outcome:
                 distance = gap * bg_box.width / image.width
         if distance is None or distance < 5:
             return Outcome("geetest", "unsolved", "slider", "could not find the gap", rounds=attempt)
+        drags += 1
         ctx.note(f"geetest: drag {distance:.0f}px")
+        ctx.save("geetest-before-drag", ctx.screen()[0])
         ctx.browser.mouse(ctx.tab, readers.drag_path(button.center, distance))
         if ctx.wait_until_solved("geetest", 5):
             return Outcome("geetest", "solved", "slider", rounds=attempt)
         ctx.wait(2)   # a miss shows the puzzle again after a moment
-    return Outcome("geetest", "unsolved", "slider", "three drags missed", rounds=3)
+        if drags >= 3:
+            break
+    if not drags:
+        return Outcome("geetest", "unsolved", "slider", "the puzzle never opened", rounds=opened)
+    return Outcome("geetest", "unsolved", "slider", f"{drags} drags missed", rounds=drags)

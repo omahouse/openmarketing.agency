@@ -113,3 +113,58 @@ def test_hosted_kinds_by_frame_address_and_the_order_they_are_worked():
 
 def test_challenge_words_alone_fall_back_to_the_vision_loop():
     assert kinds(page(main_facts={"phrases": ["press and hold"]})) == [("generic", "open")]
+
+
+def test_the_text_captcha_is_the_picture_beside_its_field_not_a_logo():
+    # 2captcha.com/demo/normal: its logo (alt "2Captcha") also matches, far from the answer field.
+    logo = {"tag": "img", "box": {"x": 724, "y": 10, "width": 140, "height": 36}, "hint": "2Captcha logo"}
+    real = {"tag": "img", "box": {"x": 1010, "y": 300, "width": 250, "height": 60}, "hint": "captcha image"}
+    field = {"box": {"x": 1010, "y": 410, "width": 250, "height": 46}, "hint": "Enter text from the image", "name": ""}
+    [challenge] = classify(page(main_facts={"images": [logo, real], "inputs": [field]}))
+    assert (challenge.kind, challenge.box.y, challenge.facts["image"]["hint"]) == ("text", 300, "captcha image")
+
+
+def test_cloudflare_page_turnstile_behind_a_closed_shadow_root_is_found_by_its_host():
+    # scrapingcourse.com/cloudflare-challenge: the widget's frame reports no address and no position.
+    hidden = frame(1, "", {}, None)
+    main = {"title": "Just a moment...", "cloudflare": True, "tokens": {"cf-turnstile-response": 0},
+            "turnstileHosts": [{"x": 832, "y": 304, "width": 300, "height": 65}]}
+    found = classify(page(hidden, main_facts=main))
+    assert [c.kind for c in found] == ["cloudflare", "turnstile"]
+    assert found[1].box is not None
+    assert (found[1].box.x, found[1].box.height, found[1].state) == (832, 65, "checkbox")
+    main["tokens"] = {"cf-turnstile-response": 900}            # passed: nothing left to click
+    assert [c.kind for c in classify(page(hidden, main_facts=main))] == ["cloudflare"]
+
+
+def test_a_firewall_block_page_is_blocked_not_a_check():
+    main = {"title": "Attention Required! | Cloudflare", "cloudflare": True, "blocked": "Sorry, you have been blocked"}
+    assert kinds(page(main_facts=main)) == [("blocked", "blocked")]
+
+
+def test_invisible_and_v3_recaptcha_anchors_are_score_checks_not_checkboxes():
+    # 2captcha.com/demo/recaptcha-v2-invisible and /recaptcha-v3: an anchor frame with no checkbox in it.
+    anchor = frame(1, "https://www.google.com/recaptcha/api2/anchor?ar=1&k=6Lc&co=x&size=invisible&cb=1",
+                   {"recaptcha": {"anchor": None}}, {"x": 0, "y": 0, "width": 256, "height": 60})
+    hidden = frame(2, BFRAME, {"recaptcha": {}}, {"x": -9999, "y": -9999, "width": 400, "height": 580})
+    assert kinds(page(anchor, hidden)) == [("recaptcha-invisible", "score")]
+    # Google opens a picture puzzle for it: that one is solved like any open reCAPTCHA.
+    shown = frame(2, BFRAME, {"recaptcha": {"image": True, "desc": "Select all images with buses"}},
+                  {"x": 60, "y": 100, "width": 400, "height": 580})
+    assert kinds(page(anchor, shown)) == [("recaptcha", "open")]
+
+
+def test_mtcaptcha_text_inside_its_frame_is_paired_on_screen():
+    # 2captcha.com/demo/mtcaptcha: the widget frame at (984, 311); its picture and field are measured inside it.
+    inner = {"images": [{"tag": "img", "box": {"x": 10, "y": 40, "width": 200, "height": 60}, "hint": "mtcap-image-1"}],
+             "inputs": [{"box": {"x": 10, "y": 110, "width": 200, "height": 36}, "hint": "mtcap-inputtext-1",
+                         "name": "", "id": "mtcap-inputtext-1"}]}
+    widget = frame(1, "https://service.mtcaptcha.com/mtcv1/client/iframe.html?v=1&sitekey=MTPublic-x", inner,
+                   {"x": 984, "y": 311, "width": 300, "height": 176})
+    main = {"tokens": {"mtcaptcha-verifiedtoken": 0}}
+    [challenge] = classify(page(widget, main_facts=main))
+    assert (challenge.kind, challenge.state) == ("mtcaptcha", "open")
+    assert challenge.facts["image"]["box"] == {"x": 994, "y": 351, "width": 200, "height": 60}
+    assert challenge.facts["input"]["box"]["y"] == 421
+    main["tokens"] = {"mtcaptcha-verifiedtoken": 300}
+    assert kinds(page(widget, main_facts=main)) == [("mtcaptcha", "solved")]

@@ -33,3 +33,23 @@ def solve(ctx: Context, challenge: Challenge) -> Outcome:
     ctx.browser.press(ctx.tab, "Control+a")
     ctx.browser.type_keys(ctx.tab, answer, delay=110)
     return Outcome("text", "filled", "ocr", f"typed {len(answer)} characters")
+
+
+def mtcaptcha(ctx: Context, challenge: Challenge) -> Outcome:
+    """MTCaptcha: distorted text inside its own frame. It checks the answer as it is typed and fills its own token when
+    right; a wrong answer brings a new picture, so read and type again."""
+    for attempt in range(1, 4):
+        current = ctx.find("mtcaptcha") or challenge
+        if current.solved:
+            return Outcome("mtcaptcha", "solved", "ocr", rounds=attempt - 1)
+        if not current.facts.get("image"):
+            return Outcome("mtcaptcha", "unsolved", "ocr", "its picture and answer field were not found")
+        typed = solve(ctx, current)
+        ctx.note(f"mtcaptcha round {attempt}: {typed.detail}")
+        if typed.status != "filled":
+            return Outcome("mtcaptcha", "unsolved", "ocr", typed.detail, rounds=attempt)
+        ctx.browser.press(ctx.tab, "Enter")
+        if ctx.wait_until_solved("mtcaptcha", 6):
+            return Outcome("mtcaptcha", "solved", "ocr", rounds=attempt)
+        ctx.rescan()
+    return Outcome("mtcaptcha", "unsolved", "ocr", "three readings were refused", rounds=3)

@@ -75,6 +75,8 @@ def visual(ctx: Context, challenge: Challenge, *, rounds: int = 6, instruction: 
         return Outcome(challenge.kind, "unsolved", "vision", "no model is configured to read the puzzle")
     hint = instruction or INSTRUCTIONS.get(challenge.kind, "")
     for round_number in range(1, rounds + 1):
+        if ctx.remaining() < 20:
+            return Outcome(challenge.kind, "unsolved", "vision", "out of time", rounds=round_number - 1)
         current = ctx.find(challenge.kind) or challenge
         if current.solved:
             return Outcome(challenge.kind, "solved", "vision", rounds=round_number - 1)

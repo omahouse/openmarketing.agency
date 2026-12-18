@@ -81,6 +81,25 @@ def _on_screen(value, frame: dict) -> Box | None:
     return box
 
 
+def _closest_pair(facts: dict, frame: dict):
+    """The CAPTCHA picture and the answer field that belong together: the nearest pair. A page can show other images
+    that mention captcha (a logo, an advert's preview); the real one sits right beside its field."""
+    images = [(item, _on_screen(item.get("box"), frame)) for item in facts.get("images") or []]
+    inputs = [(item, _on_screen(item.get("box"), frame)) for item in facts.get("inputs") or []]
+    pairs = [((image, a), (answer, b)) for image, a in images if a is not None for answer, b in inputs if b is not None]
+    if not pairs:
+        return None
+
+    def gap(pair) -> float:
+        (_, a), (_, b) = pair
+        dx = max(b.x - (a.x + a.width), a.x - (b.x + b.width), 0.0)
+        dy = max(b.y - (a.y + a.height), a.y - (b.y + b.height), 0.0)
+        return (dx * dx + dy * dy) ** 0.5
+
+    best = min(pairs, key=gap)
+    return best if gap(best) <= 250 else None
+
+
 def _main_facts(scan: dict) -> dict:
     for frame in scan.get("frames", []):
         if frame.get("main"):
@@ -124,6 +143,12 @@ def classify(scan: dict) -> list[Challenge]:
                 shown = _visible(box, viewport)
                 if not shown and role not in ("anchor", "checkbox", "widget"):
                     break   # a puzzle frame that hasn't opened yet
+                if kind == "recaptcha" and role == "anchor" and re.search(r"[?&]size=invisible", url):
+                    # The invisible badge and v3 load an anchor too, with no checkbox in it: a score check. If Google
+                    # opens a puzzle for it, the shown challenge frame makes it an open reCAPTCHA.
+                    get("recaptcha-invisible").frames["anchor"] = int(frame["index"])
+                    hosted.add(int(frame["index"]))
+                    break
                 challenge = get(kind)
                 challenge.frames[role] = int(frame["index"])
                 hosted.add(int(frame["index"]))
@@ -159,16 +184,23 @@ def classify(scan: dict) -> list[Challenge]:
             challenge = get("geetest")
             challenge.frame = int(frame.get("index", 0))
             challenge.facts["geetest"] = geetest
-        image = _on_screen((facts.get("images") or [{}])[0].get("box"), frame)
-        answer = _on_screen((facts.get("inputs") or [{}])[0].get("box"), frame)
-        if image is not None and answer is not None and int(frame.get("index", 0)) not in hosted:
+        pair = _closest_pair(facts, frame)
+        if pair is not None and int(frame.get("index", 0)) not in hosted:
+            (image_fact, image), (input_fact, answer) = pair
             challenge = get("text")
             challenge.frame = int(frame.get("index", 0))
             challenge.box = image
-            challenge.facts.update(image={**facts["images"][0], "box": image.as_dict()},
-                                   input={**facts["inputs"][0], "box": answer.as_dict()})
+            challenge.facts.update(image={**image_fact, "box": image.as_dict()},
+                                   input={**input_fact, "box": answer.as_dict()})
         if facts.get("slider") and "geetest" not in found and int(frame.get("index", 0)) not in hosted:
             get("slider").frame = int(frame.get("index", 0))
+        # Turnstile whose frame can't be seen (closed shadow root): act on the widget's host box instead.
+        hosts = [b for b in (_on_screen(h, frame) for h in facts.get("turnstileHosts") or []) if b is not None]
+        if hosts and "turnstile" not in found and (facts.get("tokens") or {}).get("cf-turnstile-response", 1) == 0:
+            challenge = get("turnstile")
+            challenge.frame = int(frame.get("index", 0))
+            challenge.box = hosts[0]
+            challenge.facts["host"] = hosts[0].as_dict()
 
     # States from the facts gathered above.
     for kind, challenge in found.items():
@@ -194,6 +226,15 @@ def classify(scan: dict) -> list[Challenge]:
                 challenge.use("checkbox", "checkbox")
         elif kind == "turnstile":
             challenge.use("widget", "solved" if tokens.get(token, 0) > 0 else "checkbox")
+        elif kind == "mtcaptcha" and tokens.get(token, 0) == 0 and "widget" in challenge.boxes:
+            # A distorted-text check inside its own frame: its picture and answer field, in viewport coordinates.
+            pair = _closest_pair(challenge.facts.get("widget") or {},
+                                 {"main": False, "box": challenge.boxes["widget"].as_dict()})
+            if pair is not None:
+                (image_fact, image), (input_fact, answer) = pair
+                challenge.facts.update(image={**image_fact, "box": image.as_dict()},
+                                       input={**input_fact, "box": answer.as_dict()})
+            challenge.state = "open"
         elif kind in POW_KINDS:
             challenge.state = "solved" if tokens.get(token, 0) > 0 else "waiting"
         elif kind == "recaptcha-invisible":
@@ -207,6 +248,9 @@ def classify(scan: dict) -> list[Challenge]:
         found.pop("recaptcha-invisible", None)
     elif "recaptcha" in found:
         found.pop("recaptcha")   # anchorless reCAPTCHA = the invisible one
+    # A firewall's outright refusal with nothing to solve on it: no amount of waiting or clicking passes it.
+    if main.get("blocked") and set(found) <= {"cloudflare"}:
+        return [Challenge(kind="blocked", state="blocked", facts={"reason": str(main["blocked"])})]
     if not found and set(main.get("phrases") or []) & {
             "select all images", "press and hold", "press & hold", "slide to", "complete the puzzle",
             "verify you are human", "i'm not a robot", "type the characters", "enter the characters"}:

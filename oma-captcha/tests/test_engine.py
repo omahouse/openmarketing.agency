@@ -176,3 +176,13 @@ def test_recaptcha_is_cleared_through_its_audio_challenge(tmp_path, clock, monke
 def test_a_page_without_a_check(tmp_path, clock):
     report = solve(context(FakeBrowser(), tmp_path, clock))
     assert (report.status, report.attempts) == ("no_captcha", [])
+
+
+def test_a_firewall_block_page_is_reported_at_once_not_waited_on(tmp_path, clock):
+    # hcaptcha.com's own demo, from a server address: Cloudflare's "Sorry, you have been blocked" page.
+    browser = FakeBrowser(main={"title": "Attention Required! | Cloudflare", "cloudflare": True,
+                                "blocked": "Sorry, you have been blocked"})
+    report = solve(context(browser, tmp_path, clock))
+    assert (report.status, report.attempts, browser.actions) == ("blocked", [], [])
+    assert "firewall block, not a check" in report.next and "Sorry, you have been blocked" in report.next
+    assert clock.now - 1000.0 < 5

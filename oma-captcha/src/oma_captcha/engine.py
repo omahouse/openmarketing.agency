@@ -108,7 +108,7 @@ class Context:
 
 @dataclass
 class Report:
-    status: str                         # solved | no_captcha | score_only | unsolved
+    status: str                         # solved | no_captcha | score_only | blocked | unsolved
     url: str
     seconds: float
     found: list[dict]
@@ -133,6 +133,11 @@ def _next_step(status: str, left: list[Challenge], attempts: list[Outcome]) -> s
     if status == "score_only":
         return ("Only a score-based check is on the page (no puzzle to solve). Submit; if the site refuses, its trust "
                 "in this browser is low: hold the task and try again later.")
+    if status == "blocked":
+        reason = next((c.facts.get("reason") for c in left if c.kind == "blocked"), "") or "a firewall block page"
+        return (f"The site refuses this browser outright (\"{reason}\"). That is a firewall block, not a check: there "
+                "is nothing to solve, and a person can't clear it from OMA's browser either. Don't retry now or hand it "
+                "to the person; leave this site and try it again in a day or more.")
     names = ", ".join(sorted({c.kind for c in left})) or "the check"
     reasons = "; ".join(f"{a.kind}: {a.detail}" for a in attempts if a.status == "unsolved" and a.detail)
     return (f"OMA's solver could not clear {names}" + (f" ({reasons})" if reasons else "") +
@@ -150,8 +155,8 @@ def solve(ctx: Context, kinds: set[str] | None = None) -> Report:
     done: set[str] = set()
 
     while ctx.remaining() > 4:
-        pending = [c for c in ctx.challenges if not c.solved and c.state != "score" and c.kind not in done
-                   and (not kinds or c.kind in kinds)]
+        pending = [c for c in ctx.challenges if not c.solved and c.state not in ("score", "blocked")
+                   and c.kind not in done and (not kinds or c.kind in kinds)]
         if not pending:
             break
         challenge = pending[0]
@@ -181,6 +186,8 @@ def solve(ctx: Context, kinds: set[str] | None = None) -> Report:
             and not any(a.kind == c.kind and a.status == "filled" for a in attempts)]
     if not first:
         status = "no_captcha"
+    elif any(c.state == "blocked" for c in left):
+        status = "blocked"
     elif left:
         status = "unsolved"
     elif all(c["state"] == "score" for c in first) and not attempts:

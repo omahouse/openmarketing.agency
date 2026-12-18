@@ -41,8 +41,9 @@ def cmd_solve(args) -> int:
     browser, tab, _url = _browser(args)
     settings = vision_settings()
     run = evidence_dir() / time.strftime("%Y%m%d-%H%M%S")
-    ctx = Context(browser=browser, tab=tab, vision=Vision(settings) if settings else None,
-                  deadline=time.monotonic() + args.timeout, evidence=run)
+    deadline = time.monotonic() + args.timeout
+    ctx = Context(browser=browser, tab=tab, vision=Vision(settings, deadline=deadline) if settings else None,
+                  deadline=deadline, evidence=run)
     if settings is None:
         ctx.note("no vision model configured: picture puzzles can't be read")
     report = solve(ctx, set(args.kind) if args.kind else None)

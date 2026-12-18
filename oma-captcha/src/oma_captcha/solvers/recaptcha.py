@@ -7,6 +7,7 @@ Google stopped serving this browser puzzles for a while: report it, a later run 
 from __future__ import annotations
 
 import base64
+import time
 
 from .. import audio
 from ..browser import BrowserError
@@ -102,6 +103,29 @@ def _solve_pictures(ctx: Context, frame: int, facts: dict) -> str:
     return ""
 
 
+AUDIO_REFUSAL_HOURS = 6
+
+
+def _refusal_file(ctx: Context):
+    """Shared by this role's runs (beside the per-run evidence folders)."""
+    return ctx.evidence.parent / "recaptcha-audio-refused"
+
+
+def _audio_refused_lately(ctx: Context) -> bool:
+    try:
+        return time.time() - float(_refusal_file(ctx).read_text().strip()) < AUDIO_REFUSAL_HOURS * 3600
+    except (OSError, ValueError):
+        return False
+
+
+def _remember_refusal(ctx: Context) -> None:
+    try:
+        _refusal_file(ctx).parent.mkdir(parents=True, exist_ok=True)
+        _refusal_file(ctx).write_text(f"{time.time():.0f}\n")
+    except OSError:
+        pass
+
+
 def _reset(ctx: Context) -> bool:
     """A fresh widget (after "try again later" on audio, or an expired puzzle): the page's own grecaptcha.reset()."""
     try:
@@ -115,14 +139,21 @@ def _reset(ctx: Context) -> bool:
 
 
 def solve(ctx: Context, challenge: Challenge) -> Outcome:
-    """Pictures first when a model can read them: Google rate-limits the audio challenge on datacenter addresses
-    within a few tries, while the picture grid keeps coming. Audio is the fallback (and the only way without a model)."""
+    """Audio first: one transcribed clip clears it, while a server address needs several picture rounds. But Google
+    refuses audio to such addresses after a few tries ("try again later") for hours: once it has, pictures go first
+    (when a model can read them) until the refusal is old."""
     if challenge.state == "checkbox":
         ctx.browser.click_in(ctx.tab, challenge.frames["anchor"], ANCHOR)
         ctx.wait(2.5)
         if ctx.wait_until_solved("recaptcha", 4):
             return Outcome("recaptcha", "solved", "checkbox")
-    methods = ["pictures", "audio"] if ctx.vision is not None else ["audio"]
+    if ctx.vision is None:
+        methods = ["audio"]
+    elif _audio_refused_lately(ctx):
+        methods = ["pictures", "audio"]
+        ctx.note("recaptcha: Google refused audio here lately; pictures first")
+    else:
+        methods = ["audio", "pictures"]
     method, picture_rounds, resets, ticks = methods[0], 0, 0, 0
     for round_number in range(1, 13):
         if ctx.remaining() < 10:
@@ -145,6 +176,7 @@ def solve(ctx: Context, challenge: Challenge) -> Outcome:
             continue
         frame = current.frames["bframe"]
         if facts.get("rateLimited"):
+            _remember_refusal(ctx)
             if "audio" in methods:
                 methods.remove("audio")
             if not methods or resets >= 2:
@@ -159,6 +191,8 @@ def solve(ctx: Context, challenge: Challenge) -> Outcome:
             problem = _solve_audio(ctx, frame, round_number)
             if problem:
                 ctx.note(f"recaptcha audio unavailable: {problem}")
+                if problem == "rate-limited":
+                    _remember_refusal(ctx)
                 methods = [m for m in methods if m != "audio"]
                 if not methods:
                     return Outcome("recaptcha", "unsolved", "audio", problem, rounds=round_number)

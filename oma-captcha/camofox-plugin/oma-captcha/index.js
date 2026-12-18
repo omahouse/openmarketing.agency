@@ -71,6 +71,16 @@ export function probeFrame() {
     const els = all(`[name="${name}"]`);
     if (els.length) tokens[name] = Math.max(...els.map((el) => String(el.value || '').length));
   }
+  // Turnstile inside a closed shadow root (Cloudflare's own challenge page, newer embeds): its frame reports no
+  // address or position, but the element hosting it, around its response field, has the widget's box.
+  const turnstileHosts = all('input[name="cf-turnstile-response"]').map((input) => {
+    let el = input.parentElement;
+    for (let depth = 0; el && depth < 6; depth += 1, el = el.parentElement) {
+      const r = el.getBoundingClientRect();
+      if (r.width >= 120 && r.height >= 40 && r.height <= 160 && visible(el)) return box(el);
+    }
+    return null;
+  }).filter(Boolean).slice(0, 3);
 
   const widgetSelectors = {
     recaptcha: '.g-recaptcha, [data-sitekey].g-recaptcha, #g-recaptcha',
@@ -99,11 +109,11 @@ export function probeFrame() {
     if (!visible(el)) return false;
     const r = el.getBoundingClientRect();
     return r.width >= 40 && r.width <= 500 && r.height >= 15 && r.height <= 300
-      && /captcha|verif|security.?code|kaptcha|checkcode|validat|imgcode|vcode|seccode/i.test(attrs(el));
+      && /captcha|mtcap|verif|security.?code|kaptcha|checkcode|validat|imgcode|vcode|seccode/i.test(attrs(el));
   }).slice(0, 6).map((el) => ({ tag: el.tagName.toLowerCase(), box: box(el), hint: attrs(el).slice(0, 200) }));
 
   const inputs = all('input:not([type]), input[type=text], input[type=tel], input[type=number], input[type=search]')
-    .filter((el) => visible(el) && /captcha|code|verif|security|answer|characters|kaptcha|vcode|solution/i.test(attrs(el)))
+    .filter((el) => visible(el) && /captcha|mtcap|code|verif|security|answer|characters|kaptcha|vcode|solution/i.test(attrs(el)))
     .slice(0, 6).map((el) => ({ box: box(el), hint: attrs(el).slice(0, 200), name: el.getAttribute('name') || '',
       id: el.id || '' }));
 
@@ -152,6 +162,9 @@ export function probeFrame() {
   };
 
   const title = doc.title || '';
+  // A firewall's outright refusal (no check to pass): Cloudflare 1020/1015, Akamai, Imperva/Incapsula, Sucuri,
+  // DataDome hard blocks. oma-captcha treats it as blocked only when no solvable check is also on the page.
+  const blockMatch = /sorry, you have been blocked|you are unable to access [a-z0-9.-]+\.[a-z]{2,}|error (?:code:? )?10(?:06|07|08|09|10|12|20)\b|error 1015|you are being rate limited|request unsuccessful\. incapsula incident|access denied - sucuri website firewall|you don't have permission to access .{0,80} on this server\.?\s*reference #|the owner of this website .{0,60}has banned/i.exec(body);
   return {
     url: location.href.slice(0, 500),
     title: title.slice(0, 200),
@@ -160,6 +173,8 @@ export function probeFrame() {
     dpr: window.devicePixelRatio || 1,
     cloudflare: /just a moment|attention required|checking your browser|un instant/i.test(title)
       || !!one('#challenge-form, #challenge-stage, #cf-challenge-running, #challenge-running'),
+    blocked: blockMatch ? blockMatch[0].slice(0, 120) : '',
+    turnstileHosts,
     tokens, widgets, images, inputs, phrases, recaptcha, hcaptcha, geetest,
     slider: visible(one('[class*="slider" i] [class*="btn" i], [class*="slide" i][class*="button" i], .nc_iconfont.btn_slide, #nc_1_n1z')),
     pressHold: visible(one('#px-captcha')),
