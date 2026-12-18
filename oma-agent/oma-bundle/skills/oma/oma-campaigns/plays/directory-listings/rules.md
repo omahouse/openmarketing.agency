@@ -28,7 +28,10 @@ workflow every listing follows are in [directory listings](../../references/dire
    never a second submission), then reads its submit form (fields, limits, required, every list's options, badge and
    link rules). Only the publisher signs in to directories, so when the form sits behind a sign-in the researcher
    hands the read to the publisher: it signs in or signs up with `directory-account` on the listing inbox, reads the
-   live form the same way and stops before submit. A form read from help pages alone, or from a public copy that the
+   live form the same way and stops before submit. A CAPTCHA on that sign-up goes through the CAPTCHA steps in
+   `channels/README.md`, ending with `publications browser-step` when OMA can't clear it: the owner only ever does
+   the check, in OMA's browser in Approvals, never the sign-up or the email confirmation. A form read from help
+   pages alone, or from a public copy that the
    site's own submit links don't lead to (signed-out visitors to the real form are sent to a sign-in), is never
    drafted from: the form behind the sign-in can ask for more. When
    the read rules the directory out (paid only; sign-in only with an outside account such as Google, GitHub,

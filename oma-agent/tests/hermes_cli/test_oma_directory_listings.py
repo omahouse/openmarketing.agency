@@ -1117,6 +1117,46 @@ def test_a_person_sees_the_publishers_real_browser_screen_while_they_are_asked(d
         campaign_live_screen(home / "oma", "demo", publication_id)
 
 
+def test_a_sign_up_card_hands_only_the_captcha_to_a_person_and_carries_on_after_done(directory_campaign):
+    from hermes_cli.oma_workspace.server import WorkspaceError, campaign_browser_step
+
+    home, _ = directory_campaign
+    page = "https://alternativeto.net/account/signup"
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
+            assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
+        card_id = kanban_db.create_task(conn, title="Sign up on AlternativeTo and read its add-app form",
+                                        assignee=PUBLISHER, created_by="directory-listings__orchestrator")
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        assert kanban_db.get_task(conn, card_id).status == "running"
+    reason = "Tick the Cloudflare box on AlternativeTo's sign-up"
+    with pytest.raises(publications.PublicationError, match="Only the campaign publisher"):
+        publications.ask_browser_step(home, "demo", AUTHOR, card_id, page, reason)
+    with pytest.raises(publications.PublicationError, match="http"):
+        publications.ask_browser_step(home, "demo", PUBLISHER, card_id, "file:///etc", reason)
+    with pytest.raises(publications.PublicationError, match="own running card"):
+        publications.ask_browser_step(home, "demo", PUBLISHER, "t_00000000", page, reason)
+    asked = publications.ask_browser_step(home, "demo", PUBLISHER, card_id, page, reason)
+    # The publisher blocks its own card (its terminal may not write the board) and ends the run.
+    assert asked["status"] == "asked" and asked["block_card"]["tool"] == "kanban_block"
+    assert asked["block_card"]["task_id"] == card_id and "OMA does the rest itself" in asked["block_card"]["reason"]
+    # Nothing to show while the card still runs: the step opens once it blocks on it.
+    with pytest.raises(WorkspaceError, match="not waiting for you"):
+        campaign_browser_step(home / "oma", "demo", card_id)
+    with connect_closing(board="campaign-demo") as conn:
+        run_id = kanban_db.get_task(conn, card_id).current_run_id
+        assert kanban_db.block_task(conn, card_id, reason=asked["block_card"]["reason"], expected_run_id=run_id)
+    shown = campaign_browser_step(home / "oma", "demo", card_id)
+    assert (shown["url"], shown["reason"]) == (page, reason)
+    # The person answers Done in Approvals: the card runs again and the step is over.
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.unblock_task(conn, card_id)
+    with pytest.raises(WorkspaceError, match="not waiting for you"):
+        campaign_browser_step(home / "oma", "demo", card_id)
+    with pytest.raises(WorkspaceError, match="Task not found"):
+        campaign_browser_step(home / "oma", "demo", "../t_0")
+
+
 def test_the_campaign_publisher_browses_with_its_own_camofox_profile_by_default(tmp_path):
     from hermes_cli.oma_campaigns.install import _configure_camofox
 

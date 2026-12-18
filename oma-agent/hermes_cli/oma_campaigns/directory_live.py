@@ -327,6 +327,12 @@ def _tab(home: Path, campaign_id: str, step: dict):
 
 
 def _step(home: Path, campaign_id: str, publication_id: str) -> dict:
+    """The open step for a listing (its publication id), or for a publisher card with no listing yet (its task id)."""
+    if publications.TASK_ID.fullmatch(publication_id):
+        step = publications.active_browser_step(home, campaign_id, publication_id)
+        if step is None:
+            raise LiveBrowserError(409, "This task is not waiting for you in the browser.")
+        return step
     step = publications.active_person_step(home, campaign_id, publication_id)
     if step is None:
         raise LiveBrowserError(409, "This listing is not waiting for you in the browser.")

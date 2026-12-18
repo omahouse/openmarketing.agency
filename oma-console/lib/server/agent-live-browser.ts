@@ -20,11 +20,30 @@ export const liveBrowserAction = z.discriminatedUnion("type", [
 ]);
 export type LiveBrowserAction = z.infer<typeof liveBrowserAction>;
 
+/** A publisher card that asks a person for a step in its browser before it has a listing (signing up to read a form). */
+export const taskId = z.string().regex(/^t_[0-9a-f]{8}$/);
+
+/** The publisher's browser for a listing (its publication id) or for a card with no listing yet (its task id). */
 function browserPath(campaignId: string, id: string) {
-  if (!workspaceId.safeParse(campaignId).success || !publicationId.safeParse(id).success) {
-    throw new WorkspaceRequestError(404, "Publication not found.");
-  }
+  if (!workspaceId.safeParse(campaignId).success) throw new WorkspaceRequestError(404, "Publication not found.");
+  if (taskId.safeParse(id).success) return `/workspace/campaigns/${campaignId}/tasks/${id}/browser`;
+  if (!publicationId.safeParse(id).success) throw new WorkspaceRequestError(404, "Publication not found.");
   return `/workspace/campaigns/${campaignId}/publications/${id}/browser`;
+}
+
+const browserStep = z.object({ url: z.string(), reason: z.string(), asked_at: z.string() });
+export type BrowserStep = { url: string; reason: string; askedAt: string };
+
+/** The step a blocked publisher card asks in its browser, or null when it asks none. */
+export async function readBrowserStep(campaignId: string, task: string): Promise<BrowserStep | null> {
+  if (!workspaceId.safeParse(campaignId).success || !taskId.safeParse(task).success) return null;
+  try {
+    const step = browserStep.safeParse(await workspaceRequest(`/workspace/campaigns/${campaignId}/tasks/${task}/browser-step`));
+    return step.success ? { url: step.data.url, reason: step.data.reason, askedAt: step.data.asked_at } : null;
+  } catch (error) {
+    if (error instanceof WorkspaceRequestError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 function checked(value: unknown) {

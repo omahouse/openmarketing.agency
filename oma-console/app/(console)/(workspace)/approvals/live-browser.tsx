@@ -3,8 +3,11 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useId, useState, type FormEvent, type PointerEvent } from "react";
+import { useRouter } from "next/navigation";
+import { answerBlockedTask } from "@/app/actions/tasks";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import type { LiveBrowserAction, LiveBrowserPicture } from "@/lib/server/agent-live-browser";
+import type { TaskActionResult } from "@/lib/tasks";
 import { Cushion } from "@/components/design-system";
 import { MarkdownInline } from "@/components/workspace-document";
 
@@ -12,25 +15,47 @@ const REFRESH_MS = 1500;
 // Screen pixels a press must travel before it counts as a drag rather than a click.
 const DRAG_MIN_PX = 8;
 
-export function LiveBrowser({ campaignId, publicationId, revision, reason, url }: {
+/** A blocked publisher card the step belongs to (no listing yet): Done answers its question so its next run carries on. */
+export type LiveBrowserTask = { board: string; id: string; event: number };
+
+export function LiveBrowser({ campaignId, publicationId, revision, reason, url, task }: {
   campaignId: string;
+  /** The listing the step belongs to; unused when `task` is given. */
   publicationId: string;
   revision: number;
   reason: string;
   url: string;
+  task?: LiveBrowserTask;
 }) {
-  const path = `/api/campaigns/${campaignId}/publications/${publicationId}/browser`;
+  const key = task ? task.id : publicationId;
+  const path = `/api/campaigns/${campaignId}/${task ? "tasks" : "publications"}/${key}/browser`;
   // The publisher's real browser screen when OMA's browser can show it; else the picture below.
   const [screen, setScreen] = useState<string | null>();
   const [picture, setPicture] = useState<LiveBrowserPicture>();
   const [problem, setProblem] = useState("");
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [result, action, pending] = useActionState(
-    updateCampaignPublicationAction.bind(null, campaignId, publicationId), {},
+  const router = useRouter();
+  const [result, action, pending] = useActionState(task
+    ? async (): Promise<{ message?: string; error?: string }> => {
+      const answered: TaskActionResult = await answerBlockedTask(task.board, task.id, task.event,
+        { body: "Done in the browser: the check is solved. Carry on from the page as it is now." })
+        .catch((): TaskActionResult => ({ error: "Couldn’t reach OMA. Try again." }));
+      if (answered.message) router.refresh();
+      return answered.message ? { message: "Done. The publisher carries on from here." } : { error: answered.error };
+    }
+    : updateCampaignPublicationAction.bind(null, campaignId, publicationId), {},
   );
+  const [reopened, reopen, reopening] = useActionState(async (): Promise<{ message?: string; error?: string }> => {
+    if (!task) return {};
+    const answered: TaskActionResult = await answerBlockedTask(task.board, task.id, task.event, { body: "The tab closed "
+      + "before I got to it. Open the page again, fill it up to the check, and ask me again with browser-step." })
+      .catch((): TaskActionResult => ({ error: "Couldn’t reach OMA. Try again." }));
+    if (answered.message) router.refresh();
+    return answered.message ? { message: "OMA opens the page again and asks you here in a minute or two." } : { error: answered.error };
+  }, {});
   const textId = useId();
-  const finished = !!result.message;
+  const finished = !!result.message || !!reopened.message;
 
   useEffect(() => {
     let stopped = false;
@@ -38,13 +63,13 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
       const body = await response.json().catch(() => ({}));
       if (stopped) return;
       if (!response.ok || typeof body.password !== "string") return setScreen(null);
-      const base = `browser-screen/${campaignId}/${publicationId}`;
+      const base = `browser-screen/${campaignId}/${key}`;
       const settings = new URLSearchParams({ autoconnect: "true", reconnect: "true", resize: "scale", show_dot: "true",
         path: `${base}/websockify`, password: body.password });
       setScreen(`/${base}/vnc.html#${settings}`);
     }, () => { if (!stopped) setScreen(null); });
     return () => { stopped = true; };
-  }, [path, campaignId, publicationId]);
+  }, [path, campaignId, key]);
 
   const show = useCallback(async (response: Response) => {
     const body = await response.json().catch(() => ({ error: "Couldn’t reach the publisher’s browser." }));
@@ -135,6 +160,10 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
       onPointerCancel={() => setPressed(undefined)} data-busy={sending || undefined} />}
     {!picture && !problem && !finished && <p>Loading the browser…</p>}
     {problem && !finished && <p role="alert" className="ds-problem">{problem}</p>}
+    {/* A card's tab can close while it waits for the person: OMA opens the page again and asks once more. */}
+    {problem && !finished && task && <form action={reopen}>
+      <Cushion size="control" type="submit" disabled={reopening}>{reopening ? "Asking…" : "Open it again"}</Cushion>
+    </form>}
     {!finished && <div className="live-browser-controls">
       <form onSubmit={type}>
         <label htmlFor={textId}>Type into the page</label>
@@ -154,5 +183,7 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url }
     </form>
     {result.error && <p role="alert" className="ds-problem">{result.error}</p>}
     {result.message && <p role="status">{result.message}</p>}
+    {reopened.error && <p role="alert" className="ds-problem">{reopened.error}</p>}
+    {reopened.message && <p role="status">{reopened.message}</p>}
   </section>;
 }

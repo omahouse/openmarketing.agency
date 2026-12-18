@@ -223,6 +223,27 @@ def test_waiting_for_one_delivery_does_not_repeat_the_successful_account(bundle,
     assert publications.get_publication(home, "demo", AUTHOR, first["id"]) == done
 
 
+def test_waiting_on_a_persons_captcha_never_uses_up_the_holds(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})
+    publication = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                   schedule_version=saved["schedule_version"])
+    _, token = _running_claim(home, publication)
+    # Nobody is there to tick the box, night after night: the listing keeps waiting for the person, never given up.
+    for _ in range(publications.MAX_DELIVERY_WAITS + 2):
+        publications.ask_person(home, "demo", PUBLISHER, saved["id"], 1, token, "https://x.com/compose", "Tick the box",
+                                wait=0)
+        publication = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
+                                                     (clock[0] + timedelta(hours=1)).isoformat(), "Solve the CAPTCHA on X")
+        assert publication["status"] == "approved" and publication.get("delivery_waits", 0) == 0
+        clock[0] += timedelta(hours=1, minutes=1)
+        _, token = _running_claim(home, publication)
+    # A platform limit still uses one up.
+    publication = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
+                                                 (clock[0] + timedelta(hours=1)).isoformat(), "Rate limited")
+    assert publication["delivery_waits"] == 1
+
+
 def test_a_publisher_whose_shell_may_not_write_the_board_parks_the_card_itself_and_gets_it_back(
         bundle, clock, monkeypatch):
     from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER

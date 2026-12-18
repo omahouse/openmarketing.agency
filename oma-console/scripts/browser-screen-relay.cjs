@@ -15,7 +15,7 @@
 const http = require("node:http");
 const net = require("node:net");
 
-const SCREEN_PATH = /^\/browser-screen\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-f0-9]{32})(\/[A-Za-z0-9._/-]*)?(?:\?[^#]*)?$/;
+const SCREEN_PATH = /^\/browser-screen\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([a-f0-9]{32}|t_[0-9a-f]{8})(\/[A-Za-z0-9._/-]*)?(?:\?[^#]*)?$/;
 const RECHECK_MS = 10_000;
 const FILE_GRANT_MS = 15_000;
 const installed = Symbol.for("oma.browserScreenRelay");
@@ -25,12 +25,13 @@ const private_headers = new Set(["host", "cookie", "authorization", "origin", "f
 
 const screenHost = () => process.env.OMA_WORKSPACE_DOCKER_BRIDGE ? "host.docker.internal" : "127.0.0.1";
 
-/** The screen's loopback port when the person may see it now, else null. */
+/** The screen's loopback port when the person may see it now, else null. A key is a listing's id or a card's task id. */
 function allowedPort(campaign, publication, cookie) {
+  const kind = publication.startsWith("t_") ? "tasks" : "publications";
   return new Promise((resolve) => {
     const request = http.get({
       host: "127.0.0.1", port: Number(process.env.PORT || 3000), timeout: 15_000,
-      path: `/api/campaigns/${campaign}/publications/${publication}/browser/screen`,
+      path: `/api/campaigns/${campaign}/${kind}/${publication}/browser/screen`,
       headers: { cookie: cookie || "", accept: "application/json" },
     }, (response) => {
       let body = "";
