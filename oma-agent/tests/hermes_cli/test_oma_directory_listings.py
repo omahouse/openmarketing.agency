@@ -1,5 +1,6 @@
 """Exercise directory delivery through native approval, the publisher task, and background recovery."""
 
+from datetime import UTC, datetime, timedelta
 import json
 
 import pytest
@@ -710,6 +711,71 @@ def test_a_browser_listing_cut_off_mid_delivery_is_taken_over_by_its_cards_next_
     finished = publications.finish_publication(home, "demo", PUBLISHER, publication_id, 1, token,
                                                {"provider_id": "tracxn-com:demo", "url": "https://tracxn.com/d/demo"})
     assert finished["status"] == "published"
+
+
+def _frozen_clock(monkeypatch) -> list[datetime]:
+    now = [datetime.now(UTC).replace(microsecond=0)]
+    monkeypatch.setattr(publications, "_now", lambda: now[0].isoformat())
+    return now
+
+
+def _reclaim(home, publication_id: str, task: str) -> str:
+    """The board hands the held card back to the publisher, which claims the same revision again."""
+    with connect_closing(board="campaign-demo") as conn:
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        assert task in [card for card, assignee, *_ in result.spawned if assignee == PUBLISHER]
+    return publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)["claim_token"]
+
+
+def test_waiting_on_a_persons_captcha_never_uses_up_the_holds(directory_campaign, monkeypatch):
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    task = publications.get_publication(home, "demo", PUBLISHER, publication_id)["task_id"]
+    clock = _frozen_clock(monkeypatch)
+    # Nobody is there to tick the box, night after night: the listing keeps waiting for the person, never given up.
+    for _ in range(publications.MAX_DELIVERY_WAITS + 2):
+        publications.ask_person(home, "demo", PUBLISHER, publication_id, 1, token, "https://tracxn.com/submit",
+                                "Tick the box", wait=0)
+        listing = publications.retry_publication(home, "demo", PUBLISHER, publication_id, 1, token,
+                                                 (clock[0] + timedelta(hours=1)).isoformat(),
+                                                 "Solve the CAPTCHA on Tracxn")
+        assert listing["status"] == "approved" and listing.get("delivery_waits", 0) == 0
+        clock[0] += timedelta(hours=1, minutes=1)
+        token = _reclaim(home, publication_id, task)
+    # A platform limit still uses one up.
+    listing = publications.retry_publication(home, "demo", PUBLISHER, publication_id, 1, token,
+                                             (clock[0] + timedelta(hours=1)).isoformat(), "Rate limited")
+    assert listing["delivery_waits"] == 1
+
+
+def test_a_publisher_whose_shell_may_not_write_the_board_parks_the_listing_card_itself_and_gets_it_back(
+        directory_campaign, monkeypatch):
+    from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
+
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    task = publications.get_publication(home, "demo", PUBLISHER, publication_id)["task_id"]
+    clock = _frozen_clock(monkeypatch)
+    at = (clock[0] + timedelta(hours=1)).isoformat()
+    # The worker's terminal commands run with the board fenced: the CLI may record the wait but not hold the card.
+    monkeypatch.setenv(DELEGATED_CHILD_ENV_MARKER, str(kanban_db.kanban_home()))
+    waiting = publications.retry_publication(home, "demo", PUBLISHER, publication_id, 1, token, at,
+                                             "Retrying the CAPTCHA on the directory")
+    monkeypatch.delenv(DELEGATED_CHILD_ENV_MARKER)
+    assert waiting["status"] == "approved" and waiting["scheduled_at"] == at
+    assert waiting["park_card"] == {"tool": "kanban_schedule", "task_id": task,
+                                    "reason": f"Waiting until {at}: Retrying the CAPTCHA on the directory"}
+    with connect_closing(board="campaign-demo") as conn:
+        card = kanban_db.get_task(conn, task)
+        assert card is not None and card.status == "running"
+        # The publisher's own kanban_schedule tool ends the run and parks the card.
+        assert kanban_db.schedule_task(conn, task, reason=waiting["park_card"]["reason"],
+                                       expected_run_id=card.current_run_id)
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        assert task not in [card for card, *_ in result.spawned]
+    clock[0] += timedelta(hours=1, minutes=1)
+    # Due again: the board hands the card back to the publisher, which claims the same revision.
+    _reclaim(home, publication_id, task)
 
 
 def test_a_captcha_waits_in_the_open_tab_until_a_person_presses_done(directory_campaign):

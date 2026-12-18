@@ -28,7 +28,7 @@ Kinds are explained in `references/social-publishing.md`.
 
 | What happens | Kind | What to do |
 |---|---|---|
-| The daily API quota is used up (an upload costs a large share) | wait | `retry` after the quota resets at midnight Pacific time |
+| The daily API quota is used up (an upload costs a large share) | wait | `retry` with the reset at midnight Pacific time, in the person's time, as `retry_at`. The quota belongs to the Google app the connection signs in with, so a shared app can run out before the campaign's first call. |
 | An unverified API project uploads as private | setup | Finish with `next_step: reconnect`; never count a private video as published |
 | The comment is held for review or comments are off | not now | Finish with the error |
 | Upload or processing failed | content | Finish with `next_step: revise` |

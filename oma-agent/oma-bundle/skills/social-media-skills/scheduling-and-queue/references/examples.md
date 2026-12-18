@@ -33,5 +33,6 @@ and saves a `reply` publication with the comment as `target`, from the account t
 ## 4 — A platform refusal
 
 Delivery returns a rate limit. The publisher runs `publications retry` with the platform's reset
-time; OMA holds the card and releases it then. A content refusal (duplicate post) finishes with
+time and one plain sentence on what the platform said, then completes its card. A short wait goes out
+again by itself; a daily cap goes back to Approvals with that sentence and the reset time as its new time. A content refusal (duplicate post) finishes with
 `next_step: revise` instead, and the writer revises it.

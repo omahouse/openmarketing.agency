@@ -14,6 +14,7 @@ from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_dispatch import dispatch_once
 from hermes_cli.oma_campaigns import platform_rules, publications
 from hermes_cli.oma_campaigns.source import read_mapping
+from hermes_cli.oma_workspace.publication_recovery import recover_publication_handoffs
 from tests import oma_campaign_fixtures
 
 bundle = oma_campaign_fixtures.bundle
@@ -197,6 +198,15 @@ def _running_claim(home: Path, publication: dict) -> tuple[str, str]:
     return publication["task_id"], claim["claim_token"]
 
 
+def _end_card(task: str) -> None:
+    """The publisher completes its card after a wait; OMA queues a new card for the new revision."""
+    with connect_closing(board="campaign-demo") as conn:
+        card = kanban_db.get_task(conn, task)
+        assert card is not None and card.status == "running"
+        assert kanban_db.complete_task(conn, card.id, summary="Waiting for the platform.",
+                                       expected_run_id=card.current_run_id)
+
+
 def test_waiting_for_one_delivery_does_not_repeat_the_successful_account(bundle, clock):
     home = _campaign(bundle)
     first, second = [publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": account})
@@ -206,77 +216,23 @@ def test_waiting_for_one_delivery_does_not_repeat_the_successful_account(bundle,
     done = publications.finish_publication(home, "demo", PUBLISHER, first["id"], 1, first_token,
                                            {"provider_id": "first-post-id"})
     assert done["status"] == "published"
-    with connect_closing(board="campaign-demo") as conn:
-        card = kanban_db.get_task(conn, first["task_id"])
-        assert card is not None
-        # The publisher ends its card after delivering; one card per profile runs at a time.
-        assert kanban_db.complete_task(conn, card.id, summary="Published.", expected_run_id=card.current_run_id)
+    _end_card(first["task_id"])
     second = publications.approve_publication(home, "demo", second["id"], 1, "operator", schedule_version=1)
-    _, second_token = _running_claim(home, second)
+    task, second_token = _running_claim(home, second)
     waiting = publications.retry_publication(home, "demo", PUBLISHER, second["id"], 1, second_token,
-                                             "2035-01-01T01:00:00Z", "Rate limited")
+                                             "2035-01-01T01:00:00Z", "X asked OMA to wait until 01:00.")
     assert waiting["delivery_waits"] == 1 and waiting["account"] == ACCOUNTS[1]
+    _end_card(task)
+    recover_publication_handoffs(home)
     clock[0] += timedelta(hours=1, minutes=1)
+    waiting = publications.get_publication(home, "demo", AUTHOR, second["id"])
     _, token = _running_claim(home, waiting)
-    publications.finish_publication(home, "demo", PUBLISHER, second["id"], 1, token,
+    publications.finish_publication(home, "demo", PUBLISHER, second["id"], waiting["revision"], token,
                                     {"provider_id": "second-post-id"})
     assert publications.get_publication(home, "demo", AUTHOR, first["id"]) == done
 
 
-def test_waiting_on_a_persons_captcha_never_uses_up_the_holds(bundle, clock):
-    home = _campaign(bundle)
-    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})
-    publication = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
-                                                   schedule_version=saved["schedule_version"])
-    _, token = _running_claim(home, publication)
-    # Nobody is there to tick the box, night after night: the listing keeps waiting for the person, never given up.
-    for _ in range(publications.MAX_DELIVERY_WAITS + 2):
-        publications.ask_person(home, "demo", PUBLISHER, saved["id"], 1, token, "https://x.com/compose", "Tick the box",
-                                wait=0)
-        publication = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
-                                                     (clock[0] + timedelta(hours=1)).isoformat(), "Solve the CAPTCHA on X")
-        assert publication["status"] == "approved" and publication.get("delivery_waits", 0) == 0
-        clock[0] += timedelta(hours=1, minutes=1)
-        _, token = _running_claim(home, publication)
-    # A platform limit still uses one up.
-    publication = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
-                                                 (clock[0] + timedelta(hours=1)).isoformat(), "Rate limited")
-    assert publication["delivery_waits"] == 1
-
-
-def test_a_publisher_whose_shell_may_not_write_the_board_parks_the_card_itself_and_gets_it_back(
-        bundle, clock, monkeypatch):
-    from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
-
-    home = _campaign(bundle)
-    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})
-    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
-                                                schedule_version=saved["schedule_version"])
-    task, token = _running_claim(home, approved)
-    # The worker's terminal commands run with the board fenced: the CLI may record the wait but not hold the card.
-    monkeypatch.setenv(DELEGATED_CHILD_ENV_MARKER, str(kanban_db.kanban_home()))
-    waiting = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
-                                             "2035-01-01T01:00:00Z", "Retrying the CAPTCHA on the directory")
-    monkeypatch.delenv(DELEGATED_CHILD_ENV_MARKER)
-    assert waiting["status"] == "approved" and waiting["scheduled_at"] == "2035-01-01T01:00:00+00:00"
-    assert waiting["park_card"] == {"tool": "kanban_schedule", "task_id": task,
-                                    "reason": "Waiting until 2035-01-01T01:00:00+00:00: "
-                                              "Retrying the CAPTCHA on the directory"}
-    with connect_closing(board="campaign-demo") as conn:
-        card = kanban_db.get_task(conn, task)
-        assert card is not None and card.status == "running"
-        # The publisher's own kanban_schedule tool ends the run and parks the card.
-        assert kanban_db.schedule_task(conn, task, reason=waiting["park_card"]["reason"],
-                                       expected_run_id=card.current_run_id)
-        spawned = []
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned.append(card.id))
-        assert spawned == []
-    clock[0] += timedelta(hours=1, minutes=1)
-    # Due again: the board hands the card back to the publisher, which claims the same revision.
-    _running_claim(home, waiting)
-
-
-def test_a_platform_limit_holds_the_card_until_its_reset_time_then_hands_it_back(bundle, clock):
+def test_a_short_platform_wait_goes_out_again_by_itself_without_a_board_write(bundle, clock, monkeypatch):
     home = _campaign(bundle)
     saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})
     approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
@@ -287,33 +243,96 @@ def test_a_platform_limit_holds_the_card_until_its_reset_time_then_hands_it_back
             publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token, bad, "Rate limited.")
     with pytest.raises(publications.PublicationError, match="does not own"):
         publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, "0" * 32, "2035-01-01T01:00:00Z", "x")
-    waiting = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
-                                             "2035-01-01T01:00:00Z", "X returned 429; resets at 01:00 UTC.")
-    assert waiting["status"] == "approved" and waiting["scheduled_at"] == "2035-01-01T01:00:00+00:00"
-    assert waiting["delivery_waits"] == 1 and waiting["wait_reason"] == "X returned 429; resets at 01:00 UTC."
+    # The publisher runs this from its terminal, which may not write the board.
+    with monkeypatch.context() as fenced:
+        fenced.setenv("HERMES_DELEGATED_CHILD_CONTEXT", "1")
+        waiting = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
+                                                 "2035-01-01T01:00:00Z", "X returned 429; it resets at 01:00 UTC.")
+    assert waiting["status"] == "approved" and waiting["revision"] == 2
+    assert waiting["scheduled_at"] == "2035-01-01T01:00:00+00:00" and waiting["approval"]["by"] == "operator"
+    assert waiting["delivery_waits"] == 1 and waiting["wait_reason"] == "X returned 429; it resets at 01:00 UTC."
+    assert waiting["content"] == approved["content"] and waiting["task_id"] is None
+    _end_card(task)
+    recover_publication_handoffs(home)
+    waiting = publications.get_publication(home, "demo", AUTHOR, saved["id"])
+    assert waiting["task_id"] and waiting["task_id"] != task
     [preview] = publications.list_publications(home, "demo")["publications"]
     assert preview["scheduled_hold"]
     with connect_closing(board="campaign-demo") as conn:
-        card = kanban_db.get_task(conn, task)
-        assert card.status == "scheduled" and card.current_run_id is None
         spawned = []
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned.append(card.id))
-        assert spawned == []
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned.append(card.assignee))
+        assert PUBLISHER not in spawned
     with pytest.raises(publications.PublicationError):
-        publications.claim_publication(home, "demo", PUBLISHER, saved["id"], 1)
+        publications.claim_publication(home, "demo", PUBLISHER, saved["id"], 2)
     clock[0] += timedelta(hours=1, minutes=1)
     task, token = _running_claim(home, waiting)
     data = home / "oma/campaigns/demo/data.sqlite3"
     with sqlite3.connect(data) as conn:
         conn.execute("UPDATE publications SET delivery_attempts = 3 WHERE id = ?", (saved["id"],))
+    # After three short waits it asks the person instead of trying again by itself.
+    asked = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 2, token,
+                                           "2035-01-01T01:30:00Z", "X asked OMA to wait again.")
+    assert asked["status"] == "pending_approval" and asked["revision"] == 3 and asked["approval"] is None
+
+
+def test_a_long_platform_wait_goes_back_to_approvals_with_its_reason_and_new_time(bundle, clock):
+    from hermes_cli.oma_workspace.attention import _pending_approvals
+    from gateway.oma_alert_actions import build_alert
+
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("youtube", title="Launch", media=[VIDEO]),
+                                                                 "account": {"id": "1"}})
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                schedule_version=saved["schedule_version"])
+    task, token = _running_claim(home, approved)
+    reason = "YouTube's daily upload limit for this account is used up; it resets at 13:45 your time."
+    back = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token, "2035-01-01T08:00:00Z", reason)
+    assert back["status"] == "pending_approval" and back["revision"] == 2 and back["approval"] is None
+    assert back["scheduled_at"] == "2035-01-01T08:00:00+00:00" and back["schedule_editable"]
+    assert back["delivery_waits"] == 1 and back["wait_reason"] == reason and back["task_id"] is None
+    assert back["content"] == approved["content"]
+    with pytest.raises(publications.PublicationError):
+        publications.claim_publication(home, "demo", PUBLISHER, saved["id"], 1)
+    _end_card(task)
+    # Nothing goes out until the person says yes again.
+    recover_publication_handoffs(home)
+    assert publications.get_publication(home, "demo", AUTHOR, saved["id"])["task_id"] is None
+    [item] = _pending_approvals(home, home / "oma/campaigns/demo")
+    assert item.key[2] == 2 and item.reason.startswith("Not posted yet. " + reason)
+    assert build_alert("approval", item, "https://oma.example/a").text.startswith("📝 Not posted yet")
+    # The person may pick another time, then approve; it waits for that time.
+    later = publications.change_publication_schedule(home, "demo", saved["id"], 2, back["schedule_version"],
+                                                     "pending_approval", "2035-01-02T09:00:00Z")
+    again = publications.approve_publication(home, "demo", saved["id"], 2, "operator",
+                                             schedule_version=later["schedule_version"])
+    assert again["status"] == "approved" and again["task_id"] and again["task_id"] != task
+    assert again["scheduled_at"] == "2035-01-02T09:00:00+00:00"
+
+
+def test_a_campaign_that_approves_itself_waits_by_itself_up_to_three_times(bundle, clock):
+    home = _campaign(bundle, "yolo")
+    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})
+    recover_publication_handoffs(home)
+    saved = publications.get_publication(home, "demo", AUTHOR, saved["id"])
+    task, token = _running_claim(home, saved)
+    waiting = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
+                                             "2035-01-01T08:00:00Z", "X's daily cap is used up.")
+    assert waiting["status"] == "approved" and waiting["approval"]["source"] == "automatic"
+    _end_card(task)
+    data = home / "oma/campaigns/demo/data.sqlite3"
+    with sqlite3.connect(data) as conn:
+        conn.execute("UPDATE publications SET delivery_attempts = 3 WHERE id = ?", (saved["id"],))
+    recover_publication_handoffs(home)
+    clock[0] += timedelta(hours=8, minutes=1)
+    task, token = _running_claim(home, publications.get_publication(home, "demo", AUTHOR, saved["id"]))
     with pytest.raises(publications.PublicationError, match="already waited 3 times"):
-        publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token, "2035-01-01T03:00:00Z", "Again.")
+        publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 2, token, "2035-01-01T10:00:00Z", "Again.")
     with pytest.raises(publications.PublicationError, match="next_step must be one of"):
-        publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
+        publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 2, token,
                                         {"error": "Window closed.", "next_step": "later"})
-    failed = publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
-                                             {"error": "Messaging window closed.", "next_step": "manual"})
-    assert failed["status"] == "failed" and failed["result"] == {"error": "Messaging window closed.", "next_step": "manual"}
+    failed = publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 2, token,
+                                             {"error": "X keeps refusing.", "next_step": "manual"})
+    assert failed["status"] == "failed" and failed["result"] == {"error": "X keeps refusing.", "next_step": "manual"}
 
 
 def test_agents_are_told_how_to_pick_accounts_media_and_waits(bundle):
@@ -332,6 +351,7 @@ def test_agents_are_told_how_to_pick_accounts_media_and_waits(bundle):
     body = publications._task_body("pub-example", 3)
     assert "`hermes --run-module hermes_cli.oma_campaigns.publications retry pub-example 3`" in body
     assert "Do not wait or loop inside this run" in body
+    assert "goes back to Approvals" in body and "Then complete this task" in body
 
 
 def _published_preview(home: Path) -> dict:

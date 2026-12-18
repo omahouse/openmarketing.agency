@@ -45,6 +45,8 @@ MERGED_ON_GITHUB = "I merged it on GitHub"
 NOT_MERGING = "I will not merge it"
 MAX_DELIVERY_WAITS = 3
 _MAX_WAIT = timedelta(days=7)
+# A platform wait up to this long goes out again by itself; a longer one goes back to Approvals (retry_publication).
+SHORT_WAIT = timedelta(hours=1)
 _SCHEDULE_GRACE = timedelta(minutes=15)
 NEXT_STEPS = ("manual", "wait_for_message", "revise", "reconnect", "already_listed", "needs_input", "account_password",
               "paid_only", "sign_in_only", "site_broken", "captcha_only")
@@ -1279,11 +1281,13 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
             "and optional `url`, or `error` for a definitive blocker or rejection, with `next_step` when a person "
             f"or a new message can still deliver it ({', '.join(NEXT_STEPS)}). "
             f"When the platform says to wait (a rate limit, a daily cap, media still processing), run "
-            f"`{command} retry {publication_id} {revision}` with JSON `{{claim_token, retry_at, reason}}` on stdin, "
-            "using the platform's reset time; OMA holds this task until then and releases it to you, "
-            f"at most {MAX_DELIVERY_WAITS} times. When its answer carries `park_card`, end the run at once with "
-            "`kanban_schedule` using that `task_id` and `reason`: OMA releases the card at the retry time. Do not "
-            "wait or loop inside this run. "
+            f"`{command} retry {publication_id} {revision}` with JSON `{{claim_token, retry_at, reason}}` on stdin: "
+            "`retry_at` is the platform's reset time, and `reason` is one short, polite sentence for the person, such as "
+            "\"Instagram's daily posting limit for this account is used up; it resets at 05:30 your time.\" "
+            "A wait of up to an hour goes out again by itself; a longer one goes back to Approvals with your reason and "
+            "the reset time as its new time, so the person approves it again or picks another time. "
+            "Then complete this task with that one sentence; OMA queues a new task for the new time. "
+            "Do not wait or loop inside this run. "
             "Until finish records the receipt, OMA shows the publication as publishing, not published. "
             "If receipt recording fails, retry finish with the same receipt, never the send. "
             "If claim refuses, do not publish. If delivery is uncertain, do not resend; report it for verification.")
@@ -1443,9 +1447,27 @@ def linked_publication_task(directory: Path, task_id: str, *, require_human: boo
         return False
 
 
+def _requeue(conn: sqlite3.Connection, row: sqlite3.Row, *, at: str, waits: int, reason: str, ask: bool) -> None:
+    """The same copy as a new revision at ``at``, so its delivery gets a fresh card; nothing here writes the board,
+    which the publisher's terminal may not do. With ``ask`` it goes back to Approvals for a person's yes; otherwise
+    it keeps its approval and the workspace queues its held card (``publication_recovery``)."""
+    revision = row["revision"] + 1
+    approved = (None, None) if ask else (row["approved_by"], row["approved_at"])
+    conn.execute("UPDATE publications SET revision = ?, status = ?, approved_by = ?, approved_at = ?, task_id = NULL, "
+                 "claim_token = NULL, result = NULL, scheduled_at = ?, schedule_version = schedule_version + 1, "
+                 "delivery_attempts = ?, retry_reason = ?, updated_at = ? WHERE id = ?",
+                 (revision, "pending_approval" if ask else "approved", *approved, at, waits, reason, _now(), row["id"]))
+    conn.execute("INSERT INTO publication_revisions VALUES (?, ?, ?)", (row["id"], revision, row["draft"]))
+    _clear_person_step(conn, row["id"])
+
+
 def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_id: str, revision: int,
                       token: str, retry_at: str, reason: str) -> dict:
-    """Hold a claimed publication until the platform's limit resets, then hand it back to the publisher."""
+    """The platform said to wait. A post or reply goes out again at ``retry_at`` by itself when the wait is short or the
+    campaign approves its own posts; a longer wait goes back to Approvals with the reason and ``retry_at`` as its new
+    time, so the person approves it again or picks another time. Either way it gets a new revision and card, and the
+    publisher completes its own card. A directory listing or launch holds its own card instead, or, when the
+    publisher's shell may not write the board, answers ``park_card`` for the publisher to park it itself."""
     directory, config = _campaign(home, campaign_id)
     publisher, board = _publisher(home, config)
     if agent_id != publisher:
@@ -1466,10 +1488,18 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
         # Waiting on a person's step (a CAPTCHA only they can clear) is not a platform limit: it never uses up the
         # holds, so a listing is never given up just because nobody was there to answer yet.
         waits = _column(row, "delivery_attempts", 0) + (0 if _person_step(row) else 1)
+        run_id = _active_publisher_task(home, board, publisher, row)
+        if _view(row)["kind"] not in SUBMISSION_KINDS:
+            automatic = automatic_approval(config, _view(row))
+            again = (automatic or datetime.fromisoformat(at) <= now + SHORT_WAIT) and waits <= MAX_DELIVERY_WAITS
+            if automatic and not again:
+                raise PublicationError(409, f"This publication already waited {MAX_DELIVERY_WAITS} times. Finish it "
+                                            "with an error and a next step.")
+            _requeue(conn, row, at=at, waits=waits, reason=reason.strip(), ask=not again)
+            return _view(_row(conn, publication_id))
         if waits > MAX_DELIVERY_WAITS:
             raise PublicationError(409, f"This publication already waited {MAX_DELIVERY_WAITS} times. Finish it with "
                                         "an error and a next step, or block the task for a person.")
-        run_id = _active_publisher_task(home, board, publisher, row)
         conn.execute("UPDATE publications SET status = 'approved', claim_token = NULL, scheduled_at = ?, "
                      "schedule_version = schedule_version + 1, delivery_attempts = ?, retry_reason = ?, updated_at = ? "
                      "WHERE id = ?", (at, waits, reason.strip(), _now(), publication_id))
