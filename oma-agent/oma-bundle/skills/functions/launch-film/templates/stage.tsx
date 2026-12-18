@@ -286,6 +286,12 @@ export type LineCue = {
   role?: Role;
 };
 
+/**
+ * How a held shot moves: a slow hand-held drift (px), a push (scale a second) and a slight roll (degrees). Viewers read a
+ * film that never sits still as alive; one that holds dead still between events reads as stalled.
+ */
+export const IDLE = { drift: 24, push: 0.01, roll: 0.15 };
+
 const LINE_IN = 9; // frames to arrive
 const LINE_OUT = 7; // frames to leave
 const LINE_GAP = 2; // empty frames between two lines: they never overprint
@@ -501,7 +507,7 @@ export const Steps: React.FC<{
   const pIn = at(f, enter, 14, ease.out);
   const pOut = f >= leave ? at(f, leave, 10, ease.in) : 0;
   if (f < enter - 1 || pOut >= 1) return null;
-  const idle = live(f, { fps, drift: 3, push: 0.012, start: enter, roll: 0, seed: 7 });
+  const idle = live(f, { fps, drift: IDLE.drift * 0.6, push: IDLE.push, start: enter, roll: 0, seed: 7 });
   const n = steps.length;
   const gap = 56;
   const cw = (W - 2 * 150 - (n - 1) * gap) / n;
@@ -983,7 +989,7 @@ export const Product: React.FC<{
   if (f < enter - 1 || pOut >= 1) return <div style={{ display: 'none' }}>{children}</div>;
   const arriveZoom = logMix(pIn, 0.94, 1) * logMix(pOut, 1, 1.05);
   // a slow push and drift on top of the camera, so a held shot is never dead still
-  const idle = live(f, { fps, drift: 3, push: 0.012, start: enter, roll: 0, seed: w + h });
+  const idle = live(f, { fps, drift: IDLE.drift, push: IDLE.push, start: enter, roll: IDLE.roll, seed: w + h });
   const sx = stage.x + stage.w / 2;
   const sy = stage.y + stage.h / 2;
   // Tilt and turn only while the camera travels, arrives or leaves; a held shot is flat, because a panel turned in 3D is
@@ -1014,7 +1020,7 @@ export const Product: React.FC<{
             transform:
               `translate(${sx - cx + idle.x}px, ${sy - cy + idle.y + mix(pIn, 60, 0) - mix(pOut, 0, 160)}px) ` +
               (turned ? `rotateX(${tiltNow}deg) rotateY(${turnNow}deg) ` : '') +
-              `scale(${zoom * arriveZoom * idle.scale})`,
+              `scale(${zoom * arriveZoom * idle.scale}) rotate(${idle.rotate}deg)`,
             filter: seen < 1 || pOut > 0 ? `blur(${(1 - seen) * 8 + pOut * 10}px)` : undefined,
           }}
         >
@@ -1374,7 +1380,7 @@ export const Screen: React.FC<{
   const gone = f >= leave + 3 ? at(f, leave + 3, 4, ease.linear) : 0;
   // off screen: the children stay mounted (hidden) so the sounds they place stay in the score on every frame
   if (f < enter - 1 || pOut >= 1) return <div style={{ display: 'none' }}>{children}</div>;
-  const idle = live(f, { fps, drift: 2, push: 0.008, start: enter, roll: 0, seed: w });
+  const idle = live(f, { fps, drift: IDLE.drift, push: IDLE.push * 0.7, start: enter, roll: IDLE.roll, seed: w });
   const sx = stage.x + stage.w / 2;
   const sy = stage.y + stage.h / 2;
   const vx = bx + bw / 2;
@@ -1395,7 +1401,7 @@ export const Screen: React.FC<{
           width: w,
           height: h,
           transformOrigin: `${vx}px ${vy}px`,
-          transform: `translate(${sx - vx + idle.x}px, ${sy - vy + idle.y + mix(pIn, 50, 0) - mix(pOut, 0, 160)}px) scale(${s})`,
+          transform: `translate(${sx - vx + idle.x}px, ${sy - vy + idle.y + mix(pIn, 50, 0) - mix(pOut, 0, 160)}px) scale(${s}) rotate(${idle.rotate}deg)`,
           filter: seen < 1 || pOut > 0 ? `blur(${(1 - seen) * 8 + pOut * 10}px)` : undefined,
         }}
       >
@@ -1486,8 +1492,8 @@ export const Mark: React.FC<{ start: number; color: string; children: React.Reac
 // The result, big
 
 /**
- * The output the viewer came for, filling the frame: `main` at 120 px or more (the winning headline, the number), with
- * an optional `sub` line. Pass `from` (the screen box of the row or tag it came from; `onScreen` gives it) and the card
+ * The output the viewer came for, filling the frame: `main` at 120 px or more, one or two lines, saying the finding in
+ * words with its number inside ("A shared opening across 7 ads"), never a bare count; an optional `sub` line. Pass `from` (the screen box of the row or tag it came from; `onScreen` gives it) and the card
  * grows out of that spot, so the viewer sees the same thing come forward; `highlight` repeats the row's mark colour
  * behind the words.
  */
@@ -1506,7 +1512,12 @@ export const Result: React.FC<{
   reveal?: boolean;
 }> = ({ brand, main, sub, enter, leave = Infinity, size = 200, surface = '#FFFFFF', inkOnSurface = '#0E1116', from, highlight, reveal = true }) => {
   const f = useCurrentFrame();
-  if (size < 160) throw new Error(`<Result> main text is ${size} px: set it 160 px or more (default 200), on one line, the film's biggest words`);
+  if (size < 120) throw new Error(`<Result> main text is ${size} px: set it 120 px or more (default 200; two lines at most), the film's biggest words`);
+  if (typeof main === 'string' && /^\s*[\d.,]+[%x]?\s+(of|out of|in)\s+[\d.,]+\s+\w+\s*$/i.test(main))
+    throw new Error(
+      `<Result> "${main}" is a count without its meaning: say the finding in words, with the number inside it ` +
+        `("A shared opening across 7 ads"), and put the count in \`sub\` ("Topo Athletic: 7 of 20 ads")`,
+    );
   useSection('Result', enter + 1, Number.isFinite(leave) ? leave + 7 : 1e9, `the result entering at frame ${enter}`);
   // the reveal: a build into one low hit as the result lands
   if (reveal) {
