@@ -5,32 +5,21 @@
 
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Bookmark, Camera, ChevronLeft, ChevronRight, Heart, MessageCircle, MoreHorizontal, Send } from "lucide-react";
+import type { ReactNode } from "react";
+import { Bookmark, Camera, Heart, MessageCircle, MoreHorizontal, Send } from "lucide-react";
 
 import { draftShape, personName } from "@/lib/draft-identity";
-import { Face, OtherFace, Rich, Visual, Words, count, cover, useAgo, visuals, who, type DraftEdit, type Item, type TheirPost } from "./parts";
+import { Face, OtherFace, Rich, Slides, Words, count, useAgo, visuals, who, type DraftEdit, type Item, type TheirPost } from "./parts";
 
 function Photos({ item }: { item: Item }) {
   const shown = visuals(item);
-  const [at, setAt] = useState(0);
-  const index = Math.min(at, Math.max(0, shown.length - 1));
   if (!shown.length) {
     return <div className="np-ig-photo np-ig-empty"><Camera size={28} aria-hidden="true" /><span>
       {item.content.media.length ? "The media has no preview yet" : "Instagram posts need an image or a video"}</span></div>;
   }
-  const picture = shown[index];
-  return <div className="np-ig-frame">
-    <Visual key={picture.assetId + picture.url} media={picture} poster={cover(item)} className="np-ig-photo" />
-    {picture.kind === "video" && shown.length === 1 && <span className="np-ig-count" aria-hidden="true">Reel</span>}
-    {shown.length > 1 && <>
-      <span className="np-ig-count" aria-hidden="true">{index + 1}/{shown.length}</span>
-      {index > 0 && <button type="button" className="np-ig-step" data-side="left" aria-label="Previous slide" onClick={() => setAt(index - 1)}>
-        <ChevronLeft size={16} /></button>}
-      {index < shown.length - 1 && <button type="button" className="np-ig-step" data-side="right" aria-label="Next slide" onClick={() => setAt(index + 1)}>
-        <ChevronRight size={16} /></button>}
-    </>}
-  </div>;
+  return <Slides item={item} className="np-ig-photo">
+    {shown.length === 1 && shown[0].kind === "video" && <span className="np-slides-count" aria-hidden="true">Reel</span>}
+  </Slides>;
 }
 
 function Acts({ dots, at = 0 }: { dots: number; at?: number }) {

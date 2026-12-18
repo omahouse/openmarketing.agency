@@ -9,9 +9,9 @@ When the WordPress tool is connected, list its abilities before you choose the o
 ## One address form (`canonical-redirects`, `sitemap-redirects`, `two-addresses`)
 The cause is two systems with different rules. Change the one that is wrong, not the one that serves the most pages.
 
-**WordPress behind another app (the app removes the last slash, WordPress adds it).** Choices, smallest first:
-1. WordPress → Settings → Permalinks → Custom structure: take the last `/` off (`/blog/%postname%/` becomes `/blog/%postname%`). Canonicals, the sitemap and the links follow this setting, with Yoast and with Rank Math. Check first how the app asks WordPress for a page: after the change WordPress redirects an address with a slash to the one without. When the app asks with a slash, change that in the app in the same step, or the pages loop.
-2. A filter in the SEO plugin for the canonical and the sitemap only, when the app asks WordPress with the slash. The two hooks do not get the same thing: the canonical is a text, a Rank Math sitemap entry is a list with the address in `loc`. One function for both stops the sitemap with a fatal error. Rank Math:
+**WordPress and the app in front of it disagree (the app removes the last slash, WordPress adds it).**
+1. When visitors reach WordPress directly, with no app in front: Settings → Permalinks → Custom structure: take the last `/` off (`/blog/%postname%/` becomes `/blog/%postname%`). Canonicals, the sitemap and the links follow this setting, with Yoast and with Rank Math.
+2. When another app loads the pages from WordPress: leave every WordPress address setting alone, and use a filter in the SEO plugin for the canonical and the sitemap only. The two hooks do not get the same thing: the canonical is a text, a Rank Math sitemap entry is a list with the address in `loc`. One function for both stops the sitemap with a fatal error. Rank Math:
 ```php
 <?php
 // wp-content/mu-plugins/addresses-without-slash.php
@@ -25,6 +25,12 @@ add_filter( 'rank_math/sitemap/entry', function ( $entry ) {
 	return $entry;
 } );
 ```
+Do not add a condition on the host name. WordPress can know the blog by another host than visitors do, and a second plugin may rename the host on the same hook, before or after your code: a condition on the public name can then never match, and the fix does nothing without an error. Test with the value that WordPress itself passes, not only with the address on the live page.
+
+Clear the caches before the checks, and again after an undo. Without this step the owner sees the old page and thinks that the fix failed:
+- The page cache, with the plugin that the site runs. LiteSpeed Cache: Toolbox → Purge → Purge All.
+- The sitemap. Rank Math keeps its own copy and clears it only when a sitemap setting really changes: Sitemap Settings → change "Links Per Sitemap" by one and save.
+
 Yoast: `wpseo_canonical` and `wpseo_xml_sitemap_post_url` both get a text. The home page of the site keeps its slash in both.
 3. `trailingSlash: true` in `next.config.js` changes the address of every page of the app. Only when the app's own pages should have the slash too.
 
@@ -46,6 +52,8 @@ Look who answers for the copy's robots.txt before you ask anyone to change it: t
 Google's Removals tool only hides pages for about six months. It is not a step of the fix.
 
 **The trap: the real site can load its pages from that host.** The rule must apply only when the visitor asked for the temporary host name. Test with the `Host` header. Except what still needs the host: `/wp-json/`, `/wp-admin`, `/wp-login.php`, `/wp-cron.php`, `/wp-content/`, and the tool that OMA itself uses to write to the blog. After the change, open three pages of the real site before anything else.
+
+**Never the WordPress Address or the Site Address** (`siteurl`, `home`, `WP_HOME`, `WP_SITEURL`). They do not close a host, and a wrong value takes the blog, its admin and OMA's tool down together.
 
 Apache or LiteSpeed (`.htaccess`, above the WordPress lines):
 ```
@@ -79,7 +87,11 @@ A page that is gone and still gets visits: a 301 to the page that answers the sa
 One sitemap lists only addresses that open, can be indexed and are their own main address. Yoast and Rank Math: take page types and single pages out in the plugin's sitemap settings. Next.js: build `sitemap.ts` from the same source as the pages. Never edit a generated file by hand.
 
 ## Old docs versions (`old-version-indexable`)
-Point the canonical of each old page to the same page in the current version, when it exists. Do not use noindex for old versions: search engines can keep the old page and drop the current one. Mintlify: `canonical` in the page's front matter, or the old version in its own folder with the setting there. Docusaurus: `noIndex` only for versions with no current page.
+Point the canonical of each old page to the same page in the current version, when it exists. That keeps the old page's links for the current one, so it is better than noindex.
+
+Use noindex when the platform gives no way to set that canonical, or when the old page has no current version. Give the visits of the old pages first, and leave every current page as it is.
+- Mintlify: `canonical` in the page's front matter. API pages that Mintlify makes from an OpenAPI file have no front matter, and Mintlify ignores a `canonical` in `seo.paths`. For those, one `seo.paths` entry for each old version with `"robots": "noindex"` in `metatags`. The pages stay in the sitemap; that is fine.
+- Docusaurus: `noIndex` only for versions with no current page.
 
 ## Large sets of similar pages (`templated-set`)
 This is a question for the owner, not a fault. Such pages can bring many visits, each a few. Return `not_mine` with `send_to: owner` and give the numbers: how many pages, their visits and impressions in 28 days, what share of all visits that is, and how many pages get any visit. Then the choices, with your advice first:

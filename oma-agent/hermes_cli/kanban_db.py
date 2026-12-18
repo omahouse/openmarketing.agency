@@ -297,6 +297,12 @@ KANBAN_RATE_LIMIT_EXIT_CODE = 75
 # the FIRST occurrence instead of spending ``failure_limit`` identical spawns. 78 == BSD EX_CONFIG.
 KANBAN_TERMINAL_PROVIDER_EXIT_CODE = 78
 
+# Worker exit "the host could not save the work": the disk is full (ENOSPC, out of inodes) or the
+# session store is not writable. Nothing about the card failed, so the dispatcher requeues it
+# WITHOUT counting a failure and spaces the retries until the host can write again
+# (``hermes_cli.kanban_host_storage``). 74 == BSD EX_IOERR.
+KANBAN_HOST_STORAGE_EXIT_CODE = 74
+
 
 def _resolve_crash_grace_seconds() -> int:
     """``HERMES_KANBAN_CRASH_GRACE_SECONDS`` (0 = immediate, for tests) else default."""
@@ -1995,6 +2001,31 @@ def _has_sticky_block(conn: sqlite3.Connection, task_id: str) -> bool:
     return bool(trip) and bool(_json_dict(trip["payload"]).get("sticky"))
 
 
+def _host_storage_trip(conn: sqlite3.Connection, task_id: str) -> bool:
+    """True when the breaker tripped on a host storage fault and has not been retried for it yet.
+
+    Boards from before ``KANBAN_HOST_STORAGE_EXIT_CODE`` counted a full disk as the card's own
+    failure, so the card stayed blocked after space came back. The trip's error must be our own
+    report of that fault (``kanban_host_storage.is_host_storage_output``). Once per block: after
+    one such retry only an operator's unblock allows another, so a misread error cannot loop.
+    """
+    from hermes_cli.kanban_host_storage import is_host_storage_output
+    since = ("COALESCE((SELECT MAX(id) FROM task_events WHERE task_id = ? AND kind = 'unblocked'), 0)")
+    trip = conn.execute(
+        f"SELECT payload FROM task_events WHERE task_id = ? AND kind = 'gave_up' AND id > {since} "
+        "ORDER BY id DESC LIMIT 1", (task_id, task_id),
+    ).fetchone()
+    if trip is None or not is_host_storage_output(str(_json_dict(trip["payload"]).get("error") or "")):
+        return False
+    for row in conn.execute(
+        f"SELECT payload FROM task_events WHERE task_id = ? AND kind = 'promoted' AND id > {since}",
+        (task_id, task_id),
+    ):
+        if _json_dict(row["payload"]).get("host_storage_retry"):
+            return False
+    return True
+
+
 def _latest_event(
     conn: sqlite3.Connection, task_id: str, kind: str, run_id: Optional[int] = None,
 ) -> Optional[sqlite3.Row]:
@@ -2031,7 +2062,8 @@ def recompute_ready(conn: sqlite3.Connection, failure_limit: int | None = None) 
 
     ``blocked`` is skipped when sticky (explicit ``kanban_block``) or when
     ``consecutive_failures`` reached the limit (else the breaker could never
-    trip). Limit order matches ``_record_task_failure``: ``max_retries`` >
+    trip) — except once for a trip on a host storage fault (``_host_storage_trip``),
+    which resumes with one failure left before the breaker trips again. Limit order matches ``_record_task_failure``: ``max_retries`` >
     ``failure_limit`` > ``DEFAULT_FAILURE_LIMIT``.
 
     1. The most recent block event was a worker-initiated ``kanban_block`` — those stay blocked until an
@@ -2070,6 +2102,20 @@ def recompute_ready(conn: sqlite3.Connection, failure_limit: int | None = None) 
                         else int(failure_limit)
                     )
                     if failures >= effective_limit:
+                        if not _host_storage_trip(conn, task_id):
+                            continue
+                        # The full disk was the host's, not the card's: one more real
+                        # failure still trips the breaker.
+                        conn.execute(
+                            "UPDATE tasks SET status = ?, consecutive_failures = ? "
+                            "WHERE id = ? AND status = 'blocked'",
+                            (resume_status, max(0, effective_limit - 1), task_id),
+                        )
+                        _append_event(conn, task_id, "promoted", {
+                            **({"status": resume_status} if resume_status != "ready" else {}),
+                            "host_storage_retry": True,
+                        })
+                        promoted += 1
                         continue
                     conn.execute(
                         "UPDATE tasks SET status = ? "

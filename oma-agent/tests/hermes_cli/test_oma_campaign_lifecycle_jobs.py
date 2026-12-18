@@ -164,3 +164,53 @@ def test_resume_renders_the_role_souls_again_and_keeps_the_owners_jobs(bundle, c
     assert main(["lifecycle", "demo", "resumed"]) == 0
     assert soul.read_text() == current
     assert any(job["id"] == "ownerjob" for job in native_jobs(home))
+
+
+def _authored(home):
+    """The campaign's authored records, as OMA writes them before it creates the campaign."""
+    return {path: path.read_bytes() for path in [home / "oma/campaigns/demo/config.yaml",
+                                                 *sorted((home / "oma/agents").glob("demo__*/*"))]}
+
+
+def test_delete_removes_the_campaign_folders_so_its_id_starts_clean(bundle, capsys):
+    authored = _authored(bundle[0])
+    home, _, main = install(bundle, capsys)
+    saves = home / "oma/agents/demo__worker/saves"
+    (saves / "draft.md").write_text("Last run's draft.\n")
+    preview = home / "oma/previews/demo/landing/v1"
+    preview.mkdir(parents=True)
+    (preview / "index.html").write_text("<p>old</p>")
+    staging = home / "oma/staging/demo.yaml"
+    staging.parent.mkdir(parents=True)
+    staging.write_text("id: demo\n")
+    others = [home / "oma/agents/demo-two__worker", home / "oma/previews/demo-two", home / "profiles/demo-two__worker"]
+    for other in others:
+        other.mkdir(parents=True)
+
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    assert main(["delete", "demo"]) != 0  # a running campaign must stop first
+    assert "Pause campaign 'demo'" in capsys.readouterr().err
+    assert saves.joinpath("draft.md").is_file() and (home / "profiles/demo__worker").is_dir()
+
+    assert main(["lifecycle", "demo", "paused"]) == 0
+    capsys.readouterr()
+    assert main(["delete", "demo"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["deleted"] is True and result["board_archived_to"]
+    assert not list(home.glob("profiles/demo__*")) and not list(home.glob("oma/agents/demo__*"))
+    assert not (home / "oma/campaigns/demo").exists() and not (home / "oma/previews/demo").exists()
+    assert not staging.exists()
+    assert all(other.is_dir() for other in others)
+    assert kanban_db.read_board_metadata("campaign-demo")["archived"] is True
+    assert list((home / "kanban/boards/_archived").glob("campaign-demo-*"))
+    assert main(["delete", "demo"]) != 0  # nothing of it is left
+
+    # OMA authors the campaign again under the same ID: it installs on a new board, with no old saves.
+    for path, data in authored.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    home, _, main = install(bundle, capsys)
+    assert not list(saves.iterdir())
+    assert kanban_db.read_board_metadata("campaign-demo")["archived"] is False
+    assert main(["status", "demo"]) == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "installed"

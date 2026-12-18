@@ -8,6 +8,7 @@ from pathlib import Path
 
 from hermes_cli.oma_campaigns.analytics import list_analytics, save_observations
 from hermes_cli.oma_campaigns.analytics_cron import analyst_profile, analytics_status
+from hermes_cli.oma_campaigns.delete import delete_campaign
 from hermes_cli.oma_campaigns.install import configure, create, default_home, install, installed
 from hermes_cli.oma_campaigns.integrations import brand_candidates
 from hermes_cli.oma_campaigns.lifecycle import set_lifecycle, set_mode
@@ -303,6 +304,8 @@ def main(argv=None) -> int:
     commands.add_parser("configure", help="Fill missing routing metadata for a verified installed campaign").add_argument("id")
     commands.add_parser("create", help="Create a paused campaign with its team and Kanban board").add_argument("path", type=Path)
     commands.add_parser("install", help="Provision a legacy saved campaign definition without starting it").add_argument("id")
+    commands.add_parser("delete", help="Delete a paused campaign: its role profiles, records, saves, previews and "
+                                       "draft; its board is archived").add_argument("id")
     commands.add_parser("integrations", help="List brand-derived candidate integrations")
     added = commands.add_parser("directory-add",
                                 help="Add a directory that is not in the catalog, or one it left out, so OMA can list there")
@@ -422,8 +425,8 @@ def main(argv=None) -> int:
     breakdown.add_argument("--limit", type=int, default=50)
     commands.add_parser("link-tools", help="Link the tools Composio connects now and bring them to the campaign's "
                         "roles (the chat's Check again)").add_argument("id")
-    commands.add_parser("waiting", help="What the campaign waits for from its owner: drafts to approve and cards "
-                        "that ask the owner something").add_argument("id")
+    commands.add_parser("waiting", help="What the campaign waits for from its owner: drafts to approve, "
+                        "steps the owner does by hand (late ones marked late) and cards that ask the owner something").add_argument("id")
     commands.add_parser("overview", help="Every campaign at a glance: what it waits for from its owner, what its "
                         "team is doing and has just done, and its publications by status")
     lifecycle = commands.add_parser("lifecycle", help="Pause or resume an installed campaign")
@@ -495,6 +498,7 @@ def main(argv=None) -> int:
         "configure": lambda home, args: configure(home, args.id),
         "create": _create,
         "install": lambda home, args: install(home, args.id),
+        "delete": lambda home, args: delete_campaign(home, args.id),
         "integrations": lambda home, args: brand_candidates(home),
         "analytics-status": lambda home, args: analytics_status(home, args.id),
         "analytics-save": lambda home, args: _save_analytics(home, args.id),

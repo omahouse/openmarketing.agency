@@ -264,3 +264,14 @@ def test_only_the_campaign_review_gets_steps_and_learns_on_its_first_fire_each_d
     assert managed_job_result(review, review["id"], "Review", None, None, publisher, "SILENT") == (None, None)
     own = {key: value for key, value in review.items() if key != "oma_job_id"}
     assert managed_job_result(own, own["id"], "Review", None, None, orchestrator, "SILENT") == (None, None)
+
+
+def test_a_tool_people_send_nothing_through_gets_no_watcher_card(home, monkeypatch):
+    assert watchers.carries_no_activity("gemini") and watchers.carries_no_activity("openai")
+    assert not any(watchers.carries_no_activity(tool) for tool in ("linkedin", "x", "listmonk", "getanyapi"))
+    connected = watchers.connected_tools
+    monkeypatch.setattr(watchers, "connected_tools", lambda config: {**connected(config), "gemini": "g1"})
+    watchers.queue_setup(home, "news")
+    assert "Set up the activity watcher for gemini" not in {task.title for task, _ in _tasks(home)}
+    [gemini] = [item for item in watchers.watcher_status(home, "news")["watchers"] if item["tool"] == "gemini"]
+    assert gemini["state"] == "skipped"

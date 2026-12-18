@@ -11,9 +11,10 @@ The state dir records the checkout it belongs to in ``inputs/.project-root`` (wr
 checkout is gone: a data root shared with a container (``-v ~/.hermes:/opt/data``) or an
 unmounted volume records paths this process cannot see. So a dir is an orphan only when its
 checkout sat where this process can see that it was deleted -- under the data root that owns
-``installs/`` (scratch clones, the runtime checkout) or directly in a ``.worktrees/`` dir that
-still exists. Removal still fails closed on anything a live process could hold: the install
-lock, or a dependency / PM runtime generation lease.
+``installs/`` (scratch clones, the runtime checkout), directly in a ``.worktrees/`` dir that
+still exists, or in a removed OMA release next to the data root (``_removed_release``). Removal
+still fails closed on anything a live process could hold: the install lock, or a dependency /
+PM runtime generation lease.
 
 A checkout elsewhere (``~/.cache/review-1/head``, a scratch clone outside the data root) can never
 be proved deleted, so its missing checkout alone would keep the state forever. It is reclaimed
@@ -40,7 +41,19 @@ logger = logging.getLogger(__name__)
 def _provably_deleted(root: Path, data_root: Path) -> bool:
     if root.exists():
         return False
-    return root.is_relative_to(data_root) or (root.parent.name == ".worktrees" and root.parent.is_dir())
+    return (root.is_relative_to(data_root) or (root.parent.name == ".worktrees" and root.parent.is_dir())
+            or _removed_release(root, data_root))
+
+
+def _removed_release(root: Path, data_root: Path) -> bool:
+    """A checkout inside an OMA release whose release folder was removed.
+
+    OMA runs Hermes from ``.oma/agent-runtime/releases/<release>/oma-agent`` with the data root
+    ``.oma/agent`` beside it. Once a stack update has removed the old release, the state keyed by
+    its path is never used again. The releases folder is still there, so this process can see that
+    the release is gone."""
+    releases = data_root.parent / "agent-runtime" / "releases"
+    return root.parent.parent == releases and releases.is_dir() and not root.parent.exists()
 
 
 def _last_used(state: Path) -> float:

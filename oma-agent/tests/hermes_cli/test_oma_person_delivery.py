@@ -289,3 +289,75 @@ def test_a_campaign_can_plan_a_platform_the_brand_connects_with_its_own_app():
     plan = {"integrations": ["x", "linkedin", "tiktok"]}
     assert install._unconnectable_tools(plan) == [], "X and TikTok are connected later in Campaign → Tools"
     assert "telegram" in install._unconnectable_tools({"integrations": ["telegram"]})
+
+
+def _x_post(**extra) -> dict:
+    return {"kind": "post", "platform": "x", "account": {"id": "1"}, "content": {"text": "Exact copy"},
+            "scheduled_at": publications._now(), **extra}
+
+
+def test_a_post_yolo_held_for_its_connection_goes_out_once_connected(bundle, clock):
+    from hermes_cli.oma_workspace.publication_recovery import recover_publication_handoffs
+
+    home = _campaign(bundle, "yolo")
+    _connect(home, "linkedin")
+    now = publications.save_publication(home, "demo", AUTHOR, _x_post())
+    later = publications.save_publication(home, "demo", AUTHOR, _x_post(
+        content={"text": "Another copy for tomorrow"}, scheduled_at="2035-01-02T09:00:00+00:00"))
+    recover_publication_handoffs(home)
+    assert {item["status"] for item in publications.list_publications(home, "demo")["publications"]} == {"pending_approval"}
+
+    clock[0] = datetime(2035, 1, 1, 12, tzinfo=UTC)  # the release time of the first one has passed
+    _connect(home, "linkedin", "x")
+    recover_publication_handoffs(home)
+    items = {item["id"]: item for item in publications.list_publications(home, "demo")["publications"]}
+    assert items[now["id"]]["status"] == items[later["id"]]["status"] == "approved"
+    assert items[now["id"]]["approval"]["source"] == "automatic"
+    cards = {card.id: card for card in _cards() if card.assignee == PUBLISHER}
+    assert cards[items[now["id"]]["task_id"]].status == "ready", "its time passed: it goes out at once"
+    assert cards[items[later["id"]]["task_id"]].status == "scheduled", "it waits for its own time"
+
+    recover_publication_handoffs(home)
+    assert len([card for card in _cards() if card.assignee == PUBLISHER]) == 2, "never queued twice"
+
+
+def test_a_connection_never_approves_what_a_person_must_approve(bundle, clock):
+    from hermes_cli.oma_workspace.publication_recovery import recover_publication_handoffs
+
+    home = _campaign(bundle)
+    _connect(home, "linkedin")
+    saved = publications.save_publication(home, "demo", AUTHOR, _x_post())
+    _connect(home, "linkedin", "x")
+    recover_publication_handoffs(home)
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["status"] == "pending_approval" and listed["approval"] is None
+
+    # A yolo hold whose campaign moved to approve mode waits for the person too.
+    path = home / "oma/campaigns/demo/config.yaml"
+    atomic_config_write(path, {**read_mapping(path), "mode": "yolo"})
+    _connect(home, "linkedin")
+    held = publications.save_publication(home, "demo", AUTHOR, _x_post(content={"text": "Held copy"}))
+    atomic_config_write(path, {**read_mapping(path), "mode": "approve"})
+    _connect(home, "linkedin", "x")
+    recover_publication_handoffs(home)
+    statuses = {item["id"]: item["status"] for item in publications.list_publications(home, "demo")["publications"]}
+    assert statuses == {saved["id"]: "pending_approval", held["id"]: "pending_approval"}
+
+
+def test_a_post_approved_before_its_connection_goes_out_once_connected(bundle, clock):
+    from hermes_cli.oma_campaigns.storage import connect_campaign_data
+    from hermes_cli.oma_workspace.publication_recovery import recover_publication_handoffs
+
+    home = _campaign(bundle)
+    _connect(home, "linkedin")
+    saved = publications.save_publication(home, "demo", AUTHOR, _x_post())
+    # Approved by an older OMA, before approval waited for the connection.
+    with connect_campaign_data(home / "oma/campaigns/demo", write=True) as conn:
+        conn.execute("UPDATE publications SET status = 'approved', approved_by = 'operator', approved_at = ? "
+                     "WHERE id = ?", (publications._now(), saved["id"]))
+    recover_publication_handoffs(home)
+    assert [card for card in _cards() if card.assignee == PUBLISHER] == []
+    _connect(home, "linkedin", "x")
+    recover_publication_handoffs(home)
+    [card] = [card for card in _cards() if card.assignee == PUBLISHER]
+    assert card.title == f"Publish publication {saved['id']}"

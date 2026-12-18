@@ -13,7 +13,9 @@ that are no longer connected.
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from hashlib import sha256
+from importlib.resources import files
 import json
 import os
 from pathlib import Path
@@ -27,6 +29,7 @@ from hermes_cli.active_sessions import _FileLock
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.collectors import CollectorError, _child_pythonpath, _servers, check_code
 from hermes_cli.oma_campaigns.connection_state import effective_sources, saved_bindings
+from hermes_cli.oma_campaigns.integrations import integration_catalog
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status as _install_status
 from hermes_cli.oma_campaigns.source import _member, read_mapping
 from utils import atomic_write_text
@@ -527,6 +530,28 @@ def setup_body(campaign_id: str, tool: str, changed: bool) -> str:
     ])
 
 
+# Composio categories whose toolkits only make or answer things (an image model, an LLM): people send the campaign
+# nothing through them, so they get no watcher.
+NO_ACTIVITY_CATEGORIES = frozenset({"artificial intelligence", "media generation"})
+
+
+@lru_cache(maxsize=1)
+def _toolkit_categories() -> dict[str, frozenset[str]]:
+    resource = files("hermes_cli.oma_campaigns").joinpath("schemas", "composio-categories.json")
+    found: dict[str, set[str]] = {}
+    for category, toolkits in json.loads(resource.read_text(encoding="utf-8-sig"))["categories"].items():
+        for toolkit in toolkits:
+            found.setdefault(toolkit, set()).add(category)
+    return {toolkit: frozenset(categories) for toolkit, categories in found.items()}
+
+
+def carries_no_activity(tool: str) -> bool:
+    """True when every Composio category of the tool's toolkit is one that people send nothing through."""
+    toolkit = (integration_catalog().get(tool) or {}).get("composio") or tool
+    categories = _toolkit_categories().get(toolkit)
+    return bool(categories) and categories <= NO_ACTIVITY_CATEGORIES
+
+
 def queue_setup(home: Path, campaign_id: str, *, ask: bool = True) -> list[str]:
     """Retire watchers of disconnected tools; when ``ask``, ask the orchestrator for each connected tool still
     without one."""
@@ -537,6 +562,10 @@ def queue_setup(home: Path, campaign_id: str, *, ask: bool = True) -> list[str]:
         for tool in [tool for tool in status if tool not in tools]:
             del status[tool]
             _code_path(directory, tool).unlink(missing_ok=True)
+        for tool, binding in tools.items():
+            if carries_no_activity(tool) and (status.get(tool) or {}).get("binding") != binding:
+                status[tool] = {"skipped": f"{tool} only makes things; people send the campaign nothing through it.",
+                                "binding": binding, "skipped_at": _stamp(_now())}
         _write_status(directory, status)
     board = _board(home, campaign_id, config) if ask else None
     if board is None:

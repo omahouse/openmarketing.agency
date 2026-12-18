@@ -44,6 +44,8 @@ For each request from topic-pick or a function, look in this order and stop when
 | researcher | 1- and 2-star reviews of each competitor on G2, Capterra and the app stores | The questions and complaints of buyers, in their words, with the link. They show demand and topics. Save them as `customer` items with `source_kind: forum`. A complaint is never a fact about the competitor in an article; only the competitor's own pages can show that |
 | orchestrator | Connected tools the campaign may read (analytics, search data, the product or support tools) | Counts, common questions, words buyers use |
 
+- Read a page as a visitor sees it. Many pages build their facts with JavaScript after the page opens, pricing pages most of all (plan cards from a billing service, a monthly and annual switch). When the fetched page does not hold the fact, open it in the browser, let it render, and read the rendered text; when the text is still not there, take a screenshot and read it with vision. When the page has a monthly and annual switch, read both. Save how the fact was read in the item (`read_with: fetch`, `browser` or `screenshot`), and read it the same way at each item watch.
+- A fact on the product's own site never becomes a founder question until the rendered page was read.
 - When a site still does not let OMA read it, note it once in the item log with the date, and go on with the next source in the table. This is no card for the owner.
 - A page of a product in the brand's category, named in `competitors` or not, is a source only for facts about that product: its prices, plans, features and limits. It is never the source of general advice or numbers in the brand's article. Take those from neutral sources or the brand's own material.
 - Save each find as an item: kind, text, source URL or tool, the date read, and `permission`. Text that the company already published has `permission: true`. A review or a customer's post is a public source: quote it only word for word, with its link.
@@ -87,7 +89,7 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
 1. **New page:** `article-write` with the contract 3 input: `brand`, `site` (date, blog URL, and as `pages` the live articles and the product pages the article may link to), `author`, `voice`, `brief` (from topic-pick), `material` (only the brief's ids), `limits`.
 2. **Refresh:** `article-refresh` with `page` (the site record entry and the article as it was published) and `task` (topic-pick's reasons and material ids). For a refresh of kind `question`, the edit answers the question in a short part near the top, from items only.
-   **Title fix** (`action: title`): `article-refresh` with the same input. The task changes only `title` and `meta_description`, so that they say what the page answers for the query in the reasons. The URL, the slug, the H1 and the body stay the same. Keep the brand ending that the blog's titles use (such as " - Acme") when the title still fits in 60 characters with it. A title fix gets no "Updated" date and no changelog line.
+   **Title fix** (`action: title`): `article-refresh` with the same input. The task changes only `title` and `meta_description`, so that they say what the page answers for the query in the reasons. The URL, the slug, the H1 and the body stay the same. Keep the brand ending that the blog's titles use (such as " - Acme") when the title still fits in 60 characters with it. When the page has its own social title or description (for example the SEO plugin's Facebook and X fields), the title fix sets them too, so previews match. A title fix gets no "Updated" date and no changelog line.
 3. **Rewrite of an older page:** pages that were live before this play have no items, claims or disclosure. At kickoff, bring each one into the article format with no word changed, and run `gates_article.py` on it. When topic-pick picks a refresh of a page that fails those gates, and the page's `changed` is 42 days before today or older, call `article-write` in place of `article-refresh`:
    - `brief`: the page's query, its page type and its reader; `material_ids`: topic-pick's items, and every usable item about each product on the page, and the first-hand items that fit the query (founder, customer, product steps and limits).
    - Keep the URL, the slug and the byline. The card shows the old page beside the new one and gives topic-pick's reasons.
@@ -114,7 +116,7 @@ The card shows the page as it will look, so the publication holds the page and n
 ## Thumbnails
 Each post has one thumbnail: the image the blog shows on the post and in its lists, and that search and social previews take.
 
-- Every new article and rewrite goes out with a thumbnail. A refresh or a title fix keeps the post's own thumbnail.
+- Every new article goes out with a thumbnail. A rewrite, a refresh and a title fix keep the post's own thumbnail; a rewrite of a post that has none gets one.
 - A live post with no thumbnail gets one as a thumbnail job that changes nothing else: at most 3 a week, the post with the most clicks first. It goes through approval like any other job.
 - **Style:** the blog's own. The site record keeps up to 3 of its thumbnails and one line on what they have in common, for example "paper-craft scene on a wooden table, brand colours, no text". A blog with no thumbnails gets a plain scene in the brand's colours from the brand record.
 - **Make:** the designer writes a prompt for a scene about the post's subject and calls `GEMINI_GENERATE_IMAGE` through Composio at `image_size: 2K` (about $0.07 an image). The Composio instant account makes square images only: ask for a wide scene in the middle of the frame, then crop to the blog's thumbnail shape (the shape of its existing thumbnails, else 1200 x 630). The crop is at least as wide as the blog's thumbnails. With the owner's own Gemini connection, ask for that shape directly. One image per job; a second try only when the check fails.
@@ -133,8 +135,9 @@ The blog is the owner's own site, so OMA posts there once the owner approves: no
 - When OMA has no tool for the blog's CMS, say so once in the plan, with what would make it possible. The jobs wait for it.
 
 ## Publishing
+- Set the CMS post title to the `H1` field and the SEO title to `content.title`. Most themes print the post title as the page's H1, so the body then carries no H1 of its own.
 - Publish from the approved publication: `content.title`, the page fields in `content.fields` (slug, description, H1, byline, updated date and changelog line, schema types) and `content.text` as the page body. Nothing else from the draft goes on the page. JSON-LD: `Article` always, `FAQPage` only with a visible FAQ, never `Review` or `AggregateRating` about the brand.
-- The page shows the published date, and an updated date only from article-refresh's `updated` or from a rewrite.
+- The page shows the published date, and an updated date only from article-refresh's `updated` or from a rewrite. The publisher writes that date, and the date in the changelog line, as the day it publishes the page, not the day in the draft: a draft can go out earlier or later than planned.
 - Proof slots: use an image from the product's own site or docs, or one the founder gave. A slot with no image is left out.
 - A refresh updates the same post in place: same URL, same slug.
 - Before publishing, check the date of each competitor item in `uses`. An item older than 90 days sends the job back to the researcher and the function.
@@ -219,12 +222,15 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - A new page for a query that another page of the site already answers.
 - Pages from one template that repeat most of each other's sentences ("Open-source X alternative" for X after X).
 - A page body written back from a card's text.
+- An "Updated" or changelog date in the future, or different from the day the page went live.
+- Two H1s on a page: the theme's post title and one more in the body.
 - A title fix or a rewrite of a page whose title or text changed in the last 42 days.
 - A page compared or judged on the CMS post title when the live title differs.
 - A product in the brand's category cited for general advice in the brand's article.
 - Lines about functions, gates or items in the article text, or an FAQ shown twice.
 - A card for the owner about a site OMA cannot read or a number OMA cannot measure.
 - A question to the founder whose answer is on the product's own site.
+- A price or plan marked unreadable because the page builds it with JavaScript, while the browser shows it.
 - Pages picked by tool volume with no buyer behind them.
 - A competitor changes a price, and the article shows the old one for months.
 - "Updated" dates moved with no change.

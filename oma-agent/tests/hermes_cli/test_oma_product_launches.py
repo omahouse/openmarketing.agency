@@ -273,6 +273,25 @@ def test_a_page_waits_for_a_film_another_campaign_posts(launch_campaign, monkeyp
     assert again["status"] == "pending_approval"
 
 
+def test_a_page_waits_for_a_film_still_being_made(launch_campaign, monkeypatch, bundle):
+    """The page often finishes before the film: a campaign with a video maker holds the page out of Approvals for
+    the film's link even before any film preview exists."""
+    from hermes_cli.oma_campaigns import launch_producthunt
+
+    def down(tool, arguments):
+        raise OSError("offline")
+
+    monkeypatch.setattr(launch_producthunt, "ProductHuntProvider", lambda home: ProductHuntProvider(home, call=down))
+    home, _ = launch_campaign
+    path = bundle[1] / "campaigns/demo/config.yaml"
+    config = read_mapping(path)
+    atomic_config_write(path, {**config, "agents": [*config["agents"], "demo__video-maker"]})
+    no_film = {key: value for key, value in HUNT.items() if key != "video_url"}
+    saved = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", no_film))
+    assert saved["status"] == "draft"
+    assert "the video's YouTube link" in saved["warnings"][-1]
+
+
 def test_a_browser_launch_board_gets_browser_steps(launch_campaign):
     home, _ = launch_campaign
     payload = _launch("devhunt", {"tagline": "Release notes your users read", "description": "Demo for developers."})

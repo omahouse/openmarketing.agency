@@ -17,8 +17,6 @@ import pytest
 FUNCTIONS = Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "functions"
 ASSETS = ("product-capture", "ph-gallery", "social-visual", "short-video", "launch-film")
 TOOL = FUNCTIONS / "ph-gallery" / "scripts" / "launch_assets.py"
-# The look checks of launch-film's references/look-check.md, as the maker records them.
-LOOK_CHECKS = ("readable", "one_thing", "no_wrap", "no_ghost", "brand", "product_early", "story", "end_card", "clean")
 FFMPEG = shutil.which("ffmpeg")
 needs_ffmpeg = pytest.mark.skipif(FFMPEG is None, reason="ffmpeg is not installed")
 
@@ -167,26 +165,20 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     beats = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 2},
              {"n": 2, "job": "product", "captures": ["s1", "s2"], "words": "Each decision becomes a Linear issue", "seconds": 18},
              {"n": 3, "job": "cta", "words": "tidewell.app", "seconds": 4}]
-    (out / "review").mkdir()
-    for n in (1, 2, 3):
-        (out / "review" / f"beat-{n}.png").write_bytes(b"png")
-    looked = {"checks": dict.fromkeys(LOOK_CHECKS, True), "fixes": [],
-              "rounds": [{"score": 13, "fixes": ["tags too small: pushed in"]}, {"score": 18, "fixes": []}],
-              "score": 18, "open_bugs": [], "stills": [f"review/beat-{n}.png" for n in (1, 2, 3)]}
-    spec = _spec(tmp_path, "f", function="launch-film", beats=beats, review=looked)
+    spec = _spec(tmp_path, "f", function="launch-film", beats=beats)
     fails = "\n".join(_check(spec, out)["fails"])
     assert "CREDITS.md" in fails and "film-9x16.mp4" in fails
     (out / "CREDITS.md").write_text("# Credits\nNo music or sound.\n")
     assert _run(TOOL, "vertical", out / "film.mp4", out / "film-9x16.mp4").returncode == 0
     verdict = _check(spec, out)
     assert verdict["pass"], verdict["fails"]
-    no_product = _spec(tmp_path, "f2", function="launch-film", beats=beats[:1], review=looked)
+    no_product = _spec(tmp_path, "f2", function="launch-film", beats=beats[:1])
     assert "never shows the product working" in "\n".join(_check(no_product, out)["fails"])
 
 
-def test_a_film_ships_only_after_its_maker_looked_at_it_and_it_scored(tmp_path):
-    """A film measured but never looked at shipped unreadable screens; the gates want the maker's scored look, the
-    product by 6 s and the address held at the end."""
+def test_a_film_needs_no_score_but_shows_the_product_early_and_holds_its_end(tmp_path):
+    """Films are tuned in testing, not judged in a run: the gates read no look or score, only the product by 6 s and
+    the address held at the end."""
     _captures(tmp_path)
     out = tmp_path / "out"
     out.mkdir()
@@ -194,15 +186,9 @@ def test_a_film_ships_only_after_its_maker_looked_at_it_and_it_scored(tmp_path):
             {"n": 2, "job": "product", "captures": ["s1"], "words": "Each decision becomes a Linear issue", "seconds": 20},
             {"n": 3, "job": "cta", "words": "tidewell.app", "seconds": 1}]
     fails = "\n".join(_check(_spec(tmp_path, "l", function="launch-film", beats=late), out)["fails"])
-    for reason in ("no `review`", "show it by 6 s", "held 4 s or more"):
+    for reason in ("show it by 6 s", "held 4 s or more"):
         assert reason in fails
-    weak = {"rounds": [{"score": 12, "fixes": []}], "score": 12, "open_bugs": ["tag text cut at the right"],
-            "stills": ["review/missing.png"], "checks": {"readable": False, "no_wrap": True}}
-    fails = "\n".join(_check(_spec(tmp_path, "w", function="launch-film", beats=late, review=weak), out)["fails"])
-    for reason in ("12/20", "fix every cut text", "1 stills for 3 beats", "is not a file",
-                   "review.checks.readable: failed", "review.checks.story: missing"):
-        assert reason in fails
-    assert "review.checks.no_wrap" not in fails
+    assert "review" not in fails and "/20" not in fails
 
 
 def test_a_short_names_the_part_of_a_wide_capture_its_words_are_about(tmp_path):

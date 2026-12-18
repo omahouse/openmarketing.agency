@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 
 from hermes_cli.quiet_single_query import KANBAN_WORKER_EXIT_TRAILER
 from hermes_cli._startup_fast import project_root_str
+from hermes_cli.kanban_host_storage import is_host_storage_output
 from hermes_cli.kanban_worker_log import open_task_worker_log as _open_worker_log
 
 if TYPE_CHECKING:
@@ -226,6 +227,7 @@ def _classify_worker_exit(pid: int) -> tuple[str, Optional[int]]:
     """``(kind, code)`` for a reaped worker PID: ``clean_exit`` (rc 0 while
     still ``running`` = protocol violation), ``rate_limited``
     (``KANBAN_RATE_LIMIT_EXIT_CODE``, never counts as a failure),
+    ``host_storage`` (``KANBAN_HOST_STORAGE_EXIT_CODE``, never counts either),
     ``nonzero_exit``, ``signaled`` (``code`` is the signal), ``unknown`` (pid
     not in the reap registry; ``code`` None)."""
     entry = _recent_worker_exits.get(int(pid))
@@ -253,6 +255,8 @@ def _exit_code_kind(code: int) -> tuple[str, int]:
         return ("rate_limited", code)
     if code == _kb.KANBAN_TERMINAL_PROVIDER_EXIT_CODE:
         return ("terminal_provider", code)
+    if code == _kb.KANBAN_HOST_STORAGE_EXIT_CODE:
+        return ("host_storage", code)
     return ("nonzero_exit", code)
 
 
@@ -1070,6 +1074,44 @@ def _worker_final_output(task_id: str, board: Optional[str] = None) -> str:
     return " ".join(lines)[-400:]
 
 
+def _attempt_output(task_id: str, board: Optional[str] = None) -> str:
+    """The dead worker's own log text: only the attempt that just ended, never an earlier one.
+
+    The log is append-mode across re-runs and every attempt ends with its exit trailer, so the
+    attempt is what follows the previous trailer. Chrome is stripped and lines joined, so a
+    wrapped sentence still reads as one. "" (never raises) on a missing log.
+    """
+    try:
+        raw = _kb.read_worker_log(task_id, tail_bytes=4000, board=board)
+    except Exception:
+        return ""
+    if not raw:
+        return ""
+    trailers = list(_EXIT_TRAILER_RE.finditer(raw))
+    if trailers and not raw[trailers[-1].end():].strip():
+        trailers.pop()  # the trailer that closes this attempt
+    if trailers:
+        raw = raw[trailers[-1].end():]
+    lines = (_LOG_CHROME.sub("", ln).strip() for ln in raw.splitlines())
+    return " ".join(ln for ln in lines if ln)
+
+
+def _host_storage_dead_worker(pid: int, claimer: Optional[str], code: Optional[int]) -> "_DeadWorker":
+    """The host could not save the work (disk full, store not writable): requeue, count nothing.
+
+    Booked like a rate-limited run, so ``check_respawn_guard`` spaces the retries until the
+    host can write again and the breaker never trips on a condition that is not the card's.
+    """
+    return _DeadWorker(
+        "host_storage", code,
+        f"pid {pid} stopped because the host could not save its work (disk full or not "
+        "writable) — requeued without counting a failure",
+        "rate_limited",
+        {"pid": pid, "claimer": claimer, "exit_kind": "host_storage", "exit_code": code, "host_storage": True},
+        rate_limited=True,
+    )
+
+
 @dataclass
 class _DeadWorker:
     """How ``detect_crashed_workers`` should book one dead worker."""
@@ -1106,6 +1148,11 @@ def _classify_dead_worker(
     worker see WHY instead of a bare label; a rate-limited requeue does not need it.
     """
     dead = _classify_dead_worker_exit(pid, claimer, exit_code, task_id=task_id, board=board)
+    if (task_id and dead.kind in ("nonzero_exit", "unknown")
+            and is_host_storage_output(_attempt_output(task_id, board=board))):
+        # A worker or owner that predates the exit code (or could not record it) still said
+        # in its own words that the host's disk refused the write.
+        return _host_storage_dead_worker(pid, claimer, dead.code)
     if task_id and not dead.rate_limited:
         worker_output = _worker_final_output(task_id, board=board)
         if worker_output:
@@ -1161,6 +1208,8 @@ def _classify_dead_worker_exit(
             {"pid": pid, "claimer": claimer, "exit_code": code},
             rate_limited=True,
         )
+    if kind == "host_storage":
+        return _host_storage_dead_worker(pid, claimer, code)
     if kind == "terminal_provider":
         # The worker classified its own provider failure as unhealable (credential
         # revoked, model gone): every further spawn would hit the same wall, so

@@ -56,7 +56,7 @@ plays:
     api_posts_only: []
     path: plays/directory-listings/play.yaml
   - id: founder-posts
-    version: 17
+    version: 19
     name: Founder Posts on LinkedIn and X
     summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
     product_types:
@@ -77,9 +77,9 @@ plays:
     api_posts_only: []
     path: plays/founder-posts/play.yaml
   - id: product-hunt-launch
-    version: 3
+    version: 10
     name: Product Hunt Launch
-    summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. Social posts are the brand's social campaign's work; this campaign hands it the launch plan and the film through campaign messages.
+    summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. This campaign has no social tools, so it finds the brand's running social campaigns and asks them, by campaign messages, to post about the launch at its times in their own words and, when one has YouTube connected, to upload the film.
     product_types:
       - saas
       - devtool
@@ -94,9 +94,6 @@ plays:
     core_channels:
       - product_hunt
     optional_channels:
-      - x
-      - linkedin
-      - instagram
       - github
       - newsletter
       - analytics
@@ -104,7 +101,7 @@ plays:
     api_posts_only: []
     path: plays/product-hunt-launch/play.yaml
   - id: seo-blog-engine
-    version: 12
+    version: 14
     name: SEO Blog Engine
     summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
     product_types:

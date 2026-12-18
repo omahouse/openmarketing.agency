@@ -58,7 +58,10 @@ def build_kanban_policy(connection, params, config):
                 # Same rule as the dispatcher's review lane: the reviewer always loads sdlc-review.
                 skills = list(dict.fromkeys([*skills, 'sdlc-review']))
     except (ValueError, OSError, sqlite3.Error) as exc:
-        raise AuthorityRefusal('invalid_kanban_claim') from exc
+        # A full disk is the host's fault, not the claim's: the submitter exits so the
+        # dispatcher requeues the card without counting a failure.
+        from hermes_cli.kanban_host_storage import HOST_STORAGE_REFUSAL, is_host_storage_error
+        raise AuthorityRefusal(HOST_STORAGE_REFUSAL if is_host_storage_error(exc) else 'invalid_kanban_claim') from exc
     cwd = task.workspace_path
     private = {}
     policy = kanban_launch_policy(task, cwd, config, private)
@@ -315,7 +318,7 @@ def _run_worker_turns(agent, frame, history):
             return agent.run_conversation(frame['text'], conversation_history=history, **worker_display_kwargs(),
                                           **({'task_id': task_id} if task_id else {}),
                                           **({'turn_author': author} if author is not None else {}))
-    from hermes_cli.turn_exit import credential_failure_flags, turn_exit_code
+    from hermes_cli.turn_exit import turn_exit_code, worker_failure_flags
     code, last_output = 1, ''
     try:
         result = _run_task_turns(agent, frame, history, context)
@@ -327,7 +330,7 @@ def _run_worker_turns(agent, frame, history):
             last_output = kb.redact_review_value(str(result.get('final_response') or ''))[-500:]
         return result
     except Exception as exc:
-        code = turn_exit_code(None, kanban_worker=True, **credential_failure_flags(exc))
+        code = turn_exit_code(None, kanban_worker=True, **worker_failure_flags(exc))
         raise
     finally:
         _record_worker_result(context, code, last_output)
@@ -339,8 +342,8 @@ def record_start_failure(frame, exc):
     context = json.loads(frame['policy'].get('kanban_json') or 'null')
     if context is None:
         return
-    from hermes_cli.turn_exit import credential_failure_flags, turn_exit_code
-    _record_worker_result(context, turn_exit_code(None, kanban_worker=True, **credential_failure_flags(exc)), '')
+    from hermes_cli.turn_exit import turn_exit_code, worker_failure_flags
+    _record_worker_result(context, turn_exit_code(None, kanban_worker=True, **worker_failure_flags(exc)), '')
 
 
 def _record_worker_result(context, code, last_output):

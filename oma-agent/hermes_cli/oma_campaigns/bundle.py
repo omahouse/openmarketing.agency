@@ -14,6 +14,7 @@ from tools.skill_usage import read_skill_name, skill_file_lock
 
 HUMANIZER_SKILL = "humanizer"
 CINETIC_SKILL = "cinetic"
+CINETIC_STUDIO_SKILL = "cinetic-studio"
 OPENUI_SKILL = "openui"
 OPENSCREEN_SKILLS = ("openscreen-demo", "openscreen-capture")
 # Bundle category of the default profile's OMA skills; also their folder in that profile.
@@ -23,7 +24,7 @@ FUNCTION_SKILL_CATEGORY = "functions"
 _HUMANIZER_PACKAGE = Path("writing") / HUMANIZER_SKILL
 # Packages added to existing bundles on upgrade, by path under skills/.
 SHARED_PACKAGES = (
-    _HUMANIZER_PACKAGE, Path("video") / CINETIC_SKILL, Path("ui") / OPENUI_SKILL,
+    _HUMANIZER_PACKAGE, Path("video") / CINETIC_SKILL, Path("video") / CINETIC_STUDIO_SKILL, Path("ui") / OPENUI_SKILL,
     *(Path("video") / name for name in OPENSCREEN_SKILLS),
 )
 

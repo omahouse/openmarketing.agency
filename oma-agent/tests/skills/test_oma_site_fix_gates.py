@@ -29,6 +29,9 @@ class Gates(unittest.TestCase):
     def test_each_gate(self):
         steps = lambda *text: {"where": "x", "steps": list(text)}
         for expected, changes in (
+            ("clears the page cache", {"change": steps("Paste: add_filter( 'rank_math/frontend/canonical', function ( $url ) { return is_string( $url ) ? untrailingslashit( $url ) : $url; } );", "Open the page and read its canonical.")}),
+            ("host name condition out of the filter", {"change": steps("Paste: add_filter( 'rank_math/frontend/canonical', function ( $url ) { return 'www.rotafox.com' === wp_parse_url( $url, PHP_URL_HOST ) ? untrailingslashit( $url ) : $url; } );")}),
+            ("address settings", {"change": steps(f"Open Settings, General for {HOST} except /wp-json", "Set the Site Address to https://www.rotafox.com and redirect")}),
             ("robots.txt alone", {"change": steps("Open robots.txt.", f"Add a block for {HOST} except /wp-json")}),
             ("only to requests for", {"change": steps("Add a 301 redirect for everything except /wp-json", "Save")}),
             ("stay open", {"change": steps(f"Add a 301 redirect for {HOST}", "Save")}),
@@ -49,7 +52,7 @@ class Gates(unittest.TestCase):
     def test_code_must_be_tested_and_fit_the_hook(self):
         steps = lambda code: {"where": "File manager", "steps": [f"301 for {HOST} except /wp-json", f"Paste in wp-content/mu-plugins/a.php: {code}"]}
         one_for_both = "add_filter( 'rank_math/sitemap/entry', 'strip_slash' );"
-        by_loc = "add_filter( 'rank_math/sitemap/entry', function ( $e ) { $e['loc'] = untrailingslashit( $e['loc'] ); return $e; } );"
+        by_loc = "add_filter( 'rank_math/sitemap/entry', function ( $e ) { $e['loc'] = untrailingslashit( $e['loc'] ); return $e; } ); Then clear the page cache and the sitemap cache."
         self.assertIn("fatal error", self.fails(change=steps(one_for_both)))
         self.assertEqual(self.fails(change=steps(by_loc)), "")
         self.assertIn("the change has code", self.fails(change=steps(by_loc), tested=[]))

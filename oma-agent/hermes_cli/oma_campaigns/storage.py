@@ -134,6 +134,9 @@ def connect_campaign_data(directory: Path, *, write: bool = False):
                 if "person_step" not in columns:
                     # A step only a person can do (a CAPTCHA) on the publisher's open browser tab.
                     conn.execute("ALTER TABLE publications ADD COLUMN person_step TEXT")
+                if "connection_hold" not in columns:
+                    # The platform a draft OMA would approve itself waits for: once connected, OMA approves and sends it.
+                    conn.execute("ALTER TABLE publications ADD COLUMN connection_hold TEXT")
                 if "author" not in columns:
                     # The campaign agent that wrote the current revision, so a reviewer knows whom to ask.
                     conn.execute("ALTER TABLE publications ADD COLUMN author TEXT")

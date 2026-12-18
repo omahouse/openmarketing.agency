@@ -13,7 +13,8 @@ Checks, per step:
  6. The intro title has left before the rising app card reaches it.
  7. Text colours reach their contrast on the backdrop and on the caption pill (from the render's camera.json).
  8. Read text size: the app's read text (the size of the controls the take uses) reaches about 22 px on 9:16 and 15 px
-    on 16:9 for most of the steps (from the camera, no decode).
+    on 16:9 (from the camera, no decode). A 9:16 video fails when the text is 2 px or more under it for a third of the
+    steps; text 1-2 px under is a warn.
 Carousel renders have no camera: only check 1 runs. Low cost: one decode pass at 4 fps, short side 720 px, gray,
 and one of the first 3.6 s at 8 fps for the intro."""
 import sys
@@ -200,10 +201,11 @@ if CAMOK:
         """What is drawn over the app at t (output px): the caption (estimated from its text), the step chip, the speed badge."""
         r, cb, cf = [], L.get('captions'), L.get('capFont')
         for g in camj.get('groups', []):
-            if cb and cf and g['s'] - 0.1 <= t <= g['e'] + 0.1:
-                tw = len(g['text']) * 0.56 * cf['fs']; lines = max(1, math.ceil(tw / max(1, cb['w'] - cf['pad'])))
-                w = min(cb['w'], tw + cf['pad']) * 1.1; h = min(cb['h'], lines * cf['fs'] * cf['lh'] + cf['pad'] / 2) * 1.1
-                cx, cy = cb['x'] + cb['w'] / 2, cb['y'] + cb['h'] / 2; r.append(('caption', (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)))
+            gb = g.get('box') or cb  # a caption moved off the control in use has its own box (studio.mjs)
+            if gb and cf and g['s'] - 0.1 <= t <= g['e'] + 0.1:
+                tw = len(g['text']) * 0.56 * cf['fs']; lines = max(1, math.ceil(tw / max(1, gb['w'] - cf['pad'])))
+                w = min(gb['w'], tw + cf['pad']) * 1.1; h = min(gb['h'], lines * cf['fs'] * cf['lh'] + cf['pad'] / 2) * 1.1
+                cx, cy = gb['x'] + gb['w'] / 2, gb['y'] + gb['h'] / 2; r.append(('caption', (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)))
         vert = H > W; ch_ = chip_at(t)
         if ch_: r.append(('chip', ch_))
         for sp in speed:
@@ -498,7 +500,9 @@ if CAMOK:
 elif not camj:
     warn(f'frame checks skipped: no camera.json in {rdir} (a carousel, or not a studio render); only voice vs action ran')
 # ---------- 8: read text size. The take log has the font size of each control it clicks or types into; the camera
-# says how big a page px is in the output at each moment. A desktop page shown whole in a 9:16 frame reads at 9-13 px.
+# says how big a page px is in the output at each moment. A desktop page shown whole in a 9:16 frame reads at 9-15 px.
+# The rule is "about" 22 px (9:16) / 15 px (16:9): text clearly under it (2 px or more) for a third of the steps fails a
+# 9:16 video; text just under it (1-2 px, the same on a phone) is a warn.
 if CAMOK:
     fs_ = sorted(c['fs'] for c in log.get('clicks', []) + log.get('typing', []) if c.get('fs'))
     if fs_:
@@ -506,13 +510,16 @@ if CAMOK:
         need_px = 22 if H > W else 15
         px = [read_fs * view(i / FPS)[1] for i in range(int(T_IN * FPS), int(T_OUT * FPS))]
         if px:
-            px_s = sorted(px); under = sum(p_ < need_px - 1 for p_ in px) / len(px)
-            res['checks']['read_text_px'] = {'median': round(px_s[len(px_s) // 2], 1), 'low': round(px_s[len(px_s) // 10], 1), 'under_share': round(under, 2), 'want': need_px}
-            msg = (f'layout: the app\'s text shows at {px_s[len(px_s) // 2]:.0f} px (want about {need_px} px) for {under:.0%} of the steps. ')
-            if H > W and under > 0.34:
-                fail(msg + 'Fix: record this video at a narrow page when the app reflows (plan "view": {"w": 600, "h": 850}, see SKILL.md, 9:16 from a wide app), or a format that zooms closer (vertical-follow).')
+            px_s = sorted(px); med = px_s[len(px_s) // 2]
+            small = sum(p_ < need_px - 2 for p_ in px) / len(px)     # clearly small
+            under = sum(p_ < need_px - 1 for p_ in px) / len(px)     # just under
+            res['checks']['read_text_px'] = {'median': round(med, 1), 'low': round(px_s[len(px_s) // 10], 1), 'small_share': round(small, 2), 'under_share': round(under, 2), 'want': need_px}
+            if H > W and small > 0.34:
+                fail(f'layout: the app\'s text is under {need_px - 2} px for {small:.0%} of the steps (median {med:.0f} px, want about {need_px} px). '
+                     'Fix: record this video at a narrow page when the app reflows (plan "view": {"w": 600, "h": 850}, see SKILL.md, 9:16 from a wide app), or a format that zooms closer (vertical-follow).')
             elif under > 0.34 or (H > W and under > 0.1):
-                warn(msg + 'Fix: add zoom actions on the steps where the voice names small text.')
+                warn(f'layout: the app\'s text is under {need_px - 1} px for {under:.0%} of the steps (median {med:.0f} px, want about {need_px} px). '
+                     'Fix when cheap: a zoom action on the steps where the voice names small text.')
 
 # ---------- 7: text colours (studio.mjs records the lowest contrast of each kind of text in camera.json)
 if camj and camj.get('contrast') and L:
