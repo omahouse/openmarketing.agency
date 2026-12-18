@@ -231,10 +231,10 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   assert.match(done, /<span class="qtag">Went out<\/span>/);
   assert.match(done, /href="https:\/\/x\.com\/presentonai\/status\/10"[^>]*>View it on X/);
   assert.doesNotMatch(done, />Approve</);
-  assert.doesNotMatch(done, />(?:Reject|Delete)</, "what went out can't be deleted from here");
+  assert.doesNotMatch(done, />(?:Reject|Cancel)</, "what went out can't be cancelled from here");
   const queued = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Product Launch", skipped: 0,
     items: [{ ...xReply, status: "approved" as const }] }], initial: { campaignId: "launch", publicationId: "x1" } }));
-  assert.match(queued, /<div class="ap-acts"><button type="button" class="cb wh q-cush ml"><svg[^]*?<\/svg>Delete<\/button><\/div>/,
+  assert.match(queued, /<div class="ap-acts"><button type="button" class="cb wh q-cush ml"><svg[^]*?<\/svg>Cancel<\/button><\/div>/,
     "an approved post that hasn't gone out can still be taken back");
 });
 
@@ -249,7 +249,7 @@ test("asks for what a held publication needs: answers, a browser step, a passwor
   assert.match(questions, /has questions about your brand<\/h2>/);
   assert.match(questions, /<label[^>]*>Founding date \(month and year\)<\/label>/);
   assert.match(questions, /name="operation" value="answer"/);
-  assert.match(questions, /<svg[^]*?<\/svg>Delete<\/button>/, "a failed listing can be dropped");
+  assert.match(questions, /<svg[^]*?<\/svg>Cancel<\/button>/, "a failed listing can be dropped");
 
   const browser = open({ ...listing, status: "publishing", directoryCaptcha: "reCAPTCHA",
     personStep: { url: "https://tracxn.com/submit", reason: "Solve the CAPTCHA on Tracxn, then press Done", askedAt: "2035-01-01T08:10:00+00:00" } });

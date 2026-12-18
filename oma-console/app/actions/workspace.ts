@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/dal";
-import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, retryCampaignPublication, unapproveCampaignPublication } from "@/lib/server/agent-publications";
+import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, restoreCampaignPublication, retryCampaignPublication, unapproveCampaignPublication } from "@/lib/server/agent-publications";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
 import { applyCampaignInstructions, readInstructionsVersion, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
@@ -244,7 +244,12 @@ export async function updateCampaignPublicationAction(
       const reason = form.get("reason");
       await deleteCampaignPublication(campaignId, publicationId, { revision: reviewed.revision, approver: user.id,
         ...(typeof reason === "string" && reason.trim() && { reason: reason.trim() }) });
-      return { message: typeof reason === "string" && reason.trim() ? "Skipped. OMA learns from the reason." : "Deleted. It won’t go out." };
+      return { message: typeof reason === "string" && reason.trim() ? "Skipped. OMA learns from the reason."
+        : "It won’t go out. You can put it back from History." };
+    }
+    if (operation === "restore") {
+      await restoreCampaignPublication(campaignId, publicationId, { approver: user.id });
+      return { message: "Put back. It waits for your approval in Approvals." };
     }
     if (operation === "posted") {
       const url = form.get("url");

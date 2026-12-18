@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Cushion } from "@/components/design-system";
 import { OpenStepNote } from "@/components/open-step-note";
@@ -13,6 +14,7 @@ import type { OpenStep } from "@/lib/first-session";
 import type { CalendarPublication, PublicationCalendar } from "@/lib/server/agent-publications";
 import { personPosts, youPostApproved, youPostNote, youPostStatus } from "@/lib/you-post";
 import { BlockedDelivery } from "../approvals/blocked-delivery";
+import { canDelete, DeletePublication } from "../approvals/delete-publication";
 import { canUnapprove } from "../approvals/queue";
 import { UndoApproval } from "../approvals/undo-approval";
 import { CalendarSchedule } from "./calendar-schedule";
@@ -158,6 +160,11 @@ export function CalendarView({ month, days, campaigns, campaign, calendar, error
 export function PublicationDetail({ item, zone, full, onClose }: {
   item: CalendarPublication; zone: string; full: Intl.DateTimeFormat; onClose: () => void;
 }) {
+  const router = useRouter();
+  const [problem, setProblem] = useState("");
+  // A draft has no destination yet, so it can't be approved or cancelled from here.
+  const cancellable = item.status === "draft" ? null
+    : { id: item.id, revision: item.revision, status: item.status, deliveryState: item.deliveryState };
   const when = item.at ? full.format(new Date(item.at)) : "";
   // The owner posts it from their own account: no release time, only when it is still worth posting.
   const person = personPosts(item);
@@ -200,7 +207,11 @@ export function PublicationDetail({ item, zone, full, onClose }: {
       {canUnapprove({ status: item.status, human: item.approvalSource === "human", delivery: item.delivery,
         deliveryState: item.deliveryState }) && <UndoApproval campaignId={item.campaignId} id={item.id} revision={item.revision}
         scheduleVersion={item.scheduleVersion} className="cb wh" onDone={onClose} />}
+      {cancellable && canDelete(cancellable) && <DeletePublication campaignId={item.campaignId} publication={cancellable}
+        label={item.status === "pending_approval" ? "Reject" : "Cancel"} className="cb wh"
+        onDone={() => { onClose(); router.refresh(); }} onError={setProblem} />}
       {item.url && <Cushion asChild size="control"><a href={item.url} target="_blank" rel="noreferrer">View live <ArrowUpRight size={16} strokeWidth={2.4} aria-hidden="true" /></a></Cushion>}
     </div>
+    {problem && <p role="alert" className="ds-problem">{problem}</p>}
   </aside>;
 }

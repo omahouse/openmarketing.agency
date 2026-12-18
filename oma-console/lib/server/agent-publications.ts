@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import {
-  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, deliveryStates, editWorkspacePublication, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
+  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, deliveryStates, restoreWorkspacePublication, editWorkspacePublication, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
@@ -361,6 +361,16 @@ export async function dropCampaignPublication(campaignId: string, id: string, in
 /** Undo a person's approval while nothing has gone out: it waits for approval again, and its delivery card is
  * archived. oma-agent refuses (409) once it is going out, went out or was settled, and in a campaign that approves
  * publications itself. */
+/** Put back a post a person rejected or cancelled, from History. */
+export async function restoreCampaignPublication(campaignId: string, id: string, input: unknown) {
+  if (!workspaceId.safeParse(campaignId).success || !publicationId.safeParse(id).success) {
+    throw new WorkspaceRequestError(404, "Publication not found.");
+  }
+  const reviewed = z.object({ approver: z.string().min(1).max(128) }).safeParse(input);
+  if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
+  return restoreWorkspacePublication(campaignId, id, reviewed.data.approver);
+}
+
 export async function unapproveCampaignPublication(campaignId: string, id: string, input: unknown) {
   if (!workspaceId.safeParse(campaignId).success) throw new WorkspaceRequestError(404, "Publication not found.");
   const reviewed = z.object({ revision: publicationRevision, schedule_version: publicationScheduleVersion,
