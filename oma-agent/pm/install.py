@@ -1031,6 +1031,7 @@ def sync_venv(extras: Optional[list[str]] = None, *, explicit: bool = False,
                        shipped=shipped, frozen=frozen, evict_incompatible_plugins=evict_incompatible_plugins)
         automatic = [*(automatic or ()), *(carried or ())]  # a carried extra is automatic too
         with _venv_install_lock(patient=explicit or repair):
+            _record_install_owner()
             if not repair:
                 from pm.carried_extras import with_pre_pm_baseline
 
@@ -1068,6 +1069,22 @@ def sync_venv(extras: Optional[list[str]] = None, *, explicit: bool = False,
         raise
     finally:
         receipt.finalize(outcome, 0 if outcome == "ok" else 1, token=token)
+
+
+def _record_install_owner() -> None:
+    """Name the checkout this install's state belongs to before anything is built into it.
+
+    Every sync goes through here (``hermes pm install``, ``hermes update``, the OMA release
+    refresh, a plugin's or a lazy extra's sync), so every state it builds carries the record the
+    orphan sweep needs; without it, the state of a removed OMA release is never reclaimed. The
+    record only serves cleanup: failing to write it must not fail the sync."""
+    from pm.environments import install_state_dir, record_install_owner
+
+    root = paths.repo_root()
+    try:
+        record_install_owner(install_state_dir(root), root)
+    except OSError as exc:
+        LOG.warning("could not record the checkout of %s: %s", install_state_dir(root), exc)
 
 
 def _collect_superseded_generations() -> None:

@@ -217,3 +217,87 @@ def test_state_of_a_removed_oma_release_is_reclaimed_at_once(tmp_path, monkeypat
 
     reclaim_unused_dependency_state()  # the gateway's hourly cleanup
     assert not replaced.exists() and current.is_dir() and odd.is_dir()
+
+
+def _unrecorded_release_state(installs, release_root, python_home):
+    """A release state synced before every sync named its checkout: no ``inputs/``, and one
+    environment built on *python_home*."""
+    state = installs / pm.environments.install_key(release_root)
+    venv = state / "environments" / "gen" / "venv"
+    venv.mkdir(parents=True)
+    (venv / "pyvenv.cfg").write_text(f"home = {python_home}\nrelocatable = true\n", encoding="utf-8")
+    (state / "facts.json").write_text("{}", encoding="utf-8")
+    return state
+
+
+def test_unrecorded_state_of_a_removed_oma_release_is_reclaimed(tmp_path):
+    oma = tmp_path / ".oma"
+    installs = oma / "agent" / "installs"
+    releases = oma / "agent-runtime" / "releases"
+    live_root = releases / "dev-live" / "oma-agent"
+    live_root.mkdir(parents=True)
+    python = "tools/python-3.14.9/bin"
+    live = _unrecorded_release_state(installs, live_root, releases / "dev-live" / python)
+    removed = _unrecorded_release_state(installs, releases / "dev-gone" / "oma-agent", releases / "dev-gone" / python)
+    # Built on a Python outside the releases: nothing proves which checkout it belongs to.
+    elsewhere = _unrecorded_release_state(installs, releases / "dev-other" / "oma-agent", tmp_path / "python" / "bin")
+    # Names a removed release, but its key is not that release's checkout: no proof either.
+    foreign = _unrecorded_release_state(installs, tmp_path / "unmounted" / "checkout", releases / "dev-gone" / python)
+
+    assert orphan_install_states(installs) == [removed]
+    assert collect_orphan_install_states(installs) == [removed]
+    assert not removed.exists() and all(p.is_dir() for p in (live, elsewhere, foreign))
+    assert not (live / "inputs").exists()  # a live release's state is only read, never changed
+
+
+@pytest.mark.platforms("posix")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 1)() == 0, reason="root ignores directory modes")
+def test_unrecorded_release_state_takes_its_record_before_its_environments_go(tmp_path):
+    """The proof lives in the environments the removal deletes: a removal that stops part-way
+    must leave a record behind, or the rest of the state is never recognised again."""
+    releases = tmp_path / ".oma" / "agent-runtime" / "releases"
+    releases.mkdir(parents=True)
+    installs = tmp_path / ".oma" / "agent" / "installs"
+    root = releases / "dev-gone" / "oma-agent"
+    state = _unrecorded_release_state(installs, root, releases / "dev-gone" / "tools" / "python" / "bin")
+    stuck = state / "facts-dir"
+    (stuck / "held").mkdir(parents=True)
+    stuck.chmod(0o500)  # its entries cannot be unlinked: the removal stops part-way
+    try:
+        assert collect_orphan_install_states(installs) == []
+        assert not (state / "environments").exists()
+        assert (state / "inputs" / ".project-root").read_text(encoding="utf-8") == str(root.resolve())
+        assert orphan_install_states(installs) == [state]
+    finally:
+        stuck.chmod(0o700)
+    assert collect_orphan_install_states(installs) == [state] and not state.exists()
+
+
+def test_every_sync_records_the_checkout_of_its_state(tmp_path, monkeypatch):
+    """The OMA release refresh, a plugin's sync and a lazy extra all go through
+    ``pm.install.sync_venv``: the state it builds names its checkout, so the sweep can tell once
+    that release is removed. A later sync keeps the record and moves it (a use)."""
+    from types import SimpleNamespace
+
+    from pm import install, paths
+
+    oma = tmp_path / ".oma"
+    root = oma / "agent-runtime" / "releases" / "dev-new" / "oma-agent"
+    root.mkdir(parents=True)
+    monkeypatch.setenv("HERMES_HOME", str(oma / "agent"))
+    monkeypatch.delenv("HERMES_INSTALL_STATE_DIR", raising=False)
+    monkeypatch.setattr(paths, "repo_root", lambda: root)  # what the PM worker does for a release
+    monkeypatch.setattr(install, "_feature_policy", lambda extras, *, repair: (None, None))
+    package = SimpleNamespace(project_root=lambda: root, expected_stamp=lambda enabled, **_: "stamp",
+                              apply=lambda enabled, **_: {})
+    monkeypatch.setattr(install, "get_package", lambda name: package)
+
+    install.sync_venv(explicit=True)
+    state = oma / "agent" / "installs" / pm.environments.install_key(root)
+    record = state / "inputs" / ".project-root"
+    assert record.read_text(encoding="utf-8") == str(root.resolve())
+
+    _age(state, 30)
+    install.sync_venv(explicit=True)
+    assert record.read_text(encoding="utf-8") == str(root.resolve())
+    assert time.time() - (state / "inputs").stat().st_mtime < 3600

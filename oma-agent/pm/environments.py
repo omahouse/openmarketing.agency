@@ -151,6 +151,23 @@ def activation_inputs_dir(project_root: Path) -> Path:
     return install_state_dir(project_root) / "inputs"
 
 
+def record_install_owner(state: Path, project_root: Path) -> None:
+    """Record in *state* the checkout it belongs to (``inputs/.project-root``).
+
+    The orphan sweep (``pm.install_states``) reads it to tell when that checkout is gone. Every
+    dependency sync and every PM pin calls this; ``hermes pm install`` then rewrites the folder
+    with its input stamps. A record that is already there only has its folder's mtime moved: a
+    use, for the sweep's retention clock.
+    """
+    inputs = state / "inputs"
+    record = inputs / ".project-root"
+    if record.is_file():
+        os.utime(inputs)
+        return
+    inputs.mkdir(parents=True, exist_ok=True)
+    record.write_text(str(Path(project_root).resolve()), encoding="utf-8")
+
+
 def activation_input_mtimes(project_root: Path) -> dict[str, int]:
     """Snapshot before installing, so an input edited mid-install records its
     pre-install mtime and the next run re-activates."""

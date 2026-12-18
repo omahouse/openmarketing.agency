@@ -188,6 +188,47 @@ class TestReleaseRefresh:
         assert json.loads(capsys.readouterr().out) == {"state": "current", "ok": True}
 
 
+class TestReleaseStateCleanup:
+    """Each release's refresh leaves a state that names the release. Once a stack update removes a
+    release, the gateway's hourly cleanup removes that state and keeps the live release's."""
+
+    def test_a_replaced_release_state_is_reclaimed_and_the_live_one_stays(self, tmp_path, monkeypatch):
+        import shutil
+        from types import SimpleNamespace
+
+        import pm
+        from pm import environments, install, paths
+
+        oma = tmp_path / ".oma"
+        releases = oma / "agent-runtime" / "releases"
+        old, new = releases / "dev-old" / "oma-agent", releases / "dev-new" / "oma-agent"
+        old.mkdir(parents=True)
+        new.mkdir(parents=True)
+        monkeypatch.setenv("HERMES_HOME", str(oma / "agent"))
+        monkeypatch.delenv("HERMES_INSTALL_STATE_DIR", raising=False)
+        monkeypatch.setattr(pm, "venv_is_current", lambda *, project_root: False)
+        monkeypatch.setattr(install, "_feature_policy", lambda extras, *, repair: (None, None))
+
+        def worker_sync(extras=None, *, explicit, project_root, **rest):
+            # The PM worker runs a release's sync with that release as its root.
+            monkeypatch.setattr(paths, "repo_root", lambda: project_root)
+            package = SimpleNamespace(project_root=lambda: project_root,
+                                      expected_stamp=lambda enabled, **_: "stamp", apply=lambda enabled, **_: {})
+            monkeypatch.setattr(install, "get_package", lambda name: package)
+            install.sync_venv(extras, explicit=explicit, **rest)
+
+        monkeypatch.setattr(pm, "sync_venv", worker_sync)
+        for release in (old, new):
+            assert venv_sync.refresh_release_dependencies(release) == {"state": "synced", "ok": True}
+        states = {release: environments.install_state_dir(release) for release in (old, new)}
+        for release, state in states.items():
+            assert (state / "inputs" / ".project-root").read_text(encoding="utf-8") == str(release.resolve())
+
+        shutil.rmtree(old.parent)  # the stack update removes the replaced release
+        venv_sync.reclaim_unused_dependency_state()  # the gateway's hourly cleanup, in the live release
+        assert not states[old].exists() and states[new].is_dir()
+
+
 class TestCliContract:
     def test_json_output_and_exit_codes(self, tmp_path):
         """post_update and the installers read exactly this."""
