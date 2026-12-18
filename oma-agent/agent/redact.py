@@ -605,8 +605,22 @@ _PYTHON_EXCEPTION_LINE_RE = re.compile(
 # (``"authorization: bearer "``, ``(Authorization: Basic)``) is not a credential: the optional
 # scheme group backs off and would otherwise mask the scheme word itself (#142574).
 _AUTH_SCHEME_WORD = r"(?:bearer|basic|bot|token|digest|negotiate|ntlm|oauth)(?=[`)\],.;:!?]*(?:[\s\"']|$))"
+# A scheme word may open a quoted or backticked value (JS ``Authorization: `Bearer ${key}` ``): the quote joins
+# the scheme group, and a backtick ends the credential like any quote, so the scheme stays and the token is masked.
 _AUTH_HEADER_RE = re.compile(
-    rf"((?:Proxy-)?Authorization:\s*)([A-Za-z][\w.+-]*\s+)?(?!{_AUTH_SCHEME_WORD})([^\s\"']+)", re.IGNORECASE)
+    rf"((?:Proxy-)?Authorization:\s*)([`\"']?[A-Za-z][\w.+-]*\s+)?(?!{_AUTH_SCHEME_WORD})([^\s\"'`]+)", re.IGNORECASE)
+# A template expression or docs placeholder in a header example (``Bearer ${API_KEY}``, ``Bearer $TOKEN``,
+# ``Bearer {{token}}``, ``Bearer <your-token>``, ``Bearer YOUR_API_KEY``) is not a credential: masking it hides
+# nothing and breaks the code sample an article or a reply shows.
+_AUTH_PLACEHOLDER_RE = re.compile(
+    r"(?:\$\{[^{}\s]+\}|\$[A-Za-z_]\w*|\{\{[^{}\s]+\}\}|\{[A-Za-z_][\w.]*\}|<[^<>\s]+>|YOUR_[A-Z0-9_]+|your[-_][a-z0-9_-]+)"
+    r"[),.;:\]]*")
+
+
+def _mask_auth_header(m: re.Match) -> str:
+    if _AUTH_PLACEHOLDER_RE.fullmatch(m.group(3)) or _is_userinfo_placeholder(m.group(3)):
+        return m.group(0)
+    return m.group(1) + (m.group(2) or "") + _mask_token(m.group(3))
 
 # Gate for _AUTH_HEADER_RE: the header-name substring in ANY casing. A mixed-case
 # name (aUtHoRiZaTiOn) contains neither the all-lower nor the all-upper run, so
@@ -1597,7 +1611,7 @@ def redact_credential_shapes(text: str, *, force: bool = False, code_file: bool 
         text = _BASIC_PAIR_ASSIGN_RE.sub(_basic_pair, text)
 
     if _AUTH_GATE_RE.search(text):  # cheapest gate over every casing
-        text = _AUTH_HEADER_RE.sub(lambda m: m.group(1) + (m.group(2) or "") + _mask_token(m.group(3)), text)
+        text = _AUTH_HEADER_RE.sub(_mask_auth_header, text)
 
     if ":" in text:
         text = redact_header_credentials(text)

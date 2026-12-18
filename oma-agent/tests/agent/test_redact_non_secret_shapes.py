@@ -61,3 +61,25 @@ def test_authorization_credential_still_masked(header):
     out = redact_sensitive_text(f'curl -H "{header}{credential}"', force=True)
     assert credential not in out
     assert out.count('"') == 2
+
+
+@pytest.mark.parametrize("text", [
+    "headers: { Authorization: `Bearer ${API_KEY}` },",
+    "headers: { Authorization: `Bearer ${process.env.PRESENTON_API_KEY}` },",
+    'curl -H "Authorization: Bearer $PRESENTON_API_KEY" https://api.example.com',
+    "Authorization: Bearer {{api_key}}",
+    "Authorization: Bearer <your-api-key>",
+    "Authorization: Bearer YOUR_API_KEY",
+    "Authorization: `Bearer`",
+])
+def test_authorization_placeholder_in_a_code_sample_is_kept(text):
+    assert redact_sensitive_text(text, force=True) == text
+
+
+@pytest.mark.parametrize("quote", ["`", '"', "'"])
+def test_quoted_authorization_keeps_the_scheme_and_masks_the_token(quote):
+    credential = "opaque" + "Cred3ntialValue0123456789"
+    out = redact_sensitive_text(f"Authorization: {quote}Bearer {credential}{quote}", force=True)
+    assert credential not in out
+    assert out.startswith(f"Authorization: {quote}Bearer ")
+    assert out.endswith(quote)
