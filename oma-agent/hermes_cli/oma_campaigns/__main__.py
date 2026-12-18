@@ -368,6 +368,9 @@ def main(argv=None) -> int:
     web_inbox.add_argument("directory_id")
     web_inbox.add_argument("email")
     web_inbox.add_argument("--since", type=int, required=True, help="Unix time the sign-up or submission started")
+    commands.add_parser("captcha", help="Find and clear the human checks on a page in this role's browser "
+                        "(scan | solve [--url TEXT] | doctor); prints a JSON report ending with what to do next",
+                        add_help=False).add_argument("solver_args", nargs=argparse.REMAINDER)
     chrome = commands.add_parser("directory-browser",
                                  help="Let the campaign's publisher browse with your Chrome sign-ins (on), or not (off)")
     chrome.add_argument("id")
@@ -526,6 +529,10 @@ def main(argv=None) -> int:
         "directory-browser": _directory_browser,
     }
     args = parser.parse_args(argv)
+    if args.command == "captcha":
+        from .captcha import run as run_captcha
+
+        return run_captcha(args.solver_args)
     try:
         if args.command == "validate":
             record = read_mapping(args.path)
