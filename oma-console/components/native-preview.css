@@ -193,6 +193,10 @@
 .np-facebook .np-fd-head strong { font-size: 15px; }
 .np-facebook .np-fd-head > div > span { color: #65676b; font-size: 13px; }
 .np-facebook .np-fd-text { font-size: 15px; }
+/* Facebook shows one picture whole, centred on a ground as wide as the post, at most 550 high in its 680 column;
+   only a picture taller than 2:3 is cut, top and bottom, to 2:3. */
+.np-facebook .np-fd-media[data-count="1"] { container-type: inline-size; justify-items: center; background: #f0f2f5; }
+.np-facebook .np-fd-media[data-count="1"] img { width: auto; max-width: 100%; max-height: 81cqw; min-width: 54cqw; }
 .np-facebook .np-fd-acts { border-top-color: #ced0d4; color: #65676b; }
 .np-facebook .np-fd-compose span { background: #f0f2f5; box-shadow: none; }
 .np-facebook .np-fd-bubble { border-radius: 18px; background: #f0f2f5; }
