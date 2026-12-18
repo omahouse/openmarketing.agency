@@ -8,8 +8,8 @@ changes in the world it works in). No code decides what counts as new; the team 
 something, and only then records it in ``learnings.md`` and revises the goals or plan with ``plan-save``.
 ``plan-save`` keeps what each revision replaced, and why, in ``plan_changes.json`` for the Console.
 
-``state.yaml`` (done, doing, next) has no step on any card or job. The team lead's SOUL tells it to update the file
-with the small ``oma-campaign-state`` skill before finishing any run that moved work or changed the plan.
+What the team did, is doing and will do next is never written down: ``campaign_status`` reads it live from the
+campaign's board, publications and scheduled jobs.
 
 Saving results queues nothing. ``plan-tools`` reports the latest saved day (``results_through``) next to the day the
 team lead last learned from (``results_learned_through``), and ``plan-save --results-through`` records that it did.

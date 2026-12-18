@@ -8,7 +8,7 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, analytics, monitoring]
-    related_skills: [oma-campaign-learning, oma-campaign-state, oma-activity-watchers]
+    related_skills: [oma-campaign-learning, oma-activity-watchers]
 ---
 
 # OMA Campaign Analytics Skill

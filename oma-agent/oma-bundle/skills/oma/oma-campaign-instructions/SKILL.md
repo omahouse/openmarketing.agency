@@ -8,7 +8,7 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, instructions, souls]
-    related_skills: [oma-campaigns, oma-agents, oma-campaign-state]
+    related_skills: [oma-campaigns, oma-agents, oma-campaign-learning]
 ---
 
 # OMA Campaign Instructions Skill

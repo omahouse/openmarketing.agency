@@ -18,15 +18,15 @@ def board(tmp_path, monkeypatch):
 def test_lead_only_skill_is_refused_on_a_publisher_card(board):
     kb, conn = board
     with pytest.raises(ValueError, match="can't load this skill"):
-        kb.create_task(conn, title="48-hour check", assignee="demo__publisher", skills=["oma-campaign-state"])
+        kb.create_task(conn, title="48-hour check", assignee="demo__publisher", skills=["oma-campaign-learning"])
     assert conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0
 
 
 def test_lead_skill_and_ordinary_skills_are_kept(board):
     kb, conn = board
-    lead = kb.create_task(conn, title="review", assignee="demo__orchestrator", skills=["oma-campaign-state"])
+    lead = kb.create_task(conn, title="review", assignee="demo__orchestrator", skills=["oma-campaign-learning"])
     worker = kb.create_task(conn, title="write", assignee="demo__writer", skills=["answer-write"])
-    assert kb.get_task(conn, lead).skills == ["oma-campaign-state"]
+    assert kb.get_task(conn, lead).skills == ["oma-campaign-learning"]
     assert kb.get_task(conn, worker).skills == ["answer-write"]
 
 
@@ -44,10 +44,10 @@ def test_a_missing_skill_runs_the_card_with_a_note(monkeypatch):
             prompts.append(message)
             return {"final_response": "done", "completed": True}
 
-    context = {"skills": ["oma-campaign-state"], "context": "card context", "goal_mode": False,
+    context = {"skills": ["oma-campaign-learning"], "context": "card context", "goal_mode": False,
                "task_id": "t_1", "run_id": 1}
     result = session_kanban._run_task_turns(_Agent(), {"text": "do the check"}, [], context)
     assert result["final_response"] == "done"
     assert len(prompts) == 1
-    assert "oma-campaign-state" in prompts[0] and "Do the card without them" in prompts[0]
+    assert "oma-campaign-learning" in prompts[0] and "Do the card without them" in prompts[0]
     assert prompts[0].endswith("do the check")

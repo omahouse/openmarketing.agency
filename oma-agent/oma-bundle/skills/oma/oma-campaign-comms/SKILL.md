@@ -1,28 +1,28 @@
 ---
 name: oma-campaign-comms
 description: Read other campaigns' state and learnings, and message their team leads to ask, share or answer, when work touches a shared account, audience, topic, launch or venue.
-version: 0.1.0
+version: 0.2.0
 author: Open Marketing Agency (OMA)
 license: MIT
 platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [oma, campaigns, coordination, messaging]
-    related_skills: [oma-campaign-state, oma-campaign-learning, oma-campaigns]
+    related_skills: [oma-campaign-learning, oma-campaigns]
 ---
 
 # OMA Campaign Comms Skill
 
 Campaigns run as separate teams with their own boards. This skill is how they communicate: the default agent and
-each campaign's team lead read what the other campaigns did, are doing and will do next (`state.yaml`) and know
-(`learnings.md`), and message another campaign's team lead to ask a question or share something it needs. It never
+each campaign's team lead read what the other campaigns did, are doing and will do next (OMA reads it live from
+each campaign's board, publications and schedules) and know (`learnings.md`), and message another campaign's team lead to ask a question or share something it needs. It never
 changes another campaign: a message is advice the other team weighs against its own goals.
 
 ## When to Use
 
 - A team lead's decision touches another campaign's ground: the same account, audience, topic, launch or venue.
 - A team lead is about to test something another campaign may already have tried.
-- A question only another team can answer, and its `state.yaml` and `learnings.md` don't.
+- A question only another team can answer, and its state and `learnings.md` don't.
 - A finding or change another team must know: a result on a shared audience, a new schedule, an account, a
   launch date.
 - A clash between two campaigns that the team leads should settle.
@@ -30,8 +30,8 @@ changes another campaign: a message is advice the other team weighs against its 
 - The default agent is asked what the campaigns are doing, what they have learned or whether they clash, or to pass
   a person's request or news to a campaign.
 
-Don't use for: your own campaign's state (`oma-campaign-state`) or memory and plan (`oma-campaign-learning`, which reads them
-through `plan-tools`), routine runs that touch nothing another campaign works on, or handing your own work to another
+Don't use for: your own campaign's board, memory and plan (your own board, and `oma-campaign-learning`, which reads
+them through `plan-tools`), routine runs that touch nothing another campaign works on, or handing your own work to another
 team.
 
 ## Prerequisites
@@ -46,8 +46,8 @@ the caller's identity from the active profile. `<id>` is a campaign id from `cam
 
 | Command | What it gives you |
 | --- | --- |
-| `campaigns` | `you`: the caller's own campaign id (`null` for the default agent). `campaigns`: every installed campaign with `id`, `name`, `description`, `lifecycle_state`, `mode`, `goals`, `state_updated_at` and `learnings_updated_at` (`null` when the file was never written). Drafts and incomplete installs are left out. |
-| `campaign-state <id>` | Everything in `campaigns` for one campaign, plus its `plans`, its `tools` (each with `connected`) and `state`: its `state.yaml` as `done` (finished recently), `doing` (in progress, with the accounts, audiences and schedules in use) and `next` (coming up, with dates), or `null` when it has none. `state_error` says why OMA couldn't read the file. For your own campaign it also gives `state_path`, the file you keep (`oma-campaign-state`). |
+| `campaigns` | `you`: the caller's own campaign id (`null` for the default agent). `campaigns`: every installed campaign with `id`, `name`, `description`, `lifecycle_state`, `mode`, `goals` and `learnings_updated_at` (`null` when the file was never written). Drafts and incomplete installs are left out. |
+| `campaign-state <id>` | Everything in `campaigns` for one campaign, plus its `plans`, its `tools` (each with `connected`) and `state`, read live from its board, publications and scheduled jobs when you ask: `done` (cards completed and posts published in the last 7 days, newest first), `doing` (cards running, blocked with their `reason`, or ready, and posts being sent), `next` (approved or held posts with their `platform`, `account` and time, and each scheduled job's next run, soonest first), `awaiting_approval` (drafts waiting for a person) and `as_of`. Each item has `source` (`card`, `publication` or `job`), `summary`, `status`, `at` (UTC) and, for cards and jobs, the `role`. Each list holds at most 10. |
 | `campaign-learnings <id>` | `learnings`, the text of its `learnings.md` (what it knows about its audience, channels, content and access), and `learnings_updated_at`. |
 | `message <id> --kind ask\|share --title "<one line>" < <file>` | Sends the file's plain text (at most 4000 characters; title at most 120) to that campaign's team lead. `ask` needs a reply; `share` takes none. Answers with `message_id`, `kind`, `to` and `delivered_card`. |
 | `message-reply <message_id> < <file>` | Team lead only: answers a question sent to your campaign, once. Answers with `message_id`, `reply_id` and `delivered_card` (the "replied" card on an asking team lead's board; `null` when the default agent asked). |
@@ -63,20 +63,21 @@ on the recipient team lead's own board. It waits there while that campaign is pa
    such as a launch date.
 2. **Read what they are doing.** Run `campaign-state <id>` for each one you kept. In its `doing` and `next`, look
    for the same account at nearby times, the same audience or venue, the same topic, or a launch date close to
-   yours. A `null` `state` means that team hasn't written one yet (or, with `state_error`, wrote one OMA can't
-   read): judge from its goals and plans, and don't assume the ground is free.
+   yours: each publication in `next` names its `platform`, `account` and `at`, so compare those with your own
+   slots. Empty lists mean nothing is queued or scheduled right now, not that the ground is free: judge from its
+   goals and plans too.
 3. **Read what they know** with `campaign-learnings <id>` when you are about to test or decide something their
    learnings may already answer. Skip it when `learnings_updated_at` is `null`.
 4. **Choose: act, ask or share.**
    - **Act inside your own campaign** when reading settled it: avoid a clash (a different slot, venue, topic or
      account), build on their work, or reuse a finding instead of testing it again. If you rely on their finding,
      add it to your own `learnings.md` with whose it is (`(from the newsletter campaign's learnings)`).
-   - **Ask** when you need something only that team can tell you and its files don't: whether it still posts at
-     a slot, when its launch is, what a test of theirs showed. Check `messages --open` first: one question to a
-     campaign may be open at a time.
-   - **Share** when this run found or changed something their work depends on. Your `state.yaml` records it, but
-     they read it only when they choose to; a share puts it on their board.
-   - **Send nothing** when their `state.yaml` or `learnings.md` already answers it, or nothing of theirs is touched.
+   - **Ask** when you need something only that team can tell you and its state and learnings don't: whether it
+     still posts at a slot, when its launch is, what a test of theirs showed. Check `messages --open` first: one
+     question to a campaign may be open at a time.
+   - **Share** when this run found or changed something their work depends on. Your board and publications show
+     it, but they read them only when they choose to; a share puts it on their board.
+   - **Send nothing** when their state or `learnings.md` already answers it, or nothing of theirs is touched.
 
    Done when you can name each campaign you checked and whether you acted, asked, shared or did nothing.
 5. **Write the message.** The title is one line that reads after "The <campaign> team lead asks:" (or "shares:")
@@ -86,8 +87,8 @@ on the recipient team lead's own board. It waits there while that campaign is pa
 
    ```text
    Title: Can we take X @acme at 12:00 UTC from Dec 18?
-   We start two comparison-page posts a day on X @acme from Dec 18. Your state.yaml's doing lists posts at 9:00
-   and 16:00 UTC, so we planned 12:00 and 19:00. Do any of your scheduled posts or replies use 12:00 or 19:00?
+   We start two comparison-page posts a day on X @acme from Dec 18. Your next posts on X @acme go out at 9:00
+   and 16:00 UTC, so we planned 12:00 and 19:00. Do any of your planned posts or replies use 12:00 or 19:00?
    We need to know by Dec 17 to keep or move the slots.
    ```
 
@@ -139,8 +140,8 @@ completion says what the message changed, if anything.
   message, a title over 120 characters and a body over 4000.
 - Reading another campaign or messaging it does not authorize changing its work, accounts, schedule or files.
 - Don't read every campaign on every run; read the ones the decision touches.
-- A `state.yaml` can lag behind the team's work. Check `state_updated_at`; an old one means it may not show the
-  latest work, which is a good reason to ask.
+- `state` shows only what is on the board, saved as a publication or scheduled. Plans a team hasn't queued yet are
+  in its `plans` and `learnings`, or only in its team lead's head: ask when it matters.
 
 ## Verification
 

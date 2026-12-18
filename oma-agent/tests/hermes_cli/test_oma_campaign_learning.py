@@ -77,8 +77,8 @@ def test_the_team_lead_revises_goals_with_a_reason_and_keeps_what_they_replaced(
     code, read = run(main, capsys, "plan-tools", "demo")
     assert [change["reason"] for change in read["recent_changes"]] == [reason]
     (path.parent / "learnings.md").write_text("- 2026-12-11 · Comparison pages convert best.\n", encoding="utf-8")
-    (path.parent / "state.yaml").write_text(
-        "done: [Notion page went live.]\ndoing: []\nnext: ['Coda page: Dec 22.']\n", encoding="utf-8")
+    # A state file an older OMA had the team lead keep is ignored; the state is read live from the campaign's records.
+    (path.parent / "state.yaml").write_text("done: [Notion page went live.]\ndoing: []\nnext: []\n", encoding="utf-8")
     code, read = run(main, capsys, "plan-tools", "demo")
     assert "Comparison pages convert best" in read["learnings"] and read["learnings_path"].endswith("learnings.md")
 
@@ -92,7 +92,9 @@ def test_the_team_lead_revises_goals_with_a_reason_and_keeps_what_they_replaced(
     assert change["reason"] == reason
     assert change["goals"] == ["Measure demand"] and change["plans"] == ["Review evidence"]
     assert "Comparison pages convert best" in projected["learnings"]
-    assert projected["state"] == {"done": ["Notion page went live."], "doing": [], "next": ["Coda page: Dec 22."]}
+    assert {key: projected["state"][key] for key in ("done", "doing", "next")} == {"done": [], "doing": [], "next": []}
+    assert projected["state"]["asOf"] and projected["state"]["awaitingApproval"] == 0
+    assert read["state"]["as_of"] and "state_path" not in read
 
 
 def test_plan_save_names_only_the_items_a_revision_edited(campaign, capsys, monkeypatch):
@@ -180,7 +182,7 @@ def test_saved_results_queue_no_card_and_each_run_reads_only_newer_ones(campaign
     assert orchestrator_cards("oma-new-results") == []
 
 
-def test_no_card_carries_learning_or_state_and_only_the_team_lead_soul_says_when_to(campaign, capsys):
+def test_no_card_carries_learning_and_no_soul_asks_to_write_the_state(campaign, capsys):
     home, _, main = campaign
     assert main(["lifecycle", "demo", "resumed"]) == 0
     with connect_closing(board="campaign-demo") as conn:
@@ -192,18 +194,19 @@ def test_no_card_carries_learning_or_state_and_only_the_team_lead_soul_says_when
     cards = {card.created_by: card.body or "" for card in orchestrator_cards()
              if (card.created_by or "").startswith(("oma-completion", "oma-block"))}
     assert set(cards) >= {"oma-completion-follow-up", "oma-block-triage"}
-    assert not any(skill in body for body in cards.values() for skill in ("oma-campaign-learning", "oma-campaign-state"))
-    # The rules live in the team lead's code-managed SOUL section, which sync rewrites for every campaign.
+    assert not any("oma-campaign-learning" in body for body in cards.values())
+    # The rules live in the team lead's code-managed SOUL section, which sync rewrites for every campaign. Nothing
+    # tells it to write the campaign's state: OMA reads that live.
     lead = (home / "profiles/demo__orchestrator/SOUL.md").read_text(encoding="utf-8")
-    assert "## Campaign state and other campaigns" in lead
-    assert all(name in lead for name in ("state-status", "oma-campaign-state", "oma-campaign-comms",
-                                         "oma-activity-watchers", "oma-campaign-analytics"))
+    assert "## Other campaigns, activity and analytics" in lead
+    assert all(name in lead for name in ("oma-campaign-comms", "oma-activity-watchers", "oma-campaign-analytics"))
+    assert not any(name in lead for name in ("state-status", "state-save", "oma-campaign-state", "state.yaml"))
     # The team lead hands analytics changes to the analyst, which saves the plan and its collectors.
     assert "assign a Kanban task to the campaign's analyst (`demo__analyst`)" in lead
     assert "analytics-plan-save" not in lead
     assert "analytics-plan-save demo" in (home / "profiles/demo__analyst/SOUL.md").read_text(encoding="utf-8")
     worker = (home / "profiles/demo__worker/SOUL.md").read_text(encoding="utf-8")
-    assert "## Campaign state and other campaigns" not in worker
+    assert "## Other campaigns, activity and analytics" not in worker
     for role in ("worker", "publisher", "analyst"):
         soul = (home / f"profiles/demo__{role}/SOUL.md").read_text(encoding="utf-8")
         assert "oma-activity-watchers" not in soul and "oma-campaign-analytics" not in soul
