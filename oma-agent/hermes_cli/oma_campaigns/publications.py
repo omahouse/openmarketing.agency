@@ -373,6 +373,10 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
             item["can_post_now"] = True
         if item["status"] == "publishing" and item["task_id"] and states is not None and state != "running":
             item["needs_verification"] = True
+        # A person's step stands only while its card can still carry on from it; a card closed meanwhile (its listing
+        # redrafted, say) leaves nothing for the person to do.
+        if item.get("person_step") and states is not None and state not in _STEP_CARD_STATES:
+            item.pop("person_step")
     return {"campaign_id": campaign_id, "mode": mode,
             "publications": publications,
             "next_cursor": rows[limit - 1]["seq"] if len(rows) > limit else None}
@@ -396,6 +400,8 @@ def _publication_task_states(home: Path, board: str, task_ids: list[str]) -> dic
 
 
 _CALENDAR_SPAN = timedelta(days=62)
+# Card states from which a publisher still carries on after a person's step (asking, held for a retry, or queued).
+_STEP_CARD_STATES = frozenset({"running", "scheduled", "ready", "todo", "blocked"})
 _CALENDAR_LIMIT = 500
 # Only these go out without a release time (once approved), so the calendar lists them as unscheduled.
 _OPEN_STATUSES = ("draft", "pending_approval", "approved", "publishing")
@@ -1920,12 +1926,18 @@ def finish_person_step(home: Path, campaign_id: str, publication_id: str, revisi
 
 
 def active_person_step(home: Path, campaign_id: str, publication_id: str) -> dict | None:
-    """The open step a person may work on in the publisher's browser, read-only."""
-    directory, _config = _campaign(home, campaign_id)
+    """The open step a person may work on in the publisher's browser, read-only (only while its card can carry on)."""
+    directory, config = _campaign(home, campaign_id)
     with connect_campaign_data(directory) as conn:
         row = _row(conn, publication_id) if conn else None
         step = _person_step(row) if row is not None and row["status"] == "publishing" else None
-        return None if not step or step.get("done_at") else step
+    if row is None or not step or step.get("done_at"):
+        return None
+    board = config.get("kanban_board")
+    states = _publication_task_states(home, board, [row["task_id"]]) if board and row["task_id"] else None
+    if states is not None and states.get(row["task_id"], (None, False))[0] not in _STEP_CARD_STATES:
+        return None
+    return step
 
 
 # A step in the publisher's browser on a card that delivers no publication yet: signing up on a directory to read

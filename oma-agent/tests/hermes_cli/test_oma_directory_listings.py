@@ -675,6 +675,27 @@ def _claimed_browser_listing(home, platform="tracxn-com"):
     return publication_id, publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)["claim_token"]
 
 
+def test_a_persons_step_on_a_closed_card_is_no_longer_shown(directory_campaign):
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    publications.ask_person(home, "demo", PUBLISHER, publication_id, 1, token, "https://tracxn.com/sign-in",
+                            "Solve the CAPTCHA on Tracxn's sign-in", wait=0)
+
+    def listed():
+        page = publications.list_publications(home, "demo", id=publication_id)
+        return page["publications"][0]
+
+    assert listed()["person_step"]["url"] == "https://tracxn.com/sign-in"
+    assert publications.active_person_step(home, "demo", publication_id)
+    # The listing was redrafted and its card closed: nothing is left for the person to do.
+    with connect_closing(board="campaign-demo") as conn:
+        [card] = kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER)
+        assert kanban_db.complete_task(conn, card.id, summary="Replaced by a new draft.",
+                                       expected_run_id=card.current_run_id)
+    assert "person_step" not in listed()
+    assert publications.active_person_step(home, "demo", publication_id) is None
+
+
 def test_a_browser_listing_cut_off_mid_delivery_is_taken_over_by_its_cards_next_run(directory_campaign):
     home, _ = directory_campaign
     publication_id, token = _claimed_browser_listing(home)
