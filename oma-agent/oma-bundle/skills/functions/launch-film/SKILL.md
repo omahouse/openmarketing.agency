@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 12
+version: 13
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v12)
+# Launch film (v13)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 
@@ -119,6 +119,12 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
    `tempo.py` on a proxy (`cinetic-studio` `references/effects.md` § Review the weak seconds): tighten the weakest
    passage, cut a held screen where nothing new happens. These are measurements, not a score: this function has no
    judge and no score, and skips cinetic's rubric score and polish-loop scoring.
+   Then look at the film beside the example. `references/example/` holds a finished film made on this stage for a
+   made-up brand: `example-sheet.jpg` (one frame a second) and a full-size still of each beat (`01-problem.jpg` …
+   `08-end-card.jpg`). Make the same sheet of your preview (`fps=1,scale=480:-1,tile=9x5`) and, with the vision tool,
+   set each of your beats beside the example's: how much of the frame the product fills, how big its words read, one
+   subject per beat, the framing changing from beat to beat, the result filling the frame, the end card. Fix every
+   beat where yours falls short, and render again. Match the craft, never its words, colours or data.
 6. Render the final and publish it with its stills as the `launch-film` preview.
 7. Copy the final to `OUT/film.mp4` and the credits to `OUT/CREDITS.md` (music, sound, logos, pictures, with their
    licences). Make the vertical cut: `python3 -I scripts/launch_assets.py vertical OUT/film.mp4 OUT/film-9x16.mp4`.
