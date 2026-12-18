@@ -28,14 +28,14 @@ def _upload(home: Path, name: str, content: bytes, kind: str = "text/plain", are
     return uploads.save(home, {"name": name, "type": kind, "content": b64encode(content).decode()}, area)
 
 
-def _start(home: Path, size: int, name: str = "notes.txt", kind: str = "text/plain") -> str:
-    started = uploads.start(home, {"name": name, "type": kind, "size": size})
+def _start(home: Path, size: int, name: str = "notes.txt", kind: str = "text/plain", area: str = "chat") -> str:
+    started = uploads.start(home, {"name": name, "type": kind, "size": size}, area)
     assert started == {"id": started["id"], "received": 0} and uploads.UPLOAD_ID.fullmatch(started["id"])
     return started["id"]
 
 
-def _send(home: Path, upload_id: str, offset: int, chunk: bytes) -> dict:
-    return uploads.append(home, upload_id, offset, BytesIO(chunk), len(chunk))
+def _send(home: Path, upload_id: str, offset: int, chunk: bytes, area: str = "chat") -> dict:
+    return uploads.append(home, upload_id, offset, BytesIO(chunk), len(chunk), area)
 
 
 def _refused(call, *args) -> tuple[int, str]:
@@ -291,6 +291,53 @@ def test_unfinished_uploads_go_a_day_after_their_last_chunk_and_finished_ones_af
     assert _send(tmp_path, active, 4, b"efgh")["received"] == 8
 
 
+@pytest.mark.parametrize("name, kind", [
+    ("dress-back.jpg", "image/jpeg"), ("fitting.mov", "video/quicktime"), ("lookbook.pdf", "application/pdf"),
+    ("shoot.zip", ""),
+])
+def test_a_kept_file_may_be_any_file_up_to_1_gb(tmp_path, roomy_disk, name, kind):
+    _start(tmp_path, uploads.KEPT_MAX, name, kind, "onboarding")
+    assert _refused(uploads.start, tmp_path, {"name": name, "type": kind, "size": uploads.KEPT_MAX + 1},
+                    "onboarding") == (413, "Upload files up to 1 GB each.")
+
+
+def test_a_kept_file_sent_in_chunks_is_kept_listed_and_found_by_its_id(tmp_path):
+    content = PNG + bytes(range(256)) * 4
+    upload_id = _start(tmp_path, len(content), "../Dress worn (1).png", "image/png", "onboarding")
+    assert _refused(_send, tmp_path, upload_id, 0, content[:100]) == (404, GONE), "a chat chunk can't reach it"
+    assert _send(tmp_path, upload_id, 0, content[:100], "onboarding") == {"id": upload_id, "received": 100}
+    assert uploads.list_uploads(tmp_path) == {"uploads": []}, "an unfinished file isn't listed yet"
+    finished = _send(tmp_path, upload_id, 100, content[100:], "onboarding")
+    path = tmp_path / "oma" / "uploads" / "onboarding" / upload_id / "Dress worn (1).png"
+    assert finished == {"id": upload_id, "path": str(path), "name": path.name, "size": len(content),
+                        "type": "image/png", "received": len(content)}
+    assert path.read_bytes() == content and os.listdir(path.parent) == [path.name]
+    assert [item["id"] for item in uploads.list_uploads(tmp_path)["uploads"]] == [upload_id]
+    assert uploads.onboarding_file(tmp_path, upload_id) == path
+    assert b64decode(uploads.read_upload(tmp_path, upload_id)["content"]) == content
+
+
+def test_a_kept_file_too_large_for_one_reply_is_listed_but_not_served(tmp_path, monkeypatch):
+    saved = _upload(tmp_path, "fitting.mp4", b"x" * 64, "video/mp4", "onboarding")
+    monkeypatch.setattr(uploads, "MAX_BYTES", 63)
+    assert [item["size"] for item in uploads.list_uploads(tmp_path)["uploads"]] == [64]
+    assert _refused(uploads.read_upload, tmp_path, saved["id"]) == (413, "This file is too large to show here.")
+
+
+def test_unfinished_kept_files_go_a_day_after_their_last_chunk_but_finished_ones_stay(tmp_path):
+    now = time.time()
+    kept = tmp_path / "oma" / "uploads" / "onboarding"
+    stalled, finished_id = _start(tmp_path, 8, area="onboarding"), _start(tmp_path, 2, area="onboarding")
+    _send(tmp_path, stalled, 0, b"abcd", "onboarding")
+    finished = Path(_send(tmp_path, finished_id, 0, b"ok", "onboarding")["path"]).parent
+    for folder, seconds in ((kept / stalled, (uploads.STALE_HOURS + 1) * 3600),
+                            (finished, (uploads.KEEP_DAYS + 1) * 86_400)):
+        for path in [*folder.iterdir(), folder]:
+            os.utime(path, (now - seconds, now - seconds))
+    _start(tmp_path, 1, area="onboarding")
+    assert not (kept / stalled).exists() and finished.exists()
+
+
 def test_the_console_sends_a_file_in_chunks_through_the_workspace_server(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     key = "a" * 64
@@ -336,6 +383,16 @@ def test_the_console_sends_a_file_in_chunks_through_the_workspace_server(tmp_pat
                 "id": upload_id, "path": str(tmp_path / "oma" / "uploads" / "chat" / upload_id / "launch.mp4"),
                 "name": "launch.mp4", "size": len(content), "type": "video/mp4", "received": len(content)}
             assert Path(finished["path"]).read_bytes() == content
+            kept = {"name": "shoot.mov", "type": "video/quicktime", "size": 5}
+            assert call(uploads.KEPT_CHUNKED_PATH, {**kept, "size": uploads.KEPT_MAX + 1}) == (
+                413, {"message": "Upload files up to 1 GB each."})
+            status, started = call(uploads.KEPT_CHUNKED_PATH, kept)
+            assert status == 200 and started["received"] == 0
+            assert put(started["id"], 0, b"abcde") == (404, {"message": GONE}), "a chat chunk can't reach a kept file"
+            status, finished = call(f"{uploads.KEPT_CHUNKED_PATH}/{started['id']}?offset=0", b"abcde", "PUT",
+                                    "application/octet-stream")
+            assert status == 200 and finished["path"] == str(
+                tmp_path / "oma" / "uploads" / "onboarding" / started["id"] / "shoot.mov")
             monkeypatch.setattr(uploads, "CHUNK_MAX", 4)
             assert put(upload_id, 0, b"12345")[0] == 413
         finally:

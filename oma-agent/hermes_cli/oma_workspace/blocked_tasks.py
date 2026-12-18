@@ -46,7 +46,7 @@ def _questions(value) -> list[dict]:
     out = []
     for item in value if isinstance(value, list) else []:
         if isinstance(item, dict) and isinstance(item.get("label"), str) and item["label"].strip():
-            kind = item.get("type") if item.get("type") in ("text", "yes_no", "link") else "text"
+            kind = item.get("type") if item.get("type") in ("text", "yes_no", "link", "files") else "text"
             out.append({"label": progress_content(item["label"], 200), "type": kind,
                         "hint": progress_content(item.get("hint") or "", 200), "optional": item.get("optional") is True})
     return out[:8]

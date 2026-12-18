@@ -138,6 +138,14 @@ def test_a_blocker_can_ask_a_form_and_the_answers_reach_the_worker_as_lines(work
         assert "Docker image v0.9.13" in kb.build_worker_context(conn, worker)
 
 
+def test_a_question_may_ask_for_files(worker):
+    photos = {"label": "Photos of the dresses worn?", "type": "files", "hint": "Phone photos are enough.",
+              "optional": True}
+    assert "error" not in _block(kind="needs_input", questions=[photos])
+    _, shown = _detail(worker)
+    assert shown["block"]["questions"] == [{**photos}]
+
+
 def test_questions_are_checked(worker):
     assert "error" in _block(kind="needs_input", questions=[{"label": "Pick", "type": "colour"}])
     assert "error" in _block(kind="needs_input", questions=[{"label": "Same"}, {"label": "same"}])
