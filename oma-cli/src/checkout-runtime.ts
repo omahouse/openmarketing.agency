@@ -77,11 +77,18 @@ export function checkoutConsoleSource(dir: string, source = join(dir, 'oma-conso
   return path;
 }
 
-// A checkout made with umask 002 leaves the startup script group-writable; dev-install removes that write access
-// for the caller's own regular file, and returns the path it changed.
-export function secureConsoleStartup(dir: string) {
-  const startup = consoleStartup(dir), entry = stat(startup);
-  if (!entry?.isFile() || entry.uid !== process.geteuid?.() || !(entry.mode & 0o022)) return undefined;
-  chmodSync(startup, entry.mode & 0o755);
-  return startup;
+/**
+ * The oma-captcha Camofox plugin in this checkout, when it is safe to load: the browser server runs it with every
+ * role's sessions in reach, so the folder and its files must be real (no links), owned by the checkout's owner and
+ * writable by no one else. Anything else leaves the plugin out (agents then clear checks without it).
+ */
+export function checkoutCaptchaPlugin(dir: string): string | undefined {
+  const path = join(dir, 'oma-captcha', 'camofox-plugin', 'oma-captcha');
+  const owner = process.geteuid?.();
+  for (const file of [path, join(path, 'index.js'), join(path, 'plugin.json'), join(path, 'enable.cjs')]) {
+    const entry = stat(file);
+    if (!entry || entry.uid !== owner || (entry.mode & 0o022) || realpathSync(file) !== file) return undefined;
+    if (file === path ? !entry.isDirectory() : !entry.isFile()) return undefined;
+  }
+  return path;
 }

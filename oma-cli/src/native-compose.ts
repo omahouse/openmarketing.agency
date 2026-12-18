@@ -116,10 +116,13 @@ export const camofoxHealthProbe = "fetch('http://127.0.0.1:9377/health').then(as
 // Watch can copy an entire changed directory without checking its descendants against ignores.
 const consoleWatchPaths = ['app', 'components', 'lib', 'public', 'scripts', 'next.config.ts', 'proxy.ts', 'tsconfig.json'];
 
-export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, devSource, bridgeDev = false, ingressBackend }: {
+export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, devSource, bridgeDev = false, ingressBackend, captchaPlugin }: {
   consoleImage: string; camofox?: string; uid: number; gid: number; settings: NativeSettings; devSource?: string; bridgeDev?: boolean; ingressBackend?: ConsoleBackend;
+  /** The oma-captcha Camofox plugin folder in a source checkout: mounted read-only and switched on. */
+  captchaPlugin?: string;
 }) {
   if (devSource && !isAbsolute(devSource)) throw new Error('Console watch source must be absolute.');
+  if (captchaPlugin && !isAbsolute(captchaPlugin)) throw new Error('The CAPTCHA plugin folder must be absolute.');
   if (!Number.isInteger(uid) || uid < 1 || !Number.isInteger(gid) || gid < 1) throw new Error('Console must run as non-root.');
   const ports = settings.ports;
   const agentHost = bridgeDev ? 'host.docker.internal' : '127.0.0.1';
@@ -178,11 +181,15 @@ export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, d
       environment: { CAMOFOX_API_KEY: '${OMA_CAMOFOX_API_KEY:-}', CAMOFOX_ACCESS_KEY: '${OMA_CAMOFOX_API_KEY:-}',
         TAB_INACTIVITY_MS: '1800000', SESSION_TIMEOUT_MS: '3600000', BROWSER_RSS_RESTART_THRESHOLD_MB: '3072',
         MAX_OLD_SPACE_SIZE: '1024',
-        ENABLE_VNC: '1', VNC_BIND: '0.0.0.0', VNC_RESOLUTION: '1920x1080', VNC_PASSWORD: '${OMA_CAMOFOX_SCREEN_PASSWORD:-}' },
+        ENABLE_VNC: '1', VNC_BIND: '0.0.0.0', VNC_RESOLUTION: '1920x1080', VNC_PASSWORD: '${OMA_CAMOFOX_SCREEN_PASSWORD:-}',
+        // OMA's CAPTCHA solver works inside challenge frames through this plugin (oma-captcha/camofox-plugin). Camofox
+        // loads only plugins its config lists, so the plugin's preload adds itself to the image's list first.
+        ...(captchaPlugin ? { OMA_CAPTCHA_PLUGIN: '1', NODE_OPTIONS: '--require /app/plugins/oma-captcha/enable.cjs' } : {}) },
       // Each role's sign-ins (cookies, site storage), which Camofox saves when a session starts or ends and at
       // shutdown, and loads into the next session. Kept on a volume so a recreated or crashed container doesn't sign
       // every role out and make each site's bot check (Cloudflare) start over on a stranger.
-      volumes: ['camofox-profiles:/root/.camofox/profiles'],
+      volumes: ['camofox-profiles:/root/.camofox/profiles',
+        ...(captchaPlugin ? [{ type: 'bind', source: literal(captchaPlugin), target: '/app/plugins/oma-captcha', read_only: true, bind: noChown }] : [])],
       healthcheck: { test: ['CMD', 'node', '-e', camofoxHealthProbe], interval: '10s', timeout: '5s', retries: 15, start_period: '30s' },
     } } : {}),
   }, ...(camofox ? { volumes: { 'camofox-profiles': {} } } : {}), ...(camofox || ingressBackend ? { networks: {
