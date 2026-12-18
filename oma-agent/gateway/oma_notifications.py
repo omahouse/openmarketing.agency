@@ -40,9 +40,9 @@ _PLATFORMS = frozenset(("telegram", "slack", "whatsapp_cloud", "whatsapp", "disc
 _PERSONAL_BOTS = ("telegram", "discord", "slack", "signal")
 _ACTION_KINDS = frozenset(("approval", "blocker"))
 _CONSOLE_KINDS = ("console_input", "tool_approval")
-_KINDS: tuple[AlertKind, ...] = ("approval", "blocker", "incident", "input", "launch", *_CONSOLE_KINDS)
+_KINDS: tuple[AlertKind, ...] = ("approval", "blocker", "incident", "input", "launch", "model_budget", *_CONSOLE_KINDS)
 # Informational alerts: nothing to act on, so no alert code is kept for replies.
-_INFO_KINDS = frozenset(("launch",))
+_INFO_KINDS = frozenset(("launch", "model_budget"))
 _ACTION_DM_REQUIRED = "Use an OMA-authorized direct chat for this action."
 _INTERVAL = 15
 _SEND_TIMEOUT = 12

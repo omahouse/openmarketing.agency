@@ -2375,7 +2375,12 @@ def campaign_progress(root, campaign_id):
     except WorkspaceError:
         # Keep native schedules available during an independent Kanban failure.
         pass
-    return {"board": board, "schedule": campaign_schedule(root, campaign_id, data)}
+    progress = {"board": board, "schedule": campaign_schedule(root, campaign_id, data)}
+    from .model_budget import projection as model_budget
+    # Workspace-wide, but shown where the held-back cards are: the model account ran out of money.
+    if (budget := model_budget(root.parent)) is not None:
+        progress["modelBudget"] = budget
+    return progress
 
 
 def campaign_agent_activity(root, campaign_id, request):

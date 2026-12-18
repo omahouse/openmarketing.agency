@@ -1254,3 +1254,56 @@ def test_chat_notes_keep_the_newest_messages_of_the_last_week(workspace):
     notes = oma_chat_notes.take(home, "telegram", USER)
     assert [note["content"] for note in notes] == [f"alert {index}" for index in range(5, 45)]
     assert oma_chat_notes.take(home, "telegram", USER) == []
+
+
+def _model_run(task_id, outcome, *, started, ended, billing=False):
+    from hermes_cli.kanban_db_dispatch import PROVIDER_BILLING_MARKER
+
+    with connect_closing(board="default") as conn:
+        conn.execute(
+            "INSERT INTO task_runs(task_id, status, claim_lock, started_at, ended_at, outcome, metadata) "
+            "VALUES (?, ?, 'host:w1', ?, ?, ?, ?)",
+            (task_id, outcome, started, ended, outcome, json.dumps({PROVIDER_BILLING_MARKER: True} if billing else {})),
+        )
+        conn.commit()
+
+
+@pytest.mark.asyncio
+async def test_a_spent_model_account_is_told_once_per_episode(workspace):
+    """Every refused run of one episode is one alert per chat; a new episode after recovery is another."""
+    import time
+
+    home, _, task = workspace
+    configure(home)
+    send = AsyncMock(return_value=SendResult(success=True))
+    runner = SimpleNamespace(
+        config=GatewayConfig(platforms={Platform.TELEGRAM: PlatformConfig(enabled=True)}),
+        adapters={Platform.TELEGRAM: SimpleNamespace(send=send, send_image=AsyncMock(return_value=SendResult(success=True)))},
+        _thread_metadata_for_target=lambda platform, chat, thread, **kw: {"thread_id": thread} if thread else None,
+    )
+    service = OmaNotifications(home)
+
+    def budget_alerts():
+        return [call.args[1] for call in send.await_args_list if call.args[1].startswith("💳")]
+
+    await service.tick(runner)
+    assert budget_alerts() == []
+    now = int(time.time())
+    _model_run(task, "rate_limited", started=now - 70, ended=now - 60, billing=True)
+    await service.tick(runner)
+    _model_run(task, "rate_limited", started=now - 40, ended=now - 30, billing=True)
+    await service.tick(runner)
+    alerts = budget_alerts()
+    assert len(alerts) == 2, "one alert for each of the two chats, not one per refused run"
+    assert alerts[0] == ("💳 Your AI model account reached its spending limit, so campaign work is paused. "
+                         "Raise the limit or add credits with your model provider. OMA tries again by itself."
+                         f"\n\nModel settings: {CONSOLE}/settings")
+
+    _model_run(task, "completed", started=now - 20, ended=now - 15)
+    assert read_attention(home, "model_budget") == ([], False), "work succeeded again: the notice is gone"
+    await service.tick(runner)
+    assert len(budget_alerts()) == 2
+
+    _model_run(task, "rate_limited", started=now - 10, ended=now - 5, billing=True)
+    await service.tick(runner)
+    assert len(budget_alerts()) == 4, "a new episode is told again"

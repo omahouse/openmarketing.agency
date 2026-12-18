@@ -31,6 +31,14 @@ AFFORD_402 = {"error": {"message": (
     "code": 402}}
 NOT_MULTIMODAL_400 = {"error": {"message": "glm-5.2-fp8 is not a multimodal model", "type": "BadRequestError",
                                 "param": None, "code": 400}}
+# An OpenRouter key whose own spending limit is used up (test VM, 2026-12-17; key hash scrubbed).
+KEY_LIMIT_403 = {"error": {"message": (
+    "Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/<hash> "
+    "$50.00 of $50.00 used; does not reset. Limit: Per-API key limit."), "code": 403, "metadata": {
+    "limit_source": "openrouter_key_limit",
+    "remedy_hint": "Raise or remove this API key's usage limit at https://openrouter.ai/workspaces/default/keys/<hash>"}}}
+NO_CREDITS_402 = {"error": {"message": "Insufficient credits. Add more using https://openrouter.ai/settings/credits",
+                            "code": 402}}
 
 # (id, provider, exception, expected reason, retryable, should_fallback)
 OBSERVED = [
@@ -62,6 +70,11 @@ OBSERVED = [
     ("router-no-workers", "custom", _status(openai.InternalServerError, 500, {"error": {
         "message": "No available workers (all circuits open or unhealthy)"}}),
      FailoverReason.server_error, True, False),
+    # A spent key or account is money, not a bad credential and not a throttle.
+    ("openrouter-403-key-limit", "openrouter", _status(openai.PermissionDeniedError, 403, KEY_LIMIT_403),
+     FailoverReason.billing, False, True),
+    ("openrouter-402-no-credits", "openrouter", _status(openai.APIStatusError, 402, NO_CREDITS_402),
+     FailoverReason.billing, False, True),
 ]
 
 
@@ -87,3 +100,20 @@ def test_affordable_402_classifies_as_billing_with_a_parseable_budget():
 def test_not_a_multimodal_model_is_an_image_rejection():
     body = str(_status(openai.BadRequestError, 400, NOT_MULTIMODAL_400))
     assert _looks_like_image_content_rejection(body), f"image rejection not recognised: {body[:120]}"
+
+
+def test_openrouter_key_limit_403_is_billing_by_its_limit_source_alone():
+    """The structured ``limit_source`` keeps a reworded key-limit 403 billing (it is the account's money)."""
+    body = {"error": {"message": "Forbidden", "code": 403, "metadata": {"limit_source": "openrouter_key_limit"}}}
+    result = classify_api_error(_status(openai.PermissionDeniedError, 403, body), provider="openrouter", model="m")
+    assert result.reason == FailoverReason.billing and not result.billing_unverified
+
+
+@pytest.mark.parametrize("body", [
+    {"error": {"message": "Forbidden", "code": 403}},
+    {"error": {"message": "Forbidden", "code": 403, "metadata": {"limit_source": "something_else"}}},
+    {"error": {"message": "This model is not available in your region", "code": 403}},
+], ids=["bare", "other-limit-source", "region"])
+def test_an_ordinary_403_stays_a_credential_failure(body):
+    result = classify_api_error(_status(openai.PermissionDeniedError, 403, body), provider="openrouter", model="m")
+    assert result.reason != FailoverReason.billing

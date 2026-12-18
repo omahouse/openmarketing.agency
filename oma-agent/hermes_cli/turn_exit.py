@@ -13,6 +13,17 @@ TERMINAL_PROVIDER_REASONS = frozenset({
 })
 
 
+def is_spent_provider_account(result) -> bool:
+    """True when a failed turn ended on the model provider's money or key limit.
+
+    Only a ``billing`` verdict the classifier is sure of: an ambiguous body (Anthropic's
+    "out of extra usage" is also its content-filter reply, #82154) or a usage window that
+    resets by itself stays an ordinary rate-limited exit."""
+    return (isinstance(result, dict) and result.get("failure_reason") == "billing"
+            and not result.get("billing_unverified") and not result.get("usage_window_message")
+            and not result.get("failure_resets_at"))
+
+
 def turn_exit_code(
     result, *, kanban_worker: bool, credentials_rate_limited: bool = False,
     credentials_terminal: bool = False, host_storage: bool = False,
@@ -52,6 +63,11 @@ def turn_exit_code(
         if reason == PERSISTENCE_DISK_FAILURE_REASON:
             from hermes_cli.kanban_db import KANBAN_HOST_STORAGE_EXIT_CODE
             return KANBAN_HOST_STORAGE_EXIT_CODE
+        if reason in transient_reasons and is_spent_provider_account(result):
+            # Still transient (no failure counted), but its own code: the dispatcher spaces the
+            # retries longer and the owner learns the money ran out instead of seeing slow cards.
+            from hermes_cli.kanban_db import KANBAN_BILLING_EXIT_CODE
+            return KANBAN_BILLING_EXIT_CODE
         if reason in transient_reasons:
             from hermes_cli.kanban_db import KANBAN_RATE_LIMIT_EXIT_CODE
             return KANBAN_RATE_LIMIT_EXIT_CODE
