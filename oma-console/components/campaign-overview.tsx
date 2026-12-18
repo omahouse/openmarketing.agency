@@ -729,7 +729,8 @@ function listed(names: string[]) {
 
 /**
  * What the team did recently, is doing now and will do next, read live from the campaign's board, publications and
- * schedules: each card, post or scheduled run with who does it, where it goes out and when.
+ * schedules: each card, post or scheduled run with who does it, where it goes out and when. The server sends the
+ * latest two done, everything in progress and the soonest two next; each badge counts the whole column.
  */
 export function TeamState({ state, now }: { state: NonNullable<SavedCampaign["state"]>; now?: Date }) {
   const columns = [
@@ -746,7 +747,7 @@ export function TeamState({ state, now }: { state: NonNullable<SavedCampaign["st
       <div className="cmp-state-cols">
         {columns.map(({ id, label, items }) => (
           <section key={id} className="cmp-state-col" data-col={id} aria-label={label}>
-            <h3 className="cmp-state-h"><i aria-hidden="true" />{label}<span className="cmp-glance-n">{items.length}</span></h3>
+            <h3 className="cmp-state-h"><i aria-hidden="true" />{label}<span className="cmp-glance-n">{state.counts?.[id] ?? items.length}</span></h3>
             {items.length ? <ul>{items.map((item) => <TeamStateLine key={`${item.source}:${item.id}`} item={item} now={now} />)}</ul>
               : <p className="cmp-state-none">Nothing yet.</p>}
           </section>

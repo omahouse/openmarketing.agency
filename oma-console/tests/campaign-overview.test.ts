@@ -447,6 +447,20 @@ test("shows what the team did, is doing and will do next, each column counted, w
   assert.ok(html.indexOf('data-col="done"') < html.indexOf('data-col="doing"'));
 });
 
+test("each team-state column's badge counts the whole column, not only the items the server sent", () => {
+  const now = new Date(2035, 0, 1, 8, 0);
+  const item = (id: string) => ({ source: "card" as const, id, summary: `Card ${id}.`, status: "done", at: null });
+  const html = renderToStaticMarkup(createElement(TeamState, {
+    now,
+    state: { done: [item("a"), item("b")], doing: [item("c")], next: [], counts: { done: 9, doing: 1, next: 4 },
+      awaitingApproval: 0, asOf: now.toISOString() },
+  }));
+  for (const [column, count] of [["done", 9], ["doing", 1], ["next", 4]] as const) {
+    assert.match(html, new RegExp(`data-col="${column}"[^>]*><h3[^>]*>.*?<span class="cmp-glance-n">${count}</span>`));
+  }
+  assert.equal(html.match(/<li /g)?.length, 3);
+});
+
 test("a publication on the team's state names its platform and account, and how it stands", () => {
   assert.deepEqual(teamStateDetails({ source: "publication", id: "p", summary: "s", status: "held", at: null,
     platform: "linkedin", account: null }), ["Held", "LinkedIn"]);
