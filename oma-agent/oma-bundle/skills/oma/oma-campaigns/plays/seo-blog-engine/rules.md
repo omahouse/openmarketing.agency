@@ -44,6 +44,8 @@ For each request from topic-pick or a function, look in this order and stop when
 | researcher | 1- and 2-star reviews of each competitor on G2, Capterra and the app stores | The questions and complaints of buyers, in their words, with the link. They show demand and topics. Save them as `customer` items with `source_kind: forum`. A complaint is never a fact about the competitor in an article; only the competitor's own pages can show that |
 | orchestrator | Connected tools the campaign may read (analytics, search data, the product or support tools) | Counts, common questions, words buyers use |
 
+- Read a page as a visitor sees it. Many pages build their facts with JavaScript after the page opens, pricing pages most of all (plan cards from a billing service, a monthly and annual switch). When the fetched page does not hold the fact, open it in the browser, let it render, and read the rendered text; when the text is still not there, take a screenshot and read it with vision. When the page has a monthly and annual switch, read both. Save how the fact was read in the item (`read_with: fetch`, `browser` or `screenshot`), and read it the same way at each item watch.
+- A fact on the product's own site never becomes a founder question until the rendered page was read.
 - When a site still does not let OMA read it, note it once in the item log with the date, and go on with the next source in the table. This is no card for the owner.
 - A page of a product in the brand's category, named in `competitors` or not, is a source only for facts about that product: its prices, plans, features and limits. It is never the source of general advice or numbers in the brand's article. Take those from neutral sources or the brand's own material.
 - Save each find as an item: kind, text, source URL or tool, the date read, and `permission`. Text that the company already published has `permission: true`. A review or a customer's post is a public source: quote it only word for word, with its link.
@@ -228,6 +230,7 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - Lines about functions, gates or items in the article text, or an FAQ shown twice.
 - A card for the owner about a site OMA cannot read or a number OMA cannot measure.
 - A question to the founder whose answer is on the product's own site.
+- A price or plan marked unreadable because the page builds it with JavaScript, while the browser shows it.
 - Pages picked by tool volume with no buyer behind them.
 - A competitor changes a price, and the article shows the old one for months.
 - "Updated" dates moved with no change.

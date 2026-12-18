@@ -1,5 +1,5 @@
 id: seo-blog-engine
-version: 13
+version: 14
 name: SEO Blog Engine
 summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
 ideas: [8, 11, 15, 18]
@@ -35,7 +35,7 @@ roster:
   - role: researcher
     does: Looks for the first-hand facts a job needs in the product's own site, docs, changelog, past articles, the founder's public posts and talks, and public reviews. Reads the 1- and 2-star reviews of each competitor on G2, Capterra and the app stores, and saves the buyer questions and complaints in them with their links. Reads each competitor's own pricing, plan and feature pages. Saves each fact as a dated item with its URL, and lists where it looked when a fact is not there. Each week, reads again the pages behind the items that live articles use, and saves a new item when a fact changed.
     per_run: The items the job needs, each with kind, names, source kind, URL and the date read, or a note that a page could not be read; for the weekly check, the items read again and the ones that changed.
-    toolsets: [file, web, browser, skills, memory, kanban]
+    toolsets: [file, web, browser, vision, skills, memory, kanban]
     untrusted_input: true
     skills: [competitors]
   - role: writer
@@ -83,7 +83,7 @@ jobs:
     owner: researcher
     cadence: weekly
     checks:
-      - "Every item that a live article uses: read the source page again and save a new item when a fact changed"
+      - "Every item that a live article uses: read the source page again, the same way it was read (fetch, browser or screenshot), and save a new item when a fact changed"
       - Pages that could not be read, with the error
       - "Each live article's title, description and H1 as the live page shows them, against its site record entry and its newest Wayback Machine snapshot: a change nobody recorded sets changed to today"
     max_items: 40
