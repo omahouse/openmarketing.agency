@@ -215,6 +215,77 @@ class IssueList(unittest.TestCase):
         self.assertEqual(sh.merge(self.snapshot(healthy(), "watch"), issues)["gone"], [])
         self.assertEqual(len(sh.merge(self.snapshot(healthy()), issues)["gone"]), 1)
 
+    def add_to_sitemap(self, pages, *urls):
+        home = f"https://{MAIN}"
+        pages[f"{home}/sitemap.xml"] = (200, {}, pages[f"{home}/sitemap.xml"][2].replace("</urlset>", "".join(f"<url><loc>{url}</loc></url>" for url in urls) + "</urlset>"))
+        return pages
+
+    def test_a_check_after_a_fix_reads_the_old_version_pages_again(self):
+        old = [f"https://{MAIN}/archive/v1.2/exports", f"https://{MAIN}/archive/v1.2/imports"]
+        broken = self.add_to_sitemap(healthy() | {url: html(f"An older page {url[-7:]}", url) for url in old}, *old)
+        fixed = broken | {url: html(f"An older page {url[-7:]}", url, extra='<meta name="robots" content="noindex">') for url in old}
+        issues = {"issues": []}
+        sh.merge(self.snapshot(broken), issues)
+        issue = next(item for item in issues["issues"] if item["check"] == "old-version-indexable")
+        self.assertFalse(sh.check_one(SITE, Web(broken), issue)["pass"])
+        result = sh.check_one(SITE, Web(fixed), issue)
+        self.assertEqual((result["pass"], result["pages"]), (True, 2))
+
+    def test_a_check_on_a_broken_link_reads_the_pages_that_link_and_only_that_link(self):
+        home, gone, other = f"https://{MAIN}/", f"https://{MAIN}/old-pricing", f"https://{MAIN}/old-faq"
+        broken = healthy() | {home: html("Rotafox", home, links=[f"https://{MAIN}/pricing", gone])}
+        issues = {"issues": []}
+        sh.merge(self.snapshot(broken), issues)
+        issue = next(item for item in issues["issues"] if item["check"] == "broken-link")
+        self.assertFalse(sh.check_one(SITE, Web(broken), issue)["pass"])
+        fixed = healthy() | {home: html("Rotafox", home, links=[f"https://{MAIN}/pricing", other])}
+        self.assertTrue(sh.check_one(SITE, Web(fixed), issue)["pass"])  # a new broken link is the next crawl's issue
+
+    def test_a_check_on_pages_that_compete_reads_both_pages(self):
+        a, b = f"https://{MAIN}/blog/rota-for-cafes", f"https://{MAIN}/blog/rota-for-cafes-2"
+        pages = self.add_to_sitemap(healthy() | {a: html("A", a, "How to plan a café rota"), b: html("B", b, "How to plan a café rota")}, a, b)
+        issues = {"issues": []}
+        sh.merge(self.snapshot(pages), issues)
+        issue = next(item for item in issues["issues"] if item["check"] == "pages-compete")
+        self.assertFalse(sh.check_one(SITE, Web(pages), issue)["pass"])
+        self.assertTrue(sh.check_one(SITE, Web(pages | {b: (301, {"location": a}, "")}), issue)["pass"])
+
+    def test_a_check_proves_nothing_when_the_pages_do_not_answer(self):
+        url = f"https://{MAIN}/pricing"
+        issue = {"id": f"key-page-noindex:{url}", "check": "key-page-noindex", "scope": url, "urls": [url], "examples": [{"url": url}]}
+        down = {key: (503, {}, "") for key in healthy()}
+        result = sh.check_one(SITE, Web(down), issue)
+        self.assertFalse(result["pass"])
+        self.assertIn("proves nothing", result["note"])
+
+    def test_check_makes_an_applied_issue_live_and_leaves_other_states(self):
+        old = f"https://{MAIN}/archive/v1.2/exports"
+        broken = self.add_to_sitemap(healthy() | {old: html("An older page", old)}, old)
+        fixed = broken | {old: html("An older page", old, extra='<meta name="robots" content="noindex">')}
+        issues = {"issues": []}
+        sh.merge(self.snapshot(broken), issues)
+        name = next(item["id"] for item in issues["issues"] if item["check"] == "old-version-indexable")
+        real = sh.Fetcher
+        sh.Fetcher = lambda: Web(fixed)
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                site, path = f"{folder}/SITE.json", f"{folder}/ISSUES.json"
+                sh.save(site, SITE)
+                for state, expected in (("proposed", "proposed"), ("applied", "live")):
+                    issue = next(item for item in issues["issues"] if item["id"] == name)
+                    sh.step(issue, state, "test")
+                    sh.save(path, issues)
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(sh.main(["check", site, path, name]), 0)
+                    self.assertEqual(next(item for item in sh.load(path)["issues"] if item["id"] == name)["state"], expected)
+        finally:
+            sh.Fetcher = real
+
+    def test_what_only_a_full_crawl_can_read_still_waits_for_it(self):
+        issue = {"id": f"templated-set:{MAIN}/gallery/*", "check": "templated-set", "scope": f"{MAIN}/gallery/*", "urls": [], "examples": []}
+        with self.assertRaises(SystemExit):
+            sh.check_one(SITE, Web(healthy()), issue)
+
     def test_merging_the_same_snapshot_twice_changes_nothing(self):
         url = f"https://{MAIN}/pricing"
         snapshot, issues = self.snapshot(healthy() | {url: (500, {}, "")}), {"issues": []}
