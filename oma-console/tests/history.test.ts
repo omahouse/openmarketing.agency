@@ -1,0 +1,88 @@
+/** History rows read as one plain sentence each, offer one action for where the post stands, and group by day. */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  filterHistory, historyAction, historyDays, historyDetail, historyItem, historySentence, type HistoryItem,
+} from "../lib/history";
+import { railDestinationOf } from "../lib/console-rail";
+
+const viewer = { id: "user-1", email: "owner@example.com" };
+const links = { approval: (campaign: string, id: string) => `/approvals/${campaign}/${id}`,
+  task: (board: string, id: string) => `/tasks?task=${board}/${id}` };
+const id = "a".repeat(32);
+
+function row(fields: Record<string, unknown>): HistoryItem {
+  return historyItem.parse({ key: "p:x", at: "2035-01-02T09:12:00+00:00", actor: "person", by: "user-1",
+    campaign_id: "social", campaign_name: "Social", reason: null, ...fields });
+}
+
+const post = (status: string, extra: Record<string, unknown> = {}) => ({ id, revision: 1, status, kind: "post",
+  platform: "x", account: { handle: "acme" }, title: null, excerpt: "New colours.\nIn stores Friday.", url: null, ...extra });
+
+test("each row is one sentence: who, what they did, and to which post or task", () => {
+  assert.equal(historySentence(row({ event: "approved", publication: post("approved") }), viewer),
+    "You approved the X post “New colours.”");
+  assert.equal(historySentence(row({ event: "approved", actor: "oma", by: null, publication: post("approved") }), viewer),
+    "OMA approved the X post “New colours.” by itself, as the campaign’s settings say");
+  assert.equal(historySentence(row({ event: "posted", actor: "oma", by: null, publication: post("published") }), viewer),
+    "OMA posted the X post “New colours.”");
+  assert.equal(historySentence(row({ event: "opened_pull_request", actor: "oma", by: null,
+    publication: post("published", { kind: "pull-request", platform: "github", title: "Add the guide" }) }), viewer),
+  "OMA opened the GitHub pull request “Add the guide”");
+  assert.equal(historySentence(row({ event: "rejected", by: "someone@example.com", publication: post("stopped") }), viewer),
+    "someone@example.com rejected the X post “New colours.”");
+  const finished = row({ event: "finished", actor: "oma", by: "writer", publication: null,
+    task: { board: "campaign-social", id: "t_1", title: "Write the launch guide", summary: "A guide.", role: "writer",
+      asked_by_person: false } });
+  assert.equal(historySentence(finished, viewer), "Writer finished Write the launch guide");
+  assert.equal(historyDetail(finished), "A guide.");
+  const answered = row({ event: "answered", by: "OWNER@example.com", publication: null, reason: "Chose: \"Done\"",
+    task: { board: "campaign-social", id: "t_2", title: "Connect YouTube", summary: null, role: null, asked_by_person: false } });
+  assert.equal(historySentence(answered, viewer), "You answered Connect YouTube");
+  assert.equal(historyDetail(answered), "\"Done\"");
+});
+
+test("a row offers one action for where its post stands now", () => {
+  const action = (status: string, extra = {}) => historyAction(row({ event: "approved", publication: post(status, extra) }), links);
+  assert.deepEqual(action("approved"), { kind: "cancel", label: "Cancel" });
+  assert.deepEqual(action("stopped"), { kind: "restore", label: "Put back" });
+  assert.deepEqual(action("pending_approval"), { kind: "review", label: "Review" });
+  assert.deepEqual(action("published", { url: "https://x.com/acme/status/1" }),
+    { kind: "view", label: "View live", href: "https://x.com/acme/status/1" });
+  assert.equal(action("published", { url: "javascript:alert(1)" }), null);
+  assert.equal(action("publishing"), null);
+  assert.deepEqual(historyAction(row({ event: "finished", actor: "oma", publication: null, task: { board: "campaign-social",
+    id: "t_1", title: "Write", summary: null, role: "writer", asked_by_person: true } }), links),
+  { kind: "open", label: "Open", href: "/tasks?task=campaign-social/t_1" });
+});
+
+test("rows group by day in the reader's zone, and a post acts only on its newest row", () => {
+  const cancelled = row({ key: "s:1:stopped", event: "cancelled", at: "2035-01-02T09:30:00+00:00", publication: post("stopped") });
+  const approved = row({ key: "s:1:approved", event: "approved", at: "2035-01-02T08:00:00+00:00", publication: post("stopped") });
+  const older = row({ key: "p:b", event: "approved", at: "2034-12-30T08:00:00+00:00",
+    publication: post("approved", { id: "b".repeat(32) }) });
+  const days = historyDays([cancelled, approved, older], new Date("2035-01-02T12:00:00Z"), "UTC");
+  assert.deepEqual(days.map((day) => day.label), ["Today", "Sat, 30 Dec 2034"]);
+  assert.deepEqual(days[0].rows.map((entry) => entry.acts), [true, false]);
+  assert.equal(days[1].rows[0].acts, true);
+  // At 18:30 UTC it is still the same day in UTC, but already the next day in Kathmandu (UTC+5:45).
+  const evening = new Date("2035-01-02T18:30:00Z");
+  assert.equal(historyDays([cancelled], evening, "UTC")[0].label, "Today");
+  assert.equal(historyDays([cancelled], evening, "Asia/Kathmandu")[0].label, "Yesterday");
+});
+
+test("filters keep your rows or OMA's, posts or tasks", () => {
+  const mine = row({ event: "approved", publication: post("approved") });
+  const oma = row({ key: "t", event: "finished", actor: "oma", by: "writer", publication: null,
+    task: { board: "b", id: "t_1", title: "Write", summary: null, role: "writer", asked_by_person: false } });
+  assert.deepEqual(filterHistory([mine, oma], { who: "you", type: "all" }, viewer), [mine]);
+  assert.deepEqual(filterHistory([mine, oma], { who: "oma", type: "all" }, viewer), [oma]);
+  assert.deepEqual(filterHistory([mine, oma], { who: "all", type: "tasks" }, viewer), [oma]);
+  assert.deepEqual(filterHistory([mine, oma], { who: "all", type: "posts" }, viewer), [mine]);
+});
+
+test("History has its place on the rail", () => {
+  assert.equal(railDestinationOf("/history")?.label, "History");
+});

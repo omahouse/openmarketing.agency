@@ -1412,6 +1412,27 @@ export async function answerWorkspacePublication(id: string, item: string,
   return result.data;
 }
 
+/** Put back a post a person rejected or cancelled: it waits for approval again with the revision it had. */
+export async function restoreWorkspacePublication(id: string, item: string, approver: string) {
+  const path = publicationsPath(id);
+  if (!publicationId.safeParse(item).success) throw new WorkspaceRequestError(404, "Publication not found.");
+  let reply: unknown;
+  try {
+    reply = await workspaceRequest(`${path}/${item}/restore`, { approver }, "POST");
+  } catch (error) {
+    // An agent from before History doesn't know the request.
+    if (error instanceof WorkspaceRequestError && error.status === 404 && error.message === "Unknown workspace request.") {
+      throw new WorkspaceRequestError(501, "Update OMA to put posts back: restart OMA, then try again.");
+    }
+    throw error;
+  }
+  const result = nativeCampaignPublication.safeParse(reply);
+  if (!result.success || result.data.id !== item) {
+    throw new WorkspaceRequestError(502, "The agent workspace returned an invalid publication update.");
+  }
+  return result.data;
+}
+
 export async function mutateWorkspacePublication(id: string, item: string,
   operation: "approve" | "unapprove" | "schedule" | "post-now" | "person-done" | "posted" | "retry" | "drop",
   body: { revision: number; schedule_version?: number; [key: string]: unknown }) {

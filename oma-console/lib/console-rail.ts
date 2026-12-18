@@ -1,6 +1,6 @@
 /** The rail's destinations, and the one a page belongs to. The shell draws them with their icons. */
 
-export type RailId = "home" | "campaigns" | "approvals" | "calendar" | "assets" | "brand" | "incidents" | "apps" | "mcps" | "settings";
+export type RailId = "home" | "campaigns" | "approvals" | "calendar" | "history" | "assets" | "brand" | "incidents" | "apps" | "mcps" | "settings";
 export type RailDestination = { id: RailId; href: string; label: string };
 
 /** The rail's groups, separated by a rule. */
@@ -10,6 +10,7 @@ export const railGroups: RailDestination[][] = [
     { id: "campaigns", href: "/dashboard", label: "Campaigns" },
     { id: "approvals", href: "/approvals", label: "Approvals" },
     { id: "calendar", href: "/calendar", label: "Calendar" },
+    { id: "history", href: "/history", label: "History" },
     { id: "assets", href: "/previews", label: "Assets" },
     { id: "brand", href: "/brand", label: "Brand" },
   ],

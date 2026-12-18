@@ -1,0 +1,80 @@
+/* History on the kit: the Calendar's heading and campaign pills, then one white card per day with a row per event. */
+
+.history-page {
+  display: grid;
+  gap: 18px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
+  padding: 40px 48px 72px;
+  color: var(--ds-ink);
+  line-height: normal;
+}
+
+.history-heading h1 { margin: 0; font-family: var(--ds-display); font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+.history-heading p { margin: 8px 0 0; color: var(--ds-muted); font-size: 16px; }
+
+.history-campaigns, .history-filters, .history-filters > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.history-filters { gap: 10px 20px; }
+.history-campaigns a, .history-filters button {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.06), 0 4px 8px -6px rgba(10, 37, 48, 0.3), 0 0 0 1px rgba(10, 37, 48, 0.06);
+  color: var(--ds-body);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.history-campaigns a:hover, .history-filters button:hover { color: var(--ds-ink); }
+.history-campaigns a[aria-current="page"], .history-filters button[aria-pressed="true"] {
+  background: var(--ds-well);
+  box-shadow: var(--harbor-well-shadow);
+  color: var(--ds-ink);
+}
+.history-campaigns a:focus-visible, .history-filters button:focus-visible { outline: 2px solid var(--ds-link); outline-offset: 2px; }
+
+.history-note, .history-empty, .history-notice { margin: 0; color: var(--ds-muted); font-size: 14.5px; }
+.history-notice { color: var(--ds-ink); font-weight: 700; }
+.history-empty { padding: 28px 0; font-size: 16px; text-align: center; }
+
+.history-day { display: grid; gap: 8px; }
+.history-day h2 { margin: 6px 0 0; color: var(--ds-muted); font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.history-day ol {
+  display: grid;
+  margin: 0;
+  padding: 4px 0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.07), 0 10px 24px -18px rgba(10, 37, 48, 0.35);
+  list-style: none;
+}
+
+.history-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 18px; }
+.history-row + .history-row { border-top: 1px solid rgba(10, 37, 48, 0.07); }
+.history-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ds-well); color: var(--ds-body); }
+.history-icon svg { width: 17px; height: 17px; stroke-width: 2.3; }
+.history-row[data-tone="good"] .history-icon { background: #e3f4ea; color: #1b7a43; }
+.history-row[data-tone="bad"] .history-icon { background: #fbe7e4; color: #b3261e; }
+.history-text { display: grid; gap: 3px; min-width: 0; }
+.history-text p { margin: 0; overflow-wrap: anywhere; }
+.history-text > p:first-child { color: var(--ds-body); font-size: 15.5px; line-height: 1.4; }
+.history-text b { color: var(--ds-ink); font-weight: 800; }
+.history-detail { color: var(--ds-body); font-size: 14px; line-height: 1.45; display: -webkit-box; overflow: hidden;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.history-meta { color: var(--ds-muted); font-size: 13px; font-weight: 700; }
+.history-act { display: flex; align-items: center; gap: 8px; }
+.history-more { justify-self: center; }
+
+@media (max-width: 720px) {
+  .history-page { padding: 24px 16px 56px; }
+  .history-heading h1 { font-size: 34px; }
+  .history-row { grid-template-columns: 30px minmax(0, 1fr); }
+  .history-act { grid-column: 2; }
+}
