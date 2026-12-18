@@ -449,8 +449,27 @@ test("a Reel shows as a playable vertical video, and a carousel can mix pictures
       { assetId: "clip", kind: "video", url: "/preview-files/t/reel.mp4", alt: "The decision clock, beat by beat" }] } });
   const html = render(createElement(ApprovalQueue, { groups: [{ id: "social", name: "Social", skipped: 0, items: [reel] }] }));
   assert.match(html, /<video class="np-ig-photo" src="\/preview-files\/t\/reel\.mp4" aria-label="The decision clock, beat by beat" controls=""/);
-  assert.match(html, /<span class="np-ig-count" aria-hidden="true">Reel<\/span>/);
+  assert.match(html, /<span class="np-slides-count" aria-hidden="true">Reel<\/span>/);
   assert.doesNotMatch(html, /has no preview yet/);
+});
+
+test("a Facebook post with several slides shows them one at a time, whole and in order, and says the feed shows a grid", () => {
+  const slide = (n: number) => ({ assetId: `fb-${n}`, kind: "image" as const, url: `/preview-files/t/0${n}.jpg`, alt: `Slide ${n}` });
+  const post = publication("fb", "pending_approval", "Three lengths, one edit.", { platform: "facebook",
+    content: { text: "Three lengths, one edit.", media: [1, 2, 3, 4, 5].map(slide) } });
+  const html = render(createElement(ApprovalQueue, { groups: [{ id: "social", name: "Social", skipped: 0, items: [post] }] }));
+  assert.match(html, /<img class="np-fd-slide" src="\/preview-files\/t\/01\.jpg" alt="Slide 1"/);
+  assert.doesNotMatch(html, /02\.jpg/, "one slide at a time, starting with the first");
+  assert.match(html, /<span class="np-slides-count" aria-hidden="true">1\/5<\/span>/);
+  assert.match(html, /aria-label="Next slide"/);
+  assert.doesNotMatch(html, /aria-label="Previous slide"|more picture|class="np-media/, "no cropped grid");
+  assert.match(html, /In the feed, Facebook shows these as a grid\. A tap opens them one by one, in this order\./);
+
+  // LinkedIn keeps its grid of pictures.
+  const linkedin = render(createElement(ApprovalQueue, { groups: [{ id: "social", name: "Social", skipped: 0,
+    items: [{ ...post, platform: "linkedin" }] }] }));
+  assert.match(linkedin, /class="np-media np-fd-media" data-count="4"/);
+  assert.doesNotMatch(linkedin, /np-slides|Facebook shows/);
 });
 
 test("a video is never cropped: YouTube and TikTok play it whole, and its frame takes the video's own shape", () => {
