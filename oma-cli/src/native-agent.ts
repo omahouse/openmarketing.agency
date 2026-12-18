@@ -12,6 +12,7 @@ import type { NativeDockerPin } from './native-docker';
 import { validateInstallationDirectory, validateStackProjectDirectory } from './installation-directory';
 import { signalOwnedGroup, waitForOwnedGroup } from './owned-process-group';
 import { operationLockDescriptors } from './file-lock';
+import { warning } from './progress';
 // @ts-ignore Bun embeds the Python source; TypeScript only knows the YAML text declaration.
 import bootstrapSource from '../runtime/bootstrap.py' with { type: 'text' };
 
@@ -566,8 +567,31 @@ export function nativeAgent(options: NativeAgentOptions, dependencies: NativeAge
     return { credentials, credentialsChanged: credentialsChanged || Boolean(bridge?.credentialsChanged) };
   }
 
+  // Each release lives in its own folder, so a new one has no dependency state yet: the Python
+  // packages of the plugins the data root enables are missing until a sync. Sync once, only when
+  // the release is out of date. A failure is a warning, never a reason to stop the stack.
+  async function syncReleaseDependencies(release: ReturnType<typeof runtime>, signal?: AbortSignal) {
+    let detail = 'no result';
+    try {
+      const result = await asAgent([release.hermes, '--run-module', 'hermes_cli.venv_sync', '--release',
+        '--project-root', release.repoDir, '--json'], { env: env(release), timeout: 30 * 60_000, signal });
+      try {
+        const outcome = JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '');
+        if (result.code === 0 && outcome?.ok === true) return;
+        if (typeof outcome?.detail === 'string') detail = outcome.detail.slice(0, 500);
+      } catch { detail = `exit ${result.code}`; }
+    } catch (error) {
+      signal?.throwIfAborted();
+      detail = error instanceof Error ? error.message : String(error);
+    }
+    warning(`Could not install the Python packages of the enabled plugins (${detail}). ` +
+      'The agent starts without them; run `hermes pm install` as the agent user to retry.');
+  }
+
   async function setup({ provisionMissing = false, signal }: { provisionMissing?: boolean; signal?: AbortSignal } = {}) {
-    const { credentialsChanged } = await prepare(runtime(), provisionMissing, signal);
+    const release = runtime();
+    const { credentialsChanged } = await prepare(release, provisionMissing, signal);
+    await syncReleaseDependencies(release, signal);
     return { credentialsChanged };
   }
 

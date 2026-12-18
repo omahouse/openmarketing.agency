@@ -170,14 +170,18 @@ function fixture(agentIdentity?: NativeAgentIdentity) {
   const keys = join(omaDir, 'keys');
   const calls: Parameters<NativeAgentRunner>[] = [];
   let original = { code: 0, stdout: JSON.stringify({ gateway, workspace }), stderr: '' };
+  let dependencySync: () => Promise<{ code: number; stdout: string }> =
+    async () => ({ code: 0, stdout: '{"state": "current", "ok": true}\n' });
   const run: NativeAgentRunner = async (argv, settings) => {
     calls.push([argv, settings]);
     if (argv.includes('--read-native-credentials')) return original;
+    if (argv.includes('hermes_cli.venv_sync')) return dependencySync();
     if (argv.at(-1) === join(agentHome, '.oma-dashboard-token')) return { code: 0, stdout: dashboard };
     return { code: 0, stdout: '' };
   };
   return { root, options, agentHome, administrator, keys, paths, manifest, calls, run, gateway, workspace, dashboard,
-    setOriginal: (value: typeof original) => { original = value; } };
+    setOriginal: (value: typeof original) => { original = value; },
+    setDependencySync: (value: typeof dependencySync) => { dependencySync = value; } };
 }
 
 test.skipIf(process.geteuid?.() === 0)('recovery dispatch requires a ready broker and runs before releasing its pipe', async () => {
@@ -258,6 +262,48 @@ describe('native setup', () => {
       expect(readFileSync(gatewayCopy, 'utf8')).toBe(f.gateway);
       expect(readFileSync(workspaceCopy, 'utf8')).toBe(f.workspace);
     } finally { rmSync(f.root, { recursive: true, force: true }); }
+  });
+
+  test('syncs the new release\'s dependencies with the data root\'s plugins after seeding', async () => {
+    const f = fixture();
+    try {
+      const agent = nativeAgent(f.options, { run: f.run, adminUid: f.administrator });
+      await agent.setup({ provisionMissing: true });
+      const seed = f.calls.findIndex(([args]) => args.includes('--ensure-maintenance'));
+      const index = f.calls.findIndex(([args]) => args.includes('hermes_cli.venv_sync'));
+      expect(index).toBeGreaterThan(seed);
+      const [args, settings] = f.calls[index];
+      expectInstalledArgv(args, f.options.identity, join(f.options.releaseDir, f.paths.commands.hermes));
+      expect(args.slice(-5)).toEqual(['hermes_cli.venv_sync', '--release', '--project-root',
+        join(f.options.releaseDir, f.paths.repoDir), '--json']);
+      expect(settings?.env?.HERMES_HOME).toBe(f.agentHome);
+      expect(settings?.env?.HERMES_RUNTIME_DIR).toBe(join(f.options.releaseDir, 'tools'));
+      expect(settings?.timeout).toBeGreaterThanOrEqual(10 * 60_000);
+    } finally { rmSync(f.root, { recursive: true, force: true }); }
+  });
+
+  test('a failed or killed dependency sync warns and never stops the setup', async () => {
+    const f = fixture();
+    const warnings: string[] = [];
+    const warn = console.warn;
+    console.warn = (message: string) => { warnings.push(message); };
+    try {
+      const agent = nativeAgent(f.options, { run: f.run, adminUid: f.administrator });
+      f.setDependencySync(async () => ({ code: 1, stdout: '{"state": "failed", "ok": false, "detail": "uv could not resolve probe"}\n' }));
+      expect(await agent.setup({ provisionMissing: true })).toEqual({ credentialsChanged: true });
+      f.setDependencySync(async () => { throw new Error('timed out'); });
+      expect(await agent.setup()).toEqual({ credentialsChanged: false });
+      expect(warnings).toHaveLength(2);
+      expect(warnings[0]).toContain('uv could not resolve probe');
+      expect(warnings[1]).toContain('timed out');
+      expect(warnings[1]).toContain('hermes pm install');
+      f.setDependencySync(async () => ({ code: 0, stdout: '{"state": "synced", "ok": true}\n' }));
+      await agent.setup();
+      expect(warnings).toHaveLength(2);
+    } finally {
+      console.warn = warn;
+      rmSync(f.root, { recursive: true, force: true });
+    }
   });
 
   test('does not regenerate a missing original or leak rejected helper output', async () => {
