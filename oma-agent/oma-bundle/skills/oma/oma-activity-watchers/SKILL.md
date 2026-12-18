@@ -61,6 +61,9 @@ team lead (`<campaign_id>__orchestrator`) may run them. `<id>` is your campaign 
 1. **Check the state** with `activity-watchers <id>`, and decide what the tool needs.
 2. **Decide whether to watch the tool at all.** If it carries nothing people send to the campaign, skip it with a
    plain reason and stop. A tool whose connection can't read anything people send is skipped too, with that reason.
+   A used-up quota or rate limit is not missing access, and until it resets the platform's other errors can be
+   the same limit in other words ("forbidden", "check your permissions"). Then don't skip: park the card with
+   `kanban_schedule` and `SCHEDULED_UNTIL=<the reset time, ISO 8601 UTC>` in the reason, and go on when it wakes.
 3. **Explore the tool read-only with your own tools.** Find its read tools for incoming activity and call them. Look
    at real responses: field names, timestamp format, pagination, how it reports errors, and how to tell the
    brand's own messages apart. Never send, reply or change anything.
@@ -164,6 +167,8 @@ def check(ctx):
 - `--every` exists only on save, and a save always needs a new test.
 - Don't skip a tool to silence a failing watcher. Fix it, or skip it only when the tool truly carries nothing
   people send.
+- A watcher that failed on a used-up quota or rate limit is not broken: its next run tries again. Don't rewrite or
+  skip it; a longer `--every` helps only when it keeps happening.
 - In Control mode, OMA doesn't run watchers on schedule. `activity-check <id>` runs them on demand.
 
 ## Verification
