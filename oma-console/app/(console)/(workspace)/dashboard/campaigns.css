@@ -133,6 +133,9 @@
   -webkit-line-clamp: 3;
   overflow-wrap: normal;
 }
+/* One line the owner must know before they start, such as a play that needs a large model. */
+.camp-notice { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff4d6; color: #6b4a00; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.camp-notice svg { flex: none; margin-top: 2px; }
 .camp-crew { font-size: 14px; }
 /* The crew line: the agents' faces and how many there are. */
 .camp-team { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; color: var(--ds-ink); font-size: 14px; font-weight: 700; }

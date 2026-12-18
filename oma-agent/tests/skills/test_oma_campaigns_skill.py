@@ -1740,6 +1740,27 @@ def test_play_accepts_connector_writes_without_a_channel_allowlist(bundle, run_c
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def test_play_notice_is_one_short_line(bundle, run_campaign_script):
+    import hermes_yaml as yaml
+
+    home, _, _ = bundle
+    root = Path(__file__).resolve().parents[2]
+    script = root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py"
+
+    def run(*args):
+        return run_campaign_script(script, *args, "--home", str(home), "--json", PYTHONPATH=str(root))
+
+    created = run("new", "large-model-play", "--from", "seo-blog-engine")
+    assert created.returncode == 0, created.stdout + created.stderr
+    path = Path(json.loads(created.stdout)["play_yaml"])
+    play = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for notice, valid in (("Needs a large model.", True), ("x" * 161, False), ("One line.\nAnother line.", False), ("", False)):
+        path.write_text(yaml.safe_dump({**play, "notice": notice}, sort_keys=False), encoding="utf-8")
+        result = run("validate", "large-model-play")
+        assert (result.returncode == 0) is valid, result.stdout + result.stderr
+        assert valid or "notice must be one line" in result.stdout
+
+
 def test_bundled_plays_show_valid_existing_campaign_records():
     import hermes_yaml as yaml
     from hermes_cli.oma_campaigns.integrations import canonical_integration_id, integration_catalog

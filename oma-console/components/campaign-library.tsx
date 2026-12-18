@@ -4,7 +4,7 @@
 
 import { useActionState, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowRight, Bot, ClipboardList, Link2 } from "lucide-react";
+import { ArrowRight, Bot, ClipboardList, Info, Link2 } from "lucide-react";
 
 import type { changeCampaignRunAction } from "@/app/actions/workspace";
 import { campaignTone, campaignWord } from "@/app/onboarding/campaign-look";
@@ -17,6 +17,8 @@ export type SavedCampaignSummary = {
   id: string;
   name: string;
   description: string;
+  /** What the owner must know before they start it, such as a play that needs a large model. */
+  notice?: string;
   agentCount: number;
   /** Its agents' roles with the lead first, such as ["Team lead", "Outreach researcher"], as onboarding's plan shows them. */
   team?: string[];
@@ -162,7 +164,7 @@ function Plus({ size }: { size: number }) {
 function CampaignCard({ campaign, index, changeRun, draft }: {
   campaign: SavedCampaignSummary; index: number; changeRun?: ChangeRun; draft?: Draft;
 }) {
-  const { name, description, agentCount, team, status, kanban } = campaign;
+  const { name, description, notice, agentCount, team, status, kanban } = campaign;
   const tone = campaignTone(index);
   const running = status === "Running";
   return (
@@ -182,6 +184,7 @@ function CampaignCard({ campaign, index, changeRun, draft }: {
       <div className="camp-body">
         <h3>{name}</h3>
         {description && <p className="camp-description">{description}</p>}
+        {notice && <p className="camp-notice"><Info size={15} strokeWidth={2.4} aria-hidden="true" />{notice}</p>}
         {team?.length ? <CampaignTeam team={team} />
           : <span className="camp-crew">{agentCount === 0 ? "No agents yet" : `${agentCount} ${agentCount === 1 ? "agent" : "agents"}`}</span>}
         <TaskBar kanban={kanban} />

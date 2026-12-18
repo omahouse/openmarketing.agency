@@ -17,6 +17,8 @@ export type PostPreview = {
 /** A drafted campaign: what it's for, its agents with the lead first, and the tools to connect before it runs. */
 export type CampaignPreview = {
   id: string; name: string; description: string; team: { role: string; lead: boolean }[]; tools: string[];
+  /** What the owner must know before they tick it, such as a play that needs a large model. */
+  notice?: string;
 };
 
 /** A keyword group from the search foundation: what buyers search for, and why. */
