@@ -160,10 +160,10 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     _captures(tmp_path)
     out = tmp_path / "out"
     out.mkdir()
-    _ffmpeg("-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30", "-t", "24", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+    _ffmpeg("-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30", "-t", "45", "-c:v", "libx264", "-pix_fmt", "yuv420p",
             str(out / "film.mp4"))
     beats = [{"n": 1, "job": "problem", "words": "Decisions get lost", "seconds": 2},
-             {"n": 2, "job": "product", "captures": ["s1", "s2"], "words": "Each decision becomes a Linear issue", "seconds": 18},
+             {"n": 2, "job": "product", "captures": ["s1", "s2"], "words": "Each decision becomes a Linear issue", "seconds": 39},
              {"n": 3, "job": "cta", "words": "tidewell.app", "seconds": 4}]
     spec = _spec(tmp_path, "f", function="launch-film", beats=beats)
     fails = "\n".join(_check(spec, out)["fails"])

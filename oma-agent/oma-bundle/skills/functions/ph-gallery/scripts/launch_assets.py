@@ -38,7 +38,7 @@ SOCIAL = {  # platform -> (width, height) of an image or carousel card
 }
 CAROUSEL_MAX = {"x": 4, "linkedin": 1, "instagram": 10, "threads": 10, "facebook": 10, "reddit": 20, "youtube-community": 5}
 SHORT_PLATFORMS = ("reels", "shorts", "tiktok")
-FILM_SECONDS = (20, 60)
+FILM_SECONDS = (40, 75)  # long enough for the whole story: problem, what it is, how, 4 to 6 features, offer
 SHORT_SECONDS = (15, 30)
 SHORT_MAX_BYTES = 10 * 1024 * 1024
 GALLERY_ROLES = ("product-working", "feature", "how-it-works", "proof", "offer")
