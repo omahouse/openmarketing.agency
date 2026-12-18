@@ -76,7 +76,9 @@ def _card_body(changes: dict) -> str:
         "and move a step that relied on a removed or unusable tool to a native fallback, or drop it. Leave the "
         "other steps as they are.",
         "4. Retarget a goal these tools can no longer reach or measure, or one they now make reachable.",
-        "5. Move open cards that rely on a removed tool to the fallback, or close them with the reason.",
+        "5. Move open cards that rely on a removed tool to the fallback, or close them with the reason. A blocked "
+        "card that waits only for a tool that is connected now carries on: say so with `kanban_comment` and "
+        "`kanban_unblock` it.",
         '6. Write `{"plans": [...], "flow": {...}}` with the full revised plan and its rewritten flow (add '
         '`"goals": [...]` when you changed them, or `{}` if everything already fits) to a file, then run '
         f'`{CLI} plan-save --reviewed <tools_digest> --revision <plans_revision> --reason "<what changed and why>" '

@@ -19,16 +19,26 @@ _ANSWER_ACTIONS = {"choose": "option", "answer": "body"}
 
 
 def blocker(task: dict, result: dict) -> dict:
-    """``blockReason`` and ``block`` (the open blocker's event, when it started and the offered answers) for a dashboard
-    task read."""
+    """``blockReason`` and ``block`` (the open blocker's event, when it started, the offered answers, its form and
+    the campaign tools it waits for) for a dashboard task read."""
     if task.get("status") != "blocked":
         return {"blockReason": "", "block": None}
     event_id, options, at = result.get("block_event_id"), result.get("block_options"), result.get("block_at")
     block = {"event": event_id, "at": at if type(at) is int and at > 0 else None,
              "options": [progress_content(item, 80) for item in options if isinstance(item, str)]
              if isinstance(options, list) else [],
-             "questions": _questions(result.get("block_questions"))} if type(event_id) is int else None
+             "questions": _questions(result.get("block_questions")),
+             "tools": _tools(result.get("block_tools"))} if type(event_id) is int else None
     return {"blockReason": task_block_reason(task, result), "block": block}
+
+
+def _tools(value) -> list[dict]:
+    """The campaign tools the open blocker waits for the person to connect, each with the name Tools shows."""
+    from hermes_cli.oma_campaigns.integrations import integration_catalog
+
+    catalog = integration_catalog()
+    return [{"id": tool, "name": catalog.get(tool, {}).get("name", tool)}
+            for tool in (value if isinstance(value, list) else []) if isinstance(tool, str)][:8]
 
 
 def _questions(value) -> list[dict]:
