@@ -167,6 +167,9 @@ def _single_query_exit_code(result, *, credentials_rate_limited: bool = False,
     failed purely on a provider rate-limit / billing wall exits ``KANBAN_RATE_LIMIT_EXIT_CODE``
     (EX_TEMPFAIL): the dispatcher books that run ``rate_limited`` and requeues the task
     WITHOUT counting a failure, so a quota window or a provider outage cannot trip the breaker.
+    A verified billing wall (the provider account's money or key limit is used up) exits
+    ``KANBAN_BILLING_EXIT_CODE`` instead: booked the same way, but marked, spaced longer and
+    told to the owner once.
     The same sentinel applies when credential resolution itself is a quota/rate-limit
     AuthError (no turn result object is produced). One that failed on a terminal provider
     error (credential revoked, model gone) exits ``KANBAN_TERMINAL_PROVIDER_EXIT_CODE``

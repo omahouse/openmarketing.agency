@@ -22,7 +22,7 @@ from hermes_cli.oma_workspace.links import approval_path, blocked_task_path
 from hermes_cli.sqlite_safe_read import connect_tracked
 
 AttentionKind = Literal["approval", "blocker"]
-WorkspaceAlertKind = Literal[AttentionKind, "incident", "input", "launch"]
+WorkspaceAlertKind = Literal[AttentionKind, "incident", "input", "launch", "model_budget"]
 AlertKind = Literal[WorkspaceAlertKind, "console_input", "tool_approval"]
 _PUBLICATION_TITLE = re.compile(r"Publish publication ([a-f0-9]{32})")
 _WORKER_EXIT = re.compile(r"^pid [0-9]+ exited with code (-?[0-9]+)")
@@ -308,6 +308,13 @@ def read_attention(home: Path, kind: WorkspaceAlertKind, *, for_notification: bo
                 return _onboarding_attention(home), False
             except WorkspaceError:
                 return [], True
+        if kind == "model_budget":
+            from hermes_cli.oma_workspace.model_budget import read_model_budget
+
+            budget, partial = read_model_budget(home)
+            # Keyed by the episode's first hit: one alert per episode, not one per refused run.
+            return ([AttentionItem(("model", "provider-billing", budget.since), budget.text, "/settings")]
+                    if budget else []), partial
         if kind in ("approval", "launch"):
             campaigns = _campaigns_dir(home)
             sources = sorted(campaigns.iterdir()) if campaigns.is_dir() else []
