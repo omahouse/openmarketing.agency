@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkoutAgentDirectory, checkoutArtifactFile, checkoutArtifacts, checkoutConsoleSource, checkoutVersion, pinnedCamofox, validateCheckout } from './checkout-runtime';
+import { checkoutAgentDirectory, checkoutArtifactFile, checkoutArtifacts, checkoutConsoleSource, checkoutVersion, pinnedCamofox, secureConsoleStartup, validateCheckout } from './checkout-runtime';
 import { withDevInstallLock } from './dev-install-lock';
 import { nativeAgent } from './native-agent';
 import { nativeDeploymentSettings } from './native-compose';
@@ -79,6 +79,8 @@ export async function setupLocalDev(signal: AbortSignal) {
     if (!stat(join(source, 'scripts', 'bundles', 'native.py'))?.isFile() || !stat(join(tools, 'pyproject.toml'))?.isFile()) {
       throw new Error('Run make dev-install from the OMA source checkout.');
     }
+    const secured = secureConsoleStartup(dir);
+    if (secured) progress(`Removed other users' write access from ${secured}`);
     const versions = Bun.YAML.parse(readFileSync(join(tools, 'versions.yaml'), 'utf8')) as
       { components?: { camofox?: { image?: unknown } } } | undefined;
     const camofox = versions?.components?.camofox?.image;

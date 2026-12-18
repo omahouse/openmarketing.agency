@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkoutAgentDirectory, checkoutArtifacts } from '../src/checkout-runtime';
@@ -85,6 +85,16 @@ test.skipIf(process.getuid?.() === 0)('dev setup replaces the prepared runtime o
   expect(readFileSync(join(activeRuntime(oma), 'new-only'), 'utf8')).toBe('rebuilt');
   expect(readFileSync(data, 'utf8')).toBe('existing agent data');
   expect(readFileSync(join(oma, 'console', 'keep'), 'utf8')).toBe('existing console data');
+}));
+
+test.skipIf(process.getuid?.() === 0)('dev setup removes other users\' write access from the console startup script', () => fixture(({ oma, setup }) => {
+  const startup = join(oma, '..', 'oma-console', 'scripts', 'compose-startup.cjs');
+  mkdirSync(join(oma, '..', 'oma-console', 'scripts'), { recursive: true });
+  writeFileSync(startup, '', { mode: 0o664 });
+  chmodSync(startup, 0o664);
+  const result = setup();
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  expect(statSync(startup).mode & 0o777).toBe(0o644);
 }));
 
 test.skipIf(process.getuid?.() === 0)('dev setup builds without the caller\'s Hermes session or activated interpreter', () => fixture(({ oma, setup }) => {

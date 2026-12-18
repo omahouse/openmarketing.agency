@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateStackProjectDirectory } from './installation-directory';
 import { nativeCallerIdentity } from './native-agent';
@@ -57,11 +57,22 @@ export function checkoutArtifacts(oma: string): CheckoutArtifacts {
   return { generation, camofox, release };
 }
 
+const consoleStartup = (dir: string) => join(dir, 'oma-console', 'scripts', 'compose-startup.cjs');
+
+// The console container preloads this script, so it must be a real file only its owner can change.
 export function checkoutConsoleSource(dir: string, source = join(dir, 'oma-console')) {
-  const path = join(dir, 'oma-console'), startup = join(path, 'scripts', 'compose-startup.cjs');
+  const path = join(dir, 'oma-console'), startup = consoleStartup(dir);
   const entry = stat(startup);
-  if (!entry?.isFile() || entry.uid !== process.geteuid?.() || (entry.mode & 0o022) || realpathSync(startup) !== startup || realpathSync(source) !== path) {
-    throw new Error('Select the caller-owned oma-console source directory in this checkout.');
+  if (!entry?.isFile() || realpathSync(startup) !== startup) {
+    throw new Error(`${startup} must be a regular file in this checkout, not a link.`);
+  }
+  if (realpathSync(source) !== path) throw new Error(`Select the oma-console source directory in this checkout: ${path}`);
+  if (entry.uid !== process.geteuid?.()) {
+    throw new Error(`${startup} must belong to the user who runs OMA. Check out the source as that user.`);
+  }
+  if (entry.mode & 0o022) {
+    throw new Error(`${startup} can be changed by other users (mode ${(entry.mode & 0o777).toString(8)}). ` +
+      `Run: chmod go-w '${startup}', or run make dev-install again.`);
   }
   return path;
 }
