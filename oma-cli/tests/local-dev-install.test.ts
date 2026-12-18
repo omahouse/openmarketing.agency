@@ -97,6 +97,18 @@ test.skipIf(process.getuid?.() === 0)('dev setup removes other users\' write acc
   expect(statSync(startup).mode & 0o777).toBe(0o644);
 }));
 
+test.skipIf(process.getuid?.() === 0)('dev setup removes other users\' write access from the CAPTCHA plugin', () => fixture(({ oma, setup }) => {
+  const plugin = join(oma, '..', 'oma-captcha', 'camofox-plugin', 'oma-captcha'), index = join(plugin, 'index.js');
+  mkdirSync(plugin, { recursive: true });
+  chmodSync(plugin, 0o775);
+  writeFileSync(index, '');
+  chmodSync(index, 0o664);
+  const result = setup();
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  expect(statSync(plugin).mode & 0o777).toBe(0o755);
+  expect(statSync(index).mode & 0o777).toBe(0o644);
+}));
+
 test.skipIf(process.getuid?.() === 0)('dev setup builds without the caller\'s Hermes session or activated interpreter', () => fixture(({ oma, setup }) => {
   const host = {
     HERMES_HOME: '/host/.hermes', HERMES_RUNTIME_DIR: '/host/.hermes/tools', HERMES_SESSION_ID: 'session',

@@ -1,7 +1,7 @@
 /** Exercises restart and cancellation of local development sessions with isolated sockets and child processes. */
 
 import { expect, test } from 'bun:test';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -162,5 +162,28 @@ test.skipIf(!supported || process.getuid?.() === 0)('a group-writable console st
     expect(secureConsoleStartup(dir)).toBeUndefined();
     mkdirSync(join(dir, 'other'));
     expect(() => checkoutConsoleSource(dir, join(dir, 'other'))).toThrow('Select the oma-console source directory in this checkout');
+  });
+});
+
+test.skipIf(!supported || process.getuid?.() === 0)('dev-install removes group write access from the CAPTCHA plugin so the stack loads it', async () => {
+  const { checkoutCaptchaPlugin, secureCaptchaPlugin } = await import('../src/checkout-runtime');
+  await checkout(async cwd => {
+    const dir = realpathSync(cwd), plugin = join(dir, 'oma-captcha', 'camofox-plugin', 'oma-captcha'), outside = join(dir, 'outside.js');
+    mkdirSync(plugin, { recursive: true });
+    chmodSync(plugin, 0o775);
+    for (const name of ['index.js', 'plugin.json', 'enable.cjs']) {
+      writeFileSync(join(plugin, name), '');
+      chmodSync(join(plugin, name), 0o664);
+    }
+    writeFileSync(outside, '');
+    chmodSync(outside, 0o664);
+    symlinkSync(outside, join(plugin, 'link.js'));
+    expect(checkoutCaptchaPlugin(dir)).toBeUndefined();
+    expect(secureCaptchaPlugin(dir)).toBe(plugin);
+    expect(statSync(plugin).mode & 0o777).toBe(0o755);
+    for (const name of ['index.js', 'plugin.json', 'enable.cjs']) expect(statSync(join(plugin, name)).mode & 0o777).toBe(0o644);
+    expect(statSync(outside).mode & 0o777).toBe(0o664);
+    expect(checkoutCaptchaPlugin(dir)).toBe(plugin);
+    expect(secureCaptchaPlugin(dir)).toBeUndefined();
   });
 });
