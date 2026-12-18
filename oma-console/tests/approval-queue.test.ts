@@ -8,7 +8,7 @@ import { createElement, useContext, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
-  approveLabel, approvedLine, headLine, heldOnReviewer, missedTimeLine, queueRows, rowTimes, sameTimeAhead, type Row,
+  approveLabel, approvedLine, headLine, heldOnReviewer, missedTimeLine, queueRows, rowSummary, rowTimes, sameTimeAhead, type Row,
 } from "../app/(console)/(workspace)/approvals/queue";
 import { CampaignChatContext } from "../components/campaign-chat-context";
 import { missedTime } from "../lib/campaign-overview";
@@ -363,6 +363,31 @@ test("a draft whose time passed says so: Approve sends it now, or the reviewer p
     assert.match(page, /<span data-late="true">was due yesterday at [^<]+<\/span>/);
     assert.match(page, /href="\/approvals\/news\/n8"[^>]*>Pick a new time<\/a>/);
     assert.match(page, /<\/svg>Approve and send now<\/button>/);
+  } finally {
+    clock = null;
+  }
+});
+
+test("a post its platform told OMA to wait on comes back to Approvals with what the platform said and a new time", () => {
+  const now = Date.parse("2035-01-02T06:00:00+00:00");
+  const reason = "YouTube’s daily upload limit for this account is used up; it resets at 13:45 your time.";
+  const back = publication("y1", "pending_approval", "How to make a template", {
+    platform: "youtube", content: { text: "How to make a template", title: "Make a template", media: [] },
+    scheduledAt: "2035-01-02T08:00:00+00:00", scheduleEditable: true, platformWait: { waits: 1, reason },
+  });
+  const row: Row = { type: "draft", key: "t/y1", campaignId: "t", entry: { campaignId: "t", campaignName: "Tutorials", publication: back } };
+  assert.match(rowSummary(row), /^Not posted yet · /);
+  assert.equal(rowSummary({ ...row, entry: { ...row.entry, publication: { ...back, platformWait: undefined } } }).startsWith("Not posted"), false);
+  clock = now;
+  try {
+    const html = render(createElement(ApprovalQueue, { groups: [{ id: "t", name: "Tutorials", skipped: 0, items: [back] }],
+      initial: { campaignId: "t", publicationId: "y1" } }));
+    assert.match(html, /<p class="ap-note" data-tone="late">Not posted yet\. YouTube’s daily upload limit[^<]*Approve it to try again (<!-- -->)?at the time below(<!-- -->)?, or pick\s+another time\.<\/p>/);
+    assert.match(html, />Change time<\/button>/);
+    // Its new time passed before the person came back: Approve tries again now.
+    const late = render(createElement(ApprovalQueue, { groups: [{ id: "t", name: "Tutorials", skipped: 0,
+      items: [{ ...back, scheduledAt: "2035-01-01T08:00:00+00:00" }] }], initial: { campaignId: "t", publicationId: "y1" } }));
+    assert.match(late, /Approve it to try again (<!-- -->)?now(<!-- -->)?, or pick/);
   } finally {
     clock = null;
   }

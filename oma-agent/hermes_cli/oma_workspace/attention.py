@@ -100,10 +100,14 @@ def _publication_item(campaign_id: str, campaign: str, row: sqlite3.Row) -> Atte
     release = f"Release time: {_chat_text(scheduled, 40)}" if isinstance(scheduled, str) and scheduled else "No release time set."
     terms = _directory_terms(draft)
     terms_note = "Approving accepts the directory terms at " + terms if terms else ""
+    # A post the platform told OMA to wait on comes back for a new yes, with what the platform said.
+    waited = row["retry_reason"] if {"retry_reason", "delivery_attempts"} <= set(columns) and row["delivery_attempts"] else None
     return AttentionItem(
         (campaign_id, row["id"], row["revision"]),
         f"{campaign} · {title}" if title else f"{campaign} · publication {row['id'][:8]}",
         approval_path(campaign_id, row["id"]),
+        reason=f"Not posted yet. {_chat_text(waited, 500)} Approve it to try again at its release time, or pick "
+               "another time in OMA." if waited else "",
         preview="\n\n".join(part for part in (meta, terms_note, _chat_block(content.get("text"), 700), attachments, release) if part),
         image_url=image,
         schedule_version=row["schedule_version"] if "schedule_version" in columns else 0,
