@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { assetLabel, brandAssetCards } from "@/components/brand-assets";
 import { Loading } from "@/components/ui";
-import { fileSize } from "@/lib/chat-attachments";
+import { fileSize, maxAttachmentBytes } from "@/lib/chat-attachments";
 import { listPreviews } from "@/lib/server/previews";
 import { listUploads } from "@/lib/server/uploads";
 import { BrandFrame, BrandMissing, loadBrandPage } from "../brand-page";
@@ -60,11 +60,12 @@ async function Assets() {
     }
   }
   for (const file of uploads.status === "fulfilled" ? uploads.value : []) {
-    const url = "/api/uploads/" + file.id;
+    // A file over 8 MB is too large for one reply from the agent: it shows by name and size, without a preview.
+    const url = file.size <= maxAttachmentBytes ? "/api/uploads/" + file.id : undefined;
     items.push({
       key: "upload" + file.id, show: "files", badge: "Your file", name: file.name,
-      meta: `${fileType(file.name)} · ${fileSize(file.size)}`, url, kind: imageTypes.has(file.type) ? "image" : undefined,
-      download: url + "?download=1",
+      meta: `${fileType(file.name)} · ${fileSize(file.size)}`, url, kind: url && imageTypes.has(file.type) ? "image" : undefined,
+      download: url && url + "?download=1",
     });
   }
 

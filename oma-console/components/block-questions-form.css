@@ -11,3 +11,20 @@
 .bqf-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .bqf-skip { padding: 0; border: 0; background: none; color: var(--ds-body); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .bqf-skip:hover { color: var(--ds-ink); text-decoration: underline; }
+
+/* A files question: add or drop files, each uploading in turn with its progress, and a link box under them. */
+.bqf-files { display: grid; gap: 8px; }
+.bqf-drop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border: 1.5px dashed var(--ds-edge); border-radius: 14px; background: var(--ds-panel); }
+.bqf-drop[data-over] { border-color: var(--ds-link); background: var(--ds-well); }
+.bqf-add { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border: 1.5px solid var(--ds-edge); border-radius: 999px; background: var(--ds-paper); color: var(--ds-ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.bqf-add:hover:not(:disabled) { border-color: var(--ds-ink); }
+.bqf-note { color: var(--ds-muted); font-size: 13px; }
+.bqf-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bqf-file { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: var(--ds-well); font-size: 14px; }
+.bqf-file[data-state="sending"] { background: linear-gradient(90deg, var(--ds-good-wash) var(--percent, 0%), var(--ds-well) var(--percent, 0%)); }
+.bqf-fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bqf-file em { display: inline-flex; align-items: center; gap: 3px; color: var(--ds-muted); font-size: 13px; font-style: normal; }
+.bqf-file[data-state="saved"] em { color: var(--ds-good); }
+.bqf-file[data-state="failed"] em { color: #a33a1a; }
+.bqf-file button { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--ds-muted); cursor: pointer; }
+.bqf-file button:hover:not(:disabled) { background: var(--ds-well-deep); color: var(--ds-ink); }

@@ -4,7 +4,7 @@ import "server-only";
 import { z } from "zod";
 
 import { getSessionUser } from "@/lib/dal";
-import { chatFileLimit, isVideoFile, maxAttachmentBytes, uploadChunkBytes } from "@/lib/chat-attachments";
+import { chatFileLimit, isVideoFile, maxAttachmentBytes, maxKeptFileBytes, uploadChunkBytes } from "@/lib/chat-attachments";
 import { needsAgentSetup } from "./agent-setup";
 import { workspaceRequest, WorkspaceRequestError, workspaceUpload } from "./agent-workspace";
 import { readJson } from "./http";
@@ -70,20 +70,26 @@ export async function uploadFromRequest(request: Request, area: keyof typeof are
   }
 }
 
+/** Why a file this big can't go to `area`, or undefined when it can: the chat's limits, or 1 GB for a kept file. */
+function tooLarge(area: keyof typeof areas, file: { name: string; type: string; size: number }) {
+  if (area === "onboarding") return file.size > maxKeptFileBytes ? "Upload files up to 1 GB each." : undefined;
+  if (file.size <= chatFileLimit(file)) return;
+  return isVideoFile(file) ? "Attach videos up to 1 GB." : "Attach files up to 100 MB, or videos up to 1 GB.";
+}
+
 /**
- * Starts a chat file too big for one request: checks its size against the chat's limits, then has the agent open an
- * upload, whose parts go to `saveChatUploadPart`.
+ * Starts a file too big for one request, in the chat or among the kept files: checks its size against the area's
+ * limits, then has the agent open an upload, whose parts go to `saveUploadPart`.
  */
-export async function startChatUpload(request: Request) {
+export async function startUpload(request: Request, area: keyof typeof areas) {
   const blocked = await uploadBlocked();
   if (blocked) return blocked;
   const file = partsStart.safeParse(await readJson(request, 16 * 1024).catch(() => undefined));
   if (!file.success) return refusal(422, notAttached);
-  if (file.data.size > chatFileLimit(file.data)) {
-    return refusal(413, isVideoFile(file.data) ? "Attach videos up to 1 GB." : "Attach files up to 100 MB, or videos up to 1 GB.");
-  }
+  const limit = tooLarge(area, file.data);
+  if (limit) return refusal(413, limit);
   try {
-    const result = started.safeParse(await workspaceRequest(areas.chat + "/uploads", file.data, "POST"));
+    const result = started.safeParse(await workspaceRequest(areas[area] + "/uploads", file.data, "POST"));
     return result.success ? Response.json(result.data, { headers }) : refusal(502, unconfirmed);
   } catch (error) {
     // An agent built before files went in parts doesn't know this request.
@@ -92,8 +98,8 @@ export async function startChatUpload(request: Request) {
   }
 }
 
-/** Saves one part of a chat file at `?offset=`, and says how many bytes the agent holds, or where it saved the whole file. */
-export async function saveChatUploadPart(request: Request, id: string) {
+/** Saves one part of a file at `?offset=`, and says how many bytes the agent holds, or where it saved the whole file. */
+export async function saveUploadPart(request: Request, id: string, area: keyof typeof areas) {
   const blocked = await uploadBlocked();
   if (blocked) return blocked;
   if (!uploadId.safeParse(id).success) return refusal(404, "This upload is no longer available. Attach the file again.");
@@ -110,7 +116,7 @@ export async function saveChatUploadPart(request: Request, id: string) {
   }
   if (!part.byteLength || part.byteLength > uploadChunkBytes) return refusal(part.byteLength ? 413 : 422, notAttached);
   try {
-    const result = partSaved.safeParse(await workspaceUpload(`${areas.chat}/uploads/${id}?offset=${Number(offset)}`, part));
+    const result = partSaved.safeParse(await workspaceUpload(`${areas[area]}/uploads/${id}?offset=${Number(offset)}`, part));
     return result.success && result.data.id === id ? Response.json(result.data, { headers }) : refusal(502, unconfirmed);
   } catch (error) {
     return agentRefusal(error);
