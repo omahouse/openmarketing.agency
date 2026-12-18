@@ -470,7 +470,7 @@ def _block_options(value: Any, kind: Any) -> list[str] | None:
     return labels
 
 
-_QUESTION_TYPES = ("text", "yes_no", "link")
+_QUESTION_TYPES = ("text", "yes_no", "link", "files")
 
 
 def _block_questions(value: Any, kind: Any) -> list[dict] | None:

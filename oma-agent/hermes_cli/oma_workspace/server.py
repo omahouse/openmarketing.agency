@@ -3115,7 +3115,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             return self.put_channels()
         if served := campaign_instructions.route(self.path):
             return served(self)
-        if self.path.startswith(uploads.CHUNKED_PATH + "/"):
+        if uploads.is_chunk_path(self.path):
             return uploads.serve_chunk(self)
         path = re.fullmatch(r"/workspace/([^/]+)/([^/]+)(/knowledge|/config|/plan|/lifecycle|/mode)?", self.path)
         selection = self.path == "/workspace/tool-selections"

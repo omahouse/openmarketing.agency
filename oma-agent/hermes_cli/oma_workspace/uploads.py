@@ -1,14 +1,15 @@
 """Files the Console user uploads, saved where the default profile's agent can read them.
 
 Two areas: ``chat`` holds files attached to a chat message, which the message names by path, and which are removed
-after ``KEEP_DAYS``; ``onboarding`` holds files given at onboarding, which brand research reads and which the Console's
-Assets page lists and serves for as long as they are kept. Each upload is ``oma/uploads/<area>/<id>/<name>``.
+after ``KEEP_DAYS``; ``onboarding`` holds the owner's kept files: those given at onboarding, on the Assets page, or in
+answer to an agent's question. Brand research reads them, the Console's Assets page lists and serves them, and they stay
+until the owner removes them. Each upload is ``oma/uploads/<area>/<id>/<name>``.
 
-A file comes in one JSON request (``save``, up to ``MAX_BYTES``) or, in the chat area only, in chunks: ``start`` names
-it, ``append`` adds each chunk, and the chunk that completes it finishes it. Chunks carry videos up to ``VIDEO_MAX`` and
-other files up to ``FILE_MAX``. Until then the upload's folder holds the bytes so far in ``.partial`` and the name, type
-and size in ``.upload.json``; when it finishes, the bytes take their name and the metadata goes, so the folder looks
-like the folder of a file sent in one request.
+A file comes in one JSON request (``save``, up to ``MAX_BYTES``) or in chunks: ``start`` names it, ``append`` adds each
+chunk, and the chunk that completes it finishes it. In the chat, chunks carry videos up to ``VIDEO_MAX`` and other files
+up to ``FILE_MAX``; a kept file may be any file up to ``KEPT_MAX``. Until then the upload's folder holds the bytes so far
+in ``.partial`` and the name, type and size in ``.upload.json``; when it finishes, the bytes take their name and the
+metadata goes, so the folder looks like the folder of a file sent in one request.
 """
 
 from base64 import b64decode, b64encode
@@ -32,6 +33,9 @@ from .paths import managed_path, open_directory, open_relative_file, read_file
 CHAT_PATH = "/workspace/chat-files"
 CHUNKED_PATH = CHAT_PATH + "/uploads"
 ONBOARDING_PATH = "/workspace/onboarding/files"
+KEPT_CHUNKED_PATH = ONBOARDING_PATH + "/uploads"
+# Where each area's chunks go, by the start of the chunk's path.
+_CHUNK_AREAS = {CHUNKED_PATH: "chat", KEPT_CHUNKED_PATH: "onboarding"}
 LIST_PATH = "/workspace/uploads"
 FILE_PATH = re.compile(r"/workspace/uploads/([a-f0-9]{16})")
 UPLOAD_ID = re.compile(r"[a-f0-9]{16}")
@@ -41,6 +45,8 @@ MAX_REQUEST = MAX_BYTES * 4 // 3 + 4096
 KEEP_DAYS = 30
 VIDEO_MAX = 1024**3
 FILE_MAX = 100 * 1024**2
+# A kept file: photos, videos or documents the owner gives for the agents to use, of any kind.
+KEPT_MAX = 1024**3
 CHUNK_MAX = 8 * 1024**2
 VIDEO_SUFFIXES = (".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".mpeg", ".mpg", ".wmv", ".flv", ".3gp", ".ogv")
 # Free space a chunked upload must leave on the disk, for the agent's own work.
@@ -74,6 +80,17 @@ def _prune(folder: Path, now: float) -> None:
     for upload in folder.iterdir() if folder.is_dir() else ():
         try:
             if upload.is_dir() and not upload.is_symlink() and _expired(upload, now):
+                shutil.rmtree(upload)
+        except OSError:
+            continue
+
+
+def _prune_unfinished(folder: Path, now: float) -> None:
+    """Remove the kept uploads whose bytes stopped arriving ``STALE_HOURS`` ago; finished ones stay."""
+    for upload in folder.iterdir() if folder.is_dir() else ():
+        try:
+            if (upload.is_dir() and not upload.is_symlink()
+                    and now - (upload / _PARTIAL).lstat().st_mtime > STALE_HOURS * 3600):
                 shutil.rmtree(upload)
         except OSError:
             continue
@@ -123,25 +140,35 @@ def post_routes(handler) -> dict:
         return lambda: reply_with(handler, lambda: save(
             handler.server.root.parent, handler.read_update(MAX_REQUEST), area))
 
+    def start_in(area):
+        return lambda: reply_with(handler, lambda: start(handler.server.root.parent, _json(handler), area))
+
     return {CHAT_PATH: save_in("chat"), ONBOARDING_PATH: save_in("onboarding"),
-            CHUNKED_PATH: lambda: reply_with(handler, lambda: start(handler.server.root.parent, _json(handler)))}
+            CHUNKED_PATH: start_in("chat"), KEPT_CHUNKED_PATH: start_in("onboarding")}
 
 
-def start(home: Path, request: object) -> dict:
-    """Begin a chat upload whose bytes come in chunks through ``append``, when its size fits its kind and the disk."""
+def is_chunk_path(path: str) -> bool:
+    """Whether a PUT ``path`` is one chunk of an upload in either area."""
+    return any(path.startswith(prefix + "/") for prefix in _CHUNK_AREAS)
+
+
+def start(home: Path, request: object, area: str = "chat") -> dict:
+    """Begin an upload whose bytes come in chunks through ``append``, when its size fits its area, kind and the disk."""
     if not (isinstance(request, dict) and set(request) == {"name", "type", "size"} and isinstance(request["name"], str)
             and isinstance(request["type"], str) and type(request["size"]) is int and request["size"] > 0):
         raise WorkspaceError(422, "Attach a file with its name, type and size.")
     name, kind, size = request["name"], request["type"], request["size"]
-    video = kind.startswith("video/") or name.lower().endswith(VIDEO_SUFFIXES)
-    if size > (VIDEO_MAX if video else FILE_MAX):
+    if area != "chat":
+        if size > KEPT_MAX:
+            raise WorkspaceError(413, f"Upload files up to {KEPT_MAX // 1024**3} GB each.")
+    elif size > (VIDEO_MAX if (video := kind.startswith("video/") or name.lower().endswith(VIDEO_SUFFIXES)) else FILE_MAX):
         videos = f"videos up to {VIDEO_MAX // 1024**3} GB"
         message = f"Attach {videos}." if video else f"Attach files up to {FILE_MAX // 1024**2} MB, or {videos}."
         raise WorkspaceError(413, message)
     try:
-        folder = managed_path(home, "oma", "uploads", "chat")
+        folder = managed_path(home, "oma", "uploads", area)
         folder.mkdir(parents=True, exist_ok=True)
-        _prune(folder, time.time())
+        (_prune if area == "chat" else _prune_unfinished)(folder, time.time())
         if shutil.disk_usage(folder).free < size + DISK_MARGIN:
             raise WorkspaceError(507, _NO_SPACE)
         upload_id = token_hex(8)
@@ -155,17 +182,17 @@ def start(home: Path, request: object) -> dict:
     return {"id": upload_id, "received": 0}
 
 
-def append(home: Path, upload_id: str, offset: int, body, length: int) -> dict:
-    """Add the chunk of ``length`` bytes that ``body`` holds at ``offset`` of a chat upload begun with ``start``.
+def append(home: Path, upload_id: str, offset: int, body, length: int, area: str = "chat") -> dict:
+    """Add the chunk of ``length`` bytes that ``body`` holds at ``offset`` of an upload begun with ``start``.
 
     The chunk that completes the file finishes the upload and returns what ``save`` returns, plus ``received``. A chunk
     that already arrived is left unread and the current state returned, so a client can retry any chunk whose reply it
     lost; a chunk at any other offset is refused.
     """
-    with _locked_folder(home, upload_id) as folder:
+    with _locked_folder(home, upload_id, area) as folder:
         names = os.listdir(folder)
         if _PARTIAL not in names:
-            finished = _finished(home, upload_id, folder, names)
+            finished = _finished(home, upload_id, folder, names, area)
             # Every byte is in, so the only chunk it takes is one that already arrived.
             _is_new(offset, length, finished["size"], finished["size"])
             return finished
@@ -178,11 +205,12 @@ def append(home: Path, upload_id: str, offset: int, body, length: int) -> dict:
         received += length
         if received < meta["size"]:
             return {"id": upload_id, "received": received}
-        return _finish(home, upload_id, folder, meta)
+        return _finish(home, upload_id, folder, meta, area)
 
 
 def serve_chunk(handler) -> None:
-    """PUT ``CHUNKED_PATH/<id>?offset=<n>``: one chunk of a chat upload, its bytes as the request body."""
+    """PUT ``CHUNKED_PATH/<id>?offset=<n>`` (chat) or ``KEPT_CHUNKED_PATH/<id>?offset=<n>`` (kept files): one chunk of
+    an upload, its bytes as the request body."""
     length = _content_length(handler.headers)
     body = _Body(handler.rfile, length if length <= CHUNK_MAX else 0)
     try:
@@ -192,8 +220,8 @@ def serve_chunk(handler) -> None:
             raise WorkspaceError(411, "This part of the file came without its size. Attach the file again.")
         if length > CHUNK_MAX:
             raise WorkspaceError(413, "This part of the file is too large. Attach the file again.")
-        upload_id, offset = _chunk_target(handler.path)
-        status, result = 200, append(handler.server.root.parent, upload_id, offset, body, length)
+        area, upload_id, offset = _chunk_target(handler.path)
+        status, result = 200, append(handler.server.root.parent, upload_id, offset, body, length, area)
     except WorkspaceError as error:
         status, result = error.status, {"message": str(error)}
     except OSError:
@@ -237,21 +265,22 @@ def _json(handler) -> object:
         return None
 
 
-def _chunk_target(path: str) -> tuple[str, int]:
-    """The upload id and the offset that a chunk's URL names."""
+def _chunk_target(path: str) -> tuple[str, str, int]:
+    """The area, the upload id and the offset that a chunk's URL names."""
     route, _, query = path.partition("?")
     offset = re.fullmatch(r"offset=([0-9]{1,12})", query)
-    if not offset:
+    prefix = next((prefix for prefix in _CHUNK_AREAS if route.startswith(prefix + "/")), None)
+    if not offset or prefix is None:
         raise WorkspaceError(422, "This part of the file could not be read. Attach the file again.")
-    return route.removeprefix(CHUNKED_PATH + "/"), int(offset[1])
+    return _CHUNK_AREAS[prefix], route.removeprefix(prefix + "/"), int(offset[1])
 
 
 @contextmanager
-def _locked_folder(home: Path, upload_id: str):
-    """The chat upload's folder, locked so that its chunks are added one at a time."""
+def _locked_folder(home: Path, upload_id: str, area: str):
+    """The upload's folder, locked so that its chunks are added one at a time."""
     import fcntl  # POSIX only; the module itself still imports on Windows
 
-    folder = _open_folder(home, upload_id)
+    folder = _open_folder(home, upload_id, area)
     try:
         fcntl.flock(folder, fcntl.LOCK_EX)
         yield folder
@@ -259,13 +288,13 @@ def _locked_folder(home: Path, upload_id: str):
         os.close(folder)
 
 
-def _open_folder(home: Path, upload_id: str) -> int:
-    """The chat upload's folder, opened without following a symlink below ``home``."""
-    if UPLOAD_ID.fullmatch(upload_id):
+def _open_folder(home: Path, upload_id: str, area: str) -> int:
+    """The upload's folder, opened without following a symlink below ``home``."""
+    if UPLOAD_ID.fullmatch(upload_id) and area in _CHUNK_AREAS.values():
         try:
             with (open_directory(home / "oma") as oma,
-                  open_relative_file(oma, ["uploads", "chat", upload_id]) as (chat, name)):
-                return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=chat)
+                  open_relative_file(oma, ["uploads", area, upload_id]) as (parent, name)):
+                return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
         except (FileNotFoundError, NotADirectoryError):
             pass
         except OSError as error:
@@ -332,24 +361,24 @@ def _write(partial: int, body, length: int, received: int) -> None:
         raise
 
 
-def _finish(home: Path, upload_id: str, folder: int, meta: dict) -> dict:
+def _finish(home: Path, upload_id: str, folder: int, meta: dict, area: str) -> dict:
     """Give the bytes their name and drop the metadata, which leaves the folder as a one-request upload leaves it."""
     os.rename(_PARTIAL, meta["name"], src_dir_fd=folder, dst_dir_fd=folder)
     os.unlink(_METADATA, dir_fd=folder)
-    return _record(home, upload_id, meta["name"], meta["size"], meta["type"])
+    return _record(home, upload_id, meta["name"], meta["size"], meta["type"], area)
 
 
-def _finished(home: Path, upload_id: str, folder: int, names: list[str]) -> dict:
+def _finished(home: Path, upload_id: str, folder: int, names: list[str], area: str) -> dict:
     """A finished upload, read from its one file. Its metadata is gone, so the type is guessed from the name."""
     files = [name for name in names if not name.startswith(".")]
     info = os.stat(files[0], dir_fd=folder, follow_symlinks=False) if len(files) == 1 else None
     if info is None or not stat.S_ISREG(info.st_mode):
         raise WorkspaceError(404, _GONE)
-    return _record(home, upload_id, files[0], info.st_size, mimetypes.guess_type(files[0])[0] or "")
+    return _record(home, upload_id, files[0], info.st_size, mimetypes.guess_type(files[0])[0] or "", area)
 
 
-def _record(home: Path, upload_id: str, name: str, size: int, kind: str) -> dict:
-    path = home / "oma" / "uploads" / "chat" / upload_id / name
+def _record(home: Path, upload_id: str, name: str, size: int, kind: str, area: str) -> dict:
+    path = home / "oma" / "uploads" / area / upload_id / name
     return {"id": upload_id, "path": str(path), "name": name, "size": size, "type": kind, "received": size}
 
 
@@ -388,13 +417,18 @@ def list_uploads(home: Path) -> dict:
 
 
 def read_upload(home: Path, upload_id: str) -> dict:
-    """One onboarding upload's bytes, typed for inline display only when its content matches its name."""
+    """One onboarding upload's bytes, typed for inline display only when its content matches its name. A kept file
+    over ``MAX_BYTES`` is too large for one reply: 413, and the Assets page shows it without a preview."""
     missing = WorkspaceError(404, "This file is not available.")
     try:
         path = onboarding_file(home, upload_id)
+        if path.stat().st_size > MAX_BYTES:
+            raise WorkspaceError(413, "This file is too large to show here.")
         with open_directory(path.parent) as folder:
             content, _ = read_file(folder, path.name, max_size=MAX_BYTES)
-    except (FileNotFoundError, NotADirectoryError, WorkspaceError):
+    except WorkspaceError as error:
+        raise error if error.status == 413 else missing from None
+    except (FileNotFoundError, NotADirectoryError):
         raise missing from None
     except OSError as error:
         if error.errno != errno.ELOOP:
