@@ -117,7 +117,7 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
     from agent.runtime_scope import bind_profile_scope
     from agent.skill_selection import (
         OMA_ANALYST_SKILLS, OMA_DEFAULT_ONLY_SKILLS, OMA_LEAD_ONLY_SKILLS,
-        OMA_MAINTENANCE_ONLY_SKILLS, OMA_RETIRED_SKILLS,
+        OMA_MAINTENANCE_ONLY_SKILLS, OMA_RETIRED_LEAD_SKILLS, OMA_RETIRED_SKILLS,
     )
     from agent.skill_utils import get_disabled_skill_names
     from agent.skill_commands import build_auto_load_prompt
@@ -251,7 +251,9 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
     direct_names = {tool["function"]["name"] for tool in disclosed.tool_defs}
     assert "clarify" not in direct_names
     assert not any(name.startswith("kanban_") for name in direct_names)
-    expected = OMA_RETIRED_SKILLS if entry == "install" else OMA_DEFAULT_ONLY_SKILLS
+    # Retired skills stay disabled everywhere so a leftover copy on disk is never offered.
+    retired = OMA_RETIRED_SKILLS | OMA_RETIRED_LEAD_SKILLS
+    expected = retired if entry == "install" else OMA_DEFAULT_ONLY_SKILLS
     # Neither the default agent nor a standalone profile keeps a campaign's state or learns: only team leads do.
     assert get_disabled_skill_names() == (expected | OMA_MAINTENANCE_ONLY_SKILLS | OMA_ANALYST_SKILLS
                                           | OMA_LEAD_ONLY_SKILLS)
