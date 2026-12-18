@@ -1776,6 +1776,7 @@ def test_product_hunt_launch_has_no_social_tools():
     rules = (skill / "plays/product-hunt-launch/rules.md").read_text(encoding="utf-8")
     assert "## The social campaigns" in rules and "## The film's YouTube link" in rules
     assert "lifecycle_state` is `resumed`" in rules
+    assert "**Send from the daily review.**" in rules and "<saves>/outbox/" in rules
 
 
 def test_sync_campaign_script_accepts_explicit_env_but_never_imports_ambient_values(bundle, capsys, run_campaign_script):
