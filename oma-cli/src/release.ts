@@ -6,6 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
+import { selectExtractorPython } from './host-python';
 import { progress, trackProgress } from './progress';
 // @ts-ignore Bun text asset, embedded in the compiled binary.
 import extractor from '../runtime/extract_agent.py' with { type: 'text' };
@@ -243,10 +244,11 @@ async function copyArchive(source: string, target: string) {
 
 const exec = promisify(execFile);
 async function runExtractor(...args: string[]) {
-  const admin = process.geteuid?.() === 0;
+  // Throws a listing of the interpreters found when none qualifies.
+  const python = selectExtractorPython();
   try {
-    await exec(admin ? '/usr/bin/python3' : 'python3', ['-I', '-S', '-B', '-X', 'utf8', '-c', extractor, ...args], {
-      cwd: '/', encoding: 'utf8', env: { PATH: admin ? '/usr/bin:/bin' : process.env.PATH, LC_ALL: 'C' },
+    await exec(python.command, ['-I', '-S', '-B', '-X', 'utf8', '-c', extractor, ...args], {
+      cwd: '/', encoding: 'utf8', env: python.env,
     });
   } catch (error) {
     throw new Error((error as { stderr?: string }).stderr?.trim() || (process.platform === 'darwin'
