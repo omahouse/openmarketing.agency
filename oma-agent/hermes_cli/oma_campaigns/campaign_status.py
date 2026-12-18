@@ -15,8 +15,8 @@ Nobody writes this state. It comes from three places, each read only:
 Each list holds at most its ``Limits`` entry, and every read is bounded at its source: the board and publication
 queries ask for that many rows and ``COUNT(*)`` gives each list's full size (``counts``). ``campaign-state``
 (``liaison``) and ``plan-tools`` show the agents' compact view (``AGENT_LIMITS``); the Console's campaign Overview
-shows every running card (``CONSOLE_LIMITS``), and as Next the cards waiting their turn, or the scheduled posts and
-jobs when no card waits. Blocked cards already wait for the person at its top.
+shows every running card (``CONSOLE_LIMITS``), and as Next the cards waiting their turn, then the posts going out,
+then the scheduled jobs. Blocked cards already wait for the person at its top.
 """
 
 from contextlib import closing
@@ -40,7 +40,7 @@ from hermes_cli.sqlite_safe_read import connect_tracked
 @dataclass(frozen=True)
 class Limits:
     """How many items each list holds (``None`` holds them all), which card statuses count as doing, and which as
-    queued: queued cards are next, ahead of the scheduled posts and jobs, which show only when no card waits."""
+    queued: queued cards come first in next, then the posts going out, then the scheduled jobs."""
     done: int | None
     doing: int | None
     next: int | None
@@ -224,7 +224,7 @@ def campaign_status(home: Path, campaign_id: str, config: dict, *, now: datetime
                     limits: Limits = AGENT_LIMITS) -> dict:
     """``{done, doing, next, counts, awaiting_approval, as_of}`` for an installed campaign. Each list holds at most
     its ``limits`` entry; ``counts`` says how many there are in all (done in the last ``DONE_DAYS`` days, every card
-    and post in progress, every upcoming post and job, or every queued card when one waits). A source that can't be
+    and post in progress, every queued card and every upcoming post and job). A source that can't be
     read now (a busy or missing board, unreadable publications) adds nothing rather than failing the read."""
     now = (now or datetime.now(UTC)).astimezone(UTC).replace(microsecond=0)
     since = now - timedelta(days=DONE_DAYS)
@@ -241,17 +241,18 @@ def campaign_status(home: Path, campaign_id: str, config: dict, *, now: datetime
         published = _Found()
     jobs = _jobs(home, campaign_id, config)
     running = [item for item in cards.doing if item["status"] == "running"]
-    # Cards waiting their turn come next; the scheduled posts and jobs show only when no card waits.
-    upcoming = (cards.next, cards.counts["next"]) if cards.counts["next"] else (
-        _soonest_first(published.next + jobs, limits.next), published.counts["next"] + len(jobs))
+    # The Console fills Next by priority: cards waiting their turn, then posts going out, then the roles' scheduled
+    # jobs, which run whatever else waits. The agents' view keeps posts and jobs in time order.
+    upcoming = (cards.next + _soonest_first(published.next, None) + _soonest_first(jobs, None))[:limits.next] \
+        if limits.queued_statuses else _soonest_first(published.next + jobs, limits.next)
     return {
         "done": _newest_first(cards.done + published.done, limits.done),
         "doing": (running + published.doing + [item for item in cards.doing if item["status"] != "running"])[
             :limits.doing],
-        "next": upcoming[0],
+        "next": upcoming,
         "counts": {"done": cards.counts["done"] + published.counts["done"],
                    "doing": cards.counts["doing"] + published.counts["doing"],
-                   "next": upcoming[1]},
+                   "next": cards.counts["next"] + published.counts["next"] + len(jobs)},
         "awaiting_approval": published.awaiting_approval,
         "as_of": now.isoformat(timespec="seconds"),
     }
