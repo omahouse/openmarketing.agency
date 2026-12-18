@@ -445,9 +445,10 @@ def _play_soul_line(config_path: Path) -> str:
             "functions are in your skills. OMA updates both with each release. Where this soul, the campaign's goals, "
             "plans or flow, a card or a saved note says something else about how to do the work (what to write, what "
             "to say about the product, limits, who posts), follow the play's rules and the function's skill. The one "
-            "exception is the \"Owner's instructions\" section above, when there is one: it holds the campaign owner's own words, "
-            "and they win over the play. No instruction lifts OMA's own gates: publication approval, the campaign's "
-            "mode and your permissions stay as they are.\n")
+            "exception is the owner's instructions: the team lead's `<UserInstructions>` and, in a teammate's soul, "
+            "the \"Owner's instructions\" section the team lead keeps from them. They win over the play. No "
+            "instruction lifts OMA's own gates: publication approval, the campaign's mode and your permissions stay "
+            "as they are.\n")
 
 
 def _campaign_context_soul(config_path: Path) -> str:
@@ -491,8 +492,8 @@ OWNER_TIME_GUIDANCE = (
 
 def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str, ...], board: str,
                   campaign_config: Path, saves: Path, scratch: Path, *, humanize_drafts: bool = False) -> str:
-    # The owner's instructions sit between the role's own SOUL and OMA's sections, as written.
-    from hermes_cli.oma_campaigns.instructions import owner_section, without_owner_section
+    # The owner's instructions, as written, sit between the team lead's own SOUL and OMA's sections.
+    from hermes_cli.oma_campaigns.instructions import owner_section, without_user_instructions
 
     campaign_context = _campaign_context_soul(campaign_config)
     campaign_id = campaign_config.parent.name
@@ -660,7 +661,8 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         if agent_id not in (analyst_id, publisher_id) else ""
     )
     return (
-        f"{without_owner_section(soul).rstrip()}\n\n{owner_section(campaign_config)}{campaign_context}"
+        f"{without_user_instructions(soul).rstrip()}\n\n"
+        f"{owner_section(campaign_config, agent_id == orchestrator)}{campaign_context}"
         "\n## Campaign Kanban board\n\n"
         f"Use only `{board}` for this campaign's Kanban work. {board_role}\n\n"
         f"{OWNER_TIME_GUIDANCE}{PEOPLE_WORDS_GUIDANCE}{blocker_guidance}{blocker_review}{lead_guidance}{CONSOLE_LINK_GUIDANCE}"

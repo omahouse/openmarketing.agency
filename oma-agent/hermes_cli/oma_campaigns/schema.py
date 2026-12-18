@@ -35,8 +35,8 @@ def _validator(kind: str) -> Draft202012Validator:
 
 def validate_record(kind: str, record: dict, context: str | Path) -> None:
     if kind == "campaign" and ("tool_suggestions" in record or "instructions_applied" in record):
-        # Older saved campaigns may contain these retired fields. They no longer affect anything: OMA now renders the
-        # owner's instructions into every role's SOUL itself, so nobody records what a team lead applied.
+        # Older saved campaigns may contain these retired fields. They no longer affect anything: OMA now keeps the
+        # owner's instructions' versions in the campaign's instructions-history.json instead.
         record = {key: value for key, value in record.items()
                   if key not in ("tool_suggestions", "instructions_applied")}
     if kind == "campaign" and record.get("installation_state") == "installed" and "analytics_datasets" in record:

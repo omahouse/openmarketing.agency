@@ -184,8 +184,23 @@ def _save_monitoring_plan(home: Path, campaign_id: str, by_analyst: bool) -> dic
             "note": "The analyst was asked to write and test a collector for each measure."}
 
 
+def _instructions(args) -> dict:
+    """The team lead reads the owner's instructions, edits its teammates' SOULs, and records the version applied."""
+    from . import instructions
+
+    if args.command == "soul-save":
+        home, campaign_id = _orchestrator_campaign(
+            args.agent_id.partition("__")[0], "Only a campaign's team lead edits its teammates' SOULs.")
+        return instructions.save_soul(home, campaign_id, args.agent_id, args.version, args.revision,
+                                      sys.stdin.read(32 * 1024 + 1))
+    home, campaign_id = _orchestrator_campaign(args.id, "Only the campaign's team lead applies its owner's instructions.")
+    if args.command == "instructions":
+        return instructions.lead_view(home, campaign_id)
+    return instructions.mark_applied(home, campaign_id, args.version, args.summary)
+
+
 def _add_plan_commands(commands) -> None:
-    """The team lead's commands for the campaign's plan."""
+    """The team lead's commands for the campaign's plan and the owner's instructions."""
     commands.add_parser("plan-tools", help="Read the campaign's tools, what changed since its plan was reviewed, "
                         "and the plan").add_argument("id", nargs="?")
     plan_save = commands.add_parser("plan-save", help="Save the revised goals, plan and flow from stdin "
@@ -196,11 +211,24 @@ def _add_plan_commands(commands) -> None:
     plan_save.add_argument("--reason", help="What changed in the goals or plan, and the evidence for it")
     plan_save.add_argument("--results-through", help="results_through from plan-tools, once you learned from the "
                            "results up to it")
+    commands.add_parser("instructions", help="Team lead: read the owner's instructions, the version waiting to be "
+                        "applied, and each teammate's SOUL with its revision").add_argument("id", nargs="?")
+    soul_save = commands.add_parser("soul-save", help="Team lead: save a teammate's whole edited SOUL from stdin for the "
+                                    "pending version and bring it to the teammate's profile")
+    soul_save.add_argument("agent_id", help="A teammate on your own campaign")
+    soul_save.add_argument("--version", type=int, required=True, help="pending.version from instructions")
+    soul_save.add_argument("--revision", required=True, help="The teammate's soul_revision from instructions")
+    applied = commands.add_parser("instructions-applied", help="Team lead: record that your teammates' SOULs now follow "
+                                  "the pending version of the owner's instructions")
+    applied.add_argument("id", nargs="?")
+    applied.add_argument("--version", type=int, required=True, help="pending.version from instructions")
+    applied.add_argument("--summary", required=True, help="What you changed, per teammate, in a sentence or two")
 
 
 # Commands whose caller (and campaign) comes from the active profile rather than the default home.
 _CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
-                    **dict.fromkeys(("analytics-plan-save", "analytics-refresh"), _analytics_lead)}
+                    **dict.fromkeys(("analytics-plan-save", "analytics-refresh"), _analytics_lead),
+                    **dict.fromkeys(("instructions", "soul-save", "instructions-applied"), _instructions)}
 
 
 def _save_analytics(home: Path, campaign_id: str) -> dict:
