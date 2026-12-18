@@ -47,6 +47,7 @@ The pack also has `author` (the byline: name and role are facts it holds), `read
    - no stronger word: "first", "only", "most", "best", "never", "always", "every", "all" need the item to say it;
    - a word in front of a list covers every member: "keyless A, B, C and D" needs the items to call each of the four keyless; when they say it of only some, the claim is `unsupported`;
    - no result or effect that the item does not state ("saves hours", "fewer calls", "teams love it");
+   - no news word ("now", "new", "just", "this week", "today") about a feature, a plan or a price that the item does not date: a release item with its date holds it; a standing fact said as news ("You can now start free") is `unsupported`;
    - no time, effort or speed that the item does not state ("in five minutes", "in one click", "with one command"); the plan's or the brief's words are not an item;
    - no cause that the item does not state ("that is why", "the cause", "thanks to"): a founder item or a data item must name it. A hedge ("as far as I can tell", "I think") does not turn a fact that no item holds into an opinion;
    - a paraphrase that keeps the meaning is fine; a date said as "last October" for "Oct 2025" is fine.

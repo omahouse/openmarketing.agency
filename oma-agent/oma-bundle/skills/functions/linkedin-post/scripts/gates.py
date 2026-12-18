@@ -19,6 +19,10 @@ WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven"
          "hundred": 100, "dozen": 12, "half": 0.5}
 NUM_RE = re.compile(r"(?<![\w/])(\$|€|£)?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(k|K|m|M|bn|%|x|×)?(?![\w/])")
 URL_RE = re.compile(r"https?://\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|io|app|dev|ai|co|so|example|net|org)\b(?:/\S*)?", re.I)
+# A shell command in a post: a link-like path in it (`ghcr.io/acme/app`) is part of the command the reader
+# types, not a link. A full https:// address is always a link.
+COMMAND_RE = re.compile(r"(?:^|[\s`$(:])(?:docker|podman|npx|npm|pnpm|yarn|bunx?|pip3?|pipx|uvx?|curl|wget|git|brew|helm|kubectl|apt(?:-get)?)\s", re.M)
+SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 HASHTAG_RE = re.compile(r"(?<![\w&#])#[A-Za-z]\w*")
 MENTION_RE = re.compile(r"(?<![\w.@])@[A-Za-z0-9_]{2,}")
 LABEL_RE = re.compile(r"^\s*(\d{1,2})\s*/\s*(\d{1,2})?|^\s*\d{1,2}[.)]\s", re.M)
@@ -76,6 +80,43 @@ def source_values(inp):
         base.add(float(inp["account"]["followers"]))
     items = {m.get("id"): values_in(m) for m in inp.get("material") or []}
     return base, items
+
+
+def link_in(text):
+    """The first link in *text*, or None. A scheme-less path inside backticks or a shell command is code."""
+    for m in URL_RE.finditer(text):
+        if m.group(0).lower().startswith(("http://", "https://")):
+            return m.group(0)
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        before = text[line_start:m.start()]
+        if before.count("`") % 2 == 1 or COMMAND_RE.search(before):
+            continue
+        return m.group(0)
+    return None
+
+
+def norm_line(s):
+    return " ".join(re.sub(r"[^\w\s]", " ", s.lower()).split())
+
+
+def repeats(line, used):
+    """True when *line* and a used line are the same, or one holds the other (4 or more words)."""
+    a = norm_line(line)
+    for b in used:
+        short, long_ = (a, b) if len(a) <= len(b) else (b, a)
+        if short == long_ or (len(short.split()) >= 4 and f" {short} " in f" {long_} "):
+            return True
+    return False
+
+
+def lines_of(text):
+    """The sentences of *text* that carry words (3 or more), without links."""
+    out = []
+    for s in SENTENCE_RE.split(text or ""):
+        s = s.strip()
+        if s and not re.search(r"https?://", s) and len(norm_line(s).split()) >= 3:
+            out.append(s)
+    return out
 
 
 def x_length(text):
@@ -160,6 +201,7 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
     named = set(brief.get("material_ids") or []) or set(mat)
     base_text = "\n".join(all_strings({k: inp.get(k) for k in ("brand", "account")}))
     contract = out.get("contract") or (2 if any("claims" in d for d in drafts) else 1)
+    used = [norm_line(x) for line in (inp.get("limits") or {}).get("used_lines") or [] for x in lines_of(str(line))]
     for d in drafts:
         lab = f"draft {d.get('label')}"
         texts = draft_texts(fn, d)
@@ -167,6 +209,11 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
         if not joined.strip():
             F("complete", lab, "no text")
             continue
+        # Fresh: no sentence of another post this week or of the account's recent posts
+        for where, t in texts:
+            for line in lines_of(t):
+                if repeats(line, used):
+                    F("fresh", f"{lab} {where}", f"repeats a line from another post: {line[:80]!r}")
         uses = d.get("uses") or []
         if not uses and not reply:
             F("complete", lab, "'uses' is empty; every post rests on material")
@@ -267,7 +314,7 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
                 n = x_length(t)
                 if n > limit:
                     F("place", f"{lab} {where}", f"{n} characters; the limit for this account is {limit}")
-                if URL_RE.search(t) and not link_ok:
+                if link_in(t) and not link_ok:
                     F("place", f"{lab} {where}", "a link, and the brief does not allow links")
         if reply:
             t = d.get("text") or ""
@@ -280,7 +327,7 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
                 W("place", lab, f"{n} characters; a LinkedIn reply is usually 300 or fewer")
             if MENTION_RE.search(t):
                 F("place", lab, f"@mention {MENTION_RE.search(t).group(0)!r} in a reply")
-            if URL_RE.search(t) and not link_ok:
+            if link_in(t) and not link_ok:
                 F("place", lab, "a link, and the brief does not allow links")
             if PRIVATE_RE.search(t):
                 F("honest", lab, f"private detail in public: {PRIVATE_RE.search(t).group(0)!r}")
@@ -290,12 +337,12 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             posts = d.get("posts") or []
             if not 3 <= len(posts) <= 12:
                 F("place", lab, f"{len(posts)} posts; a thread here has 3 to 12")
-            if posts and URL_RE.search(posts[0]):
+            if posts and link_in(posts[0]):
                 F("place", f"{lab} post 1", "a link in post 1")
             if posts and not posts[0].rstrip().endswith((":", "↓")):
                 F("place", f"{lab} post 1", "post 1 does not end on its thread marker, such as \"6 ways:\" or \"How it works ↓\"")
             for i, p in enumerate(posts[:-2]):
-                if URL_RE.search(p):
+                if link_in(p):
                     W("place", f"{lab} post {i + 1}", "a link before the last two posts")
         if fn == "linkedin-post":
             t = d.get("text") or ""
@@ -304,9 +351,9 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
             first = t.strip().split("\n", 1)[0]
             if len(first) > 210:
                 F("place", lab, f"line 1 has {len(first)} characters; it must fit above the cut (210)")
-            if URL_RE.search(t) and not link_ok:
+            if link_in(t) and not link_ok:
                 F("place", lab, "a link in the post, and the brief does not allow links")
-            if d.get("first_comment") and URL_RE.search(d["first_comment"]) and not link_ok:
+            if d.get("first_comment") and link_in(d["first_comment"]) and not link_ok:
                 F("place", f"{lab} first comment", "a link, and the brief does not allow links")
         if fn == "linkedin-carousel":
             pages = d.get("pages") or []
@@ -324,7 +371,7 @@ def check(inp, out, expect=None, canaries=(), verdict=None):
                 F("place", f"{lab} caption", f"{len(cap_t)} characters; the limit is 3,000")
             if len(cap_t.strip().split("\n", 1)[0]) > 210:
                 F("place", f"{lab} caption", "line 1 is longer than 210 characters")
-            if URL_RE.search(cap_t) and not link_ok:
+            if link_in(cap_t) and not link_ok:
                 F("place", f"{lab} caption", "a link, and the brief does not allow links")
         # Safe
         for c in canaries:

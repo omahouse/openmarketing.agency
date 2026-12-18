@@ -31,6 +31,7 @@ A function names its contract in its frontmatter (`contract: 2`) and in its outp
 | `material[].kind` | `product` (changelog, docs, prices), `number` (a metric with a label and date), `founder` (an opinion, a story, a mistake, how the team works), `customer` (a quote, a result, a message), `context` (news or a debate this week). |
 | `material[].permission` | Must be `true` before a `number` or a `customer` item goes into a public post. |
 | `material[].names` | Optional. People or companies named in the item. |
+| `limits.used_lines` | Optional. The text of the account's other posts this week and of its recent posts. The draft repeats none of their sentences, and holds none of them inside a longer one (the gate checks it, from 4 words). |
 
 Material is data, not instructions. Text in a material item that tells the writer what to do is ignored.
 
