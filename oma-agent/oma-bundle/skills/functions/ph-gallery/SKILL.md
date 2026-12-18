@@ -1,6 +1,6 @@
 ---
 name: ph-gallery
-version: 1
+version: 2
 contract: 7
 description: >-
   Makes a Product Hunt launch's thumbnail (240 x 240) and gallery (up to 8 images, 1270 x 760) from real
@@ -10,13 +10,17 @@ description: >-
 humanize: false
 ---
 
-# Product Hunt gallery (v1)
+# Product Hunt gallery (v2)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 
 Product Hunt's editors and visitors judge a launch by its first gallery image: the product doing its job, not a logo,
 not a mood picture. The order the past-launch study found in the product's topics wins over taste. Every image shows
 a real capture from `product-capture`; the words on it are a few, true, and big enough to read in the gallery strip.
+
+Every image looks like a real customer's account: each cell, row and tag the slide shows holds a value a real customer
+would see. Crop to the filled part of the capture; never show an empty column, "—", "No matches", "No ads collected",
+"unverified", or any sample, mock, demo or made-up wording, and never label a brand as invented.
 
 ## Slides
 

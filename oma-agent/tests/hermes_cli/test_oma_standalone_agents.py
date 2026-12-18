@@ -267,6 +267,29 @@ def test_startup_seeds_missing_cinetic_without_replacing_local_copies(tmp_path, 
 
 
 @pytest.mark.parametrize("existing_bundle", [False, True], ids=["fresh", "existing"])
+def test_startup_seeds_cinetic_studio_beside_cinetic(tmp_path, monkeypatch, existing_bundle):
+    import json
+
+    from hermes_cli.oma_campaigns.standalone import seed_standalone_agents
+    from tools.skills_tool import skill_view
+
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    shared = tmp_path / "oma-bundle" / "skills"
+    if existing_bundle:
+        (shared / "writing").mkdir(parents=True)
+
+    seed_standalone_agents(tmp_path, install_dir=Path(__file__).resolve().parents[2])
+
+    loaded = json.loads(skill_view("cinetic-studio", preprocess=False))
+    assert loaded["success"], loaded
+    package = shared / "video" / "cinetic-studio"
+    assert Path(loaded["skill_dir"]) == package
+    assert (package / "LICENSE.txt").is_file()
+    for path in ("references/launch.md", "references/effects.md", "scripts/tempo.py", "scripts/review.py"):
+        assert (package / path).is_file(), path
+
+
+@pytest.mark.parametrize("existing_bundle", [False, True], ids=["fresh", "existing"])
 def test_startup_seeds_both_openscreen_skills_with_the_capture_script(tmp_path, monkeypatch, existing_bundle):
     import json
 
