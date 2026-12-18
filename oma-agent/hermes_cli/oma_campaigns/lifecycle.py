@@ -19,6 +19,7 @@ from hermes_cli.kanban_db_connect import _dispatch_tick_lock, connect_closing
 from hermes_cli.oma_campaigns.kickoff import pending as kickoff_pending
 from hermes_cli.oma_campaigns.kickoff import queue_kickoff
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock, _status, ensure_analyst
+from hermes_cli.oma_campaigns.instructions import queue_if_pending as queue_instructions
 from hermes_cli.oma_campaigns.plan_flow_card import ask_for_flow
 from hermes_cli.oma_campaigns.plan_review import on_resume as review_plan_on_resume
 from hermes_cli.oma_campaigns.role_jobs import AWAITING_ACTIVATION
@@ -259,6 +260,8 @@ def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
                 _activate_new_jobs(profiles)
             _prepare_recurring_jobs(profiles, first_runs=not has_kickoff)
         config = review_plan_on_resume(home, config, status["kanban_board"])
+        # A draft had no board when the owner saved its instructions, so its first start queues the team lead's card.
+        queue_instructions(home, config, status["kanban_board"])
         ask_for_flow(home, config, status["kanban_board"])
         atomic_config_write(path, {**config, "lifecycle_state": "resumed"})
         from hermes_cli.oma_campaigns.watchers_cron import start_watchers

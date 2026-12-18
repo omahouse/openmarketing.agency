@@ -836,15 +836,56 @@ export async function updateCampaignAppLogin(id: string, input: unknown) {
   await workspaceRequest(`/workspace/campaigns/${id}/app-login`, parsed.data, "POST");
 }
 
+const instructionsVersion = z.object({
+  version: z.number().int().positive(),
+  savedAt: z.string(),
+  /** `restore` re-saved the text of version `restores`. */
+  source: z.enum(["owner", "restore"]), restores: z.number().int().positive().nullable(),
+  /** The version in effect when this one was saved; undo goes back to it. */
+  base: z.number().int().positive().nullable(),
+  text: z.string(),
+  /** pending: the team lead's card hasn't finished; superseded: a newer save replaced it before it was applied. */
+  state: z.enum(["pending", "applied", "superseded", "undone"]),
+  appliedAt: z.string().nullable(), undoneAt: z.string().nullable(),
+  /** The team lead's own summary of what it changed. */
+  summary: z.string().nullable(),
+  card: z.object({ id: z.string(), status: z.string() }).nullable(),
+  /** Each agent whose instructions the team lead changed for this version, with line counts. */
+  edits: z.array(z.object({ agentId: z.string(), role: z.string(), added: z.number().int(), removed: z.number().int() })),
+  canUndo: z.boolean(),
+  /** redo replays the recorded edits exactly; restore saves the text again as a new version for the team lead. */
+  applyMode: z.enum(["redo", "restore"]).nullable(),
+});
+export type InstructionsVersion = z.infer<typeof instructionsVersion>;
 const campaignInstructions = z.object({
   text: z.string(), revision,
   /** When the owner last saved them, or null when they never did. */
   savedAt: z.string().nullable(),
-  /** A started campaign's roles have them in their instructions already; a draft's get them when it starts. */
+  /** A draft's team lead gets them, and its card, when the campaign starts. */
   started: z.boolean(), maxLength: z.number().int().positive(),
+  /** The version in effect, or null when none is. */
+  current: z.number().int().positive().nullable(),
+  /** Newest first. */
+  versions: z.array(instructionsVersion),
 });
 export type CampaignInstructions = z.infer<typeof campaignInstructions>;
+const diffHunk = z.object({
+  op: z.enum(["equal", "insert", "delete", "replace"]),
+  /** 1-based line numbers where the hunk starts on each side. */
+  beforeStart: z.number().int(), afterStart: z.number().int(),
+  before: z.array(z.string()), after: z.array(z.string()),
+});
+export type DiffHunk = z.infer<typeof diffHunk>;
+const textChange = z.object({ before: z.string(), after: z.string(), hunks: z.array(diffHunk) });
+const instructionsVersionDetail = z.object({
+  version: z.number().int().positive(),
+  /** The instructions as they were before this version, and as this version wrote them. */
+  instructions: textChange,
+  edits: z.array(textChange.extend({ agentId: z.string(), role: z.string() })),
+});
+export type InstructionsVersionDetail = z.infer<typeof instructionsVersionDetail>;
 const instructionsUpdate = z.strictObject({ revision, text: z.string().max(4000) });
+const instructionsVersionNumber = z.number().int().positive();
 
 function instructionsError(error: unknown, fallback: string): WorkspaceRequestError {
   if (error instanceof WorkspaceRequestError && [409, 413, 422, 503].includes(error.status)) return error;
@@ -875,6 +916,41 @@ export async function saveCampaignInstructions(id: string, input: unknown): Prom
   } catch (error) {
     throw instructionsError(error, "Couldn’t confirm the instructions were saved. Reload them before trying again.");
   }
+}
+
+/** What one version changed: the instructions, and each affected agent's instructions, before and after. */
+export async function readInstructionsVersion(id: string, version: unknown): Promise<InstructionsVersionDetail> {
+  const parsed = instructionsVersionNumber.safeParse(version);
+  if (!workspaceId.safeParse(id).success || !parsed.success) throw new WorkspaceRequestError(404, "Version not found.");
+  try {
+    return instructionsVersionDetail.parse(
+      await workspaceRequest(`/workspace/campaigns/${id}/instructions/versions/${parsed.data}`));
+  } catch (error) {
+    throw instructionsError(error, "Couldn’t load what this version changed. Try again.");
+  }
+}
+
+async function changeInstructionsVersion(id: string, action: "undo" | "apply", version: unknown, fallback: string) {
+  const parsed = instructionsVersionNumber.safeParse(version);
+  if (!workspaceId.safeParse(id).success || !parsed.success) {
+    throw new WorkspaceRequestError(422, "Reload the instructions and choose a version.");
+  }
+  try {
+    return campaignInstructions.parse(await workspaceRequest(
+      `/workspace/campaigns/${id}/instructions/${action}`, { version: parsed.data }, "POST"));
+  } catch (error) {
+    throw instructionsError(error, fallback);
+  }
+}
+
+/** Undo the version in effect: the agents' instructions and the text go back to the version before it. */
+export function undoCampaignInstructions(id: string, version: unknown): Promise<CampaignInstructions> {
+  return changeInstructionsVersion(id, "undo", version, "Couldn’t confirm the undo. Reload the instructions.");
+}
+
+/** Apply an earlier or undone version again: replayed exactly when possible, otherwise re-saved for the team lead. */
+export function applyCampaignInstructions(id: string, version: unknown): Promise<CampaignInstructions> {
+  return changeInstructionsVersion(id, "apply", version, "Couldn’t confirm the version was applied. Reload the instructions.");
 }
 
 /** Add a Composio toolkit to the campaign's tools, or remove a tool and its saved source. */

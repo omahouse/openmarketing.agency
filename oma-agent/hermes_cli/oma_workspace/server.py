@@ -2933,6 +2933,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         }.get(self.path)
         if handler:
             return handler()
+        if served := campaign_instructions.route(self.path):
+            return served(self)
         monitoring = re.fullmatch(r"/workspace/campaigns/([a-z0-9]+(?:-[a-z0-9]+)*)/monitoring", self.path)
         if monitoring:
             try:
