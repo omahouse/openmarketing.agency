@@ -103,7 +103,7 @@ test('Mac development publishes only the console on loopback and mounts the Exte
 test('both native runtimes keep the opt-in browser loopback-published and isolated from Console', () => fixture(() => {
   const settings = resolveNativeSettings({ ports: { camofox: 19377 } });
   for (const [bridgeDev, devSource] of [[false, undefined], [false, '/checkout/oma-console'], [true, undefined], [true, '/checkout/oma-console']] as const) {
-    const { services, networks } = JSON.parse(nativeComposeSpec({ consoleImage, camofox, uid: 1000, gid: 1000, settings,
+    const { services, networks, volumes } = JSON.parse(nativeComposeSpec({ consoleImage, camofox, uid: 1000, gid: 1000, settings,
       devSource, bridgeDev }));
     expect(services.camofox).toMatchObject({ image: camofox, profiles: ['browser'], restart: 'unless-stopped',
       // The API and the browser's screen (noVNC, for a person's CAPTCHA step) stay on loopback.
@@ -113,6 +113,9 @@ test('both native runtimes keep the opt-in browser loopback-published and isolat
         MAX_OLD_SPACE_SIZE: '1024',
         ENABLE_VNC: '1', VNC_BIND: '0.0.0.0', VNC_RESOLUTION: '1920x1080', VNC_PASSWORD: '${OMA_CAMOFOX_SCREEN_PASSWORD:-}' } });
     expect(networks).toEqual({ browser: {} });
+    // Roles' sign-ins outlive a recreated or crashed browser container.
+    expect(services.camofox.volumes).toEqual(['camofox-profiles:/root/.camofox/profiles']);
+    expect(volumes).toEqual({ 'camofox-profiles': {} });
     expect(services.console.networks).toBeUndefined();
     expect(services.console.depends_on).toBeUndefined();
     expect(JSON.stringify(services.console)).not.toContain('CAMOFOX');

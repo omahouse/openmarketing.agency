@@ -179,9 +179,13 @@ export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, d
         TAB_INACTIVITY_MS: '1800000', SESSION_TIMEOUT_MS: '3600000', BROWSER_RSS_RESTART_THRESHOLD_MB: '3072',
         MAX_OLD_SPACE_SIZE: '1024',
         ENABLE_VNC: '1', VNC_BIND: '0.0.0.0', VNC_RESOLUTION: '1920x1080', VNC_PASSWORD: '${OMA_CAMOFOX_SCREEN_PASSWORD:-}' },
+      // Each role's sign-ins (cookies, site storage), which Camofox saves when a session starts or ends and at
+      // shutdown, and loads into the next session. Kept on a volume so a recreated or crashed container doesn't sign
+      // every role out and make each site's bot check (Cloudflare) start over on a stranger.
+      volumes: ['camofox-profiles:/root/.camofox/profiles'],
       healthcheck: { test: ['CMD', 'node', '-e', camofoxHealthProbe], interval: '10s', timeout: '5s', retries: 15, start_period: '30s' },
     } } : {}),
-  }, ...(camofox || ingressBackend ? { networks: {
+  }, ...(camofox ? { volumes: { 'camofox-profiles': {} } } : {}), ...(camofox || ingressBackend ? { networks: {
     ...(camofox ? { browser: {} } : {}),
     ...(bridgeDev && ingressBackend ? { default: {} } : {}),
     ...(ingressBackend ? { oma_console: { external: true, name: ingressBackend.network } } : {}),
