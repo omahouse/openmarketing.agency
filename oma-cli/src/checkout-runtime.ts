@@ -1,4 +1,4 @@
-import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { validateStackProjectDirectory } from './installation-directory';
 import { nativeCallerIdentity } from './native-agent';
@@ -100,4 +100,20 @@ export function checkoutCaptchaPlugin(dir: string): string | undefined {
     if (file === path ? !entry.isDirectory() : !entry.isFile()) return undefined;
   }
   return path;
+}
+
+// The same umask leaves the CAPTCHA plugin group-writable, and checkoutCaptchaPlugin then leaves it out. dev-install
+// removes that write access from the plugin folder and the files in it that the caller owns (links stay as they are),
+// and returns the folder when it changed something.
+export function secureCaptchaPlugin(dir: string) {
+  const path = join(dir, 'oma-captcha', 'camofox-plugin', 'oma-captcha'), owner = process.geteuid?.();
+  if (!stat(path)?.isDirectory()) return undefined;
+  let changed = false;
+  for (const file of [path, ...readdirSync(path).map(name => join(path, name))]) {
+    const entry = stat(file);
+    if (!entry || entry.uid !== owner || !(entry.mode & 0o022) || !(entry.isFile() || entry.isDirectory())) continue;
+    chmodSync(file, entry.mode & 0o755);
+    changed = true;
+  }
+  return changed ? path : undefined;
 }
