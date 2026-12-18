@@ -338,3 +338,23 @@ def test_private_patch_requires_auth_and_decodes_the_authored_job_id(workspace):
     assert request("")[0] == 401
     status, payload = request(f"Authorization: Bearer {key}\r\n")
     assert status == 200 and payload["job"]["id"] == JOB
+
+
+def test_a_job_that_waits_for_credits_says_so(workspace):
+    """A credit-wall failure re-runs by itself: the row says it waits, not that it failed."""
+    root, profile = workspace
+    paused = campaign(root).read_text()
+    campaign(root).write_text(paused.replace("lifecycle_state: paused", "lifecycle_state: resumed"))
+    waiting = {"attempt": 1, "at": "2099-01-01T00:00:00+00:00", "expr": None, "reason": "credits"}
+    write_store(profile, last_status="error", next_run_at=waiting["at"], unreachable_retry=waiting)
+    row, = campaign_schedule(root, CAMPAIGN, safe_load(campaign(root).read_bytes()))["jobs"]
+    assert row["lastStatus"] == "waiting_for_credits"
+
+    # A network re-run is not a credit wait; a paused campaign waits for nobody.
+    write_store(profile, last_status="error", unreachable_retry={**waiting, "reason": None})
+    row, = campaign_schedule(root, CAMPAIGN, safe_load(campaign(root).read_bytes()))["jobs"]
+    assert row["lastStatus"] == "error"
+    write_store(profile, last_status="error", unreachable_retry=waiting)
+    campaign(root).write_text(paused)
+    row, = campaign_schedule(root, CAMPAIGN, safe_load(campaign(root).read_bytes()))["jobs"]
+    assert row["lastStatus"] == "error"

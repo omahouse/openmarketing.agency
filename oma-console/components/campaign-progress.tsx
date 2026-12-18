@@ -203,6 +203,8 @@ export function CampaignProgress({ campaign, agents, kanban, group }: {
                 const open = expanded === task.id;
                 const detailId = id + "-" + task.id;
                 const assignee = agentName(agents, task.assignee);
+                // A waiting card that runs again no longer waits: show its progress instead.
+                const failure = task.waiting && task.status === "running" ? "" : task.failure;
                 return <li key={task.id} data-open={open || undefined}>
                   <button type="button" className="campaign-progress-task" aria-expanded={open} aria-controls={open ? detailId : undefined}
                     onClick={() => setExpanded(open ? undefined : task.id)}>

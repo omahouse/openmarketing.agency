@@ -1,6 +1,12 @@
 """Normalize Kanban reads for the Workspace and campaign progress views."""
 
+import re
+
 from agent.redact import redact_credential_shapes
+from hermes_cli.kanban_db import RATE_LIMITED_REQUEUE_ERROR
+
+# The text cards got before RATE_LIMITED_REQUEUE_ERROR: still stored on cards that waited then.
+_OLD_REQUEUE_ERROR = re.compile(r"pid \d+ exited rate-limited\b")
 
 
 def progress_text(value, limit):
@@ -27,7 +33,13 @@ def progress_timestamp(value):
     return value if type(value) is int and 0 < value < 253402300800 else None
 
 
+def _waiting(failure):
+    """True when the failure text only says the card waits for the AI service and retries by itself."""
+    return failure == RATE_LIMITED_REQUEUE_ERROR or bool(_OLD_REQUEUE_ERROR.match(failure))
+
+
 def progress_task(task):
+    failure = progress_content(task.get("last_failure_error"), 500)
     return {
         "id": task["id"], "title": progress_content(task.get("title"), 240),
         "status": progress_text(task.get("status"), 40), "assignee": progress_text(task.get("assignee"), 100),
@@ -36,5 +48,6 @@ def progress_task(task):
         "completedAt": progress_timestamp(task.get("completed_at")),
         "summary": progress_content(task.get("latest_summary"), 400),
         "userSummary": progress_content(task.get("user_summary"), 400) or None,
-        "failure": progress_content(task.get("last_failure_error"), 500),
+        "failure": RATE_LIMITED_REQUEUE_ERROR if _waiting(failure) else failure,
+        "waiting": _waiting(failure),
     }

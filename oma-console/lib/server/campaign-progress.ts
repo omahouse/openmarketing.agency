@@ -10,6 +10,8 @@ const task = z.object({
   id: campaignTaskId, title: z.string(), status: z.string(), assignee: z.string(),
   createdAt: timestamp, startedAt: timestamp, completedAt: timestamp,
   summary: z.string(), failure: z.string(),
+  // The failure only says the card waits for the AI service (busy or out of credits) and retries by itself.
+  waiting: z.boolean().optional(),
 });
 const board = z.discriminatedUnion("state", [
   z.object({ state: z.literal("ready"), tasks: z.array(task) }),

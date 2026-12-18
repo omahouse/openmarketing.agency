@@ -29,7 +29,8 @@ test("loads task activity and current publication statuses, even when one source
       response.end(JSON.stringify({
         board: { state: "ready", tasks: [{
           id: "t_fixture", title: "Draft outline", status: "running", assignee: "writer", createdAt: 1,
-          startedAt: 2, completedAt: null, summary: "", failure: "", claim_lock: "private",
+          startedAt: 2, completedAt: null, summary: "", failure: "Waiting: the AI service was busy.", waiting: true,
+          claim_lock: "private",
         }] },
         schedule: { state: "ready", jobs: [
           { ...nativeJob, ...editableSchedule, prompt: "private job prompt" },
@@ -60,6 +61,8 @@ test("loads task activity and current publication statuses, even when one source
   const snapshot = await readCampaignProgress("example");
   assert.equal(snapshot.board.state, "ready");
   assert.ok(snapshot.board.state === "ready" && snapshot.board.tasks[0].id === "t_fixture");
+  // A card that only waits for the AI service (busy or out of credits) keeps that flag for the page.
+  assert.ok(snapshot.board.state === "ready" && snapshot.board.tasks[0].waiting === true);
   assert.deepEqual(snapshot.schedule.jobs, [
     { ...nativeJob, ...editableSchedule }, { ...nativeJob, id: "native-managed", name: "Managed collector" },
   ]);

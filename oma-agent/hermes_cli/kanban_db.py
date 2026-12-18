@@ -291,6 +291,13 @@ DEFAULT_CRASH_GRACE_SECONDS = 30
 # Worker exit "provider rate-limited": released WITHOUT counting a failure (the
 # breaker must never trip on a throttle). 75 == BSD EX_TEMPFAIL.
 KANBAN_RATE_LIMIT_EXIT_CODE = 75
+# The card's failure text while it waits after such an exit. The campaign page shows it to the
+# owner, so it is plain words (no pid); the run metadata keeps the pid and exit code. It must
+# not match ``kanban_db_dispatch._RESPAWN_BLOCKER_RE``.
+RATE_LIMITED_REQUEUE_ERROR = (
+    "Waiting: the AI service was busy, unreachable or out of credits. OMA tries this card "
+    "again by itself in a few minutes; this does not count as a failure."
+)
 
 # Worker exit "the model provider account may not spend more": an OpenRouter key limit, a 402
 # "insufficient credits", any verified ``billing`` verdict. Booked like a rate-limited exit (requeued
