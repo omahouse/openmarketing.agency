@@ -32,7 +32,7 @@ export type BlockedTask = {
   /** Campaign previews the task links, read whole: a profile kit's fields and pictures, or another preview's files. */
   previews?: TaskPreview[];
   /** The open blocker an answer must still match, and when it started; absent when the task's detail couldn't be read. */
-  block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null };
+  block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null; tools?: { id: string; name: string }[] };
   /** One step a campaign publisher's card asks in its real browser (a CAPTCHA), done right in Approvals. */
   browserStep?: BrowserStep;
   createdAt: number | null;
