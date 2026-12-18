@@ -107,6 +107,22 @@ def test_first_start_queues_the_kickoff_once_before_the_role_jobs(bundle, capsys
     assert not queued(role_job(home))
 
 
+def test_kickoff_tasks_wait_only_for_the_tasks_they_name(bundle, capsys):
+    kickoff = [*KICKOFF,
+               {"owner": "demo__worker", "title": "Capture the site", "task": "Capture the live site.", "after": []},
+               {"owner": "orchestrator", "title": "Queue the first picks", "task": "Queue them.", "after": [1, 2]}]
+    _, _, main = install(bundle, capsys, kickoff=kickoff)
+    assert main(["lifecycle", "demo", "resumed"]) == 0
+    cards = {task.title: task for task in kickoff_cards()}
+    first, second = cards["Collect the founder's voice samples and the first intake"], cards["Write the first posts"]
+    capture, picks = cards["Capture the site"], cards["Queue the first picks"]
+    with connect_closing(board="campaign-demo") as conn:
+        # Without `after` a task waits for the one before it; `after: []` starts at once beside the first task.
+        assert kanban_db.parent_ids(conn, second.id) == [first.id]
+        assert kanban_db.parent_ids(conn, capture.id) == [] and capture.status == "ready"
+        assert sorted(kanban_db.parent_ids(conn, picks.id)) == sorted([first.id, second.id])
+
+
 def test_a_changed_role_job_keeps_its_last_run(bundle, capsys):
     from hermes_cli.oma_campaigns.role_jobs import _reconcile, role_job_definition
 

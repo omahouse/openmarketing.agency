@@ -208,6 +208,8 @@
 .live-browser { display: grid; gap: 12px; padding: 12px; border-radius: 18px; background: #faf8f5; box-shadow: inset 0 0 0 1px rgba(10, 37, 48, 0.06); }
 .live-browser img { width: 100%; height: auto; border-radius: 12px; cursor: crosshair; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.08); }
 .live-browser img[data-busy] { opacity: 0.7; cursor: progress; }
+/* The real browser screen (1920x1080), scaled to fit. */
+.live-browser-screen { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #0a2530; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.08); }
 .live-browser-hint { margin: 0; color: var(--ds-muted); font-size: 14px; }
 .live-browser-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .live-browser-controls form { display: flex; align-items: center; gap: 8px; }

@@ -359,6 +359,19 @@ def _install_defaults_for_homes(
     return summary
 
 
+def install_now(homes: list[Path], names: set[str], *, wait: float,
+                say: Callable[[str], None] = logger.info) -> dict:
+    """Install only the named default plugins into *homes*, in the foreground under the installer lock.
+
+    The general pass puts every default into one home before the next, so a plugin a new profile needs first
+    (Camofox for a campaign role) waits behind the others in every home before it. Raises ``TimeoutError``
+    when another installer keeps the lock past *wait*; the caller then leaves it to the background pass."""
+    entries = [entry for entry in default_entries() if entry.name in names]
+    if not entries:
+        return {"installed": [], "owed": sorted(names)}
+    return _install_defaults_for_homes(list(homes), say=say, wait=wait, entries=entries)
+
+
 def install_defaults_all_homes(*, say: Callable[[str], None] = print, wait: float = 900.0) -> dict:
     """Every profile home sharing this install (the default home plus each live profile). The catalog is
     read once; one home's failure never stops the next. Waits up to *wait* seconds for another installer

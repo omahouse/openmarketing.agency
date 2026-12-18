@@ -36,6 +36,8 @@ ensureKey("OMA_SECRET_KEY", ".signing-key", () => randomBytes(32).toString("hex"
 if (process.env.OMA_WORKSPACE_URL?.trim() || process.env.OMA_WORKSPACE_SOCKET) {
   ensureKey("OMA_INTEGRATION_ENCRYPTION_KEY", ".integration-key", () => randomBytes(32).toString("base64url") + "=");
 }
+// The publisher's real browser screen for a person's CAPTCHA step (a WebSocket Next.js routes can't take).
+require(join(__dirname, "browser-screen-relay.cjs"));
 
 const log = console.log;
 const nextAddressLine = /^- (?:Local|Network):\s+https?:\/\/\S+:\d+$/;

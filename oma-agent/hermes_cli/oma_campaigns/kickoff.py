@@ -1,8 +1,10 @@
 """Queue the first tasks of a campaign made from a play, once, at its first start.
 
 A play lists its ``kickoff`` tasks; the campaign record carries them (adapted) in ``kickoff``. The first resume puts
-them on the campaign board in their order, each waiting for the one before it, and records ``kickoff_queued_at`` so a
-later resume or restart never queues them again. Keys make a retry after a crash reuse the cards already created.
+them on the campaign board in their order, each waiting for the one before it unless it names the earlier tasks it
+waits for in ``after`` (their numbers, counting from 1; empty means it starts at once), and records
+``kickoff_queued_at`` so a later resume or restart never queues them again. Keys make a retry after a crash reuse the
+cards already created.
 """
 
 from datetime import UTC, datetime
@@ -33,19 +35,28 @@ def _title(item: dict) -> str:
     return sentence[:_TITLE_LENGTH].rsplit(" ", 1)[0].rstrip(" ,") + "…"
 
 
+def _parents(item: dict, number: int, created: list[str]) -> tuple[str, ...]:
+    """The cards this kickoff task waits for: the tasks it names in ``after``, else the one before it. A task can
+    only wait for earlier ones, so the kickoff never deadlocks."""
+    after = item.get("after")
+    if not isinstance(after, list):
+        return (created[-1],) if created else ()
+    return tuple(created[n - 1] for n in after if isinstance(n, int) and 1 <= n < number)
+
+
 def queue_kickoff(home: Path, campaign: dict, board: str) -> dict:
     """Queue the kickoff tasks and return the campaign record with the marker the caller saves."""
     if not pending(campaign):
         return campaign
     campaign_id = campaign["id"]
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
-        previous = None
+        created: list[str] = []
         for number, item in enumerate(campaign["kickoff"], 1):
-            previous = kanban_db.create_task(
+            created.append(kanban_db.create_task(
                 conn, board=board, assignee=kickoff_owner(campaign_id, item["owner"]), created_by=AUTHOR,
                 title=_title(item), body=item["task"].strip(), workspace_kind="scratch",
-                parents=(previous,) if previous else (),
-                idempotency_key=f"{AUTHOR}:{campaign_id}:{number}")
+                parents=_parents(item, number, created),
+                idempotency_key=f"{AUTHOR}:{campaign_id}:{number}"))
     return {**campaign, "kickoff_queued_at": datetime.now(UTC).isoformat()}
 
 

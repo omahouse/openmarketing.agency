@@ -17,6 +17,8 @@ export type NativeSettings = { ports: NativePorts; console: Record<string, strin
 } };
 export type ConsoleBackend = { network: string };
 export const consoleBackendName = 'oma-console-backend';
+/** Camofox shows its browser screen (noVNC) on loopback at the port after its API, for a person's CAPTCHA step. */
+export const camofoxScreenPort = (camofoxPort: number) => camofoxPort + 1;
 
 export function nativeDeploymentSettings(directory: string, browser = false): NativeSettings {
   const oma = join(directory, '.oma');
@@ -79,7 +81,8 @@ export function planConsoleIngress(settings: NativeSettings, previous?: Pick<Ins
   const sharedRecovery = config.console_port === config.http_port && bind_address === '127.0.0.1';
   const publicHttp = config.public_console_port !== undefined;
   const ports = [settings.ports.gateway, settings.ports.workspace, settings.ports.dashboard, settings.ports.appManager,
-    settings.ports.camofox, settings.ingress?.backendPort ?? 13000, config.private_port, config.http_port,
+    settings.ports.camofox, camofoxScreenPort(settings.ports.camofox), settings.ingress?.backendPort ?? 13000,
+    config.private_port, config.http_port,
     ...(publicHttp ? [config.public_console_port] : []),
     ...(tls === 'acme' ? [config.https_port] : []), ...(!sharedRecovery ? [config.console_port] : [])];
   if (new Set(ports).size !== ports.length) throw new Error('OMA native and ingress listeners require distinct ports (except shared loopback HTTP/Console).');
@@ -161,15 +164,28 @@ export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, d
     ...(camofox ? { camofox: {
       image: literal(camofox), profiles: ['browser'], init: true, restart: 'unless-stopped', shm_size: '512m',
       networks: ['browser'],
-      ports: [`127.0.0.1:${ports.camofox}:9377`],
+      // The API, and the browser's screen (noVNC) that the Console shows a person during a CAPTCHA step.
+      ports: [`127.0.0.1:${ports.camofox}:9377`, `127.0.0.1:${camofoxScreenPort(ports.camofox)}:6080`],
       // A tab waiting on a person (a CAPTCHA in Approvals) sits idle: keep it 30 minutes, the session an hour.
       // Camofox restarts its whole browser, closing every campaign's tabs, once it passes this memory; its 1500 MB
-      // default is reached by two publishers on CAPTCHA pages, so allow 3 GB.
+      // default is reached by two publishers on CAPTCHA pages, so allow 3 GB. Its server's own JavaScript heap
+      // defaults to 128 MB, which a publisher's day of snapshots and screenshots fills: the server then crashes and
+      // the container restarts with every tab gone, so give it 1 GB.
+      // The screen must hold the browser's whole window, whose size Camoufox takes from its fingerprint (1600x875
+      // seen) rather than from the screen: a smaller screen cuts the page off for the person. VNC_BIND covers the
+      // published container port only, the host side stays on loopback, and a password guards it from other local
+      // processes.
       environment: { CAMOFOX_API_KEY: '${OMA_CAMOFOX_API_KEY:-}', CAMOFOX_ACCESS_KEY: '${OMA_CAMOFOX_API_KEY:-}',
-        TAB_INACTIVITY_MS: '1800000', SESSION_TIMEOUT_MS: '3600000', BROWSER_RSS_RESTART_THRESHOLD_MB: '3072' },
+        TAB_INACTIVITY_MS: '1800000', SESSION_TIMEOUT_MS: '3600000', BROWSER_RSS_RESTART_THRESHOLD_MB: '3072',
+        MAX_OLD_SPACE_SIZE: '1024',
+        ENABLE_VNC: '1', VNC_BIND: '0.0.0.0', VNC_RESOLUTION: '1920x1080', VNC_PASSWORD: '${OMA_CAMOFOX_SCREEN_PASSWORD:-}' },
+      // Each role's sign-ins (cookies, site storage), which Camofox saves when a session starts or ends and at
+      // shutdown, and loads into the next session. Kept on a volume so a recreated or crashed container doesn't sign
+      // every role out and make each site's bot check (Cloudflare) start over on a stranger.
+      volumes: ['camofox-profiles:/root/.camofox/profiles'],
       healthcheck: { test: ['CMD', 'node', '-e', camofoxHealthProbe], interval: '10s', timeout: '5s', retries: 15, start_period: '30s' },
     } } : {}),
-  }, ...(camofox || ingressBackend ? { networks: {
+  }, ...(camofox ? { volumes: { 'camofox-profiles': {} } } : {}), ...(camofox || ingressBackend ? { networks: {
     ...(camofox ? { browser: {} } : {}),
     ...(bridgeDev && ingressBackend ? { default: {} } : {}),
     ...(ingressBackend ? { oma_console: { external: true, name: ingressBackend.network } } : {}),

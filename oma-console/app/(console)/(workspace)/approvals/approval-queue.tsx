@@ -32,6 +32,7 @@ import { PublicationBlocker, TaskBlocker } from "./blockers";
 import { CaughtUp } from "./caught-up";
 import { ByLine, DetailHead, type Pager } from "./detail-parts";
 import { DraftReview } from "./draft-review";
+import { LiveBrowser } from "./live-browser";
 import {
   channelName, entryKey, headLine, isSubmission, queueRows, readyToPost, rowChannel, rowSummary, rowTimes, type Row, type Tab,
 } from "./queue";
@@ -199,7 +200,10 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
       const { task } = row;
       // A task has no page or platform to name, so the head says what state it is in, and the line below names its agent.
       const login = task.campaign && task.title === appLoginCheckTitle ? appLogins[task.campaign.id] : undefined;
-      const fix = login && task.campaign && <AppLoginFix campaignId={task.campaign.id} login={login} update={updateAppLoginAction}
+      const browser = task.campaign && task.browserStep && task.block && <LiveBrowser key={task.browserStep.askedAt}
+        campaignId={task.campaign.id} publicationId="" revision={0} reason={task.browserStep.reason} url={task.browserStep.url}
+        task={{ board: task.board, id: task.id, event: task.block.event }} />;
+      const fix = browser || login && task.campaign && <AppLoginFix campaignId={task.campaign.id} login={login} update={updateAppLoginAction}
         onSaved={() => done(`Saved. ${login.saved ? "OMA tries the new account." : "OMA tries it."}`)} />;
       return <TaskBlocker key={row.key} task={task} onDone={done} fix={fix || undefined} head={<>
         <DetailHead mark={<RowMark row={row} size={24} />} place={task.stopped ? "Paused by OMA" : "Needs you"}

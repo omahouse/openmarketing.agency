@@ -379,6 +379,10 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
             item["can_post_now"] = True
         if item["status"] == "publishing" and item["task_id"] and states is not None and state != "running":
             item["needs_verification"] = True
+        # A person's step stands only while its card can still carry on from it; a card closed meanwhile (its listing
+        # redrafted, say) leaves nothing for the person to do.
+        if item.get("person_step") and states is not None and state not in _STEP_CARD_STATES:
+            item.pop("person_step")
     return {"campaign_id": campaign_id, "mode": mode,
             "publications": publications,
             "next_cursor": rows[limit - 1]["seq"] if len(rows) > limit else None}
@@ -402,6 +406,8 @@ def _publication_task_states(home: Path, board: str, task_ids: list[str]) -> dic
 
 
 _CALENDAR_SPAN = timedelta(days=62)
+# Card states from which a publisher still carries on after a person's step (asking, held for a retry, or queued).
+_STEP_CARD_STATES = frozenset({"running", "scheduled", "ready", "todo", "blocked"})
 _CALENDAR_LIMIT = 500
 # Only these go out without a release time (once approved), so the calendar lists them as unscheduled.
 _OPEN_STATUSES = ("draft", "pending_approval", "approved", "publishing")
@@ -1090,7 +1096,9 @@ def _captcha_guidance(command: str, publication_id: str, revision: int, venue: s
                 "audio or new-challenge option when one is unreadable (up to five challenges); (4) close the tab, open "
                 "the page in a new Camofox tab, fill it again and repeat 1-3; (5) if "
                 f"it still refuses, hold with `{command} retry` (`retry_at` 30-60 minutes ahead, `reason` \"Retrying "
-                f"the CAPTCHA on {venue}\") and go through 1-4 once more when the task resumes. Record which step "
+                f"the CAPTCHA on {venue}\") and end the run, never sleeping inside it (your other approved cards wait "
+                "behind this one), then go through 1-4 once more when the task resumes; skip (5) for a picture or drag "
+                "puzzle vision declined to read, since a later try brings the same puzzle. Record which step "
                 "cleared it. Only when the second round fails too, use the fallback, saying which steps you tried: ")
     if captcha == "skip":
         return question + (f"this campaign leaves CAPTCHA directories for the end: finish with `error` "
@@ -1105,7 +1113,10 @@ def _captcha_guidance(command: str, publication_id: str, revision: int, venue: s
                        "meanwhile), or `tab_closed` if the browser closed the tab (open the page again, fill it again "
                        "and ask again). After `done`, look at the page again and continue from where it is. If it is "
                        f"still waiting, hold the task with `{command} retry` (`retry_at` an hour ahead, `reason` "
-                       "\"Solve the CAPTCHA on <directory>\"). ")
+                       "\"Solve the CAPTCHA on <directory>\") while the step is still asked: that hold doesn't count "
+                       "against the limit, so keep asking this way until the person answers, and never finish the "
+                       "listing as failed or manual only because nobody has answered yet. Never ask the person to "
+                       "submit the form, sign up or confirm an email by hand: they do only the check, in your browser. ")
 
 
 def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask") -> str:
@@ -1132,8 +1143,9 @@ def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask") 
             f"{_captcha_guidance(command, publication_id, revision, 'the directory', captcha)}Never pay and never ask whether to pay: when the directory offers only a paid "
             "listing, finish at once with `error` \"Paid listing only on <directory>: <price>\" and `next_step` "
             "`paid_only`; OMA skips it and asks the person about paid directories once every free listing is done. "
-            "When it signs in only with Google or GitHub (no email sign-up or magic link), finish with `error` "
-            "\"<directory> signs in only with Google or GitHub\" and `next_step` `sign_in_only`. If the directory "
+            "When it signs in only with an outside account such as Google, GitHub, Microsoft or Discord (no email "
+            "sign-up or magic link), finish with `error` "
+            "\"<directory> signs in only with <those methods>\" and `next_step` `sign_in_only`. If the directory "
             "already lists or "
             "holds this product, do not submit again: finish with `error` \"Already listed on <directory>: "
             "<listing URL>\" and `next_step` `already_listed`.")
@@ -1269,7 +1281,9 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
             f"When the platform says to wait (a rate limit, a daily cap, media still processing), run "
             f"`{command} retry {publication_id} {revision}` with JSON `{{claim_token, retry_at, reason}}` on stdin, "
             "using the platform's reset time; OMA holds this task until then and releases it to you, "
-            f"at most {MAX_DELIVERY_WAITS} times. Do not wait or loop inside this run. "
+            f"at most {MAX_DELIVERY_WAITS} times. When its answer carries `park_card`, end the run at once with "
+            "`kanban_schedule` using that `task_id` and `reason`: OMA releases the card at the retry time. Do not "
+            "wait or loop inside this run. "
             "Until finish records the receipt, OMA shows the publication as publishing, not published. "
             "If receipt recording fails, retry finish with the same receipt, never the send. "
             "If claim refuses, do not publish. If delivery is uncertain, do not resend; report it for verification.")
@@ -1398,8 +1412,10 @@ def claim_publication(home: Path, campaign_id: str, agent_id: str, publication_i
         is_listing = _routed_listing(_view(row))
         if is_listing != directory_listing:
             raise PublicationError(409, "Use the assigned publication command for this kind of delivery.")
-        if is_listing and row["status"] == "publishing":
-            # The active task may recover a claim interrupted before directory reservation.
+        if row["status"] == "publishing" and _view(row).get("kind") in SUBMISSION_KINDS:
+            # The active task may recover a claim interrupted before directory reservation. A browser listing's run
+            # can also die mid-delivery (a restart, a crash): the card's next run takes the claim over, and its
+            # first step searches the directory for the product, so a form that did go out is not sent twice.
             _active_publisher_task(home, board, publisher, row)
             return {**_with_delivery(config, _view(row)), "claim_token": row["claim_token"]}
         if row["status"] != "approved":
@@ -1447,7 +1463,9 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
         _check_revision(row, revision)
         if row["status"] != "publishing" or not compare_digest(row["claim_token"] or "", token):
             raise PublicationError(409, "The publisher does not own this claim.")
-        waits = _column(row, "delivery_attempts", 0) + 1
+        # Waiting on a person's step (a CAPTCHA only they can clear) is not a platform limit: it never uses up the
+        # holds, so a listing is never given up just because nobody was there to answer yet.
+        waits = _column(row, "delivery_attempts", 0) + (0 if _person_step(row) else 1)
         if waits > MAX_DELIVERY_WAITS:
             raise PublicationError(409, f"This publication already waited {MAX_DELIVERY_WAITS} times. Finish it with "
                                         "an error and a next step, or block the task for a person.")
@@ -1456,11 +1474,20 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
                      "schedule_version = schedule_version + 1, delivery_attempts = ?, retry_reason = ?, updated_at = ? "
                      "WHERE id = ?", (at, waits, reason.strip(), _now(), publication_id))
         _clear_person_step(conn, publication_id)
+        hold = f"Waiting until {at}: {reason.strip()}"
         # The campaign row commits after the board; until then the held card cannot be released.
-        with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
-            if not kanban_db.hold_publication_task(board_conn, row["task_id"], expected_run_id=run_id,
-                                                   reason=f"Waiting until {at}: {reason.strip()}"):
-                raise PublicationError(409, "Run the retry from the assigned publisher's active Kanban task.")
+        try:
+            with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as board_conn:
+                held = kanban_db.hold_publication_task(board_conn, row["task_id"], expected_run_id=run_id,
+                                                       reason=hold)
+        except PermissionError:
+            # The publisher's own shell may not write its board (the worker's commands run fenced), so the
+            # publisher parks the card with its kanban_schedule tool; the board releases a parked publication
+            # card once this row is approved and due (``kanban_db._release_held_publications``).
+            return {**_view(_row(conn, publication_id)),
+                    "park_card": {"tool": "kanban_schedule", "task_id": row["task_id"], "reason": hold}}
+        if not held:
+            raise PublicationError(409, "Run the retry from the assigned publisher's active Kanban task.")
         return _view(_row(conn, publication_id))
 
 
@@ -1851,6 +1878,24 @@ def _keep_tab_open(home: Path, campaign_id: str, step: dict) -> bool:
     return keep_open(home, campaign_id, step)
 
 
+def _close_finished_tabs(home: Path, campaign_id: str, directory: Path, config: dict, asked: str) -> None:
+    """Free the publisher's browser when it asks a person, keeping every page someone is asked to work on."""
+    from .directory_live import close_finished_tabs
+
+    keep = {urlsplit(asked).hostname or ""}
+    _, board = _publisher(home, config)
+    for task_id, step in _browser_steps(directory).items():
+        card, run_id = _publisher_card(home, board, task_id) if TASK_ID.fullmatch(task_id) else (None, None)
+        if card is not None and card[1] == "blocked" and isinstance(step, dict) and run_id == step.get("run_id"):
+            keep.add(urlsplit(str(step.get("url", ""))).hostname or "")
+    with connect_campaign_data(directory) as conn:
+        for row in (conn.execute("SELECT * FROM publications WHERE status = 'publishing'") if conn else []):
+            step = _person_step(row)
+            if step and not step.get("done_at"):
+                keep.add(urlsplit(str(step.get("url", ""))).hostname or "")
+    close_finished_tabs(home, campaign_id, keep - {""})
+
+
 def ask_person(home: Path, campaign_id: str, agent_id: str, publication_id: str, revision: int, token: str,
                url: str, reason: str, *, wait: float = PERSON_WAIT_SECONDS, sleep=time.sleep) -> dict:
     """Ask a person to do one step (a CAPTCHA) in the publisher's open browser tab, and wait for them.
@@ -1876,6 +1921,11 @@ def ask_person(home: Path, campaign_id: str, agent_id: str, publication_id: str,
             step = {"kind": "captcha", "url": url, "reason": reason.strip(), "asked_at": _now()}
             conn.execute("UPDATE publications SET person_step = ?, updated_at = ? WHERE id = ?",
                          (json.dumps(step), _now(), publication_id))
+            asked = True
+        else:
+            asked = False
+    if asked:
+        _close_finished_tabs(home, campaign_id, directory, config, url)
     deadline = time.monotonic() + max(0.0, wait)
     while True:
         with connect_campaign_data(directory, write=True) as conn:
@@ -1918,12 +1968,102 @@ def finish_person_step(home: Path, campaign_id: str, publication_id: str, revisi
 
 
 def active_person_step(home: Path, campaign_id: str, publication_id: str) -> dict | None:
-    """The open step a person may work on in the publisher's browser, read-only."""
-    directory, _config = _campaign(home, campaign_id)
+    """The open step a person may work on in the publisher's browser, read-only (only while its card can carry on)."""
+    directory, config = _campaign(home, campaign_id)
     with connect_campaign_data(directory) as conn:
         row = _row(conn, publication_id) if conn else None
         step = _person_step(row) if row is not None and row["status"] == "publishing" else None
-        return None if not step or step.get("done_at") else step
+    if row is None or not step or step.get("done_at"):
+        return None
+    board = config.get("kanban_board")
+    states = _publication_task_states(home, board, [row["task_id"]]) if board and row["task_id"] else None
+    if states is not None and states.get(row["task_id"], (None, False))[0] not in _STEP_CARD_STATES:
+        return None
+    return step
+
+
+# A step in the publisher's browser on a card that delivers no publication yet: signing up on a directory to read
+# the form behind its sign-in, or making the account a listing needs. Kept beside the campaign's data by card.
+TASK_ID = re.compile(r"t_[0-9a-f]{8}")
+_BROWSER_STEPS = "browser-steps.json"
+
+
+def _publisher_card(home: Path, board: str, task_id: str):
+    with bind_profile_scope(home, hydrate_secrets=False):
+        path = kanban_db.kanban_db_path(board=board).resolve()
+    with closing(connect_tracked(path.as_uri() + "?mode=ro", uri=True, timeout=0.25, tracking_path=path)) as conn:
+        card = conn.execute("SELECT assignee, status, created_by, current_run_id FROM tasks WHERE id = ?",
+                            (task_id,)).fetchone()
+        last_run = conn.execute("SELECT max(id) FROM task_runs WHERE task_id = ?", (task_id,)).fetchone()
+    return card, (last_run[0] if last_run else None)
+
+
+def _browser_steps(directory: Path) -> dict:
+    try:
+        steps = json.loads((directory / _BROWSER_STEPS).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    return steps if isinstance(steps, dict) else {}
+
+
+def ask_browser_step(home: Path, campaign_id: str, agent_id: str, task_id: str, url: str, reason: str) -> dict:
+    """Ask a person to do one step (a CAPTCHA) in the publisher's browser for a card with no publication yet.
+
+    The card then blocks (the publisher's own kanban_block, as the answer says) and its run ends, so the publisher
+    works on other cards meanwhile. Approvals shows the blocked card with the publisher's real browser on that page;
+    the person does the step there and answers Done, and the card's next run carries on in the same browser session.
+    """
+    directory, config = _campaign(home, campaign_id)
+    publisher, board = _publisher(home, config)
+    if agent_id != publisher:
+        raise PublicationError(403, "Only the campaign publisher can ask for a person's step.")
+    if not isinstance(task_id, str) or not TASK_ID.fullmatch(task_id):
+        raise PublicationError(422, "Give your card's task id (t_ and 8 hex digits).")
+    card, run_id = _publisher_card(home, board, task_id)
+    if card is None or card[0] != publisher or card[1] != "running" or type(run_id) is not int:
+        raise PublicationError(409, "Ask from your own running card on this campaign's board.")
+    if card[2] == "oma-publications":
+        raise PublicationError(409, "This card delivers a publication: use person-step with its claim token.")
+    parts = urlsplit(url) if isinstance(url, str) else None
+    if not parts or parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+        raise PublicationError(422, "Give the http(s) address of the page the person should work on.")
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 300 or not reason.isprintable():
+        raise PublicationError(422, "Say what the person should do, in at most 300 characters.")
+    step = {"kind": "captcha", "url": url, "reason": reason.strip(), "asked_at": _now(), "run_id": run_id}
+    steps = {key: value for key, value in _browser_steps(directory).items() if TASK_ID.fullmatch(key)}
+    steps[task_id] = step
+    temporary = directory / f".{_BROWSER_STEPS}.{uuid4().hex}"
+    temporary.write_text(json.dumps(steps), encoding="utf-8")
+    os.replace(temporary, directory / _BROWSER_STEPS)
+    _close_finished_tabs(home, campaign_id, directory, config, url)
+    # A solved check lasts about two minutes and this card resumes later than that, so the person finishes the page's
+    # own button too (Create account, Sign up): OMA clicking it on its next run comes too late.
+    block = (f"{step['reason']} OMA's browser is open on {parts.hostname}: solve the check there, then press the page's "
+             "own button right away (Create account, Sign up, Log in or Continue) before the check runs out, and "
+             "answer Done. OMA does the rest itself: the email, signing in and the form.")
+    return {"status": "asked", "block_card": {"tool": "kanban_block", "task_id": task_id, "reason": block},
+            "message": "Block your card now with kanban_block, using block_card's task_id and reason, and end this "
+                       "run. Leave the tab open. The person presses the form's own button right after the check (a "
+                       "solved check expires before your next run), so never tell them you will click it. When the "
+                       "card resumes, open the same page in your browser again (the session keeps its cookies), see "
+                       "where it is, and carry on yourself: confirm an email from the listing inbox, finish signing "
+                       "in, read the form."}
+
+
+def active_browser_step(home: Path, campaign_id: str, task_id: str) -> dict | None:
+    """The step a person may work on for a publisher card, while that card is blocked on it."""
+    if not isinstance(task_id, str) or not TASK_ID.fullmatch(task_id):
+        return None
+    directory, config = _campaign(home, campaign_id)
+    step = _browser_steps(directory).get(task_id)
+    if not isinstance(step, dict) or not isinstance(step.get("url"), str):
+        return None
+    publisher, board = _publisher(home, config)
+    card, run_id = _publisher_card(home, board, task_id)
+    # Only the block that asked it: once the card runs again (or blocks for something else), the step is over.
+    if card is None or card[0] != publisher or card[1] != "blocked" or run_id != step.get("run_id"):
+        return None
+    return step
 
 
 def _input() -> dict:
@@ -1970,6 +2110,10 @@ def main(argv=None) -> int:
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("id")
         sub.add_argument("revision", type=int)
+    browser_step = commands.add_parser(
+        "browser-step", help="Ask a person to solve a CAPTCHA in your browser for a card with no publication yet "
+                             "(signing up to read a form): {url, reason} on stdin (publisher only)")
+    browser_step.add_argument("task_id", help="Your running card's task id")
     args = parser.parse_args(argv)
     try:
         scope = _agent_campaign()
@@ -1991,6 +2135,11 @@ def main(argv=None) -> int:
             if not isinstance(data, dict) or set(data) != {"claim_token", "url", "reason"}:
                 raise PublicationError(422, "Supply {claim_token, url, reason} on stdin.")
             result = ask_person(*scope, args.id, args.revision, data["claim_token"], data["url"], data["reason"])
+        elif args.command == "browser-step":
+            data = _input()
+            if not isinstance(data, dict) or set(data) != {"url", "reason"}:
+                raise PublicationError(422, "Supply {url, reason} on stdin.")
+            result = ask_browser_step(*scope, args.task_id, data["url"], data["reason"])
         elif args.command == "found":
             data = _input()
             if not isinstance(data, dict) or set(data) != {"url"}:

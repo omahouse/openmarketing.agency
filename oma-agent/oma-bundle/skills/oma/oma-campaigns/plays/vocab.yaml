@@ -169,6 +169,10 @@ channels:
   launch_directories:
     name: Launch directories
     write_policy: api
+  directories:
+    name: Public directories
+    write_policy: api
+    note: Product directories that list a product permanently, from the bundled catalog and the web. One account and one listing per directory, free tiers only; each listing is approved, then submitted through the directory's route or its form in the agent browser.
   threads:
     name: Threads
     write_policy: api
