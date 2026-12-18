@@ -135,8 +135,10 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 | 9:16 cut | 1080 x 1920, 60 seconds at most, H.264, with a cover; offered to the social campaigns for their posts | `launch-film` |
 | Site badge and banner | A pull request | writer, shipped by the publisher |
 
-Real screens of the live product and brand assets only; nothing on the roadmap shown as shipped. Renders use OMA's
-own Chromium (`CHROME_PATH`), never an installed browser. After approval, each image and video is recorded in
+Real screens of the live product and brand assets only; nothing on the roadmap shown as shipped. The data in them is
+real too: the brand's own product and its real public competitors, as a visitor would use it. Never a made-up or
+sample brand, and no "sample", "fictional" or "made-up" label or disclaimer on an image or in the film. Renders use
+OMA's own Chromium (`CHROME_PATH`), never an installed browser. After approval, each image and video is recorded in
 `<saves>/assets-seen.json` (`launch_assets.py seen`), and the gates refuse a later asset that looks the same.
 
 ## The social campaigns
@@ -316,8 +318,9 @@ A card that still has to ask puts every question in one card, each with the answ
   ("The film's YouTube link").
 - No running social campaign: the launch email, the brand's own community and the maker's own network carry the
   launch; the reach estimate says so, and the review says once that a social campaign would help. No card asks.
-- No demo account: the designer signs up for a free account itself where the product offers one, and captures the
-  public pages and free tools; it never asks for a demo account.
+- No demo account: the designer signs up for a free account itself where the product offers one, sets it up with
+  the brand's own product and its real competitors, and captures it with the public pages and free tools; it never
+  asks for a demo account.
 - A missing connection is never a blocker: the campaign runs on the connected tools and the Overview shows what to
   connect ([missing connections](../../channels/README.md#a-missing-connection-is-never-a-blocker)).
 
