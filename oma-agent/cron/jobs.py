@@ -2470,6 +2470,7 @@ def mark_job_run(
     expected_fire_owner: Optional[str] = None,
     execution_id: Optional[str] = None,
     model_unreachable: bool = False,
+    credit_wall: bool = False,
     ladder_rung: bool = False,
     quota_hold_seconds: Optional[float] = None,
     recover_consumed_fire: bool = False,
@@ -2488,7 +2489,9 @@ def mark_job_run(
     earlier per ``cron.unreachable_retry.RETRY_DELAYS_SECONDS`` — instead of waiting a full period
     (Cowork-style; see cron/unreachable_retry.py). ``ladder_rung``: this run IS one of those
     re-runs (``is_retry_run``); its occurrence already counted, so ``repeat.completed`` is not
-    bumped again.
+    bumped again. ``credit_wall``: the provider refused the account for credit. Recurring jobs
+    then re-run on ``cron.unreachable_retry.CREDIT_WAIT_SECONDS`` until a run gets through, so
+    work starts again soon after the owner tops up.
 
     ``quota_hold_seconds``: the provider said it stays closed for this long (a quota 429 with
     ``retry after <N>s``). Recurring jobs are parked through the window instead of re-firing into
@@ -2521,7 +2524,9 @@ def mark_job_run(
         from cron import quota_hold
         from cron.unreachable_retry import clear_state, plan_retry
 
-        if not success and model_unreachable and not is_terminal_job(job):
+        if not success and credit_wall and not is_terminal_job(job):
+            plan_retry(job, credits=True)
+        elif not success and model_unreachable and not is_terminal_job(job):
             plan_retry(job)
         else:
             # Any run that reached the model (either outcome) resets the re-run ladder.

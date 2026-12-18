@@ -2575,6 +2575,11 @@ def run_job(
         result = _run_agent_with_watchdog(
             agent, prompt, job, job_id, job_name, scope.task_id, cancel_event,
             worker_state=_worker_state)
+        from cron.unreachable_retry import is_credit_wall_result
+        if is_credit_wall_result(result):
+            # The provider refused the account for credit: the bookkeeping tail re-runs the job
+            # until credit is back (cron/unreachable_retry.py), not only at its next occurrence.
+            job["_credit_wall"] = True
         final_response = _final_response_from_result(result, job_id, job_name, AIAgent)
         if (setup.fallback_notice and final_response.strip() and not _is_cron_silence_response(final_response)
                 and _cron_failure_marker_error(final_response) is None):
@@ -2917,10 +2922,12 @@ def _compose_run_delivery(
             ) + _failure_streak_nudge(job)
         else:
             from cron.quota_hold import hold_notice
+            from cron.unreachable_retry import credit_wait_notice
             deliver_content = (
                 _summarize_cron_failure_for_delivery(job, error) + _failure_streak_nudge(job)
                 # The one alert on entering a provider-window hold says so (#89376).
                 + hold_notice(job, job.get("_quota_hold_seconds"))
+                + credit_wait_notice(job)
             )
     return deliver_content, blocked_config, blocked_config_silent, incident_acked, failure_incident_id
 

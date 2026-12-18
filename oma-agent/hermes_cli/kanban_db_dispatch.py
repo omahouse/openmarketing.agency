@@ -1201,10 +1201,7 @@ def _classify_dead_worker_exit(
         # Quota wall or unreachable tool backend — NOT a task failure. Release to the source
         # phase and do NOT count a failure so a long outage can't trip the breaker.
         return _DeadWorker(
-            kind, code,
-            f"pid {pid} exited rate-limited or on an unreachable service — "
-            "requeued without counting a failure",
-            "rate_limited",
+            kind, code, _kb.RATE_LIMITED_REQUEUE_ERROR, "rate_limited",
             {"pid": pid, "claimer": claimer, "exit_code": code},
             rate_limited=True,
         )

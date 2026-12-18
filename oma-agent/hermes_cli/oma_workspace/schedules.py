@@ -13,6 +13,7 @@ from agent.runtime_scope import bind_profile_scope
 from cron.extra_fire import RESTORE_KEY, queued
 from cron.jobs import ONESHOT_GRACE_SECONDS
 from cron.jobs_time import normalize_timezone
+from cron.unreachable_retry import waiting_for_credits
 from hermes_cli.config_backend import ConfigBackendUnavailable, require_file_tooling
 from hermes_cli.oma_campaigns.install import _install_lock, _status
 from hermes_cli.oma_campaigns.role_jobs import (CONTROL_JOBS, JobInProgress, check_new_schedule,
@@ -112,7 +113,10 @@ def _schedule_row(agent_id, declaration, revision, native, *, installed, suspend
         "schedule": _text(native.get("schedule_display") or schedule["schedule"], 120),
         "state": _display_state(native, installed=installed, suspended=suspended),
         "nextRun": "" if suspended else _text(native.get(RESTORE_KEY) if queued(native) else native.get("next_run_at"), 48),
-        "lastRun": _text(native.get("last_run_at"), 48), "lastStatus": _text(native.get("last_status"), 40),
+        "lastRun": _text(native.get("last_run_at"), 48),
+        # A credit-wall failure re-runs by itself (cron/unreachable_retry.py): say it waits, not that it failed.
+        "lastStatus": "waiting_for_credits" if not suspended and waiting_for_credits(native)
+        else _text(native.get("last_status"), 40),
     }
 
 

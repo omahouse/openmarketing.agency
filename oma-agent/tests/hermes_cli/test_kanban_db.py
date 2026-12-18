@@ -385,9 +385,10 @@ def test_rate_limit_exit_requeues_without_counting_failure(
                 f"got {task.consecutive_failures}"
             )
 
-        # Last failure error stamped so the respawn guard recognizes the
-        # quota wall.
-        assert task.last_failure_error and "rate-limited" in task.last_failure_error
+        # The card says in plain words that it waits and retries by itself (the campaign page
+        # shows this text); the respawn guard reads the run outcome, never this text.
+        assert task.last_failure_error == kb.RATE_LIMITED_REQUEUE_ERROR
+        assert not _kbd._RESPAWN_BLOCKER_RE.search(task.last_failure_error)
 
         # A ``rate_limited`` run outcome was recorded (not ``crashed``).
         outcomes = [

@@ -27,6 +27,7 @@ function label(value: string) {
     running: "In progress", ready: "Ready", todo: "To do", triage: "Triage", review: "In review",
     pending_approval: "Needs approval", ok: "Succeeded", error: "Failed", delivery_failed: "Delivery failed",
     claimed: "Agent started", completed: "Completed", gave_up: "Retries exhausted",
+    waiting_for_credits: "Waiting for AI credits",
   };
   return Object.hasOwn(names, value) ? names[value] : (value ? value[0].toUpperCase() + value.slice(1).replaceAll("_", " ") : "Unknown");
 }
@@ -196,6 +197,8 @@ export function CampaignProgress({ campaign, agents, kanban, group }: {
                 const open = expanded === task.id;
                 const detailId = id + "-" + task.id;
                 const assignee = agentName(agents, task.assignee);
+                // A waiting card that runs again no longer waits: show its progress instead.
+                const failure = task.waiting && task.status === "running" ? "" : task.failure;
                 return <li key={task.id} data-open={open || undefined}>
                   <button type="button" className="campaign-progress-task" aria-expanded={open} aria-controls={open ? detailId : undefined}
                     onClick={() => setExpanded(open ? undefined : task.id)}>
@@ -208,8 +211,8 @@ export function CampaignProgress({ campaign, agents, kanban, group }: {
                       <span>{taskInfo(task)}</span>
                     </span>
                   </button>
-                  {(task.summary || task.failure) && <p className={task.failure ? "campaign-progress-warning" : "campaign-progress-preview"}>
-                    {task.failure ? "Latest failure · " + task.failure : markdownText(task.summary)}
+                  {(task.summary || failure) && <p className={failure && !task.waiting ? "campaign-progress-warning" : "campaign-progress-preview"}>
+                    {failure ? (task.waiting ? failure : "Latest failure · " + failure) : markdownText(task.summary)}
                   </p>}
                   {open && <div className="campaign-progress-task-detail" id={detailId}>
                     <TaskDetail path={path + "?task=" + task.id} refresh={refresh} agents={agents} />
