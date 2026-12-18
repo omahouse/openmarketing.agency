@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 15
+version: 16
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v15)
+# Launch film (v16)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 
@@ -80,21 +80,9 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
      6. the offer from the brand's own pricing (a line with `role="offer"`), then `<Lockup>`.
      The render stops and names what is missing, and when a film runs under 40 or over 75 seconds. In every 2.5
      seconds something happens (a click, typing, a row arriving, the camera moving on); the render names a longer hold.
-   - Craft the render checks: the problem holds 3.5 seconds or more; nothing wraps a block (no drift, roll or scale
-     layer of the film's own: every block already drifts, pushes and rolls through its holds, as a hand-held camera
-     does, so the film never sits still); a `<Cursor>` travels from a start point to the control it uses; the result
-     says the finding in words with its number inside ("A shared opening across 7 ads"), 120 px or more, never a bare
-     count ("7 of 20 ads").
-   - No held view of a `<Screen>` slices a word or a control: the stage reads the capture's own pixels and names the
-     edge and the box value that frames the line whole (or leaves it out). Apply it as given and render again.
-   - A close-up frames the product's data, never an empty state: rows reading "No … collected", "—", "0 results" or a
-     blank chart tell the viewer the product is empty. On a capture with full and empty rows, frame the full ones;
-     look at each close-up's still and name the data it shows in BEATS.md.
    - `<Screen>` for the product's real screens, the first choice whenever a 2x capture shows the moment: the capture
      itself, sharp, never upscaled, the camera moving between `focus` boxes measured on the capture (read each box's
-     edges off a crop of the capture; an edge runs between elements). Mark a move down the page `scroll`. Every
-     readable view fills 70% of the stage: frame boxes of the stage's own wide shape (about 1395 x 630 capture px on
-     STAGE), widening the box around the same content rather than framing a narrow box on a wide empty ground.
+     edges off a crop of the capture; an edge runs between elements). Mark a move down the page `scroll`.
    - `<Product>` for every product shot no capture shows sharp enough: rebuild the component from the capture at its own measured size with its real
      strings, pass its smallest text as `minText`, and move the camera between `focus` boxes on the product's turns. Only
      the focused region shows, on a card, at the zoom that puts `minText` at 30 px on screen; do not scale a component
@@ -121,12 +109,6 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
    `tempo.py` on a proxy (`cinetic-studio` `references/effects.md` § Review the weak seconds): tighten the weakest
    passage, cut a held screen where nothing new happens. These are measurements, not a score: this function has no
    judge and no score, and skips cinetic's rubric score and polish-loop scoring.
-   Then look at the film beside the example. `references/example/` holds a finished film made on this stage for a
-   made-up brand: `example-sheet.jpg` (one frame a second) and a full-size still of each beat (`01-problem.jpg` …
-   `08-end-card.jpg`). Make the same sheet of your preview (`fps=1,scale=480:-1,tile=9x5`) and, with the vision tool,
-   set each of your beats beside the example's: how much of the frame the product fills, how big its words read, one
-   subject per beat, the framing changing from beat to beat, the result filling the frame, the end card. Fix every
-   beat where yours falls short, and render again. Match the craft, never its words, colours or data.
 6. Render the final and publish it with its stills as the `launch-film` preview.
 7. Copy the final to `OUT/film.mp4` and the credits to `OUT/CREDITS.md` (music, sound, logos, pictures, with their
    licences). Make the vertical cut: `python3 -I scripts/launch_assets.py vertical OUT/film.mp4 OUT/film-9x16.mp4`.

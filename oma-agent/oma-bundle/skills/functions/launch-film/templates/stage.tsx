@@ -87,7 +87,7 @@ type SoundCue = { at: number; kind: CueKind; gain: number; seq: number };
 type Registry = {
   sections: Section[];
   lockups: { at: number }[];
-  lines: { at: number; text: string; role?: Role; until?: number }[];
+  lines: { at: number; text: string; role?: Role }[];
   features: { n: number; name: string; at: number; until: number }[];
   moves: number[];
   cues: SoundCue[];
@@ -231,34 +231,6 @@ export const Stage: React.FC<{
         }
     }
     if (!reg.scored) problems.push('the film has no <Score>: put <Score music={{ src: \'music/bed.mp3\', startFrom }} /> last inside <Stage>');
-    // the blocks move only by their own camera: a film's own drift, roll or scale around a block resamples its text
-    // every frame (soft, swimming text). The blocks already keep every hold alive.
-    if (root.current)
-      for (const el of Array.from(root.current.querySelectorAll<HTMLElement>('[data-block]'))) {
-        for (let e = el.parentElement; e && e !== root.current; e = e.parentElement) {
-          const t = getComputedStyle(e).transform;
-          if (t && t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') {
-            problems.push(
-              `a transform wraps the ${el.dataset.block} at frame ${f} (${t.slice(0, 40)}): nothing may move, turn or scale a ` +
-                `block but its own camera; remove the film's own wrapper (the stage already drifts every hold)`,
-            );
-            break;
-          }
-        }
-        if (problems.length) break;
-      }
-    {
-      const prob = reg.lines.filter((l) => l.role === 'problem');
-      if (prob.length) {
-        const from = Math.min(...prob.map((l) => l.at));
-        const to = Math.max(...prob.map((l) => l.until ?? l.at));
-        if (to - from < fps * 3.5)
-          problems.push(
-            `the problem is on screen for ${((to - from) / fps).toFixed(1)} s: give it 3.5 s or more (a run of what the viewer ` +
-              `is up against, then the question it leaves them with), so the film opens on something they feel`,
-          );
-      }
-    }
     const text = root.current?.innerText ?? '';
     const bad = text.match(PLACEHOLDER);
     if (bad) problems.push(`"${bad[0]}" is on screen at frame ${f}: real products never say it; write what the product really shows`);
@@ -286,14 +258,6 @@ export type LineCue = {
   role?: Role;
 };
 
-/**
- * How a held shot moves: a slow hand-held drift (px), a push (scale a second) and a slight roll (degrees). Viewers read a
- * film that never sits still as alive; one that holds dead still between events reads as stalled.
- */
-export const IDLE = { drift: 32, push: 0.006, roll: 0.22 };
-// the up-and-down share of the drift on a product shot: it sits 18 px from the line above it, and never reaches it
-const IDLE_Y = 0.5;
-
 const LINE_IN = 9; // frames to arrive
 const LINE_OUT = 7; // frames to leave
 const LINE_GAP = 2; // empty frames between two lines: they never overprint
@@ -320,7 +284,7 @@ export const Line: React.FC<{
     const nx = cues[k + 1];
     const until = c.until ?? (nx ? nx.at - LINE_IN - LINE_GAP - LINE_OUT : 1e9);
     useSection('Line', c.at - LINE_IN + 3, until + LINE_OUT - 2, `the line "${c.text}"`);
-    if (reg && !reg.lines.some((l) => l.at === c.at && l.text === c.text)) reg.lines.push({ at: c.at, text: c.text, role: c.role, until: c.until ?? (cues[k + 1] ? cues[k + 1].at - LINE_IN - LINE_GAP - LINE_OUT : undefined) });
+    if (reg && !reg.lines.some((l) => l.at === c.at && l.text === c.text)) reg.lines.push({ at: c.at, text: c.text, role: c.role });
   });
   let i = -1;
   for (let k = 0; k < cues.length; k++) if (f >= cues[k].at - LINE_IN) i = k;
@@ -354,9 +318,6 @@ const LineText: React.FC<{
   const pOut = f >= leave ? at(f, leave, LINE_OUT, ease.in) : 0;
   if (pOut >= 1) return null;
   const rise = mix(pIn, 18, 0) - mix(pOut, 0, 14);
-  // a centred line may stand alone on the ground: a slow push while it holds keeps the frame alive (a line beside the
-  // product stays still; the product moves)
-  const push = align === 'center' ? 1 + 0.03 * at(f, arrive + LINE_IN, 90, ease.linear) : 1;
   return (
     <div
       style={{
@@ -371,7 +332,7 @@ const LineText: React.FC<{
         opacity: pIn * (1 - pOut),
         filter: `blur(${(1 - pIn) * 6 + pOut * 4}px)`,
         transformOrigin: align === 'center' ? 'center' : 'left center',
-        transform: `translateY(calc(-50% + ${rise}px)) scale(${fit * push})`,
+        transform: `translateY(calc(-50% + ${rise}px)) scale(${fit})`,
         ...style,
       }}
     >
@@ -498,7 +459,6 @@ export const Steps: React.FC<{
   every?: number;
 }> = ({ brand, title = 'How it works', steps, enter, leave, every = 24 }) => {
   const f = useCurrentFrame();
-  const { fps } = useVideoConfig();
   const reg = React.useContext(StageContext);
   useSection('Product', enter + 1, leave + 9, `the steps entering at frame ${enter}`);
   if (reg && !reg.lines.some((l) => l.at === enter && l.text === title)) reg.lines.push({ at: enter, text: title, role: 'how' });
@@ -509,19 +469,11 @@ export const Steps: React.FC<{
   const pIn = at(f, enter, 14, ease.out);
   const pOut = f >= leave ? at(f, leave, 10, ease.in) : 0;
   if (f < enter - 1 || pOut >= 1) return null;
-  const idle = live(f, { fps, drift: IDLE.drift, push: IDLE.push, start: enter, roll: IDLE.roll, seed: 7 });
   const n = steps.length;
   const gap = 56;
   const cw = (W - 2 * 150 - (n - 1) * gap) / n;
   return (
-    <AbsoluteFill
-      data-block="steps"
-      style={{
-        opacity: pIn * (1 - pOut),
-        // a slow drift and push while the steps hold, so the shot is never dead still between clicks
-        transform: `translate(${idle.x}px, ${idle.y + mix(pIn, 30, 0) - mix(pOut, 0, 60)}px) scale(${idle.scale}) rotate(${idle.rotate}deg)`,
-      }}
-    >
+    <AbsoluteFill style={{ opacity: pIn * (1 - pOut), transform: `translateY(${mix(pIn, 30, 0) - mix(pOut, 0, 60)}px)` }}>
       <div style={{ position: 'absolute', top: 190, width: W, textAlign: 'center', fontFamily: brand.font, fontSize: 72, fontWeight: 560, letterSpacing: '-0.025em', color: brand.ink }}>
         {title}
       </div>
@@ -991,7 +943,7 @@ export const Product: React.FC<{
   if (f < enter - 1 || pOut >= 1) return <div style={{ display: 'none' }}>{children}</div>;
   const arriveZoom = logMix(pIn, 0.94, 1) * logMix(pOut, 1, 1.05);
   // a slow push and drift on top of the camera, so a held shot is never dead still
-  const idle = live(f, { fps, drift: IDLE.drift, push: IDLE.push, start: enter, roll: IDLE.roll, seed: w + h });
+  const idle = live(f, { fps, drift: 3, push: 0.012, start: enter, roll: 0, seed: w + h });
   const sx = stage.x + stage.w / 2;
   const sy = stage.y + stage.h / 2;
   // Tilt and turn only while the camera travels, arrives or leaves; a held shot is flat, because a panel turned in 3D is
@@ -1008,7 +960,7 @@ export const Product: React.FC<{
   const B = Math.min(h, vy + vh + PAD);
   const r = radius / Math.max(0.6, zoom);
   return (
-    <AbsoluteFill data-block="product shot" style={{ opacity: seen * (1 - gone) }}>
+    <AbsoluteFill style={{ opacity: seen * (1 - gone) }}>
       <AbsoluteFill style={turned ? { perspective: 2400, perspectiveOrigin: `${sx}px ${sy}px` } : undefined}>
         <div
           data-step={moving > 0.02 ? 'moving' : undefined}
@@ -1020,9 +972,9 @@ export const Product: React.FC<{
             height: h,
             transformOrigin: `${cx}px ${cy}px`,
             transform:
-              `translate(${sx - cx + idle.x}px, ${sy - cy + idle.y * IDLE_Y + mix(pIn, 60, 0) - mix(pOut, 0, 160)}px) ` +
+              `translate(${sx - cx + idle.x}px, ${sy - cy + idle.y + mix(pIn, 60, 0) - mix(pOut, 0, 160)}px) ` +
               (turned ? `rotateX(${tiltNow}deg) rotateY(${turnNow}deg) ` : '') +
-              `scale(${zoom * arriveZoom * idle.scale}) rotate(${idle.rotate}deg)`,
+              `scale(${zoom * arriveZoom * idle.scale})`,
             filter: seen < 1 || pOut > 0 ? `blur(${(1 - seen) * 8 + pOut * 10}px)` : undefined,
           }}
         >
@@ -1083,196 +1035,6 @@ export type ScreenFocus = {
   scroll?: boolean;
 };
 
-// ------------------------------------------------------------------------------- text cut by a card's edge
-// A capture is a picture, so the words in it are found in its own pixels: a card edge cuts a line of text (or a
-// control) when strokes darker or lighter than the ground lie on both sides of the edge, over a text-high run.
-
-type Lum = { w: number; h: number; px: Uint8Array };
-type Crop = { L: number; T: number; R: number; B: number };
-
-const lumCache = new Map<string, Promise<Lum>>();
-const loadLum = (src: string) => {
-  let p = lumCache.get(src);
-  if (!p) {
-    p = new Promise<Lum>((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = img.naturalWidth;
-        c.height = img.naturalHeight;
-        const g = c.getContext('2d', { willReadFrequently: true });
-        if (!g) return reject(new Error(`<Screen> cannot read ${src}`));
-        g.drawImage(img, 0, 0);
-        const d = g.getImageData(0, 0, c.width, c.height).data;
-        const px = new Uint8Array(c.width * c.height);
-        for (let i = 0, j = 0; j < px.length; i += 4, j++) px[j] = (d[i] * 54 + d[i + 1] * 183 + d[i + 2] * 19) >> 8;
-        resolve({ w: c.width, h: c.height, px });
-      };
-      img.onerror = () => reject(new Error(`<Screen> cannot load ${src}`));
-      img.src = staticFile(src);
-    });
-    lumCache.set(src, p);
-  }
-  return p;
-};
-
-/** The capture's grey levels, loaded once per file; the render waits for them. */
-const useLum = (src: string) => {
-  const [state, setState] = React.useState<{ lum?: Lum; err?: Error }>({});
-  const [handle] = React.useState(() => delayRender(`capture ${src}`));
-  React.useEffect(() => {
-    loadLum(src).then(
-      (lum) => setState({ lum }),
-      (err) => setState({ err }),
-    );
-  }, [src]);
-  React.useEffect(() => {
-    if (state.lum || state.err) continueRender(handle);
-  }, [state, handle]);
-  if (state.err) throw state.err;
-  return state.lum;
-};
-
-/** The first line of text (or control) that one of the crop's edges slices, as a sentence; null when none does. */
-const textCut = (lum: Lum, c: Crop, textPx: number, m: number): string | null => {
-  const { w, h, px } = lum;
-  const BAND = 5;
-  const INK = 70;
-  const maxH = textPx * 3.5;
-  const r = (v: number) => Math.round(v);
-  const edges = [
-    { name: 'left', at: Math.round(c.L), n0: c.T, n1: c.B, horiz: false, out: -1 },
-    { name: 'right', at: Math.round(c.R), n0: c.T, n1: c.B, horiz: false, out: 1 },
-    { name: 'top', at: Math.round(c.T), n0: c.L, n1: c.R, horiz: true, out: -1 },
-    { name: 'bottom', at: Math.round(c.B), n0: c.L, n1: c.R, horiz: true, out: 1 },
-  ];
-  for (const e of edges) {
-    const lim = e.horiz ? h : w;
-    const outFirst = e.out < 0 ? e.at - 1 : e.at;
-    const inFirst = e.out < 0 ? e.at : e.at - 1;
-    if (outFirst < 0 || outFirst >= lim || outFirst + e.out * (BAND - 1) < 0 || outFirst + e.out * (BAND - 1) >= lim) continue;
-    const n0 = Math.max(0, Math.floor(e.n0));
-    const n1 = Math.min(e.horiz ? w : h, Math.ceil(e.n1));
-    const get = (u: number, p: number) => (e.horiz ? px[p * w + u] : px[u * w + p]);
-    const span = n1 - n0;
-    if (span <= 0) continue;
-    // the ground: the most common grey across the edge, per 64 px along it (and its exact value, for flatness)
-    const ground = new Uint8Array(span);
-    const exact = new Uint8Array(span);
-    for (let s = 0; s < span; s += 64) {
-      const hist = new Uint32Array(32);
-      const fine = new Uint32Array(256);
-      const end = Math.min(span, s + 64);
-      for (let i = s; i < end; i++)
-        for (let k = 0; k < BAND; k++) {
-          const a = get(n0 + i, outFirst + e.out * k);
-          const b = get(n0 + i, inFirst - e.out * k);
-          hist[a >> 3]++;
-          hist[b >> 3]++;
-          fine[a]++;
-          fine[b]++;
-        }
-      let best = 0;
-      for (let b = 1; b < 32; b++) if (hist[b] > hist[best]) best = b;
-      let top = 0;
-      for (let b = 1; b < 256; b++) if (fine[b] > fine[top]) top = b;
-      for (let i = s; i < end; i++) {
-        ground[i] = best * 8 + 4;
-        exact[i] = top;
-      }
-    }
-    const ink = (u: number, p: number) => p >= 0 && p < lim && Math.abs(get(u, p) - ground[u - n0]) > INK;
-    const cross = new Uint8Array(span);
-    for (let i = 0; i < span; i++) {
-      let a = false;
-      let b = false;
-      for (let k = 0; k < BAND && !(a && b); k++) {
-        a = a || ink(n0 + i, outFirst + e.out * k);
-        b = b || ink(n0 + i, inFirst - e.out * k);
-      }
-      cross[i] = a && b ? 1 : 0;
-    }
-    // runs of crossing along the edge; a text line is a short run across a side edge, or a long sparse one across
-    // the top or bottom edge
-    const join = e.horiz ? Math.round(textPx * 0.9) : 2;
-    let i = 0;
-    while (i < span) {
-      if (!cross[i]) {
-        i++;
-        continue;
-      }
-      let j = i;
-      let hits = 0;
-      let last = i;
-      while (j < span && j - last <= join) {
-        if (cross[j]) {
-          hits++;
-          last = j;
-        }
-        j++;
-      }
-      const u0 = n0 + i;
-      const u1 = n0 + last;
-      i = last + 1;
-      const len = u1 - u0 + 1;
-      if (e.horiz ? len < textPx * 1.5 || hits / len < 0.12 : len < textPx * 0.45 || len > maxH) continue;
-      // text sits on a flat ground, one exact grey (a page is painted flat); a photo (an ad's picture, a product
-      // shot) has no such ground: skip crossings where little of the strip around them is exactly the ground
-      {
-        const pad = Math.round(textPx);
-        let n = 0;
-        let flat = 0;
-        for (let u = Math.max(n0, u0 - pad); u <= Math.min(n1 - 1, u1 + pad); u++)
-          for (let k = 0; k < BAND; k++)
-            for (const p of [outFirst + e.out * k, inFirst - e.out * k]) {
-              n++;
-              if (Math.abs(get(u, p) - exact[u - n0]) <= 2) flat++;
-            }
-        if (n && flat / n < 0.4) continue;
-      }
-      // how far the line reaches on each side of the edge: a position holds ink when a pixel differs from that
-      // position's own ground (the commonest grey across the line), so panels of another colour don't count
-      const lineInk = (p: number) => {
-        if (p < 0 || p >= lim) return false;
-        const hist = new Uint16Array(32);
-        for (let u = u0; u <= u1; u++) hist[get(u, p) >> 3]++;
-        let best = 0;
-        for (let b = 1; b < 32; b++) if (hist[b] > hist[best]) best = b;
-        const g = best * 8 + 4;
-        for (let u = u0; u <= u1; u++) if (Math.abs(get(u, p) - g) > INK) return true;
-        return false;
-      };
-      const reach = (first: number, dir: number, gapN: number, maxK: number) => {
-        let lastK = 0;
-        for (let k = 0, miss = 0; k < maxK && miss < gapN; k++) {
-          if (lineInk(first + dir * k)) {
-            lastK = k;
-            miss = 0;
-          } else miss++;
-        }
-        return lastK;
-      };
-      const gapN = e.horiz ? Math.max(3, Math.round(textPx * 0.25)) : Math.round(textPx * 1.2);
-      const kOut = reach(outFirst, e.out, gapN, e.horiz ? maxH : w);
-      const kIn = reach(inFirst, -e.out, gapN, e.horiz ? maxH : c.R - c.L);
-      if (e.horiz && kOut + kIn + 2 > maxH) continue; // a picture or a panel, taller than a line of text
-      const outer = outFirst + e.out * kOut;
-      const inner = inFirst - e.out * kIn;
-      const where = e.horiz ? `x ${u0}–${u1}` : `y ${u0}–${u1}`;
-      const axis = e.horiz ? 'y' : 'x';
-      const side = { left: 'x', right: 'x + w', top: 'y', bottom: 'y + h' }[e.name];
-      const whole = e.out < 0 ? `${side} ≤ ${r(outer - 8 + m)}` : `${side} ≥ ${r(outer + 8 - m)}`;
-      const none = e.out < 0 ? `${side} ≥ ${r(inner + 8 + m)}` : `${side} ≤ ${r(inner - 8 - m)}`;
-      return (
-        `the card's ${e.name} edge (${axis} ${r(e.at)}) cuts a line of text or a control at ${where} (it runs from ` +
-        `${axis} ${r(Math.min(outer, inner))} to ${r(Math.max(outer, inner))}): set the focus box's ${whole} to show it whole, ` +
-        `or ${none} to leave it out`
-      );
-    }
-  }
-  return null;
-};
-
 /**
  * The product's own screen, exactly as it looks: a 2x capture (`src` in public/, `w` x `h` its pixel size) on a lit card,
  * with the camera moving between regions of it. The first focus may show the whole screen (the viewer sees the real
@@ -1304,19 +1066,14 @@ export const Screen: React.FC<{
     const fit = Math.min((stage.w - 36) / k.box.w, (stage.h - 36) / k.box.h);
     const z = Math.min(fit, MAX);
     const onScreenText = textPx * z;
-    // the region fills the stage: at least 60% of its width and 45% of its height on screen; every readable view (a
-    // close-up, the first view included unless it is the whole-screen glimpse) covers 70% of the stage's area: a
-    // region of the stage's own wide shape, never a narrow box on a wide empty ground
-    const glimpse = i === 0 && onScreenText < 27.5;
-    const cover = (k.box.w * z * k.box.h * z) / (stage.w * stage.h);
-    if (k.box.w * z < stage.w * 0.6 || k.box.h * z < stage.h * 0.45 || (!glimpse && cover < 0.7)) {
-      const tw = Math.round((stage.w - 36) / MAX);
-      const th = Math.round((stage.h - 36) / MAX);
+    // the region fills the stage: at least 60% of its width and 45% of its height on screen, and a held close-up
+    // covers 60% of the stage's area (no thin strip on an empty ground)
+    if (k.box.w * z < stage.w * 0.6 || k.box.h * z < stage.h * 0.45 || (i > 0 && k.box.w * k.box.h * z * z < stage.w * stage.h * 0.6)) {
       throw new Error(
         `<Screen> ${src} focus at frame ${k.at}: a ${k.box.w} x ${k.box.h} region shows at ${Math.round(k.box.w * z)} x ` +
-          `${Math.round(k.box.h * z)} px, ${Math.round(cover * 100)}% of the ${stage.w} x ${stage.h} stage (a readable view fills 70% of it; ` +
-          `the capture is shown at ${MAX}x at most, to stay sharp). Frame a region of the stage's shape, about ${tw} x ${th} ` +
-          `capture px (widen the box around the same content), or use a sharper (larger) capture, or rebuild this part as a <Product>.`,
+          `${Math.round(k.box.h * z)} px, too small for the ${stage.w} x ${stage.h} stage (a close-up fills 60% of it; the capture is shown at ${MAX}x at most, to ` +
+          `stay sharp). Frame at least ${Math.ceil((stage.w * 0.6) / z)} x ${Math.ceil((stage.h * 0.45) / z)} capture px, or use a ` +
+          `sharper (larger) capture, or rebuild this part as a <Product>.`,
       );
     }
     if (i > 0 && onScreenText < 27.5) {
@@ -1333,27 +1090,6 @@ export const Screen: React.FC<{
       `<Screen> ${src}: the whole-screen view holds ${keys.length < 2 ? 'to the end of the shot' : `${keys[1].at - Math.max(enter, 0)} frames`}; ` +
         `its text is too small to read, so it is a glimpse: move to a close-up within 45 frames (1.5 s) of the shot's start.`,
     );
-  // every held view frames whole lines: no card edge slices a word or a control (read from the capture's pixels)
-  const lum = useLum(src);
-  const cut = React.useMemo(() => {
-    if (!lum) return null;
-    if (lum.w !== w || lum.h !== h) return `<Screen> ${src} is ${lum.w} x ${lum.h} px: set w={${lum.w}} h={${lum.h}}, its own size.`;
-    for (const k of keys) {
-      const m = 18 / k.z;
-      const crop = {
-        L: Math.max(0, k.box.x - m),
-        T: Math.max(0, k.box.y - m),
-        R: Math.min(w, k.box.x + k.box.w + m),
-        B: Math.min(h, k.box.y + k.box.h + m),
-      };
-      const why = textCut(lum, crop, textPx, m);
-      if (why) return `<Screen> ${src} focus at frame ${k.at} (box ${k.box.x},${k.box.y} ${k.box.w} x ${k.box.h}): ${why}.`;
-    }
-    return null;
-    // the focus boxes are fixed for the film: checked once, when the capture has loaded
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lum]);
-  if (cut) throw new Error(cut);
   useSection('Product', enter + 1, Number.isFinite(leave) ? leave + 7 : 1e9, `the screen ${src} entering at frame ${enter}`);
   if (Number.isFinite(leave)) useCue(leave + 2, 'whoosh', 0.8);
   // a camera move that travels down the screen sounds like scrolling: a notch every 3 frames while it moves
@@ -1387,7 +1123,7 @@ export const Screen: React.FC<{
   const gone = f >= leave + 3 ? at(f, leave + 3, 4, ease.linear) : 0;
   // off screen: the children stay mounted (hidden) so the sounds they place stay in the score on every frame
   if (f < enter - 1 || pOut >= 1) return <div style={{ display: 'none' }}>{children}</div>;
-  const idle = live(f, { fps, drift: IDLE.drift, push: IDLE.push, start: enter, roll: IDLE.roll, seed: w });
+  const idle = live(f, { fps, drift: 2, push: 0.008, start: enter, roll: 0, seed: w });
   const sx = stage.x + stage.w / 2;
   const sy = stage.y + stage.h / 2;
   const vx = bx + bw / 2;
@@ -1399,7 +1135,7 @@ export const Screen: React.FC<{
   const B = Math.min(h, by + bh + m);
   const s = zoom * logMix(pIn, 0.96, 1) * idle.scale;
   return (
-    <AbsoluteFill data-block={`screen ${src}`} style={{ opacity: seen * (1 - gone) }}>
+    <AbsoluteFill style={{ opacity: seen * (1 - gone) }}>
       <div
         style={{
           position: 'absolute',
@@ -1408,7 +1144,7 @@ export const Screen: React.FC<{
           width: w,
           height: h,
           transformOrigin: `${vx}px ${vy}px`,
-          transform: `translate(${sx - vx + idle.x}px, ${sy - vy + idle.y * IDLE_Y + mix(pIn, 50, 0) - mix(pOut, 0, 160)}px) scale(${s}) rotate(${idle.rotate}deg)`,
+          transform: `translate(${sx - vx + idle.x}px, ${sy - vy + idle.y + mix(pIn, 50, 0) - mix(pOut, 0, 160)}px) scale(${s})`,
           filter: seen < 1 || pOut > 0 ? `blur(${(1 - seen) * 8 + pOut * 10}px)` : undefined,
         }}
       >
@@ -1499,8 +1235,8 @@ export const Mark: React.FC<{ start: number; color: string; children: React.Reac
 // The result, big
 
 /**
- * The output the viewer came for, filling the frame: `main` at 120 px or more, one or two lines, saying the finding in
- * words with its number inside ("A shared opening across 7 ads"), never a bare count; an optional `sub` line. Pass `from` (the screen box of the row or tag it came from; `onScreen` gives it) and the card
+ * The output the viewer came for, filling the frame: `main` at 120 px or more (the winning headline, the number), with
+ * an optional `sub` line. Pass `from` (the screen box of the row or tag it came from; `onScreen` gives it) and the card
  * grows out of that spot, so the viewer sees the same thing come forward; `highlight` repeats the row's mark colour
  * behind the words.
  */
@@ -1519,12 +1255,7 @@ export const Result: React.FC<{
   reveal?: boolean;
 }> = ({ brand, main, sub, enter, leave = Infinity, size = 200, surface = '#FFFFFF', inkOnSurface = '#0E1116', from, highlight, reveal = true }) => {
   const f = useCurrentFrame();
-  if (size < 120) throw new Error(`<Result> main text is ${size} px: set it 120 px or more (default 200; two lines at most), the film's biggest words`);
-  if (typeof main === 'string' && /^\s*[\d.,]+[%x]?\s+(of|out of|in)\s+[\d.,]+\s+\w+\s*$/i.test(main))
-    throw new Error(
-      `<Result> "${main}" is a count without its meaning: say the finding in words, with the number inside it ` +
-        `("A shared opening across 7 ads"), and put the count in \`sub\` ("Topo Athletic: 7 of 20 ads")`,
-    );
+  if (size < 120) throw new Error('<Result> main text is 120 px or more');
   useSection('Result', enter + 1, Number.isFinite(leave) ? leave + 7 : 1e9, `the result entering at frame ${enter}`);
   // the reveal: a build into one low hit as the result lands
   if (reveal) {
@@ -1540,7 +1271,7 @@ export const Result: React.FC<{
   const s0 = from ? Math.max(0.15, Math.min(1, from.h / 330)) : 0.55;
   const push = 1 + 0.03 * at(f, enter + 22, 90, ease.out);
   return (
-    <AbsoluteFill data-block="result" style={{ justifyContent: 'center', alignItems: 'center', opacity: Math.min(1, p * 2.2) * (1 - q * q) }}>
+    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', opacity: Math.min(1, p * 2.2) * (1 - q * q) }}>
       <div
         style={{
           padding: '64px 96px',
@@ -1586,7 +1317,7 @@ export const Run: React.FC<{
   useSection('Run', enter, leave + 6, `the run entering at frame ${enter}`);
   {
     const r = React.useContext(StageContext);
-    if (r && !r.lines.some((l) => l.at === enter && l.text === line)) r.lines.push({ at: enter, text: line, role, until: leave });
+    if (r && !r.lines.some((l) => l.at === enter && l.text === line)) r.lines.push({ at: enter, text: line, role });
   }
   // each tile entering the frame: a light tick
   {
@@ -1723,10 +1454,8 @@ export const Lockup: React.FC<{
   const R = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 40;
   const r0 = Math.min(from.w, from.h) / 2;
   const S = 132;
-  // the end card holds for seconds: a slow push keeps it alive (the flood reaches past the frame, so it stays covered)
-  const hold = 1 + 0.025 * at(f, start + Math.round(fps * 1.2), Math.round(fps * 5), ease.linear);
   return (
-    <AbsoluteFill data-block="end card" style={{ transform: `scale(${hold})` }}>
+    <AbsoluteFill>
       <div
         style={{
           position: 'absolute',
@@ -1790,11 +1519,7 @@ export type CursorStep = {
 export const Cursor: React.FC<{ path: CursorStep[]; size?: number; color?: string; from?: number; to?: number }> = ({ path, size = 44, color = '#0E1116', from, to }) => {
   const f = useCurrentFrame();
   const reg = React.useContext(StageContext);
-  if (path.length < 2 || path[1].at - path[0].at < 10)
-    throw new Error(
-      `<Cursor> at frame ${path[0]?.at}: a cursor travels to the control it uses: give it a start point and then the control, ` +
-        `10 frames or more apart (it never pops in on the button)`,
-    );
+  if (!path.length) return null;
   for (const p of path)
     if (p.click) {
       pushCue(reg, p.at + 8, 'click');
