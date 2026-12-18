@@ -1141,7 +1141,7 @@ def _normalize_task_skills(skills: Optional[Iterable[str]]) -> Optional[list[str
 
 
 def _refuse_reserved_skills(skills: Optional[list[str]], assignee: Optional[str]) -> None:
-    """Refuse a skill OMA reserves for another profile (a team lead's ``oma-campaign-state`` on a
+    """Refuse a skill OMA reserves for another profile (a team lead's ``oma-campaign-learning`` on a
     publisher card): the assignee can never load it, so the card would only tell its worker to."""
     if not skills or not assignee:
         return
