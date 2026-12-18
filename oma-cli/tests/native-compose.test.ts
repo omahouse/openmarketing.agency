@@ -117,6 +117,7 @@ test('both native runtimes keep the opt-in browser loopback-published and isolat
     expect(services.camofox.volumes).toEqual(['camofox-profiles:/root/.camofox/profiles']);
     expect(volumes).toEqual({ 'camofox-profiles': {} });
     expect(services.camofox.environment.OMA_CAPTCHA_PLUGIN).toBeUndefined();
+    expect(services.camofox.environment.NODE_OPTIONS).toBeUndefined();
     expect(services.console.networks).toBeUndefined();
     expect(services.console.depends_on).toBeUndefined();
     expect(JSON.stringify(services.console)).not.toContain('CAMOFOX');
@@ -135,6 +136,8 @@ test("a checkout's CAPTCHA plugin is mounted read-only into the browser and swit
   expect(services.camofox.volumes).toEqual(['camofox-profiles:/root/.camofox/profiles',
     { type: 'bind', source: plugin, target: '/app/plugins/oma-captcha', read_only: true, bind: { create_host_path: false } }]);
   expect(services.camofox.environment.OMA_CAPTCHA_PLUGIN).toBe('1');
+  // Camofox loads only listed plugins: the preload lists it in the server process before plugins load.
+  expect(services.camofox.environment.NODE_OPTIONS).toBe('--require /app/plugins/oma-captcha/enable.cjs');
   expect(JSON.stringify(services.console)).not.toContain('captcha');
   expect(() => nativeComposeSpec({ consoleImage, camofox, uid: 1000, gid: 1000, settings, captchaPlugin: 'oma-captcha/camofox-plugin' }))
     .toThrow('must be absolute');

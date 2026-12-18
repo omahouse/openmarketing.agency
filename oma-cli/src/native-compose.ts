@@ -182,8 +182,9 @@ export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, d
         TAB_INACTIVITY_MS: '1800000', SESSION_TIMEOUT_MS: '3600000', BROWSER_RSS_RESTART_THRESHOLD_MB: '3072',
         MAX_OLD_SPACE_SIZE: '1024',
         ENABLE_VNC: '1', VNC_BIND: '0.0.0.0', VNC_RESOLUTION: '1920x1080', VNC_PASSWORD: '${OMA_CAMOFOX_SCREEN_PASSWORD:-}',
-        // OMA's CAPTCHA solver works inside challenge frames through this plugin (oma-captcha/camofox-plugin).
-        ...(captchaPlugin ? { OMA_CAPTCHA_PLUGIN: '1' } : {}) },
+        // OMA's CAPTCHA solver works inside challenge frames through this plugin (oma-captcha/camofox-plugin). Camofox
+        // loads only plugins its config lists, so the plugin's preload adds itself to the image's list first.
+        ...(captchaPlugin ? { OMA_CAPTCHA_PLUGIN: '1', NODE_OPTIONS: '--require /app/plugins/oma-captcha/enable.cjs' } : {}) },
       // Each role's sign-ins (cookies, site storage), which Camofox saves when a session starts or ends and at
       // shutdown, and loads into the next session. Kept on a volume so a recreated or crashed container doesn't sign
       // every role out and make each site's bot check (Cloudflare) start over on a stranger.

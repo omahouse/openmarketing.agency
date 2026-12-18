@@ -1,7 +1,49 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { frameSpec, isChallengeMedia, probeFrame, register, resolveFrame, validateMouseSteps } from './index.js';
+
+const require = createRequire(import.meta.url);
+const { enable } = require('./enable.cjs');
+const here = new URL('.', import.meta.url).pathname;
+
+// The image's own config (camofox-browser 1.6.0): a per-plugin object.
+const imageConfig = { id: 'camofox-browser', version: '1.6.0', interactive: { mode: 'off' },
+  plugins: { youtube: { enabled: true }, persistence: { enabled: true }, vnc: { enabled: false, resolution: '1920x1080' } } };
+
+test("the preload adds the plugin to the image's list and leaves the rest alone", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'camofox-config-'));
+  const file = join(dir, 'camofox.config.json');
+  writeFileSync(file, JSON.stringify(imageConfig));
+  assert.equal(enable(file), true);
+  assert.equal(enable(file), false);                                   // twice: nothing more to do
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf-8')), { ...imageConfig,
+    plugins: { ...imageConfig.plugins, 'oma-captcha': { enabled: true } } });
+
+  writeFileSync(file, JSON.stringify({ plugins: ['youtube'] }));
+  enable(file);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf-8')).plugins, ['youtube', 'oma-captcha']);
+  writeFileSync(file, JSON.stringify({ id: 'no list' }));             // no list: every folder loads already
+  assert.equal(enable(file), false);
+  assert.equal(enable(join(dir, 'missing.json')), false);
+});
+
+test('preloaded into a node process, it runs only when switched on', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'camofox-config-'));
+  const file = join(dir, 'camofox.config.json');
+  writeFileSync(file, JSON.stringify(imageConfig));
+  const run = (flag) => execFileSync(process.execPath, ['-e', ''], { env: { ...process.env, OMA_CAPTCHA_CAMOFOX_CONFIG: file,
+    NODE_OPTIONS: `--require ${join(here, 'enable.cjs')}`, OMA_CAPTCHA_PLUGIN: flag } });
+  run('0');
+  assert.equal(JSON.parse(readFileSync(file, 'utf-8')).plugins['oma-captcha'], undefined);
+  run('1');
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf-8')).plugins['oma-captcha'], { enabled: true });
+});
 
 test('challenge media is only audio and images from challenge hosts', () => {
   assert.equal(isChallengeMedia('https://www.google.com/recaptcha/api2/payload/audio.mp3?p=x', 'audio/mp3'), true);
