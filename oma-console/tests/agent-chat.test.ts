@@ -240,6 +240,15 @@ test("projects authorized run progress with sanitized public replies and reporte
   assert.deepEqual(await getAgentRunProgress(account, handle), {
     status: "failed", failureReason: "The model provider rate-limited the request. Wait a moment and retry setup.",
   });
+  // OpenRouter's spent key limit is a 403, but its fix is credits, not access to the model.
+  payload = { status: "failed", error: { code: 403, message: "Key limit exceeded (total limit). $50.00 of $50.00 used" } };
+  assert.deepEqual(await getAgentRunProgress(account, handle), {
+    status: "failed", failureReason: "The model provider reported a billing or quota issue. Check your balance and usage limits.",
+  });
+  payload = { status: "failed", error: { code: 403, message: "Forbidden" } };
+  assert.deepEqual(await getAgentRunProgress(account, handle), {
+    status: "failed", failureReason: "The model provider denied access. Check that the API key can use the selected model.",
+  });
   payload = { status: "failed", turn_exit_reason: "max_iterations_reached(8/8)" };
   assert.deepEqual(await getAgentRunProgress(account, handle), {
     status: "failed", failureReason: "oma-agent reached its iteration limit before setup finished.",
