@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 from oma_captcha import config, readers
 from oma_captcha.solvers.grid import target_of
-from oma_captcha.vision import Vision, parse_json
+from oma_captcha.vision import Vision, VisionError, parse_json
 
 
 @pytest.mark.parametrize("instruction, target", [
@@ -87,9 +87,39 @@ def test_text_captcha_ocr_reads_plain_characters():
     ('Sure!\n```json\n{"match": []}\n```', {"match": []}),
     ("[2, 3]", [2, 3]),
     ("I can't help with that.", None),
+    # A reasoning model explains first and answers last; {braces} in its prose must not win.
+    ('Square 3 has a {white} van.\n\nSquares showing cars: 3, 8, 9.\n\n{"match": [3, 8, 9]}', {"match": [3, 8, 9]}),
 ])
 def test_model_replies_are_read_as_json(reply, expected):
     assert parse_json(reply) == expected
+
+
+def _vision(replies, url="https://openrouter.ai/api/v1"):
+    vision = Vision(config.VisionSettings(base_url=url, model="deepseek/deepseek-v4.1-flash", key="k"), effort="low")
+    sent = []
+
+    def post(url, body, headers):
+        sent.append(body)
+        return replies.pop(0)
+
+    vision._post = post  # type: ignore[method-assign]
+    return vision, sent
+
+
+def test_a_reasoning_model_gets_room_and_a_second_try_when_it_runs_out():
+    cut = {"choices": [{"finish_reason": "length", "message": {"content": None, "reasoning": "Square 1: trees..."}}]}
+    vision, sent = _vision([cut, {"choices": [{"finish_reason": "stop", "message": {"content": '{"match": [8]}'}}]}])
+    assert vision.ask_json("which?", [b"x"]) == {"match": [8]}
+    assert [body["max_tokens"] for body in sent] == [4000, 8000]
+    assert sent[0]["reasoning"] == {"effort": "low"}
+
+    vision, _ = _vision([cut, cut])
+    with pytest.raises(VisionError, match="no answer"):
+        vision.ask("which?", [b"x"])
+    vision, sent = _vision([{"choices": [{"finish_reason": "stop", "message": {"content": "ok"}}]}],
+                           url="https://api.deepseek.com/v1")
+    vision.ask("which?", [b"x"])
+    assert "reasoning" not in sent[0]                     # only OpenRouter takes the effort setting
 
 
 class Scripted(Vision):

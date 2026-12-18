@@ -115,18 +115,21 @@ export function probeFrame() {
   ].filter((p) => body.includes(p));
 
   const anchor = one('#recaptcha-anchor');
+  // reCAPTCHA marks its panels by id (#rc-imageselect, #rc-audio); the tiles and the answer field back that up, so a
+  // renamed wrapper alone doesn't hide an open puzzle. Only the error message on show counts: the rest stay hidden.
+  const shown = (sel) => all(sel).filter(visible).map((el) => text(el)).filter(Boolean).join(' ');
   const recaptcha = {
     anchor: anchor ? { checked: anchor.getAttribute('aria-checked') === 'true', box: box(anchor), visible: visible(anchor) } : null,
-    image: visible(one('.rc-imageselect')),
-    audio: visible(one('.rc-audiochallenge')),
+    image: visible(one('#rc-imageselect')) || visible(one('.rc-imageselect-challenge'))
+      || all('.rc-imageselect-tile').some(visible),
+    audio: visible(one('#rc-audio')) || visible(one('.rc-audiochallenge-control')) || visible(one('#audio-response')),
     desc: text(one('.rc-imageselect-desc-wrapper') || one('.rc-imageselect-desc') || one('.rc-imageselect-desc-no-canonical')),
-    tiles: all('.rc-imageselect-tile').length,
+    tiles: all('.rc-imageselect-tile').filter(visible).length,
     selected: all('.rc-imageselect-tileselected').length,
     table: (one('table[class*="rc-imageselect-table"]') || {}).className || '',
     rateLimited: visible(one('.rc-doscaptcha-header')),
-    error: [text(one('.rc-audiochallenge-error-message')), text(one('.rc-imageselect-incorrect-response')),
-      text(one('.rc-imageselect-error-select-more')), text(one('.rc-imageselect-error-dynamic-more')),
-      text(one('.rc-imageselect-error-select-something'))].filter(Boolean).join(' | '),
+    error: ['.rc-audiochallenge-error-message', '.rc-imageselect-incorrect-response', '.rc-imageselect-error-select-more',
+      '.rc-imageselect-error-dynamic-more', '.rc-imageselect-error-select-something'].map(shown).filter(Boolean).join(' | '),
     audioSrc: (one('#audio-source') || {}).src || (one('.rc-audiochallenge-tdownload-link') || {}).href || '',
   };
 

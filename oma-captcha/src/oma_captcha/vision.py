@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import urllib.error
 import urllib.request
@@ -27,45 +28,69 @@ def _data_url(image: bytes) -> str:
 
 
 def parse_json(text: str):
-    """The first JSON object or array in a model's reply (fenced or bare)."""
+    """The model's JSON answer: a fenced block, else the last JSON object or array in the reply (reasoning models
+    explain first and answer last)."""
     if not text:
         return None
-    fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
-    candidates = [fenced.group(1)] if fenced else []
-    candidates.append(text)
-    for candidate in candidates:
-        candidate = candidate.strip()
-        for opener, closer in (("{", "}"), ("[", "]")):
-            start = candidate.find(opener)
-            end = candidate.rfind(closer)
-            if start != -1 and end > start:
-                try:
-                    return json.loads(candidate[start:end + 1])
-                except ValueError:
-                    continue
-    return None
+    fenced = re.findall(r"```(?:json)?\s*(.+?)```", text, re.S)
+    for candidate in reversed(fenced):
+        try:
+            return json.loads(candidate.strip())
+        except ValueError:
+            continue
+    decoder = json.JSONDecoder()
+    found, index = None, 0
+    while index < len(text):
+        if text[index] in "{[":
+            try:
+                value, end = decoder.raw_decode(text, index)
+            except ValueError:
+                index += 1
+                continue
+            if isinstance(value, (dict, list)):
+                found = value                         # a top-level value: skip past it, its insides don't count
+            index = end
+            continue
+        index += 1
+    return found
 
 
 class Vision:
-    def __init__(self, settings: VisionSettings, timeout: float = 90.0):
+    # Reasoning models (DeepSeek v4.x, o-series...) think before answering: a small budget ends mid-thought with no
+    # answer at all. Room to think, and low effort on OpenRouter, keep a tile question at ~4 s.
+    MIN_TOKENS = 4000
+
+    def __init__(self, settings: VisionSettings, timeout: float = 90.0, effort: str | None = None):
         self.settings = settings
         self.timeout = timeout
         self.calls = 0
+        self.effort = os.environ.get("OMA_CAPTCHA_VISION_EFFORT", "low") if effort is None else effort
 
     def ask(self, prompt: str, images: list[bytes], max_tokens: int = 600) -> str:
-        self.calls += 1
-        if self.settings.anthropic:
-            return self._anthropic(prompt, images, max_tokens)
-        content: list[dict] = [{"type": "text", "text": prompt}]
-        content += [{"type": "image_url", "image_url": {"url": _data_url(image)}} for image in images]
-        body = {"model": self.settings.model, "max_tokens": max_tokens, "temperature": 0,
-                "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]}
-        reply = self._post(f"{self.settings.base_url}/chat/completions", body,
-                           {"Authorization": f"Bearer {self.settings.key}"})
-        try:
-            return reply["choices"][0]["message"].get("content") or ""
-        except (KeyError, IndexError, TypeError):
-            raise VisionError(f"unexpected reply: {str(reply)[:200]}") from None
+        budget = max(max_tokens, self.MIN_TOKENS)
+        for attempt in range(2):
+            self.calls += 1
+            if self.settings.anthropic:
+                return self._anthropic(prompt, images, budget)
+            content: list[dict] = [{"type": "text", "text": prompt}]
+            content += [{"type": "image_url", "image_url": {"url": _data_url(image)}} for image in images]
+            body = {"model": self.settings.model, "max_tokens": budget, "temperature": 0,
+                    "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]}
+            if self.effort and "openrouter.ai" in self.settings.base_url:
+                body["reasoning"] = {"effort": self.effort}
+            reply = self._post(f"{self.settings.base_url}/chat/completions", body,
+                               {"Authorization": f"Bearer {self.settings.key}"})
+            try:
+                choice = reply["choices"][0]
+                text = choice["message"].get("content") or ""
+            except (KeyError, IndexError, TypeError):
+                raise VisionError(f"unexpected reply: {str(reply)[:200]}") from None
+            if text.strip():
+                return text
+            if choice.get("finish_reason") != "length":
+                break
+            budget *= 2                                    # it ran out while thinking: once more with room
+        raise VisionError("the model gave no answer (it used its whole budget thinking or declined)")
 
     def _anthropic(self, prompt: str, images: list[bytes], max_tokens: int) -> str:
         content: list[dict] = []
