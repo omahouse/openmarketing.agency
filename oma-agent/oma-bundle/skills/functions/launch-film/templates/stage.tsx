@@ -290,7 +290,9 @@ export type LineCue = {
  * How a held shot moves: a slow hand-held drift (px), a push (scale a second) and a slight roll (degrees). Viewers read a
  * film that never sits still as alive; one that holds dead still between events reads as stalled.
  */
-export const IDLE = { drift: 24, push: 0.01, roll: 0.15 };
+export const IDLE = { drift: 32, push: 0.006, roll: 0.22 };
+// the up-and-down share of the drift on a product shot: it sits 18 px from the line above it, and never reaches it
+const IDLE_Y = 0.5;
 
 const LINE_IN = 9; // frames to arrive
 const LINE_OUT = 7; // frames to leave
@@ -507,7 +509,7 @@ export const Steps: React.FC<{
   const pIn = at(f, enter, 14, ease.out);
   const pOut = f >= leave ? at(f, leave, 10, ease.in) : 0;
   if (f < enter - 1 || pOut >= 1) return null;
-  const idle = live(f, { fps, drift: IDLE.drift * 0.6, push: IDLE.push, start: enter, roll: 0, seed: 7 });
+  const idle = live(f, { fps, drift: IDLE.drift, push: IDLE.push, start: enter, roll: IDLE.roll, seed: 7 });
   const n = steps.length;
   const gap = 56;
   const cw = (W - 2 * 150 - (n - 1) * gap) / n;
@@ -517,7 +519,7 @@ export const Steps: React.FC<{
       style={{
         opacity: pIn * (1 - pOut),
         // a slow drift and push while the steps hold, so the shot is never dead still between clicks
-        transform: `translate(${idle.x}px, ${idle.y + mix(pIn, 30, 0) - mix(pOut, 0, 60)}px) scale(${idle.scale})`,
+        transform: `translate(${idle.x}px, ${idle.y + mix(pIn, 30, 0) - mix(pOut, 0, 60)}px) scale(${idle.scale}) rotate(${idle.rotate}deg)`,
       }}
     >
       <div style={{ position: 'absolute', top: 190, width: W, textAlign: 'center', fontFamily: brand.font, fontSize: 72, fontWeight: 560, letterSpacing: '-0.025em', color: brand.ink }}>
@@ -1018,7 +1020,7 @@ export const Product: React.FC<{
             height: h,
             transformOrigin: `${cx}px ${cy}px`,
             transform:
-              `translate(${sx - cx + idle.x}px, ${sy - cy + idle.y + mix(pIn, 60, 0) - mix(pOut, 0, 160)}px) ` +
+              `translate(${sx - cx + idle.x}px, ${sy - cy + idle.y * IDLE_Y + mix(pIn, 60, 0) - mix(pOut, 0, 160)}px) ` +
               (turned ? `rotateX(${tiltNow}deg) rotateY(${turnNow}deg) ` : '') +
               `scale(${zoom * arriveZoom * idle.scale}) rotate(${idle.rotate}deg)`,
             filter: seen < 1 || pOut > 0 ? `blur(${(1 - seen) * 8 + pOut * 10}px)` : undefined,
@@ -1385,7 +1387,7 @@ export const Screen: React.FC<{
   const gone = f >= leave + 3 ? at(f, leave + 3, 4, ease.linear) : 0;
   // off screen: the children stay mounted (hidden) so the sounds they place stay in the score on every frame
   if (f < enter - 1 || pOut >= 1) return <div style={{ display: 'none' }}>{children}</div>;
-  const idle = live(f, { fps, drift: IDLE.drift, push: IDLE.push * 0.7, start: enter, roll: IDLE.roll, seed: w });
+  const idle = live(f, { fps, drift: IDLE.drift, push: IDLE.push, start: enter, roll: IDLE.roll, seed: w });
   const sx = stage.x + stage.w / 2;
   const sy = stage.y + stage.h / 2;
   const vx = bx + bw / 2;
@@ -1406,7 +1408,7 @@ export const Screen: React.FC<{
           width: w,
           height: h,
           transformOrigin: `${vx}px ${vy}px`,
-          transform: `translate(${sx - vx + idle.x}px, ${sy - vy + idle.y + mix(pIn, 50, 0) - mix(pOut, 0, 160)}px) scale(${s}) rotate(${idle.rotate}deg)`,
+          transform: `translate(${sx - vx + idle.x}px, ${sy - vy + idle.y * IDLE_Y + mix(pIn, 50, 0) - mix(pOut, 0, 160)}px) scale(${s}) rotate(${idle.rotate}deg)`,
           filter: seen < 1 || pOut > 0 ? `blur(${(1 - seen) * 8 + pOut * 10}px)` : undefined,
         }}
       >
