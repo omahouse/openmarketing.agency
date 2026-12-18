@@ -13,6 +13,7 @@ import re
 import socket
 from contextlib import suppress
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 from typing import Optional
 
@@ -305,6 +306,17 @@ HOME_CREDENTIAL_FILES = (".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc", ".g
 # and hidden by the dashboard Files API.
 HOME_CREDENTIAL_DIRS = (".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", ".config/gh", ".config/gcloud")
 
+# OMA's operator-private folders beside the agent's home (``<install>/.oma/agent``): the Console's External MCP
+# admin proof, connection credentials and app-manager keys. Matched by name under any ``.oma`` folder. The
+# Workspace and campaign sync read them directly, never through these tool guards.
+OMA_PRIVATE_DIRS = ("connector-private", "app-inventory-private", "app-provision-private", "keys")
+
+
+def _oma_private_dir(resolved: str | Path) -> Optional[str]:
+    """The OMA private folder that a resolved path is, or lies in (``.oma/<name>``), else None."""
+    pairs = pairwise(Path(deny_key(resolved)).parts)
+    return next((name for parent, name in pairs if parent == ".oma" and name in OMA_PRIVATE_DIRS), None)
+
 
 def hermes_credential_homes() -> list[Path]:
     """Every resolved Hermes home the credential guards cover (the active home, the root, each profile home),
@@ -411,6 +423,8 @@ def _classify_resolved_write_denial(homes: set[str], resolved: str) -> Optional[
             with suppress(Exception):
                 if deny_path_under(resolved, os.path.realpath(os.path.join(str(base), *sub.split("/")))):
                     return "credential"
+    if _oma_private_dir(resolved):
+        return "credential"
 
     safe_roots = get_safe_write_roots()
     if safe_roots and not any(_is_under(resolved, root) for root in safe_roots):
@@ -584,6 +598,11 @@ def get_read_block_error(path: str) -> Optional[str]:
         reason = (
             "is a Hermes credential store and cannot be read directly. Provider tools "
             "consume these credentials through internal channels." + _DID_SUFFIX
+        )
+    elif _oma_private_dir(resolved):
+        reason = (
+            "holds OMA's private keys and connection credentials, which only the Workspace and the Console use. "
+            "When a check refuses an action, ask the owner to do it in the Console." + _DID_SUFFIX
         )
     else:
         for subdir, dir_msg, file_msg in _READ_DENIED_DIRS:

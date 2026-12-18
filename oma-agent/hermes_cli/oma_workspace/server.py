@@ -2193,7 +2193,9 @@ def preflight_integration_binding(root, campaign, key, binding, check_current):
     return None, None
 
 
-def update_campaign_integration_connection(root, campaign_id, request, edit_lock, *, external_admin=False):
+def update_campaign_integration_connection(root, campaign_id, request, edit_lock, *, admin_proof=()):
+    """Save one integration's source. ``admin_proof`` is the Console's External MCP admin header values:
+    a registered endpoint is connected only when they match the protected admin key."""
     if (not isinstance(request, dict) or request.keys() != {"revision", "integration_id", "binding"}
             or not valid_migration_id(request["revision"])
             or not connection_state.matches(INTEGRATION_ID, request["integration_id"])):
@@ -2205,8 +2207,9 @@ def update_campaign_integration_connection(root, campaign_id, request, edit_lock
         raise WorkspaceError(422, str(error)) from None
     if binding and binding["source"] == "external-mcp" and "url" in binding:
         raise WorkspaceError(422, "Author inline External MCP connections in the campaign YAML.")
-    if binding and connection_state.WORKSPACE_ENDPOINT.fullmatch(binding.get("endpoint_id", "")) and not external_admin:
-        raise WorkspaceError(403, "Connect registered External MCPs from the authenticated Console.")
+    if (binding and connection_state.WORKSPACE_ENDPOINT.fullmatch(binding.get("endpoint_id", ""))
+            and not external_mcp.admin_allowed(root.parent, admin_proof)):
+        raise WorkspaceError(403, external_mcp.console_only(root.parent, campaign_id))
 
     def revised(source):
         if sha256(source).hexdigest() != request["revision"]:
@@ -2984,11 +2987,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             if integrations:
                 result = update_campaign_integrations(self.server.root, integrations[1], request, self.server.edit_lock)
             elif connection:
-                binding = request.get("binding") if isinstance(request, dict) else None
-                private = isinstance(binding, dict) and connection_state.matches(connection_state.WORKSPACE_ENDPOINT, binding.get("endpoint_id"))
-                accepted = private and external_mcp.admin_allowed(self.server.root.parent, self.headers.get_all(external_mcp.ADMIN_HEADER, []))
                 result = update_campaign_integration_connection(self.server.root, connection[1], request, self.server.edit_lock,
-                                                                  external_admin=accepted)
+                                                                  admin_proof=self.headers.get_all(external_mcp.ADMIN_HEADER, []))
             elif connection_refresh:
                 if request not in ({}, {"fresh": True}):
                     raise WorkspaceError(422, "Refresh campaign tools without supplying connection settings.")
