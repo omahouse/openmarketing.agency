@@ -2852,6 +2852,24 @@ def trailing_continue_intent(text: str) -> bool:
     return bool(_TRAILING_CONTINUE_INTENT_RE.search(t[-160:]))
 
 
+# After real tool work, a short visible reply whose LAST sentence is a plan that starts with
+# "Let me" / "Let's" ("Let me set up the roles and draft the jobs.") is a model that stopped
+# instead of acting: the owner gets the announcement and nothing else. Only the last sentence
+# decides, and "let me/us know" is an offer to the reader, not a plan.
+_TOOL_TURN_PLAN_TAIL_RE = re.compile(
+    r"(?:^|[.!?:;\n]\s*)(?:let me|let['\u2019]s)\b(?!\s+(?:me\s+)?know\b)[^.!?\n]{0,160}[.:\u2026]?\s*$",
+    re.IGNORECASE,
+)
+
+
+def tool_turn_ends_on_plan(text: str) -> bool:
+    """Whether a short reply ENDS on a "Let me ..." plan (stall guard, only after tool work this turn)."""
+    t = (text or "").strip()
+    if not t or len(t) > _TRAILING_CONTINUE_INTENT_MAX_CHARS:
+        return False
+    return bool(_TOOL_TURN_PLAN_TAIL_RE.search(t[-200:]))
+
+
 # Broader tail detector for PROMOTED REASONING only (reasoning-only clean stop with tools offered
 # and no tool call). Visible content keeps the narrow ``let me now`` shape above because a real
 # reply legitimately says "I'll" mid-text; chain-of-thought that ENDS on a first-person plan

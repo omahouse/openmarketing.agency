@@ -485,3 +485,33 @@ def test_promoted_reasoning_detector_ignores_thai_stated_answers():
         "พรุ่งนี้จะฝนตกทั่วประเทศ",  # "tomorrow it will rain" — not a first-person action verb
     ):
         assert not promoted_reasoning_announces_action(text), text
+
+
+# ── "Let me ..." tail after tool work ───────────────────────────────────────
+
+
+def test_tool_turn_plan_tail_catches_let_me_announcements():
+    from agent.agent_runtime_helpers import tool_turn_ends_on_plan
+
+    for tail in (
+        "Let me set up my working environment and draft the role jobs.",
+        "Found the runtime. Let me locate the bundled interpreter and run the play's job generator.",
+        "Brand and time zone are set. Let's write the campaign file next.",
+        "Now the rules: let me read them",
+    ):
+        assert tool_turn_ends_on_plan(tail), tail
+
+
+def test_tool_turn_plan_tail_ignores_offers_and_answers():
+    from agent.agent_runtime_helpers import tool_turn_ends_on_plan
+
+    for text in (
+        "The campaign is live. Let me know if you want to change the times.",
+        "Done. Let us know what you think.",
+        "Let me be clear: nothing posts without your approval. The first post goes out Thursday.",
+        "The campaign is live and the first post goes out Thursday.",
+        "",
+        None,
+        ("Long report. " * 40) + "Let me check the logs.",
+    ):
+        assert not tool_turn_ends_on_plan(text), text
