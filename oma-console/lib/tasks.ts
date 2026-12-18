@@ -23,6 +23,8 @@ export const taskDetail = z.object({
       hint: z.string().max(200), optional: z.boolean() })).max(8).optional(),
     /** When the task started waiting, in seconds; older agents leave it out. */
     at: timestamp.optional(),
+    /** The campaign tools it waits for the person to connect; OMA resumes it once they are. Older agents leave it out. */
+    tools: z.array(z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(120) })).max(8).optional(),
   }).nullish(),
   /** Why OMA stopped retrying the task, in plain words; only while it holds the task after failed runs. */
   stopSummary: z.string().nullish(),

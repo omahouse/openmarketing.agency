@@ -132,6 +132,28 @@ test("puts blockers up front in red, oldest first, and answers a task with the a
   assert.match(more, /2 more tasks need you\. Answer these first and the rest show up here\./);
 });
 
+test("a task that waits for tools to be connected sends the person to the campaign's Tools, and closes by itself", () => {
+  const waiting = (tools: { id: string; name: string }[]): BlockedTask => ({
+    ...blockedTask("t3", "2035-01-01T06:00:00+00:00", []), title: "Connect the YouTube channel",
+    summary: "Connect YouTube so the approved films can go to the channel.", block: { event: 5, options: [], tools },
+  });
+  const one = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [waiting([{ id: "youtube", name: "YouTube" }])] } }));
+  assert.match(one, /<a class="cb pri q-cush" href="\/campaigns\/launch\?view=tools">[^]*?<\/svg>Connect YouTube<\/a>/);
+  assert.match(one, /This closes by itself once YouTube is connected\./);
+  assert.match(one, /placeholder="Or tell [^"]+ something else"/, "connecting is the answer; a note is only an extra");
+
+  const two = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [waiting([
+    { id: "youtube", name: "YouTube" }, { id: "github", name: "GitHub" }])] } }));
+  assert.match(two, /Connect YouTube and GitHub<\/a>/);
+  assert.match(two, /once YouTube and GitHub are connected\./);
+
+  // A task that isn't a campaign's has no Tools to send the person to.
+  const loose = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [
+    { ...waiting([{ id: "youtube", name: "YouTube" }]), campaign: undefined }] } }));
+  assert.match(loose, /<h2 class="q-h">Connect the YouTube channel<\/h2>/);
+  assert.doesNotMatch(loose, /Connect YouTube<\/a>|closes by itself/);
+});
+
 test("draws a blocked task's Markdown as links, bold and numbered steps, not as raw syntax", () => {
   const summary = "Verify the Journal in [Search Console](https://search.google.com/search-console) so OMA can read its reporting.";
   const details = "Open the **Journal property in Search Console**, then:\n\n1. Choose **Verify ownership → HTML tag**.\n2. Copy the tag.\n3. Paste it below.";
