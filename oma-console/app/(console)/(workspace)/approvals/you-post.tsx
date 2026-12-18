@@ -9,7 +9,7 @@
 import { useId, useState } from "react";
 import { ArrowUpRight, Check, Copy, Download } from "lucide-react";
 
-import { goesOutAt } from "@/lib/campaign-overview";
+import { goesOutAt, wasDueAt } from "@/lib/campaign-overview";
 import { draftShape } from "@/lib/draft-identity";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
@@ -18,10 +18,24 @@ import { profileChange } from "@/lib/you-post";
 /** The two reasons to skip, as the learn step reads them. */
 export const skipReasons = ["Skip: not a good fit", "Skip: no time"] as const;
 
-/** "Post it by 2:30 PM today", or, once that passed, that it is late. */
+/** A step with no post-by time is late a day after it could start: its release time or its approval, whichever is later. */
+const STEP_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/** When an approved step with no post-by time is late, or NaN when it has no start yet. */
+function stepDue(item: CampaignPublication) {
+  const starts = [item.scheduledAt, item.approval?.approvedAt].map((at) => at ? Date.parse(at) : NaN).filter(Number.isFinite);
+  return starts.length ? Math.max(...starts) + STEP_GRACE_MS : NaN;
+}
+
+/** "Post it by 2:30 PM today", or, once that passed, that it is late. A step with no post-by time (a profile change)
+ * only says so once it is late. */
 export function postByLine(item: CampaignPublication, now: number | null) {
+  if (now === null) return "";
   const by = item.postBy ? Date.parse(item.postBy) : NaN;
-  if (now === null || !Number.isFinite(by)) return "";
+  if (!Number.isFinite(by)) {
+    const due = item.status === "approved" ? stepDue(item) : NaN;
+    return Number.isFinite(due) && due <= now ? `It’s late: this was due ${wasDueAt(new Date(due), new Date(now))}. Do it now.` : "";
+  }
   if (by <= now) return "It’s late: the thread may have gone cold. Post it anyway, or skip it.";
   return `Post it ${goesOutAt(new Date(by), new Date(now))} at the latest, while the thread is still active.`;
 }
@@ -68,10 +82,12 @@ function CopyField({ label, value }: { label: string; value: string }) {
 }
 
 /** A profile change: open the edit page, copy each field, download each picture, then say it's done. */
-function ProfileSteps({ item, busy, run }: Steps) {
+function ProfileSteps({ item, busy, now, run }: Steps) {
   const name = platformName(item.platform);
   const pictures = item.content.media.filter((media) => media.url);
+  const late = postByLine(item, now);
   return <div className="yp" aria-label="Update the profile yourself">
+    {late && <p className="ap-note" data-tone="late">{late}</p>}
     <ol className="yp-steps">
       <li>{item.target?.url
         ? <a className="cb wh q-cush" href={item.target.url} target="_blank" rel="noreferrer">Open your {name} profile settings<ArrowUpRight size={15} aria-hidden="true" /></a>

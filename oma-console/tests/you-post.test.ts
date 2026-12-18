@@ -94,6 +94,14 @@ test("before approval it says the owner posts it, and Approve is just Approve", 
   assert.doesNotMatch(html, />I posted it</);
 });
 
+test("a profile change with no post-by time says it is late a day after its approval", () => {
+  const profile = answer("approved", { kind: "profile-update", postBy: undefined,
+    approval: { approvedBy: "operator", approvedAt: "2035-01-01T10:00:00+00:00", source: "human" } });
+  assert.equal(postByLine(profile, Date.parse("2035-01-02T09:00:00Z")), "");
+  assert.match(postByLine(profile, Date.parse("2035-01-04T12:00:00Z")), /^It’s late: this was due on .+\. Do it now\.$/);
+  assert.equal(postByLine({ ...profile, status: "pending_approval" }, Date.parse("2035-01-04T12:00:00Z")), "");
+});
+
 test("a late one says so, and a posted one leaves the queue", () => {
   assert.equal(postByLine(answer("approved"), Date.parse("2035-01-01T15:00:00Z")),
     "It’s late: the thread may have gone cold. Post it anyway, or skip it.");

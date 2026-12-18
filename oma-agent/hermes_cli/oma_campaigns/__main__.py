@@ -419,8 +419,8 @@ def main(argv=None) -> int:
     breakdown.add_argument("--limit", type=int, default=50)
     commands.add_parser("link-tools", help="Link the tools Composio connects now and bring them to the campaign's "
                         "roles (the chat's Check again)").add_argument("id")
-    commands.add_parser("waiting", help="What the campaign waits for from its owner: drafts to approve and cards "
-                        "that ask the owner something").add_argument("id")
+    commands.add_parser("waiting", help="What the campaign waits for from its owner: drafts to approve, "
+                        "steps the owner does by hand (late ones marked late) and cards that ask the owner something").add_argument("id")
     commands.add_parser("overview", help="Every campaign at a glance: what it waits for from its owner, what its "
                         "team is doing and has just done, and its publications by status")
     lifecycle = commands.add_parser("lifecycle", help="Pause or resume an installed campaign")
