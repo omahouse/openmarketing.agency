@@ -223,6 +223,52 @@ def test_schedule_task_parks_time_delay_without_dispatching(kanban_home):
 
 
 
+def test_a_card_parked_until_a_time_wakes_at_that_time_and_not_before(kanban_home, monkeypatch):
+    monkeypatch.setattr(kb.time, "time", lambda: 1797572280)  # parked at 05:38Z
+    with kbc.connect() as conn:
+        timed = kb.create_task(conn, title="watcher setup after the quota reset", assignee="ops")
+        untimed = kb.create_task(conn, title="waits for a person", assignee="ops")
+        blocked_parent = kb.create_task(conn, title="still open", assignee="ops")
+        child = kb.create_task(conn, title="timed, behind a parent", assignee="ops", parents=[blocked_parent])
+        assert kb.schedule_task(conn, timed, reason="SCHEDULED_UNTIL=2026-12-18T08:10:00Z \u2014 YouTube quota resets")
+        assert kb.schedule_task(conn, untimed, reason="run next week")
+        conn.execute("UPDATE tasks SET status = 'running' WHERE id = ?", (child,))
+        assert kb.schedule_task(conn, child, reason="SCHEDULED_UNTIL=2026-12-18T08:10:00+00:00.")
+        parked = kb.list_events(conn, timed)[-1].created_at
+
+        monkeypatch.setattr(kb.time, "time", lambda: 1797581399)  # 08:09:59Z
+        kb.recompute_ready(conn)
+        assert [kb.get_task(conn, t).status for t in (timed, untimed, child)] == ["scheduled"] * 3
+
+        monkeypatch.setattr(kb.time, "time", lambda: 1797581400)  # 08:10:00Z
+        kb.recompute_ready(conn)
+        assert kb.get_task(conn, timed).status == "ready"
+        assert kb.get_task(conn, untimed).status == "scheduled"  # no time: an orchestrator unblocks it
+        assert kb.get_task(conn, child).status == "todo"  # its parent is still open
+        assert any(e.kind == "schedule_due" for e in kb.list_events(conn, timed))
+
+    # A time in the past still waits a minute, so a card cannot wake and park again in a loop.
+    assert kb.scheduled_until("SCHEDULED_UNTIL=2020-01-01T00:00:00Z", parked) == parked + kb.MIN_SCHEDULE_SECONDS
+    assert kb.scheduled_until("SCHEDULED_UNTIL=2026-12-18T08:10:00", 0) == 1797581400  # no zone means UTC
+    assert kb.scheduled_until("SCHEDULED_UNTIL=soon", 0) is None and kb.scheduled_until(None, 0) is None
+
+
+def test_a_timed_park_stays_parked_while_its_campaign_is_paused(kanban_home, monkeypatch):
+    from hermes_cli.oma_campaigns import admission
+
+    monkeypatch.setattr(kb.time, "time", lambda: 1797572280)
+    with kbc.connect() as conn:
+        t = kb.create_task(conn, title="timed", assignee="ops")
+        assert kb.schedule_task(conn, t, reason="SCHEDULED_UNTIL=2026-12-18T08:10:00Z")
+        monkeypatch.setattr(kb.time, "time", lambda: 1797581400 + 3600)
+        monkeypatch.setattr(admission, "board_work_paused", lambda conn, **kw: True)
+        kb.recompute_ready(conn)
+        assert kb.get_task(conn, t).status == "scheduled"
+        monkeypatch.setattr(admission, "board_work_paused", lambda conn, **kw: False)
+        kb.recompute_ready(conn)
+        assert kb.get_task(conn, t).status == "ready"
+
+
 def test_stale_claim_reclaim_event_records_diagnostic_payload(
     kanban_home, monkeypatch,
 ):
