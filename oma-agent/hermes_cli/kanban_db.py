@@ -2094,6 +2094,7 @@ def recompute_ready(conn: sqlite3.Connection, failure_limit: int | None = None) 
     promoted = 0
     with write_txn(conn):
         promoted += _release_held_publications(conn)
+        promoted += _release_due_schedules(conn)
         todo_rows = conn.execute(
             "SELECT id, status, consecutive_failures, max_retries "
             "FROM tasks WHERE status IN ('todo', 'blocked') AND publication_hold = 0"
@@ -2174,6 +2175,54 @@ def _release_held_publications(conn: sqlite3.Connection) -> int:
         status = _landing_status_after_parents(conn, task_id)
         conn.execute("UPDATE tasks SET status = ?, publication_hold = 0 WHERE id = ?", (status, task_id))
         _append_event(conn, task_id, "publication_released", {"status": status})
+        promoted += status == "ready"
+    return promoted
+
+
+# A ``kanban_schedule`` reason may name the time the card waits for; the board wakes it then.
+_SCHEDULED_UNTIL = re.compile(r"\bSCHEDULED_UNTIL=(\S+)")
+# A time at or before the park still waits this long, so a card cannot wake and park again in a loop.
+MIN_SCHEDULE_SECONDS = 60
+
+
+def scheduled_until(reason: Optional[str], parked_at: int) -> Optional[int]:
+    """The epoch second a card parked at ``parked_at`` with ``reason`` wakes, or None without a readable marker."""
+    from datetime import datetime, timezone
+
+    match = _SCHEDULED_UNTIL.search(reason or "")
+    if not match:
+        return None
+    try:
+        at = datetime.fromisoformat(match.group(1).rstrip(".,;:)]}'\"").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=timezone.utc)
+    return max(int(at.timestamp()), int(parked_at) + MIN_SCHEDULE_SECONDS)
+
+
+def _release_due_schedules(conn: sqlite3.Connection) -> int:
+    """Wake a card parked with ``kanban_schedule`` once the ``SCHEDULED_UNTIL=<ISO8601>`` time in its reason has
+    passed, unless its campaign is paused. A card parked without a time waits for ``unblock_task``; a publication
+    card follows its publication instead (``_release_held_publications``)."""
+    from hermes_cli.oma_campaigns.admission import board_work_paused
+
+    now, promoted = int(time.time()), 0
+    for row in conn.execute(
+        "SELECT id FROM tasks WHERE status = 'scheduled' AND publication_hold = 0 "
+        "AND COALESCE(created_by, '') != 'oma-publications'"
+    ).fetchall():
+        task_id = row["id"]
+        event = conn.execute(
+            "SELECT payload, created_at FROM task_events WHERE task_id = ? AND kind = 'scheduled' "
+            "ORDER BY id DESC LIMIT 1", (task_id,),
+        ).fetchone()
+        due = scheduled_until(_json_dict(event["payload"]).get("reason"), event["created_at"]) if event else None
+        if due is None or due > now or board_work_paused(conn, task_id=task_id):
+            continue
+        status = _landing_status_after_parents(conn, task_id)
+        conn.execute("UPDATE tasks SET status = ? WHERE id = ? AND status = 'scheduled'", (status, task_id))
+        _append_event(conn, task_id, "schedule_due", {"status": status})
         promoted += status == "ready"
     return promoted
 
@@ -3986,8 +4035,8 @@ def schedule_task(
     conn: sqlite3.Connection, task_id: str, *, reason: Optional[str] = None,
     expected_run_id: Optional[int] = None,
 ) -> bool:
-    """Park in ``scheduled`` (waiting on time, not a human; not dispatchable)
-    until ``unblock_task`` re-gates it."""
+    """Park in ``scheduled`` (waiting on time, not a human; not dispatchable) until ``unblock_task`` re-gates it,
+    or until the ``SCHEDULED_UNTIL=<ISO8601>`` time in ``reason`` (``_release_due_schedules``)."""
     with write_txn(conn):
         params: list[Any] = [task_id]
         sql = """

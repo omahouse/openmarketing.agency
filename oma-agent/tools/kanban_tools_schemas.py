@@ -266,16 +266,17 @@ KANBAN_BLOCK_SCHEMA = _schema(
 KANBAN_SCHEDULE_SCHEMA = _schema(
     "kanban_schedule",
     (
-        "Park your task as 'scheduled' while it waits for a time or external event. This ends the current run and makes the "
-        "task non-dispatchable until an orchestrator unblocks it; it does not "
-        "create a timer. Put any wake-up marker such as "
-        "``SCHEDULED_UNTIL=<ISO8601>`` in ``reason``."
+        "Park your task as 'scheduled' while it waits for a time or external event. This ends the current run. "
+        "To wait for a time, put ``SCHEDULED_UNTIL=<ISO8601 with time zone>`` in ``reason``: the task goes back to "
+        "ready at that time (at least a minute from now) and runs again. Without that marker it waits until an "
+        "orchestrator unblocks it."
     ),
     {
         "task_id": _prop("string", _DESC_TASK_ID_DEFAULT),
         "reason": _prop("string", (
-            "Optional reason or machine-readable wake-up marker recorded on "
-            "the completed run and scheduled event."
+            "Why the task waits, recorded on the completed run and scheduled event. Include "
+            "``SCHEDULED_UNTIL=<ISO8601>`` to wake it at that time, e.g. "
+            "\"SCHEDULED_UNTIL=2026-05-04T08:00:00Z YouTube's daily quota resets\"."
         )),
     },
     [],
