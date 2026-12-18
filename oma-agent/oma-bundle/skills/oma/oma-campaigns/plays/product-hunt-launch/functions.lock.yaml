@@ -9,8 +9,8 @@ functions:
   maker-notes: 2        # contract 6; a finished comment for each pick and reply, posted by the maker
   launch-email: 1       # contract 6; opted-in lists only
   product-capture: 1    # contract 7, launch_assets.py
-  ph-gallery: 1
-  launch-film: 5        # cinetic for the render by the generation rules; no judge or score in a run
+  ph-gallery: 2
+  launch-film: 6        # cinetic-studio direction, cinetic kit build; no judge or score in a run
   launch-plan: 1        # plan.py, ready.py
   launch-desk: 1        # desk.py, recap.py
 programs:
