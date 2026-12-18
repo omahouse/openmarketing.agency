@@ -1,6 +1,6 @@
 ---
 name: site-health
-version: 2
+version: 3
 description: >-
   Reads a website the way search engines and AI crawlers do, finds what removes pages from search or
   confuses it (noindex, robots.txt, wrong canonicals, sitemaps that list redirects, open copies of the
@@ -33,7 +33,7 @@ The script finds and counts. You find the hosts, explain the causes and decide n
 1. `crawl --mode watch` (daily: key pages, two pages of each kind, robots.txt, sitemaps, copies, bots; 1 to 2 minutes) or `crawl --mode full` (weekly).
 2. Give `--search` the page rows of the last 28 days when Search Console is connected. They put the issues that cost the most clicks first.
 3. Give `--inspect` the URL Inspection rows for the key pages, and for the pages of each issue that is `live`.
-4. `merge` the snapshot into `ISSUES.json`. Its answer says what is new, back and gone, and which are an `alert` (P0).
+4. `merge` the snapshot into `ISSUES.json`. Its answer says what is new, back and gone, and which are an `alert` (P0). A watch reads only a sample of the pages: it never makes an issue smaller (fewer pages, lower rank). Only a full crawl can do that.
 5. Before you report an `alert`, run `check` for it once more. Report it only when it still fails. A site can be down for a minute.
 
 ### The cause

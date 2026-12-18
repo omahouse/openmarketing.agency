@@ -286,6 +286,23 @@ class IssueList(unittest.TestCase):
         with self.assertRaises(SystemExit):
             sh.check_one(SITE, Web(healthy()), issue)
 
+    def test_a_watch_never_makes_an_issue_smaller_and_a_full_crawl_does(self):
+        issues, name = {"issues": []}, f"canonical-redirects:{MAIN}"
+        wide = {"id": name, "check": "canonical-redirects", "priority": "P1", "scope": MAIN, "what": "x", "count": 86, "checked": 700,
+                "urls": [f"https://{MAIN}/p{n}" for n in range(86)], "examples": [], "rank": 0.9}
+        narrow = {**wide, "count": 7, "checked": 37, "urls": wide["urls"][:7], "rank": 0.6}
+        snapshot = lambda mode, item: {"mode": mode, "at": "2026-12-18T13:21:00+00:00", "pages_read": 1, "requests": 1, "findings": [item],
+                                       "scopes": [], "hosts_read": [], "facts": {"copies": [], "robots": {}}, "search_rows": 0}
+        sh.merge(snapshot("full", wide), issues)
+        sh.merge(snapshot("watch", narrow), issues)
+        issue = issues["issues"][0]
+        self.assertEqual((issue["count"], issue["checked"], len(issue["urls"]), issue["rank"]), (86, 700, 86, 0.9))
+        self.assertEqual(issue["last_seen"], "2026-12-18T13:21:00+00:00")
+        sh.merge(snapshot("watch", {**wide, "count": 90, "urls": wide["urls"] + ["a", "b", "c", "d"]}), issues)
+        self.assertEqual(issue["count"], 90, "a watch that sees more pages adds them")
+        sh.merge(snapshot("full", narrow), issues)
+        self.assertEqual((issue["count"], len(issue["urls"])), (7, 7), "a full crawl sets the real size")
+
     def test_merging_the_same_snapshot_twice_changes_nothing(self):
         url = f"https://{MAIN}/pricing"
         snapshot, issues = self.snapshot(healthy() | {url: (500, {}, "")}), {"issues": []}

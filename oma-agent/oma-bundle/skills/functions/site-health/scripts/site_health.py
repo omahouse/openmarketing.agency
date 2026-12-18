@@ -857,7 +857,9 @@ def merge(snapshot, issues):
             if issue["state"] == "found":
                 out["new"].append(item["id"])
         else:
-            issue.update(fields)
+            if snapshot["mode"] == "full" or item["count"] >= issue.get("count", 0):
+                issue.update(fields)
+            # else: a watch reads a sample of the pages, so it keeps the wider read's pages, counts and rank
             if issue["state"] in ("live", "confirmed"):
                 issue["times_back"] += 1
                 step(issue, "found", "It came back")
