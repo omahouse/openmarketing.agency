@@ -170,6 +170,11 @@ def _submit():
         return asyncio.run(run(params, board_db))
     except (KeyError, ValueError, OSError) as exc:
         print(f'Kanban owner refused: {exc}', file=sys.stderr)
+        # A full disk (the owner's or this process's own write) is not the card's failure.
+        from hermes_cli.kanban_host_storage import is_host_storage_refusal
+        if is_host_storage_refusal(exc):
+            from hermes_cli.kanban_db import KANBAN_HOST_STORAGE_EXIT_CODE
+            return KANBAN_HOST_STORAGE_EXIT_CODE
         return 1
 
 

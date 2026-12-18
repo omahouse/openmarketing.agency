@@ -15,11 +15,17 @@ TERMINAL_PROVIDER_REASONS = frozenset({
 
 def turn_exit_code(
     result, *, kanban_worker: bool, credentials_rate_limited: bool = False,
-    credentials_terminal: bool = False,
+    credentials_terminal: bool = False, host_storage: bool = False,
     transient_reasons=TRANSIENT_PROVIDER_REASONS, terminal_reasons=TERMINAL_PROVIDER_REASONS,
 ) -> int:
-    """Preserve completion, interruption and retryable/terminal provider outcomes."""
+    """Preserve completion, interruption and retryable/terminal provider outcomes.
+
+    A Kanban worker whose host could not save its work (disk full, store not writable) exits
+    ``KANBAN_HOST_STORAGE_EXIT_CODE``: the card did not fail, so the dispatcher must not count it."""
     if not isinstance(result, dict):
+        if host_storage and kanban_worker:
+            from hermes_cli.kanban_db import KANBAN_HOST_STORAGE_EXIT_CODE
+            return KANBAN_HOST_STORAGE_EXIT_CODE
         if credentials_rate_limited and kanban_worker:
             from hermes_cli.kanban_db import KANBAN_RATE_LIMIT_EXIT_CODE
             return KANBAN_RATE_LIMIT_EXIT_CODE
@@ -42,6 +48,10 @@ def turn_exit_code(
         return 0
     if kanban_worker:
         reason = result.get("failure_reason")
+        from hermes_cli.kanban_host_storage import PERSISTENCE_DISK_FAILURE_REASON
+        if reason == PERSISTENCE_DISK_FAILURE_REASON:
+            from hermes_cli.kanban_db import KANBAN_HOST_STORAGE_EXIT_CODE
+            return KANBAN_HOST_STORAGE_EXIT_CODE
         if reason in transient_reasons:
             from hermes_cli.kanban_db import KANBAN_RATE_LIMIT_EXIT_CODE
             return KANBAN_RATE_LIMIT_EXIT_CODE
@@ -66,3 +76,13 @@ def credential_failure_flags(exc) -> dict:
                     "credentials_terminal": bool(exc.relogin_required)}
         exc = exc.__cause__ or exc.__context__
     return {}
+
+
+def worker_failure_flags(exc) -> dict:
+    """``turn_exit_code`` kwargs for a Kanban worker's exception before any turn result exists:
+    the credential flags, plus ``host_storage`` when the host's disk refused a write."""
+    from hermes_cli.kanban_host_storage import is_host_storage_error
+    flags = credential_failure_flags(exc)
+    if is_host_storage_error(exc):
+        flags["host_storage"] = True
+    return flags
