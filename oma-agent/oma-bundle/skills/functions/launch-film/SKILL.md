@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 13
+version: 14
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v13)
+# Launch film (v14)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 
@@ -92,7 +92,9 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
      look at each close-up's still and name the data it shows in BEATS.md.
    - `<Screen>` for the product's real screens, the first choice whenever a 2x capture shows the moment: the capture
      itself, sharp, never upscaled, the camera moving between `focus` boxes measured on the capture (read each box's
-     edges off a crop of the capture; an edge runs between elements). Mark a move down the page `scroll`.
+     edges off a crop of the capture; an edge runs between elements). Mark a move down the page `scroll`. Every
+     readable view fills 70% of the stage: frame boxes of the stage's own wide shape (about 1395 x 630 capture px on
+     STAGE), widening the box around the same content rather than framing a narrow box on a wide empty ground.
    - `<Product>` for every product shot no capture shows sharp enough: rebuild the component from the capture at its own measured size with its real
      strings, pass its smallest text as `minText`, and move the camera between `focus` boxes on the product's turns. Only
      the focused region shows, on a card, at the zoom that puts `minText` at 30 px on screen; do not scale a component
