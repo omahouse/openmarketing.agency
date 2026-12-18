@@ -8,6 +8,7 @@
  * Their styles are in `chat-blocks.css`, which the page that shows them loads, as `plan-page.css` is for the plan.
  */
 
+import { livePageEdit } from "@/lib/page-edit";
 import {
   CalendarDays, ChartNoAxesColumn, Check, ClipboardCheck, Eye, Flag, Lightbulb, MessageSquare, Pencil, type LucideIcon,
 } from "lucide-react";
@@ -496,7 +497,8 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
     ? `It was due ${wasDueAt(new Date(missed), new Date(now))}. ${verb[0].toUpperCase()}${verb.slice(1)} it now, or pick a new time.` : "";
   // One the owner posts from their own account has no time OMA sends it at.
   const person = personPosts(item);
-  const when = !late && !person && item.scheduledAt && now !== null ? `goes out ${goesOutAt(new Date(item.scheduledAt), new Date(now))}` : "";
+  const when = !late && !person && item.scheduledAt && now !== null
+    ? `${livePageEdit(item) ? "changes the page" : "goes out"} ${goesOutAt(new Date(item.scheduledAt), new Date(now))}` : "";
   const review = approvalPath(campaignId, item.id);
   return (
     <article className="cb-card ds-card cb-draft" aria-label={title}>
