@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import {
-  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, editWorkspacePublication, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
+  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, deliveryStates, editWorkspacePublication, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
@@ -41,6 +41,12 @@ function reviewAccount(account: { id: string; name?: string; handle?: string; av
   return { id: account.id, displayName: account.name ?? "", handle: account.handle ?? "", avatar: httpsLink(account.avatar_url) };
 }
 
+/** Waiting on the owner's answer: the publisher's card is blocked on it (oma-agent says so), or it failed with a next
+ * step and was never dropped. */
+function waitsOnOwner(value: { status: string; delivery_state?: string }, result: z.infer<typeof nativeCampaignPublication>["result"]) {
+  return value.delivery_state === "blocked" || (value.status === "failed" && Boolean(result && "error" in result && !result.dropped_by));
+}
+
 const publication = nativeCampaignPublication
   .refine((value) => (value.content.text.trim() || value.content.media?.length || value.content.fields?.length) && (value.kind !== "reply" || value.target)
     && (value.account || (value.account_choice === "choose" && value.account_options?.length) || value.delivery === "person"))
@@ -70,10 +76,10 @@ const publication = nativeCampaignPublication
       && result.next_step && result.next_step in skipReasons && {
       skipped: { reason: skipReasons[result.next_step as keyof typeof skipReasons], message: result.error } }),
     // The directory has an account OMA can't open: the reviewer enters its password or lets OMA reset it.
-    ...(submissionKinds.has(value.kind) && value.status === "failed" && result && "error" in result
+    ...(submissionKinds.has(value.kind) && waitsOnOwner(value, result) && result && "error" in result
       && result.next_step === "account_password" && { needsPassword: { message: result.error } }),
     // The listing form asks for brand details nobody has given yet: the reviewer answers and OMA queues it again.
-    ...(submissionKinds.has(value.kind) && value.status === "failed" && result && "error" in result
+    ...(submissionKinds.has(value.kind) && waitsOnOwner(value, result) && result && "error" in result
       && result.next_step === "needs_input" && result.questions?.length && {
       needsInput: { message: result.error, questions: result.questions } }),
     // The directory already holds this product: OMA skipped it, so show where instead of a failure.
@@ -85,6 +91,15 @@ const publication = nativeCampaignPublication
       personStep: { url: httpsLink(value.person_step.url) || value.person_step.url, reason: value.person_step.reason,
         askedAt: value.person_step.asked_at } }),
     awaitingPublisher: value.status === "approved" && value.task_id === null,
+    ...(value.task_id && { taskId: value.task_id }),
+    /** Where an approved delivery stands, as oma-agent reads it from the publisher's card; absent before approval, once
+     * the card is closed, and for what the owner posts. */
+    ...(value.delivery_state && { deliveryState: value.delivery_state }),
+    ...(value.delivery_state === "blocked" && value.blocked_reason && { blockedReason: value.blocked_reason }),
+    // The card is blocked on the owner: they try the same approved copy again on it, now or at a time, or drop it.
+    ...(value.delivery_state === "blocked" && value.result_digest && {
+      blocked: { error: value.blocked_reason || (result && "error" in result ? result.error : ""),
+        nextStep: result && "error" in result ? result.next_step ?? null : null, digest: value.result_digest } }),
     createdAt: value.created_at,
     scheduledAt: value.scheduled_at ?? null, scheduleVersion: value.schedule_version ?? 0,
     scheduleEditable: value.schedule_editable ?? false, scheduledHold: value.scheduled_hold ?? false,
@@ -94,7 +109,7 @@ const publication = nativeCampaignPublication
     accountOptions: (account_options ?? []).map(reviewAccount),
     ...(value.delivery_waits && { platformWait: { waits: value.delivery_waits, reason: value.wait_reason ?? "" } }),
     ...(!submissionKinds.has(value.kind) && result && "error" in result && {
-      deliveryIssue: { error: result.error, nextStep: result.next_step ?? null } }),
+      deliveryIssue: { error: result.error, nextStep: result.next_step ?? null, ...(result.dropped_by && { dropped: true as const }) } }),
     content: { text: content.text, ...(content.title && { title: content.title }), media: (content.media ?? []).map(({ asset_id, kind, url, alt_text, role, preview }) => ({
       assetId: asset_id, kind, url: httpsLink(url), alt: alt_text ?? "", ...(role && { role }), ...(preview && { preview }),
     })), ...(content.fields?.length && { fields: content.fields.map(({ label, value, current }) => ({ label, value, current: current ?? null })) }) },
@@ -324,6 +339,25 @@ export async function changeCampaignPublicationSchedule(campaignId: string, id: 
   return result.data;
 }
 
+const blockedAction = z.object({ revision: publicationRevision, approver: z.string().min(1).max(128),
+  result_digest: z.string().regex(/^[a-f0-9]{64}$/) });
+
+/** Send a blocked delivery's same approved copy again: now, or held until `scheduled_at`. */
+export async function retryCampaignPublication(campaignId: string, id: string, input: unknown) {
+  if (!workspaceId.safeParse(campaignId).success) throw new WorkspaceRequestError(404, "Publication not found.");
+  const reviewed = blockedAction.extend({ scheduled_at: publicationScheduleTimestamp.optional() }).safeParse(input);
+  if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
+  return mutateWorkspacePublication(campaignId, id, "retry", reviewed.data);
+}
+
+/** Give up on a blocked delivery: it becomes final, and the campaign may fill its slot. */
+export async function dropCampaignPublication(campaignId: string, id: string, input: unknown) {
+  if (!workspaceId.safeParse(campaignId).success) throw new WorkspaceRequestError(404, "Publication not found.");
+  const reviewed = blockedAction.safeParse(input);
+  if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
+  return mutateWorkspacePublication(campaignId, id, "drop", reviewed.data);
+}
+
 export async function postCampaignPublicationNow(campaignId: string, id: string, input: unknown) {
   const reviewed = reviewedSchedule.extend({ approver: z.string().min(1).max(128) }).safeParse(input);
   if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and review the publication before posting now.");
@@ -339,8 +373,12 @@ const calendarItem = z.object({
   approval_source: z.enum(["human", "automatic"]).nullish(), url: z.string().nullish(), error: z.string().nullish(),
   scheduled_at: publicationScheduleTimestamp.nullish(), schedule_version: publicationScheduleVersion,
   schedule_editable: z.boolean(), calendar_at: z.iso.datetime({ offset: true }).nullable(),
-  calendar_basis: z.enum(["scheduled", "published", "unscheduled"]),
+  // blocked: it waits on its owner, not on a day, so it has no calendar time.
+  calendar_basis: z.enum(["scheduled", "published", "unscheduled", "blocked"]),
   delivery: z.enum(["oma", "person"]).nullish(), post_by: z.string().nullish(),
+  delivery_state: z.enum(deliveryStates).nullish(), next_step: z.string().nullish(), wait_reason: z.string().nullish(),
+  delivery_waits: z.number().int().positive().nullish(), person_step: z.string().nullish(),
+  blocked_reason: z.string().nullish(), result_digest: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
 }).transform((item) => ({
   campaignId: item.campaign_id, campaignName: item.campaign_name, id: item.id, revision: item.revision,
   status: item.status, kind: item.kind, platform: item.platform ?? "",
@@ -349,6 +387,11 @@ const calendarItem = z.object({
   approvalSource: item.approval_source ?? null, url: cmsLink(item.url ?? undefined), error: item.error ?? "",
   scheduledAt: item.scheduled_at ?? null, scheduleVersion: item.schedule_version, scheduleEditable: item.schedule_editable,
   at: item.calendar_at, basis: item.calendar_basis,
+  ...(item.delivery_state && { deliveryState: item.delivery_state }), ...(item.person_step && { personStep: item.person_step }),
+  ...(item.delivery_state === "blocked" && item.blocked_reason && { blockedReason: item.blocked_reason }),
+  ...(item.delivery_waits && { platformWait: { waits: item.delivery_waits, reason: item.wait_reason ?? "" } }),
+  ...(item.delivery_state === "blocked" && item.result_digest && { blocked: { error: item.blocked_reason || item.error || "",
+    nextStep: item.next_step ?? null, digest: item.result_digest } }),
   /** "person": the owner posts it from their own account, worth posting by `postBy`; OMA never posts it. */
   ...(item.delivery === "person" && { delivery: "person" as const, postBy: instant(item.post_by ?? undefined) ?? null }),
 }));

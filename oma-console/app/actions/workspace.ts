@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/dal";
-import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow } from "@/lib/server/agent-publications";
+import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, retryCampaignPublication } from "@/lib/server/agent-publications";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
 import { saveCampaignInstructions, saveCampaignIntegrationConnection, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
@@ -166,7 +166,8 @@ export async function saveCampaignModeAction(
   }
 }
 
-type PublicationApprovalResult = { error?: string; message?: string };
+/** `code`: why the agent refused, when it says (`schedule_expired`: the release time passed; pick a new one or post now). */
+type PublicationApprovalResult = { error?: string; message?: string; code?: string };
 
 function publicationVersion(value: FormDataEntryValue | null) {
   return typeof value === "string" && /^[0-9]+$/.test(value) ? Number(value) : undefined;
@@ -222,6 +223,17 @@ export async function updateCampaignPublicationAction(
         : { revision: reviewed.revision, approver: user.id, password: typeof password === "string" ? password : "" });
       return { message: answered.task_id ? "Thanks. The listing is queued again." : "Saved · waiting for publisher" };
     }
+    if (operation === "retry" || operation === "drop") {
+      const scheduledAt = form.get("scheduled_at");
+      const blocked = { revision: reviewed.revision, approver: user.id, result_digest: form.get("result_digest") };
+      if (operation === "drop") {
+        await dropCampaignPublication(campaignId, publicationId, blocked);
+        return { message: "Dropped. The campaign can fill its place." };
+      }
+      const at = typeof scheduledAt === "string" && scheduledAt ? scheduledAt : undefined;
+      await retryCampaignPublication(campaignId, publicationId, { ...blocked, ...(at && { scheduled_at: at }) });
+      return { message: at ? "It goes out again at the time you picked." : "Trying it again now." };
+    }
     if (operation === "answer") {
       const questions = form.getAll("question");
       const replies = form.getAll("answer");
@@ -242,7 +254,8 @@ export async function updateCampaignPublicationAction(
     if (!publication) return { error: "Invalid publication action." };
     return { message: publication.task_id ? "Publisher task saved." : "Approved · waiting for publisher" };
   } catch (error) {
-    return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t update the publication." };
+    if (error instanceof WorkspaceRequestError) return { error: error.message, ...(error.code && { code: error.code }) };
+    return { error: "Couldn’t update the publication." };
   } finally {
     revalidatePath("/approvals");
     revalidatePath("/calendar");

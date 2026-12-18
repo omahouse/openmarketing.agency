@@ -28,6 +28,9 @@ const publicationAccount = z.object({
 const targetCount = z.number().int().nonnegative().optional();
 /** Counts on the post a reply answers, as the platform showed them when the agent read it. */
 const targetStats = z.object({ score: targetCount, comments: targetCount, shares: targetCount, views: targetCount });
+/** Where an approved delivery stands, as oma-agent reads it from the publisher's card: held until its time, queued for
+ * the publisher, going out, or blocked on the owner. */
+export const deliveryStates = ["queued", "held", "going_out", "blocked"] as const;
 export const nativeCampaignPublication = z.object({
   id: publicationId, revision: publicationRevision,
   status: z.enum(["pending_approval", "approved", "publishing", "published", "failed"]),
@@ -76,8 +79,14 @@ export const nativeCampaignPublication = z.object({
     // The owner posted it themselves; the link comes from them or, later, from the publisher.
     .or(z.object({ posted_by: z.literal("person"), by: z.string(), url: z.string().optional(), published_at: z.string() }))
     .or(z.object({ error: z.string(), next_step: z.enum(["manual", "wait_for_message", "revise", "reconnect", "already_listed",
-      "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only"]).optional(), questions: z.array(z.string()).optional() }))
+      "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only"]).optional(), questions: z.array(z.string()).optional(),
+      // The owner dropped this delivery after its card was blocked: it is final.
+      dropped_by: z.string().optional() }))
     .nullable(),
+  // Where an approved delivery stands, from its card. A blocked one says why, and the error a retry or drop answers,
+  // so a stale click is refused.
+  delivery_state: z.enum(deliveryStates).optional(), blocked_reason: z.string().optional(),
+  result_digest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   task_id: z.string().nullable(), created_at: z.string(), updated_at: z.string(),
   scheduled_at: publicationScheduleTimestamp.nullish(), schedule_version: publicationScheduleVersion.optional(),
   schedule_editable: z.boolean().optional(), scheduled_hold: z.boolean().optional(), can_post_now: z.boolean().optional(),
@@ -242,7 +251,8 @@ export const campaignJobUpdate = z.strictObject({
 const savedCampaignJob = z.object({ revision, job: savedAgentJob.extend({ id: scheduleJobId }) });
 
 export class WorkspaceRequestError extends Error {
-  constructor(readonly status: number, message: string) {
+  /** `code`: a stable reason the agent gave beside its message, such as `schedule_expired`. */
+  constructor(readonly status: number, message: string, readonly code?: string) {
     super(message);
   }
 }
@@ -390,8 +400,9 @@ function exchange(
             resolve(result);
             return;
           }
-          const parsed = z.object({ message: z.string() }).safeParse(result);
-          reject(new WorkspaceRequestError(status, parsed.success ? parsed.data.message : "The agent workspace request failed."));
+          const parsed = z.object({ message: z.string(), code: z.string().regex(/^[a-z_]{1,64}$/).optional() }).safeParse(result);
+          reject(new WorkspaceRequestError(status, parsed.success ? parsed.data.message : "The agent workspace request failed.",
+            parsed.success ? parsed.data.code : undefined));
         } catch {
           reject(unavailable());
         }
@@ -1301,7 +1312,7 @@ export async function answerWorkspacePublication(id: string, item: string,
 }
 
 export async function mutateWorkspacePublication(id: string, item: string,
-  operation: "approve" | "schedule" | "post-now" | "person-done" | "posted",
+  operation: "approve" | "schedule" | "post-now" | "person-done" | "posted" | "retry" | "drop",
   body: { revision: number; schedule_version?: number; [key: string]: unknown }) {
   const path = publicationsPath(id);
   if (!publicationId.safeParse(item).success) throw new WorkspaceRequestError(404, "Publication not found.");

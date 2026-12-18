@@ -34,10 +34,22 @@ export const isSubmission = ({ kind }: Pick<CampaignPublication, "kind">) => sub
 export const entryKey = (campaignId: string, publicationId: string) => `${campaignId}/${publicationId}`;
 export const taskKey = ({ board, id }: { board: string; id: string }) => `task:${board}/${id}`;
 
-/** Held on the reviewer for something other than a yes: it can't go further until they act. */
+/** Held on the reviewer for something other than a yes: it can't go further until they act. A blocked delivery waits
+ * for them to try it again or drop it. */
 export function heldOnReviewer(item: CampaignPublication) {
   if (item.skipped || item.alreadyListed) return false;
-  return Boolean(item.needsInput || item.needsPassword || item.personStep) || (item.status === "failed" && Boolean(item.deliveryIssue));
+  return Boolean(item.needsInput || item.needsPassword || item.personStep || item.blocked)
+    || (item.status === "failed" && Boolean(item.deliveryIssue) && !item.deliveryIssue?.dropped);
+}
+
+/** How long after its release time a draft can still be approved as it is; then the reviewer picks a new time or
+ * posts it now (oma-agent refuses the approval with `schedule_expired`). */
+export const scheduleGraceMs = 15 * 60_000;
+
+/** Whether approving this draft as it is would be refused because its release time expired. */
+export function scheduleExpired(item: CampaignPublication, now: number) {
+  const at = time(item.scheduledAt);
+  return item.status === "pending_approval" && item.delivery !== "person" && at !== null && at < now - scheduleGraceMs;
 }
 
 /** In "To approve": drafts that wait for a yes, and approved "you post" ones that wait for the owner to post them. */
@@ -72,12 +84,16 @@ export function waitingSince(row: Row) {
 /** Every row of both tabs, across all campaigns. */
 export function queueRows(groups: CampaignPublicationGroup[], tasks: BlockedTask[], linked?: { campaignId: string; publicationId: string }) {
   const entries: Entry[] = groups.flatMap((group) => group.items.map((publication) => ({ campaignId: group.id, campaignName: group.name, publication })));
+  // A blocked delivery's card is blocked too; the publication row is the one the reviewer acts on.
+  const blockedCards = new Set(entries.filter(({ publication }) => publication.blocked && publication.taskId)
+    .map(({ campaignId, publication }) => `campaign-${campaignId}/${publication.taskId}`));
   const drafts: Row[] = entries.filter(({ publication }) => toApprove(publication)).sort(byGoingOut)
     .map((entry) => ({ type: "draft", key: entryKey(entry.campaignId, entry.publication.id), campaignId: entry.campaignId, entry }));
   const blockers: Row[] = [
     ...entries.filter(({ publication }) => heldOnReviewer(publication))
       .map((entry): Row => ({ type: "issue", key: entryKey(entry.campaignId, entry.publication.id), campaignId: entry.campaignId, entry })),
-    ...tasks.map((task): Row => ({ type: "task", key: taskKey(task), campaignId: task.campaign?.id, task })),
+    ...tasks.filter((task) => !blockedCards.has(`${task.board}/${task.id}`))
+      .map((task): Row => ({ type: "task", key: taskKey(task), campaignId: task.campaign?.id, task })),
   ].sort((a, b) => waitingSince(a) - waitingSince(b));
   // A link to a draft that waits on nobody (it went out, or is scheduled) still opens it, at the top of "To approve".
   const named = linked && entries.find(({ campaignId, publication }) => campaignId === linked.campaignId && publication.id === linked.publicationId);
@@ -126,6 +142,7 @@ export function issueTitle(item: CampaignPublication) {
   if (item.needsPassword) return `${name} needs its password`;
   if (item.needsInput) return `${name} has questions about your brand`;
   if (item.personStep) return `${name} needs you in the publisher’s browser`;
+  if (item.blocked) return isSubmission(item) ? `Couldn’t list on ${name} yet` : `The ${draftShape(item) === "post" ? "post" : "draft"} for ${name} is blocked`;
   return isSubmission(item) ? `Couldn’t list on ${name}` : `The ${draftShape(item) === "post" ? "post" : "draft"} for ${name} didn’t go out`;
 }
 

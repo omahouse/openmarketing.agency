@@ -341,17 +341,18 @@ test("a draft whose time passed says so: Approve sends it now, or the reviewer p
   assert.equal(sameTimeAhead(due, Date.parse("2035-01-02T04:08:00+00:00")).getTime(), Date.parse("2035-01-02T14:45:00+00:00"));
   assert.equal(sameTimeAhead(due, Date.parse("2035-01-02T15:00:00+00:00")).getTime(), Date.parse("2035-01-03T14:45:00+00:00"));
 
-  // The open card says it above its buttons, and offers a new time where Post now would repeat Approve.
+  // The open card says it above its buttons. Past the grace period OMA refuses to approve it as it is
+  // (schedule_expired), so the reviewer picks a new time or chooses Post now; Approve isn't offered.
   const editable = { ...late, scheduleEditable: true, canPostNow: true };
   clock = now;
   try {
     const html = render(createElement(ApprovalQueue, { groups: [{ id: "news", name: "Newsletter", skipped: 0, items: [tonight, editable] }],
       initial: { campaignId: "news", publicationId: "n8" } }));
     assert.match(html, /<p class="ap-note" data-tone="late">It was due yesterday at [^<]+\. Another newsletter from this campaign is set for today at [^<]+\.<\/p><div class="ap-acts">/);
-    assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Approve and send now<\/button>/);
+    assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Post now<\/button>/);
+    assert.doesNotMatch(html, />Approve and send now</);
     assert.match(html, /<div class="ap-time"><span>Was due <time /);
     assert.match(html, />Pick a new time<\/button>/);
-    assert.doesNotMatch(html, />Post now</);
     assert.match(html, /<span class="np-chip"><svg[^]*?<\/svg><span>When you approve it<\/span><\/span>/, "the email's send time too");
     assert.match(html, /<span>1 d late<\/span>/, "the list marks it late too");
 

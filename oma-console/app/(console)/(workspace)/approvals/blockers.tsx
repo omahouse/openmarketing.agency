@@ -27,6 +27,7 @@ import { ListingPassword, ListingSignIn } from "./listing-account";
 import { ListingQuestions } from "./listing-questions";
 import { LiveBrowser } from "./live-browser";
 import { markAsked } from "./asked";
+import { BlockedDelivery } from "./blocked-delivery";
 import { canDelete, DeletePublication } from "./delete-publication";
 import { entryKey, isSubmission, issueTitle, type Entry } from "./queue";
 import { sendDraftNote } from "./send-note";
@@ -142,17 +143,19 @@ export function TaskBlocker({ task, head, onDone, fix }: {
   </>;
 }
 
-/** A publication held on the reviewer: a password, brand details, a step in the browser, or a post that failed. */
+/** A publication held on the reviewer: a password, brand details, a step in the browser, a delivery the publisher
+ * couldn't finish (try it again, now or later, or drop it), or a post that failed. */
 export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head: ReactNode; onDone: (message: string) => void }) {
   const { campaignId, publication } = entry;
-  const { id, revision, needsPassword, needsInput, personStep, deliveryIssue, platform } = publication;
+  const { id, revision, needsPassword, needsInput, personStep, deliveryIssue, blocked, platform } = publication;
   const directory = platformName(platform);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const explain = needsPassword ? `OMA can’t open the ${directory} account it needs to finish the listing.`
     : needsInput ? `The ${directory} form asks for details about your brand that nobody has given yet.`
       : personStep ? "The publisher is stuck on a check in its browser tab. Do that one step here and it carries on."
-        : deliveryIssue ? [deliveryIssue.error, deliveryIssue.nextStep && nextSteps[deliveryIssue.nextStep]].filter(Boolean).join(" ") : "";
+        : deliveryIssue ? [deliveryIssue.error, deliveryIssue.nextStep && nextSteps[deliveryIssue.nextStep]].filter(Boolean).join(" ")
+          : blocked?.error ?? "";
   return <>
     {head}
     <h2 className="q-h">{issueTitle(publication)}</h2>
@@ -165,7 +168,8 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
       message={needsInput.message} questions={needsInput.questions} />}
     {isSubmission(publication) && !needsPassword && !keylessRoutes.has(platform)
       && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />}
-    {deliveryIssue && !isSubmission(publication) && <>
+    {blocked && <BlockedDelivery key={revision} campaignId={campaignId} id={id} revision={revision} blocked={blocked} onDone={onDone} />}
+    {deliveryIssue && !isSubmission(publication) && !blocked && <>
       <NativePreview item={publication} />
       <AskBox label="Tell the team lead what to do" placeholder="Tell the team lead what to do with it" busy={busy}
         onSend={async (note) => {

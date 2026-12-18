@@ -48,7 +48,7 @@ export function listingAsk(publications: CampaignPublication[]): ListingAsk | un
     id: item.id,
     name: platformName(item.platform),
     state: item.status === "published" || item.alreadyListed ? "done" as const
-      : item.needsInput || item.needsPassword || item.personStep || item.status === "pending_approval" ? "you" as const
+      : item.needsInput || item.needsPassword || item.personStep || item.blocked || item.status === "pending_approval" ? "you" as const
         : item.status === "failed" && !item.skipped ? "failed" as const : "queued" as const,
   }));
   return {
@@ -110,7 +110,12 @@ export function publicationIssues(publications: CampaignPublication[]): Publicat
       return [{ ...base, title: `The ${name} ${what} is ready for approval`,
         detail: `Check it before Publisher submits it.`, action: "Review", stuck: false }];
     }
-    if (item.status === "failed" && item.deliveryIssue) {
+    // The publisher couldn't finish it: the owner tries it again, now or later, or drops it.
+    if (item.blocked) {
+      return [{ ...base, title: listing ? `Couldn’t list on ${name} yet` : `${name} is blocked`,
+        detail: item.blocked.error, action: "Try again or drop it" }];
+    }
+    if (item.status === "failed" && item.deliveryIssue && !item.deliveryIssue.dropped) {
       return [{ ...base, title: listing ? `Couldn’t list on ${name}` : `${name} didn’t go out`,
         detail: item.deliveryIssue.error, action: "See why" }];
     }

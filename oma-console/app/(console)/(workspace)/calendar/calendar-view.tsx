@@ -8,9 +8,11 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { Cushion } from "@/components/design-system";
 import { OpenStepNote } from "@/components/open-step-note";
 import { approvalPath } from "@/lib/console-links";
+import { deliveryLabels, deliveryStatus } from "@/lib/delivery-state";
 import type { OpenStep } from "@/lib/first-session";
 import type { CalendarPublication, PublicationCalendar } from "@/lib/server/agent-publications";
 import { personPosts, youPostApproved, youPostNote, youPostStatus } from "@/lib/you-post";
+import { BlockedDelivery } from "../approvals/blocked-delivery";
 import { CalendarSchedule } from "./calendar-schedule";
 import { shiftMonth } from "./calendar-range";
 
@@ -35,8 +37,10 @@ const serverZone = () => "UTC";
 
 const platformName = (platform: string) => platformLabels[platform] ?? (platform ? platform.replaceAll("-", " ") : "No destination");
 const headline = (item: CalendarPublication) => item.title || item.excerpt.split("\n")[0] || kindLabels[item.kind];
-/** Its status in a word or two. One the owner posts is never "Approved" to go out on its own: "You post it". */
-export const statusLabel = (item: CalendarPublication) => (personPosts(item) && youPostStatus(item.status)) || statusLabels[item.status];
+/** Its status in a word or two. One the owner posts is never "Approved" to go out on its own: "You post it". An
+ * approved one says where its delivery stands: Queued, Held, Going out or Blocked. */
+export const statusLabel = (item: CalendarPublication) => (personPosts(item) && youPostStatus(item.status))
+  || (item.deliveryState ? deliveryLabels[item.deliveryState] : statusLabels[item.status]);
 
 type Props = {
   month: string;
@@ -71,7 +75,8 @@ export function CalendarView({ month, days, campaigns, campaign, calendar, error
     }
     return map;
   }, [calendar.publications, formats]);
-  const unscheduled = calendar.publications.filter((item) => !item.at);
+  const unscheduled = calendar.publications.filter((item) => !item.at && item.basis !== "blocked");
+  const blocked = calendar.publications.filter((item) => item.basis === "blocked");
   const selected = calendar.publications.find((item) => `${item.campaignId}/${item.id}` === selectedId);
   const today = formats.day.format(new Date());
   const title = formats.month.format(new Date(`${month}-01T00:00:00Z`));
@@ -119,6 +124,19 @@ export function CalendarView({ month, days, campaigns, campaign, calendar, error
       </div>
       {selected && <PublicationDetail item={selected} zone={zone} full={formats.full} onClose={() => setSelectedId(undefined)} />}
     </div>
+    {blocked.length > 0 && <section className="calendar-unscheduled" aria-labelledby="calendar-blocked-title">
+      <h2 id="calendar-blocked-title">Blocked <span>{blocked.length}</span></h2>
+      <p>The publisher couldn’t finish these. Each waits for you: try it again now or at a time you pick, or drop it.</p>
+      <ul>
+        {blocked.map((item) => <li key={item.campaignId + item.id}>
+          <button type="button" className="calendar-item" data-status={item.status} aria-pressed={selected === item} onClick={() => select(item)}>
+            <span>{statusLabel(item)}</span>
+            <span>{platformName(item.platform)} · {headline(item)}</span>
+            <span className="calendar-campaign-name">{item.campaignName}</span>
+          </button>
+        </li>)}
+      </ul>
+    </section>}
     <section className="calendar-unscheduled" aria-labelledby="calendar-unscheduled-title">
       <h2 id="calendar-unscheduled-title">No release time yet <span>{unscheduled.length}</span></h2>
       <p>Saved before every publication needed a release time. These go out as soon as they are approved, unless you give them a time.</p>
@@ -142,9 +160,11 @@ export function PublicationDetail({ item, zone, full, onClose }: {
   // The owner posts it from their own account: no release time, only when it is still worth posting.
   const person = personPosts(item);
   const by = person && item.postBy ? full.format(new Date(item.postBy)) : "";
+  const delivery = item.deliveryState && !person ? deliveryStatus({ state: item.deliveryState, at: item.scheduledAt,
+    wait: item.platformWait, step: item.personStep, error: item.blockedReason }, (at) => full.format(at)) : null;
   return <aside className="calendar-detail" aria-label="Publication">
     <div className="calendar-detail-heading">
-      <span className="calendar-status" data-status={item.status}>{statusLabel(item)}</span>
+      <span className="calendar-status" data-status={item.status}>{delivery?.label ?? statusLabel(item)}</span>
       <button type="button" className="ds-icon-btn" aria-label="Close" onClick={onClose}><X size={17} strokeWidth={2.4} aria-hidden="true" /></button>
     </div>
     <h2>{headline(item)}</h2>
@@ -155,12 +175,16 @@ export function PublicationDetail({ item, zone, full, onClose }: {
         ? <><dt>You posted it</dt><dd>{when ? <time dateTime={item.at ?? undefined}>{when}</time> : "Yes"}</dd></>
         : <><dt>Who posts it</dt><dd>You, from your own account{by && <> · by <time dateTime={item.postBy ?? undefined}>{by}</time></>}</dd></>
         : <><dt>{item.basis === "published" ? "Went live" : "Goes live"}</dt>
-          <dd>{when ? <time dateTime={item.at ?? undefined}>{when}</time> : "As soon as it is approved"}</dd></>}
+          <dd>{when ? <time dateTime={item.at ?? undefined}>{when}</time> : item.basis === "blocked" ? "When you try it again"
+            : "As soon as it is approved"}</dd></>}
       {item.approvalSource && <><dt>Approval</dt><dd>{item.approvalSource === "human" ? "Approved by a person" : "Approved automatically"}</dd></>}
     </dl>
     {item.excerpt && <p className="calendar-excerpt">{item.excerpt}{item.excerpt.length >= 280 && "…"}</p>}
     {item.mediaCount > 0 && <p className="calendar-note">{item.mediaCount} media file{item.mediaCount === 1 ? "" : "s"}</p>}
+    {delivery?.detail && item.deliveryState !== "blocked" && <p className="calendar-note">{delivery.detail}</p>}
     {item.error && <p className="ds-problem">{item.error}</p>}
+    {item.blocked && <BlockedDelivery key={`${item.id}:${item.revision}`} campaignId={item.campaignId} id={item.id}
+      revision={item.revision} blocked={item.blocked} onDone={onClose} />}
     {item.status === "draft" && <p className="calendar-note">A draft still needs its exact destination before it can be approved.</p>}
     {person && item.status === "pending_approval" && <p className="calendar-note">{youPostNote}</p>}
     {person && item.status === "approved" && <p className="calendar-note">{youPostApproved}</p>}

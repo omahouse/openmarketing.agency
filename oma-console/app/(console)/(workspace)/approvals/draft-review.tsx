@@ -18,6 +18,7 @@ import { canEditCopy } from "@/components/publication-editor";
 import { useNow } from "@/components/use-now";
 import { goesOutAt, missedTime } from "@/lib/campaign-overview";
 import { draftEditorPath } from "@/lib/console-links";
+import { deliveryStatus } from "@/lib/delivery-state";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { youPostConnectHref, youPostWhy, youPosted } from "@/lib/you-post";
@@ -28,7 +29,7 @@ import { canDelete, DeletePublication } from "./delete-publication";
 import { AskBox } from "./detail-parts";
 import { directoryProgress } from "./directory-progress";
 import { ListingSignIn } from "./listing-account";
-import { approveLabel, approvedLine, entryKey, isSubmission, missedTimeLine, readyToPost, sameTimeAhead, type Entry } from "./queue";
+import { approveLabel, approvedLine, entryKey, isSubmission, missedTimeLine, readyToPost, sameTimeAhead, scheduleExpired, type Entry } from "./queue";
 import { sendDraftNote } from "./send-note";
 import { ConnectToApprove } from "@/components/connect-to-approve";
 import { YouPost } from "./you-post";
@@ -48,6 +49,12 @@ function standing(item: CampaignPublication, now: number) {
   if (item.status === "published" && item.result?.postedByPerson) return youPosted(name);
   if (readyToPost(item)) return "Approved. It waits for you to post it from your account.";
   if (item.status === "published") return item.kind === "pull-request" ? "The pull request is open. Review it and merge it on GitHub." : `It went out on ${name}.`;
+  // Queued, held until its time, going out, or blocked on the owner, as oma-agent reports it.
+  if (item.deliveryState && item.delivery !== "person") {
+    const { label, detail } = deliveryStatus({ state: item.deliveryState, at: item.scheduledAt, wait: item.platformWait,
+      step: item.personStep?.reason, error: item.blockedReason }, (when) => goesOutAt(when, new Date(now)));
+    return `${label}. ${detail}`;
+  }
   if (item.status === "approved" && Number.isFinite(at) && at > now) return `Approved. It goes out ${goesOutAt(new Date(at), new Date(now))}.`;
   if (item.platformWait) return `Approved. It waits for ${name}’s limit (${item.platformWait.waits} of 3): ${item.platformWait.reason}`;
   if (item.status === "approved" || item.status === "publishing") return "Approved. The publisher is sending it.";
@@ -129,7 +136,10 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
   const [account, setAccount] = useState("");
   const pending = status === "pending_approval";
   const choosing = pending && publication.accountChoice === "choose";
-  const late = now !== null && missedTime(publication, now) !== null;
+  // OMA refused the approval because the release time expired (`schedule_expired`): a new time, or Post now.
+  const [expired, setExpired] = useState(false);
+  const stale = expired || (now !== null && scheduleExpired(publication, now));
+  const late = stale || (now !== null && missedTime(publication, now) !== null);
   const missed = now === null ? "" : missedTimeLine(publication, others, now);
   const person = publication.delivery === "person";
   const ready = readyToPost(publication);
@@ -153,7 +163,10 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     start(async () => {
       const outcome = await updateCampaignPublicationAction(campaignId, id, {}, form)
         .catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
-      if (outcome.error) return setError(outcome.error);
+      if (outcome.error) {
+        if ("code" in outcome && outcome.code === "schedule_expired") setExpired(true);
+        return setError(outcome.error);
+      }
       if (fields.operation === "approve" || fields.operation === "post-now" || fields.operation === "edit-approve") {
         onDone(approvedLine(publication, Date.now()));
       } else if (fields.operation === "posted" || fields.operation === "delete") onDone(outcome.message ?? "Done.");
@@ -223,6 +236,7 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
       <span>None of the connected accounts matches the brand, so choose the one it goes out from.</span>
     </p>}
     {missed && <p className="ap-note" data-tone="late">{missed}</p>}
+    {stale && !missed && <p className="ap-note" data-tone="late">Its release time has passed. Pick a new time, or post it now.</p>}
 
     {dirty && <div className="ap-acts">
       <button type="button" className="qb" disabled={busy} onClick={() => { setText(content.text); setTitle(content.title ?? ""); }}>
@@ -237,6 +251,10 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
       {content.text && <button type="button" className={"cb wh q-cush" + (canEditCopy(publication) && !dirty ? "" : " ml")} onClick={() => setAsking(!asking)}
         aria-expanded={asking}><MessageSquare size={15} aria-hidden="true" />Ask for changes</button>}
       {publication.needsConnection ? <ConnectToApprove item={publication} campaignId={campaignId} className="cb wh q-cush" />
+        // Approving as it is would be refused once its time expired; Post now is the reviewer's explicit choice.
+        : stale && !dirty && !choosing ? <button type="button" className="cb pri q-cush" disabled={busy}
+          onClick={() => run({ operation: "post-now" }, () => undefined)}>
+          <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Posting…" : "Post now"}</button>
         : <button type="button" className="cb pri q-cush" disabled={busy || !text.trim() || (choosing && !account)}
         onClick={() => run({ operation: dirty ? "edit-approve" : "approve", ...(dirty && words), ...(choosing && { account_id: account }) }, () => undefined)}>
         <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Approving…" : dirty ? "Save and approve"
