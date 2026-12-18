@@ -314,6 +314,19 @@ export function isRunFailure(text: string) {
   return /^(?:pid \d+ (?:killed|not alive)|stale_lock=)|\bexited with code -?\d+|Worker's last output:|Traceback \(most recent call last\)/i.test(text.trim());
 }
 
+/** oma-agent's record of a run the model provider refused for the account's spending or credit limit. */
+const modelBudgetRun = /^pid \d+ stopped: the model provider account reached its spending or credit limit\b/i;
+
+/**
+ * A task's latest failure as the person reads it: a run held back by the model account's spending limit says so in
+ * plain words, as nothing about the task went wrong; any other text stays as it was.
+ */
+export function plainFailure(text: string) {
+  return modelBudgetRun.test(text.trim())
+    ? "Paused: your AI model account reached its spending limit. OMA tries again by itself."
+    : text;
+}
+
 /** Words a person can read as they are: no task ids, machine timestamps or exit records. */
 export function isPlain(text: string) {
   return Boolean(text.trim()) && !/\bt_[0-9a-f]{6,}\b|\b\d{4}-\d\d-\d\dT\d\d:\d\d|\bpid \d+\b|exited with code/i.test(text);

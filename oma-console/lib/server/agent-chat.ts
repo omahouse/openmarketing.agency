@@ -337,10 +337,11 @@ function describeRunFailure(progress: Pick<z.infer<typeof statusSchema>, "error"
       "The model provider’s API key has expired. Replace it in Settings, then try again."],
     [/\b401\b|authentication[_ -](?:error|failed|required)|unauthorized|invalid[_ -]api[_ -]key|incorrect api key|missing api key/i,
       "The model provider rejected authentication. Check the provider API key in Settings."],
+    // Before the 403 rule: OpenRouter answers a spent key limit with a 403, and its fix is credits, not access.
+    [/\b402\b|insufficient[_ -](?:quota|credits?|funds|balance)|payment required|budget (?:limit )?exceeded|key limit exceeded|spending limit|billing or credits exhausted/i,
+      "The model provider reported a billing or quota issue. Check your balance and usage limits."],
     [/\b403\b|(?:provider|model).{0,30}(?:permission denied|forbidden)/i,
       "The model provider denied access. Check that the API key can use the selected model."],
-    [/\b402\b|insufficient[_ -](?:quota|credits?|funds|balance)|payment required|budget exceeded/i,
-      "The model provider reported a billing or quota issue. Check your balance and usage limits."],
     [/\b429\b|rate[_ -]limit|too many requests/i,
       activity === "setup" ? "The model provider rate-limited the request. Wait a moment and retry setup."
         : "The model provider rate-limited the request. Wait a moment, then send your message again."],

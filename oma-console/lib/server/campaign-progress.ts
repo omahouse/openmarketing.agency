@@ -24,7 +24,14 @@ const schedule = z.object({
     timezone: z.string().nullish(), repeat: z.number().int().positive().nullish(),
   })),
 });
-const workspaceProgress = z.object({ board, schedule });
+/**
+ * The AI model account ran out of money: the provider refused campaign runs for its spending or credit limit. Read
+ * by oma-agent from the board's runs, workspace-wide, and present only while it lasts.
+ */
+const modelBudget = z.object({
+  text: z.string(), provider: z.string(), since: z.number().int(), lastSeen: z.number().int(), cards: z.number().int(),
+});
+const workspaceProgress = z.object({ board, schedule, modelBudget: modelBudget.optional() });
 const taskActivity = z.object({
   body: z.string(), userSummary: z.string().nullish(), result: z.string(), blockReason: z.string(),
   events: z.array(z.object({ id: z.number().int(), kind: z.string(), at: timestamp })),
@@ -35,6 +42,7 @@ const taskActivity = z.object({
 });
 
 export type CampaignTask = z.infer<typeof task>;
+export type ModelBudget = z.infer<typeof modelBudget>;
 export type CampaignTaskActivity = z.infer<typeof taskActivity>;
 export type CampaignProgressSnapshot = Awaited<ReturnType<typeof readCampaignProgress>>;
 
