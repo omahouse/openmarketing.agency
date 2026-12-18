@@ -166,6 +166,11 @@ each writes and approves its own posts. A message is never an order.
 - One ask to a campaign may be open at a time, so each ask carries everything for that step. While one is still
   open, wait for its reply; a reply that hasn't come by the next review is noted there, and the launch never waits
   on it.
+- **Send from the daily review.** `message` is refused from a task card's run (its terminal can't write other
+  boards) and works from the `campaign-review` run. A task card that needs to ask or share writes the text, the
+  campaign and the kind to `<saves>/outbox/<campaign>-<kind>.md` and says so; the next review sends each file and
+  deletes it once OMA returns its `message_id`. Each review also reads `messages` for answers to the launch's asks
+  and for messages to it, and acts on them there.
 - A finished image or video in a preview is not waiting for approval. The video maker's and designer's summaries
   name what carries the asset next (the launch page, or the film's YouTube link), never "ready for approval".
 
