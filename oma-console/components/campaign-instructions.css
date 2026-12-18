@@ -1,0 +1,175 @@
+/* The Instructions tab: where the instructions stand, the history of versions, and each version's line diffs. It sits
+   in the campaign page's Setup layout (set-*), so it only adds what that layout lacks, prefixed ins-. */
+
+/* Where the instructions in effect stand: the status line and the team lead's note. */
+.ins-now { display: flex; flex-direction: column; gap: 8px; }
+.ins-now .set-status { display: block; white-space: normal; line-height: 1.45; }
+.ins-now .set-status i { margin-right: 7px; vertical-align: 1px; }
+.ins-now .set-status .set-fine { font-weight: 600; }
+.set-status[data-state="working"] { color: #0a5f6d; }
+.set-status[data-state="working"] i { background: #2a9bb0; animation: ins-breathe 1.8s ease-in-out infinite; }
+.ins-summary {
+  max-width: 72ch;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--ds-panel);
+  box-shadow: inset 0 0 0 1px rgba(10, 37, 48, 0.06);
+  color: var(--ds-body);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.ins-summary b { display: block; margin-bottom: 2px; color: var(--ds-ink); font-size: 12.5px; font-weight: 800; white-space: normal; }
+.ins-stale { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
+.ins-stale .set-quiet { color: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* History: one row per version, newest first. */
+.ins-history .set-saved:focus { outline: none; }
+.ins-versions { margin: 0; padding: 0; list-style: none; }
+.ins-version { border-top: 1px solid #eeeae4; }
+.ins-version:first-child { border-top: 0; }
+.ins-row { display: flex; align-items: flex-start; gap: 10px 18px; padding: 14px 0; }
+.ins-main { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.ins-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ins-title h3 { margin: 0; color: var(--ds-ink); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ins-pill {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--ds-well);
+  color: var(--ds-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.ins-pill[data-tone="good"] { background: var(--ds-good-wash); color: var(--ds-good); }
+.ins-pill[data-tone="working"] { background: #e2f4f7; color: #0a5f6d; }
+.ins-pill[data-tone="attention"] { background: #fff0ea; color: #8a3a1c; }
+.ins-preview {
+  display: -webkit-box;
+  max-width: 72ch;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ds-body);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ins-preview[data-empty] { color: var(--ds-muted); font-style: italic; }
+.ins-agents { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 2px 0 0; padding: 0; color: var(--ds-body); font-size: 13px; font-weight: 700; list-style: none; }
+.ins-counts { font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ins-counts [data-kind="added"] { color: var(--ds-good); }
+.ins-counts [data-kind="removed"] { color: #a33a1a; }
+.ins-counts [data-kind] + [data-kind] { margin-left: 5px; }
+.ins-actions { display: flex; flex: none; align-items: center; gap: 6px 16px; }
+.ins-actions .set-quiet { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; font-size: 13.5px; }
+.ins-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 8px 0 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ds-well);
+  color: var(--ds-body);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+}
+.ins-toggle:hover { background: var(--ds-well-deep); color: var(--ds-ink); }
+.ins-toggle:focus-visible, .ins-agent:focus-visible, .ins-skip:focus-visible { outline: 2px solid var(--ds-link); outline-offset: 2px; }
+.ins-toggle > svg, .ins-agent > svg { flex: none; transition: transform 0.2s var(--out); }
+.ins-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.ins-open:not([hidden]) { padding: 0 0 20px; }
+.ins-loading { display: inline-flex; align-items: center; gap: 8px; --ring-size: 15px; }
+.ins-problem { margin: 0; color: #a33a1a; font-size: 13.5px; font-weight: 700; }
+.ins-problem .set-quiet { color: var(--ds-link); font-size: 13.5px; }
+
+/* One version's changes: the owner's text, the team lead's note, then each teammate. */
+.ins-changes { display: flex; flex-direction: column; gap: 16px; }
+.ins-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ins-block-h { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ds-ink); font-size: 13.5px; font-weight: 800; }
+.ins-agent {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 4px 2px 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.ins-agent .ds-avatar { flex: none; }
+.ins-agent-name { min-width: 0; overflow-wrap: anywhere; }
+.ins-agent > svg { margin-left: auto; color: var(--ds-muted); }
+.ins-agent[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.ins-agent:hover .ins-agent-name { text-decoration: underline; text-underline-offset: 3px; }
+.ins-nochange { padding: 2px 0; }
+
+/* A line diff: − removed and + added lines on a tint, the changed words marked inside them, unchanged lines muted. */
+.ins-diff {
+  padding: 6px 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--ds-paper);
+  box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.08);
+  color: var(--ds-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.ins-line { display: grid; grid-template-columns: 28px minmax(0, 1fr); padding: 1px 14px 1px 0; }
+.ins-mark { color: var(--ds-faint); font-weight: 800; text-align: center; user-select: none; }
+.ins-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ins-line[data-kind="added"] { background: #eef9f2; color: var(--ds-prose); }
+.ins-line[data-kind="added"] .ins-mark { color: var(--ds-good); }
+.ins-line[data-kind="removed"] { background: #fff2ec; color: var(--ds-prose); }
+.ins-line[data-kind="removed"] .ins-mark { color: #a33a1a; }
+.ins-line ins, .ins-line del { padding: 1px 0; border-radius: 3px; color: var(--ds-ink); }
+.ins-line ins { background: #c9ecd6; text-decoration: underline; text-decoration-color: rgba(31, 107, 69, 0.55); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.ins-line del { background: #fbd8cb; text-decoration: line-through; text-decoration-color: rgba(163, 58, 26, 0.6); text-decoration-thickness: 1.5px; }
+.ins-fold { margin: 2px 0; }
+.ins-skip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 14px 4px 8px;
+  border: 0;
+  background: var(--ds-well);
+  color: var(--ds-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: left;
+}
+.ins-skip:hover { background: var(--ds-well-deep); color: var(--ds-ink); }
+.ins-skip:focus-visible { outline-offset: -2px; }
+
+/* The confirmation dialog's list of teammates whose instructions change. */
+.ins-who { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ins-who li { padding: 3px 10px; border-radius: 999px; background: var(--ds-well); color: var(--ds-body); font-size: 13px; font-weight: 700; }
+
+@keyframes ins-breathe { 50% { opacity: 0.35; } }
+
+@media (max-width: 640px) {
+  .ins-row { flex-wrap: wrap; }
+  .ins-actions { flex-basis: 100%; flex-wrap: wrap; }
+  .ins-line { grid-template-columns: 22px minmax(0, 1fr); padding-right: 10px; }
+  .ins-diff { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .set-status[data-state="working"] i { animation: none; }
+  .ins-toggle > svg, .ins-agent > svg { transition: none; }
+}

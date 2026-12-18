@@ -126,7 +126,8 @@ async function Detail({ params, searchParams }: Props) {
         crew={[...agents.filter((agent) => agent === saved.orchestrator), ...agents.filter((agent) => agent !== saved.orchestrator)]
           .map((agent) => agent === saved.orchestrator ? "Team lead" : roleLabel(agentRole(agent)))} />}
       agentNames={agentNames}
-      instructions={instructions && <CampaignInstructions key={instructions.saved?.revision ?? "error"}
+      // Kept mounted across saves, undos and applies, so the history's open versions and its notice survive the refresh.
+      instructions={instructions && <CampaignInstructions key={instructions.saved ? "saved" : "error"}
         campaignId={saved.id} instructions={instructions.saved} error={instructions.error} />}
       tone={campaignTone(records.campaigns.indexOf(saved))}
       waiting={attention}

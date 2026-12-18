@@ -1,12 +1,19 @@
-/** Lets the owner write standing instructions for a campaign; OMA adds them, as written, to every role's instructions. */
+/**
+ * Lets the owner write standing instructions for a campaign. The team lead gets them as written and updates the
+ * instructions of the teammates they affect; every save is a version the owner can inspect, undo or apply again.
+ */
 
 "use client";
 
 import { useActionState, useState } from "react";
 import { saveCampaignInstructionsAction, type InstructionsResult } from "@/app/actions/workspace";
 import { Cushion } from "@/components/design-system";
-import { instructionsStatus } from "@/lib/campaign-instructions";
+import { InstructionsHistory } from "@/components/instructions-history";
+import { instructionsStatus, type Tone } from "@/lib/campaign-instructions";
 import type { CampaignInstructions as SavedInstructions } from "@/lib/server/agent-workspace";
+import "./campaign-instructions.css";
+
+const statusState: Record<Tone, string | undefined> = { good: "connected", working: "working", attention: "attention", idle: undefined };
 
 export function CampaignInstructions({ campaignId, instructions, error }: {
   campaignId: string;
@@ -14,11 +21,33 @@ export function CampaignInstructions({ campaignId, instructions, error }: {
   instructions?: SavedInstructions;
   error?: string;
 }) {
-  const [result, action, pending] = useActionState(saveCampaignInstructionsAction.bind(null, campaignId), {} as InstructionsResult);
-  // After a save, the form follows what the agent saved: its text, revision and when it was saved.
-  const saved = result.saved ?? instructions;
-  const [text, setText] = useState(saved?.text ?? "");
-  if (!saved) {
+  // The newest instructions known: the page's, or what a save, undo or apply returned since.
+  const [saved, setSaved] = useState(instructions);
+  // The saved instructions the editor's text started from; a save sends their revision.
+  const [base, setBase] = useState(instructions);
+  const [text, setText] = useState(instructions?.text ?? "");
+  const [page, setPage] = useState(instructions);
+  if (instructions !== page) {
+    // The page refreshed: follow it, keeping any edits the owner hasn't saved.
+    setPage(instructions);
+    if (instructions) {
+      setSaved(instructions);
+      if (!base || text === base.text) { setBase(instructions); setText(instructions.text); }
+    }
+  }
+  /** Our own save, undo or apply went through: the editor shows what is now in effect. */
+  function adopt(next: SavedInstructions) {
+    setSaved(next);
+    setBase(next);
+    setText(next.text);
+  }
+  const [result, save, pending] = useActionState(async (previous: InstructionsResult, form: FormData) => {
+    const next = await saveCampaignInstructionsAction(campaignId, previous, form);
+    if (next.saved) adopt(next.saved);
+    return next;
+  }, {});
+
+  if (!saved || !base) {
     return (
       <section className="set-section" aria-labelledby="set-instructions">
         <div className="set-head"><h2 id="set-instructions" className="cmp-h2">Instructions</h2></div>
@@ -27,42 +56,59 @@ export function CampaignInstructions({ campaignId, instructions, error }: {
     );
   }
   const status = instructionsStatus(saved);
-  const changed = text !== saved.text;
+  const changed = text !== base.text;
   const over = text.length > saved.maxLength;
+  // The instructions changed elsewhere (another tab, an undo) while the owner was editing an older text.
+  const stale = changed && base.revision !== saved.revision;
 
   return (
-    <section className="set-section" aria-labelledby="set-instructions">
-      <div className="set-head">
-        <h2 id="set-instructions" className="cmp-h2">Instructions</h2>
-        <span>Tell the team how you want this campaign run. These win over the play’s rules; approvals and the
-          campaign’s mode still apply.</span>
-      </div>
-      <p className="set-fine">This text goes into every agent’s instructions exactly as written. To change plans or
-        work, chat with the team lead.</p>
-      {status && <p className="set-status" role="status" data-state={saved.started ? "connected" : undefined}>
-        <i aria-hidden="true" />{status.label}
-        {status.note && <span className="set-fine" suppressHydrationWarning> · {status.note}</span>}
-      </p>}
-      <form action={action} className="set-form">
-        <input type="hidden" name="revision" value={saved.revision} />
-        <label htmlFor="campaign-instructions-text">Your instructions</label>
-        <textarea id="campaign-instructions-text" className="ds-input" name="text" rows={10} value={text}
-          disabled={pending} aria-describedby="campaign-instructions-help campaign-instructions-count"
-          placeholder={"For example:\n- Never mention pricing in public posts.\n- Post on LinkedIn on weekdays only."}
-          onChange={(event) => setText(event.target.value)} />
-        <p className="set-fine" id="campaign-instructions-help">
-          Don’t put passwords, API keys or other secrets here. Connect tools on the Setup tab instead.
-        </p>
-        <div className="set-form-actions">
-          <p className="set-fine" id="campaign-instructions-count" aria-live="polite">
-            {result.error && !pending ? <span className="cmp-problem" role="alert">{result.error}</span>
-              : `${text.length.toLocaleString()} / ${saved.maxLength.toLocaleString()} characters`}
-          </p>
-          <Cushion type="submit" tone="navy" disabled={pending || !changed || over}>
-            {pending ? "Saving…" : "Save instructions"}
-          </Cushion>
+    <>
+      <section className="set-section" aria-labelledby="set-instructions">
+        <div className="set-head">
+          <h2 id="set-instructions" className="cmp-h2">Instructions</h2>
+          <span>Tell the team how you want this campaign run. These win over the play’s rules; approvals and the
+            campaign’s mode still apply.</span>
         </div>
-      </form>
-    </section>
+        <p className="set-fine">The team lead gets this text exactly as written and updates the instructions of each
+          teammate it affects. To change plans or work, chat with the team lead.</p>
+        {status && (
+          <div className="ins-now">
+            <p className="set-status" role="status" data-state={statusState[status.tone]}>
+              <i aria-hidden="true" />{status.label}
+              {status.note && <span className="set-fine" suppressHydrationWarning> · {status.note}</span>}
+            </p>
+            {status.summary && <p className="ins-summary"><b>Team lead’s note</b>{status.summary}</p>}
+          </div>
+        )}
+        <form action={save} className="set-form">
+          <input type="hidden" name="revision" value={base.revision} />
+          <label htmlFor="campaign-instructions-text">Your instructions</label>
+          <textarea id="campaign-instructions-text" className="ds-input" name="text" rows={10} value={text}
+            disabled={pending} aria-describedby="campaign-instructions-help campaign-instructions-count"
+            aria-invalid={over || undefined}
+            placeholder={"For example:\n- Never mention pricing in public posts.\n- Post on LinkedIn on weekdays only."}
+            onChange={(event) => setText(event.target.value)} />
+          <p className="set-fine" id="campaign-instructions-help">
+            Don’t put passwords, API keys or other secrets here. Connect tools on the Setup tab instead.
+          </p>
+          {stale && (
+            <p className="ds-warn ins-stale">
+              The instructions changed while you were editing, so saving these edits will be refused.{" "}
+              <button type="button" className="set-quiet" onClick={() => adopt(saved)}>Discard my edits</button>
+            </p>
+          )}
+          <div className="set-form-actions">
+            <p className="set-fine" id="campaign-instructions-count" aria-live="polite">
+              {result.error && !pending ? <span className="cmp-problem" role="alert">{result.error}</span>
+                : `${text.length.toLocaleString()} / ${saved.maxLength.toLocaleString()} characters`}
+            </p>
+            <Cushion type="submit" tone="navy" disabled={pending || !changed || over}>
+              {pending ? "Saving…" : "Save instructions"}
+            </Cushion>
+          </div>
+        </form>
+      </section>
+      <InstructionsHistory campaignId={campaignId} instructions={saved} dirty={changed} onChanged={adopt} />
+    </>
   );
 }

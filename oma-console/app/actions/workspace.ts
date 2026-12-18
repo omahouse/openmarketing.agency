@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, retryCampaignPublication, unapproveCampaignPublication } from "@/lib/server/agent-publications";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
-import { saveCampaignInstructions, saveCampaignIntegrationConnection, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type IntegrationBinding } from "@/lib/server/agent-workspace";
+import { applyCampaignInstructions, readInstructionsVersion, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import { prepareCampaignDashboard } from "@/lib/server/analytics";
 import { changeCampaignRunState, saveCampaignPlan, syncCampaignAgents, workspaceId, approveWorkspacePublication, listWorkspacePublications, publicationRevision, brandUpdate, knowledgeUpdate, playbookUpdate, saveCampaignConfiguration, saveCampaignMode, saveStandaloneModel, saveWorkspaceRecord, WorkspaceRequestError, type CampaignConfigurationResult, type StandaloneModelResult, type WorkspaceEdit } from "@/lib/server/agent-workspace";
@@ -114,7 +114,7 @@ export async function updateAppLoginAction(id: string, _previous: AppLoginResult
 
 export type InstructionsResult = { error?: string; saved?: CampaignInstructions };
 
-/** Save the owner's instructions for a campaign; OMA adds them to every role's instructions as written. */
+/** Save the owner's instructions for a campaign; the team lead gets them as written, and a card to apply them. */
 export async function saveCampaignInstructionsAction(
   id: string, _previous: InstructionsResult, form: FormData,
 ): Promise<InstructionsResult> {
@@ -131,6 +131,43 @@ export async function saveCampaignInstructionsAction(
     return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t save the instructions. Try again." };
   } finally {
     refreshCampaign(id);
+  }
+}
+
+async function changeInstructionsVersionAction(
+  id: string, change: (id: string, version: unknown) => Promise<CampaignInstructions>, version: number, fallback: string,
+): Promise<InstructionsResult> {
+  const user = await requireUser();
+  requireAgentSetup(user.id);
+  try {
+    return { saved: await change(id, version) };
+  } catch (error) {
+    return { error: error instanceof WorkspaceRequestError ? error.message : fallback };
+  } finally {
+    refreshCampaign(id);
+  }
+}
+
+/** Undo the version in effect: the agents' instructions and the text go back to the version before it. */
+export async function undoCampaignInstructionsAction(id: string, version: number): Promise<InstructionsResult> {
+  return changeInstructionsVersionAction(id, undoCampaignInstructions, version, "Couldn’t undo the instructions. Try again.");
+}
+
+/** Apply an earlier or undone version again. */
+export async function applyCampaignInstructionsAction(id: string, version: number): Promise<InstructionsResult> {
+  return changeInstructionsVersionAction(id, applyCampaignInstructions, version, "Couldn’t apply that version. Try again.");
+}
+
+export type InstructionsVersionResult = { error?: string; detail?: InstructionsVersionDetail };
+
+/** What one version changed, loaded when the owner opens it in the history. */
+export async function loadInstructionsVersionAction(id: string, version: number): Promise<InstructionsVersionResult> {
+  const user = await requireUser();
+  requireAgentSetup(user.id);
+  try {
+    return { detail: await readInstructionsVersion(id, version) };
+  } catch (error) {
+    return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t load what this version changed." };
   }
 }
 
