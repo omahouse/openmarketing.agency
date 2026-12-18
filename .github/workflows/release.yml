@@ -32,7 +32,10 @@ jobs:
         with:
           bun-version: '1.4.4'
       - name: Set up Docker for native packaging
-        run: bash tests/runtime/setup-native-docker.sh
+        run: |
+          bash tests/runtime/setup-native-docker.sh
+          # Multi-core gzip for the release archives; the packagers fall back to gzip without it.
+          sudo apt-get install -y --no-install-recommends pigz
       - name: Build and verify the Linux stack bundle
         env:
           OMA_R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || secrets.R2_PUBLIC_URL }}
@@ -42,11 +45,23 @@ jobs:
           agents="$RUNNER_TEMP/native-agents"
           bundles="$RUNNER_TEMP/native-bundles"
           asset="oma-agent-v$version-linux-$ARCH.tar.gz"
+          console=$(bun -p 'require("./oma-cli/src/release").bundledConsoleRef(process.env.GITHUB_REF_NAME.slice(1))')
+          # The Console image does not depend on the native Agent, so build both at once.
+          console_log="$RUNNER_TEMP/console-build.log"
+          OMA_CONSOLE_IMAGE="$console" OMA_BUILD_PLATFORM="linux/$ARCH" bash oma/build.sh console > "$console_log" 2>&1 &
+          console_build=$!
           bash oma/build-native-agent.sh "$version" "$agents"
           (cd "$agents" && sha256sum --check --strict "$asset.sha256")
           bash tests/runtime/native-artifact.sh "$agents/$asset"
-          console=$(bun -p 'require("./oma-cli/src/release").bundledConsoleRef(process.env.GITHUB_REF_NAME.slice(1))')
-          OMA_CONSOLE_IMAGE="$console" OMA_BUILD_PLATFORM="linux/$ARCH" bash oma/build.sh console
+          console_status=0
+          wait "$console_build" || console_status=$?
+          echo '::group::Console image build'
+          cat "$console_log"
+          echo '::endgroup::'
+          if (( console_status != 0 )); then
+            printf 'Console image build failed (exit %s)\n' "$console_status" >&2
+            exit "$console_status"
+          fi
           test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$console")" = "linux/$ARCH"
           test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$console")" = "$GITHUB_SHA"
           bun oma/package.ts bundle-local "$version" "$bundles" --agent-dir "$agents" --platform "linux/$ARCH"

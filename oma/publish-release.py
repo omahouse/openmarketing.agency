@@ -9,6 +9,7 @@ import re
 import subprocess
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -17,9 +18,12 @@ PREFIX = {"stack": "versions", "cli": "oma-cli/versions"}
 PLATFORMS = tuple(f"{system}/{arch}" for system in ("linux", "darwin") for arch in ("amd64", "arm64"))
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 CONFLICT = re.compile(r"\((?:PreconditionFailed|ConditionalRequestConflict|OperationAborted|409|412)\)")
-# https://developers.cloudflare.com/r2/platform/limits/#user-content-fn-4
-# Keep single-request PUT so immutable If-None-Match applies to the whole write.
-R2_SINGLE_UPLOAD_MAX = 5 * 1024**3 - 5 * 1024**2  # 5 GiB minus 5 MiB.
+# Large assets upload as parallel parts; a single PUT stream ran at about 10 MB/s.
+# R2 evaluates If-None-Match on CompleteMultipartUpload atomically, so the write stays immutable:
+# https://developers.cloudflare.com/r2/api/s3/api/
+MULTIPART_THRESHOLD = 256 * 1024**2
+PART_SIZE = 64 * 1024**2  # R2 requires equal-sized parts except the last.
+PART_WORKERS = 8
 
 
 def aws(endpoint, operation, *args):
@@ -118,15 +122,54 @@ def archive_digests(archives, sidecars):
     return digests
 
 
+def upload_parts(bucket, endpoint, key, path, upload_id):
+    common = ("--bucket", bucket, "--key", key, "--upload-id", upload_id)
+
+    def part(number):
+        with tempfile.NamedTemporaryFile(prefix="oma-r2-part-") as chunk:
+            with path.open("rb") as source:
+                source.seek((number - 1) * PART_SIZE)
+                chunk.write(source.read(PART_SIZE))
+            chunk.flush()
+            result = aws(endpoint, "upload-part", *common, "--part-number", str(number), "--body", chunk.name)
+        if result.returncode != 0:
+            raise ValueError(result.stderr.strip() or f"Could not upload part {number} of R2 object {key}.")
+        return {"ETag": json.loads(result.stdout)["ETag"], "PartNumber": number}
+
+    with ThreadPoolExecutor(PART_WORKERS) as pool:
+        return list(pool.map(part, range(1, -(-path.stat().st_size // PART_SIZE) + 1)))
+
+
+def put_immutable(bucket, endpoint, key, path, headers):
+    common = ("--bucket", bucket, "--key", key)
+    if path.stat().st_size < MULTIPART_THRESHOLD:
+        return aws(endpoint, "put-object", *common, "--body", str(path), "--if-none-match", "*", *headers)
+    created = aws(endpoint, "create-multipart-upload", *common, *headers)
+    if created.returncode != 0:
+        raise ValueError(created.stderr.strip() or f"Could not start R2 upload {key}.")
+    upload_id = json.loads(created.stdout)["UploadId"]
+    result = None
+    try:
+        parts = upload_parts(bucket, endpoint, key, path, upload_id)
+        with tempfile.TemporaryDirectory() as work:
+            manifest = Path(work) / "parts.json"
+            manifest.write_text(json.dumps({"Parts": parts}), encoding="utf-8")
+            result = aws(endpoint, "complete-multipart-upload", *common, "--upload-id", upload_id,
+                         "--multipart-upload", f"file://{manifest}", "--if-none-match", "*")
+    finally:
+        if result is None or result.returncode != 0:
+            aws(endpoint, "abort-multipart-upload", *common, "--upload-id", upload_id)
+    return result
+
+
 def upload_asset(bucket, endpoint, key, path, *, digest=None):
     if digest is None:
         digest = sha256(path)
     common = ("--bucket", bucket, "--key", key)
     mime = "application/gzip" if path.name.endswith(".tar.gz") else (
         "application/json" if path.suffix == ".json" else "text/plain")
-    result = aws(endpoint, "put-object", *common, "--body", str(path), "--if-none-match", "*",
-                 "--content-type", mime, "--metadata", f"sha256={digest}",
-                 "--cache-control", "public, max-age=31536000, immutable")
+    result = put_immutable(bucket, endpoint, key, path, ("--content-type", mime, "--metadata", f"sha256={digest}",
+                                                         "--cache-control", "public, max-age=31536000, immutable"))
     if result.returncode == 0:
         return
     if not CONFLICT.search(result.stderr):
@@ -161,11 +204,8 @@ def publish(channel, version, folder, bucket, endpoint, public_base, *, platform
     for path in paths:
         if not path.is_file():
             raise ValueError(f"Missing release asset: {path.name}")
-        size = path.stat().st_size
-        if size == 0:
+        if path.stat().st_size == 0:
             raise ValueError(f"Missing release asset: {path.name}")
-        if stack and size > R2_SINGLE_UPLOAD_MAX:
-            raise ValueError(f"{path.name} exceeds the R2 single-upload limit ({R2_SINGLE_UPLOAD_MAX} bytes).")
     # Restricted CLI releases have one archive, so SHA256SUMS uses the same single-line format.
     digests = archive_digests(archives, sidecars) if stack or platform else {}
     for path in paths:
