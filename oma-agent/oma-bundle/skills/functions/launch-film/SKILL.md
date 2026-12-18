@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 6
+version: 7
 contract: 7
 description: >-
   Makes a Product Hunt launch film (25 to 40 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
@@ -63,9 +63,23 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
 3. Write the storyboard in `references/structure.md`'s beats. For the hardest second (the main transformation), draw
    the five frames `launch.md` § Direct the hardest second asks for. If the captures cannot show the product doing its
    main job, return `needs_input`.
-4. Build it with `cinetic`: load the skill with `skill_view`, scaffold a new project (`new-film.mjs`; never reuse an
-   earlier film's project), put the captures in its `public/` folder, rebuild the components at final size and take
-   moves, turns and type from its library. 1920 x 1080 at 60 fps.
+4. Build it with `cinetic` on this function's stage: load `cinetic` with `skill_view`, scaffold a new project
+   (`new-film.mjs`; never reuse an earlier film's project), and copy `templates/stage.tsx` into it as
+   `src/films/main/stage.tsx`. Read `templates/Film.example.tsx` for how the pieces fit (never its words or data), then
+   write `src/films/main/Film.tsx` from the stage's blocks only:
+   - `<Product>` for every product shot: rebuild the component from the capture at its own measured size with its real
+     strings, pass its smallest text as `minText`, and move the camera between `focus` boxes on the product's turns. Only
+     the focused region shows, on a card, at the zoom that puts `minText` at 30 px on screen; do not scale a component
+     down yourself or show a screenshot as a card. Frame whole elements: each box's edge runs between elements, never
+     through a word. The render stops and names the fix when a box is too big for the stage, a text is set under
+     `minText`, or a box cuts a text; make the fix it names (a smaller box, a larger text, a moved edge) and render again.
+   - `<Line>` for the words: one line above the product, each cue replacing the last. For at least one feature, use
+     the other composition: `stage={STAGE_RIGHT}` with the line beside it (`align="left"`, `LEFT_LINE`, `y={540}`).
+   - `<Result>` for the output big, grown `from` the row it came from (`onScreen` gives the box).
+   - `<Run>` for real alternatives passing one fixed line.
+   - `<Lockup>` for the end card, flooding `from` the last object on screen.
+   Load the brand's typeface with `useBrandFont` and put its mark and the captures in `public/`. 1920 x 1080 at 30 fps.
+   Take extra moves from cinetic's library only inside a component (a typed field, a streaming list, a press).
 5. Measure, then fix what the measurements report: `frames.mjs check`, `motion` and `joins` (cinetic), and
    `tempo.py` on a proxy (`cinetic-studio` `references/effects.md` § Review the weak seconds): tighten the weakest
    passage, cut a held screen where nothing new happens. These are measurements, not a score: this function has no
