@@ -486,8 +486,12 @@ def spread(groups, room):
     return out
 
 
-def crawl(site, web, mode, search=None, inspect=None, only=None):
+def crawl(site, web, mode, search=None, inspect=None, only=None, deep=()):
+    """`deep` names the full-crawl checks that also run on the `only` pages: the pass test of one issue."""
     main, limits = site["main"], site.get("limits", {})
+
+    def wants(*checks):
+        return (mode == "full" and only is None) or bool(set(deep) & set(checks))
     hosts = {item["host"]: item for item in site.get("hosts", [])} | {main: {"host": main, "role": "main"}}
     serving = [host for host, item in hosts.items() if item.get("role") in ("main", "docs", "app", "blog")]
     keys = [normal(item["url"] if isinstance(item, dict) else item) for item in site.get("key_pages", [])] or [f"https://{main}/"]
@@ -644,7 +648,7 @@ def crawl(site, web, mode, search=None, inspect=None, only=None):
     for url, (chain, reply) in ends.items():
         if len(chain) > 2 and url not in listed:
             found.add("redirect-chain", "P1", template(url), "More than one redirect before the page opens", {"url": url, "hops": len(chain) - 1}, route="code")
-    if mode == "full" and only is None:
+    if wants("two-addresses"):
         twins = {}
         for scope in per_template:
             end = next((url for url in pages if template(url) == scope and urlsplit(url).path != "/"), None)
@@ -655,6 +659,7 @@ def crawl(site, web, mode, search=None, inspect=None, only=None):
             if reply.status == 200 and not page.canonical:
                 found.add("two-addresses", "P1", template(twins[twin]), "The same page opens with and without the last slash, and no canonical says which one is the main one",
                           {"url": twins[twin], "also": twin}, route="cms-or-code")
+    if wants("broken-link", "temporary-redirect"):
         links = defaultdict(list)
         for end, (page, _) in pages.items():
             for link in set(page.links):
@@ -692,7 +697,7 @@ def crawl(site, web, mode, search=None, inspect=None, only=None):
                           {"url": url, "bot": bot, "visitor": plain.canonical, "bot_gets": page.canonical}, route="code")
 
     # pages that compete, large sets of near-identical pages, old docs versions
-    if mode == "full" and only is None:
+    if wants("old-version-indexable", "theme-part-indexable", "pages-compete", "templated-set", "schema-broken"):
         indexable = [end for end, (page, reply) in pages.items() if not noindex(page, reply.headers)
                      and (not page.canonical or slashless(page.canonical) == slashless(end))]
         old = [end for end in indexable if OLD_VERSION.search(urlsplit(end).path)]
@@ -788,12 +793,16 @@ def crawl(site, web, mode, search=None, inspect=None, only=None):
         items.append(item)
     items.sort(key=lambda item: (-item["rank"], item["id"]))
     return {"main": main, "mode": mode if only is None else "check", "at": now(), "requests": web.count, "pages_read": len(pages), "search_rows": len(search or []),
+            "asked": len(chosen), "unanswered": sum(reply.status == 0 or reply.status >= 500 for _, reply in ends.values()),
             "scopes": sorted(per_template), "hosts_read": sorted(per_host), "facts": facts, "findings": items}
 
 
 # ---- the issue list --------------------------------------------------------------------------------------------
 
 FULL_ONLY = ("two-addresses", "broken-link", "temporary-redirect", "pages-compete", "templated-set", "old-version-indexable", "theme-part-indexable", "schema-broken")
+# full-crawl checks that `check` can still test after a fix, and which pages it reads again for them
+AGAIN = {"old-version-indexable": "pages", "theme-part-indexable": "pages", "schema-broken": "pages", "two-addresses": "pages",
+         "pages-compete": "set", "broken-link": "linking"}
 OPEN = ("found", "proposed", "applied")
 
 
@@ -877,17 +886,30 @@ def counts(issues):
 
 
 def check_one(site, web, issue):
-    """The issue's pass test: read the same pages again, and some more of the same kind. It passes when none shows the issue."""
+    """The issue's pass test: read the issue's own pages again. It passes when none shows the issue and the site answered."""
+    kind, targets = issue["check"], set()
     urls = issue["urls"][:25] or [example["url"] for example in issue["examples"]]
-    if issue["check"] == "open-copy":
+    if kind == "open-copy":
         site = {**site, "hosts": [item for item in site["hosts"] if item["host"] == issue["scope"] or item.get("role") != "copy"]}
         urls = []
-    elif issue["check"] in FULL_ONLY:
+    elif AGAIN.get(kind) == "pages":
+        urls = issue["urls"][:100] or [example["url"] for example in issue["examples"]]
+    elif AGAIN.get(kind) == "set":
+        urls = list(dict.fromkeys(url for example in issue["examples"] for url in example.get("pages", [example["url"]])))
+    elif AGAIN.get(kind) == "linking":
+        targets = set(issue["urls"]) | {example["url"] for example in issue["examples"]}
+        urls = list(dict.fromkeys(url for example in issue["examples"] for url in example.get("linked_from", [])))
+    elif kind in FULL_ONLY:
         raise SystemExit("This issue needs a full crawl: run crawl --mode full, then merge.")
-    again = crawl(site, web, "check", only=urls or [f"https://{site['main']}/"])
-    left = [item for item in again["findings"] if item["check"] == issue["check"] and (item["scope"] == issue["scope"] or issue["check"].startswith(("canonical", "sitemap")))]
-    return {"id": issue["id"], "pass": not left, "at": again["at"], "pages": len(urls), "left": sum(item["count"] for item in left),
-            "examples": [example for item in left for example in item["examples"]][:3]}
+    again = crawl(site, web, "check", only=urls or [f"https://{site['main']}/"], deep=(kind,) if kind in AGAIN else ())
+    left = [item for item in again["findings"] if item["check"] == kind and (item["scope"] == issue["scope"] or kind.startswith(("canonical", "sitemap")))
+            and (not targets or targets & set(item["urls"]))]
+    silent = again["unanswered"] * 2 > again["asked"]
+    result = {"id": issue["id"], "pass": not left and not silent, "at": again["at"], "pages": len(urls), "left": sum(item["count"] for item in left),
+              "examples": [example for item in left for example in item["examples"]][:3]}
+    if silent:
+        result["note"] = f"{again['unanswered']} of {again['asked']} pages did not answer, so this check proves nothing. Run it again later."
+    return result
 
 
 # ---- command line ----------------------------------------------------------------------------------------------
@@ -941,6 +963,13 @@ def main(argv=None):
         if issue is None:
             raise SystemExit(f"No issue {args.id}")
         result = check_one(site_record(args.site), Fetcher(), issue)
+        if result["pass"] and issue["state"] == "applied":
+            issues = load(args.issues)  # read again: a merge may have saved the list while the check ran
+            issue = next(item for item in issues["issues"] if item["id"] == args.id)
+            if issue["state"] == "applied":
+                step(issue, "live", f"check read {result['pages']} of its pages again and none shows it")
+                save(args.issues, issues)
+                result["state"] = "live"
         print(json.dumps(result, ensure_ascii=False, indent=1))
         return 0 if result["pass"] else 1
     elif args.command == "show":
