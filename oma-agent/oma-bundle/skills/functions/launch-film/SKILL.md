@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 14
+version: 15
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v14)
+# Launch film (v15)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 

@@ -10,7 +10,7 @@ functions:
   launch-email: 1       # contract 6; opted-in lists only
   product-capture: 1    # contract 7, launch_assets.py
   ph-gallery: 2
-  launch-film: 14       # the whole story on real screens filling the stage, in use, with sound; whole lines; always moving; set beside a finished example; no judge or score in a run
+  launch-film: 15       # the whole story on real screens filling the stage, in use, with sound; whole lines; a lively hand-held camera; set beside a finished example; no judge or score in a run
   launch-plan: 1        # plan.py, ready.py
   launch-desk: 1        # desk.py, recap.py
 programs:
