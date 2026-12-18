@@ -1302,14 +1302,19 @@ export const Screen: React.FC<{
     const fit = Math.min((stage.w - 36) / k.box.w, (stage.h - 36) / k.box.h);
     const z = Math.min(fit, MAX);
     const onScreenText = textPx * z;
-    // the region fills the stage: at least 60% of its width and 45% of its height on screen, and a held close-up
-    // covers 60% of the stage's area (no thin strip on an empty ground)
-    if (k.box.w * z < stage.w * 0.6 || k.box.h * z < stage.h * 0.45 || (i > 0 && k.box.w * k.box.h * z * z < stage.w * stage.h * 0.6)) {
+    // the region fills the stage: at least 60% of its width and 45% of its height on screen; every readable view (a
+    // close-up, the first view included unless it is the whole-screen glimpse) covers 70% of the stage's area: a
+    // region of the stage's own wide shape, never a narrow box on a wide empty ground
+    const glimpse = i === 0 && onScreenText < 27.5;
+    const cover = (k.box.w * z * k.box.h * z) / (stage.w * stage.h);
+    if (k.box.w * z < stage.w * 0.6 || k.box.h * z < stage.h * 0.45 || (!glimpse && cover < 0.7)) {
+      const tw = Math.round((stage.w - 36) / MAX);
+      const th = Math.round((stage.h - 36) / MAX);
       throw new Error(
         `<Screen> ${src} focus at frame ${k.at}: a ${k.box.w} x ${k.box.h} region shows at ${Math.round(k.box.w * z)} x ` +
-          `${Math.round(k.box.h * z)} px, too small for the ${stage.w} x ${stage.h} stage (a close-up fills 60% of it; the capture is shown at ${MAX}x at most, to ` +
-          `stay sharp). Frame at least ${Math.ceil((stage.w * 0.6) / z)} x ${Math.ceil((stage.h * 0.45) / z)} capture px, or use a ` +
-          `sharper (larger) capture, or rebuild this part as a <Product>.`,
+          `${Math.round(k.box.h * z)} px, ${Math.round(cover * 100)}% of the ${stage.w} x ${stage.h} stage (a readable view fills 70% of it; ` +
+          `the capture is shown at ${MAX}x at most, to stay sharp). Frame a region of the stage's shape, about ${tw} x ${th} ` +
+          `capture px (widen the box around the same content), or use a sharper (larger) capture, or rebuild this part as a <Product>.`,
       );
     }
     if (i > 0 && onScreenText < 27.5) {
