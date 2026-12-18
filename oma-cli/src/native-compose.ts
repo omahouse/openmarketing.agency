@@ -169,11 +169,13 @@ export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, d
       // A tab waiting on a person (a CAPTCHA in Approvals) sits idle: keep it 30 minutes, the session an hour.
       // Camofox restarts its whole browser, closing every campaign's tabs, once it passes this memory; its 1500 MB
       // default is reached by two publishers on CAPTCHA pages, so allow 3 GB.
-      // The screen stays at the 1280x720 the agents see; VNC_BIND covers the published container port only, the
-      // host side stays on loopback, and a password guards it from other local processes.
+      // The screen must hold the browser's whole window, whose size Camoufox takes from its fingerprint (1600x875
+      // seen) rather than from the screen: a smaller screen cuts the page off for the person. VNC_BIND covers the
+      // published container port only, the host side stays on loopback, and a password guards it from other local
+      // processes.
       environment: { CAMOFOX_API_KEY: '${OMA_CAMOFOX_API_KEY:-}', CAMOFOX_ACCESS_KEY: '${OMA_CAMOFOX_API_KEY:-}',
         TAB_INACTIVITY_MS: '1800000', SESSION_TIMEOUT_MS: '3600000', BROWSER_RSS_RESTART_THRESHOLD_MB: '3072',
-        ENABLE_VNC: '1', VNC_BIND: '0.0.0.0', VNC_RESOLUTION: '1280x720', VNC_PASSWORD: '${OMA_CAMOFOX_SCREEN_PASSWORD:-}' },
+        ENABLE_VNC: '1', VNC_BIND: '0.0.0.0', VNC_RESOLUTION: '1920x1080', VNC_PASSWORD: '${OMA_CAMOFOX_SCREEN_PASSWORD:-}' },
       healthcheck: { test: ['CMD', 'node', '-e', camofoxHealthProbe], interval: '10s', timeout: '5s', retries: 15, start_period: '30s' },
     } } : {}),
   }, ...(camofox || ingressBackend ? { networks: {
