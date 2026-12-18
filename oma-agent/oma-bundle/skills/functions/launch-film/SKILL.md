@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 10
+version: 11
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v10)
+# Launch film (v11)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 
@@ -85,6 +85,9 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
      `<Cursor>` travels from a start point to the control it uses; the result is 160 px or more on one line.
    - No held view of a `<Screen>` slices a word or a control: the stage reads the capture's own pixels and names the
      edge and the box value that frames the line whole (or leaves it out). Apply it as given and render again.
+   - A close-up frames the product's data, never an empty state: rows reading "No … collected", "—", "0 results" or a
+     blank chart tell the viewer the product is empty. On a capture with full and empty rows, frame the full ones;
+     look at each close-up's still and name the data it shows in BEATS.md.
    - `<Screen>` for the product's real screens, the first choice whenever a 2x capture shows the moment: the capture
      itself, sharp, never upscaled, the camera moving between `focus` boxes measured on the capture (read each box's
      edges off a crop of the capture; an edge runs between elements). Mark a move down the page `scroll`.
