@@ -360,7 +360,9 @@ export function teamStateWhere(item: Pick<TeamStateItem, "source" | "platform" |
   return item.account ? `${platformName(item.platform)} ${item.account}` : platformName(item.platform);
 }
 
-const stateWords: Record<string, string> = { blocked: "Blocked", held: "Held", publishing: "Going out", running: "Running" };
+const stateWords: Record<string, string> = {
+  blocked: "Blocked", held: "Held", publishing: "Going out", running: "Running", ready: "Ready", todo: "To do",
+};
 
 /** What a person reads beside an item on the team's Done, Doing or Next, after its role: where, when and how it stands. */
 export function teamStateDetails(item: TeamStateItem, now = new Date()) {

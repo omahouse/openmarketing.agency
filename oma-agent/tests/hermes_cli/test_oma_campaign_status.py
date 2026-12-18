@@ -171,24 +171,41 @@ def _upcoming(home, now: datetime, count: int) -> list[str]:
     return posts
 
 
-def test_the_console_overview_shows_two_done_every_card_in_progress_but_blocked_and_two_next(campaign):
+def test_the_console_overview_shows_three_done_running_doing_and_three_queued_before_scheduled(campaign):
     from hermes_cli.oma_workspace.team_state import projection
 
     home, source = campaign
     now = datetime.now(UTC).replace(microsecond=0)
+    config = read_mapping(source / "campaigns/demo/config.yaml")
     with connect_closing(board=BOARD) as conn:
         done = _done_cards(conn, 5, now)
         doing = [_card(conn, f"In progress {index}") for index in range(12)]
-        # A blocked card already waits for the person at the top of the Overview, so Doing leaves it out.
+        for task in doing:
+            conn.execute("UPDATE tasks SET status = 'running', started_at = ? WHERE id = ?",
+                         (int(now.timestamp()), task))
+        # A to-do card waits on its parents; a ready card runs as soon as a worker is free, so it comes first.
+        todo = _card(conn, "Waiting on research")
+        conn.execute("UPDATE tasks SET status = 'todo' WHERE id = ?", (todo,))
+        ready = [_card(conn, f"Ready {index}") for index in range(2)]
+        # A blocked card already waits for the person at the top of the Overview, so neither list shows it.
         blocked = _card(conn, "Blocked")
         kanban_db.block_task(conn, blocked, reason="Needs a password.", kind="needs_input")
     upcoming = _upcoming(home, now, 5)
 
-    state = projection(home, "demo", read_mapping(source / "campaigns/demo/config.yaml"), "installed")["state"]
-    assert [item["id"] for item in state["done"]] == done[:2]
+    state = projection(home, "demo", config, "installed")["state"]
+    assert [item["id"] for item in state["done"]] == done[:3]
     assert sorted(item["id"] for item in state["doing"]) == sorted(doing)
-    assert [item["id"] for item in state["next"]] == upcoming[:2]
-    assert state["counts"] == {"done": 5, "doing": 12, "next": 5}
+    # Ready cards come before the to-do card; two created in the same second may come in either order.
+    queued = [(item["id"], item["status"], item["at"]) for item in state["next"]]
+    assert sorted(queued[:2]) == sorted((task, "ready", None) for task in ready) and queued[2] == (todo, "todo", None)
+    assert state["counts"] == {"done": 5, "doing": 12, "next": 3}
+
+    # With no card waiting, the scheduled posts and jobs are next.
+    with connect_closing(board=BOARD) as conn:
+        for task in (todo, *ready):
+            assert kanban_db.archive_task(conn, task)
+    state = projection(home, "demo", config, "installed")["state"]
+    assert [item["id"] for item in state["next"]] == upcoming[:3] and state["counts"]["next"] == 5
 
 
 def test_agents_read_a_compact_state_with_work_in_progress_first_and_full_counts(campaign):

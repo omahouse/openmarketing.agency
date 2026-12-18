@@ -2,9 +2,11 @@
 
 Nobody writes this state. It comes from three places, each read only:
 
-- the campaign's Kanban board: cards running, ready or blocked are ``doing``; cards completed in the last
-  ``DONE_DAYS`` days are ``done``. Cards OMA queues for its own bookkeeping (completion follow-ups and reviews, block
-  triage, plan-flow requests, publication delivery) are left out;
+- the campaign's Kanban board: cards with one of the ``Limits``' doing statuses are ``doing`` (running, ready or
+  blocked for the agents, only running for the Console), cards with one of its queued statuses (the Console's ready
+  and to-do cards) are ``next``; cards completed in the last ``DONE_DAYS`` days are ``done``. Cards OMA queues for
+  its own bookkeeping (completion follow-ups and reviews, block triage, plan-flow requests, publication delivery) are
+  left out;
 - its publications (``data.sqlite3``): approved or held posts still to go out are ``next``, posts being sent are
   ``doing``, posts published in the last ``DONE_DAYS`` days are ``done``, and drafts waiting for approval are counted;
 - its roles' scheduled jobs (each profile's ``cron/jobs.json``, read like the Console's schedules): each job's next
@@ -13,7 +15,8 @@ Nobody writes this state. It comes from three places, each read only:
 Each list holds at most its ``Limits`` entry, and every read is bounded at its source: the board and publication
 queries ask for that many rows and ``COUNT(*)`` gives each list's full size (``counts``). ``campaign-state``
 (``liaison``) and ``plan-tools`` show the agents' compact view (``AGENT_LIMITS``); the Console's campaign Overview
-shows every card in progress (``CONSOLE_LIMITS``) except blocked ones, which already wait for the person at its top.
+shows every running card (``CONSOLE_LIMITS``), and as Next the cards waiting their turn, or the scheduled posts and
+jobs when no card waits. Blocked cards already wait for the person at its top.
 """
 
 from contextlib import closing
@@ -36,19 +39,22 @@ from hermes_cli.sqlite_safe_read import connect_tracked
 
 @dataclass(frozen=True)
 class Limits:
-    """How many items each list holds (``None`` holds them all), and which card statuses count as doing."""
+    """How many items each list holds (``None`` holds them all), which card statuses count as doing, and which as
+    queued: queued cards are next, ahead of the scheduled posts and jobs, which show only when no card waits."""
     done: int | None
     doing: int | None
     next: int | None
     doing_statuses: tuple[str, ...] = ("running", "blocked", "ready")
+    queued_statuses: tuple[str, ...] = ()
 
 
 # Agents read several campaigns at once: the latest two done, the soonest two next, and what is in progress first.
 # Blocked cards are doing for them, with the reason they wait.
 AGENT_LIMITS = Limits(done=2, doing=10, next=2)
-# The person sees everything in progress on the Overview, with the latest and soonest two around it. Blocked cards
-# already wait for them at the top of the Overview, so Doing leaves them out.
-CONSOLE_LIMITS = Limits(done=2, doing=None, next=2, doing_statuses=("running", "ready"))
+# The person sees every running card on the Overview, with the latest three done and the next three to run around
+# it. A ready or to-do card hasn't started, so it is next. Blocked cards already wait for them at the top of the
+# Overview.
+CONSOLE_LIMITS = Limits(done=3, doing=None, next=3, doing_statuses=("running",), queued_statuses=("ready", "todo"))
 DONE_DAYS = 7
 _SUMMARY, _REASON = 160, 240
 # Cards OMA queues for itself around the real work: they would only repeat what the work cards and publications say.
@@ -109,7 +115,7 @@ class _Found:
 
 
 def _cards(home: Path, board: str, since: datetime, limits: Limits) -> _Found:
-    """Doing and done from the board, read only and never waiting on a busy writer."""
+    """Doing, done and queued (next) from the board, read only and never waiting on a busy writer."""
     with bind_profile_scope(home, hydrate_secrets=False):
         path = kanban_db.kanban_db_path(board=board).resolve()
     if not path.is_file():
@@ -119,6 +125,8 @@ def _cards(home: Path, board: str, since: datetime, limits: Limits) -> _Found:
     active_where = f"status IN ({','.join('?' for _ in limits.doing_statuses)}) AND {skip}"
     done_where = f"status = 'done' AND completed_at >= ? AND {skip}"
     active_args, done_args = (*limits.doing_statuses, *authors), (int(since.timestamp()), *authors)
+    queued_where = f"status IN ({','.join('?' for _ in limits.queued_statuses)}) AND {skip}"
+    queued_args = (*limits.queued_statuses, *authors)
     with closing(connect_tracked(path.as_uri() + "?mode=ro", uri=True, timeout=0.25, tracking_path=path)) as conn:
         conn.row_factory = sqlite3.Row
         active = [kanban_db.Task.from_row(row) for row in conn.execute(
@@ -128,9 +136,14 @@ def _cards(home: Path, board: str, since: datetime, limits: Limits) -> _Found:
         finished = [kanban_db.Task.from_row(row) for row in conn.execute(
             f"SELECT * FROM tasks WHERE {done_where} ORDER BY completed_at DESC, id LIMIT ?",
             (*done_args, _limit(limits.done)))]
+        queued = [kanban_db.Task.from_row(row) for row in conn.execute(
+            f"SELECT * FROM tasks WHERE {queued_where} ORDER BY CASE status WHEN 'ready' THEN 0 ELSE 1 END, "
+            "priority DESC, created_at, id LIMIT ?", (*queued_args, _limit(limits.next)),
+        )] if limits.queued_statuses else []
         counts = {"doing": conn.execute(f"SELECT COUNT(*) FROM tasks WHERE {active_where}", active_args).fetchone()[0],
                   "done": conn.execute(f"SELECT COUNT(*) FROM tasks WHERE {done_where}", done_args).fetchone()[0],
-                  "next": 0}
+                  "next": conn.execute(f"SELECT COUNT(*) FROM tasks WHERE {queued_where}", queued_args).fetchone()[0]
+                  if limits.queued_statuses else 0}
         doing = []
         for task in active:
             if task.status == "blocked":
@@ -138,7 +151,9 @@ def _cards(home: Path, board: str, since: datetime, limits: Limits) -> _Found:
                 doing.append({**_card(task, at), **({"reason": reason} if reason else {})})
             else:
                 doing.append(_card(task, _iso(task.started_at if task.status == "running" else task.created_at)))
-    return _Found(doing=doing, done=[_card(task, _iso(task.completed_at)) for task in finished], counts=counts)
+    # A queued card runs once a worker takes it, so it has no time of its own.
+    return _Found(doing=doing, done=[_card(task, _iso(task.completed_at)) for task in finished],
+                  next=[_card(task, None) for task in queued], counts=counts)
 
 
 def _publication(item: dict, status: str) -> dict:
@@ -209,8 +224,8 @@ def campaign_status(home: Path, campaign_id: str, config: dict, *, now: datetime
                     limits: Limits = AGENT_LIMITS) -> dict:
     """``{done, doing, next, counts, awaiting_approval, as_of}`` for an installed campaign. Each list holds at most
     its ``limits`` entry; ``counts`` says how many there are in all (done in the last ``DONE_DAYS`` days, every card
-    and post in progress, every upcoming post and job). A source that can't be read now (a busy or missing board,
-    unreadable publications) adds nothing rather than failing the read."""
+    and post in progress, every upcoming post and job, or every queued card when one waits). A source that can't be
+    read now (a busy or missing board, unreadable publications) adds nothing rather than failing the read."""
     now = (now or datetime.now(UTC)).astimezone(UTC).replace(microsecond=0)
     since = now - timedelta(days=DONE_DAYS)
     cards = _Found()
@@ -226,14 +241,17 @@ def campaign_status(home: Path, campaign_id: str, config: dict, *, now: datetime
         published = _Found()
     jobs = _jobs(home, campaign_id, config)
     running = [item for item in cards.doing if item["status"] == "running"]
+    # Cards waiting their turn come next; the scheduled posts and jobs show only when no card waits.
+    upcoming = (cards.next, cards.counts["next"]) if cards.counts["next"] else (
+        _soonest_first(published.next + jobs, limits.next), published.counts["next"] + len(jobs))
     return {
         "done": _newest_first(cards.done + published.done, limits.done),
         "doing": (running + published.doing + [item for item in cards.doing if item["status"] != "running"])[
             :limits.doing],
-        "next": _soonest_first(published.next + jobs, limits.next),
+        "next": upcoming[0],
         "counts": {"done": cards.counts["done"] + published.counts["done"],
                    "doing": cards.counts["doing"] + published.counts["doing"],
-                   "next": published.counts["next"] + len(jobs)},
+                   "next": upcoming[1]},
         "awaiting_approval": published.awaiting_approval,
         "as_of": now.isoformat(timespec="seconds"),
     }
