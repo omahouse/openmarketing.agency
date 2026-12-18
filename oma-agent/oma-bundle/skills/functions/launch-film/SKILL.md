@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 11
+version: 12
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) of the
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v11)
+# Launch film (v12)
 
 Read `references/contract-7.md` first. It defines the input, the spec, the programs and the gates.
 
@@ -81,8 +81,10 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
      The render stops and names what is missing, and when a film runs under 40 or over 75 seconds. In every 2.5
      seconds something happens (a click, typing, a row arriving, the camera moving on); the render names a longer hold.
    - Craft the render checks: the problem holds 3.5 seconds or more; nothing wraps a block (no drift, roll or scale
-     layer of the film's own: the blocks already keep every hold alive, and a turned layer softens every word); a
-     `<Cursor>` travels from a start point to the control it uses; the result is 160 px or more on one line.
+     layer of the film's own: every block already drifts, pushes and rolls through its holds, as a hand-held camera
+     does, so the film never sits still); a `<Cursor>` travels from a start point to the control it uses; the result
+     says the finding in words with its number inside ("A shared opening across 7 ads"), 120 px or more, never a bare
+     count ("7 of 20 ads").
    - No held view of a `<Screen>` slices a word or a control: the stage reads the capture's own pixels and names the
      edge and the box value that frames the line whole (or leaves it out). Apply it as given and render again.
    - A close-up frames the product's data, never an empty state: rows reading "No … collected", "—", "0 results" or a
