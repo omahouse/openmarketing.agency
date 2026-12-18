@@ -1,9 +1,10 @@
 """What a campaign's team did recently, is doing now and will do next, as the Console's campaign Overview shows it.
 
 The same live view ``campaign-state`` gives the agents (``oma_campaigns.campaign_status``), read from the campaign's
-board, publications and scheduled jobs; nothing here is saved. The Overview lists every card and post in progress
-except blocked cards (they wait for the person in its own deck), with the two latest done and the two soonest next,
-and each column's full count for its badge.
+board, publications and scheduled jobs; nothing here is saved. The Overview lists every running card and post going
+out, with the two latest done and, as next, the two cards to run next (ready, then to do) or, when no card waits, the
+two soonest scheduled posts and jobs; each column's badge gives its full count. Blocked cards are left out: they wait
+for the person in its own deck.
 """
 
 from pathlib import Path
