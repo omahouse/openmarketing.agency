@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { ChevronDown, Earth, MessageCircle, MoreHorizontal, Plus, Repeat2, Send, Share2, ThumbsUp } from "lucide-react";
 
 import { communityName, draftShape, personName } from "@/lib/draft-identity";
-import { Face, Folded, Icon, Media, OtherFace, Rich, Words, count, useAgo, who, type DraftEdit, type Item, type Target, type TheirPost } from "./parts";
+import { Face, Folded, Icon, Media, OtherFace, Rich, Slides, Words, count, useAgo, visuals, who, type DraftEdit, type Item, type Target, type TheirPost } from "./parts";
 
 type App = "linkedin" | "facebook";
 
@@ -55,6 +55,17 @@ function Post({ app, post, platform, community }: {
   </div>;
 }
 
+/**
+ * A Facebook post with several pictures, such as a maker's set of slides. The reviewer steps through each one whole,
+ * in order. The feed itself draws them as a grid; a tap opens them one by one.
+ */
+function FacebookSlides({ item }: { item: Item }) {
+  return <>
+    <Slides item={item} className="np-fd-slide" />
+    <p className="np-fd-note">In the feed, Facebook shows these as a grid. A tap opens them one by one, in this order.</p>
+  </>;
+}
+
 function Comment({ app, face, name, when, children, ours }: {
   app: App; face: ReactNode; name: string; when: string; children: ReactNode; ours?: boolean;
 }) {
@@ -89,7 +100,7 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
         </header>
         <Words className="np-fd-text" value={content.text} edit={edit} label="the post"
           show={(text) => <Folded lines={app === "linkedin" ? 3 : 5} label={app === "linkedin" ? "…more" : "See more"}><Rich text={text} /></Folded>} />
-        <Media item={item} className="np-fd-media" />
+        {app === "facebook" && visuals(item).length > 1 ? <FacebookSlides item={item} /> : <Media item={item} className="np-fd-media" />}
         <Acts app={app} />
       </div>
     </article>;
