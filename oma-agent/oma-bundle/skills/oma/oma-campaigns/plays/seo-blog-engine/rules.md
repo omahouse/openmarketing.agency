@@ -109,6 +109,7 @@ The card shows the page as it will look, so the publication holds the page and n
 - `content.fields`: the page fields the publisher sets, each as `{label, value}`, and for a live page with `current`, its value now: `URL` and `Title` (a live page; `Title` repeats `content.title` so the card shows the old title beside the new one), `Slug`, `Description`, `H1`, `Byline`, `Schema` (the JSON-LD types), and for a rewrite or refresh `Updated` and `Changelog`.
 - `content.text`: only what a reader sees on the page, in Markdown: `answer`, `disclosure`, `body_md`, the FAQ once, and `sources`. When `body_md` already ends with an FAQ section, that is the FAQ; else add `faq` as one `## FAQ` section. No line about the function, the gates, the items or the edit.
 - A title fix changes no words on the page, so its `content.text` is one sentence on what changes and why, and the publisher writes only the title and description fields. The body of a live page never goes back to the page from a card's text: a card's text can be cut to fit.
+- A refresh changes parts of the page, so its `content.text` is one sentence on what changes and why, and each part it changes is a field `Section: <heading>` (for a table row or an FAQ answer, name it, such as `Section: FAQ: How much does X cost?`), with `current` the text on the page now and `value` the new text. A part the page did not have has no `current`; a part it removes has an empty `value`. At most 15 such fields; a refresh that needs more is a rewrite. The publisher applies each field in place, finds the old text before it writes the new, and reads the page back.
 - `content.media`: the thumbnail, first (see "Thumbnails").
 - `checks`: the function and its version, the gates passed, the claim check, and the items used with their dates.
 - `rationale`: why this job, in plain words.
@@ -222,6 +223,7 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - A new page for a query that another page of the site already answers.
 - Pages from one template that repeat most of each other's sentences ("Open-source X alternative" for X after X).
 - A page body written back from a card's text.
+- A refresh saved as a whole new body instead of the parts it changes.
 - An "Updated" or changelog date in the future, or different from the day the page went live.
 - Two H1s on a page: the theme's post title and one more in the body.
 - A title fix or a rewrite of a page whose title or text changed in the last 42 days.
