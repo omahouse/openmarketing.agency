@@ -73,3 +73,13 @@ test("a new page keeps the article look and shows a thumbnail saved as the cover
   assert.match(html, /min read/);
   assert.match(html, /class="np-blog-cover" src="https:\/\/cdn\.example\.com\/cover\.jpg" alt="Clay easels"/);
 });
+
+test("a live page's slug left out of the draft is read from the live address, so it does not show as changed", () => {
+  const changes = fieldChanges([f("URL", url), f("Slug", "slides-for-a-talk", null), f("Title", "New title", "Old title")]);
+  const slug = changes.find(({ label }) => label === "Slug");
+  assert.equal(slug?.changed, false);
+  assert.equal(slug?.current, "slides-for-a-talk");
+  assert.equal(editKind(changes, "One sentence.", false), "title");
+  const moved = fieldChanges([f("URL", url), f("Slug", "new-slides", null)]).find(({ label }) => label === "Slug");
+  assert.equal(moved?.changed, true, "a different slug is still a change");
+});

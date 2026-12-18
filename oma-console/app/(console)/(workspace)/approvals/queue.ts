@@ -5,6 +5,7 @@
  * look at why they didn't go out.
  */
 
+import { livePageEdit } from "@/lib/page-edit";
 import { goesOutAt, missedTime, shortWhen, wasDueAt } from "@/lib/campaign-overview";
 import {
   answersSomeone, draftChannel, draftPlace, draftShape, draftSummary, personName, sendVerb, shapeWord,
@@ -152,7 +153,8 @@ export function rowTimes(row: Row, now: number): { short: string; long: string }
   const at = item.delivery === "person" ? null : time(item.scheduledAt);
   if (at !== null && at > now && toApprove(item)) {
     const shape = draftShape(item);
-    const verb = shape === "newsletter" ? "goes to subscribers" : shape === "video" || shape === "article" ? "goes live" : "goes out";
+    const verb = livePageEdit(item) ? "changes the page"
+      : shape === "newsletter" ? "goes to subscribers" : shape === "video" || shape === "article" ? "goes live" : "goes out";
     return { short: shortWhen(new Date(at), new Date(now)), long: `${verb} ${goesOutAt(new Date(at), new Date(now))}` };
   }
   // Its time passed while it waited: it goes out the moment it's approved, unless the reviewer picks a new time.

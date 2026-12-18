@@ -38,8 +38,22 @@ export function livePageEdit(item: Pick<Draft, "platform" | "kind"> & { content:
   return (blogs.has(item.platform) || docsPage(item)) && changesLivePage(item.content.fields);
 }
 
+/** The last part of a page address: the slug a live page has now, when the draft does not say it. */
+function slugOf(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).pathname.split("/").filter(Boolean).pop() ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function fieldChanges(fields: readonly PageField[]): FieldChange[] {
+  // A live page always has a slug: when the draft leaves out its value now, it is the last part of the live address.
+  const liveUrl = fields.find((field) => key(field.label) === "url")?.current;
   return fields.map((field) => {
+    const derived = field.current == null && key(field.label) === "slug" ? slugOf(liveUrl) : null;
+    if (derived !== null) field = { ...field, current: derived };
     const added = field.current == null;
     return {
       ...field, place: placeOf(field.label), section: sectionLabel(field.label), added,
