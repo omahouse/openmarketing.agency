@@ -25,7 +25,7 @@ def _profile(path: Path, model, soul: str) -> Path:
 
 def test_startup_adopts_existing_profiles_and_bundles_default_only_skills(tmp_path, monkeypatch):
     from agent.runtime_scope import bind_profile_scope
-    from agent.skill_selection import OMA_DEFAULT_ONLY_SKILLS, OMA_RETIRED_SKILLS
+    from agent.skill_selection import OMA_DEFAULT_STARTER_SKILLS, OMA_RETIRED_LEAD_SKILLS, OMA_RETIRED_SKILLS
     from hermes_cli.oma_campaigns.standalone import seed_standalone_agents
     from tools import skills_tool
     import json
@@ -39,10 +39,12 @@ def test_startup_adopts_existing_profiles_and_bundles_default_only_skills(tmp_pa
     seed_standalone_agents(tmp_path, install_dir=source)
     records = tmp_path / "oma" / "agents"
     default, ops = (records / role for role in ("default", "maintenance"))
-    refs = OMA_DEFAULT_ONLY_SKILLS - OMA_RETIRED_SKILLS
+    refs = OMA_DEFAULT_STARTER_SKILLS
     saved = read_mapping(default / "config.yaml")
     assert saved["model"] == "openrouter/test-model" and saved["campaign_id"] is None
     assert saved["oma_skills"] == [*sorted(refs), "humanizer"]
+    for name in OMA_RETIRED_SKILLS | OMA_RETIRED_LEAD_SKILLS:  # Retired skills are never listed or installed.
+        assert not (tmp_path / "skills" / "oma" / name).exists()
     assert read_mapping(ops / "config.yaml")["oma_skills"] == ["humanizer"]
     for name in refs:
         # OpenUI isn't an OMA skill: it ships under skills/ui and installs outside the profile's oma/ folder.
