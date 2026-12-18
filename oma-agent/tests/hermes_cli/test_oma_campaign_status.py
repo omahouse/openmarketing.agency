@@ -171,7 +171,7 @@ def _upcoming(home, now: datetime, count: int) -> list[str]:
     return posts
 
 
-def test_the_console_overview_shows_three_done_running_doing_and_three_queued_before_scheduled(campaign):
+def test_the_console_overview_shows_three_done_running_doing_and_next_cards_then_posts_then_jobs(campaign):
     from hermes_cli.oma_workspace.team_state import projection
 
     home, source = campaign
@@ -198,14 +198,26 @@ def test_the_console_overview_shows_three_done_running_doing_and_three_queued_be
     # Ready cards come before the to-do card; two created in the same second may come in either order.
     queued = [(item["id"], item["status"], item["at"]) for item in state["next"]]
     assert sorted(queued[:2]) == sorted((task, "ready", None) for task in ready) and queued[2] == (todo, "todo", None)
-    assert state["counts"] == {"done": 5, "doing": 12, "next": 3}
+    assert state["counts"] == {"done": 5, "doing": 12, "next": 8}
 
-    # With no card waiting, the scheduled posts and jobs are next.
+    # With one card left, the posts going out fill Next, and a sooner scheduled job still comes last.
+    cron = home / "profiles/demo__orchestrator/cron"
+    cron.mkdir(parents=True, exist_ok=True)
+    (cron / "jobs.json").write_text(json.dumps({"jobs": [
+        {"id": "native-1", "oma_job_id": "sample", "name": "sample", "state": "scheduled", "enabled": True,
+         "next_run_at": (now + timedelta(hours=1)).isoformat()}]}), encoding="utf-8")
     with connect_closing(board=BOARD) as conn:
-        for task in (todo, *ready):
+        for task in (todo, ready[0]):
             assert kanban_db.archive_task(conn, task)
     state = projection(home, "demo", config, "installed")["state"]
-    assert [item["id"] for item in state["next"]] == upcoming[:3] and state["counts"]["next"] == 5
+    assert [item["id"] for item in state["next"]] == [ready[1], *upcoming[:2]]
+    assert state["counts"]["next"] == 7
+
+    # With no card waiting, the posts come before the job.
+    with connect_closing(board=BOARD) as conn:
+        assert kanban_db.archive_task(conn, ready[1])
+    state = projection(home, "demo", config, "installed")["state"]
+    assert [item["id"] for item in state["next"]] == upcoming[:3] and state["counts"]["next"] == 6
 
 
 def test_agents_read_a_compact_state_with_work_in_progress_first_and_full_counts(campaign):
