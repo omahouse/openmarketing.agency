@@ -6,8 +6,10 @@ or scratch clone that boots the agent therefore commits a full environment (venv
 PM runtime, ~200 MB each), and nothing removed it when the tree was deleted: one developer
 host carried 402 such orphans (80 GB) after a fortnight of worktree campaigns.
 
-The state dir records the checkout it belongs to in ``inputs/.project-root`` (written by
-:func:`pm.environments.record_activation_inputs`). A missing path alone does not prove the
+The state dir records the checkout it belongs to in ``inputs/.project-root`` (written by every
+sync and PM pin, :func:`pm.environments.record_install_owner`). A state from before every sync
+wrote it has no record; it is left alone unless its own environments prove that it belongs to a
+removed OMA release (``_release_checkout``). A missing path alone does not prove the
 checkout is gone: a data root shared with a container (``-v ~/.hermes:/opt/data``) or an
 unmounted volume records paths this process cannot see. So a dir is an orphan only when its
 checkout sat where this process can see that it was deleted -- under the data root that owns
@@ -19,7 +21,7 @@ PM runtime generation lease.
 A checkout elsewhere (``~/.cache/review-1/head``, a scratch clone outside the data root) can never
 be proved deleted, so its missing checkout alone would keep the state forever. It is reclaimed
 once the state has also gone unused for ``worktrees.install_state_retention_days``: every sync
-recreates ``inputs/`` and every launch takes a generation lease (moving its
+moves ``inputs/`` and every launch takes a generation lease (moving its
 dir under ``leases/``), so a checkout that still exists behind a mount boundary and is used at all
 keeps its state. One unused for longer is rebuilt by ``hermes pm repair`` / the next activation.
 """
@@ -33,6 +35,7 @@ import shutil
 import time
 from pathlib import Path
 
+from pm.environments import install_key, record_install_owner
 from pm.filesystem import long_root
 
 logger = logging.getLogger(__name__)
@@ -88,28 +91,83 @@ def _retention_seconds(data_root: Path) -> float | None:
     return days * 86400 if isinstance(days, (int, float)) and days > 0 else None
 
 
-def _is_orphan(state: Path, data_root: Path, retention: float | None) -> bool:
+# The checkout folder names a native OMA release may use (scripts.bundles.native_prepared).
+_RELEASE_REPO_NAMES = ("oma-agent", "hermes-agent")
+
+
+def _venv_home(config: Path) -> Path | None:
+    """The base interpreter folder a venv's ``pyvenv.cfg`` names."""
+    try:
+        lines = config.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        return None
+    for line in lines:
+        key, _, value = line.partition("=")
+        if key.strip() == "home" and value.strip():
+            return Path(value.strip())
+    return None
+
+
+def _release_checkout(state: Path, data_root: Path) -> Path | None:
+    """The OMA release checkout a state with no record belongs to, or ``None`` without proof.
+
+    A release builds its environments on its own Python, so their ``pyvenv.cfg`` names
+    ``releases/<release>/tools/...``. The checkout in that release folder owns the state only
+    when its install key is the state's name: the key hashes the checkout path, so a match proves
+    it. A state whose environments name anything else stays unclaimed."""
+    releases = data_root.parent / "agent-runtime" / "releases"
+    generations = state / "environments"
+    if not releases.is_dir() or not generations.is_dir():
+        return None
+    releases = releases.resolve()
+    for generation in sorted(generations.iterdir()):
+        home = _venv_home(generation / "venv" / "pyvenv.cfg")
+        if home is None or not home.is_absolute():
+            continue
+        home = home.resolve()
+        if not home.is_relative_to(releases) or home == releases:
+            continue
+        release = releases / home.relative_to(releases).parts[0]
+        for name in _RELEASE_REPO_NAMES:
+            if install_key(release / name) == state.name:
+                return release / name
+    return None
+
+
+def _owner(state: Path, data_root: Path) -> Path | None:
+    """The checkout *state* belongs to: its record, else a removed-release proof."""
     record = state / "inputs" / ".project-root"
-    if not state.is_dir() or not record.is_file():
-        return False
+    if not record.is_file():
+        return _release_checkout(state, data_root)
     try:
         root = record.read_text(encoding="utf-8-sig").strip()
     except OSError:
-        return False
-    if not root or Path(root).exists():
-        return False
-    return _provably_deleted(Path(root), data_root) or (
-        retention is not None and time.time() - _last_used(state) > retention)
+        return None
+    return Path(root) if root else None
+
+
+def _orphan_root(state: Path, data_root: Path, retention: float | None) -> Path | None:
+    """The missing checkout that makes *state* an orphan, or ``None`` when it is not one."""
+    if not state.is_dir():
+        return None
+    root = _owner(state, data_root)
+    if root is None or root.exists():
+        return None
+    if _provably_deleted(root, data_root) or (
+            retention is not None and time.time() - _last_used(state) > retention):
+        return root
+    return None
 
 
 def orphan_install_states(installs: Path) -> list[Path]:
     """State dirs whose recorded checkout is provably deleted, or missing and unused past the
-    retention period. Dirs without a record, and dirs whose checkout exists, are left alone."""
+    retention period. Dirs whose checkout exists, and dirs without a record that are not proved to
+    belong to a removed OMA release, are left alone."""
     if not installs.is_dir():
         return []
     data_root = installs.resolve().parent
     retention = _retention_seconds(installs.parent)
-    return [state for state in sorted(installs.iterdir()) if _is_orphan(state, data_root, retention)]
+    return [state for state in sorted(installs.iterdir()) if _orphan_root(state, data_root, retention) is not None]
 
 
 @contextlib.contextmanager
@@ -166,6 +224,19 @@ def _remove_contents(state: Path) -> bool:
     return not any(child.name not in _KEPT_UNTIL_LAST for child in state.iterdir())
 
 
+def _keeps_record(state: Path, root: Path) -> bool:
+    """Give a state proved by its environments the record they prove, before they are removed:
+    a removal that stops part-way may take the proof with it. A record already there is left
+    untouched (moving it would restart the retention clock for the retry)."""
+    if (state / "inputs" / ".project-root").is_file():
+        return True
+    try:
+        record_install_owner(state, root)
+    except OSError:
+        return False
+    return True
+
+
 def collect_orphan_install_states(installs: Path) -> list[Path]:
     """Remove every unheld orphan state dir under *installs*; returns what was removed.
 
@@ -177,10 +248,14 @@ def collect_orphan_install_states(installs: Path) -> list[Path]:
     data_root = installs.resolve().parent
     retention = _retention_seconds(installs.parent)
     removed: list[Path] = []
-    for state in [s for s in sorted(installs.iterdir()) if _is_orphan(s, data_root, retention)]:
+    for state in [s for s in sorted(installs.iterdir()) if _orphan_root(s, data_root, retention) is not None]:
         with _install_lock(state) as locked:
-            if not locked or not _is_orphan(state, data_root, retention) or _leased(state):
+            root = _orphan_root(state, data_root, retention) if locked else None
+            if root is None or _leased(state):
                 logger.debug("orphan install state %s is held or back in use; skipped", state.name)
+                continue
+            if not _keeps_record(state, root):
+                logger.debug("orphan install state %s cannot take its record; skipped", state.name)
                 continue
             emptied = _remove_contents(state)
             if emptied:  # still under the lock: only the record is left, so it goes last
