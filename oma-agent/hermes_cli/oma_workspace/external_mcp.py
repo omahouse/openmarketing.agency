@@ -24,6 +24,7 @@ from utils import atomic_write_text
 from . import external_mcp_oauth
 from .errors import WorkspaceError
 from .integration_bindings import _read_private, private_directory
+from .links import campaign_path, link
 
 ADMIN_PATH = "/workspace/external-mcps"
 ADMIN_HEADER = "X-OMA-External-MCP-Admin"
@@ -120,6 +121,12 @@ def admin_allowed(home: Path, values: list[str]) -> bool:
     key = _key(home)
     return bool(key and len(values) == 1 and re.fullmatch(r"[a-f0-9]{64}", values[0])
                 and compare_digest(key, values[0]))
+
+
+def console_only(home: Path, campaign_id: str) -> str:
+    """The refusal for connecting a registered External MCP without the Console's admin proof."""
+    return ("Only the owner can connect a registered External MCP to a campaign, in the Console: "
+            + link(campaign_path(campaign_id, "tools"), home))
 
 
 def _registry_path(home: Path) -> Path:

@@ -29,13 +29,14 @@ def _match_user_deny_rule(command: str) -> str | None:
     yolo"). Case-insensitive, run over the same normalized/deobfuscated variants
     the dangerous-pattern detector uses so quoting tricks (``r\\m``,
     ``git st""atus``) can't sidestep a rule."""
+    from hermes_cli.config_home import OMA_PRIVATE_DENIED_COMMANDS
     try:
         deny_patterns = _ctx._get_approval_config().get("deny") or []
     except Exception:
-        return None
-    globs = [p.strip() for p in deny_patterns if isinstance(p, str) and p.strip()]
-    if not globs:
-        return None
+        deny_patterns = []
+    # OMA's private-key globs hold on every command, also when the saved list predates them.
+    globs = list(dict.fromkeys([*OMA_PRIVATE_DENIED_COMMANDS,
+                                *(p.strip() for p in deny_patterns if isinstance(p, str) and p.strip())]))
     for command_variant in _deny_command_variants(command):
         candidate = command_variant.lower().strip()
         for pattern in globs:
@@ -46,6 +47,12 @@ def _match_user_deny_rule(command: str) -> str | None:
 
 def _user_deny_block_result(pattern: str) -> dict:
     """Build the standard block result for an ``approvals.deny`` match."""
+    from hermes_cli.config_home import OMA_PRIVATE_DENIED_COMMANDS
+    if pattern in OMA_PRIVATE_DENIED_COMMANDS:
+        return {"approved": False, "user_deny": True, "message": (
+            "BLOCKED: this command names OMA's private keys or connection credentials, which only the Workspace "
+            "and the Console use. Do NOT retry it another way (a script, an import, another path). When a check "
+            "refused an action, tell the owner in one line what to do in the Console, with the link to the screen.")}
     return {"approved": False, "user_deny": True, "message": (
         f"BLOCKED: this command matches the user-defined deny rule "
         f"'{pattern}' (approvals.deny in config.yaml). It cannot be "
