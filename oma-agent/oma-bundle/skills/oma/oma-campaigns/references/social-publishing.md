@@ -117,6 +117,8 @@ Every refusal is one of five kinds:
 
 An unclear outcome, such as a timeout, is checked on the platform before anything else. Never send twice.
 
+A `finish` with `next_step` `manual`, `wait_for_message`, `reconnect`, `needs_input` or `account_password` leaves the publication approved and OMA blocks the delivery card with the error: the card is where the delivery stands. The owner tries the same approved copy again on that card, now or at a time they pick, or drops it, in Approvals. Stop the run there: don't complete, block or retry that card, and nobody drafts a replacement. `revise`, `already_listed`, `paid_only`, `sign_in_only`, `site_broken`, `captcha_only` and an error without a next step are final.
+
 When a person must act, use the [blocked-work handoff](../channels/README.md#when-only-a-person-can-unblock-the-work). For a permitted manual reply, include the original message link and the approved reply; a handoff never bypasses a pending OMA decision.
 
 ## Public questions

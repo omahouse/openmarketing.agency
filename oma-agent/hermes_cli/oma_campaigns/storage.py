@@ -77,6 +77,10 @@ def _initialize(path: Path, legacy: Path | None) -> None:
 
 def _enable_publication_drafts(conn: sqlite3.Connection) -> None:
     definition = conn.execute("SELECT sql FROM sqlite_schema WHERE name = 'publications' AND type = 'table'").fetchone()
+    if "'blocked'" in definition[0]:
+        # An unreleased build stored a delivery blocked on its owner as status `blocked`; where a delivery stands now
+        # lives on its card only. Such a record is settled as failed (a person's answer still reopens it).
+        conn.execute("UPDATE publications SET status = 'failed' WHERE status = 'blocked'")
     if "'draft'" in definition[0]:
         return
     # Rebuild only the publication tables to widen their CHECK constraint. The caller's

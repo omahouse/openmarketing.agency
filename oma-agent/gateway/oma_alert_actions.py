@@ -313,7 +313,7 @@ def _actor(name: str, platform: str) -> str:
 
 def _approve(home: Path, record: dict, actor: str) -> ActionResult:
     from agent.runtime_scope import bind_profile_scope
-    from hermes_cli.oma_campaigns.publications import PublicationError, approve_publication
+    from hermes_cli.oma_campaigns.publications import SCHEDULE_EXPIRED, PublicationError, approve_publication
 
     campaign, publication, revision = record["key"]
     version = record.get("schedule_version") or None
@@ -322,6 +322,9 @@ def _approve(home: Path, record: dict, actor: str) -> ActionResult:
             result = approve_publication(home, campaign, publication, revision, actor, schedule_version=version,
                                          require_pending=True)
     except PublicationError as exc:
+        # An expired release time needs a new one (or Post now), which only Approvals offers: say so and stop.
+        if exc.code == SCHEDULE_EXPIRED:
+            return ActionResult(False, f"{exc} Open Approvals in OMA to pick one.", final=True)
         return ActionResult(False, str(exc), final=exc.status == 404)
     when = result.get("scheduled_at")
     detail = f"It will publish at {when}." if when else "It is queued for publishing."
@@ -346,6 +349,7 @@ def _task(home: Path, record: dict, actor: str, action: str, body: str) -> Actio
                 return ActionResult(True, f"💬 Comment added by {actor}.")
             if task.status != "blocked":
                 return ActionResult(False, "This task is no longer blocked.", final=True)
+            # A delivery card blocked on its owner is tried again by unblocking it: the same card runs again.
             if not kanban_db.unblock_task(conn, task_id, expected_block_event_id=block_event_id):
                 current = kanban_db.get_task(conn, task_id)
                 if current is None or current.status != "blocked":

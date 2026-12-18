@@ -32,6 +32,8 @@ def _state(status: str, attempt: dict | None, result: dict | None) -> str:
     if status == "published":
         # An API board confirmed the launch is live; a browser launch is recorded once it is on the board.
         return "live" if attempt and attempt.get("state") == "live" else "launched"
+    if status == "approved" and isinstance(result, dict) and result.get("error"):
+        return "needs you"  # its last try stopped on an error, and its card waits for the owner
     if status == "failed":
         if isinstance(result, dict) and result.get("next_step") == "already_listed":
             return "already launched"

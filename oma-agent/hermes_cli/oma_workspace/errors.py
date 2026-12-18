@@ -2,9 +2,11 @@
 
 
 class WorkspaceError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, *, code=None):
         super().__init__(message)
         self.status = status
+        # A stable reason the client can act on (``schedule_expired``), beside the message it shows.
+        self.code = code
 
 
 def reply_with(handler, call) -> None:

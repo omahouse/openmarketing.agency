@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from hermes_cli.oma_campaigns.publications import _task_body
+from hermes_cli.oma_campaigns.publication_tasks import _task_body
 
 
 def test_publisher_task_uses_runtime_launcher():

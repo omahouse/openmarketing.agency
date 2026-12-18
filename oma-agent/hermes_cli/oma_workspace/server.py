@@ -1713,44 +1713,37 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
         available = False
     if not available:
         raise WorkspaceError(503, "Campaign publications are unavailable in this agent image.")
-    from hermes_cli.oma_campaigns.publications import (
-        PublicationError, answer_publication, approve_publication, change_publication_schedule, delete_publication,
-        edit_publication, finish_person_step, list_publications, person_posted, post_publication_now,
-    )
+    from hermes_cli.oma_campaigns import publication_retry as retry, publications as pub
 
+    # operation -> (handler, required fields, optional fields)
+    updates = {
+        "schedule": (pub.change_publication_schedule, {"revision", "schedule_version", "status", "scheduled_at"}, set()),
+        "post-now": (pub.post_publication_now, {"revision", "schedule_version", "status", "approver"}, set()),
+        "approve": (pub.approve_publication, {"revision", "approver"}, {"schedule_version", "account_id"}),
+        "answer": (pub.answer_publication, {"revision", "approver", "answers"}, set()),
+        "person-done": (pub.finish_person_step, {"revision", "approver"}, set()),
+        "delete": (pub.delete_publication, {"revision", "approver"}, {"reason"}),
+        "posted": (pub.person_posted, {"revision", "approver"}, {"url"}),
+        "edit": (pub.edit_publication, {"revision", "approver", "text"}, {"title"}),
+        # A blocked delivery: try the same approved copy again (now, or at scheduled_at), or drop it.
+        "retry": (retry.retry_blocked_publication, {"revision", "approver", "result_digest"}, {"scheduled_at"}),
+        "drop": (retry.drop_blocked_publication, {"revision", "approver", "result_digest"}, set()),
+    }
     try:
         if publication_id is not None:
-            if not isinstance(request, dict):
+            handler, required, optional = updates.get(operation, (None, set(), set()))
+            if handler is None or not isinstance(request, dict) or not required <= set(request) <= required | optional:
                 raise WorkspaceError(422, "Invalid publication update request.")
-            fields = set(request)
-            scope = (root.parent, campaign_id, publication_id)
-            expected = {"revision", "schedule_version", "status"}
-            if operation == "schedule" and fields == expected | {"scheduled_at"}:
-                return change_publication_schedule(*scope, **request)
-            if operation == "post-now" and fields == expected | {"approver"}:
-                return post_publication_now(*scope, **request)
-            if operation == "approve" and fields - {"schedule_version", "account_id"} == {"revision", "approver"}:
-                return approve_publication(*scope, **request)
-            if operation == "answer" and fields == {"revision", "approver", "answers"}:
-                return answer_publication(*scope, **request)
-            if operation == "person-done" and fields == {"revision", "approver"}:
-                return finish_person_step(*scope, **request)
-            if operation == "delete" and fields - {"reason"} == {"revision", "approver"}:
-                return delete_publication(*scope, **request)
-            if operation == "posted" and fields - {"url"} == {"revision", "approver"}:
-                return person_posted(*scope, **request)
-            if operation == "edit" and fields - {"title"} == {"revision", "approver", "text"}:
-                return edit_publication(*scope, **request)
-            raise WorkspaceError(422, "Invalid publication update request.")
+            return handler(root.parent, campaign_id, publication_id, **request)
         params = parse_qs(query, keep_blank_values=True, max_num_fields=3)
         if set(params) - {"before", "limit", "id"} or any(len(values) != 1 for values in params.values()) or any(
             not re.fullmatch(r"[a-f0-9]{32}" if key == "id" else r"[0-9]{1,16}", values[0]) for key, values in params.items()
         ):
             raise WorkspaceError(422, "Invalid publications page.")
-        return list_publications(root.parent, campaign_id, **{
+        return pub.list_publications(root.parent, campaign_id, **{
             key: values[0] if key == "id" else int(values[0]) for key, values in params.items()})
-    except PublicationError as exc:
-        raise WorkspaceError(exc.status, str(exc)) from None
+    except pub.PublicationError as exc:
+        raise WorkspaceError(exc.status, str(exc), code=exc.code) from None
     except ValueError:
         raise WorkspaceError(422, "Invalid publication request or campaign record.") from None
     except (OSError, sqlite3.Error):
@@ -2923,7 +2916,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             else:
                 self.reply(202, result)
             return
-        approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|schedule|post-now|answer|person-done|posted|edit|delete)", self.path)
+        approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|schedule|post-now|answer|person-done|posted|edit|delete|retry|drop)", self.path)
         preview_asset = re.fullmatch(r"/workspace/previews/([a-z0-9-]{1,64})/([a-z0-9-]{1,64})", self.path)
         live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/browser", self.path)
         listing_account = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/account", self.path)
@@ -3013,7 +3006,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError):
             self.reply(400, {"message": "Invalid workspace request."})
         except WorkspaceError as error:
-            self.reply(error.status, {"message": str(error)})
+            self.reply(error.status, {"message": str(error), **({"code": error.code} if error.code else {})})
         except OSError:
             self.reply(503, {"message": "Could not read the agent workspace."})
         else:

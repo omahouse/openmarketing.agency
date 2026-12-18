@@ -4,7 +4,7 @@ import pytest
 
 from hermes_cli import kanban_db, plugins
 from hermes_cli.kanban_db_connect import connect_closing
-from hermes_cli.oma_campaigns import merge_guard, publications
+from hermes_cli.oma_campaigns import merge_guard, publication_tasks, publications
 
 MERGE = {"owner": "acme", "repo": "site", "pull_number": 42}
 
@@ -56,7 +56,7 @@ def card(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     with connect_closing() as conn:
         task = kanban_db.create_task(conn, title="Merge pull request #42", created_by=publications.MERGE_AUTHOR, assignee="demo__publisher",
-                                     body=publications._merge_body("42", "acme/site", "https://github.com/acme/site/pull/42"))
+                                     body=publication_tasks._merge_body("42", "acme/site", "https://github.com/acme/site/pull/42"))
     monkeypatch.setattr("agent.delegation_context.owned_kanban_task", lambda: task)
 
     def comment(author, body):

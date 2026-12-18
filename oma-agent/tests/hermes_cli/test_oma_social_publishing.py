@@ -12,7 +12,7 @@ from hermes_cli import kanban_db
 from hermes_cli.config import atomic_config_write
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_dispatch import dispatch_once
-from hermes_cli.oma_campaigns import platform_rules, publications
+from hermes_cli.oma_campaigns import platform_rules, publication_tasks, publications
 from hermes_cli.oma_campaigns.source import read_mapping
 from tests import oma_campaign_fixtures
 
@@ -260,7 +260,7 @@ def test_a_platform_limit_holds_the_card_until_its_reset_time_then_hands_it_back
                                         {"error": "Window closed.", "next_step": "later"})
     failed = publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
                                              {"error": "Messaging window closed.", "next_step": "manual"})
-    assert failed["status"] == "failed" and failed["result"] == {"error": "Messaging window closed.", "next_step": "manual"}
+    assert failed["status"] == "approved" and failed["result"] == {"error": "Messaging window closed.", "next_step": "manual"}
 
 
 def test_agents_are_told_how_to_pick_accounts_media_and_waits(bundle):
@@ -276,7 +276,7 @@ def test_agents_are_told_how_to_pick_accounts_media_and_waits(bundle):
     assert "If media is missing, make a simpler compatible asset" in writer
     assert "invite the person to message the brand" in writer
     assert "do not compare it with the brand" in publisher and "Never drop media" in publisher
-    body = publications._task_body("pub-example", 3)
+    body = publication_tasks._task_body("pub-example", 3)
     assert "`hermes --run-module hermes_cli.oma_campaigns.publications retry pub-example 3`" in body
     assert "Do not wait or loop inside this run" in body
 

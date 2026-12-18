@@ -8,7 +8,7 @@ from hermes_cli.config import atomic_config_replace, atomic_config_write
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_dispatch import dispatch_once
-from hermes_cli.oma_campaigns import connection_state, directory_ledger, directory_listings, publications
+from hermes_cli.oma_campaigns import connection_state, directory_ledger, directory_listings, publication_tasks, publications
 from hermes_cli.oma_campaigns.directory_provider import DirectoryProviderError
 from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_workspace.channel_actions import ChannelActions
@@ -446,7 +446,7 @@ def test_missing_form_details_are_asked_once_and_requeue_every_listing_they_unbl
         _browser_listing_needs(home, "dodopayments-com", None)
     first = _browser_listing_needs(home, "tracxn-com", [founded])
     second = _browser_listing_needs(home, "feedough-com", [founded, city])
-    assert first["status"] == "failed" and first["result"]["questions"] == [founded]
+    assert first["status"] == "approved" and first["result"]["questions"] == [founded]
     assert "publications facts" in _task_body(first) and "needs_input" in _task_body(first)
     with pytest.raises(publications.PublicationError, match="Answer every question"):
         publications.answer_publication(home, "demo", first["id"], 1, "operator", {founded: " "})
@@ -456,7 +456,7 @@ def test_missing_form_details_are_asked_once_and_requeue_every_listing_they_unbl
     assert answered["content"] == first["content"] and answered["approval"]["by"] == "operator"
     assert publications.listing_facts(home, "demo") == {founded: "March 2026"}
     # The city is still unknown, so the second listing keeps waiting for its own answer.
-    assert publications.get_publication(home, "demo", PUBLISHER, second["id"])["status"] == "failed"
+    assert publications.get_publication(home, "demo", PUBLISHER, second["id"])["status"] == "approved"
     with pytest.raises(publications.PublicationError, match="not waiting"):
         publications.answer_publication(home, "demo", first["id"], 2, "operator", {founded: "x"})
     from hermes_cli.oma_workspace.server import WorkspaceError, campaign_publications
@@ -491,7 +491,7 @@ def test_the_publisher_fills_what_it_can_work_out_and_its_answers_requeue_waitin
     reopened = publications.get_publication(home, "demo", PUBLISHER, waiting["id"])
     assert reopened["status"] == "approved" and reopened["revision"] == 2
     assert reopened["approval"]["by"] == waiting["approval"]["by"]
-    assert publications.get_publication(home, "demo", PUBLISHER, still["id"])["status"] == "failed"
+    assert publications.get_publication(home, "demo", PUBLISHER, still["id"])["status"] == "approved"
     assert publications.listing_facts(home, "demo") == {competitors: "Availity, Cohere Health, Infinitus"}
 
 
@@ -529,10 +529,10 @@ def test_captcha_directories_are_tried_first_and_wait_for_the_end_only_after_fai
     assert "`captcha_only`" in body and "person-step" not in body and "2+3" in body
     assert "never solve" not in body and "browser_vision" in body and "CAPSOLVER" not in body
     assert body.index("new Camofox tab") < body.index("`captcha_only`")
-    assert "person-step" in publications._task_body("a" * 32, 1, web_listing=True)
+    assert "person-step" in publication_tasks._task_body("a" * 32, 1, web_listing=True)
     # Directory listings and launch boards both work in Camofox, with the same CAPTCHA steps.
-    for card in (publications._web_listing_body("a" * 32, 1), publications._web_launch_body("a" * 32, 1, "peerlist")):
-        assert publications.CAMOFOX_BROWSER_GUIDANCE in card and "browser_vision" in card and "CAPSOLVER" not in card
+    for card in (publication_tasks._web_listing_body("a" * 32, 1), publication_tasks._web_launch_body("a" * 32, 1, "peerlist")):
+        assert publication_tasks.CAMOFOX_BROWSER_GUIDANCE in card and "browser_vision" in card and "CAPSOLVER" not in card
         assert "click its checkbox in Camofox" in card
         # Clearing it is part of the job: a fresh tab and a later second round come before any person or skip.
         assert "not a reason to stop" in card and "new Camofox tab" in card
@@ -557,9 +557,9 @@ def test_captcha_directories_are_tried_first_and_wait_for_the_end_only_after_fai
 
 def test_a_saas_page_listing_leaves_the_key_to_oma(directory_campaign):
     home, _ = directory_campaign
-    body = publications._task_body("a" * 32, 1, directory_listing=True, listing_platform="saas-page")
+    body = publication_tasks._task_body("a" * 32, 1, directory_listing=True, listing_platform="saas-page")
     assert "creates the key" in body and "launch-saas-page-key" not in body and "directory-submit" in body
-    other = publications._task_body("a" * 32, 1, directory_listing=True, listing_platform="curlship")
+    other = publication_tasks._task_body("a" * 32, 1, directory_listing=True, listing_platform="curlship")
     assert "SaaS Page" not in other
 
 def _task_body(publication):
@@ -649,6 +649,25 @@ def test_a_browser_listing_cut_off_mid_delivery_is_taken_over_by_its_cards_next_
     finished = publications.finish_publication(home, "demo", PUBLISHER, publication_id, 1, token,
                                                {"provider_id": "tracxn-com:demo", "url": "https://tracxn.com/d/demo"})
     assert finished["status"] == "published"
+
+
+def test_a_browser_listings_claim_is_released_when_its_run_is_gone_and_its_card_is_open(directory_campaign):
+    from hermes_cli.oma_campaigns import publication_retry
+
+    home, _ = directory_campaign
+    publication_id, _token = _claimed_browser_listing(home)
+    assert publication_retry.recover_orphaned_claims(home, "demo") == {"failed": [], "released": []}
+    with connect_closing(board="campaign-demo") as conn:
+        [card] = kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER)
+        assert kanban_db.reclaim_task(conn, card.id, reason="worker exited", signal_fn=lambda *_: None)
+    # Ready after a restart: the claim is released, so the card's next run claims it afresh.
+    assert publication_retry.recover_orphaned_claims(home, "demo") == {"failed": [], "released": [publication_id]}
+    [listed] = publications.list_publications(home, "demo", id=publication_id)["publications"]
+    assert (listed["status"], listed["delivery_state"]) == ("approved", "queued")
+    with connect_closing(board="campaign-demo") as conn:
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+    again = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)
+    assert again["status"] == "publishing" and again["task_id"] == card.id
 
 
 def test_a_captcha_waits_in_the_open_tab_until_a_person_presses_done(directory_campaign):
@@ -906,7 +925,7 @@ def test_a_person_step_keeps_the_tab_open_and_says_when_the_browser_closed_it(di
     assert closed["status"] == "tab_closed"
     # Nothing is left waiting on a tab that is gone, so Approvals stops showing it.
     assert publications.active_person_step(home, "demo", publication_id) is None
-    assert "`tab_closed`" in publications._task_body(publication_id, 1, web_listing=True, captcha="ask")
+    assert "`tab_closed`" in publication_tasks._task_body(publication_id, 1, web_listing=True, captcha="ask")
 
 
 def test_the_live_tab_uses_omas_own_camofox_browser_by_default(directory_campaign, monkeypatch):
@@ -1016,7 +1035,7 @@ def test_a_campaign_role_with_camofox_keeps_no_cdp_browser_through_a_sync():
 
 
 def test_a_publisher_resets_a_directory_password_through_the_inbox_before_asking():
-    from hermes_cli.oma_campaigns.publications import _web_launch_body, _web_listing_body
+    from hermes_cli.oma_campaigns.publication_tasks import _web_launch_body, _web_listing_body
 
     for body in (_web_listing_body("p1", 1), _web_launch_body("p1", 1, "peerlist")):
         assert "reset the password yourself" in body and "--mark reset" in body
