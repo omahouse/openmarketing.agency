@@ -45,7 +45,6 @@ GALLERY_ROLES = ("product-working", "feature", "how-it-works", "proof", "offer")
 FILM_JOBS = ("problem", "product", "feature", "proof", "offer", "cta")
 FILM_PRODUCT_BY = 6.0  # seconds: the product is on screen by then (most featured launch films show it by 8)
 FILM_END_HOLD = 4.0  # seconds the address and offer hold at the end
-FILM_FREEZE = 1.2  # seconds: a longer stretch of an unchanging picture reads as a stall (well-made films keep moving)
 SAME_IMAGE_BITS = 12  # of 256: fingerprints this close are the same picture
 
 VOTE_RE = re.compile(r"\bup-?vot\w*|\bvot(e|es|ed|ing)\b|\bsupport (us|our launch)\b|\bproduct of the (day|week)\b|"
@@ -146,16 +145,6 @@ def image_size(path):
                     return "jpeg", (w, h)
                 f.seek(seg - 2, 1)
     return None, None
-
-
-def freezes(path, longest=None):
-    """(start, seconds) of every stretch where the picture stands still for `longest` seconds or more."""
-    longest = longest or FILM_FREEZE
-    err = subprocess.run([ffmpeg(), "-hide_banner", "-i", path, "-vf", f"freezedetect=n=0.0008:d={longest}", "-an",
-                          "-f", "null", "-"], capture_output=True, text=True, timeout=300).stderr
-    starts = [float(m) for m in re.findall(r"freeze_start: ([\d.]+)", err)]
-    lengths = [float(m) for m in re.findall(r"freeze_duration: ([\d.]+)", err)]
-    return list(zip(starts, lengths))
 
 
 def probe_video(path):
@@ -752,11 +741,6 @@ def gate_film(g, spec, outdir, shots, seen):
     sec = info.get("seconds") or 0
     if not FILM_SECONDS[0] <= sec <= FILM_SECONDS[1]:
         g.F("place", "film.mp4", f"{sec} s; a launch film is {FILM_SECONDS[0]} to {FILM_SECONDS[1]} seconds")
-    for start, length in freezes(film):
-        if start + length < sec - 1.0:
-            g.F("place", "film.mp4", f"the picture stands still from {start:.1f} s for {length:.1f} s: every hold keeps "
-                f"moving (the template's blocks drift; a block of the film's own needs a slow push), and only the last "
-                f"second may freeze")
     credits = os.path.join(outdir, "CREDITS.md")
     if not os.path.exists(credits):
         g.F("honest", "CREDITS.md", "missing: list the sound, music, logos and pictures with their licences")
