@@ -105,7 +105,9 @@ export function BlogLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   const pictures = images(item);
   const placed = picturesInText(page.body);
   // The cover is the first picture the text does not place itself, so no picture shows twice.
-  const cover = pictures.find(({ assetId, url }) => !placed.has(filePath(assetId)) && !placed.has(url));
+  // A thumbnail saved as the cover shows first; else the first picture the text does not place itself.
+  const thumbnail = item.content.media.find(({ kind, url, role }) => kind === "image" && url && role === "cover");
+  const cover = thumbnail ?? pictures.find(({ assetId, url }) => !placed.has(filePath(assetId)) && !placed.has(url));
   const findImage: FindImage = (src) => findPicture(pictures, src);
   const words = plainWords(page.body).split(" ").filter(Boolean).length;
   const site = address(item.result?.url) || address(item.target?.url) || platformName(item.platform);
