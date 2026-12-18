@@ -1,5 +1,7 @@
 """Check the campaign projection for declared sources and older records."""
 
+import os
+
 from hermes_cli.oma_workspace.server import project
 
 
@@ -42,3 +44,24 @@ integration_categories: [web search & research]
     campaign = project("campaigns", source, None, home=tmp_path)
     assert campaign["integrationCategories"] == ["web search & research"]
     assert not campaign["integrationConfigInvalid"]
+
+
+def test_campaign_shows_the_notice_of_its_play(tmp_path):
+    play = tmp_path / "oma" / "plays" / "cartoon" / "play.yaml"
+    play.parent.mkdir(parents=True)
+
+    def notice(source=b"id: demo\nplay: cartoon\n"):
+        return project("campaigns", source, None, home=tmp_path)["notice"]
+
+    play.write_text("id: cartoon\nnotice: Needs a large model.\n")
+    os.utime(play, ns=(1, 1))
+    assert notice() == "Needs a large model."
+    assert notice(b"id: demo\n") == ""
+
+    # An update of the play reaches the campaign, and a play that can't be read never hides it.
+    play.write_text("id: cartoon\nnotice: Any model works.\n")
+    os.utime(play, ns=(2, 2))
+    assert notice() == "Any model works."
+    play.write_text("id: [cartoon\n")
+    os.utime(play, ns=(3, 3))
+    assert notice() == ""

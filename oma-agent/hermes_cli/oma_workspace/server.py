@@ -37,6 +37,7 @@ from ruamel.yaml.scalarstring import LiteralScalarString
 
 from hermes_cli.oma_campaigns import connection_state
 from hermes_cli.oma_campaigns.integrations import canonical_integration_id, composio_integration_ids, connectable, integration_catalog
+from hermes_cli.oma_campaigns.kickoff import play_notice
 from tools.mcp_approved_http import DIRECT_MCP_ENV_PREFIX, POLICY_KEY, load_endpoints
 
 from . import DEFAULT_WORKSPACE_PORT
@@ -527,6 +528,7 @@ def project(collection, source, directory, record_id=None, *, home):
             "installationState": installation, "model": model_name(data.get("model")),
             "mode": string(data.get("mode"), "approve"), "lifecycleState": lifecycle,
             **campaign_app_login(home, data), **campaign_instructions.projection(data, directory),
+            "notice": play_notice(home, data),
         }
     jobs = data.get("jobs")
     return {
@@ -1771,15 +1773,39 @@ def _live_browser_call(campaign_id, call, *args):
         raise WorkspaceError(422, "Invalid browser request.") from None
 
 
+_BROWSER_KEY = re.compile(r"[a-f0-9]{32}|t_[0-9a-f]{8}")
+
+
 def campaign_live_browser(root, campaign_id, publication_id, action=None):
-    """Show, or act in, the publisher's tab that waits for a person's step."""
+    """Show, or act in, the publisher's tab that waits for a person's step (a listing's, or a card's by task id)."""
     from hermes_cli.oma_campaigns import directory_live
 
-    if not re.fullmatch(r"[a-f0-9]{32}", publication_id):
+    if not _BROWSER_KEY.fullmatch(publication_id):
         raise WorkspaceError(404, "Publication not found.")
     if action is None:
         return _live_browser_call(campaign_id, directory_live.view, root.parent, campaign_id, publication_id)
     return _live_browser_call(campaign_id, directory_live.act, root.parent, campaign_id, publication_id, action)
+
+
+def campaign_browser_step(root, campaign_id, task_id):
+    """The step a blocked publisher card asks of a person in its browser, from campaign data alone (no browser)."""
+    from hermes_cli.oma_campaigns import publications
+
+    if not re.fullmatch(r"t_[0-9a-f]{8}", task_id):
+        raise WorkspaceError(404, "Task not found.")
+    step = _live_browser_call(campaign_id, publications.active_browser_step, root.parent, campaign_id, task_id)
+    if step is None:
+        raise WorkspaceError(404, "This task is not waiting for you in the browser.")
+    return {"url": step["url"], "reason": step["reason"], "asked_at": step["asked_at"]}
+
+
+def campaign_live_screen(root, campaign_id, publication_id):
+    """Where the Console shows the real screen of the publisher's browser while a person's step waits."""
+    from hermes_cli.oma_campaigns import directory_live
+
+    if not _BROWSER_KEY.fullmatch(publication_id):
+        raise WorkspaceError(404, "Publication not found.")
+    return _live_browser_call(campaign_id, directory_live.screen, root.parent, campaign_id, publication_id)
 
 
 def campaign_listing_account(root, campaign_id, publication_id, request=None):
@@ -2661,7 +2687,9 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             return reply_with(self, lambda: model_catalog.catalog(self.server.root.parent, refresh=refresh))
         publication_list = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications(?:\?(.*))?", self.path)
         publication_calendar_query = re.fullmatch(r"/workspace/calendar\?(.*)", self.path)
-        live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/browser", self.path)
+        live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/(?:publications|tasks)/([^/]+)/browser", self.path)
+        live_screen = re.fullmatch(r"/workspace/campaigns/([^/]+)/(?:publications|tasks)/([^/]+)/browser/screen", self.path)
+        browser_step = re.fullmatch(r"/workspace/campaigns/([^/]+)/tasks/([^/]+)/browser-step", self.path)
         listing_account = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/account", self.path)
         directory_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/directory-browser", self.path)
         document = re.fullmatch(r"/workspace/brands/([^/]+)/documents/([a-f0-9]{16})", self.path)
@@ -2723,6 +2751,10 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 result = publication_calendar(self.server.root, publication_calendar_query[1])
             elif live_browser:
                 result = campaign_live_browser(self.server.root, *live_browser.groups())
+            elif live_screen:
+                result = campaign_live_screen(self.server.root, *live_screen.groups())
+            elif browser_step:
+                result = campaign_browser_step(self.server.root, *browser_step.groups())
             elif listing_account:
                 result = campaign_listing_account(self.server.root, *listing_account.groups())
             elif directory_browser:
@@ -2925,7 +2957,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             return
         approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|schedule|post-now|answer|person-done|posted|edit|delete)", self.path)
         preview_asset = re.fullmatch(r"/workspace/previews/([a-z0-9-]{1,64})/([a-z0-9-]{1,64})", self.path)
-        live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/browser", self.path)
+        live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/(?:publications|tasks)/([^/]+)/browser", self.path)
         listing_account = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/account", self.path)
         directory_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/directory-browser", self.path)
         connection = re.fullmatch(r"/workspace/campaigns/([^/]+)/integration-connection", self.path)

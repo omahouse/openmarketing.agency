@@ -31,7 +31,7 @@ class Gmail:
 
 
 def _message(body, *, sender="Dodo <no-reply@mail.dodopayments.com>", dmarc="mail.dodopayments.com",
-             subject="Confirm your email", received=None, auth=True, parts=()):
+             subject="Confirm your email", received=None, auth=True, parts=(), results=None):
     received = int(time()) if received is None else received
     return {
         "messageId": "18c0ffee",
@@ -40,7 +40,7 @@ def _message(body, *, sender="Dodo <no-reply@mail.dodopayments.com>", dmarc="mai
             "mimeType": "text/html",
             "headers": [{"name": name, "value": value} for name, value in {
                 "From": sender, "To": EMAIL, "Subject": subject,
-                "Authentication-Results": f"mx.google.com; dmarc={'pass' if auth else 'fail'} header.from={dmarc}",
+                "Authentication-Results": results or f"mx.google.com; dmarc={'pass' if auth else 'fail'} header.from={dmarc}",
             }.items()],
             "body": {"data": urlsafe_b64encode(body.encode()).decode().rstrip("=")},
             "parts": list(parts),
@@ -110,6 +110,31 @@ def test_form_tool_mail_is_trusted_only_when_it_names_the_directory(tmp_path):
     named = _message("Index by Dodo Payments: your verification code is 333444", **tally)
     assert web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, since, gmail=Gmail([other]))["found"] is False
     assert web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, since, gmail=Gmail([named]))["code"] == "333444"
+
+
+def test_a_firebase_sign_in_confirmation_is_read_from_the_sites_own_project(tmp_path):
+    since = int(time()) - 60
+    link = "https://dodopayments.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=good1&lang=en"
+    # Firebase's real headers: signed with firebaseapp.com's DKIM key, no DMARC result for the project host.
+    signed = ("mx.google.com;       dkim=pass header.i=@firebaseapp.com header.s=20260707 header.b=QWf85gPx;       "
+              "spf=pass (google.com: domain of 3b7@firebaseapp.bounces.google.com designates 209.85.220.69 as "
+              "permitted sender) smtp.mailfrom=3B7@firebaseapp.bounces.google.com")
+    firebase = {"sender": "noreply@dodopayments.firebaseapp.com", "results": signed,
+                "subject": "Verify your email for Index by Dodo Payments"}
+    page = f"Follow this link to verify your email address. <a href='{link}'>{link}</a>"
+    gmail = Gmail([_message(page, **firebase)])
+    result = web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, since, gmail=gmail)
+    assert result["found"] and result["links"] == [link]
+    assert "from:firebaseapp.com" in gmail.queries[0]
+    # Another site's project is not this directory's, unless its mail names the directory.
+    other = "https://shopkit.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=evil"
+    stranger = {**firebase, "sender": "noreply@shopkit.firebaseapp.com", "subject": "Verify your email"}
+    assert web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, since,
+                               gmail=Gmail([_message(f"<a href='{other}'>{other}</a>", **stranger)]))["found"] is False
+    # Claiming the project's address without the service's own signature is not trusted.
+    for results in (signed.replace("@firebaseapp.com", "@evil.example", 1), signed.replace("dkim=pass", "dkim=fail")):
+        forged = Gmail([_message(page, **{**firebase, "results": results})])
+        assert web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, since, gmail=forged)["found"] is False
 
 
 def test_code_shown_only_as_an_image_is_handed_to_vision(tmp_path):

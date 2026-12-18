@@ -7,6 +7,7 @@ remain build-owned. ``--check`` is passive and never provisions tools.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import subprocess
@@ -128,6 +129,64 @@ def sync(project_root: Path | None = None, *, check: bool = False) -> dict:
         return {"state": "synced", "ok": True}
     except Exception as exc:
         return {"state": "failed", "ok": False, "detail": str(exc)}
+
+
+def refresh_release_dependencies(project_root: Path) -> dict:
+    """Sync a side-by-side release's dependencies with the plugins its data root enables.
+
+    OMA installs each release in a new folder (``.oma/agent-runtime/releases/<release>``), so a new
+    release has no dependency state of its own yet. The build records a stamp without plugins, and a
+    data root with enabled plugins that need Python packages then runs without them and prints
+    "install out of sync" on every command. The OMA stack runs this once after it installs a release,
+    as the Docker boot runs ``refresh_dependencies``. It syncs only when the release is out of date,
+    never publishes launchers into the release, and reports a failure instead of raising it.
+    The sync's own output (uv, progress lines) goes to ``<home>/logs/release-dependency-sync.log``:
+    the caller reads only the one-line result.
+    """
+    from pm.environments import named_install_state_dir
+
+    if named_install_state_dir() is not None:
+        return {"state": "skipped", "ok": True}  # the launcher chose this process's environment
+    root = Path(project_root).resolve()
+    try:
+        import pm
+
+        if pm.venv_is_current(project_root=root):
+            return {"state": "current", "ok": True}
+        with _output_to_log("release-dependency-sync.log") as log:
+            try:
+                pm.sync_venv(explicit=True, project_root=root)  # removes superseded generations itself
+            except Exception as exc:
+                return {"state": "failed", "ok": False, "detail": f"{exc} (log: {log})"}
+        return {"state": "synced", "ok": True}
+    except Exception as exc:
+        return {"state": "failed", "ok": False, "detail": str(exc)}
+
+
+@contextlib.contextmanager
+def _output_to_log(name: str):
+    """Send this process's stdout and stderr, and its children's, to ``<home>/logs/<name>``."""
+    import sys
+
+    from hermes_constants import get_hermes_home
+
+    log = get_hermes_home() / "logs" / name
+    log.parent.mkdir(parents=True, exist_ok=True)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    saved = os.dup(1), os.dup(2)
+    with open(log, "ab") as sink:
+        os.dup2(sink.fileno(), 1)
+        os.dup2(sink.fileno(), 2)
+        try:
+            yield log
+        finally:
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os.dup2(saved[0], 1)
+            os.dup2(saved[1], 2)
+            os.close(saved[0])
+            os.close(saved[1])
 
 
 def collect_superseded_generations(project_root: Path) -> None:
@@ -753,11 +812,19 @@ def main(argv: list | None = None) -> int:
         "--check", action="store_true", help="report; change nothing"
     )
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--release", action="store_true",
+        help="sync a side-by-side release only when it is out of date; never publish launchers",
+    )
     args = parser.parse_args(argv)
 
-    result = sync(
-        Path(args.project_root) if args.project_root else None, check=args.check
-    )
+    if args.release:
+        result = refresh_release_dependencies(
+            Path(args.project_root) if args.project_root else _project_root())
+    else:
+        result = sync(
+            Path(args.project_root) if args.project_root else None, check=args.check
+        )
 
     if args.json:
         print(json.dumps(result))

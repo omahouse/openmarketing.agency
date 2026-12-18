@@ -9,9 +9,14 @@ import * as agent from '../src/native-agent';
 import * as bridge from '../src/native-app-manager';
 import { nativeDeploymentSettings } from '../src/native-compose';
 import * as docker from '../src/native-docker';
-import { installedNative, nativeStack } from '../src/native-stack';
+import { camofoxScreenPassword, installedNative, nativeStack } from '../src/native-stack';
 import * as control from '../src/native-supervisor';
 import type { NativeManifest } from '../src/release';
+
+test('the browser screen password is the one Workspace derives from the Camofox key for the Console', () => {
+  // Same value as hermes_cli.oma_campaigns.directory_live.screen_password("fixture-camofox-key").
+  expect(camofoxScreenPassword('fixture-camofox-key')).toBe('5f9569b9');
+});
 
 const digest = 'ab'.repeat(32);
 const version = '1.2.3';

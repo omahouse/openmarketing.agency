@@ -46,6 +46,7 @@ COPY --from=oma-build --chown=node:node /app/public ./public
 COPY --from=oma-build --chown=node:node /app/.next/standalone ./
 COPY --from=oma-build --chown=node:node /app/.next/static ./.next/static
 COPY --from=oma-build --chown=node:node /app/scripts/compose-startup.cjs ./compose-startup.cjs
+COPY --from=oma-build --chown=node:node /app/scripts/browser-screen-relay.cjs ./browser-screen-relay.cjs
 COPY --from=oma-tooling --chown=node:node /app/.owner-bootstrap ./.owner-bootstrap
 # Next bundles bcryptjs and zod but the host-only process also needs them as modules.
 COPY --from=oma-tooling --chown=node:node /app/node_modules/bcryptjs ./node_modules/bcryptjs

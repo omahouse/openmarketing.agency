@@ -177,6 +177,9 @@ SENDING_SERVICES = {
     "customeriomail.com", "mailerlite.com", "convertkit.com", "beehiiv.com", "substack.com", "loops.so",
     "supabase.io",
 }
+# Sign-in services that mail a site's confirmation from the site's own project host
+# (noreply@<project>.firebaseapp.com), signed with the service's DKIM key, and link back to that host.
+AUTH_SERVICES = {"firebaseapp.com"}
 _IMAGE_LIMIT = 5
 
 
@@ -216,12 +219,43 @@ def _trusted(message: dict, address: str, entry: dict, domains: set[str], since:
     passed, sender = _auth_domains(message)
     if any(_on_domain(domain, domains) for domain in passed) and _on_domain(sender, domains):
         return True
+    # A sign-in service: the site's own project host, named after the directory or naming it.
+    if (host := _auth_host(message)) and (_project(host) in {_project(domain) for domain in domains}
+                                          or _names_directory(message, entry, domains)):
+        return True
     # A sending service: DMARC passes for the service itself and the message names the directory.
     if any(_on_domain(domain, SENDING_SERVICES) for domain in passed) and _on_domain(sender, SENDING_SERVICES):
-        body = (headers.get("subject", "") + "\n" + _message_body(message)).lower()
-        names = {entry["name"].lower()} | domains
-        return any(name and name in body for name in names)
+        return _names_directory(message, entry, domains)
     return False
+
+
+def _names_directory(message: dict, entry: dict, domains: set[str]) -> bool:
+    body = (_headers(message).get("subject", "") + "\n" + _message_body(message)).lower()
+    return any(name and name in body for name in {entry["name"].lower()} | domains)
+
+
+def _auth_host(message: dict) -> str | None:
+    """The sign-in service's project host a message came from, when the service itself signed it.
+
+    Firebase mails as noreply@<project>.firebaseapp.com and signs with firebaseapp.com's DKIM key; it
+    publishes no DMARC result for the project host, so the aligned DKIM pass is the proof (what DMARC's
+    relaxed alignment would check). Only the service can send as one of its projects' hosts.
+    """
+    passed, sender = _auth_domains(message)
+    labels = sender.split(".")
+    service = ".".join(labels[1:])
+    if len(labels) != 3 or service not in AUTH_SERVICES:
+        return None
+    auth = _headers(message).get("authentication-results", "").lower()
+    if not message.get("_imap") and not auth.startswith("mx.google.com;"):
+        return None
+    signed = re.search(rf"\bdkim=pass\b[^;]*\bheader\.(?:i=@|d=){re.escape(service)}(?=[\s;]|$)", auth)
+    return sender if sender in passed or signed else None
+
+
+def _project(host: str) -> str:
+    # brofindai.com and brofindai.firebaseapp.com name the same site.
+    return host.split(".")[0].replace("-", "")
 
 
 def _code(text: str) -> str | None:
@@ -348,7 +382,7 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
     else:
         gmail = gmail or DirectoryGmail(home)
         account_id = gmail.mailbox(email)
-        senders = sorted(domains | SENDING_SERVICES)
+        senders = sorted(domains | SENDING_SERVICES | AUTH_SERVICES)
         query = "{" + " ".join(f"from:{domain}" for domain in senders) + "}"
         messages = gmail.fetch_messages(account_id, email, f'{query} to:"{email}" after:{since}')
     trusted = [message for message in messages if isinstance(message, dict) and _trusted(message, email, entry, domains, since)]
@@ -356,7 +390,9 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
     for message in trusted:
         headers = _headers(message)
         body = _message_body(message)
-        links = _links(body, domains, resolve=resolve)
+        # A sign-in service's confirmation links to its project host, which only this message may add.
+        auth_host = _auth_host(message)
+        links = _links(body, domains | ({auth_host} if auth_host else set()), resolve=resolve)
         code = _code(headers.get("subject", "") + "\n" + body)
         if links or code:
             return {"directory": directory_id, "found": True, "subject": headers.get("subject", "")[:200],

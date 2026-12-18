@@ -51,7 +51,8 @@ TOP_REQUIRED = [
     "requires", "roster", "deliverables", "jobs", "kpis", "limits", "slots", "kickoff",
     "plan", "rules",
 ]
-TOP_OPTIONAL = ["tools", "pairs_with", "based_on", "example", "ideas"]
+TOP_OPTIONAL = ["notice", "tools", "pairs_with", "based_on", "example", "ideas"]
+NOTICE_LENGTH = 160
 FITS_KEYS = {"product_types", "stages", "best_when", "avoid_when"}
 REQUIRE_KEYS = {"channel", "mode", "fallback", "optional", "note"}
 ROLE_KEYS = {"role", "does", "per_run", "toolsets", "reads", "writes", "untrusted_input", "skills"}
@@ -59,7 +60,7 @@ DELIVERABLE_KEYS = {"id", "what", "cadence", "owner", "approval", "standing_ok"}
 JOB_KEYS = {"id", "owner", "cadence", "checks", "max_items", "schedule_note"}
 KPI_KEYS = {"leading", "lagging", "targets", "baseline_weeks"}
 SLOT_KEYS = {"id", "required", "source", "ask"}
-KICKOFF_KEYS = {"owner", "task"}
+KICKOFF_KEYS = {"owner", "task", "after"}
 STEALTH = re.compile(r"camofox|stealth|undetect|anti[-_]?detect", re.IGNORECASE)
 VOCAB_KEYS = [
     "product_types", "stages", "fallbacks", "write_policies", "approvals", "toolsets",
@@ -367,6 +368,9 @@ def _load_play_manifest(pid: str, info: dict, where: str, rep: Report):
     for key in ("name", "summary", "outcome", "time_to_signal"):
         if key in data and not nonempty_str(data[key]):
             rep.err(where, f"{key} must be a non-empty string")
+    notice = data.get("notice")
+    if "notice" in data and not (nonempty_str(notice) and len(notice) <= NOTICE_LENGTH and "\n" not in notice.strip()):
+        rep.err(where, f"notice must be one line of 1 to {NOTICE_LENGTH} characters")
     return data
 
 
@@ -643,6 +647,10 @@ def _check_kickoff_and_plan(data, where, rep, roles):
             rep.err(w, f"owner '{task.get('owner')}' is not a role in the roster")
         if not nonempty_str(task.get("task")):
             rep.err(w, "task must be a non-empty string")
+        after = task.get("after")
+        if after is not None and not (isinstance(after, list) and len(set(after)) == len(after)
+                                      and all(type(n) is int and 1 <= n <= i for n in after)):
+            rep.err(w, "after must list earlier kickoff tasks by number (1 to the one before it), each once")
 
     plan = check_str_list(data.get("plan"), where, "plan", rep)
     if plan and not 2 <= len(plan) <= 6:
@@ -1010,6 +1018,7 @@ def cmd_show(args) -> int:
         "source": info["source"],
         "name": data.get("name"),
         "summary": data.get("summary"),
+        "notice": data.get("notice"),
         "based_on": data.get("based_on"),
         "play_yaml": str(info["dir"] / "play.yaml"),
         "rules_md": str(info["dir"] / rules),

@@ -1697,6 +1697,7 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
     ("founder-posts", "daily", None),        # already daily: kept
     ("buying-intent-listening", "daily", None),
     ("tutorials", "daily", None),
+    ("directory-listings", "2/day", None),  # listings keep their pace by program; two reviews a day, not 2n
 ])
 def test_team_lead_review_runs_at_least_daily(bundle, run_campaign_script, play, cadence, raised_from):
     from hermes_cli._startup_fast import project_root_str
@@ -1737,6 +1738,27 @@ def test_play_accepts_connector_writes_without_a_channel_allowlist(bundle, run_c
     path.write_text(yaml.safe_dump(play, sort_keys=False), encoding="utf-8")
     result = run("validate", "connector-writes")
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_play_notice_is_one_short_line(bundle, run_campaign_script):
+    import hermes_yaml as yaml
+
+    home, _, _ = bundle
+    root = Path(__file__).resolve().parents[2]
+    script = root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py"
+
+    def run(*args):
+        return run_campaign_script(script, *args, "--home", str(home), "--json", PYTHONPATH=str(root))
+
+    created = run("new", "large-model-play", "--from", "seo-blog-engine")
+    assert created.returncode == 0, created.stdout + created.stderr
+    path = Path(json.loads(created.stdout)["play_yaml"])
+    play = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for notice, valid in (("Needs a large model.", True), ("x" * 161, False), ("One line.\nAnother line.", False), ("", False)):
+        path.write_text(yaml.safe_dump({**play, "notice": notice}, sort_keys=False), encoding="utf-8")
+        result = run("validate", "large-model-play")
+        assert (result.returncode == 0) is valid, result.stdout + result.stderr
+        assert valid or "notice must be one line" in result.stdout
 
 
 def test_bundled_plays_show_valid_existing_campaign_records():
@@ -2131,9 +2153,12 @@ def test_new_campaign_camofox_requires_complete_saved_pair(bundle, capsys, monke
     for key in pair:
         monkeypatch.setenv(key, "process-env-must-not-be-used")
     from hermes_cli import default_plugins
-    ensured = []
+    ensured, first = [], []
     monkeypatch.setattr(default_plugins, "ensure_defaults",
                         lambda **kwargs: (ensured.append(kwargs["homes"]), (0, {"state": "installed", "owed": []}))[1])
+    monkeypatch.setattr(default_plugins, "install_now",
+                        lambda homes, names, **kwargs: (first.append((sorted(homes), names)),
+                                                        {"installed": [], "owed": sorted(names)})[1])
 
     assert main(["install", "demo"]) == 0
     output = capsys.readouterr()
@@ -2143,8 +2168,10 @@ def test_new_campaign_camofox_requires_complete_saved_pair(bundle, capsys, monke
     worker = home / "profiles/demo__worker"
     configured = set(saved) == set(pair)
     # A Camofox role gets the plugin into its own profile at install; the background pass can skip new profiles.
-    # Every role that browses uses Camofox when it is set up, so each gets the plugin.
+    # Every role that browses uses Camofox when it is set up, so each gets the plugin: Camofox alone first, then
+    # the general pass for whatever is still missing.
     camofox_roles = [orchestrator, worker, *(home / f"profiles/demo__{role}" for role in ("publisher", "analyst"))]
+    assert first == ([(sorted(camofox_roles), {"camofox"})] if configured else [])
     assert [sorted(homes) for homes in ensured] == ([sorted(camofox_roles)] if configured else [])
     for path in (record, orchestrator / "config.yaml"):
         assert ("camofox" in read_mapping(path)["agent"]["enabled_toolsets"]) == configured
@@ -2164,6 +2191,17 @@ def test_new_campaign_camofox_requires_complete_saved_pair(bundle, capsys, monke
     assert main(["install", "demo"]) == 0
     assert ensured == []  # Already installed: nothing to do.
     assert load_env_file(orchestrator / ".env") == (pair if configured else {})
+    if configured:
+        # Camofox landing in the Camofox-only pass leaves nothing for the general pass to wait on.
+        import shutil
+        for profile in camofox_roles:
+            shutil.rmtree(profile / "plugins/camofox")
+        landed = []
+        monkeypatch.setattr(default_plugins, "install_now", lambda homes, names, **kwargs: (
+            landed.extend(homes), [(home_path / "plugins/camofox").mkdir(parents=True) for home_path in homes],
+            {"installed": sorted(names), "owed": []})[2])
+        assert main(["install", "demo"]) == 0
+        assert sorted(landed) == sorted(camofox_roles) and ensured == []
 
 
 def test_new_campaign_camofox_respects_opt_out_and_rejects_legacy_selection(bundle, capsys):
