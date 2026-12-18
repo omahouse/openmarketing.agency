@@ -169,11 +169,15 @@ const campaign = record.extend({
   learnings: z.string().optional(),
   /**
    * What the team did recently, is doing now and will do next, read live from the campaign's board, publications and
-   * scheduled jobs each time the campaign is read; installed campaigns only. A shape this Console doesn't know is
-   * left out rather than failing the whole workspace.
+   * scheduled jobs each time the campaign is read; installed campaigns only: the newest two done, everything in
+   * progress and the soonest two next, with `counts` giving each column's full size. A shape this Console doesn't know
+   * is left out rather than failing the whole workspace.
    */
   state: z.object({
     done: z.array(teamStateItem), doing: z.array(teamStateItem), next: z.array(teamStateItem),
+    counts: z.object({
+      done: z.number().int().nonnegative(), doing: z.number().int().nonnegative(), next: z.number().int().nonnegative(),
+    }).optional(),
     awaitingApproval: z.number().int().nonnegative(), asOf: z.string(),
   }).optional().catch(undefined),
   /** The team lead's revisions, newest first: when, why, and the goals and plan each one replaced. */

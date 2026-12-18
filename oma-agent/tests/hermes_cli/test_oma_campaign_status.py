@@ -1,6 +1,7 @@
 """A campaign's state (done, doing, next) is read live from its board, publications and scheduled jobs."""
 
 from datetime import UTC, datetime, timedelta
+import json
 
 import pytest
 
@@ -121,8 +122,6 @@ def test_a_published_post_is_done_with_its_link(campaign, monkeypatch):
 
 
 def test_scheduled_jobs_are_next_with_their_next_run(campaign):
-    import json
-
     home, source = campaign
     at = (datetime.now(UTC) + timedelta(hours=3)).replace(microsecond=0)
     cron = home / "profiles/demo__orchestrator/cron"
@@ -138,12 +137,101 @@ def test_scheduled_jobs_are_next_with_their_next_run(campaign):
     assert [(item["id"], item["role"], item["at"]) for item in jobs] == [("sample", "orchestrator", at.isoformat())]
 
 
-def test_every_list_is_capped_and_a_missing_board_adds_nothing(campaign):
+def _done_cards(conn, count: int, now: datetime) -> list[str]:
+    """``count`` cards completed an hour apart, newest first."""
+    ids = []
+    for index in range(count):
+        task = _card(conn, f"Finished {index}")
+        assert kanban_db.complete_task(conn, task, result="Done.")
+        conn.execute("UPDATE tasks SET completed_at = ? WHERE id = ?",
+                     (int((now - timedelta(hours=index + 1)).timestamp()), task))
+        ids.append(task)
+    return ids
+
+
+def _publications_as(home, rows: list[tuple[str, str, datetime]]) -> None:
+    """Sets each saved publication's status and time directly: ``published`` at that time, or ``approved`` for it."""
+    from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir
+    from hermes_cli.oma_campaigns.storage import connect_campaign_data
+
+    with connect_campaign_data(_campaign_config_path(_campaigns_dir(home), "demo").parent, write=True) as conn:
+        for publication_id, status, at in rows:
+            if status == "published":
+                conn.execute("UPDATE publications SET status = 'published', result = ? WHERE id = ?",
+                             (json.dumps({"published_at": at.isoformat(), "url": "https://x.com/a/1"}), publication_id))
+            else:
+                conn.execute("UPDATE publications SET status = 'approved', scheduled_at = ?, approved_at = ? "
+                             "WHERE id = ?", (at.isoformat(), at.isoformat(), publication_id))
+
+
+def _upcoming(home, now: datetime, count: int) -> list[str]:
+    """``count`` approved posts going out a day apart, soonest first."""
+    posts = [_post(home, now + timedelta(days=index + 1), f"Upcoming {index}")["id"] for index in range(count)]
+    _publications_as(home, [(post, "approved", now + timedelta(days=index + 1)) for index, post in enumerate(posts)])
+    return posts
+
+
+def test_the_console_overview_shows_two_done_every_card_in_progress_and_two_next_with_full_counts(campaign):
+    from hermes_cli.oma_workspace.team_state import projection
+
     home, source = campaign
+    now = datetime.now(UTC).replace(microsecond=0)
     with connect_closing(board=BOARD) as conn:
-        for index in range(15):
-            _card(conn, f"Card {index}")
-    state = _state(home, source)
-    assert len(state["doing"]) == 10 and state["as_of"]
+        done = _done_cards(conn, 5, now)
+        doing = [_card(conn, f"In progress {index}") for index in range(12)]
+    upcoming = _upcoming(home, now, 5)
+
+    state = projection(home, "demo", read_mapping(source / "campaigns/demo/config.yaml"), "installed")["state"]
+    assert [item["id"] for item in state["done"]] == done[:2]
+    assert sorted(item["id"] for item in state["doing"]) == sorted(doing)
+    assert [item["id"] for item in state["next"]] == upcoming[:2]
+    assert state["counts"] == {"done": 5, "doing": 12, "next": 5}
+
+
+def test_agents_read_a_compact_state_with_work_in_progress_first_and_full_counts(campaign):
+    from hermes_cli.oma_campaigns.liaison import campaign_state
+
+    home, source = campaign
+    now = datetime.now(UTC).replace(microsecond=0)
+    with connect_closing(board=BOARD) as conn:
+        done = _done_cards(conn, 5, now)
+        for index in range(12):
+            _card(conn, f"Ready {index}")
+        running = _card(conn, "Running")
+        conn.execute("UPDATE tasks SET status = 'running', started_at = ? WHERE id = ?", (int(now.timestamp()), running))
+        blocked = _card(conn, "Blocked")
+        kanban_db.block_task(conn, blocked, reason="Needs a password.", kind="needs_input")
+    upcoming = _upcoming(home, now, 5)
+
+    state = campaign_state(home, "demo")["state"]
+    assert [item["id"] for item in state["done"]] == done[:2]
+    assert len(state["doing"]) == 10 and [item["id"] for item in state["doing"][:2]] == [running, blocked]
+    assert [item["id"] for item in state["next"]] == upcoming[:2]
+    assert state["counts"] == {"done": 5, "doing": 14, "next": 5} and state["as_of"]
+    assert _state(home, source, now=now) == {**state, "as_of": now.isoformat()}
     config = {**read_mapping(source / "campaigns/demo/config.yaml"), "kanban_board": "campaign-missing"}
     assert campaign_status(home, "demo", config)["doing"] == []
+
+
+def test_the_board_and_publications_are_read_only_up_to_each_limit(campaign, monkeypatch):
+    from hermes_cli.oma_campaigns import campaign_status as status
+
+    home, source = campaign
+    now = datetime.now(UTC).replace(microsecond=0)
+    with connect_closing(board=BOARD) as conn:
+        done = _done_cards(conn, 30, now)
+    sent = [_post(home, now + timedelta(days=1), f"Sent {index}")["id"] for index in range(30)]
+    _publications_as(home, [(post, "published", now - timedelta(hours=index, minutes=30))
+                            for index, post in enumerate(sent)])
+    upcoming = _upcoming(home, now, 30)
+    cards, views = [], []
+    from_row, view = kanban_db.Task.from_row, status._view
+    monkeypatch.setattr(kanban_db.Task, "from_row", classmethod(lambda cls, row: cards.append(row) or from_row(row)))
+    monkeypatch.setattr(status, "_view", lambda row: views.append(row) or view(row))
+
+    state = _state(home, source, now=now)
+    # Two done cards and two posts each way are all that is read; the newest two of all four are shown.
+    assert len(cards) == 2 and len(views) == 4
+    assert [item["id"] for item in state["done"]] == [sent[0], done[0]]
+    assert [item["id"] for item in state["next"]] == upcoming[:2]
+    assert state["counts"] == {"done": 60, "doing": 0, "next": 30}
