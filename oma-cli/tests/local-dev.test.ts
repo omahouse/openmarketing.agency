@@ -1,7 +1,7 @@
 /** Exercises restart and cancellation of local development sessions with isolated sockets and child processes. */
 
 import { expect, test } from 'bun:test';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -149,3 +149,18 @@ test.skipIf(!supported)('cancelling Compose Watch stops a descendant that outliv
     }
   });
 }, 12_000);
+
+test.skipIf(!supported || process.getuid?.() === 0)('a group-writable console startup script is named with its fix, and dev-install removes that write access', async () => {
+  const { checkoutConsoleSource, secureConsoleStartup } = await import('../src/checkout-runtime');
+  await checkout(async cwd => {
+    const dir = realpathSync(cwd), startup = join(dir, 'oma-console', 'scripts', 'compose-startup.cjs');
+    chmodSync(startup, 0o664);
+    expect(() => checkoutConsoleSource(dir)).toThrow(`${startup} can be changed by other users (mode 664). Run: chmod go-w '${startup}'`);
+    expect(secureConsoleStartup(dir)).toBe(startup);
+    expect(statSync(startup).mode & 0o777).toBe(0o644);
+    expect(checkoutConsoleSource(dir)).toBe(join(dir, 'oma-console'));
+    expect(secureConsoleStartup(dir)).toBeUndefined();
+    mkdirSync(join(dir, 'other'));
+    expect(() => checkoutConsoleSource(dir, join(dir, 'other'))).toThrow('Select the oma-console source directory in this checkout');
+  });
+});

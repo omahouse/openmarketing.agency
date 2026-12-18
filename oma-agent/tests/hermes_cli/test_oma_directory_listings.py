@@ -535,6 +535,10 @@ def test_captcha_directories_are_tried_first_and_wait_for_the_end_only_after_fai
     for card in (publication_tasks._web_listing_body("a" * 32, 1), publication_tasks._web_launch_body("a" * 32, 1, "peerlist")):
         assert publication_tasks.CAMOFOX_BROWSER_GUIDANCE in card and "browser_vision" in card and "CAPSOLVER" not in card
         assert "click its checkbox in Camofox" in card
+        # OMA's own solver comes right after waiting, before clicking or reading the puzzle by hand.
+        solver = card.index("hermes_cli.oma_campaigns captcha solve --url")
+        assert card.index("wait 5-10 seconds") < solver < card.index("click its checkbox in Camofox")
+        assert "submit the form right away" in card
         # Clearing it is part of the job: a fresh tab and a later second round come before any person or skip.
         assert "not a reason to stop" in card and "new Camofox tab" in card
         assert card.index("Retrying the CAPTCHA on") < card.index("Only when the second round fails")

@@ -34,7 +34,7 @@ import { nativeTransition } from './native-transition';
 import { assertStackOperation, stackOperationIdentity, stackOperationRunning, withStackOperation } from './stack-operation';
 import { operationLockDescriptors, withStartupLocks } from './file-lock';
 import { consoleWatch, watchLocalCompose } from './console-watch';
-import { checkoutAgentDirectory, checkoutArtifacts, checkoutConsoleImage, checkoutConsoleSource, checkoutVersion, composeFileName, composeProject,
+import { checkoutAgentDirectory, checkoutArtifacts, checkoutCaptchaPlugin, checkoutConsoleImage, checkoutConsoleSource, checkoutVersion, composeFileName, composeProject,
   isCheckout, validateCheckout } from './checkout-runtime';
 import { compare, nativeRegistryManifest, nativeReleases, stageNativeAgent, verifyNativeConsoleImage, withNativeAgentDownload, withNativeBundle,
   withNativeBundleDownload, type NativeManifest, parseNativeManifest } from './release';
@@ -293,7 +293,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
     atomic(composeFile, nativeComposeSpec({
       consoleImage: devImage ?? pin.consoleImageId ?? manifest.images.console.id ?? manifest.images.console.ref, camofox: manifest.images.camofox,
       uid: pin.consoleIdentity.uid, gid: pin.consoleIdentity.gid, settings: pin.settings, devSource: checkout ? checkoutConsoleSource(dir) : devSource,
-      bridgeDev: process.platform === 'darwin', ingressBackend,
+      bridgeDev: process.platform === 'darwin', ingressBackend, captchaPlugin: checkout ? checkoutCaptchaPlugin(dir) : undefined,
     }));
   }
   async function assertNoUnmanagedAgent(version: string, pin: NativePin) {

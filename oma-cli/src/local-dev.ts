@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkoutAgentDirectory, checkoutArtifactFile, checkoutArtifacts, checkoutConsoleSource, checkoutVersion, pinnedCamofox, validateCheckout } from './checkout-runtime';
+import { checkoutAgentDirectory, checkoutArtifactFile, checkoutArtifacts, checkoutConsoleSource, checkoutVersion, pinnedCamofox, secureConsoleStartup, validateCheckout } from './checkout-runtime';
 import { withDevInstallLock } from './dev-install-lock';
 import { nativeAgent } from './native-agent';
 import { nativeDeploymentSettings } from './native-compose';
@@ -10,7 +10,7 @@ import { nativeStack } from './native-stack';
 import { initializeOperatorConfig } from './operator-config';
 import { signalOwnedGroup, waitForOwnedGroup } from './owned-process-group';
 import { startForeground } from './stack';
-import { progress } from './progress';
+import { progress, warning } from './progress';
 
 const stat = (path: string) => lstatSync(path, { throwIfNoEntry: false });
 const projectId = (dir: string) => `oma-${createHash('sha256').update(dir).digest('hex').slice(0, 16)}`;
@@ -45,6 +45,27 @@ async function buildRuntime(args: [string, ...string[]], cwd: string, env: NodeJ
   }
 }
 
+/**
+ * OMA's CAPTCHA solver (oma-captcha) gets its own environment beside the workspace, `<oma>/captcha-venv`, and its
+ * speech model in `<oma>/captcha-models`; agents run it through `oma_campaigns captcha`. It is optional: when it
+ * can't be prepared, agents clear checks the slower way, so a failure here only warns.
+ */
+async function buildCaptchaSolver(dir: string, oma: string, uv: string, signal: AbortSignal, lockFd: number) {
+  const project = join(dir, 'oma-captcha');
+  if (!stat(join(project, 'pyproject.toml'))?.isFile() || !stat(join(project, 'uv.lock'))?.isFile()) return;
+  progress("Preparing OMA's CAPTCHA solver");
+  const env = buildEnvironment({ UV_CACHE_DIR: join(oma, 'dev-cache'), UV_PROJECT_ENVIRONMENT: join(oma, 'captcha-venv'),
+    OMA_CAPTCHA_MODELS: join(oma, 'captcha-models') });
+  try {
+    await buildRuntime([uv, 'sync', '--project', project, '--locked', '--no-dev'], project, env, signal, lockFd);
+    await buildRuntime([join(oma, 'captcha-venv', 'bin', 'oma-captcha'), 'doctor', '--fetch-models'], project, env, signal, lockFd)
+      .catch(() => undefined);   // doctor also reports the browser, which isn't running during setup
+  } catch (error) {
+    signal.throwIfAborted();
+    warning(`OMA's CAPTCHA solver could not be prepared (${error instanceof Error ? error.message : error}); agents clear checks without it.`);
+  }
+}
+
 /** Build and stage artifacts only. All service operations go through nativeStack. */
 export async function setupLocalDev(signal: AbortSignal) {
   signal.throwIfAborted();
@@ -58,6 +79,8 @@ export async function setupLocalDev(signal: AbortSignal) {
     if (!stat(join(source, 'scripts', 'bundles', 'native.py'))?.isFile() || !stat(join(tools, 'pyproject.toml'))?.isFile()) {
       throw new Error('Run make dev-install from the OMA source checkout.');
     }
+    const secured = secureConsoleStartup(dir);
+    if (secured) progress(`Removed other users' write access from ${secured}`);
     const versions = Bun.YAML.parse(readFileSync(join(tools, 'versions.yaml'), 'utf8')) as
       { components?: { camofox?: { image?: unknown } } } | undefined;
     const camofox = versions?.components?.camofox?.image;
@@ -110,6 +133,7 @@ export async function setupLocalDev(signal: AbortSignal) {
       }
       if (previous) rmSync(previousPath, { recursive: true });
     } finally { rmSync(stage, { recursive: true, force: true }); }
+    await buildCaptchaSolver(dir, oma, uv, signal, lockFd);
     progress('Local development prepared. Run make dev or make dev-background.');
   });
 }
