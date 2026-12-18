@@ -186,6 +186,9 @@
   text-wrap: pretty;
 }
 .cmp-state-none { margin: 0; padding-top: 8px; color: var(--ds-muted); font-size: 13px; }
+.cmp-state-col li a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* Who, where, when and how it stands, under the item. */
+.cmp-state-meta { display: block; margin-top: 2px; color: var(--ds-muted); font-size: 12px; }
 @media (max-width: 860px) {
   .cmp-state-col { grid-template-columns: 1fr; gap: 8px; }
   .cmp-state-h { padding-top: 0; }

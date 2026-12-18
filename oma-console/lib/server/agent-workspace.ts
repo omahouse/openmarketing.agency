@@ -135,6 +135,22 @@ const campaignIntegration = z.object({ id: workspaceId, name: z.string(), slug: 
 /** The owner's instructions the team lead last applied to the team: their revision, when, and what it changed. */
 const instructionsApplied = z.object({ revision, at: z.string(), summary: z.string() });
 
+/** One thing on a campaign's Done, Doing or Next list: a board card, a publication or a scheduled job, read live. */
+const teamStateItem = z.object({
+  source: z.enum(["card", "publication", "job"]), id: z.string(), summary: z.string(), status: z.string(),
+  /** When it finished, started, was blocked, goes out or runs next (UTC); null for a post that goes out once approved. */
+  at: z.string().nullable(),
+  /** The role's part of the assignee, such as `writer`; cards and jobs only. */
+  role: z.string().nullable().optional(),
+  kind: z.string().nullable().optional(), platform: z.string().nullable().optional(),
+  /** The account a publication goes out on: its handle, else its name. */
+  account: z.string().nullable().optional(),
+  url: z.string().optional(),
+  /** Why a blocked card is blocked. */
+  reason: z.string().optional(),
+});
+export type TeamStateItem = z.infer<typeof teamStateItem>;
+
 const campaign = record.extend({
   playbookId: z.string(), version: z.string(), orchestrator: z.string(), agentIds: strings,
   goals: strings, plans: strings, board: z.string(),
@@ -142,8 +158,15 @@ const campaign = record.extend({
   flow: z.unknown().optional(),
   /** What the team lead learned running the campaign: its `learnings.md`, as Markdown. */
   learnings: z.string().optional(),
-  /** What the team did recently, is doing now and will do next, as the team lead keeps it in `state.yaml`. */
-  state: z.object({ done: z.array(z.string()), doing: z.array(z.string()), next: z.array(z.string()) }).optional(),
+  /**
+   * What the team did recently, is doing now and will do next, read live from the campaign's board, publications and
+   * scheduled jobs each time the campaign is read; installed campaigns only. A shape this Console doesn't know is
+   * left out rather than failing the whole workspace.
+   */
+  state: z.object({
+    done: z.array(teamStateItem), doing: z.array(teamStateItem), next: z.array(teamStateItem),
+    awaitingApproval: z.number().int().nonnegative(), asOf: z.string(),
+  }).optional().catch(undefined),
   /** The team lead's revisions, newest first: when, why, and the goals and plan each one replaced. */
   planChanges: z.array(z.object({ at: z.string(), reason: z.string(), goals: strings, plans: strings })).optional(),
   integrationConfigInvalid: z.boolean().optional(),
