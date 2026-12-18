@@ -18,7 +18,7 @@ import { markdownText } from "@/lib/workspace-document";
 import { describeSchedule } from "@/lib/job-schedule";
 import { relativeTime } from "@/lib/relative-time";
 import { Cushion } from "@/components/design-system";
-import { plainFailure } from "@/lib/campaign-overview";
+import { taskFailureLine } from "@/lib/campaign-overview";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 type Group = "all" | TaskGroup;
@@ -30,12 +30,6 @@ function label(value: string) {
     claimed: "Agent started", completed: "Completed", gave_up: "Retries exhausted", rate_limited: "Waiting to try again",
   };
   return Object.hasOwn(names, value) ? names[value] : (value ? value[0].toUpperCase() + value.slice(1).replaceAll("_", " ") : "Unknown");
-}
-
-/** A task's latest failure on its row: OMA's plain words when it has them, else the run's own text. */
-function failureLine(text: string) {
-  const plain = plainFailure(text);
-  return plain === text ? "Latest failure · " + text : plain;
 }
 
 function agentName(agents: Record<string, string>, profile: string) {
@@ -203,8 +197,7 @@ export function CampaignProgress({ campaign, agents, kanban, group }: {
                 const open = expanded === task.id;
                 const detailId = id + "-" + task.id;
                 const assignee = agentName(agents, task.assignee);
-                // A waiting card that runs again no longer waits: show its progress instead.
-                const failure = task.waiting && task.status === "running" ? "" : task.failure;
+                const failure = taskFailureLine(task);
                 return <li key={task.id} data-open={open || undefined}>
                   <button type="button" className="campaign-progress-task" aria-expanded={open} aria-controls={open ? detailId : undefined}
                     onClick={() => setExpanded(open ? undefined : task.id)}>
@@ -217,8 +210,8 @@ export function CampaignProgress({ campaign, agents, kanban, group }: {
                       <span>{taskInfo(task)}</span>
                     </span>
                   </button>
-                  {(task.summary || task.failure) && <p className={task.failure ? "campaign-progress-warning" : "campaign-progress-preview"}>
-                    {task.failure ? failureLine(task.failure) : markdownText(task.summary)}
+                  {(task.summary || failure) && <p className={failure ? "campaign-progress-warning" : "campaign-progress-preview"}>
+                    {failure || markdownText(task.summary)}
                   </p>}
                   {open && <div className="campaign-progress-task-detail" id={detailId}>
                     <TaskDetail path={path + "?task=" + task.id} refresh={refresh} agents={agents} />

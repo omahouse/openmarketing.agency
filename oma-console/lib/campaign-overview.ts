@@ -327,6 +327,18 @@ export function plainFailure(text: string) {
     : text;
 }
 
+/**
+ * The failure line on a task's row, or "" for none. A task that only waits to try again (the AI service was busy, or
+ * the model account reached its spending limit) says so in OMA's words, and says nothing once it runs again.
+ */
+export function taskFailureLine(task: { failure: string; waiting?: boolean; status: string }) {
+  const plain = plainFailure(task.failure);
+  const waits = Boolean(task.waiting) || plain !== task.failure;
+  if (!task.failure || (waits && task.status === "running")) return "";
+  if (task.waiting) return task.failure;
+  return plain === task.failure ? "Latest failure · " + task.failure : plain;
+}
+
 /** Words a person can read as they are: no task ids, machine timestamps or exit records. */
 export function isPlain(text: string) {
   return Boolean(text.trim()) && !/\bt_[0-9a-f]{6,}\b|\b\d{4}-\d\d-\d\dT\d\d:\d\d|\bpid \d+\b|exited with code/i.test(text);
