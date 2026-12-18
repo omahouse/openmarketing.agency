@@ -47,6 +47,9 @@ from hermes_cli.default_plugins_ensure import (
 logger = logging.getLogger(__name__)
 
 _INSTALLED_KEY = "_default_plugins_installed"
+# A home that lists the only defaults it may get (a campaign role: Camofox, no chat connectors). The others are
+# recorded as settled and never fetched: each install into a new home rebuilds the whole dependency environment.
+_ONLY_KEY = "_default_plugins_only"
 _BACKOFF = "default-plugins"  # memory_provider_migration failure-stamp name, in the default home
 
 
@@ -110,6 +113,13 @@ def _recorded(home: Path, *, own_only: bool = False) -> set[str]:
     config = _read_config(home)
     keys = (_INSTALLED_KEY,) if own_only else (_INSTALLED_KEY, _LEFT_CORE_KEY)
     return {str(n) for key in keys if isinstance(config.get(key), list) for n in config[key]}
+
+
+def _only(home: Path) -> Optional[set[str]]:
+    """The defaults *home* may get, or ``None`` for all of them."""
+    from hermes_cli.left_core_migration import _read_config
+    only = _read_config(home).get(_ONLY_KEY)
+    return {str(n) for n in only} if isinstance(only, list) else None
 
 
 def _all_recorded(homes: list[Path], entries: list) -> bool:
@@ -261,7 +271,8 @@ def install_defaults(home: Path, *, say: Callable[[str], None] = logger.info,
         return {**result, "skipped": "lazy-installs-disabled"}
     done = _recorded(home)
     pending = [entry for entry in (default_entries() if entries is None else entries) if entry.name not in done]
-    have = {entry.name for entry in pending if _settled(home, entry)}
+    only = _only(home)
+    have = {entry.name for entry in pending if (only is not None and entry.name not in only) or _settled(home, entry)}
     install = _install_into(home, consent=True)  # a reviewed default: its dependencies come with it
     for entry in pending:
         if entry.name in have:

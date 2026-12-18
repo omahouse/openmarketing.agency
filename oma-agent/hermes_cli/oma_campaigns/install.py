@@ -365,6 +365,10 @@ def _install_camofox_plugin(home: Path, agent_ids) -> None:
 
 
 def _initialize(agent: Agent, config: dict, credentials: dict[str, str], staging: Path) -> None:
+    from hermes_cli import default_plugins
+
+    # A role needs no chat connector (QQ, WeChat, the mobile app): only Camofox may come as a default plugin.
+    config = {**config, default_plugins._ONLY_KEY: ["camofox"]}
     if "CAMOFOX_API_KEY" not in credentials:
         # The default-plugin installer must not turn Camofox on for an unconfigured role.
         plugins = config.get("plugins", {})
