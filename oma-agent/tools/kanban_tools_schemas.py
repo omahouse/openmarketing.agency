@@ -31,7 +31,9 @@ _DESC_USER_SUMMARY = (
     "Lead with what needs doing, what changed, or what's blocked. "
     "Keep important caveats. Don't add facts or present planned work as done. "
     "Skip jargon, internal commands, and credentials. Leave out task and run ids, file paths, "
-    "error codes, tool names, and timestamps: the person already sees the card."
+    "error codes, tool names, and timestamps: the person already sees the card. "
+    "When it is about something online the person should look at (a post, a comment, a page), link it in "
+    "Markdown, such as [Michelle's comment](https://x.com/michelle/status/123)."
 )
 
 
@@ -207,7 +209,8 @@ KANBAN_BLOCK_SCHEMA = _schema(
         "reason": _prop("string", (
                 "What you need answered or what stopped you, in one or "
                 "two sentences. Don't paste the whole conversation; the "
-                "human has the board and can ask follow-ups via comments."
+                "human has the board and can ask follow-ups via comments. "
+                "Link what it asks about (the post, the comment, the page) in Markdown."
         )),
         "user_summary": _prop("string", _DESC_USER_SUMMARY + " Saved on the blocker comment for every block kind."),
         "kind": {
@@ -537,7 +540,8 @@ KANBAN_CREATE_SCHEMA = _schema(
         },
         "block_reason": _prop("string", (
                 "Required with initial_status='blocked', and only then: the question or step the human sees on the "
-                "blocked card, recorded as a needs_input blocker."
+                "blocked card, recorded as a needs_input blocker. Link what it asks about (the post, the comment, "
+                "the page) in Markdown, so the person can open it from the card."
         )),
         "options": {
             "type": "array",
