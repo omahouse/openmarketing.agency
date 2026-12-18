@@ -79,6 +79,15 @@ _RESPAWN_GUARD_SUCCESS_WINDOW = 3600  # 1 hour
 # ``HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS``.
 DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS = 300  # 5 minutes
 
+# A card whose runs keep hitting the model provider's spending limit waits longer each time:
+# the rate-limit cooldown, doubled per further hit, up to this cap. A spent limit does not
+# reset by itself, so a 5-minute retry only burns runs; the cap keeps the wait short enough
+# that work starts again soon after the owner adds credits. Overridable via
+# ``HERMES_KANBAN_BILLING_COOLDOWN_MAX_SECONDS``.
+DEFAULT_BILLING_COOLDOWN_MAX_SECONDS = 1800  # 30 minutes
+# Run metadata marker for a requeue on the model provider's money or key limit.
+PROVIDER_BILLING_MARKER = "provider_billing"
+
 # Within this window a GitHub PR URL in a comment blocks re-spawn.
 _RESPAWN_GUARD_PR_WINDOW = 86400  # 24 hours
 
@@ -227,6 +236,8 @@ def _classify_worker_exit(pid: int) -> tuple[str, Optional[int]]:
     """``(kind, code)`` for a reaped worker PID: ``clean_exit`` (rc 0 while
     still ``running`` = protocol violation), ``rate_limited``
     (``KANBAN_RATE_LIMIT_EXIT_CODE``, never counts as a failure),
+    ``provider_billing`` (``KANBAN_BILLING_EXIT_CODE``, a rate-limited requeue on the
+    model provider's spending limit),
     ``host_storage`` (``KANBAN_HOST_STORAGE_EXIT_CODE``, never counts either),
     ``nonzero_exit``, ``signaled`` (``code`` is the signal), ``unknown`` (pid
     not in the reap registry; ``code`` None)."""
@@ -253,6 +264,8 @@ def _exit_code_kind(code: int) -> tuple[str, int]:
         return ("clean_exit", 0)
     if code == _kb.KANBAN_RATE_LIMIT_EXIT_CODE:
         return ("rate_limited", code)
+    if code == _kb.KANBAN_BILLING_EXIT_CODE:
+        return ("provider_billing", code)
     if code == _kb.KANBAN_TERMINAL_PROVIDER_EXIT_CODE:
         return ("terminal_provider", code)
     if code == _kb.KANBAN_HOST_STORAGE_EXIT_CODE:
@@ -1205,6 +1218,18 @@ def _classify_dead_worker_exit(
             {"pid": pid, "claimer": claimer, "exit_code": code},
             rate_limited=True,
         )
+    if kind == "provider_billing":
+        # The model provider's money or key limit is used up: not the card's failure, so it is
+        # booked like a rate limit (neutral ``rate_limited`` run), marked so the respawn guard
+        # backs off longer and the owner is told once (``oma_workspace.model_budget``).
+        return _DeadWorker(
+            kind, code,
+            f"pid {pid} stopped: the model provider account reached its spending or credit limit — "
+            "requeued without counting a failure",
+            "rate_limited",
+            {"pid": pid, "claimer": claimer, "exit_kind": kind, "exit_code": code, PROVIDER_BILLING_MARKER: True},
+            rate_limited=True,
+        )
     if kind == "host_storage":
         return _host_storage_dead_worker(pid, claimer, code)
     if kind == "terminal_provider":
@@ -1698,6 +1723,29 @@ def _clear_failure_counter(conn: sqlite3.Connection, task_id: str) -> None:
         )
 
 
+_BILLING_STREAK_SCAN_LIMIT = 16
+
+
+def _billing_cooldown_seconds(conn: sqlite3.Connection, task_id: str, base: int) -> int:
+    """How long a card waits after its latest run hit the model provider's spending limit.
+
+    ``base`` (the rate-limit cooldown) doubled for each earlier hit in the card's trailing run of
+    such hits, capped at ``HERMES_KANBAN_BILLING_COOLDOWN_MAX_SECONDS`` (never below ``base``).
+    Other rate-limited runs are neutral; any other closed run ends the streak.
+    """
+    streak = 0
+    for row in conn.execute(
+        "SELECT outcome, metadata FROM task_runs WHERE task_id = ? AND ended_at IS NOT NULL "
+        "ORDER BY ended_at DESC, id DESC LIMIT ?", (task_id, _BILLING_STREAK_SCAN_LIMIT),
+    ):
+        if row["outcome"] != "rate_limited":
+            break
+        if _kb._json_dict(row["metadata"]).get(PROVIDER_BILLING_MARKER):
+            streak += 1
+    cap = max(base, _kb._resolve_billing_cooldown_max_seconds())
+    return min(base * 2 ** max(0, streak - 1), cap)
+
+
 def check_respawn_guard(
     conn: sqlite3.Connection, task_id: str, *, lane: str = "ready",
 ) -> Optional[str]:
@@ -1707,6 +1755,8 @@ def check_respawn_guard(
     ``"infrastructure_cooldown"`` (latest run is a ``spawn_failed`` the host
     refused — no restart-safe scope — within the cooldown; never counted),
     ``"rate_limit_cooldown"`` (latest run ``rate_limited`` within the cooldown;
+    ``"billing_cooldown"`` when that run hit the model provider's spending limit,
+    with a cooldown that grows per hit — ``_billing_cooldown_seconds``;
     checked BEFORE ``blocker_auth`` because the requeue stamps a quota-flavored
     ``last_failure_error`` that would otherwise park the task forever — that
     path never increments ``consecutive_failures``), ``"blocker_auth"``
@@ -1748,8 +1798,10 @@ def check_respawn_guard(
     rate_limited = latest_run is not None and latest_run["outcome"] == "rate_limited"
     if latest_run is not None and rate_limited and rl_cooldown > 0:
         ended_at = _kb._to_epoch(latest_run["ended_at"])
-        if ended_at is not None and (now - ended_at) < rl_cooldown:
-            return "rate_limit_cooldown"
+        billing = bool(_kb._json_dict(latest_run["metadata"]).get(PROVIDER_BILLING_MARKER))
+        cooldown = _billing_cooldown_seconds(conn, task_id, rl_cooldown) if billing else rl_cooldown
+        if ended_at is not None and (now - ended_at) < cooldown:
+            return "billing_cooldown" if billing else "rate_limit_cooldown"
     # Cooldown elapsed (or disabled): skip blocker_auth so the stamped rate-limit text doesn't
     # re-trap the task — this path retries forever, spaced by the cooldown, until quota or the
     # backend returns. The ready-lane guards below still apply: a worker that opened a PR before

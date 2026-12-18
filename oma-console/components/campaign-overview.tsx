@@ -43,7 +43,7 @@ import { markdownText } from "@/lib/workspace-document";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import type { CampaignAppLogin, CampaignKanbanStatus, SavedCampaign, TeamStateItem } from "@/lib/server/agent-workspace";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
-import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
+import type { CampaignProgressSnapshot, ModelBudget } from "@/lib/server/campaign-progress";
 import { approveWord, personPosts, youPostConnectHref, youPostWhy } from "@/lib/you-post";
 import { answerFailures } from "@/lib/action-failure";
 
@@ -57,6 +57,7 @@ const retryNote = "Try again from where the last run stopped.";
 const noCrew: string[] = [];
 const noRuns: ScheduledRun[] = [];
 type ActivityFeed = ReturnType<typeof useCampaignFeed<CampaignActivityIndex>>;
+type ProgressFeed = ReturnType<typeof useCampaignFeed<CampaignProgressSnapshot>>;
 
 /** What "Ask for changes" tells the agents about a draft: which one, and its words as the reviewer sees them. */
 export function draftAbout(item: CampaignPublication, key: number): ChatAbout {
@@ -122,6 +123,9 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
   const waitingCount = held + waiting.length + (ask ? 1 : 0);
   // One read of the agents' work feeds the timeline and the first run's steps; it rests while a trace or the chat fills the page.
   const activity = useCampaignFeed<CampaignActivityIndex>(`/api/campaigns/${encodeURIComponent(campaignId)}/activity?offset=0&sessions=1`, 0, !trace && !expanded);
+  // One read of the board feeds the coming runs and says when the AI model account has no money left.
+  const progress = useCampaignFeed<CampaignProgressSnapshot>(`/api/campaigns/${encodeURIComponent(campaignId)}/progress`, 0, false);
+  const modelBudget = progress?.data?.modelBudget;
   const connected = (tools?.status.data?.integrations ?? [])
     .filter(({ id }) => !tools?.missing.some((tool) => tool.id === id)).map(({ name }) => name);
   const panel = useMemo(() => ({ crew, expanded, about, toggleExpanded: () => setExpanded((open) => !open) }), [crew, expanded, about]);
@@ -134,6 +138,7 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
 
   const main = trace ? <Trace row={trace} campaignId={campaignId} onBack={() => setTrace(undefined)} /> : (
     <div className="cmp-overview">
+      {modelBudget && <ModelBudgetAlert budget={modelBudget} />}
       {missing.length > 0 && <ToolsAlert href={connectHref ?? `/campaigns/${campaignId}/connect`} tools={missing}
         held={tools?.notice?.kind === "waiting" ? tools : undefined} />}
       {appLogin && <AppLoginAlert login={appLogin.login} href={appLogin.href} />}
@@ -161,7 +166,7 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
             ...waiting.map(({ id }) => id)].join()} campaignId={campaignId} blockers={blockers.items} issues={issues} ask={ask}
             items={waiting} agents={agents} update={update} tasks={tasks} onAsk={askAbout} onUnblocked={setUnblocked} />
           : !publicationsError && !blockers.error && !unblocked && <NothingWaiting campaignId={campaignId} publications={publications} agents={agents}
-            activity={activity} running={running} approves={approves} connected={connected} />}
+            activity={activity} progress={progress} running={running} approves={approves} connected={connected} />}
         {blockers.more > 0 && <p className="cmp-note">{blockers.more} more {blockers.more === 1 ? "task needs" : "tasks need"} your answer on the board.</p>}
       </section>
       {taskCounts?.state === "ready" && <TaskTally campaignId={campaignId} counts={taskCounts.counts} />}
@@ -181,6 +186,25 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
       </div>
       {!trace && !expanded && <Activities campaignId={campaignId} agents={agents} state={activity} onOpen={setTrace} />}
     </div>
+  );
+}
+
+/**
+ * The AI model account reached its spending or credit limit, so no agent can work on any campaign. OMA's own words,
+ * once, above everything: the provider's message (with its key id and links) stays in the run's technical details.
+ * It goes away once a run works again.
+ */
+export function ModelBudgetAlert({ budget }: { budget: ModelBudget }) {
+  return (
+    <section className="cmp-alert" role="alert">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="ds-wake" src={objects.lifebuoy.src ?? undefined} alt="" aria-hidden="true" />
+      <div>
+        <strong>Campaign work is paused</strong>
+        <span>{budget.text}</span>
+      </div>
+      <Cushion asChild tone="navy" className="cmp-alert-go"><Link href="/settings">Model settings</Link></Cushion>
+    </section>
   );
 }
 
@@ -615,11 +639,10 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
 }
 
 /** Nothing waits for the reviewer: a new campaign's first run, step by step, or what went out and what comes next. */
-function NothingWaiting({ campaignId, publications, agents, activity, running, approves, connected }: {
+function NothingWaiting({ campaignId, publications, agents, activity, progress, running, approves, connected }: {
   campaignId: string; publications: CampaignPublication[]; agents: Record<string, string>; activity: ActivityFeed;
-  running: boolean; approves: boolean; connected: string[];
+  progress: ProgressFeed; running: boolean; approves: boolean; connected: string[];
 }) {
-  const progress = useCampaignFeed<CampaignProgressSnapshot>(`/api/campaigns/${encodeURIComponent(campaignId)}/progress`, 0, false);
   const runs = progress?.data?.schedule.jobs ?? noRuns;
   const now = new Date();
   const fresh = justStarted(running, publications, activity?.data, now);
@@ -729,7 +752,8 @@ function listed(names: string[]) {
 
 /**
  * What the team did recently, is doing now and will do next, read live from the campaign's board, publications and
- * schedules: each card, post or scheduled run with who does it, where it goes out and when.
+ * schedules: each card, post or scheduled run with who does it, where it goes out and when. The server sends the
+ * latest two done, everything in progress and the soonest two next; each badge counts the whole column.
  */
 export function TeamState({ state, now }: { state: NonNullable<SavedCampaign["state"]>; now?: Date }) {
   const columns = [
@@ -746,7 +770,7 @@ export function TeamState({ state, now }: { state: NonNullable<SavedCampaign["st
       <div className="cmp-state-cols">
         {columns.map(({ id, label, items }) => (
           <section key={id} className="cmp-state-col" data-col={id} aria-label={label}>
-            <h3 className="cmp-state-h"><i aria-hidden="true" />{label}<span className="cmp-glance-n">{items.length}</span></h3>
+            <h3 className="cmp-state-h"><i aria-hidden="true" />{label}<span className="cmp-glance-n">{state.counts?.[id] ?? items.length}</span></h3>
             {items.length ? <ul>{items.map((item) => <TeamStateLine key={`${item.source}:${item.id}`} item={item} now={now} />)}</ul>
               : <p className="cmp-state-none">Nothing yet.</p>}
           </section>

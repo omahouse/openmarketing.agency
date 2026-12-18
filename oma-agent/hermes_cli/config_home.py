@@ -12,6 +12,16 @@ OMA_CAMPAIGN_SKILL = "oma-campaigns"
 # them over; a render judged only by measurements ships unreadable text and clipped frames.
 OMA_BASE_TOOLSETS = ("file", "terminal", "web", "skills", "memory", "session_search", "browser", "vision")
 OMA_EAGER_TOOLSETS = ("file", "terminal", "skills", "memory")
+# Globs for commands that name OMA's private keys and connection credentials, which only the Workspace and the
+# Console use: their folders, the names of their key files and of the variables that point at them, and the old
+# in-process Console bypass. A command that names them is getting around a Console-only check; the owner does that
+# action in the Console. `tools.approval_floors` applies them on every command, also in a profile whose saved
+# `approvals.deny` is older, so an upgrade protects these files at once and a config edit cannot remove them.
+OMA_PRIVATE_DENIED_COMMANDS = (
+    "*connector-private*", "*app-inventory-private*", "*app-provision-private*", "*.oma/keys*",
+    "*external-mcp-admin.key*", "*oma_external_mcp_admin_key_file*", "*oma_app_manager_inventory_key_file*",
+    "*oma_app_manager_provision_key_file*", "*oma_app_manager_recovery_key_file*", "*external_admin*",
+)
 # `approvals.deny` globs that keep OMA agents off the operator's own browsers. Agents browse with OMA's packaged
 # Chromium (`browser_exec`); an installed browser started from `terminal` runs under the profile's HOME, which has no
 # keychain, so macOS interrupts the operator with a "Keychain Not Found" dialog on every launch. The globs match
@@ -23,6 +33,7 @@ OMA_DENIED_COMMANDS = (
     "*open *-a*chrome*", "*open *-a*chromium*", "*open *-a*safari*", "*open *-a*brave*", "*open *-a*microsoft edge*",
     "*open *-a*firefox*", "*open *-b com.google.chrome*",
     "*/usr/bin/google-chrome*", "*/opt/google/chrome/*", "*google-chrome-stable*", "*/usr/bin/chromium*",
+    *OMA_PRIVATE_DENIED_COMMANDS,
 )
 MAINTENANCE_TEMPLATE = Path(__file__).parent / "data" / "profiles" / "maintenance"
 

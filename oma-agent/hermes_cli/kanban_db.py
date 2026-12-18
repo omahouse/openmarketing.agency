@@ -299,6 +299,13 @@ RATE_LIMITED_REQUEUE_ERROR = (
     "again by itself in a few minutes; this does not count as a failure."
 )
 
+# Worker exit "the model provider account may not spend more": an OpenRouter key limit, a 402
+# "insufficient credits", any verified ``billing`` verdict. Booked like a rate-limited exit (requeued
+# WITHOUT counting a failure, outcome ``rate_limited``) but with ``provider_billing`` in the run
+# metadata, so the dispatcher spaces the retries longer (a spent limit does not reset by itself) and
+# the owner is told once (``hermes_cli.oma_workspace.model_budget``). 77 == BSD EX_NOPERM.
+KANBAN_BILLING_EXIT_CODE = 77
+
 # Worker exit "provider rejected the configuration": credential revoked (401/403), model gone
 # (404), TLS chain broken — a retry cannot fix it, so the dispatcher parks the card blocked on
 # the FIRST occurrence instead of spending ``failure_limit`` identical spawns. 78 == BSD EX_CONFIG.
@@ -319,6 +326,12 @@ def _resolve_crash_grace_seconds() -> int:
 def _resolve_rate_limit_cooldown_seconds() -> int:
     """``HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS`` (0 = next tick, for tests) else default."""
     return _env_int("HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS", DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS)
+
+
+def _resolve_billing_cooldown_max_seconds() -> int:
+    """``HERMES_KANBAN_BILLING_COOLDOWN_MAX_SECONDS`` else default: the longest wait between two
+    tries of a card whose runs keep hitting the model provider's spending limit."""
+    return _env_int("HERMES_KANBAN_BILLING_COOLDOWN_MAX_SECONDS", DEFAULT_BILLING_COOLDOWN_MAX_SECONDS)
 
 
 # --- Paths ---
@@ -4379,6 +4392,7 @@ from hermes_cli.kanban_db_workspace import (
 )
 from hermes_cli.kanban_db_dispatch import (
     DEFAULT_FAILURE_LIMIT,
+    DEFAULT_BILLING_COOLDOWN_MAX_SECONDS,
     DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS,
     DispatchResult,
     _clear_failure_counter,

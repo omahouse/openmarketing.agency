@@ -150,6 +150,10 @@ _UNVERIFIED_BILLING_PATTERNS = ("out of extra usage",)
 # xAI's Grok credit-exhaustion code arrives as HTTP 403, not 402. Provider-
 # scoped on purpose: other providers' billing codes on a 403 stay auth failures.
 _XAI_SPENDING_LIMIT_ERROR_CODE = "personal-team-blocked:spending-limit"
+# OpenRouter names the limit that refused a call in ``error.metadata.limit_source``: a per-key
+# spending limit ("Key limit exceeded … does not reset") is the account's money, not a bad key.
+# Structured twin of the "key limit exceeded" wording, so a reworded message stays billing.
+_OPENROUTER_SPEND_LIMIT_SOURCES = frozenset({"openrouter_key_limit"})
 
 # Nous usage-window plan: included usage (or the large-model allowance) is spent AND
 # there are no top-up credits. Billing so the pool may rotate to a key the user
@@ -1235,7 +1239,8 @@ def _status_403(c: _Ctx) -> Verdict:
         return _V_OVERLOADED
     # OpenRouter 403 "key limit exceeded" and similar plan/credit exhaustion are billing.
     xai_spend = c.provider_slug == "xai-oauth" and c.code == _XAI_SPENDING_LIMIT_ERROR_CODE
-    billing = xai_spend or any(p in c.msg for p in _403_404_WALL_PATTERNS)
+    billing = (xai_spend or _limit_source(c.body) in _OPENROUTER_SPEND_LIMIT_SOURCES
+               or any(p in c.msg for p in _403_404_WALL_PATTERNS))
     if billing:
         return _V_BILLING
     # A WAF/CDN in front of the provider answered, not the provider: the credential never
@@ -1750,6 +1755,13 @@ def _is_openrouter_upstream_error(body: Any, provider: str) -> bool:
     # Otherwise require the metadata shape only OpenRouter produces.
     metadata = err.get("metadata")
     return isinstance(metadata, dict) and ("raw" in metadata or "provider_name" in metadata)
+
+
+def _limit_source(body: Any) -> str:
+    """OpenRouter's ``error.metadata.limit_source`` (lowercased), or ``""``."""
+    metadata = _error_obj(body).get("metadata")
+    source = metadata.get("limit_source") if isinstance(metadata, dict) else None
+    return source.strip().lower() if isinstance(source, str) else ""
 
 
 def _extract_upstream_provider_name(body: Any) -> Optional[str]:

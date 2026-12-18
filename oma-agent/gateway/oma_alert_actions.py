@@ -162,6 +162,10 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
     if kind == "launch":
         lines = ["🚀 " + item.label, "", item.reason, "", "OMA keeps this launch page with the campaign's launches."]
         return OmaAlert(kind, code, "\n".join(lines), (), "", "")
+    if kind == "model_budget":
+        # Plain words only: the provider's own message carries a key id and a link to that key.
+        lines = ["💳 " + item.label] + (["", "Model settings: " + link] if link else [])
+        return OmaAlert(kind, code, "\n".join(lines), (), "", "")
     if kind == "approval":
         # A reason here means the platform told OMA to wait, and the post is back for a new yes.
         lines = ["📝 Not posted yet: this needs your OK again" if item.reason else "📝 A publication needs approval",

@@ -1,5 +1,5 @@
 id: technical-seo-sweep
-version: 2
+version: 3
 name: Technical SEO
 summary: Read every host of the site the way search engines and AI crawlers do, every day; keep one list of the faults that take pages out of search or confuse it; fix each cause in the source (a pull request, a setting in a connected tool, or exact steps for the owner); and count a fix only when the live page is right and Google agrees.
 ideas: [21]
@@ -68,7 +68,8 @@ jobs:
       - Pull requests that were merged or closed, and owner's steps that were done, since the last review
       - Messages from other campaigns on this board, each checked on the live site before it counts
       - "Card results since the last review that name something for another campaign: send them in one message"
-      - "When no fix is being written and fewer than 3 wait for the owner, queue the next one from the top of the list"
+      - "Cards that wait for the owner in the same place: join them into one card for one visit"
+      - "When no fix is being written and fewer than 3 cards wait for the owner, queue the next one from the top of the list"
     max_items: 30
   - id: site-watch
     owner: auditor
@@ -98,7 +99,8 @@ kpis:
 
 limits:
   fixes_in_progress: 1
-  max_fixes_waiting_for_approval: 3
+  max_cards_waiting_for_owner: 3
+  max_fixes_on_one_card: 3
   full_crawls_per_week: 1
   max_urls_per_crawl: 600
   days_between_fix_and_google_check: 7

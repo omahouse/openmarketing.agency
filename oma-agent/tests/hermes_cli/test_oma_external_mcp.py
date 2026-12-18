@@ -154,6 +154,28 @@ def test_external_registry_campaign_flow(bundle, workspace, monkeypatch, caplog)
         assert client.post(route["url"], headers=bearer, json=payload).status_code == 403
 
 
+def test_in_process_connect_needs_the_consoles_admin_proof(bundle, workspace, monkeypatch):
+    """Code that imports the Workspace still can't connect a registered External MCP without the Console's proof,
+    and the refusal sends the owner to the campaign's Tools screen."""
+    from threading import Lock
+
+    from hermes_cli.oma_workspace import server
+
+    _, root, _ = bundle
+    monkeypatch.setenv("OMA_CONSOLE_URL", "https://console.example.test")
+    request = {"revision": "0" * 64, "integration_id": "google-analytics",
+               "binding": {"source": "external-mcp", "endpoint_id": "workspace_" + "a" * 32}}
+    for proof in ((), ["0" * 64], ["e" * 64, "e" * 64], "e" * 64):
+        with pytest.raises(server.WorkspaceError) as refused:
+            server.update_campaign_integration_connection(root, "demo", request, Lock(), admin_proof=proof)
+        assert refused.value.status == 403
+        assert "https://console.example.test/campaigns/demo?view=tools" in str(refused.value)
+    # The Console's proof passes this check; the stale revision is what stops the request next.
+    with pytest.raises(server.WorkspaceError) as stale:
+        server.update_campaign_integration_connection(root, "demo", request, Lock(), admin_proof=[workspace[server.external_mcp.ADMIN_HEADER]])
+    assert stale.value.status == 409
+
+
 def test_default_agent_gets_every_registered_external_mcp_until_revoked(bundle, workspace, monkeypatch):
     home, root, cli = bundle
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[2]))

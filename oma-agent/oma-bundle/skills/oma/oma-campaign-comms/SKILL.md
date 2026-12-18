@@ -1,7 +1,7 @@
 ---
 name: oma-campaign-comms
 description: Read other campaigns' state and learnings, and message their team leads to ask, share or answer, when work touches a shared account, audience, topic, launch or venue.
-version: 0.2.0
+version: 0.2.1
 author: Open Marketing Agency (OMA)
 license: MIT
 platforms: [linux, macos, windows]
@@ -47,7 +47,7 @@ the caller's identity from the active profile. `<id>` is a campaign id from `cam
 | Command | What it gives you |
 | --- | --- |
 | `campaigns` | `you`: the caller's own campaign id (`null` for the default agent). `campaigns`: every installed campaign with `id`, `name`, `description`, `lifecycle_state`, `mode`, `goals` and `learnings_updated_at` (`null` when the file was never written). Drafts and incomplete installs are left out. |
-| `campaign-state <id>` | Everything in `campaigns` for one campaign, plus its `plans`, its `tools` (each with `connected`) and `state`, read live from its board, publications and scheduled jobs when you ask: `done` (cards completed and posts published in the last 7 days, newest first), `doing` (cards running, blocked with their `reason`, or ready, and posts being sent), `next` (approved or held posts with their `platform`, `account` and time, and each scheduled job's next run, soonest first), `awaiting_approval` (drafts waiting for a person) and `as_of`. Each item has `source` (`card`, `publication` or `job`), `summary`, `status`, `at` (UTC) and, for cards and jobs, the `role`. Each list holds at most 10. |
+| `campaign-state <id>` | Everything in `campaigns` for one campaign, plus its `plans`, its `tools` (each with `connected`) and `state`, read live from its board, publications and scheduled jobs when you ask: `done` (cards completed and posts published in the last 7 days: the newest 2), `doing` (cards running, blocked with their `reason`, or ready, and posts being sent: running and blocked first, at most 10), `next` (approved or held posts with their `platform`, `account` and time, and each scheduled job's next run: the soonest 2), `counts` (how many `done`, `doing` and `next` there are in all, so you know when a list holds more than it shows), `awaiting_approval` (drafts waiting for a person) and `as_of`. Each item has `source` (`card`, `publication` or `job`), `summary`, `status`, `at` (UTC) and, for cards and jobs, the `role`. |
 | `campaign-learnings <id>` | `learnings`, the text of its `learnings.md` (what it knows about its audience, channels, content and access), and `learnings_updated_at`. |
 | `message <id> --kind ask\|share --title "<one line>" < <file>` | Sends the file's plain text (at most 4000 characters; title at most 120) to that campaign's team lead. `ask` needs a reply; `share` takes none. Answers with `message_id`, `kind`, `to` and `delivered_card`. |
 | `message-reply <message_id> < <file>` | Team lead only: answers a question sent to your campaign, once. Answers with `message_id`, `reply_id` and `delivered_card` (the "replied" card on an asking team lead's board; `null` when the default agent asked). |
