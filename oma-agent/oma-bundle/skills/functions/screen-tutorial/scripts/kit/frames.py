@@ -201,10 +201,11 @@ if CAMOK:
         """What is drawn over the app at t (output px): the caption (estimated from its text), the step chip, the speed badge."""
         r, cb, cf = [], L.get('captions'), L.get('capFont')
         for g in camj.get('groups', []):
-            if cb and cf and g['s'] - 0.1 <= t <= g['e'] + 0.1:
-                tw = len(g['text']) * 0.56 * cf['fs']; lines = max(1, math.ceil(tw / max(1, cb['w'] - cf['pad'])))
-                w = min(cb['w'], tw + cf['pad']) * 1.1; h = min(cb['h'], lines * cf['fs'] * cf['lh'] + cf['pad'] / 2) * 1.1
-                cx, cy = cb['x'] + cb['w'] / 2, cb['y'] + cb['h'] / 2; r.append(('caption', (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)))
+            gb = g.get('box') or cb  # a caption moved off the control in use has its own box (studio.mjs)
+            if gb and cf and g['s'] - 0.1 <= t <= g['e'] + 0.1:
+                tw = len(g['text']) * 0.56 * cf['fs']; lines = max(1, math.ceil(tw / max(1, gb['w'] - cf['pad'])))
+                w = min(gb['w'], tw + cf['pad']) * 1.1; h = min(gb['h'], lines * cf['fs'] * cf['lh'] + cf['pad'] / 2) * 1.1
+                cx, cy = gb['x'] + gb['w'] / 2, gb['y'] + gb['h'] / 2; r.append(('caption', (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)))
         vert = H > W; ch_ = chip_at(t)
         if ch_: r.append(('chip', ch_))
         for sp in speed:

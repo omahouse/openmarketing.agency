@@ -50,12 +50,15 @@ const kBase = F.mode === 'card' ? F.card.w / VW : ((F.fit ?? 'contain') === 'cov
 // A format's follow numbers were set on a 1600x900 take. A take at another view (lib/view.mjs) keeps the same framing: the
 // view width scales with the page that fits the card. A narrow take whose whole width already fits and reads well needs no
 // automatic zoom-in (it would only cut the page's sides); the plan's own zoom actions still zoom.
-const camOpts = { ...F.cam };
+const camOpts = { ...F.cam }; let holdWhole = false;
 if (camOpts.follow && (VW !== 1600 || VH !== 900)) {
   const B = F.card, fitW = (vw, vh) => B.w / (F.mode === 'card' ? B.w / vw : ((F.fit ?? 'contain') === 'cover' ? Math.max(B.w / vw, B.h / vh) : Math.min(B.w / vw, B.h / vh)));
   camOpts.viewW = Math.round((camOpts.viewW ?? fitW(1600, 900)) * fitW(VW, VH) / fitW(1600, 900));
   const readsWhole = (F.H > F.W ? 22 : 15) <= readFont * kBase;
-  if (fitW(VW, VH) >= VW * 0.98 && readsWhole) Object.assign(camOpts, { followZoom: 1, autoGain: 1, typeGain: 1 });
+  // the whole narrow page fills the frame and reads well: hold it still, whole (no zoom, no creep, no slide to aim above
+  // the captions), since any of these moves pushes a line of the page out of the frame; the cursor and the click marks
+  // show each action
+  if (fitW(VW, VH) >= VW * 0.98 && readsWhole) { Object.assign(camOpts, { followZoom: 1, autoGain: 1, typeGain: 1, maxGain: 1, creep: false }); holdWhole = true; }
 }
 const cam = planCamera(log, timing, { fps: FPS, durationMs: Math.round(D * 1000), vw: VW, vh: VH, minA: readFs.length ? (F.H > F.W ? 22 : 15) / (readFont * kBase) : undefined, ...camOpts });
 
@@ -147,7 +150,7 @@ const FOOT = layoutOf(F).foot;
 const foot = FOOT && steps.length ? `<div id="foot"><div class="fb">${logoFile ? `<img src="assets/${logoFile}" alt="">` : esc(look.logo?.text ?? look.brand)}</div>
   <div class="fd">${steps.map((s, i) => `<i id="fd${i}"></i>`).join('')}</div></div>` : '';
 const chips = F.chip === 'none' ? '' : steps.map((s, i) => HP && !HP.chipOn(s.scene) ? '' : `<div class="chip clip" id="chip${i}" data-start="${r2(s.t)}" data-duration="${r2((steps[i + 1]?.t ?? narrEnd) - s.t)}" data-track-index="6"><div class="ci"><b>${esc(stepTag(s.chip))}</b><span>${esc(stepLabel(s.chip))}</span></div></div>`).join('');
-const caps = capG.map((g, i) => `<div class="cg clip ${HP ? HP.capClass(g) : ''}" id="cg${i}" data-start="${r2(g.s)}" data-duration="${r2(Math.max(0.2, g.e - g.s))}" data-track-index="7"><div class="cgi"><span class="ln">${g.words.map((w, j) => `<span id="w${i}_${j}">${esc(w.w)}</span>`).join(' ')}</span></div></div>`).join('');
+const capDiv = (g, i) => `<div class="cg clip ${HP ? HP.capClass(g) : ''}" id="cg${i}" data-start="${r2(g.s)}" data-duration="${r2(Math.max(0.2, g.e - g.s))}" data-track-index="7"><div class="cgi"><span class="ln">${g.words.map((w, j) => `<span id="w${i}_${j}">${esc(w.w)}</span>`).join(' ')}</span></div></div>`;
 const rip = cam.ripples.map((r, i) => `<div class="rip" id="rip${i}" style="left:${r.x}px;top:${r.y}px"></div>`).join('');
 const sfx = [];
 cam.clicks.forEach((t, i) => sfx.push(`<audio id="sfxc${i}" src="assets/click.wav" data-start="${r2(Math.max(0, t - 0.01))}" data-duration="0.12" data-track-index="${20 + (i % 2)}" data-volume="0.32"></audio>`));
@@ -173,7 +176,24 @@ const CHIP_OFF = (() => {
   const merged = []; for (const sp of spans) { const l = merged[merged.length - 1]; if (l && sp[0] - l[1] < 0.6) l[1] = sp[1]; else merged.push([...sp]); }
   return merged.filter(([a, b]) => b - a >= 0.4).map(([a, b]) => [r2(Math.max(0, a - 0.1)), r2(b)]);
 })();
-const capCss = CB ? `#caps{position:absolute;left:${CB.x}px;width:${CB.w}px;top:${CB.y}px;height:${CB.h}px;display:flex;align-items:center;justify-content:center}` : '';
+// Big captions over a full-frame app (vertical-follow): when the control in use at a caption's time sits under the
+// caption box, that caption shows in a second box higher up (under the step chip), so it never covers the control.
+// frames.py reads each caption's box from camera.json, so it checks the place the caption really is.
+const ALT = F.captions === 'big' && CB ? { x: CB.x, y: (LAYOUT.chip?.y ?? 300) + (LAYOUT.chip?.h ?? 60) + 24, w: CB.w, h: CB.h } : null;
+function outAt(t, x, y) { // page px at video time t -> output px (the same transform as compactCam and frames.py)
+  const f = cam.frames[Math.max(0, Math.min(cam.frames.length - 1, Math.round(t * FPS)))];
+  if (F.mode === 'card') { const tr = frameCard(f, { x: C.x, y: C.y, w: C.w, h: C.h }, W, H, VW, VH), k = tr.s * C.w / VW; return [C.x + tr.x + k * x, C.y + tr.y + tr.s * (F.chrome ?? 0) + k * y]; }
+  const tr = frameInner(f, innerBox, VW, VH, F.fit ?? 'contain', F.clear && !holdWhole ? 300 : 0, F.clear && !holdWhole ? { y: 768 } : null);
+  return [C.x + tr.x + tr.s * x, C.y + (F.chrome ?? 0) + tr.y + tr.s * y];
+}
+const inBox = (p, b, m = 24) => p[0] >= b.x - m && p[0] <= b.x + b.w + m && p[1] >= b.y - m && p[1] <= b.y + b.h + m;
+if (ALT) for (const g of capG) {
+  const pts = [...cam.ripples.filter(r => r.t >= g.s - 0.3 && r.t <= g.e + 0.3).map(r => outAt(r.t, r.x, r.y)),
+    ...(cam.typing ?? []).filter(ty => ty.t1 / 1000 >= g.s - 0.3 && ty.t0 / 1000 <= g.e + 0.3).map(ty => outAt(Math.max(g.s, ty.t0 / 1000), ty.x, ty.y))];
+  if (pts.some(p => inBox(p, CB)) && !pts.some(p => inBox(p, ALT))) g.alt = true;
+}
+const capCss = CB ? `#caps,#caps2{position:absolute;left:${CB.x}px;width:${CB.w}px;top:${CB.y}px;height:${CB.h}px;display:flex;align-items:center;justify-content:center}${ALT ? ` #caps2{top:${ALT.y}px;height:${ALT.h}px}` : ''}` : '';
+const caps = capG.map((g, i) => g.alt ? '' : capDiv(g, i)).join(''), caps2 = capG.map((g, i) => g.alt ? capDiv(g, i) : '').join('');
 // the word being said (style.caption): lit = in the brand colour, box = white on a brand-colour box, underline = white with
 // a brand-colour line under it. The box is drawn with a box-shadow, so no word moves when it lights up.
 const onWord = (sel, lit, box, line) => ({ lit: `${sel}{color:${lit}}`,
@@ -250,7 +270,7 @@ ${BAND ? `#intro{bottom:auto;height:${BAND.bottom}px;justify-content:flex-end;pa
 #outro .lg{height:${vert ? 64 : 52}px;margin-bottom:22px;font:${TW} ${vert ? 56 : 46}px ${fd}} #outro .lg img{height:100%}
 #outro .c{font:${TW} ${vert ? 54 : 50}px/1.1 ${fd};letter-spacing:-0.02em;max-width:${vert ? 900 : 1400}px}
 #outro .u{margin-top:18px;font:700 ${vert ? 30 : 26}px ${fb};color:${HL};padding:10px 24px;border:2px solid ${HL}66;border-radius:40px}
-#bd{z-index:0} #rail{z-index:1} #foot{z-index:1} #intro{z-index:${['title-over', 'hook-over'].includes(F.intro) ? 3 : 1}} #rig{z-index:2} .chip{z-index:4} #caps{z-index:5} #outro{z-index:4} #prog2{z-index:6}
+#bd{z-index:0} #rail{z-index:1} #foot{z-index:1} #intro{z-index:${['title-over', 'hook-over'].includes(F.intro) ? 3 : 1}} #rig{z-index:2} .chip{z-index:4} #caps,#caps2{z-index:5} #outro{z-index:4} #prog2{z-index:6}
 .spd{position:absolute;right:${W - (C.x + C.w - 24)}px;top:${C.y + 24}px;z-index:6}
 .spd .si{display:flex;align-items:center;gap:12px;white-space:nowrap;background:rgba(12,12,20,.86);color:#fff;font:700 ${vert ? 32 : 24}px ${fb};padding:10px 20px;border-radius:40px;border:1px solid rgba(255,255,255,.14)}
 .spd b{font-family:${fm};font-variant-numeric:tabular-nums;min-width:3.4em} .spd svg{color:${hi}}
@@ -272,7 +292,7 @@ ${BAND ? `#intro{bottom:auto;height:${BAND.bottom}px;justify-content:flex-end;pa
     <div id="cursor"><svg viewBox="0 0 24 24"><path d="M5 3 L5 19 L9 15 L12 22 L15 20.5 L11.5 14 L18 14 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
   </div></div></div></div>
   ${chips}
-  <div id="caps">${caps}</div>
+  <div id="caps">${caps}</div>${caps2 ? `<div id="caps2">${caps2}</div>` : ''}
   ${spdHtml}
   <div id="outro" class="clip" data-start="${HP ? r2(HP.ctaAt) : r2(D - OUTRO + 0.6)}" data-duration="${HP ? r2(D - HP.ctaAt) : r2(OUTRO - 0.6)}" data-track-index="3"><div class="oi">
     <div class="lg">${logoFile ? `<img src="assets/${logoFile}" alt="">` : esc(look.logo?.text ?? look.brand)}</div>
@@ -329,7 +349,7 @@ tl.seek(0);
 </script>
 </body></html>`;
 fs.writeFileSync(`${out}/index.html`, html);
-fs.writeFileSync(`${out}/camera.json`, JSON.stringify({ format: fmtName, style: ST, view: { w: VW, h: VH }, D, segs: cam.segs, off: cam.off, layout: LAYOUT, contrast: CONTRAST, chipHidden: CHIP_OFF, groups: capG.map(g => ({ s: r2(g.s), e: r2(g.e), text: g.words.map(w => w.w).join(' ') })) }, null, 1));
+fs.writeFileSync(`${out}/camera.json`, JSON.stringify({ format: fmtName, style: ST, view: { w: VW, h: VH }, D, segs: cam.segs, off: cam.off, layout: LAYOUT, contrast: CONTRAST, chipHidden: CHIP_OFF, groups: capG.map(g => ({ s: r2(g.s), e: r2(g.e), text: g.words.map(w => w.w).join(' '), ...(g.alt ? { box: ALT } : {}) })) }, null, 1));
 console.log('project', out, 'duration', D, 'zoom segments', cam.segs.length, 'caption groups', capG.length, 'style', Object.entries(ST).filter(([k]) => k !== 'key').map(([k, v]) => `${k} ${v}`).join(', '));
 
 function compactCam() {
@@ -337,7 +357,7 @@ function compactCam() {
   cam.frames.forEach((f, i) => {
     const t = r3(i / FPS);
     const tr = F.mode === 'card' ? frameCard(f, { x: C.x, y: C.y + 0, w: C.w, h: C.h }, W, H, VW, VH)
-      : frameInner(f, innerBox, VW, VH, F.fit ?? 'contain', F.clear ? 300 : 0, F.clear ? { y: 768 } : null);
+      : frameInner(f, innerBox, VW, VH, F.fit ?? 'contain', F.clear && !holdWhole ? 300 : 0, F.clear && !holdWhole ? { y: 768 } : null);
     const v = [t, r2(tr.x), r2(tr.y), Math.round(tr.s * 10000) / 10000];
     if (!last || Math.abs(v[1] - last[1]) > 0.04 || Math.abs(v[2] - last[2]) > 0.04 || Math.abs(v[3] - last[3]) > 0.00005) { res.push(v); last = v; }
   });
