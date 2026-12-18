@@ -194,3 +194,26 @@ def test_state_used_while_another_orphan_is_removed_is_kept(tmp_path, monkeypatc
     monkeypatch.setattr(pm.install_states.shutil, "rmtree", remove_then_launch)
     assert collect_orphan_install_states(installs) == [deleted]
     assert (used / "environments" / "gen" / "venv").is_dir()
+
+
+def test_state_of_a_removed_oma_release_is_reclaimed_at_once(tmp_path, monkeypatch):
+    # OMA: data root .oma/agent, releases in .oma/agent-runtime/releases/<release>/oma-agent.
+    oma = tmp_path / ".oma"
+    installs = oma / "agent" / "installs"
+    releases = oma / "agent-runtime" / "releases"
+    current_root = releases / "dev-new" / "oma-agent"
+    current_root.mkdir(parents=True)
+    current = _state(installs, "aaaa", current_root)
+    replaced = _state(installs, "bbbb", releases / "dev-old" / "oma-agent")
+    # A release folder that is still there but lost its checkout is not provably a removed release.
+    (releases / "dev-odd").mkdir()
+    odd = _state(installs, "cccc", releases / "dev-odd" / "oma-agent")
+
+    assert orphan_install_states(installs) == [replaced]
+    monkeypatch.setattr(pm.environments, "installs_root", lambda: installs)
+    monkeypatch.setattr(pm.environments, "named_install_state_dir", lambda: None)
+    monkeypatch.setattr("pm.paths.repo_root", lambda: current_root)
+    from hermes_cli.venv_sync import reclaim_unused_dependency_state
+
+    reclaim_unused_dependency_state()  # the gateway's hourly cleanup
+    assert not replaced.exists() and current.is_dir() and odd.is_dir()

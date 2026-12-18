@@ -354,3 +354,33 @@ def test_moved_lock_releases_old_lock_when_new_lock_times_out(install):
                 os.close(probe)
     finally:
         os.close(fd)
+
+
+@pytest.mark.platforms("any")
+def test_a_committed_sync_collects_the_generations_it_superseded(install, monkeypatch):
+    """Each plugin install or lazy extra publishes a whole environment; the sync that commits one removes the old
+    ones nobody uses, under the install lock it already holds, instead of leaving them for `pm gc`."""
+    from pm import install as pm_install
+
+    project, state = install
+    monkeypatch.setattr("pm.paths.repo_root", lambda: project)
+    selected = _select_environment(project, state, "selected").parent
+    old = _generation(state, "environments", "old")
+    leased = _generation(state, "environments", "leased")
+    young = _generation(state, "environments", "young")
+    day_ago = time.time() - 2 * 86400
+    for generation in (selected, old, leased):
+        os.utime(generation / ".lease-managed", (day_ago, day_ago))
+    fd = _hold(leased / ".leases" / "reader")
+    try:
+        with runtime_lock(project) as held:  # what sync_venv holds when it collects
+            assert held
+            (state / "publication.json").write_text("{}", encoding="utf-8")
+            pm_install._collect_superseded_generations()  # a publication still to settle: nothing is touched
+            assert old.is_dir()
+            (state / "publication.json").unlink()
+            pm_install._collect_superseded_generations()
+    finally:
+        os.close(fd)
+    assert not old.exists()
+    assert selected.is_dir() and leased.is_dir() and young.is_dir()

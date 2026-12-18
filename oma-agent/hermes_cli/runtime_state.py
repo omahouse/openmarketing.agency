@@ -198,7 +198,6 @@ def lease_directory(generation: Path) -> Callable[[], None]:
 
 def collect_generations(project: Path, *, min_age_seconds: float = 86400) -> list[Path]:
     """Remove unselected lease-managed generations after their readers exit."""
-    from pm.environments import selected_venv
     removed = []
     root = install_state_dir(project)
     if not root.exists():
@@ -207,20 +206,29 @@ def collect_generations(project: Path, *, min_age_seconds: float = 86400) -> lis
         if not held:
             return removed  # maintenance: another process owns the install, skip rather than queue
         recover_publication(project)
-        selected = selected_venv(project).parent.resolve()
-        generations = root / "environments"
-        if not generations.is_dir():
-            return removed
-        for generation in generations.iterdir():
-            if generation.is_symlink() or not generation.is_dir() or generation.resolve() == selected:
-                continue
-            marker = generation / ".lease-managed"
-            if not marker.is_file() or time.time() - marker.stat().st_mtime < min_age_seconds:
-                continue
-            if not leases_held(generation):
-                shutil.rmtree(long_root(generation))
-                removed.append(generation)
-        collect_lease_dirs(root / "leases" / "environments", generations)
+        return collect_generations_locked(project, min_age_seconds=min_age_seconds)
+
+
+def collect_generations_locked(project: Path, *, min_age_seconds: float = 86400) -> list[Path]:
+    """``collect_generations`` for a caller that holds ``runtime_lock`` with no publication in flight
+    (a sync that just committed its generation)."""
+    from pm.environments import selected_venv
+    removed = []
+    root = install_state_dir(project)
+    generations = root / "environments"
+    if not generations.is_dir():
+        return removed
+    selected = selected_venv(project).parent.resolve()
+    for generation in generations.iterdir():
+        if generation.is_symlink() or not generation.is_dir() or generation.resolve() == selected:
+            continue
+        marker = generation / ".lease-managed"
+        if not marker.is_file() or time.time() - marker.stat().st_mtime < min_age_seconds:
+            continue
+        if not leases_held(generation):
+            shutil.rmtree(long_root(generation))
+            removed.append(generation)
+    collect_lease_dirs(root / "leases" / "environments", generations)
     return removed
 
 

@@ -154,6 +154,27 @@ def collect_superseded_generations(project_root: Path) -> None:
         logging.getLogger(__name__).info("collected %d unused dependency generations", len(removed))
 
 
+def reclaim_unused_dependency_state() -> None:
+    """Remove dependency state no running Hermes uses: this install's superseded generations, and
+    the ``installs/<key>`` state of checkouts that are gone (an OMA release a stack update replaced).
+
+    The gateway runs this hourly. A host that never updates in place (OMA installs releases side by
+    side) otherwise only ever adds environments. In-use state is kept: the collectors skip selected,
+    leased and day-young generations and any state whose install lock is held."""
+    import logging
+
+    from pm.environments import installs_root, named_install_state_dir
+    from pm.install_states import collect_orphan_install_states
+    from pm.paths import repo_root
+
+    if named_install_state_dir() is not None:
+        return  # the launcher chose this process's environment; the install's state is not ours to sweep
+    collect_superseded_generations(repo_root())
+    reclaimed = collect_orphan_install_states(installs_root())
+    if reclaimed:
+        logging.getLogger(__name__).info("removed dependency state of %d deleted checkout(s)", len(reclaimed))
+
+
 #: Answered from the tree alone; a metadata query must never wait on (or fail with)
 #: a network-bound source-update completion.
 _METADATA_FLAGS = frozenset({"-h", "--help", "-V", "--version"})
