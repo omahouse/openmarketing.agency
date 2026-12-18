@@ -1063,6 +1063,196 @@ export type ScreenFocus = {
   scroll?: boolean;
 };
 
+// ------------------------------------------------------------------------------- text cut by a card's edge
+// A capture is a picture, so the words in it are found in its own pixels: a card edge cuts a line of text (or a
+// control) when strokes darker or lighter than the ground lie on both sides of the edge, over a text-high run.
+
+type Lum = { w: number; h: number; px: Uint8Array };
+type Crop = { L: number; T: number; R: number; B: number };
+
+const lumCache = new Map<string, Promise<Lum>>();
+const loadLum = (src: string) => {
+  let p = lumCache.get(src);
+  if (!p) {
+    p = new Promise<Lum>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        if (!g) return reject(new Error(`<Screen> cannot read ${src}`));
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        const px = new Uint8Array(c.width * c.height);
+        for (let i = 0, j = 0; j < px.length; i += 4, j++) px[j] = (d[i] * 54 + d[i + 1] * 183 + d[i + 2] * 19) >> 8;
+        resolve({ w: c.width, h: c.height, px });
+      };
+      img.onerror = () => reject(new Error(`<Screen> cannot load ${src}`));
+      img.src = staticFile(src);
+    });
+    lumCache.set(src, p);
+  }
+  return p;
+};
+
+/** The capture's grey levels, loaded once per file; the render waits for them. */
+const useLum = (src: string) => {
+  const [state, setState] = React.useState<{ lum?: Lum; err?: Error }>({});
+  const [handle] = React.useState(() => delayRender(`capture ${src}`));
+  React.useEffect(() => {
+    loadLum(src).then(
+      (lum) => setState({ lum }),
+      (err) => setState({ err }),
+    );
+  }, [src]);
+  React.useEffect(() => {
+    if (state.lum || state.err) continueRender(handle);
+  }, [state, handle]);
+  if (state.err) throw state.err;
+  return state.lum;
+};
+
+/** The first line of text (or control) that one of the crop's edges slices, as a sentence; null when none does. */
+const textCut = (lum: Lum, c: Crop, textPx: number, m: number): string | null => {
+  const { w, h, px } = lum;
+  const BAND = 5;
+  const INK = 70;
+  const maxH = textPx * 3.5;
+  const r = (v: number) => Math.round(v);
+  const edges = [
+    { name: 'left', at: Math.round(c.L), n0: c.T, n1: c.B, horiz: false, out: -1 },
+    { name: 'right', at: Math.round(c.R), n0: c.T, n1: c.B, horiz: false, out: 1 },
+    { name: 'top', at: Math.round(c.T), n0: c.L, n1: c.R, horiz: true, out: -1 },
+    { name: 'bottom', at: Math.round(c.B), n0: c.L, n1: c.R, horiz: true, out: 1 },
+  ];
+  for (const e of edges) {
+    const lim = e.horiz ? h : w;
+    const outFirst = e.out < 0 ? e.at - 1 : e.at;
+    const inFirst = e.out < 0 ? e.at : e.at - 1;
+    if (outFirst < 0 || outFirst >= lim || outFirst + e.out * (BAND - 1) < 0 || outFirst + e.out * (BAND - 1) >= lim) continue;
+    const n0 = Math.max(0, Math.floor(e.n0));
+    const n1 = Math.min(e.horiz ? w : h, Math.ceil(e.n1));
+    const get = (u: number, p: number) => (e.horiz ? px[p * w + u] : px[u * w + p]);
+    const span = n1 - n0;
+    if (span <= 0) continue;
+    // the ground: the most common grey across the edge, per 64 px along it (and its exact value, for flatness)
+    const ground = new Uint8Array(span);
+    const exact = new Uint8Array(span);
+    for (let s = 0; s < span; s += 64) {
+      const hist = new Uint32Array(32);
+      const fine = new Uint32Array(256);
+      const end = Math.min(span, s + 64);
+      for (let i = s; i < end; i++)
+        for (let k = 0; k < BAND; k++) {
+          const a = get(n0 + i, outFirst + e.out * k);
+          const b = get(n0 + i, inFirst - e.out * k);
+          hist[a >> 3]++;
+          hist[b >> 3]++;
+          fine[a]++;
+          fine[b]++;
+        }
+      let best = 0;
+      for (let b = 1; b < 32; b++) if (hist[b] > hist[best]) best = b;
+      let top = 0;
+      for (let b = 1; b < 256; b++) if (fine[b] > fine[top]) top = b;
+      for (let i = s; i < end; i++) {
+        ground[i] = best * 8 + 4;
+        exact[i] = top;
+      }
+    }
+    const ink = (u: number, p: number) => p >= 0 && p < lim && Math.abs(get(u, p) - ground[u - n0]) > INK;
+    const cross = new Uint8Array(span);
+    for (let i = 0; i < span; i++) {
+      let a = false;
+      let b = false;
+      for (let k = 0; k < BAND && !(a && b); k++) {
+        a = a || ink(n0 + i, outFirst + e.out * k);
+        b = b || ink(n0 + i, inFirst - e.out * k);
+      }
+      cross[i] = a && b ? 1 : 0;
+    }
+    // runs of crossing along the edge; a text line is a short run across a side edge, or a long sparse one across
+    // the top or bottom edge
+    const join = e.horiz ? Math.round(textPx * 0.9) : 2;
+    let i = 0;
+    while (i < span) {
+      if (!cross[i]) {
+        i++;
+        continue;
+      }
+      let j = i;
+      let hits = 0;
+      let last = i;
+      while (j < span && j - last <= join) {
+        if (cross[j]) {
+          hits++;
+          last = j;
+        }
+        j++;
+      }
+      const u0 = n0 + i;
+      const u1 = n0 + last;
+      i = last + 1;
+      const len = u1 - u0 + 1;
+      if (e.horiz ? len < textPx * 1.5 || hits / len < 0.12 : len < textPx * 0.45 || len > maxH) continue;
+      // text sits on a flat ground, one exact grey (a page is painted flat); a photo (an ad's picture, a product
+      // shot) has no such ground: skip crossings where little of the strip around them is exactly the ground
+      {
+        const pad = Math.round(textPx);
+        let n = 0;
+        let flat = 0;
+        for (let u = Math.max(n0, u0 - pad); u <= Math.min(n1 - 1, u1 + pad); u++)
+          for (let k = 0; k < BAND; k++)
+            for (const p of [outFirst + e.out * k, inFirst - e.out * k]) {
+              n++;
+              if (Math.abs(get(u, p) - exact[u - n0]) <= 2) flat++;
+            }
+        if (n && flat / n < 0.4) continue;
+      }
+      // how far the line reaches on each side of the edge: a position holds ink when a pixel differs from that
+      // position's own ground (the commonest grey across the line), so panels of another colour don't count
+      const lineInk = (p: number) => {
+        if (p < 0 || p >= lim) return false;
+        const hist = new Uint16Array(32);
+        for (let u = u0; u <= u1; u++) hist[get(u, p) >> 3]++;
+        let best = 0;
+        for (let b = 1; b < 32; b++) if (hist[b] > hist[best]) best = b;
+        const g = best * 8 + 4;
+        for (let u = u0; u <= u1; u++) if (Math.abs(get(u, p) - g) > INK) return true;
+        return false;
+      };
+      const reach = (first: number, dir: number, gapN: number, maxK: number) => {
+        let lastK = 0;
+        for (let k = 0, miss = 0; k < maxK && miss < gapN; k++) {
+          if (lineInk(first + dir * k)) {
+            lastK = k;
+            miss = 0;
+          } else miss++;
+        }
+        return lastK;
+      };
+      const gapN = e.horiz ? Math.max(3, Math.round(textPx * 0.25)) : Math.round(textPx * 1.2);
+      const kOut = reach(outFirst, e.out, gapN, e.horiz ? maxH : w);
+      const kIn = reach(inFirst, -e.out, gapN, e.horiz ? maxH : c.R - c.L);
+      if (e.horiz && kOut + kIn + 2 > maxH) continue; // a picture or a panel, taller than a line of text
+      const outer = outFirst + e.out * kOut;
+      const inner = inFirst - e.out * kIn;
+      const where = e.horiz ? `x ${u0}–${u1}` : `y ${u0}–${u1}`;
+      const axis = e.horiz ? 'y' : 'x';
+      const side = { left: 'x', right: 'x + w', top: 'y', bottom: 'y + h' }[e.name];
+      const whole = e.out < 0 ? `${side} ≤ ${r(outer - 8 + m)}` : `${side} ≥ ${r(outer + 8 - m)}`;
+      const none = e.out < 0 ? `${side} ≥ ${r(inner + 8 + m)}` : `${side} ≤ ${r(inner - 8 - m)}`;
+      return (
+        `the card's ${e.name} edge (${axis} ${r(e.at)}) cuts a line of text or a control at ${where} (it runs from ` +
+        `${axis} ${r(Math.min(outer, inner))} to ${r(Math.max(outer, inner))}): set the focus box's ${whole} to show it whole, ` +
+        `or ${none} to leave it out`
+      );
+    }
+  }
+  return null;
+};
+
 /**
  * The product's own screen, exactly as it looks: a 2x capture (`src` in public/, `w` x `h` its pixel size) on a lit card,
  * with the camera moving between regions of it. The first focus may show the whole screen (the viewer sees the real
@@ -1118,6 +1308,27 @@ export const Screen: React.FC<{
       `<Screen> ${src}: the whole-screen view holds ${keys.length < 2 ? 'to the end of the shot' : `${keys[1].at - Math.max(enter, 0)} frames`}; ` +
         `its text is too small to read, so it is a glimpse: move to a close-up within 45 frames (1.5 s) of the shot's start.`,
     );
+  // every held view frames whole lines: no card edge slices a word or a control (read from the capture's pixels)
+  const lum = useLum(src);
+  const cut = React.useMemo(() => {
+    if (!lum) return null;
+    if (lum.w !== w || lum.h !== h) return `<Screen> ${src} is ${lum.w} x ${lum.h} px: set w={${lum.w}} h={${lum.h}}, its own size.`;
+    for (const k of keys) {
+      const m = 18 / k.z;
+      const crop = {
+        L: Math.max(0, k.box.x - m),
+        T: Math.max(0, k.box.y - m),
+        R: Math.min(w, k.box.x + k.box.w + m),
+        B: Math.min(h, k.box.y + k.box.h + m),
+      };
+      const why = textCut(lum, crop, textPx, m);
+      if (why) return `<Screen> ${src} focus at frame ${k.at} (box ${k.box.x},${k.box.y} ${k.box.w} x ${k.box.h}): ${why}.`;
+    }
+    return null;
+    // the focus boxes are fixed for the film: checked once, when the capture has loaded
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lum]);
+  if (cut) throw new Error(cut);
   useSection('Product', enter + 1, Number.isFinite(leave) ? leave + 7 : 1e9, `the screen ${src} entering at frame ${enter}`);
   if (Number.isFinite(leave)) useCue(leave + 2, 'whoosh', 0.8);
   // a camera move that travels down the screen sounds like scrolling: a notch every 3 frames while it moves
