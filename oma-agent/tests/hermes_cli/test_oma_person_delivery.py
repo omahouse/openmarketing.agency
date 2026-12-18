@@ -1,7 +1,7 @@
 """A "you post" publication: OMA shows it for approval, the owner posts it from their own account, and OMA records it.
 OMA never posts it."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import json
 from pathlib import Path
 
@@ -267,6 +267,21 @@ def test_a_profile_change_is_approved_like_a_post_and_the_owner_makes_it(bundle,
     done = publications.person_posted(home, "demo", saved["id"], 1, "operator")
     assert done["status"] == "published" and done["result"]["posted_by"] == "person"
     assert [card for card in _cards() if card.assignee == PUBLISHER] == []
+
+
+def test_a_profile_change_has_no_time_to_miss(bundle, clock):
+    # The owner makes it themselves, so a day in Approvals never asks them to pick a new time first.
+    home = _campaign(bundle)
+    _connect(home, "x")
+    change = publications.save_publication(home, "demo", AUTHOR, _profile())
+    post = publications.save_publication(home, "demo", AUTHOR, {"kind": "post", "platform": "x", "account": {"id": "1"},
+                                                                "content": {"text": "Hi"}, "scheduled_at": publications._now()})
+    clock[0] += timedelta(days=1)
+    approved = publications.approve_publication(home, "demo", change["id"], 1, "operator",
+                                                schedule_version=change["schedule_version"])
+    assert approved["status"] == "approved" and approved["task_id"] is None
+    with pytest.raises(publications.PublicationError, match="new time"):
+        publications.approve_publication(home, "demo", post["id"], 1, "operator", schedule_version=post["schedule_version"])
 
 
 def test_only_a_profile_change_or_a_blog_article_carries_fields():

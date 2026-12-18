@@ -867,7 +867,9 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
         _check_schedule_version(row, schedule_version, allow_legacy=not post_now)
         if (post_now or require_pending) and row["status"] != "pending_approval":
             raise PublicationError(409, "This publication is no longer awaiting approval.")
-        if row["status"] == "pending_approval" and not post_now:
+        # One the owner makes or posts themselves (a profile change, a "you post" reply) is never sent by OMA, so it
+        # has no release time to miss: the owner's "I'll do it" is the whole approval.
+        if row["status"] == "pending_approval" and not post_now and not person_sends(config, json.loads(row["draft"])):
             _check_not_expired(_schedule(row))
         if row["status"] == "pending_approval" or (row["status"] == "approved" and row["approved_by"] is None):
             _publisher(home, config)
