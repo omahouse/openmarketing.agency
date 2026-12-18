@@ -412,6 +412,100 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 .np-blog-body .np-fold-text { white-space: normal; }
 .np-blog-body .np-fold-more, .np-listing-text .np-fold-more { margin-top: 8px; color: #1d4ed8; font-weight: 700; }
 
+/* A pull request as GitHub draws it, in GitHub's light theme: repository, title and state, tabs, then the
+   description as the first comment or each changed file's diff. */
+.np-gh { --gh-fg: #1f2328; --gh-muted: #59636e; --gh-border: #d1d9e0; --gh-subtle: #f6f8fa; --gh-accent: #0969da;
+  --gh-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--gh-fg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  font-size: 14px; line-height: 1.5; }
+.np-gh code { font-family: var(--gh-mono); }
+.np-gh-repo { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--gh-border);
+  background: var(--gh-subtle); color: var(--gh-accent); font-size: 16px; }
+.np-gh-repo b { font-weight: 600; }
+.np-gh-head { display: grid; gap: 8px; padding: 18px 20px 14px; }
+.np-gh-title { color: var(--gh-fg); font-size: 26px; font-weight: 400; line-height: 1.25; }
+.np-gh-title span { color: var(--gh-muted); font-weight: 300; }
+.np-gh-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--gh-muted); }
+.np-gh-state b { color: var(--gh-fg); font-weight: 600; }
+.np-gh-pill { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 2em; background: #59636e;
+  color: #fff; font-weight: 500; }
+.np-gh-pill[data-state="open"] { background: #1f883d; }
+.np-gh-ref { padding: 2px 6px; border-radius: 6px; background: #ddf4ff; color: var(--gh-accent); font-size: 12px; }
+.np-gh-tabs { display: flex; align-items: center; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--gh-border); }
+.np-gh-tab { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 10px 8px; border: 0;
+  border-bottom: 2px solid transparent; background: none; color: var(--gh-muted); font: inherit; cursor: pointer; }
+.np-gh-tab:hover { color: var(--gh-fg); }
+.np-gh-tab[aria-selected="true"] { border-bottom-color: #fd8c73; color: var(--gh-fg); font-weight: 600; }
+.np-gh-count { min-width: 20px; padding: 0 6px; border-radius: 2em; background: rgba(129, 139, 152, 0.18); color: var(--gh-fg);
+  font-size: 12px; font-weight: 500; line-height: 18px; text-align: center; }
+.np-gh-stat { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-family: var(--gh-mono); font-size: 12px;
+  font-weight: 600; }
+.np-gh-stat [data-kind="add"] { color: #1a7f37; }
+.np-gh-stat [data-kind="del"] { color: #d1242f; }
+.np-gh-blocks { display: inline-flex; gap: 1px; }
+.np-gh-blocks i { width: 8px; height: 8px; border-radius: 1px; background: var(--gh-border); }
+.np-gh-blocks i[data-kind="add"] { background: #1f883d; }
+.np-gh-blocks i[data-kind="del"] { background: #cf222e; }
+
+/* Long content stays short until the person opens it. */
+.np-gh-fold { position: relative; padding: 16px 20px 20px; }
+.np-gh-fold-box { max-height: 560px; overflow: hidden; }
+.np-gh-fold-box[data-open] { max-height: none; }
+.np-gh-fold-box[data-cut] { -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+.np-gh-more { display: block; width: 100%; margin-top: 8px; padding: 6px 12px; border: 1px solid var(--gh-border); border-radius: 6px;
+  background: var(--gh-subtle); color: var(--gh-accent); font: inherit; font-weight: 500; cursor: pointer; }
+.np-gh-more:hover { background: #eff2f5; }
+
+/* Conversation: the description as the author's first comment. */
+.np-gh-timeline { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; align-items: start; }
+.np-gh-avatar { display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--gh-border); background: #fff; }
+.np-gh-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.np-gh-comment { min-width: 0; border: 1px solid var(--gh-border); border-radius: 6px; }
+.np-gh-comment-head { padding: 8px 16px; border-bottom: 1px solid var(--gh-border); border-radius: 6px 6px 0 0;
+  background: var(--gh-subtle); color: var(--gh-muted); }
+.np-gh-comment-head b { color: var(--gh-fg); font-weight: 600; }
+.np-gh-body { display: grid; gap: 16px; padding: 16px; }
+.np-gh-empty { color: var(--gh-muted); font-style: italic; }
+.np-gh-md.doc-prose { gap: 12px; color: var(--gh-fg); font-size: 14px; line-height: 1.5; }
+.np-gh-md.doc-prose p { max-width: none; }
+.np-gh-md.doc-prose a { color: var(--gh-accent); text-decoration: none; }
+.np-gh-md.doc-prose a:hover { text-decoration: underline; }
+.np-gh-md .doc-subheading { margin: 8px 0 0; padding-bottom: 0.3em; border-bottom: 1px solid var(--gh-border); font-size: 1.4em;
+  font-weight: 600; line-height: 1.25; }
+.np-gh-md :is(h4, h5, h6).doc-subheading { border-bottom: 0; font-size: 1.15em; }
+.np-gh-md.doc-prose code { padding: 0.2em 0.4em; border-radius: 6px; background: rgba(129, 139, 152, 0.12); font-size: 85%; }
+.np-gh-md .doc-code, .np-gh-code { margin: 0; padding: 16px; overflow-x: auto; border-radius: 6px; background: var(--gh-subtle);
+  color: var(--gh-fg); font: 12px/1.45 var(--gh-mono); white-space: pre; overflow-wrap: normal; }
+.np-gh-md .doc-plain-list { gap: 2px; padding-left: 2em; }
+.np-gh-code span[data-kind="add"] { background: #dafbe1; color: #116329; }
+.np-gh-code span[data-kind="del"] { background: #ffebe9; color: #82071e; }
+.np-gh-code span[data-kind="range"] { color: #8250df; font-weight: 600; }
+.np-gh-code span[data-kind="header"] { color: #0550ae; font-weight: 600; }
+
+/* Files changed: one box per file. */
+.np-gh-files { display: grid; gap: 16px; }
+.np-gh-file { overflow: hidden; border: 1px solid var(--gh-border); border-radius: 6px; }
+.np-gh-file > header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--gh-border);
+  background: var(--gh-subtle); color: var(--gh-muted); }
+.np-gh-file > header code { min-width: 0; overflow: hidden; color: var(--gh-fg); font-size: 12px; font-weight: 600;
+  text-overflow: ellipsis; white-space: nowrap; }
+.np-gh-filestat { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--gh-fg); font-family: var(--gh-mono);
+  font-size: 12px; font-weight: 600; }
+/* Lines wrap, as with GitHub's "Wrap lines", so a narrow card needs no sideways scrolling. */
+.np-gh-diff { width: 100%; border-collapse: collapse; font: 12px/20px var(--gh-mono); }
+.np-gh-num { width: 1%; min-width: 40px; padding: 0 10px; color: var(--gh-muted); text-align: right; vertical-align: top;
+  white-space: nowrap; user-select: none; }
+.np-gh-line { padding: 0 10px 0 30px; text-indent: -22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.np-gh-sign { display: inline-block; width: 22px; text-indent: 0; user-select: none; }
+.np-gh-diff tr[data-kind="add"] .np-gh-line { background: #dafbe1; }
+.np-gh-diff tr[data-kind="add"] .np-gh-num { background: #aceebb; color: var(--gh-fg); }
+.np-gh-diff tr[data-kind="del"] .np-gh-line { background: #ffebe9; }
+.np-gh-diff tr[data-kind="del"] .np-gh-num { background: #ffcecb; color: var(--gh-fg); }
+.np-gh-diff tr[data-kind="hunk"] td { background: #ddf4ff; color: var(--gh-muted); }
+.np-gh-diff tr[data-kind="hunk"] .np-gh-line { padding: 4px 10px; text-indent: 0; line-height: 20px; }
+.np-gh-diff tr[data-kind="note"] .np-gh-line { color: var(--gh-muted); font-style: italic; }
+
 /* A reply to a review, a pin, and the plain card for anything else. */
 .np-review { display: flex; flex-direction: column; gap: 12px; padding: 16px; font-family: Roboto, Arial, sans-serif; }
 .np-review-card { display: flex; flex-direction: column; gap: 6px; }

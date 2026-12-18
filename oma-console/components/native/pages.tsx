@@ -1,6 +1,7 @@
 /**
  * Drafts that are pages more than posts: a newsletter in an inbox, an article on the blog or a guide in the docs, a
- * pin, a reply to a review, a directory listing, a pull request, and the plain card for any other platform.
+ * pin, a reply to a review, a directory listing, and the plain card for any other platform. A pull request has its own
+ * look in ./pull-request.
  */
 
 "use client";
@@ -267,16 +268,3 @@ export function ProfileLook({ item }: { item: Item }) {
   );
 }
 
-export function PullRequestLook({ item }: { item: Item }) {
-  const repository = item.account?.id || platformName(item.platform);
-  return (
-    <article className="np np-blog" aria-label="Preview as a GitHub pull request">
-      <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{repository}</span></div>
-      <div className="np-blog-page">
-        <span className="np-blog-eyebrow">Pull request{item.target?.providerId ? ` into ${item.target.providerId}` : ""} · {repository}</span>
-        {item.content.title && <h3 className="np-blog-title">{item.content.title}</h3>}
-        <Folded lines={12} label="Show the whole change" className="np-blog-body">{article(item.content.text)}</Folded>
-      </div>
-    </article>
-  );
-}
