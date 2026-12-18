@@ -2,9 +2,9 @@
 
 The same live view ``campaign-state`` gives the agents (``oma_campaigns.campaign_status``), read from the campaign's
 board, publications and scheduled jobs; nothing here is saved. The Overview lists every running card and post going
-out, with the two latest done and, as next, the two cards to run next (ready, then to do) or, when no card waits, the
-two soonest scheduled posts and jobs; each column's badge gives its full count. Blocked cards are left out: they wait
-for the person in its own deck.
+out, with the three latest done and, as next, the three cards to run next (ready, then to do) or, when no card waits,
+the three soonest scheduled posts and jobs; each column's badge gives its full count. Blocked cards are left out:
+they wait for the person in its own deck.
 """
 
 from pathlib import Path

@@ -171,7 +171,7 @@ def _upcoming(home, now: datetime, count: int) -> list[str]:
     return posts
 
 
-def test_the_console_overview_shows_running_cards_as_doing_and_queued_cards_before_scheduled_work_as_next(campaign):
+def test_the_console_overview_shows_three_done_running_doing_and_three_queued_before_scheduled(campaign):
     from hermes_cli.oma_workspace.team_state import projection
 
     home, source = campaign
@@ -181,7 +181,8 @@ def test_the_console_overview_shows_running_cards_as_doing_and_queued_cards_befo
         done = _done_cards(conn, 5, now)
         doing = [_card(conn, f"In progress {index}") for index in range(12)]
         for task in doing:
-            conn.execute("UPDATE tasks SET status = 'running', started_at = ? WHERE id = ?", (int(now.timestamp()), task))
+            conn.execute("UPDATE tasks SET status = 'running', started_at = ? WHERE id = ?",
+                         (int(now.timestamp()), task))
         # A to-do card waits on its parents; a ready card runs as soon as a worker is free, so it comes first.
         todo = _card(conn, "Waiting on research")
         conn.execute("UPDATE tasks SET status = 'todo' WHERE id = ?", (todo,))
@@ -192,11 +193,11 @@ def test_the_console_overview_shows_running_cards_as_doing_and_queued_cards_befo
     upcoming = _upcoming(home, now, 5)
 
     state = projection(home, "demo", config, "installed")["state"]
-    assert [item["id"] for item in state["done"]] == done[:2]
+    assert [item["id"] for item in state["done"]] == done[:3]
     assert sorted(item["id"] for item in state["doing"]) == sorted(doing)
     # Ready cards come before the to-do card; two created in the same second may come in either order.
-    assert sorted((item["id"], item["status"], item["at"]) for item in state["next"]) == sorted(
-        (task, "ready", None) for task in ready)
+    queued = [(item["id"], item["status"], item["at"]) for item in state["next"]]
+    assert sorted(queued[:2]) == sorted((task, "ready", None) for task in ready) and queued[2] == (todo, "todo", None)
     assert state["counts"] == {"done": 5, "doing": 12, "next": 3}
 
     # With no card waiting, the scheduled posts and jobs are next.
@@ -204,7 +205,7 @@ def test_the_console_overview_shows_running_cards_as_doing_and_queued_cards_befo
         for task in (todo, *ready):
             assert kanban_db.archive_task(conn, task)
     state = projection(home, "demo", config, "installed")["state"]
-    assert [item["id"] for item in state["next"]] == upcoming[:2] and state["counts"]["next"] == 5
+    assert [item["id"] for item in state["next"]] == upcoming[:3] and state["counts"]["next"] == 5
 
 
 def test_agents_read_a_compact_state_with_work_in_progress_first_and_full_counts(campaign):

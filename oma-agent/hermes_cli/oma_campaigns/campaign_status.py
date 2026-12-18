@@ -4,8 +4,9 @@ Nobody writes this state. It comes from three places, each read only:
 
 - the campaign's Kanban board: cards with one of the ``Limits``' doing statuses are ``doing`` (running, ready or
   blocked for the agents, only running for the Console), cards with one of its queued statuses (the Console's ready
-  and to-do cards) are ``next``; cards completed in the last ``DONE_DAYS`` days are ``done``. Cards OMA queues for its own bookkeeping (completion follow-ups and reviews, block
-  triage, plan-flow requests, publication delivery) are left out;
+  and to-do cards) are ``next``; cards completed in the last ``DONE_DAYS`` days are ``done``. Cards OMA queues for
+  its own bookkeeping (completion follow-ups and reviews, block triage, plan-flow requests, publication delivery) are
+  left out;
 - its publications (``data.sqlite3``): approved or held posts still to go out are ``next``, posts being sent are
   ``doing``, posts published in the last ``DONE_DAYS`` days are ``done``, and drafts waiting for approval are counted;
 - its roles' scheduled jobs (each profile's ``cron/jobs.json``, read like the Console's schedules): each job's next
@@ -50,9 +51,10 @@ class Limits:
 # Agents read several campaigns at once: the latest two done, the soonest two next, and what is in progress first.
 # Blocked cards are doing for them, with the reason they wait.
 AGENT_LIMITS = Limits(done=2, doing=10, next=2)
-# The person sees every running card on the Overview, with the latest two done and the next two to run around it. A
-# ready or to-do card hasn't started, so it is next. Blocked cards already wait for them at the top of the Overview.
-CONSOLE_LIMITS = Limits(done=2, doing=None, next=2, doing_statuses=("running",), queued_statuses=("ready", "todo"))
+# The person sees every running card on the Overview, with the latest three done and the next three to run around
+# it. A ready or to-do card hasn't started, so it is next. Blocked cards already wait for them at the top of the
+# Overview.
+CONSOLE_LIMITS = Limits(done=3, doing=None, next=3, doing_statuses=("running",), queued_statuses=("ready", "todo"))
 DONE_DAYS = 7
 _SUMMARY, _REASON = 160, 240
 # Cards OMA queues for itself around the real work: they would only repeat what the work cards and publications say.
@@ -136,7 +138,8 @@ def _cards(home: Path, board: str, since: datetime, limits: Limits) -> _Found:
             (*done_args, _limit(limits.done)))]
         queued = [kanban_db.Task.from_row(row) for row in conn.execute(
             f"SELECT * FROM tasks WHERE {queued_where} ORDER BY CASE status WHEN 'ready' THEN 0 ELSE 1 END, "
-            "priority DESC, created_at, id LIMIT ?", (*queued_args, _limit(limits.next)))] if limits.queued_statuses else []
+            "priority DESC, created_at, id LIMIT ?", (*queued_args, _limit(limits.next)),
+        )] if limits.queued_statuses else []
         counts = {"doing": conn.execute(f"SELECT COUNT(*) FROM tasks WHERE {active_where}", active_args).fetchone()[0],
                   "done": conn.execute(f"SELECT COUNT(*) FROM tasks WHERE {done_where}", done_args).fetchone()[0],
                   "next": conn.execute(f"SELECT COUNT(*) FROM tasks WHERE {queued_where}", queued_args).fetchone()[0]
@@ -221,8 +224,8 @@ def campaign_status(home: Path, campaign_id: str, config: dict, *, now: datetime
                     limits: Limits = AGENT_LIMITS) -> dict:
     """``{done, doing, next, counts, awaiting_approval, as_of}`` for an installed campaign. Each list holds at most
     its ``limits`` entry; ``counts`` says how many there are in all (done in the last ``DONE_DAYS`` days, every card
-    and post in progress,    every upcoming post and job, or every queued card when one waits). A source that can't be read now (a busy or missing board,
-    unreadable publications) adds nothing rather than failing the read."""
+    and post in progress, every upcoming post and job, or every queued card when one waits). A source that can't be
+    read now (a busy or missing board, unreadable publications) adds nothing rather than failing the read."""
     now = (now or datetime.now(UTC)).astimezone(UTC).replace(microsecond=0)
     since = now - timedelta(days=DONE_DAYS)
     cards = _Found()
