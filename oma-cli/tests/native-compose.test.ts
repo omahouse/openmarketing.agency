@@ -55,7 +55,7 @@ test('native Compose configuration is console and optional browser only, with se
     { type: 'bind', source: './.oma/keys/incidents.key', target: '/run/oma-keys/incidents.key', read_only: true, bind: { create_host_path: false } },
     { type: 'bind', source: './.oma/keys/external-mcp-admin.key', target: '/run/oma-keys/external-mcp-admin.key', read_only: true, bind: { create_host_path: false } },
   ]);
-  expect(services.camofox.ports).toEqual(['127.0.0.1:9377:9377']);
+  expect(services.camofox.ports).toEqual(['127.0.0.1:9377:9377', '127.0.0.1:9378:6080']);
   expect(config).not.toContain('console-bridge');
   expect(config).not.toContain('.oma/agent');
   expect(config).not.toContain('inventory.key');
@@ -103,13 +103,19 @@ test('Mac development publishes only the console on loopback and mounts the Exte
 test('both native runtimes keep the opt-in browser loopback-published and isolated from Console', () => fixture(() => {
   const settings = resolveNativeSettings({ ports: { camofox: 19377 } });
   for (const [bridgeDev, devSource] of [[false, undefined], [false, '/checkout/oma-console'], [true, undefined], [true, '/checkout/oma-console']] as const) {
-    const { services, networks } = JSON.parse(nativeComposeSpec({ consoleImage, camofox, uid: 1000, gid: 1000, settings,
+    const { services, networks, volumes } = JSON.parse(nativeComposeSpec({ consoleImage, camofox, uid: 1000, gid: 1000, settings,
       devSource, bridgeDev }));
     expect(services.camofox).toMatchObject({ image: camofox, profiles: ['browser'], restart: 'unless-stopped',
-      ports: ['127.0.0.1:19377:9377'], networks: ['browser'],
+      // The API and the browser's screen (noVNC, for a person's CAPTCHA step) stay on loopback.
+      ports: ['127.0.0.1:19377:9377', '127.0.0.1:19378:6080'], networks: ['browser'],
       environment: { CAMOFOX_API_KEY: '${OMA_CAMOFOX_API_KEY:-}', CAMOFOX_ACCESS_KEY: '${OMA_CAMOFOX_API_KEY:-}',
-        TAB_INACTIVITY_MS: '1800000', SESSION_TIMEOUT_MS: '3600000', BROWSER_RSS_RESTART_THRESHOLD_MB: '3072' } });
+        TAB_INACTIVITY_MS: '1800000', SESSION_TIMEOUT_MS: '3600000', BROWSER_RSS_RESTART_THRESHOLD_MB: '3072',
+        MAX_OLD_SPACE_SIZE: '1024',
+        ENABLE_VNC: '1', VNC_BIND: '0.0.0.0', VNC_RESOLUTION: '1920x1080', VNC_PASSWORD: '${OMA_CAMOFOX_SCREEN_PASSWORD:-}' } });
     expect(networks).toEqual({ browser: {} });
+    // Roles' sign-ins outlive a recreated or crashed browser container.
+    expect(services.camofox.volumes).toEqual(['camofox-profiles:/root/.camofox/profiles']);
+    expect(volumes).toEqual({ 'camofox-profiles': {} });
     expect(services.console.networks).toBeUndefined();
     expect(services.console.depends_on).toBeUndefined();
     expect(JSON.stringify(services.console)).not.toContain('CAMOFOX');

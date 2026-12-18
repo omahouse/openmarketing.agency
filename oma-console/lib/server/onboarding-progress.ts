@@ -225,7 +225,7 @@ function campaignPreviews(records: AgentWorkspace, campaignIds: string[]): Campa
     if (!campaign) return [];
     const ids = [...campaign.agentIds.filter((agent) => agent === campaign.orchestrator),
       ...campaign.agentIds.filter((agent) => agent !== campaign.orchestrator)];
-    return [{ id, name: campaign.name, description: campaign.description,
+    return [{ id, name: campaign.name, description: campaign.description, notice: campaign.notice || undefined,
       team: ids.map((agent) => ({ role: agentRole(agent), lead: agent === campaign.orchestrator })),
       tools: (campaign.requiredIntegrations ?? []).map(({ name }) => name) }];
   });

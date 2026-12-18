@@ -71,6 +71,23 @@ def _spec(tmp_path, name, **fields):
     return path
 
 
+@pytest.mark.parametrize("function", ASSETS)
+def test_chromium_gets_a_temp_root_short_enough_for_its_socket(function, tmp_path, monkeypatch):
+    # Chromium's singleton socket lives under TMPDIR; a campaign role's TMPDIR is deep in its profile, past the Unix
+    # socket limit, and Chromium aborted ("Socket path too long") with no capture.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(f"assets_{function.replace('-', '_')}",
+                                                  FUNCTIONS / function / "scripts" / "launch_assets.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    deep = tmp_path / ("profile-" + "x" * 40) / "cache" / "scratch"
+    monkeypatch.setenv("TMPDIR", str(deep))
+    assert len(module.chrome_env()["TMPDIR"]) <= 60
+    monkeypatch.setenv("TMPDIR", "/tmp")
+    assert module.chrome_env()["TMPDIR"] == "/tmp"
+
+
 def test_asset_functions_ship_the_same_contract_and_program():
     for name in ("scripts/launch_assets.py", "references/contract-7.md", "references/claim-check.md"):
         assert len({(FUNCTIONS / f / name).read_bytes() for f in ASSETS}) == 1, f"{name} differs"

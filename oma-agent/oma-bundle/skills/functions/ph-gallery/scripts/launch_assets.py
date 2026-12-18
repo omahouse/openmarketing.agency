@@ -85,6 +85,19 @@ def chrome():
     return path
 
 
+# Chromium puts its singleton socket in TMPDIR/org.chromium.Chromium.XXXXXX/SingletonSocket (42 more bytes), and a
+# Unix socket path holds about 104 bytes. A campaign role's TMPDIR sits deep in its profile, so Chromium aborted with
+# "Socket path too long" and wrote no image. Past that length it gets the system's short temp root instead.
+SOCKET_TMPDIR_MAX = 60
+
+
+def chrome_env():
+    env = dict(os.environ)
+    if len(env.get("TMPDIR") or tempfile.gettempdir()) > SOCKET_TMPDIR_MAX and os.path.isdir("/tmp"):
+        env["TMPDIR"] = "/tmp"
+    return env
+
+
 def ffmpeg():
     path = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
     if not path:
@@ -99,7 +112,7 @@ def run_chrome(args, timeout=120):
         return subprocess.run([chrome(), "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
                                "--use-mock-keychain", "--password-store=basic",
                                "--allow-file-access-from-files", f"--user-data-dir={profile}"] + args,
-                              capture_output=True, text=True, timeout=timeout)
+                              capture_output=True, text=True, timeout=timeout, env=chrome_env())
 
 
 def run_ffmpeg(args, timeout=600):

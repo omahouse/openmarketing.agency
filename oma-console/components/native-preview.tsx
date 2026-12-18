@@ -14,6 +14,8 @@ import { blogs, docsPage, draftShape, newsletters, threadParts } from "@/lib/dra
 import { FeedLook } from "./native/feeds";
 import { InstagramLook } from "./native/instagram";
 import { MicroblogLook } from "./native/microblog";
+import { PageEditLook } from "./native/page-edit";
+import { livePageEdit } from "@/lib/page-edit";
 import { BlogLook, EmailLook, GenericLook, ListingLook, PinterestLook, ProfileLook, PullRequestLook, ReviewReplyLook } from "./native/pages";
 import { linkPattern, type DraftEdit, type Item } from "./native/parts";
 import { RedditLook } from "./native/reddit";
@@ -94,7 +96,7 @@ export function NativePreview({ item, edit, full }: { item: Item; edit?: DraftEd
   if (kind === "pull-request") return <PullRequestLook item={item} />;
   if (kind === "profile") return <ProfileLook item={item} />;
   if (kind === "email") return <EmailLook item={item} edit={edit} />;
-  if (kind === "blog") return <BlogLook item={item} edit={edit} />;
+  if (kind === "blog") return livePageEdit(item) ? <PageEditLook item={item} edit={edit} /> : <BlogLook item={item} edit={edit} />;
   if (draftShape(item) === "review-reply") return <ReviewReplyLook item={item} edit={edit} />;
   const Look = looks[kind] ?? GenericLook;
   return <Look item={item} edit={edit} full={full} />;

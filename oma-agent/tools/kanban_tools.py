@@ -495,6 +495,16 @@ def _block_questions(value: Any, kind: Any) -> list[dict] | None:
     return questions
 
 
+def _block_tools(conn: Any, value: Any, kind: Any) -> dict | None:
+    """The campaign tools a ``needs_input`` block waits for, each with its connection now; OMA resumes the card once
+    they are all connected (``oma_campaigns.connect_waits``)."""
+    if value is None:
+        return None
+    _check(kind == "needs_input", "tools are only for kind='needs_input'; omit them for other blockers")
+    from hermes_cli.oma_campaigns.connect_waits import block_tools
+    return block_tools(conn, value)
+
+
 def _merge_artifacts(metadata: Any, artifacts: list[str]) -> dict:
     """Fold ``artifacts`` into ``metadata["artifacts"]`` (merged with, never overwriting, a
     list the worker passed manually). Artifacts ride inside metadata so the completed-event
@@ -956,12 +966,15 @@ def _handle_block(args: dict, **kw) -> str:
                f"{sorted(_GOAL_MODE_BLOCK_ALLOWED_KINDS)} (got {kind!r}). If the task is actually "
                f"finished or cannot proceed for another reason, call kanban_complete instead — "
                f"the completion judge will evaluate it.")
+        tools = _block_tools(conn, args.get("tools"), kind)
         ok = kb.block_task(conn, tid, reason=reason, kind=kind, expected_run_id=_worker_run_id(tid),
                            comment_author=_persisted_identity(), user_summary=user_summary, options=options,
-                           questions=questions)
+                           questions=questions, tools=tools)
         _check(ok, f"could not block {tid} (unknown id or not in running/ready)")
         landed_kind = kb.get_task(conn, tid).block_kind
         extra: dict = {"block_kind": landed_kind}
+        if tools:
+            extra["waits_for_tools"] = sorted(tools)
         if kind == "dependency" and landed_kind != kind:
             # block_task re-kinds a dependency wait that no open parent can satisfy.
             extra["requested_kind"] = kind
@@ -1246,8 +1259,9 @@ def _handle_create(args: dict, **kw) -> str:
         _check(block_reason, "block_reason is required with initial_status='blocked': the question or step the "
                              "person sees on the card")
     else:
-        _check(block_reason is None and args.get("options") is None and args.get("questions") is None,
-               "block_reason and options are only for initial_status='blocked'")
+        _check(block_reason is None and args.get("options") is None and args.get("questions") is None
+               and args.get("tools") is None, "block_reason, options, questions and tools are only for "
+                                              "initial_status='blocked'")
     options = _block_options(args.get("options"), "needs_input")
     questions = _block_questions(args.get("questions"), "needs_input")
     from hermes_cli.oma_maintenance_slot import operator_board
@@ -1258,6 +1272,7 @@ def _handle_create(args: dict, **kw) -> str:
         self_tid = (os.environ.get("HERMES_KANBAN_TASK")
                     if _is_dispatcher_owned_worker() else None)
         self_task = kb.get_task(conn, self_tid) if self_tid else None
+        tools = _block_tools(conn, args.get("tools"), "needs_input")
         # The worker/API runtime may be transient; the owning task's origin is durable.
         # The ambient id is the request-scoped ContextVar binding, not the process-global
         # os.environ: in a multi-session gateway the env holds the LAST agent built, and an
@@ -1289,11 +1304,12 @@ def _handle_create(args: dict, **kw) -> str:
             created_by=_persisted_identity(), session_id=session_id)
         if block_reason:
             # The person's question, and any one-click answers, ride on the blocker like kanban_block's.
-            kb.block_task(conn, new_tid, kind="needs_input", reason=block_reason, options=options, questions=questions)
+            kb.block_task(conn, new_tid, kind="needs_input", reason=block_reason, options=options, questions=questions,
+                          tools=tools)
         landed = _fields(kb.get_task(conn, new_tid), _CREATED_FIELDS)
         wait = [e for e in kb.list_events(conn, new_tid) if e.kind == "dependency_wait"]
         gate = {"gated": True, "gated_by": wait[-1].payload["parent"]} if wait else {"gated": False}
-        return _ok(task_id=new_tid, **landed, **gate,
+        return _ok(task_id=new_tid, **landed, **gate, **({"waits_for_tools": sorted(tools)} if tools else {}),
                    subscribed=_maybe_auto_subscribe(conn, new_tid))
 
 

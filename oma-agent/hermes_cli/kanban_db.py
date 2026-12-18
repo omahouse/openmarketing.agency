@@ -2141,8 +2141,12 @@ def _release_held_publications(conn: sqlite3.Connection) -> int:
     from hermes_cli.oma_campaigns.admission import board_work_paused
 
     promoted = 0
+    # A publication card the publisher parked itself (its shell may not write the board, so it used
+    # kanban_schedule after `publications retry`) is released by the same rule as a held one: once its
+    # publication is approved, unclaimed and due.
     for row in conn.execute(
-        "SELECT id FROM tasks WHERE status IN ('scheduled', 'ready', 'todo') AND publication_hold = 1"
+        "SELECT id FROM tasks WHERE (status IN ('scheduled', 'ready', 'todo') AND publication_hold = 1) "
+        "OR (status = 'scheduled' AND created_by = 'oma-publications')"
     ).fetchall():
         task_id = row["id"]
         if board_work_paused(conn, task_id=task_id, publication_release=True):
@@ -3181,14 +3185,15 @@ def block_task(
     conn: sqlite3.Connection, task_id: str, *, reason: Optional[str] = None,
     kind: Optional[str] = None, expected_run_id: Optional[int] = None,
     comment_author: Optional[str] = None, user_summary: Optional[str] = None, options: Optional[list[str]] = None,
-    questions: Optional[list[dict]] = None,
+    questions: Optional[list[dict]] = None, tools: Optional[dict[str, Optional[str]]] = None,
 ) -> bool:
     """``running``/``ready`` -> ``blocked`` (or ``todo`` / ``triage``, see :func:`_route_block`).
     ``kind='dependency'`` with no incomplete parent is re-kinded to ``needs_input`` (sticky) so
     ``recompute_ready`` cannot promote it into a context-free respawn. ``transient`` still counts toward
     the loop breaker so a forever-flaky task escalates. True on any transition. A comment author + reason
     records the blocker comment in the same transaction; a ``needs_input`` block keeps the caller-validated
-    ``options`` (answers a human may pick) on its ``blocked`` event.
+    ``options`` (answers a human may pick), ``questions`` and ``tools`` (the campaign tools it waits for, each with its
+    connection then; see ``oma_campaigns.connect_waits``) on its ``blocked`` event.
 
     An already-``blocked`` card that the failure breaker parked UNTYPED
     (``block_kind IS NULL``, no live run) -- or one created ``blocked`` -- is classified in place when *kind*
@@ -3227,6 +3232,7 @@ def block_task(
                 "kind": kind, "reason": reason, "classified_in_place": True,
                 **({"options": list(options)} if options and kind == "needs_input" else {}),
                 **({"questions": list(questions)} if questions and kind == "needs_input" else {}),
+                **({"tools": dict(tools)} if tools and kind == "needs_input" else {}),
             })
             if comment_author and reason:
                 add_comment(conn, task_id, comment_author, reason, user_summary=user_summary)
@@ -3251,6 +3257,8 @@ def block_task(
             payload["options"] = list(options)
         if questions and kind == "needs_input" and new_status == "blocked":
             payload["questions"] = list(questions)
+        if tools and kind == "needs_input" and new_status == "blocked":
+            payload["tools"] = dict(tools)
         sql = f"""
                 UPDATE tasks
                    SET status        = '{new_status}',

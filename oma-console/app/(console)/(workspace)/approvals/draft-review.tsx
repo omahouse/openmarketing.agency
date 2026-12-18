@@ -8,6 +8,7 @@
 
 "use client";
 
+import { livePageEdit } from "@/lib/page-edit";
 import Link from "next/link";
 import { useId, useMemo, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { ArrowUpRight, Check, MessageSquare, Pencil, RotateCcw } from "lucide-react";
@@ -48,7 +49,9 @@ function standing(item: CampaignPublication, now: number) {
   if (item.status === "published" && item.result?.postedByPerson) return youPosted(name);
   if (readyToPost(item)) return "Approved. It waits for you to post it from your account.";
   if (item.status === "published") return item.kind === "pull-request" ? "The pull request is open. Review it and merge it on GitHub." : `It went out on ${name}.`;
-  if (item.status === "approved" && Number.isFinite(at) && at > now) return `Approved. It goes out ${goesOutAt(new Date(at), new Date(now))}.`;
+  if (item.status === "approved" && Number.isFinite(at) && at > now) {
+    return `Approved. ${livePageEdit(item) ? "The page changes" : "It goes out"} ${goesOutAt(new Date(at), new Date(now))}.`;
+  }
   if (item.platformWait) return `Approved. It waits for ${name}’s limit (${item.platformWait.waits} of 3): ${item.platformWait.reason}`;
   if (item.status === "approved" || item.status === "publishing") return "Approved. The publisher is sending it.";
   if (item.status === "failed") return item.deliveryIssue?.error ?? "It didn’t go out.";
@@ -89,7 +92,7 @@ function Timing({ item, busy, run, late = false, children }: {
         <button type="submit" className="cb wh sm q-cush" disabled={busy}>Save time</button>
         <button type="button" className="qb" disabled={busy} onClick={() => { setEditing(false); setProblem(""); }}>Cancel</button>
       </form> : <>
-        <span suppressHydrationWarning>{at ? <>{late ? "Was due" : "Goes out"} <time dateTime={item.scheduledAt ?? undefined}>{shown || at.toISOString()}</time>{zone ? " your time" : " UTC"}</>
+        <span suppressHydrationWarning>{at ? <>{late ? "Was due" : livePageEdit(item) ? "Changes the page" : "Goes out"} <time dateTime={item.scheduledAt ?? undefined}>{shown || at.toISOString()}</time>{zone ? " your time" : " UTC"}</>
           : "Goes out as soon as you approve it."}</span>
         {item.scheduleEditable && <button type="button" className="qb" disabled={busy || !zone}
           onClick={() => { setValue(at ? localInput(late ? sameTimeAhead(at, Date.now()) : at) : ""); setEditing(true); }}>

@@ -5,6 +5,7 @@
 
 import type { BlockQuestion } from "@/lib/block-questions";
 import { blockedReason, type TaskBoard, type TaskThread } from "../tasks";
+import { readBrowserStep, type BrowserStep } from "./agent-live-browser";
 import { blockerText, campaignBoard, taskThread } from "./campaign-blockers";
 import { readTaskPreviews, type TaskPreview } from "./task-previews";
 import { listWorkspaceTasks, readWorkspaceTask } from "./workspace-tasks";
@@ -32,6 +33,8 @@ export type BlockedTask = {
   previews?: TaskPreview[];
   /** The open blocker an answer must still match, and when it started; absent when the task's detail couldn't be read. */
   block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null; tools?: { id: string; name: string }[] };
+  /** One step a campaign publisher's card asks in its real browser (a CAPTCHA), done right in Approvals. */
+  browserStep?: BrowserStep;
   createdAt: number | null;
 } & TaskThread;
 
@@ -53,8 +56,11 @@ function owners(boards: TaskBoard[], campaigns: Campaigns) {
 
 /** One blocked task as the card shows it: its plain words, its answers, and the previews it links. */
 async function blockedTask(board: TaskBoard, task: TaskBoard["tasks"][number], campaign: { id: string; name: string } | undefined,
-  read: typeof readWorkspaceTask, previews: typeof readTaskPreviews): Promise<BlockedTask> {
+  read: typeof readWorkspaceTask, previews: typeof readTaskPreviews, browser: typeof readBrowserStep): Promise<BlockedTask> {
   const detail = await read(board.slug, task.id).catch(() => undefined);
+  // A campaign publisher's card can wait on one step in its browser (a CAPTCHA while signing up to read a form).
+  const browserStep = campaign && task.assignee?.endsWith("__publisher")
+    ? await browser(campaign.id, task.id).catch(() => null) : null;
   const reason = (detail && blockedReason({ blockReason: detail.blockReason, failure: task.failure }))
     || detail?.userSummary?.trim() || blockedReason({ blockReason: "", failure: task.failure });
   const text = blockerText(detail, reason, task.failure);
@@ -65,21 +71,21 @@ async function blockedTask(board: TaskBoard, task: TaskBoard["tasks"][number], c
   return {
     board: board.slug, boardName: board.name, id: task.id, title: task.title || "Untitled task", assignee: task.assignee,
     createdAt: task.createdAt, ...text, ...taskThread(detail), ...(details && { details }), ...(linked.length && { previews: linked }),
-    ...(campaign && { campaign }), ...(detail?.block && { block: detail.block }),
+    ...(campaign && { campaign }), ...(detail?.block && { block: detail.block }), ...(browserStep && { browserStep }),
   };
 }
 
 /** One task, as Approvals shows it, while it is still blocked; null once it isn't, or when it isn't on the board. */
 export async function readBlockedTask(campaigns: Campaigns, boardKey: string, id: string, load = listWorkspaceTasks,
-  read = readWorkspaceTask, previews = readTaskPreviews): Promise<BlockedTask | null> {
+  read = readWorkspaceTask, previews = readTaskPreviews, browser = readBrowserStep): Promise<BlockedTask | null> {
   const boards = await load();
   const board = boards.find(({ slug }) => slug === boardKey);
   const task = board?.tasks.find((item) => item.id === id && item.status === "blocked");
-  return board && task ? blockedTask(board, task, owners(boards, campaigns).get(board.slug), read, previews) : null;
+  return board && task ? blockedTask(board, task, owners(boards, campaigns).get(board.slug), read, previews, browser) : null;
 }
 
 export async function readBlockedTasks(campaigns: Campaigns, load = listWorkspaceTasks,
-  read = readWorkspaceTask, previews = readTaskPreviews): Promise<BlockedTasks> {
+  read = readWorkspaceTask, previews = readTaskPreviews, browser = readBrowserStep): Promise<BlockedTasks> {
   let boards: TaskBoard[];
   try {
     boards = await load();
@@ -90,7 +96,7 @@ export async function readBlockedTasks(campaigns: Campaigns, load = listWorkspac
   const blocked = boards.flatMap((board) => board.tasks.filter(({ status }) => status === "blocked").map((task) => ({ board, task })))
     .sort((a, b) => (a.task.createdAt ?? 0) - (b.task.createdAt ?? 0));
   const items = await Promise.all(blocked.slice(0, shown).map(({ board, task }) =>
-    blockedTask(board, task, owner.get(board.slug), read, previews)));
+    blockedTask(board, task, owner.get(board.slug), read, previews, browser)));
   const unread = boards.filter(({ unavailable }) => unavailable).map(({ name }) => name);
   return {
     items, more: Math.max(0, blocked.length - shown),

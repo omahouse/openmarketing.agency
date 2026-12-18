@@ -23,6 +23,8 @@ from hermes_cli.oma_campaigns.source import campaign_role_id, read_mapping
 
 _TIMEOUT_S = 10
 _MAX_TEXT = 500
+# Mouse moves between press and release in a drag, so a puzzle sees the piece travel.
+_DRAG_STEPS = 12
 # CDP key descriptions for the keys a person needs to finish a challenge or a form.
 _KEYS = {
     "Enter": ("Enter", "Enter", 13, "\r"), "Tab": ("Tab", "Tab", 9, ""), "Backspace": ("Backspace", "Backspace", 8, ""),
@@ -123,7 +125,7 @@ def _page_socket(home: Path, campaign_id: str, step: dict) -> str:
             if (target.get("type") == "page" and _same_site(urlsplit(str(target.get("url", ""))).hostname or "", asked)
                     and str(target.get("webSocketDebuggerUrl", "")).startswith(f"ws://127.0.0.1:{port}/")):
                 return target["webSocketDebuggerUrl"]
-    raise LiveBrowserError(409, f"The publisher's tab on {asked} is no longer open.")
+    raise _TabGone(410, f"The publisher's tab on {asked} is no longer open.")
 
 
 class _Page:
@@ -182,6 +184,16 @@ class _ChromeTab:
         for event in ("mousePressed", "mouseReleased"):
             self._page.call("Input.dispatchMouseEvent", {"type": event, **point, "button": "left", "clickCount": 1})
 
+    def drag(self, x: float, y: float, to_x: float, to_y: float) -> None:
+        self._page.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+        self._page.call("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left",
+                                                      "clickCount": 1})
+        for step in range(1, _DRAG_STEPS + 1):
+            at = {"x": x + (to_x - x) * step / _DRAG_STEPS, "y": y + (to_y - y) * step / _DRAG_STEPS}
+            self._page.call("Input.dispatchMouseEvent", {"type": "mouseMoved", **at, "button": "left", "buttons": 1})
+        self._page.call("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": to_x, "y": to_y, "button": "left",
+                                                      "clickCount": 1})
+
     def text(self, value: str) -> None:
         self._page.call("Input.insertText", {"text": value})
 
@@ -204,10 +216,12 @@ def _png_size(data: bytes) -> tuple[int, int]:
     return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
 
 
-class _CamofoxTab:
-    """The asked tab in OMA's own Camofox browser, through its REST API (works headless, on a server)."""
+class _Camofox:
+    """The campaign publisher's session in OMA's own Camofox browser, through its REST API (works headless)."""
 
-    def __init__(self, home: Path, campaign_id: str, step: dict):
+    _asked = ""
+
+    def __init__(self, home: Path, campaign_id: str):
         profile = _publisher_profile(home, campaign_id)
         saved = load_env_file(profile / ".env")
         try:
@@ -221,8 +235,6 @@ class _CamofoxTab:
                                         "campaign so its publisher gets OMA's browser.")
         key = saved.get("CAMOFOX_API_KEY", "").strip()
         self._headers = {"Authorization": f"Bearer {key}"} if key else {}
-        self._asked = urlsplit(step["url"]).hostname or ""
-        self._tab, self._url, self._size = self._find(), "", (0, 0)
 
     def __enter__(self):
         return self
@@ -239,7 +251,7 @@ class _CamofoxTab:
         response = requests.request(method, url, headers=self._headers, timeout=_TIMEOUT_S,
                                     **loopback_request_kwargs(url), **kwargs)
         if response.status_code == 404:
-            raise _TabGone(409, f"The publisher's tab on {self._asked} is no longer open.")
+            raise _TabGone(410, f"The publisher's tab on {self._asked} is no longer open.")
         if not response.ok:
             raise LiveBrowserError(502, "The browser refused that action.")
         return response
@@ -248,11 +260,30 @@ class _CamofoxTab:
         tabs = self._call("GET", "/tabs", params={"userId": self._user}).json().get("tabs", [])
         return [tab for tab in tabs if isinstance(tab, dict)] if isinstance(tabs, list) else []
 
+    def close_tabs_except(self, sites: set[str]) -> int:
+        """Close the session's tabs on any other site; the number closed."""
+        closed = 0
+        for tab in self._tabs():
+            host = urlsplit(str(tab.get("url", ""))).hostname or ""
+            if tab.get("tabId") and not any(_same_site(host, site) for site in sites):
+                self._call("DELETE", f"/tabs/{tab['tabId']}", params={"userId": self._user})
+                closed += 1
+        return closed
+
+
+class _CamofoxTab(_Camofox):
+    """The asked tab in OMA's own Camofox browser."""
+
+    def __init__(self, home: Path, campaign_id: str, step: dict):
+        super().__init__(home, campaign_id)
+        self._asked = urlsplit(step["url"]).hostname or ""
+        self._tab, self._url, self._size = self._find(), "", (0, 0)
+
     def _find(self) -> str:
         for tab in reversed(self._tabs()):
             if _same_site(urlsplit(str(tab.get("url", ""))).hostname or "", self._asked) and tab.get("tabId"):
                 return str(tab["tabId"])
-        raise _TabGone(409, f"The publisher's tab on {self._asked} is no longer open.")
+        raise _TabGone(410, f"The publisher's tab on {self._asked} is no longer open.")
 
     def _post(self, action: str, body: dict) -> None:
         self._call("POST", f"/tabs/{self._tab}/{action}", json={"userId": self._user, **body})
@@ -272,6 +303,10 @@ class _CamofoxTab:
     def click(self, x: float, y: float) -> None:
         self._post("click", {"coordinates": {"x": x, "y": y}})
 
+    def drag(self, x: float, y: float, to_x: float, to_y: float) -> None:
+        # Camofox's trusted drag presses, moves in human-paced steps and releases (puzzle sliders, drag-to-match).
+        self._post("drag", {"start": {"x": x, "y": y}, "end": {"x": to_x, "y": to_y}})
+
     def text(self, value: str) -> None:
         self._post("type", {"text": value, "mode": "keyboard"})
 
@@ -285,13 +320,53 @@ class _CamofoxTab:
         # Camofox closes a tab after five idle minutes; a screenshot does not count, a script call does.
         self._post("evaluate", {"expression": "document.readyState"})
 
+    def screen(self) -> dict:
+        """Bring the asked tab to the front of Camofox's screen and say where the Console can show that screen."""
+        status = self._call("GET", "/vnc/status").json()
+        if not isinstance(status, dict) or status.get("running") is not True:
+            raise LiveBrowserError(409, "OMA's browser screen is off. Use the picture below, or update OMA.")
+        self._post("activate", {})
+        parts = urlsplit(self._base)
+        key = self._headers.get("Authorization", "").removeprefix("Bearer ")
+        if parts.hostname not in ("127.0.0.1", "localhost") or not parts.port or not key:
+            raise LiveBrowserError(409, "OMA's browser screen is only shown for the browser on this machine.")
+        return {"port": parts.port + 1, "password": screen_password(key)}
+
+
+def screen_password(key: str) -> str:
+    """The VNC password of Camofox's screen, derived from its key (the oma CLI starts Camofox with the same one)."""
+    import hashlib
+
+    return hashlib.sha256(f"oma-camofox-screen\0{key}".encode()).hexdigest()[:8]
+
 
 def _tab(home: Path, campaign_id: str, step: dict):
     """The publisher's own browser: OMA's Camofox unless the campaign switched to the user's Chrome copy."""
     return (_ChromeTab if real_browser(home, campaign_id) else _CamofoxTab)(home, campaign_id, step)
 
 
+def close_finished_tabs(home: Path, campaign_id: str, keep: set[str]) -> int:
+    """Close the publisher's tabs left from finished cards, keeping the sites people are asked to work on.
+
+    Camofox restarts its whole browser past its memory limit, and that closes a tab a person was asked about with
+    the rest; finished cards' tabs are what fill it. Never touches the user's own Chrome. Best effort: 0 on failure.
+    """
+    if real_browser(home, campaign_id) or not keep:
+        return 0
+    try:
+        with _Camofox(home, campaign_id) as browser:
+            return browser.close_tabs_except(keep)
+    except (LiveBrowserError, OSError, TimeoutError, ValueError):
+        return 0
+
+
 def _step(home: Path, campaign_id: str, publication_id: str) -> dict:
+    """The open step for a listing (its publication id), or for a publisher card with no listing yet (its task id)."""
+    if publications.TASK_ID.fullmatch(publication_id):
+        step = publications.active_browser_step(home, campaign_id, publication_id)
+        if step is None:
+            raise LiveBrowserError(409, "This task is not waiting for you in the browser.")
+        return step
     step = publications.active_person_step(home, campaign_id, publication_id)
     if step is None:
         raise LiveBrowserError(409, "This listing is not waiting for you in the browser.")
@@ -331,6 +406,28 @@ def view(home: Path, campaign_id: str, publication_id: str) -> dict:
         raise LiveBrowserError(503, "The publisher's browser did not answer. Try again.") from exc
 
 
+def screen(home: Path, campaign_id: str, publication_id: str) -> dict:
+    """Where the Console shows the publisher's real browser screen for the person's step, its tab in front.
+
+    Only OMA's Camofox has a screen to show; a campaign on the user's own Chrome keeps the picture. The Console asks
+    again for every connection and every few seconds while one is open, so a step that ends closes the screen, and
+    the asked tab is kept open the same way the picture keeps it.
+    """
+    step = _step(home, campaign_id, publication_id)
+    if real_browser(home, campaign_id):
+        raise LiveBrowserError(409, "The publisher uses your Chrome here: use the picture below.")
+    try:
+        with _CamofoxTab(home, campaign_id, step) as tab:
+            shown = tab.screen()
+            key = (campaign_id, step.get("url", ""))
+            if time.monotonic() - _touched.get(key, -_TOUCH_EVERY_S) >= _TOUCH_EVERY_S:
+                tab.touch()
+                _touched[key] = time.monotonic()
+            return {**shown, "url": step["url"], "reason": step["reason"]}
+    except (OSError, TimeoutError) as exc:
+        raise LiveBrowserError(503, "The publisher's browser did not answer. Try again.") from exc
+
+
 def _number(value: object, upper: object) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= (upper or 10_000):
         raise LiveBrowserError(422, "Click inside the page.")
@@ -338,16 +435,20 @@ def _number(value: object, upper: object) -> float:
 
 
 def act(home: Path, campaign_id: str, publication_id: str, action: object) -> dict:
-    """Pass one click, text entry, key or scroll from the person to the tab, then show the result."""
+    """Pass one click, drag, text entry, key or scroll from the person to the tab, then show the result."""
     step = _step(home, campaign_id, publication_id)
-    if not isinstance(action, dict) or action.get("type") not in ("click", "text", "key", "scroll"):
-        raise LiveBrowserError(422, "Send a click, text, key or scroll.")
+    if not isinstance(action, dict) or action.get("type") not in ("click", "drag", "text", "key", "scroll"):
+        raise LiveBrowserError(422, "Send a click, drag, text, key or scroll.")
     try:
         with _tab(home, campaign_id, step) as tab:
             kind = action["type"]
             if kind == "click" and set(action) == {"type", "x", "y"}:
                 width, height = tab.size()
                 tab.click(_number(action["x"], width), _number(action["y"], height))
+            elif kind == "drag" and set(action) == {"type", "x", "y", "toX", "toY"}:
+                width, height = tab.size()
+                tab.drag(_number(action["x"], width), _number(action["y"], height),
+                         _number(action["toX"], width), _number(action["toY"], height))
             elif (kind == "text" and set(action) == {"type", "text"} and isinstance(action["text"], str)
                   and 0 < len(action["text"]) <= _MAX_TEXT):
                 tab.text(action["text"])
@@ -357,7 +458,7 @@ def act(home: Path, campaign_id: str, publication_id: str, action: object) -> di
                   and not isinstance(action["dy"], bool) and abs(action["dy"]) <= 5_000):
                 tab.scroll(action["dy"])
             else:
-                raise LiveBrowserError(422, "Send a click, text, key or scroll.")
+                raise LiveBrowserError(422, "Send a click, drag, text, key or scroll.")
             return {**tab.picture(), "reason": step["reason"]}
     except (OSError, TimeoutError) as exc:
         raise LiveBrowserError(503, "The publisher's browser did not answer. Try again.") from exc

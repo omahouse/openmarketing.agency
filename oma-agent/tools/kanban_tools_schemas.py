@@ -173,6 +173,21 @@ KANBAN_COMPLETE_SCHEMA = _schema(
     [],
 )
 
+# A blocker that waits for the person to connect campaign tools: OMA resumes it once they are connected.
+_TOOLS_PROP = {
+    "type": "array",
+    "items": {"type": "string", "maxLength": 64},
+    "minItems": 1,
+    "maxItems": 8,
+    "description": (
+        "Only with a needs_input blocker whose step is the person connecting campaign tools in Campaign -> Tools: "
+        "those tools' ids from the campaign's tools (e.g. ['youtube', 'github']), and only ones the campaign has "
+        "no connection for yet. OMA resumes the card by itself as soon as all of them are connected, with a "
+        "comment that names them, so nobody has to answer it. A tool the work can do without is no blocker: "
+        "use the fallback instead."
+    ),
+}
+
 KANBAN_BLOCK_SCHEMA = _schema(
     "kanban_block",
     (
@@ -243,6 +258,7 @@ KANBAN_BLOCK_SCHEMA = _schema(
                 "reason, in short."
             ),
         },
+        "tools": _TOOLS_PROP,
     },
     ["reason", "user_summary"],
 )
@@ -557,6 +573,7 @@ KANBAN_CREATE_SCHEMA = _schema(
                 "reason, in short."
             ),
         },
+        "tools": {**_TOOLS_PROP, "description": "Only with initial_status='blocked'. " + _TOOLS_PROP["description"]},
         "skills": {
             "type": "array",
             "items": {"type": "string"},
