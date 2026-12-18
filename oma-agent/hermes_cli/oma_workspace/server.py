@@ -527,7 +527,7 @@ def project(collection, source, directory, record_id=None, *, home):
             "board": string(data.get("kanban_board_name")) or string(data.get("kanban_board")),
             "installationState": installation, "model": model_name(data.get("model")),
             "mode": string(data.get("mode"), "approve"), "lifecycleState": lifecycle,
-            **campaign_app_login(home, data), **campaign_instructions.projection(data, directory),
+            **campaign_app_login(home, data),
             "notice": play_notice(home, data),
         }
     jobs = data.get("jobs")

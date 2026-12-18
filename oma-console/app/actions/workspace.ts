@@ -114,7 +114,7 @@ export async function updateAppLoginAction(id: string, _previous: AppLoginResult
 
 export type InstructionsResult = { error?: string; saved?: CampaignInstructions };
 
-/** Save the owner's instructions for a campaign; a change asks its team lead to apply them. */
+/** Save the owner's instructions for a campaign; OMA adds them to every role's instructions as written. */
 export async function saveCampaignInstructionsAction(
   id: string, _previous: InstructionsResult, form: FormData,
 ): Promise<InstructionsResult> {

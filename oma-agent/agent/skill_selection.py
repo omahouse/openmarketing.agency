@@ -15,8 +15,9 @@ logger = logging.getLogger(__name__)
 OMA_RETIRED_SKILLS = frozenset({"oma-brands", "oma-playbooks", "omactl"})
 # Team-lead skills OMA no longer ships. Sync drops them from a team lead's ``oma_skills``; a copy left in a profile is
 # never offered. ``oma-campaign-state`` kept a hand-written state file that OMA now reads live from the campaign's
-# records (``oma_campaigns.campaign_status``).
-OMA_RETIRED_LEAD_SKILLS = frozenset({"oma-campaign-state"})
+# records (``oma_campaigns.campaign_status``). ``oma-campaign-instructions`` had the team lead copy the owner's
+# instructions into its team's SOULs; OMA now renders them into every role's SOUL as written.
+OMA_RETIRED_LEAD_SKILLS = frozenset({"oma-campaign-instructions", "oma-campaign-state"})
 OMA_DEFAULT_STARTER_SKILLS = frozenset({
     "oma-agents", "oma-brand", "oma-campaign-comms", "oma-campaigns", "oma-competitors", "oma-creatives",
     "oma-onboarding", "oma-playbook",
@@ -24,13 +25,13 @@ OMA_DEFAULT_STARTER_SKILLS = frozenset({
     "openui",
 })
 OMA_DEFAULT_ONLY_SKILLS = OMA_RETIRED_SKILLS | OMA_RETIRED_LEAD_SKILLS | OMA_DEFAULT_STARTER_SKILLS
-# Only a campaign's team lead learns, applies the owner's instructions, tunes its activity watchers and revises what
-# its analytics measure; the default agent reads campaigns' state and learnings with oma-campaign-comms.
+# Only a campaign's team lead learns, tunes its activity watchers and revises what its analytics measure; the default
+# agent reads campaigns' state and learnings with oma-campaign-comms.
 OMA_LEAD_ONLY_SKILLS = frozenset({
-    "oma-activity-watchers", "oma-campaign-analytics", "oma-campaign-instructions", "oma-campaign-learning",
+    "oma-activity-watchers", "oma-campaign-analytics", "oma-campaign-learning",
 })
 # What a campaign's team lead gets beyond its teammates: talking to other campaigns (which the default agent shares),
-# learning, applying the owner's instructions, its activity watchers and its analytics.
+# learning, its activity watchers and its analytics.
 OMA_LEAD_SKILLS = frozenset({"oma-campaign-comms"}) | OMA_LEAD_ONLY_SKILLS
 OMA_MAINTENANCE_ONLY_SKILLS = frozenset({"oma-operations"})
 OMA_ANALYST_SKILLS = frozenset({

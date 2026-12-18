@@ -1,4 +1,4 @@
-/** Lets the owner write standing instructions for a campaign; its team lead brings them into the team. */
+/** Lets the owner write standing instructions for a campaign; OMA adds them, as written, to every role's instructions. */
 
 "use client";
 
@@ -15,7 +15,7 @@ export function CampaignInstructions({ campaignId, instructions, error }: {
   error?: string;
 }) {
   const [result, action, pending] = useActionState(saveCampaignInstructionsAction.bind(null, campaignId), {} as InstructionsResult);
-  // After a save, the form follows what the agent saved: its text, revision and the team lead's card.
+  // After a save, the form follows what the agent saved: its text, revision and when it was saved.
   const saved = result.saved ?? instructions;
   const [text, setText] = useState(saved?.text ?? "");
   if (!saved) {
@@ -37,10 +37,12 @@ export function CampaignInstructions({ campaignId, instructions, error }: {
         <span>Tell the team how you want this campaign run. These win over the play’s rules; approvals and the
           campaign’s mode still apply.</span>
       </div>
-      {status && <p className="set-status" role="status" data-state={status.label === "Applied" ? "connected" : undefined}>
-        <i aria-hidden="true" />{status.label}<span className="set-fine"> · {status.note}</span>
+      <p className="set-fine">This text goes into every agent’s instructions exactly as written. To change plans or
+        work, chat with the team lead.</p>
+      {status && <p className="set-status" role="status" data-state={saved.started ? "connected" : undefined}>
+        <i aria-hidden="true" />{status.label}
+        {status.note && <span className="set-fine" suppressHydrationWarning> · {status.note}</span>}
       </p>}
-      {saved.applied?.summary && <p className="set-fine">Last applied: {saved.applied.summary}</p>}
       <form action={action} className="set-form">
         <input type="hidden" name="revision" value={saved.revision} />
         <label htmlFor="campaign-instructions-text">Your instructions</label>

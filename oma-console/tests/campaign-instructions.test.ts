@@ -1,4 +1,4 @@
-/** The Instructions tab: the owner's standing instructions, saved through the workspace and applied by the team lead. */
+/** The Instructions tab: the owner's standing instructions, saved through the workspace into every role's instructions. */
 
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -11,20 +11,16 @@ import { instructionsStatus } from "../lib/campaign-instructions";
 import { readCampaignInstructions, saveCampaignInstructions, type CampaignInstructions } from "../lib/server/agent-workspace";
 
 const revision = "a".repeat(64);
-const next = "b".repeat(64);
 const saved: CampaignInstructions = {
-  text: "Never mention pricing.", revision, applied: null, pending: true,
-  card: { id: "t_1", status: "todo" }, started: true, maxLength: 8000,
+  text: "Never mention pricing.", revision, savedAt: "2026-12-17T10:00:00+00:00", started: true, maxLength: 4000,
 };
+const now = Date.parse("2026-12-17T10:05:00+00:00");
 
-test("the status follows what the team lead applied and its card", () => {
-  assert.equal(instructionsStatus({ ...saved, text: "", applied: null, card: null }), null);
-  assert.equal(instructionsStatus(saved)?.label, "Waiting for the team lead");
-  assert.equal(instructionsStatus({ ...saved, card: { status: "running" } })?.label, "Applying");
-  assert.equal(instructionsStatus({ ...saved, applied: { revision } })?.label, "Applied");
-  // Text cleared after it was applied: the team lead still has to take it out of the SOULs.
-  assert.equal(instructionsStatus({ ...saved, text: "", revision: next, applied: { revision } })?.label, "Waiting for the team lead");
-  assert.match(instructionsStatus({ ...saved, card: null, started: false })?.note ?? "", /when the campaign starts/);
+test("the status says when the text was saved and that every role has it", () => {
+  assert.equal(instructionsStatus({ ...saved, text: "  " }, now), null);
+  assert.deepEqual(instructionsStatus(saved, now), { label: "Active for every role", note: "Saved 5 min ago" });
+  assert.deepEqual(instructionsStatus({ ...saved, started: false, savedAt: null }, now),
+    { label: "Added when the campaign starts", note: null });
 });
 
 test("reads and saves the instructions with their revision, passing conflicts through", async (t) => {
@@ -60,19 +56,21 @@ test("reads and saves the instructions with their revision, passing conflicts th
 
   // Nothing reaches the agent without a revision, past the limit, or for a bad campaign ID.
   await assert.rejects(saveCampaignInstructions("demo", { text: "x" }), { status: 422 });
-  await assert.rejects(saveCampaignInstructions("demo", { revision, text: "x".repeat(8001) }), { status: 422 });
+  await assert.rejects(saveCampaignInstructions("demo", { revision, text: "x".repeat(4001) }), { status: 422 });
   await assert.rejects(saveCampaignInstructions("../x", { revision, text: "x" }), { status: 422 });
   assert.equal(requests.length, 2);
 
   reply = { status: 409, body: { message: "The instructions changed since you opened them. Reload them and try again." } };
   await assert.rejects(saveCampaignInstructions("demo", { revision, text: "x" }), { status: 409, message: /changed since you opened them/ });
+  reply = { status: 422, body: { message: "This looks like it holds a password, API key, token or private key." } };
+  await assert.rejects(saveCampaignInstructions("demo", { revision, text: "password: x" }), { status: 422, message: /password/ });
   reply = { status: 404, body: { message: "Unknown workspace request." } };
   await assert.rejects(readCampaignInstructions("demo"), { status: 404, message: /Update oma-agent/ });
   reply = { status: 200, body: { ...saved, revision: "not-a-revision" } };
   await assert.rejects(readCampaignInstructions("demo"), { status: 502 });
 });
 
-test("the tab shows the text, its limit, where it stands and that secrets don't belong there", (t) => {
+test("the tab shows the text, its limit, that every agent gets it as written, and that secrets don't belong there", (t) => {
   const require = createRequire(import.meta.url);
   const actionsPath = require.resolve("../app/actions/workspace.ts");
   const componentPath = require.resolve("../components/campaign-instructions.tsx");
@@ -91,14 +89,15 @@ test("the tab shows the text, its limit, where it stands and that secrets don't 
   const html = renderToStaticMarkup(createElement(CampaignInstructions, { campaignId: "demo", instructions: saved }));
   assert.match(html, /<textarea[^>]*name="text"[^>]*>Never mention pricing\.<\/textarea>/);
   assert.match(html, new RegExp(`<input type="hidden" name="revision" value="${revision}"/>`));
-  assert.match(html, /22 \/ 8,000 characters/);
-  assert.match(html, /Waiting for the team lead/);
+  assert.match(html, /22 \/ 4,000 characters/);
+  assert.match(html, /goes into every agent’s instructions exactly as written/);
+  assert.match(html, /chat with the team lead/);
+  assert.match(html, /data-state="connected"><i aria-hidden="true"><\/i>Active for every role/);
   assert.match(html, /Don’t put passwords, API keys or other secrets here/);
+  assert.doesNotMatch(html, /Applied|Waiting for the team lead/);
 
-  const applied = renderToStaticMarkup(createElement(CampaignInstructions, { campaignId: "demo", instructions: {
-    ...saved, pending: false, applied: { revision, at: "2026-12-17T10:00:00+00:00", summary: "Writer: no pricing." } } }));
-  assert.match(applied, /data-state="connected"><i aria-hidden="true"><\/i>Applied/);
-  assert.match(applied, /Last applied: Writer: no pricing\./);
+  const draft = renderToStaticMarkup(createElement(CampaignInstructions, { campaignId: "demo", instructions: { ...saved, started: false } }));
+  assert.match(draft, /Added when the campaign starts/);
 
   const failed = renderToStaticMarkup(createElement(CampaignInstructions, { campaignId: "demo", error: "Update oma-agent to write campaign instructions." }));
   assert.match(failed, /role="alert">Update oma-agent to write campaign instructions\./);

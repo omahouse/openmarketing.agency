@@ -132,8 +132,6 @@ const campaignConfiguration = z.object({
 const toolkitSlug = z.string().regex(/^(?=[a-z0-9]|_[0-9])[a-z0-9_-]{1,128}$/);
 // Integrations with a Composio toolkit are connected in Composio; the others need a custom MCP endpoint.
 const campaignIntegration = z.object({ id: workspaceId, name: z.string(), slug: toolkitSlug.nullable() });
-/** The owner's instructions the team lead last applied to the team: their revision, when, and what it changed. */
-const instructionsApplied = z.object({ revision, at: z.string(), summary: z.string() });
 
 /** One thing on a campaign's Done, Doing or Next list: a board card, a publication or a scheduled job, read live. */
 const teamStateItem = z.object({
@@ -186,8 +184,6 @@ const campaign = record.extend({
   installationState: z.string().optional(), model: z.string().optional(),
   lifecycleState: z.string().optional(), mode: campaignMode.optional(),
   configuration: campaignConfiguration.optional(),
-  /** The owner's instructions: their current revision, and whether the team lead has applied it yet. */
-  instructions: z.object({ revision, applied: instructionsApplied.nullable(), pending: z.boolean() }).optional(),
 });
 const savedAgentJob = z.object({
   name: z.string(), schedule: z.string(), timezone: z.string().optional(), repeat: z.number().int().positive().optional(),
@@ -826,14 +822,14 @@ export async function updateCampaignAppLogin(id: string, input: unknown) {
 }
 
 const campaignInstructions = z.object({
-  text: z.string(), revision, applied: instructionsApplied.nullable(), pending: z.boolean(),
-  /** The newest card that asks the team lead to apply them, and where it is on the board. */
-  card: z.object({ id: z.string(), status: z.string() }).nullable(),
-  /** A campaign that hasn't started has no board: its team lead applies them when it starts. */
+  text: z.string(), revision,
+  /** When the owner last saved them, or null when they never did. */
+  savedAt: z.string().nullable(),
+  /** A started campaign's roles have them in their instructions already; a draft's get them when it starts. */
   started: z.boolean(), maxLength: z.number().int().positive(),
 });
 export type CampaignInstructions = z.infer<typeof campaignInstructions>;
-const instructionsUpdate = z.strictObject({ revision, text: z.string().max(8000) });
+const instructionsUpdate = z.strictObject({ revision, text: z.string().max(4000) });
 
 function instructionsError(error: unknown, fallback: string): WorkspaceRequestError {
   if (error instanceof WorkspaceRequestError && [409, 413, 422, 503].includes(error.status)) return error;
@@ -843,7 +839,7 @@ function instructionsError(error: unknown, fallback: string): WorkspaceRequestEr
   return new WorkspaceRequestError(502, fallback);
 }
 
-/** The owner's standing instructions for a campaign, and how far the team lead got applying them. */
+/** The owner's standing instructions for a campaign, and when they were saved. */
 export async function readCampaignInstructions(id: string): Promise<CampaignInstructions> {
   if (!workspaceId.safeParse(id).success) throw new WorkspaceRequestError(404, "Campaign not found.");
   try {
@@ -853,11 +849,11 @@ export async function readCampaignInstructions(id: string): Promise<CampaignInst
   }
 }
 
-/** Save the owner's instructions; a stale revision is refused, and a change asks the team lead to apply them. */
+/** Save the owner's instructions; a stale revision is refused, and a change reaches every role's instructions at once. */
 export async function saveCampaignInstructions(id: string, input: unknown): Promise<CampaignInstructions> {
   const parsed = instructionsUpdate.safeParse(input);
   if (!workspaceId.safeParse(id).success || !parsed.success) {
-    throw new WorkspaceRequestError(422, "Keep the instructions under 8,000 characters and reload if the page is old.");
+    throw new WorkspaceRequestError(422, "Keep the instructions under 4,000 characters and reload if the page is old.");
   }
   try {
     return campaignInstructions.parse(await workspaceRequest(`/workspace/campaigns/${id}/instructions`, parsed.data, "PUT"));
