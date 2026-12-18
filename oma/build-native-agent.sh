@@ -82,8 +82,11 @@ mkdir -p "$stage/payload/notices"
 install -m 0644 "$stage/payload/oma-agent/LICENSE" "$stage/payload/notices/HERMES-LICENSE"
 printf '%s\n' "$provenance" > "$stage/payload/oma-source-revision"
 file=oma-agent-v${version}-${platform}-${arch}${suffix}.tar.gz
+# pigz writes standard gzip on every core; single-threaded gzip dominated release builds.
+compress=gzip
+if command -v pigz >/dev/null 2>&1; then compress=pigz; fi
 # BSD tar must not add AppleDouble members to Linux-compatible archives.
-COPYFILE_DISABLE=1 tar -C "$stage/payload" -czf "$stage/$file" .
+COPYFILE_DISABLE=1 tar -C "$stage/payload" --use-compress-program="$compress" -cf "$stage/$file" .
 (cd "$stage" && shasum -a 256 "$file" > "$file.sha256")
 python3 -I "$root/oma/publish-native-agent.py" "$stage" "$dest" "$file"
 printf '%s\n' "$dest/$file"

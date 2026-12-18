@@ -51,7 +51,9 @@ function bundleImage(ref: string, platform: string, origin?: string) {
 
 async function assembleBundle(version: string, platform: NativePlatform, payload: string) {
   const archive = nativeBundleAsset(version, platform);
-  run('tar', ['-czf', join(staged, archive), '-C', payload, nativeManifest, '-C', staged, 'images.tar', '-C', payload, 'agent.tar.gz'],
+  // pigz writes standard gzip on every core; fall back to single-threaded gzip.
+  const compress = Bun.which('pigz') ? 'pigz' : 'gzip';
+  run('tar', [`--use-compress-program=${compress}`, '-cf', join(staged, archive), '-C', payload, nativeManifest, '-C', staged, 'images.tar', '-C', payload, 'agent.tar.gz'],
     false, { ...process.env, COPYFILE_DISABLE: '1' });
   write(`${archive}.sha256`, `${await sha256(join(staged, archive))}  ${archive}\n`);
   return archive;

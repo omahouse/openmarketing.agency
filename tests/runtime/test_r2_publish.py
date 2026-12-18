@@ -7,7 +7,6 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[2] / "oma/publish-release.py"
@@ -52,24 +51,6 @@ class StackPublishTests(unittest.TestCase):
                     publisher.publish("stack", STACK_VERSION, folder, "test-bucket", "test-endpoint", PUBLIC_BASE)
             aws.assert_not_called()
             public.assert_not_called()
-
-    def test_oversize_bundle_is_rejected_before_hashing_or_upload(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            oversized = stack_assets(folder)[3]
-            original_stat = Path.stat
-
-            def stat(path, *args, **kwargs):
-                actual = original_stat(path, *args, **kwargs)
-                if path == oversized:
-                    return SimpleNamespace(st_mode=actual.st_mode, st_size=5 * 1024**3 - 5 * 1024**2 + 1)
-                return actual
-
-            with patch.object(Path, "stat", stat), patch.object(publisher, "aws") as aws, \
-                    patch.object(publisher.hashlib, "file_digest", side_effect=AssertionError("unexpected hash")):
-                with self.assertRaisesRegex(ValueError, "darwin-arm64.*R2 single-upload limit"):
-                    publisher.publish("stack", STACK_VERSION, folder, "test-bucket", "test-endpoint", PUBLIC_BASE)
-            aws.assert_not_called()
 
     def test_last_bundle_checksum_mismatch_never_reaches_transport(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -360,6 +341,57 @@ class R2PublishTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "different contents"):
                     publisher.upload_asset("bucket", "endpoint", "versions/1.0.0/file", path)
             self.assertEqual([call.args[1] for call in aws.call_args_list], ["put-object", "head-object"])
+
+    def test_large_asset_uploads_immutable_parts_in_order(self):
+        payload = bytes(range(256)) * 41  # 10496 bytes: three full parts and a short tail.
+        uploaded, events = {}, []
+
+        def aws(_endpoint, op, *args):
+            events.append(op)
+            if op == "create-multipart-upload":
+                self.assertIn("sha256=digest", args)
+                self.assertIn("public, max-age=31536000, immutable", args)
+                return result('{"UploadId": "upload-1"}')
+            if op == "upload-part":
+                number = int(args[args.index("--part-number") + 1])
+                uploaded[number] = Path(args[args.index("--body") + 1]).read_bytes()
+                return result(json.dumps({"ETag": f'"etag-{number}"'}))
+            self.assertEqual(op, "complete-multipart-upload")
+            self.assertEqual(args[args.index("--if-none-match") + 1], "*")
+            manifest = Path(args[args.index("--multipart-upload") + 1].removeprefix("file://"))
+            self.assertEqual(json.loads(manifest.read_text())["Parts"],
+                             [{"ETag": f'"etag-{n}"', "PartNumber": n} for n in range(1, 5)])
+            return result()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "bundle.tar.gz")
+            path.write_bytes(payload)
+            with patch.object(publisher, "MULTIPART_THRESHOLD", 1024), patch.object(publisher, "PART_SIZE", 3000), \
+                    patch.object(publisher, "aws", side_effect=aws):
+                publisher.upload_asset("bucket", "endpoint", "versions/1.0.0/bundle.tar.gz", path, digest="digest")
+        self.assertEqual(b"".join(uploaded[n] for n in sorted(uploaded)), payload)
+        self.assertNotIn("put-object", events)
+        self.assertNotIn("abort-multipart-upload", events)
+
+    def test_large_asset_completion_conflict_aborts_and_keeps_existing_object(self):
+        def aws(_endpoint, op, *args):
+            return {
+                "create-multipart-upload": result('{"UploadId": "upload-1"}'),
+                "upload-part": result('{"ETag": "\\"etag\\""}'),
+                "complete-multipart-upload": result(stderr="(PreconditionFailed)", code=1),
+                "abort-multipart-upload": result(),
+                "head-object": result('{"Metadata": {}, "ContentLength": 2048}'),
+            }[op]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "bundle.tar.gz")
+            path.write_bytes(b"x" * 2048)
+            with patch.object(publisher, "MULTIPART_THRESHOLD", 1024), patch.object(publisher, "PART_SIZE", 1024), \
+                    patch.object(publisher, "aws", side_effect=aws) as mock:
+                with self.assertRaisesRegex(ValueError, "different contents"):
+                    publisher.upload_asset("bucket", "endpoint", "versions/1.0.0/bundle.tar.gz", path)
+        self.assertEqual([call.args[1] for call in mock.call_args_list if call.args[1] != "upload-part"],
+                         ["create-multipart-upload", "complete-multipart-upload", "abort-multipart-upload", "head-object"])
 
     def test_darwin_index_addition_preserves_the_existing_linux_history(self):
         writes = []
