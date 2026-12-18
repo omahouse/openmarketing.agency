@@ -1,0 +1,5 @@
+{
+  "name": "oma-captcha",
+  "description": "Frame-level access for OMA's CAPTCHA solver: scan every frame for challenges, read and act inside cross-origin challenge frames, trusted mouse gestures, and the challenge media a page loads.",
+  "enableEnvVar": "OMA_CAPTCHA_PLUGIN"
+}
