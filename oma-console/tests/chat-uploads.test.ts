@@ -207,3 +207,41 @@ test("the agent's refusal of a part passes through, and a reply about another up
   await agent.stop();
   assert.deepEqual(await answer(send(id, "0", bytes)), { status: 503, body: { error: unreachable } });
 });
+
+/** The kept files' part routes (answers to an agent's question, Brand · Assets), loaded afresh like the chat's. */
+function keptRoutes(t: TestContext) {
+  stub(t, require.resolve("server-only"), {});
+  stub(t, require.resolve("../lib/dal"), { getSessionUser: async () => ({ id: "owner" }) });
+  stub(t, require.resolve("../lib/server/agent-setup"), { needsAgentSetup: () => false });
+  const modules = ["../lib/server/uploads", "../app/api/onboarding/files/uploads/route",
+    "../app/api/onboarding/files/uploads/[id]/route"].map((path) => require.resolve(path));
+  for (const file of modules) delete require.cache[file];
+  t.after(() => { for (const file of modules) delete require.cache[file]; });
+  const start = require(modules[1]) as typeof import("../app/api/onboarding/files/uploads/route");
+  const parts = require(modules[2]) as typeof import("../app/api/onboarding/files/uploads/[id]/route");
+  return {
+    start: (body: unknown) => start.POST(new Request("https://console.test/api/onboarding/files/uploads", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    })),
+    part: (offset: number, bytes: Uint8Array<ArrayBuffer>) => parts.PUT(
+      new Request(`https://console.test/api/onboarding/files/uploads/${id}?offset=${offset}`, {
+        method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: bytes,
+      }), { params: Promise.resolve({ id }) }),
+  };
+}
+
+test("a kept file of any kind may be up to 1 GB, and its parts go to the kept files, not the chat", async (t) => {
+  const saved = { id, path: `/home/oma/uploads/onboarding/${id}/shoot.zip`, name: "shoot.zip", size: 3, type: "application/zip" };
+  const { requests } = await fakeAgent(t, ({ method }) => ({ body: method === "POST" ? { id, received: 0 } : { ...saved, received: 3 } }));
+  const { start, part: send } = keptRoutes(t);
+  for (const file of [{ name: "shoot.zip", type: "application/zip", size: 1024 ** 3 }, { name: "deck.pdf", type: "application/pdf", size: 1024 ** 3 }]) {
+    assert.deepEqual(await answer(start(file)), { status: 200, body: { id, received: 0 } });
+  }
+  assert.deepEqual(await answer(start({ name: "shoot.mov", type: "video/quicktime", size: 1024 ** 3 + 1 })),
+    { status: 413, body: { error: "Upload files up to 1 GB each." } });
+  assert.deepEqual(await answer(send(0, new Uint8Array([1, 2, 3]))), { status: 200, body: { ...saved, received: 3 } });
+  assert.deepEqual(requests.map(({ method, url }) => [method, url]), [
+    ["POST", "/workspace/onboarding/files/uploads"], ["POST", "/workspace/onboarding/files/uploads"],
+    ["PUT", `/workspace/onboarding/files/uploads/${id}?offset=0`],
+  ]);
+});

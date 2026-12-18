@@ -9,6 +9,8 @@ export const maxAttachmentBytes = 8 * 1024 * 1024;
 /** The chat takes videos up to 1 GB and other files up to 100 MB (the agent's `VIDEO_MAX` and `FILE_MAX`). */
 export const maxChatVideoBytes = 1024 ** 3;
 export const maxChatFileBytes = 100 * 1024 ** 2;
+/** A kept file (answers to an agent's question, Brand · Assets) may be any file up to 1 GB (the agent's `KEPT_MAX`). */
+export const maxKeptFileBytes = 1024 ** 3;
 /**
  * A chat file over `maxAttachmentBytes` goes in parts of this size, one request each. No single request can carry a
  * big file: the Console's proxy buffers a request body only up to 10 MB, and a Cloudflare tunnel refuses a request
@@ -79,7 +81,7 @@ export async function uploadChatFile(file: File, { onProgress, signal }: {
   try {
     signal?.throwIfAborted();
     const saved = file.size <= maxAttachmentBytes ? await uploadAttachment(file, "/api/chat/files")
-      : await uploadParts(file, onProgress, signal);
+      : await uploadParts(file, "/api/chat/files/uploads", onProgress, signal);
     signal?.throwIfAborted();
     return saved;
   } catch (error) {
@@ -89,8 +91,30 @@ export async function uploadChatFile(file: File, { onProgress, signal }: {
   }
 }
 
-async function uploadParts(file: File, onProgress?: (received: number) => void, signal?: AbortSignal): Promise<ChatAttachment> {
-  let data = await answer(await fetch("/api/chat/files/uploads", {
+/**
+ * Uploads one file the owner keeps for the agents: the files they give in answer to an agent's question, or on
+ * Brand · Assets. It is saved with the onboarding files, which stay until removed and which Assets lists. Up to
+ * `maxAttachmentBytes` it goes in one request; a bigger one, up to `maxKeptFileBytes`, in parts, as in the chat.
+ */
+export async function uploadKeptFile(file: File, { onProgress, signal }: {
+  onProgress?: (received: number) => void; signal?: AbortSignal;
+} = {}): Promise<ChatAttachment> {
+  try {
+    signal?.throwIfAborted();
+    if (file.size > maxKeptFileBytes) throw new Error(`Larger than ${maxKeptFileBytes / 1024 ** 3} GB`);
+    const saved = file.size <= maxAttachmentBytes ? await uploadAttachment(file, "/api/onboarding/files")
+      : await uploadParts(file, "/api/onboarding/files/uploads", onProgress, signal);
+    signal?.throwIfAborted();
+    return saved;
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw error instanceof TypeError ? new Error(notAttached) : error;
+  }
+}
+
+/** Sends a file in parts to `route` (a start request) and `route/<id>?offset=` (each part). */
+async function uploadParts(file: File, route: string, onProgress?: (received: number) => void, signal?: AbortSignal): Promise<ChatAttachment> {
+  let data = await answer(await fetch(route, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: file.name, type: file.type, size: file.size }), signal,
   }));
@@ -106,7 +130,7 @@ async function uploadParts(file: File, onProgress?: (received: number) => void, 
     offset = received;
     onProgress?.(offset);
     signal?.throwIfAborted();
-    data = await answer(await sendPart(`/api/chat/files/uploads/${id}?offset=${offset}`,
+    data = await answer(await sendPart(`${route}/${id}?offset=${offset}`,
       file.slice(offset, offset + uploadChunkBytes), signal));
     if (typeof data.path === "string") {
       onProgress?.(file.size);

@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUpRight, Download, Upload } from "lucide-react";
 
 import { BrandAssetPreview } from "@/components/brand-asset-preview";
-import { uploadAttachment } from "@/lib/chat-attachments";
+import { uploadKeptFile } from "@/lib/chat-attachments";
 
 export type AssetShow = "logos" | "colours" | "images" | "fonts" | "files";
 
@@ -44,8 +44,8 @@ export function BrandAssetGrid({ items, made }: { items: BrandAssetItem[]; made:
     setUploading(true);
     setProblem(undefined);
     try {
-      // The same store as the files given at onboarding: brand research reads them, and Assets lists them.
-      for (const file of files) await uploadAttachment(file, "/api/onboarding/files");
+      // The same store as the files given at onboarding: brand research reads them, and Assets lists them. Up to 1 GB each.
+      for (const file of files) await uploadKeptFile(file);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Couldn’t upload the file. Try again.");
     }
