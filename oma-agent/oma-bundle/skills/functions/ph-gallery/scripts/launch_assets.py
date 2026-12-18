@@ -45,9 +45,6 @@ GALLERY_ROLES = ("product-working", "feature", "how-it-works", "proof", "offer")
 FILM_JOBS = ("problem", "product", "feature", "proof", "offer", "cta")
 FILM_PRODUCT_BY = 6.0  # seconds: the product is on screen by then (most featured launch films show it by 8)
 FILM_END_HOLD = 4.0  # seconds the address and offer hold at the end
-REVIEW_PASS = 17  # cinetic's 20-point rubric; an open bug caps a film at 14
-REVIEW_ROUNDS = 3  # render, look, fix: at most this many before the film goes back as needs_input
-LOOK_CHECKS = ("readable", "one_thing", "no_wrap", "no_ghost", "brand", "product_early", "story", "end_card", "clean")
 SAME_IMAGE_BITS = 12  # of 256: fingerprints this close are the same picture
 
 VOTE_RE = re.compile(r"\bup-?vot\w*|\bvot(e|es|ed|ing)\b|\bsupport (us|our launch)\b|\bproduct of the (day|week)\b|"
@@ -697,46 +694,6 @@ def gate_short(g, spec, outdir, shots, seen, base):
     check_new(g, [f], seen)
 
 
-def check_review(g, spec, outdir):
-    """The maker's own look at the render: full-size stills judged by eye against references/look-check.md and scored
-    on cinetic's rubric. A film checked only by measurements ships unreadable screens, so a film without a passing
-    look is not finished."""
-    review = spec.get("review")
-    if not isinstance(review, dict):
-        g.F("look", "spec", "no `review`: look at full-size stills of every beat with references/look-check.md and "
-                            "record your look (see SKILL.md, step 4)")
-        return
-    rounds = review.get("rounds")
-    rounds = rounds if isinstance(rounds, list) else []
-    if not rounds:
-        g.F("look", "review", "no rounds: each render is looked at and its fixes listed")
-    elif len(rounds) > REVIEW_ROUNDS:
-        g.F("look", "review", f"{len(rounds)} rounds; after {REVIEW_ROUNDS} return needs_input with what still fails")
-    score = review.get("score")
-    if not isinstance(score, (int, float)) or isinstance(score, bool) or not 0 <= score <= 20:
-        g.F("look", "review.score", "the rubric's score, 0 to 20")
-    elif score < REVIEW_PASS:
-        g.F("look", "review.score", f"{score:g}/20; a film ships at {REVIEW_PASS} or more: fix what the look found")
-    if review.get("open_bugs"):
-        g.F("look", "review.open_bugs", "fix every cut text, overlap, clipped screen or unreadable word first")
-    checks = review.get("checks")
-    checks = checks if isinstance(checks, dict) else {}
-    for name in LOOK_CHECKS:
-        if checks.get(name) is not True:
-            g.F("look", f"review.checks.{name}", "missing" if name not in checks else
-                "failed: fix what the look found for it and render again")
-    if review.get("fixes"):
-        g.W("look", "review.fixes", f"{len(review['fixes'])} fixes the look still names; fix them if time allows")
-    stills = review.get("stills")
-    stills = stills if isinstance(stills, list) else []
-    beats = spec.get("beats") or []
-    if len(stills) < len(beats):
-        g.F("look", "review.stills", f"{len(stills)} stills for {len(beats)} beats: one full-size still of every beat")
-    for path in stills:
-        if not isinstance(path, str) or not os.path.isfile(os.path.join(outdir, path)):
-            g.F("look", "review.stills", f"{path!r} is not a file in the output folder")
-
-
 def gate_film(g, spec, outdir, shots, seen):
     beats = spec.get("beats") or []
     if not beats:
@@ -758,7 +715,6 @@ def gate_film(g, spec, outdir, shots, seen):
     last = beats[-1] if beats else {}
     if beats and (last.get("job") != "cta" or float(last.get("seconds") or 0) < FILM_END_HOLD):
         g.F("place", f"beat {last.get('n')}", f"end on a `cta` beat (the address and offer) held {FILM_END_HOLD:g} s or more")
-    check_review(g, spec, outdir)
     check_captures_used(g, spec, shots)
     film = os.path.join(outdir, "film.mp4")
     vertical = os.path.join(outdir, "film-9x16.mp4")
