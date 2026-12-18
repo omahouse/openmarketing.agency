@@ -1,25 +1,15 @@
-/** Where the owner's campaign instructions stand: applied by the team lead, being applied, or waiting for it. */
+/** Where the owner's campaign instructions stand: OMA adds them, as written, to every role's instructions. */
 
-export type InstructionsState = {
-  text: string;
-  revision: string;
-  applied: { revision: string } | null;
-  card: { status: string } | null;
-  started: boolean;
-};
+import { relativeTime } from "@/lib/relative-time";
 
-export type InstructionsStatus = { label: "Applied" | "Applying" | "Waiting for the team lead"; note: string };
+export type InstructionsState = { text: string; savedAt: string | null; started: boolean };
 
-/** Nothing to show for a campaign whose owner never wrote instructions. */
-export function instructionsStatus({ text, revision, applied, card, started }: InstructionsState): InstructionsStatus | null {
-  if (applied ? applied.revision === revision : !text.trim()) {
-    return applied ? { label: "Applied", note: "The team lead brought these into the team’s instructions." } : null;
-  }
-  if (card?.status === "running") {
-    return { label: "Applying", note: "The team lead is updating the team for these instructions now." };
-  }
-  return {
-    label: "Waiting for the team lead",
-    note: started ? "The team lead picks these up on its next run." : "The team lead applies these when the campaign starts.",
-  };
+export type InstructionsStatus = { label: "Active for every role" | "Added when the campaign starts"; note: string | null };
+
+/** Nothing to show for a campaign whose owner never wrote instructions, or cleared them. */
+export function instructionsStatus({ text, savedAt, started }: InstructionsState, now = Date.now()): InstructionsStatus | null {
+  if (!text.trim()) return null;
+  const saved = savedAt ? new Date(savedAt) : null;
+  const note = saved && !Number.isNaN(saved.getTime()) ? `Saved ${relativeTime(saved, now)}` : null;
+  return { label: started ? "Active for every role" : "Added when the campaign starts", note };
 }
