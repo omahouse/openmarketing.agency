@@ -125,7 +125,7 @@ def _page_socket(home: Path, campaign_id: str, step: dict) -> str:
             if (target.get("type") == "page" and _same_site(urlsplit(str(target.get("url", ""))).hostname or "", asked)
                     and str(target.get("webSocketDebuggerUrl", "")).startswith(f"ws://127.0.0.1:{port}/")):
                 return target["webSocketDebuggerUrl"]
-    raise LiveBrowserError(409, f"The publisher's tab on {asked} is no longer open.")
+    raise _TabGone(410, f"The publisher's tab on {asked} is no longer open.")
 
 
 class _Page:
@@ -251,7 +251,7 @@ class _CamofoxTab:
         response = requests.request(method, url, headers=self._headers, timeout=_TIMEOUT_S,
                                     **loopback_request_kwargs(url), **kwargs)
         if response.status_code == 404:
-            raise _TabGone(409, f"The publisher's tab on {self._asked} is no longer open.")
+            raise _TabGone(410, f"The publisher's tab on {self._asked} is no longer open.")
         if not response.ok:
             raise LiveBrowserError(502, "The browser refused that action.")
         return response
@@ -264,7 +264,7 @@ class _CamofoxTab:
         for tab in reversed(self._tabs()):
             if _same_site(urlsplit(str(tab.get("url", ""))).hostname or "", self._asked) and tab.get("tabId"):
                 return str(tab["tabId"])
-        raise _TabGone(409, f"The publisher's tab on {self._asked} is no longer open.")
+        raise _TabGone(410, f"The publisher's tab on {self._asked} is no longer open.")
 
     def _post(self, action: str, body: dict) -> None:
         self._call("POST", f"/tabs/{self._tab}/{action}", json={"userId": self._user, **body})

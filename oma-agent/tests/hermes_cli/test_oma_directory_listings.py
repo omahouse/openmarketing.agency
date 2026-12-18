@@ -1045,8 +1045,10 @@ def test_the_live_tab_uses_omas_own_camofox_browser_by_default(directory_campaig
     with pytest.raises(WorkspaceError, match="Click inside the page"):
         campaign_live_browser(home / "oma", "demo", publication_id, {"type": "click", "x": 1300, "y": 1})
     tabs[:] = [{"tabId": "t-other", "url": "https://example.org/"}]
-    with pytest.raises(WorkspaceError, match="tab on tracxn.com is no longer open"):
+    # Gone, not a conflict: the Console has OMA open the page again instead of leaving the person stuck.
+    with pytest.raises(WorkspaceError, match="tab on tracxn.com is no longer open") as gone:
         campaign_live_browser(home / "oma", "demo", publication_id)
+    assert gone.value.status == 410
 
 
 def test_a_person_sees_the_publishers_real_browser_screen_while_they_are_asked(directory_campaign, monkeypatch):
