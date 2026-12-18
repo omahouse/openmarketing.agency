@@ -65,7 +65,8 @@ the build is `cinetic`'s kit; this function fixes the storyboard's contract and 
    main job, return `needs_input`.
 4. Build it with `cinetic` on this function's stage: load `cinetic` with `skill_view`, scaffold a new project
    (`new-film.mjs`; never reuse an earlier film's project), and copy `templates/stage.tsx` into it as
-   `src/films/main/stage.tsx`. Read `templates/Film.example.tsx` for how the pieces fit (never its words or data), then
+   `src/films/main/stage.tsx`. This function's length (40 to 75 seconds) and story rules take precedence over cinetic's
+   general film lengths. Read `templates/Film.example.tsx` for how the pieces fit (never its words or data), then
    write `src/films/main/Film.tsx` from the stage's blocks only:
    - `<Stage brand={BRAND} product="Name">` as the root, around the whole launch story, so a viewer who has never
      heard of the product leaves knowing what it is, who it is for, what it does and what it costs:
