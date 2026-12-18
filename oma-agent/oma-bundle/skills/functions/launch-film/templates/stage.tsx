@@ -87,7 +87,7 @@ type SoundCue = { at: number; kind: CueKind; gain: number; seq: number };
 type Registry = {
   sections: Section[];
   lockups: { at: number }[];
-  lines: { at: number; text: string; role?: Role }[];
+  lines: { at: number; text: string; role?: Role; until?: number }[];
   features: { n: number; name: string; at: number; until: number }[];
   moves: number[];
   cues: SoundCue[];
@@ -231,6 +231,34 @@ export const Stage: React.FC<{
         }
     }
     if (!reg.scored) problems.push('the film has no <Score>: put <Score music={{ src: \'music/bed.mp3\', startFrom }} /> last inside <Stage>');
+    // the blocks move only by their own camera: a film's own drift, roll or scale around a block resamples its text
+    // every frame (soft, swimming text). The blocks already keep every hold alive.
+    if (root.current)
+      for (const el of Array.from(root.current.querySelectorAll<HTMLElement>('[data-block]'))) {
+        for (let e = el.parentElement; e && e !== root.current; e = e.parentElement) {
+          const t = getComputedStyle(e).transform;
+          if (t && t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') {
+            problems.push(
+              `a transform wraps the ${el.dataset.block} at frame ${f} (${t.slice(0, 40)}): nothing may move, turn or scale a ` +
+                `block but its own camera; remove the film's own wrapper (the stage already drifts every hold)`,
+            );
+            break;
+          }
+        }
+        if (problems.length) break;
+      }
+    {
+      const prob = reg.lines.filter((l) => l.role === 'problem');
+      if (prob.length) {
+        const from = Math.min(...prob.map((l) => l.at));
+        const to = Math.max(...prob.map((l) => l.until ?? l.at));
+        if (to - from < fps * 3.5)
+          problems.push(
+            `the problem is on screen for ${((to - from) / fps).toFixed(1)} s: give it 3.5 s or more (a run of what the viewer ` +
+              `is up against, then the question it leaves them with), so the film opens on something they feel`,
+          );
+      }
+    }
     const text = root.current?.innerText ?? '';
     const bad = text.match(PLACEHOLDER);
     if (bad) problems.push(`"${bad[0]}" is on screen at frame ${f}: real products never say it; write what the product really shows`);
@@ -284,7 +312,7 @@ export const Line: React.FC<{
     const nx = cues[k + 1];
     const until = c.until ?? (nx ? nx.at - LINE_IN - LINE_GAP - LINE_OUT : 1e9);
     useSection('Line', c.at - LINE_IN + 3, until + LINE_OUT - 2, `the line "${c.text}"`);
-    if (reg && !reg.lines.some((l) => l.at === c.at && l.text === c.text)) reg.lines.push({ at: c.at, text: c.text, role: c.role });
+    if (reg && !reg.lines.some((l) => l.at === c.at && l.text === c.text)) reg.lines.push({ at: c.at, text: c.text, role: c.role, until: c.until ?? (cues[k + 1] ? cues[k + 1].at - LINE_IN - LINE_GAP - LINE_OUT : undefined) });
   });
   let i = -1;
   for (let k = 0; k < cues.length; k++) if (f >= cues[k].at - LINE_IN) i = k;
@@ -473,7 +501,7 @@ export const Steps: React.FC<{
   const gap = 56;
   const cw = (W - 2 * 150 - (n - 1) * gap) / n;
   return (
-    <AbsoluteFill style={{ opacity: pIn * (1 - pOut), transform: `translateY(${mix(pIn, 30, 0) - mix(pOut, 0, 60)}px)` }}>
+    <AbsoluteFill data-block="steps" style={{ opacity: pIn * (1 - pOut), transform: `translateY(${mix(pIn, 30, 0) - mix(pOut, 0, 60)}px)` }}>
       <div style={{ position: 'absolute', top: 190, width: W, textAlign: 'center', fontFamily: brand.font, fontSize: 72, fontWeight: 560, letterSpacing: '-0.025em', color: brand.ink }}>
         {title}
       </div>
@@ -960,7 +988,7 @@ export const Product: React.FC<{
   const B = Math.min(h, vy + vh + PAD);
   const r = radius / Math.max(0.6, zoom);
   return (
-    <AbsoluteFill style={{ opacity: seen * (1 - gone) }}>
+    <AbsoluteFill data-block="product shot" style={{ opacity: seen * (1 - gone) }}>
       <AbsoluteFill style={turned ? { perspective: 2400, perspectiveOrigin: `${sx}px ${sy}px` } : undefined}>
         <div
           data-step={moving > 0.02 ? 'moving' : undefined}
@@ -1135,7 +1163,7 @@ export const Screen: React.FC<{
   const B = Math.min(h, by + bh + m);
   const s = zoom * logMix(pIn, 0.96, 1) * idle.scale;
   return (
-    <AbsoluteFill style={{ opacity: seen * (1 - gone) }}>
+    <AbsoluteFill data-block={`screen ${src}`} style={{ opacity: seen * (1 - gone) }}>
       <div
         style={{
           position: 'absolute',
@@ -1255,7 +1283,7 @@ export const Result: React.FC<{
   reveal?: boolean;
 }> = ({ brand, main, sub, enter, leave = Infinity, size = 200, surface = '#FFFFFF', inkOnSurface = '#0E1116', from, highlight, reveal = true }) => {
   const f = useCurrentFrame();
-  if (size < 120) throw new Error('<Result> main text is 120 px or more');
+  if (size < 160) throw new Error(`<Result> main text is ${size} px: set it 160 px or more (default 200), on one line, the film's biggest words`);
   useSection('Result', enter + 1, Number.isFinite(leave) ? leave + 7 : 1e9, `the result entering at frame ${enter}`);
   // the reveal: a build into one low hit as the result lands
   if (reveal) {
@@ -1271,7 +1299,7 @@ export const Result: React.FC<{
   const s0 = from ? Math.max(0.15, Math.min(1, from.h / 330)) : 0.55;
   const push = 1 + 0.03 * at(f, enter + 22, 90, ease.out);
   return (
-    <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', opacity: Math.min(1, p * 2.2) * (1 - q * q) }}>
+    <AbsoluteFill data-block="result" style={{ justifyContent: 'center', alignItems: 'center', opacity: Math.min(1, p * 2.2) * (1 - q * q) }}>
       <div
         style={{
           padding: '64px 96px',
@@ -1317,7 +1345,7 @@ export const Run: React.FC<{
   useSection('Run', enter, leave + 6, `the run entering at frame ${enter}`);
   {
     const r = React.useContext(StageContext);
-    if (r && !r.lines.some((l) => l.at === enter && l.text === line)) r.lines.push({ at: enter, text: line, role });
+    if (r && !r.lines.some((l) => l.at === enter && l.text === line)) r.lines.push({ at: enter, text: line, role, until: leave });
   }
   // each tile entering the frame: a light tick
   {
@@ -1455,7 +1483,7 @@ export const Lockup: React.FC<{
   const r0 = Math.min(from.w, from.h) / 2;
   const S = 132;
   return (
-    <AbsoluteFill>
+    <AbsoluteFill data-block="end card">
       <div
         style={{
           position: 'absolute',
@@ -1519,7 +1547,11 @@ export type CursorStep = {
 export const Cursor: React.FC<{ path: CursorStep[]; size?: number; color?: string; from?: number; to?: number }> = ({ path, size = 44, color = '#0E1116', from, to }) => {
   const f = useCurrentFrame();
   const reg = React.useContext(StageContext);
-  if (!path.length) return null;
+  if (path.length < 2 || path[1].at - path[0].at < 10)
+    throw new Error(
+      `<Cursor> at frame ${path[0]?.at}: a cursor travels to the control it uses: give it a start point and then the control, ` +
+        `10 frames or more apart (it never pops in on the button)`,
+    );
   for (const p of path)
     if (p.click) {
       pushCue(reg, p.at + 8, 'click');
