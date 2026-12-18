@@ -13,7 +13,7 @@ Nobody writes this state. It comes from three places, each read only:
 Each list holds at most its ``Limits`` entry, and every read is bounded at its source: the board and publication
 queries ask for that many rows and ``COUNT(*)`` gives each list's full size (``counts``). ``campaign-state``
 (``liaison``) and ``plan-tools`` show the agents' compact view (``AGENT_LIMITS``); the Console's campaign Overview
-shows every card in progress (``CONSOLE_LIMITS``).
+shows every card in progress (``CONSOLE_LIMITS``) except blocked ones, which already wait for the person at its top.
 """
 
 from contextlib import closing
@@ -36,23 +36,25 @@ from hermes_cli.sqlite_safe_read import connect_tracked
 
 @dataclass(frozen=True)
 class Limits:
-    """How many items each list holds; ``None`` holds them all."""
+    """How many items each list holds (``None`` holds them all), and which card statuses count as doing."""
     done: int | None
     doing: int | None
     next: int | None
+    doing_statuses: tuple[str, ...] = ("running", "blocked", "ready")
 
 
 # Agents read several campaigns at once: the latest two done, the soonest two next, and what is in progress first.
+# Blocked cards are doing for them, with the reason they wait.
 AGENT_LIMITS = Limits(done=2, doing=10, next=2)
-# The person sees everything in progress on the Overview, with the latest and soonest two around it.
-CONSOLE_LIMITS = Limits(done=2, doing=None, next=2)
+# The person sees everything in progress on the Overview, with the latest and soonest two around it. Blocked cards
+# already wait for them at the top of the Overview, so Doing leaves them out.
+CONSOLE_LIMITS = Limits(done=2, doing=None, next=2, doing_statuses=("running", "ready"))
 DONE_DAYS = 7
 _SUMMARY, _REASON = 160, 240
 # Cards OMA queues for itself around the real work: they would only repeat what the work cards and publications say.
 BOOKKEEPING_AUTHORS = frozenset({
     "oma-completion-follow-up", "oma-completion-review", "oma-block-triage", "oma-plan-flow", "oma-publications",
 })
-_DOING = ("running", "blocked", "ready")
 _PUBLISHED_AT = "COALESCE(json_extract(p.result, '$.published_at'), p.updated_at)"
 
 
@@ -114,9 +116,9 @@ def _cards(home: Path, board: str, since: datetime, limits: Limits) -> _Found:
         return _Found()
     authors = sorted(BOOKKEEPING_AUTHORS)
     skip = f"COALESCE(created_by, '') NOT IN ({','.join('?' for _ in authors)})"
-    active_where = f"status IN (?, ?, ?) AND {skip}"
+    active_where = f"status IN ({','.join('?' for _ in limits.doing_statuses)}) AND {skip}"
     done_where = f"status = 'done' AND completed_at >= ? AND {skip}"
-    active_args, done_args = (*_DOING, *authors), (int(since.timestamp()), *authors)
+    active_args, done_args = (*limits.doing_statuses, *authors), (int(since.timestamp()), *authors)
     with closing(connect_tracked(path.as_uri() + "?mode=ro", uri=True, timeout=0.25, tracking_path=path)) as conn:
         conn.row_factory = sqlite3.Row
         active = [kanban_db.Task.from_row(row) for row in conn.execute(

@@ -171,7 +171,7 @@ def _upcoming(home, now: datetime, count: int) -> list[str]:
     return posts
 
 
-def test_the_console_overview_shows_two_done_every_card_in_progress_and_two_next_with_full_counts(campaign):
+def test_the_console_overview_shows_two_done_every_card_in_progress_but_blocked_and_two_next(campaign):
     from hermes_cli.oma_workspace.team_state import projection
 
     home, source = campaign
@@ -179,6 +179,9 @@ def test_the_console_overview_shows_two_done_every_card_in_progress_and_two_next
     with connect_closing(board=BOARD) as conn:
         done = _done_cards(conn, 5, now)
         doing = [_card(conn, f"In progress {index}") for index in range(12)]
+        # A blocked card already waits for the person at the top of the Overview, so Doing leaves it out.
+        blocked = _card(conn, "Blocked")
+        kanban_db.block_task(conn, blocked, reason="Needs a password.", kind="needs_input")
     upcoming = _upcoming(home, now, 5)
 
     state = projection(home, "demo", read_mapping(source / "campaigns/demo/config.yaml"), "installed")["state"]
