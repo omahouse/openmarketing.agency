@@ -336,7 +336,7 @@ def test_a_reviewer_deletes_what_has_not_gone_out_and_its_publisher_card_never_r
     pending = publications.save_publication(home, "demo", AUTHOR, {**POST, "scheduled_at": "2035-01-02T00:00:00Z"})
     with pytest.raises(WorkspaceError, match="changed"):
         delete(pending["id"], 2)
-    assert delete(pending["id"]) == {"id": pending["id"], "revision": 1, "deleted": True}
+    assert delete(pending["id"]) == {"id": pending["id"], "revision": 1, "deleted": True, "stopped": "rejected"}
     assert publications.list_publications(home, "demo")["publications"] == []
     with pytest.raises(WorkspaceError, match="not found"):
         delete(pending["id"])
@@ -389,7 +389,7 @@ def test_the_workspace_serves_a_reviewers_delete(bundle, clock):
                         return error.code, None
 
             assert call(False)[0] == 401
-            assert call(True) == (200, {"id": saved["id"], "revision": 1, "deleted": True})
+            assert call(True) == (200, {"id": saved["id"], "revision": 1, "deleted": True, "stopped": "rejected"})
         finally:
             server.shutdown()
     assert publications.list_publications(home, "demo")["publications"] == []

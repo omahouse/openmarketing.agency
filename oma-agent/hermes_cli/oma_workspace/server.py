@@ -42,6 +42,7 @@ from tools.mcp_approved_http import DIRECT_MCP_ENV_PREFIX, POLICY_KEY, load_endp
 
 from . import DEFAULT_WORKSPACE_PORT
 from .calendar import publication_calendar
+from .history import history_page
 from .blocked_tasks import answer_blocked_task, blocker, task_block_reason
 from .channels import ChannelSettingsError, read_channel_settings, update_channel_settings
 from .custom_mcp import MCPCheckError, check_tools
@@ -1727,6 +1728,8 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
         "answer": (pub.answer_publication, {"revision", "approver", "answers"}, set()),
         "person-done": (pub.finish_person_step, {"revision", "approver"}, set()),
         "delete": (pub.delete_publication, {"revision", "approver"}, {"reason"}),
+        # Put back what a person rejected or cancelled: it waits for approval again.
+        "restore": (pub.restore_publication, {"approver"}, set()),
         "posted": (pub.person_posted, {"revision", "approver"}, {"url"}),
         "edit": (pub.edit_publication, {"revision", "approver", "text"}, {"title"}),
         # A blocked delivery: try the same approved copy again (now, or at scheduled_at), or drop it.
@@ -2690,6 +2693,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             return reply_with(self, lambda: model_catalog.catalog(self.server.root.parent, refresh=refresh))
         publication_list = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications(?:\?(.*))?", self.path)
         publication_calendar_query = re.fullmatch(r"/workspace/calendar\?(.*)", self.path)
+        history_query = re.fullmatch(r"/workspace/history(?:\?(.*))?", self.path)
         live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/(?:publications|tasks)/([^/]+)/browser", self.path)
         live_screen = re.fullmatch(r"/workspace/campaigns/([^/]+)/(?:publications|tasks)/([^/]+)/browser/screen", self.path)
         browser_step = re.fullmatch(r"/workspace/campaigns/([^/]+)/tasks/([^/]+)/browser-step", self.path)
@@ -2752,6 +2756,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 result = campaign_publications(self.server.root, publication_list[1], publication_list[2] or "")
             elif publication_calendar_query:
                 result = publication_calendar(self.server.root, publication_calendar_query[1])
+            elif history_query:
+                result = history_page(self.server.root, history_query[1] or "")
             elif live_browser:
                 result = campaign_live_browser(self.server.root, *live_browser.groups())
             elif live_screen:
@@ -2960,7 +2966,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             else:
                 self.reply(202, result)
             return
-        approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|unapprove|schedule|post-now|answer|person-done|posted|edit|delete|retry|drop)", self.path)
+        approval = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/(approve|unapprove|schedule|post-now|answer|person-done|posted|edit|delete|restore|retry|drop)", self.path)
         preview_asset = re.fullmatch(r"/workspace/previews/([a-z0-9-]{1,64})/([a-z0-9-]{1,64})", self.path)
         live_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/(?:publications|tasks)/([^/]+)/browser", self.path)
         listing_account = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/account", self.path)

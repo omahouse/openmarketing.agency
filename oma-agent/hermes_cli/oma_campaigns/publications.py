@@ -1038,9 +1038,11 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
 
 def delete_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
                        reason: str | None = None) -> dict:
-    """A reviewer's no: the publication and its revisions are deleted before anything of it goes out, and the
-    publisher's card for it, when there is one, is archived so it never runs. Once the publisher has claimed it (it is
-    going out or went out) it stays. A reason ("Skip: no time") is kept in the campaign's skip log for the learn step."""
+    """A reviewer's no: the publication leaves the campaign before anything of it goes out, and the publisher's card
+    for it, when there is one, is archived so it never runs. Its row and current revision move to
+    ``stopped_publications``, so History can show it and ``restore_publication`` can put it back. Once the publisher
+    has claimed it (it is going out or went out) it stays. A reason ("Skip: no time") is also kept in the campaign's
+    skip log for the learn step."""
     directory, config = _campaign(home, campaign_id)
     if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
         raise PublicationError(422, "A valid approver is required.")
@@ -1062,12 +1064,65 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
                 if card and card.status not in ("done", "archived"):
                     kanban_db.archive_task(board, row["task_id"])
         skipped = _view(row) if reason else None
+        saved = {key: row[key] for key in row.keys() if key != "draft"}
+        conn.execute(
+            "INSERT INTO stopped_publications (id, revision, status, stopped_at, stopped_by, reason, publication, draft) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (publication_id, row["revision"], row["status"], _now(), approver.strip(), reason.strip() if reason else None,
+             json.dumps(saved), row["draft"]))
         conn.execute("DELETE FROM publication_revisions WHERE publication_id = ?", (publication_id,))
         conn.execute("DELETE FROM publications WHERE id = ?", (publication_id,))
     if skipped:
         _log_skip(directory, skipped, reason.strip(), approver)
-    _LOG.info("Publication %s of campaign %s deleted by %s.", publication_id, campaign_id, approver)
-    return {"id": publication_id, "revision": revision, "deleted": True}
+    _LOG.info("Publication %s of campaign %s stopped by %s.", publication_id, campaign_id, approver)
+    return {"id": publication_id, "revision": revision, "deleted": True,
+            "stopped": stop_kind(row["status"], reason)}
+
+
+def stop_kind(status: str, reason: str | None) -> str:
+    """How History names a stop: ``skipped`` (the owner was to post it and chose not to), ``rejected`` (before it
+    was approved) or ``cancelled`` (after)."""
+    if reason and reason.strip().lower().startswith("skip:"):
+        return "skipped"
+    return "rejected" if status in ("draft", "pending_approval") else "cancelled"
+
+
+# A restored publication starts its approval again: nothing of its old approval, claim, delivery or holds carries on.
+_RESTORE_CLEARS = {"approved_by": None, "approved_at": None, "task_id": None, "claim_token": None, "result": None,
+                   "delivery_attempts": 0, "retry_reason": None, "person_step": None, "connection_hold": None}
+
+
+def restore_publication(home: Path, campaign_id: str, publication_id: str, approver: str) -> dict:
+    """Put back a publication a person rejected or cancelled. It waits for approval again (a draft stays a draft), with
+    the revision it had when it stopped, and its next release time is the one it had; a time that passed means it
+    goes out once approved, as for any late draft."""
+    directory, _config = _campaign(home, campaign_id)
+    if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
+        raise PublicationError(422, "A valid approver is required.")
+    if not campaign_data_exists(directory):
+        raise PublicationError(404, "Publication not found.")
+    with connect_campaign_data(directory, write=True) as conn:
+        stop = conn.execute("SELECT * FROM stopped_publications WHERE id = ? AND restored_at IS NULL "
+                            "ORDER BY seq DESC LIMIT 1", (publication_id,)).fetchone()
+        if stop is None:
+            raise PublicationError(404, "This post isn't stopped, or it was put back already.")
+        if conn.execute("SELECT 1 FROM publications WHERE id = ?", (publication_id,)).fetchone():
+            raise PublicationError(409, "This post is in the campaign already.")
+        saved, at = json.loads(stop["publication"]), _now()
+        columns = [entry[1] for entry in conn.execute("PRAGMA table_info(publications)") if entry[1] != "seq"]
+        values = {**saved, **_RESTORE_CLEARS, "id": publication_id, "revision": stop["revision"],
+                  "status": "draft" if stop["status"] == "draft" else "pending_approval", "updated_at": at,
+                  "schedule_version": int(saved.get("schedule_version") or 0) + 1}
+        values = {key: values[key] for key in columns if key in values}
+        conn.execute(f"INSERT INTO publications ({', '.join(values)}) VALUES ({', '.join('?' for _ in values)})",
+                     tuple(values.values()))
+        conn.execute("INSERT INTO publication_revisions (publication_id, revision, draft) VALUES (?, ?, ?)",
+                     (publication_id, stop["revision"], stop["draft"]))
+        conn.execute("UPDATE stopped_publications SET restored_at = ?, restored_by = ? WHERE seq = ?",
+                     (at, approver.strip(), stop["seq"]))
+        view = _view(_row(conn, publication_id))
+    _LOG.info("Publication %s of campaign %s put back by %s.", publication_id, campaign_id, approver)
+    return view
 
 
 def _log_skip(directory: Path, view: dict, reason: str, approver: str) -> None:
