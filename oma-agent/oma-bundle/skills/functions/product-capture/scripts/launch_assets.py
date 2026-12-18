@@ -754,8 +754,8 @@ def gate_film(g, spec, outdir, shots, seen):
     else:
         v = measure(vertical)
         check_size(g, "film-9x16.mp4", v, STORY)
-        if (v.get("seconds") or 0) > 60:
-            g.F("place", "film-9x16.mp4", "over 60 seconds")
+        if (v.get("seconds") or 0) > FILM_SECONDS[1]:
+            g.F("place", "film-9x16.mp4", f"over {FILM_SECONDS[1]} seconds")
     check_new(g, [film], seen)
 
 
