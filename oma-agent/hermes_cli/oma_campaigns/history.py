@@ -128,8 +128,9 @@ def _stopped_events(conn: sqlite3.Connection) -> list[dict]:
     if not conn.execute("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'stopped_publications'").fetchone():
         return []
     rows = conn.execute("SELECT * FROM stopped_publications ORDER BY seq").fetchall()
-    # Only a publication's newest stop can be put back, and only while it is out of the campaign.
-    live = {row[0] for row in conn.execute("SELECT id FROM publications")}
+    # Only a publication's newest stop can be put back, and only while it is out of the campaign. One that is back
+    # in it shows where it stands now, so its rows offer what fits (review it, cancel it again).
+    live = {row[0]: row[1] for row in conn.execute("SELECT id, status FROM publications")}
     newest = {row["id"]: row["seq"] for row in rows}
     events = []
     for row in rows:
@@ -139,7 +140,7 @@ def _stopped_events(conn: sqlite3.Connection) -> list[dict]:
         except (ValueError, TypeError, KeyError):
             continue
         open_stop = row["restored_at"] is None and newest[row["id"]] == row["seq"] and row["id"] not in live
-        item = _publication(view, "stopped" if open_stop else "restored")
+        item = _publication(view, "stopped" if open_stop else live.get(row["id"], "restored"))
         # What happened before the stop (an approval, a failed try) stays in History with it.
         events += _post_events(view, item, f"s:{row['seq']}")
         events.append({"key": f"s:{row['seq']}:stopped", "at": row["stopped_at"],

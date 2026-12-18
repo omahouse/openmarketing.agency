@@ -74,7 +74,8 @@ def test_a_rejected_post_is_kept_out_of_the_campaign_and_can_be_put_back(home, c
     assert back["schedule_version"] == draft["schedule_version"] + 1
     assert publications.get_publication(home, "demo", AUTHOR, draft["id"])["content"]["text"] == "Lime clogs are back."
     assert _events(home) == [("restored", "person", "user-1", draft["id"]), ("rejected", "person", "user-1", draft["id"])]
-    assert {item["publication"]["status"] for item in history.campaign_history(home)["items"]} == {"restored"}
+    # Back in the campaign, its rows say where it stands now: waiting for approval.
+    assert {item["publication"]["status"] for item in history.campaign_history(home)["items"]} == {"pending_approval"}
     # Only a stopped post can be put back, and only once.
     with pytest.raises(publications.PublicationError) as refused:
         publications.restore_publication(home, "demo", draft["id"], "user-1")
