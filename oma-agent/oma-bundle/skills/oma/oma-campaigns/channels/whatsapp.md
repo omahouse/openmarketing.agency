@@ -13,7 +13,7 @@ The publisher uses the campaign's authorized official connector and the account 
 - Text up to 4,096 characters, or one image, video or document with a caption of at most 1,024.
 
 ## When the platform says no
-Kinds are explained in `references/social-publishing.md`.
+Kinds are explained in `references/social-publishing.md`. A `finish` with `next_step` `manual`, `wait_for_message` or `reconnect` answers `block_card`: your terminal can't write the board, so block your own card with `kanban_block`, kind `needs_input`, and that error as `reason`, then stop. For a wait, `retry` and complete your card.
 
 | What happens | Kind | What to do |
 |---|---|---|

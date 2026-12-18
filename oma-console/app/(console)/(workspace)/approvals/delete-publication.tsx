@@ -11,9 +11,10 @@ import { Trash2 } from "lucide-react";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 
-/** Whether the reviewer can still delete it: the publisher hasn't claimed it yet. */
-export function canDelete({ status }: Pick<CampaignPublication, "status">) {
-  return status !== "publishing" && status !== "published";
+/** Whether the reviewer can still delete it: the publisher hasn't claimed it yet. One whose card is blocked on them is
+ * dropped instead, so the campaign hears its place is free. */
+export function canDelete({ status, deliveryState }: Pick<CampaignPublication, "status" | "deliveryState">) {
+  return status !== "publishing" && status !== "published" && deliveryState !== "blocked";
 }
 
 const questions: Partial<Record<CampaignPublication["status"], string>> = {

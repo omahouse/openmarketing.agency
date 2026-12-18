@@ -27,10 +27,12 @@ import { ListingPassword, ListingSignIn } from "./listing-account";
 import { ListingQuestions } from "./listing-questions";
 import { LiveBrowser } from "./live-browser";
 import { markAsked } from "./asked";
+import { BlockedDelivery } from "./blocked-delivery";
 import { canDelete, DeletePublication } from "./delete-publication";
-import { entryKey, isSubmission, issueTitle, type Entry } from "./queue";
+import { canUnapprove, entryKey, isSubmission, issueTitle, type Entry } from "./queue";
 import { sendDraftNote } from "./send-note";
 import { TaskPreviews } from "./task-previews";
+import { UndoApproval } from "./undo-approval";
 
 /** The person's answer when they try a paused task again without saying what to change. */
 const retryNote = "Try again from where the last run stopped.";
@@ -150,17 +152,19 @@ export function TaskBlocker({ task, head, onDone, fix }: {
   </>;
 }
 
-/** A publication held on the reviewer: a password, brand details, a step in the browser, or a post that failed. */
+/** A publication held on the reviewer: a password, brand details, a step in the browser, a delivery the publisher
+ * couldn't finish (try it again, now or later, or drop it), or a post that failed. */
 export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head: ReactNode; onDone: (message: string) => void }) {
   const { campaignId, publication } = entry;
-  const { id, revision, needsPassword, needsInput, personStep, deliveryIssue, platform } = publication;
+  const { id, revision, needsPassword, needsInput, personStep, deliveryIssue, blocked, platform } = publication;
   const directory = platformName(platform);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const explain = needsPassword ? `OMA can’t open the ${directory} account it needs to finish the listing.`
     : needsInput ? `The ${directory} form asks for details about your brand that nobody has given yet.`
       : personStep ? "The publisher is stuck on a check in its browser tab. Do that one step here and it carries on."
-        : deliveryIssue ? [deliveryIssue.error, deliveryIssue.nextStep && nextSteps[deliveryIssue.nextStep]].filter(Boolean).join(" ") : "";
+        : deliveryIssue ? [deliveryIssue.error, deliveryIssue.nextStep && nextSteps[deliveryIssue.nextStep]].filter(Boolean).join(" ")
+          : blocked?.error ?? "";
   return <>
     {head}
     <h2 className="q-h">{issueTitle(publication)}</h2>
@@ -173,7 +177,8 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
       message={needsInput.message} questions={needsInput.questions} />}
     {isSubmission(publication) && !needsPassword && !keylessRoutes.has(platform)
       && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />}
-    {deliveryIssue && !isSubmission(publication) && <>
+    {blocked && <BlockedDelivery key={revision} campaignId={campaignId} id={id} revision={revision} blocked={blocked} onDone={onDone} />}
+    {deliveryIssue && !isSubmission(publication) && !blocked && <>
       <NativePreview item={publication} />
       <AskBox label="Tell the team lead what to do" placeholder="Tell the team lead what to do with it" busy={busy}
         onSend={async (note) => {
@@ -192,6 +197,10 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
     </>}
     {canDelete(publication) && <div className="ap-acts">
       <DeletePublication campaignId={campaignId} publication={publication} className="cb wh q-cush ml" onDone={onDone} onError={setError} />
+    </div>}
+    {canUnapprove({ status: publication.status, human: publication.approval?.source === "human", delivery: publication.delivery,
+      deliveryState: publication.deliveryState }) && <div className="ap-acts">
+      <UndoApproval campaignId={campaignId} id={id} revision={revision} scheduleVersion={publication.scheduleVersion} onDone={onDone} />
     </div>}
     {error && <p className="ds-problem" role="alert">{error}</p>}
     <Technical lines={[`Publication ${id}, revision ${revision}, on ${directory}`,

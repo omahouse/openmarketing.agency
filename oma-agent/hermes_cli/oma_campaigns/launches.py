@@ -34,6 +34,8 @@ def _state(status: str, attempt: dict | None, result: dict | None) -> str:
     if status == "published":
         # An API board confirmed the launch is live; a browser launch is recorded once it is on the board.
         return "live" if attempt and attempt.get("state") == "live" else "launched"
+    if status == "approved" and isinstance(result, dict) and result.get("error"):
+        return "needs you"  # its last try stopped on an error, and its card waits for the owner
     if status == "failed":
         if isinstance(result, dict) and result.get("next_step") == "already_listed":
             return "already launched"
@@ -114,7 +116,8 @@ def _listing_stage(status: str, attempt: dict | None, result: dict | None, held:
         return "drafting"
     if status == "pending_approval":
         return "waiting_approval"
-    if state == "blocked" or held:
+    # Held for a retry, or its last try stopped on an error its card waits on the owner for.
+    if state == "blocked" or held or (isinstance(result, dict) and result.get("error")):
         return "parked"
     if state == "queued":
         return "in_review"
@@ -144,7 +147,7 @@ def campaign_listings(home: Path, campaign_id: str) -> list[dict]:
         view = _view(row)
         result = view.get("result")
         attempt = attempts.get(row["id"])
-        task_state, _hold = states.get(row["task_id"], (None, False))
+        task_state, _hold, _reason = states.get(row["task_id"], (None, False, None))
         # A card waiting for its own time (a directory's free slots reopen later) is scheduled and keeps its place in
         # the pace; only a delivery held for a retry, which carries a wait reason, is parked.
         retrying = bool(view.get("wait_reason"))

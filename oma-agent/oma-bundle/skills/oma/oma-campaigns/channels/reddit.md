@@ -30,7 +30,7 @@ The publisher may post or reply through the Reddit connector using the Reddit ac
 - Profile edits are therefore a person step on the profile's edit page: the exact text per field and the image files.
 
 ## When the platform says no
-Kinds are explained in `references/social-publishing.md`.
+Kinds are explained in `references/social-publishing.md`. A `finish` with `next_step` `manual`, `wait_for_message` or `reconnect` answers `block_card`: your terminal can't write the board, so block your own card with `kanban_block`, kind `needs_input`, and that error as `reason`, then stop. For a wait, `retry` and complete your card.
 
 | What happens | Kind | What to do |
 |---|---|---|

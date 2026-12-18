@@ -3992,26 +3992,54 @@ def schedule_task(
 
 
 def hold_publication_task(
-    conn: sqlite3.Connection, task_id: str, *, expected_run_id: int, reason: str,
+    conn: sqlite3.Connection, task_id: str, *, expected_run_id: Optional[int], reason: str,
 ) -> bool:
-    """Park a running publication card behind its publication hold, so the board releases it once the
-    publication's retry time has passed (see ``_release_held_publications``)."""
-    with write_txn(conn):
+    """Park a publication card behind its publication hold, so the board releases it once the publication's
+    release time has passed (see ``_release_held_publications``): the publisher's own running card (a platform
+    wait, ``expected_run_id``), or with ``expected_run_id=None`` a card blocked on its owner, who picked a time
+    to try it again."""
+    with write_txn(conn, allow_nested=True):
+        owner = expected_run_id is None
         cur = conn.execute(
             """
             UPDATE tasks
                SET status = 'scheduled', publication_hold = 1,
                    claim_lock = NULL, claim_expires = NULL, worker_pid = NULL
-             WHERE id = ? AND status = 'running' AND current_run_id = ? AND created_by = 'oma-publications'
+             WHERE id = ? AND created_by = 'oma-publications'
+               AND (CASE WHEN ? THEN status = 'blocked' AND current_run_id IS NULL
+                         ELSE status = 'running' AND current_run_id = ? END)
             """,
-            (task_id, int(expected_run_id)),
+            (task_id, owner, None if owner else int(expected_run_id)),
         )
         if cur.rowcount != 1:
             return False
         run_id = _end_or_synthesize_run(
-            conn, task_id, outcome="scheduled", status="scheduled", summary=reason, synthesize=True,
+            conn, task_id, outcome="scheduled", status="scheduled", summary=reason, synthesize=not owner,
         )
         _append_event(conn, task_id, "publication_retry_scheduled", {"reason": reason}, run_id=run_id)
+        return True
+
+
+def archive_idle_publication_task(conn: sqlite3.Connection, task_id: str) -> bool:
+    """Archive a publication card that is not running and holds no claim (held, todo, ready or blocked), under the
+    caller's board transaction: its approval was undone, so it never runs, and archiving starts no follow-up. False
+    when it is running, closed or claimed meanwhile."""
+    with write_txn(conn, allow_nested=True):
+        cur = conn.execute(
+            """
+            UPDATE tasks
+               SET status = 'archived', publication_hold = 0,
+                   claim_lock = NULL, claim_expires = NULL, worker_pid = NULL, worker_started_at = NULL,
+                   -- Free its key, so approving the same revision again queues a fresh card.
+                   idempotency_key = idempotency_key || ':undone:' || lower(hex(randomblob(4)))
+             WHERE id = ? AND created_by = 'oma-publications' AND claim_lock IS NULL
+               AND status IN ('scheduled', 'todo', 'ready', 'blocked')
+            """,
+            (task_id,),
+        )
+        if cur.rowcount != 1:
+            return False
+        _append_event(conn, task_id, "archived", {"reason": "publication approval undone"})
         return True
 
 

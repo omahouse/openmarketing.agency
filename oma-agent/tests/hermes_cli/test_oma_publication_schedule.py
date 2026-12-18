@@ -191,9 +191,9 @@ def test_automatic_and_overdue_publications_follow_existing_approval_rules(bundl
     if mode != "yolo":
         with connect_closing(board="campaign-demo") as conn:
             assert not kanban_db.list_tasks(conn)
-        clock[0] += timedelta(days=1)  # approved after its release time: it goes out at once
-        item = publications.approve_publication(home, "demo", item["id"], 1, "operator",
-                                                schedule_version=item.get("schedule_version"))
+        clock[0] += timedelta(days=1)  # its release time passed while it waited: the reviewer picks Post now
+        item = publications.post_publication_now(home, "demo", item["id"], 1, item["schedule_version"],
+                                                 "pending_approval", "operator")
     else:
         assert item["approval"]["source"] == "automatic"
     with connect_closing(board="campaign-demo") as conn:
@@ -201,6 +201,37 @@ def test_automatic_and_overdue_publications_follow_existing_approval_rules(bundl
         assert task and task.status == expected
         if expected == "scheduled":
             assert kanban_db.claim_task(conn, item["task_id"]) is None
+
+
+def _cards():
+    with connect_closing(board="campaign-demo") as conn:
+        return kanban_db.list_tasks(conn)
+
+
+@pytest.mark.parametrize("mode", ["approve", "control"])
+def test_an_expired_release_time_is_refused_until_the_reviewer_picks_a_new_one(bundle, clock, mode):
+    home = setup_campaign(bundle, mode)
+    item = publications.save_publication(home, "demo", AUTHOR, POST)
+    clock[0] += timedelta(minutes=16)
+    with pytest.raises(publications.PublicationError, match="2035-01-01 00:00 UTC.*new time") as refused:
+        publications.approve_publication(home, "demo", item["id"], 1, "operator", schedule_version=1)
+    assert refused.value.status == 409 and refused.value.code == "schedule_expired"
+    assert not _cards() and publications.get_publication(home, "demo", AUTHOR, item["id"])["status"] == "pending_approval"
+    moved = publications.change_publication_schedule(home, "demo", item["id"], 1, 1, "pending_approval",
+                                                     "2035-01-01T02:00:00Z")
+    held = publications.approve_publication(home, "demo", item["id"], 1, "operator",
+                                            schedule_version=moved["schedule_version"])
+    [card] = _cards()
+    assert held["status"] == "approved" and card.id == held["task_id"] and card.status == "scheduled"
+
+
+def test_a_release_time_inside_the_grace_period_still_approves_at_once(bundle, clock):
+    home = setup_campaign(bundle, "approve")
+    item = publications.save_publication(home, "demo", AUTHOR, POST)
+    clock[0] += timedelta(minutes=14)
+    approved = publications.approve_publication(home, "demo", item["id"], 1, "operator", schedule_version=1)
+    [card] = _cards()
+    assert approved["status"] == "approved" and card.status == "ready"
 
 
 @pytest.mark.parametrize("invalid", ["2035-01-01T09:00:00", "2035-02-31T09:00:00Z", "2035-01-01T09:00:00+00:99"])
