@@ -8,6 +8,7 @@ from typing import Literal
 import hermes_yaml as yaml
 from agent.skill_selection import (
     OMA_ANALYST_SKILLS, OMA_DEFAULT_ONLY_SKILLS, OMA_LEAD_ONLY_SKILLS, OMA_LEAD_SKILLS, OMA_MAINTENANCE_ONLY_SKILLS,
+    OMA_RETIRED_LEAD_SKILLS,
 )
 from hermes_constants import PROFILE_ID_RE
 from hermes_cli.oma_campaigns.bundle import HUMANIZER_SKILL, bundle_dir
@@ -162,15 +163,17 @@ def _job_ids(value: object, context: str) -> list[str]:
 
 
 def with_lead_skills(agent_id: str, names: list[str]) -> list[str]:
-    """A team lead's ``oma_skills`` always include the skills for its state, learning and other campaigns."""
+    """A team lead's ``oma_skills`` always include the skills for learning and other campaigns, and never one OMA
+    retired (team leads installed before then still list it)."""
     if not agent_id.endswith("__orchestrator"):
         return names
-    return [*names, *(name for name in sorted(OMA_LEAD_SKILLS) if name not in names)]
+    kept = [name for name in names if name not in OMA_RETIRED_LEAD_SKILLS]
+    return [*kept, *(name for name in sorted(OMA_LEAD_SKILLS) if name not in kept)]
 
 
 def without_lead_only_skills(names: list[str]) -> list[str]:
     """A standalone agent's ``oma_skills`` never list the team-lead-only skills; older default agents did."""
-    return [name for name in names if name not in OMA_LEAD_ONLY_SKILLS]
+    return [name for name in names if name not in OMA_LEAD_ONLY_SKILLS | OMA_RETIRED_LEAD_SKILLS]
 
 
 def keeps_own_words(package: Path) -> bool:
