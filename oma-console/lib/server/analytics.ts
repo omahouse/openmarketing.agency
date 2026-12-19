@@ -95,6 +95,7 @@ export function shouldAutoGenerate(view: AnalyticsView, plan: MonitoringPlan | n
 export async function readOrStartAnalytics(key: AnalyticsKey): Promise<AnalyticsView> {
   const view = readAnalytics(key);
   const plan = await readMonitoringPlan(key.id).then((result) => result.plan, () => null);
+  if (view.report && !view.generating && await redesignWithHistory(key)) return { ...withTooltips(key, view, plan), generating: true };
   if (view.report || view.generating) return withTooltips(key, view, plan);
   const marker = plan ? `${key.userId}:${key.id}:${plan.created_at}` : "";
   if (!shouldAutoGenerate(view, plan, marker, autoStarted)) return view;
@@ -105,6 +106,78 @@ export async function readOrStartAnalytics(key: AnalyticsKey): Promise<Analytics
     console.warn(`First dashboard for campaign ${key.id} not generated:`, error instanceof Error ? error.message : error);
   });
   return { ...view, generating: true };
+}
+
+/** A trend needs this many saved periods; with fewer the design shows single values (see the dashboard prompt). */
+const trendPeriods = 3;
+
+/** Designed while no measurement had the periods a trend needs, so the dashboard has no trend chart. */
+export function designedWithoutHistory(fields: MeasurementField[]) {
+  return fields.length > 0 && fields.every((field) => (field.periods ?? 0) < trendPeriods);
+}
+
+/** The numeric measurements that now have enough saved periods for a trend. */
+export function trendReady(fields: MeasurementField[]) {
+  return fields.filter((field) => field.numeric && (field.periods ?? 0) >= trendPeriods);
+}
+
+/** When each saved dashboard last looked for new history, so a reader triggers at most one sample read an hour. */
+const historyChecked = new Map<string, number>();
+export const historyCheckMs = 60 * 60_000;
+export const historyRetryMs = 24 * 60 * 60_000;
+
+/**
+ * A first dashboard is designed with the plan and little or no data, so it has no trend chart. When its
+ * measurements reach the periods a trend needs, design it once more by itself, with their trends. The new
+ * dashboard saves fields with those periods, so this happens once.
+ */
+export async function redesignWithHistory(key: AnalyticsKey, now = Date.now()) {
+  const { report, generating, measurementFields } = readLayout(key);
+  if (!report || generating || !("dataSource" in report) || report.dataSource !== "observations"
+    || !designedWithoutHistory(measurementFields)) return false;
+  const marker = `${key.userId}:${key.id}:${report.generatedAt}`;
+  const last = historyChecked.get(marker);
+  if (last !== undefined && now - last < historyCheckMs) return false;
+  historyChecked.set(marker, now);
+  try {
+    const context = await scopedToPlan(key.id, await campaignObservationContext(key.id, now));
+    if (!trendReady(context.measurement_fields).length) return false;
+  } catch {
+    return false; // The next check, an hour later, tries again.
+  }
+  // The generation lease is written before generateAnalytics first awaits, so the reader that called this sees it.
+  generateAnalytics(key, "history").catch((error: unknown) => {
+    // A failed redesign costs a model call: try again a day later, not at the next hourly check.
+    historyChecked.set(marker, Date.now() + historyRetryMs - historyCheckMs);
+    console.warn(`Dashboard for campaign ${key.id} not redesigned with its trends:`, error instanceof Error ? error.message : error);
+  });
+  return true;
+}
+
+/** When this process last looked for a campaign's missing dashboard from a page view. */
+const missingChecked = new Map<string, number>();
+export const missingCheckMs = 5 * 60_000;
+
+/**
+ * Design the dashboard of a started campaign as soon as its monitoring plan exists, before the owner opens
+ * Results: a campaign made in chat gets its plan from oma-agent in the background, which the console doesn't
+ * see. Pages that list the owner's campaigns call this after they respond. oma-agent designs one dashboard at
+ * a time, so this starts at most one and the next page view starts the next.
+ */
+export async function startMissingDashboards(userId: string, ids: string[], now = Date.now()) {
+  const saved = new Set((getDb().prepare(`
+    SELECT target_id FROM workspace_analytics
+    WHERE user_id = ? AND scope = 'campaigns' AND (layout IS NOT NULL OR lease_until > ?)
+  `).all(userId, now) as { target_id: string }[]).map((row) => row.target_id));
+  for (const id of ids) {
+    const marker = `${userId}:${id}`;
+    const last = missingChecked.get(marker);
+    if (saved.has(id) || (last !== undefined && now - last < missingCheckMs)) continue;
+    missingChecked.set(marker, now);
+    const view = await readOrStartAnalytics({ userId, id }).catch(() => null);
+    if (view?.generating) return id;
+  }
+  return null;
 }
 
 const planWaitMs = 5 * 60_000;
@@ -150,6 +223,15 @@ export async function prepareCampaignDashboard(key: AnalyticsKey, wait = (ms: nu
   }
 }
 
+/** The redesign keeps what the owner knows and adds the trends that the saved periods now allow. */
+function historyInstruction(fields: MeasurementField[], previous?: string) {
+  const ready = trendReady(fields).map((field) => `${field.label} (${field.id})`).join(", ");
+  return "\n\nThe saved dashboard was designed before any measurement had 3 saved periods, so it shows no trends. "
+    + `These now have 3 or more: ${ready}. Design it again: keep its lead measurements and order where they still fit, `
+    + "and show each of these as a TimeSeries, the most decision-relevant one as the lead chart."
+    + (previous ? " The saved dashboard, in reading order:\n" + previous.slice(0, 2400) : "");
+}
+
 /** Each tile and card explains itself on hover, from the plan's description of its measure when there is one. */
 function withTooltips(key: AnalyticsKey, view: AnalyticsView, plan: MonitoringPlan | null): AnalyticsView {
   if (view.report?.dataSource !== "observations") return view;
@@ -178,7 +260,12 @@ async function scopedToPlan(id: string, context: ObservationContext): Promise<Ob
     snapshot_groups: promptSnapshotGroups(fields) };
 }
 
-export async function generateAnalytics(key: AnalyticsKey, regenerate = false): Promise<AnalyticsView> {
+/**
+ * `regenerate`: the reader asked for a different design. "history": the measurements gained the periods a trend
+ * needs since the saved design, so redesign it with their trends.
+ */
+export async function generateAnalytics(key: AnalyticsKey, mode: boolean | "history" = false): Promise<AnalyticsView> {
+  const regenerate = mode !== false;
   const db = getDb();
   const attempt = randomUUID();
   const now = Date.now();
@@ -209,11 +296,12 @@ export async function generateAnalytics(key: AnalyticsKey, regenerate = false): 
     const request = { scope: "campaigns", targetId: key.id, campaignIds: [key.id], observationContext };
     // An identical request can be answered from a provider's response cache, and the same prompt and sample
     // reliably produce the same layout. A regenerate names its request and describes the dashboard it replaces.
-    const regenerateInstruction = !regenerate ? "" : `\n\nThe reader chose Regenerate (request ${attempt.slice(-12)}).`
+    const fields = observationContext.measurement_fields;
+    const regenerateInstruction = mode === "history" ? historyInstruction(fields, previous?.text)
+      : !regenerate ? "" : `\n\nThe reader chose Regenerate (request ${attempt.slice(-12)}).`
       + (previous?.text ? " The saved dashboard, in reading order:\n" + previous.text.slice(0, 2400)
         + "\nBuild a noticeably different dashboard from the same data. Lead with other offered measurements, show them with a different chart or a table, "
         + "regroup or reorder the Sections and Rows, or change card widths and row heights. Keep the required live query, date filter, and observations table." : "");
-    const fields = observationContext.measurement_fields;
     // A valid dashboard built from this campaign's own measurement IDs shows the model real bindings and sets a floor.
     const starter = starterDashboard(fields);
     const starterInstruction = "\n\nA valid starter dashboard built from this campaign's measurement_fields follows. Treat it as the minimum quality bar, "
@@ -251,7 +339,7 @@ export async function generateAnalytics(key: AnalyticsKey, regenerate = false): 
           repairs = fixed.changes.length ? fixed.changes : ["rewrote the program in canonical form"];
         }
         validated = polishDashboard(validated, fields);
-        if (previous?.shape && dashboardOutline(validated.source).shape === previous.shape) {
+        if (mode === true && previous?.shape && dashboardOutline(validated.source).shape === previous.shape) {
           throw new Error("Regenerate repeated the saved dashboard's arrangement with new wording at most. Change which measurements lead, the chart types, or the Section and Row order.");
         }
         dashboard = {

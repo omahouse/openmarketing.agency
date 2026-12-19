@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -25,6 +26,7 @@ import { listCampaignPublications, type CampaignPublication } from "@/lib/server
 import { readDocumentLayout } from "@/lib/server/document-layout";
 import { planLayoutMessage } from "@/lib/plan-layout";
 import { readCampaignBlockers } from "@/lib/server/campaign-blockers";
+import { startMissingDashboards } from "@/lib/server/analytics";
 import { toolsLaterCampaigns, toolsLaterCookie } from "@/lib/tools-later";
 import {
   loadAgentWorkspace, readCampaignInstructions, readCampaignKanbanStatus, refreshCampaignToolConnections, workspaceId,
@@ -78,6 +80,8 @@ async function Detail({ params, searchParams }: Props) {
   // Before it first starts, the connect step stands in front of the campaign while a tool isn't connected, until the
   // person chooses to continue without it. A started campaign, running or paused, always opens.
   const started = saved.installationState === "installed";
+  // Its dashboard is designed as soon as its plan exists, so Results is ready when the owner opens it.
+  if (started) after(() => startMissingDashboards(user.id, [id]));
   if (tools && needsConnectStep({
     started, later, unconnected: unconnectedTools(tools).length, appLogin: needsAppLogin(saved.appLogin),
   })) redirect(`/campaigns/${id}/connect`);
