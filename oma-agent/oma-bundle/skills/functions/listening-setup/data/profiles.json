@@ -221,7 +221,7 @@
    "where": [
     "hobby and niche subreddits (the craft, the sport, the pet)",
     "r/BuyItForLife and gift subreddits",
-    "Facebook groups of the hobby or the buyer group"
+    "Facebook groups of the hobby or the buyer group, and the market's own groups where people ask each other (city, women's, parents', wedding groups); not buy-and-sell groups"
    ],
    "queries": [
     "where can I buy <product>",
@@ -346,7 +346,7 @@
    },
    "where": [
     "the city and neighbourhood subreddits of the service area",
-    "local community, parents' and buy-and-sell groups on Facebook"
+    "local community, neighbourhood and parents' groups on Facebook, where people ask each other for a recommendation"
    ],
    "queries": [
     "recommend a <service> in <area>",

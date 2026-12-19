@@ -1,6 +1,6 @@
 ---
 name: listening-setup
-version: 4
+version: 5
 description: >-
   The files and programs of the buying-intent-listening play: the venue table, the business-type profiles,
   apply_profile.py, discover.py and calibrate.py. Use it at kickoff (business type, profile, venue search, research, first calibration)
@@ -31,13 +31,16 @@ Setup notes, research notes and earlier runs are history: where they say somethi
    `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json <type> [--leave-out x,threads] [--facebook-search auto] --out <campaign folder>/listening/venues.json`
    It takes out the starting subreddits that do not fit the type (`listen.rows_out_of_type`); step 4 finds this business's own communities.
    Then set the market from the shipping, delivery or service-area facts: the country codes when the brand sells or serves only there (a local business, a shop that delivers only inside its country), `global` when it sells worldwide. When the facts do not say, use `global`.
-   `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --market NP --out <campaign folder>/listening/venues.json`
-4. Find the venues ("Find the venues first" in the play's rules). Write the seeds and every candidate you checked to `listening/candidates.json` in the form at the top of `scripts/discover.py`, also the ones with nothing, so the reasons are kept. Give each Facebook group its `name`. Then:
+   `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --market ID --out <campaign folder>/listening/venues.json`
+4. Find the venues ("Find the venues first" in the play's rules). Write the seeds and every candidate you checked to `listening/candidates.json` in the form at the top of `scripts/discover.py`, also the ones with nothing, so the reasons are kept. Give each Facebook group or page its `name`, its `kind` (group or page), and `posts_read` and `seller_posts` from its first page or two of posts. When the market's buyers write another language, the seeds hold their words too ("The market's own words" in the play's rules). Then:
    `python3 -I scripts/discover.py <campaign folder>/listening/venues.json <campaign folder>/listening/candidates.json --date <today> --out <campaign folder>/listening/venues.json`
    Use the counts from your own reads only. Do not take communities, threads or counts from notes, memory or earlier runs: the search must find them again.
-5. Do the research step of the play's rules, on each site and on `listen.research_targets`. Write the counts to `listening/stats.json` in the form at the top of `scripts/calibrate.py`, with the web counts even when they are 0, and the Facebook searches made as `calls`. Facebook reads stay within `listen.research_budget` (the plan's queries, the first 2 pages of each, at most 10 pages a group). Count a buyer thread only when its ask is for what this business sells.
+5. Do the research step of the play's rules, on each site, on `listen.research_targets` and on the groups and pages in `listen.group_candidates` (the first 2 times the profile's number). Write the counts to `listening/stats.json` in the form at the top of `scripts/calibrate.py`, with the web counts even when they are 0, and the Facebook searches made as `calls`. Facebook reads stay within `listen.research_budget` (the plan's queries, the first 2 pages of each, at most 10 pages a group). Count a buyer thread only when its ask is for what this business sells.
 6. Calibrate:
    `python3 -I scripts/calibrate.py <campaign folder>/listening/venues.json <campaign folder>/listening/stats.json data/profiles.json --mode research --date <today> --out <campaign folder>/listening/venues.json`
+   When `listen.facebook_groups.find_more` is more than 0, find that many new groups and pages now ("Replace at once" in the play's rules): new candidates, the research read of each, their counts added to `facebook_groups` in `stats.json`, then:
+   `python3 -I scripts/calibrate.py <campaign folder>/listening/venues.json <campaign folder>/listening/stats.json data/profiles.json --mode groups --date <today> --out <campaign folder>/listening/venues.json`
+   It changes only the groups, and it runs once: it never asks for another search.
 7. Post the research note: the communities kept and dropped (`listen.discovery`, with the reasons), what the research found, then each line of `listen.calibration.changes` (what, why), in plain words.
 
 ## Posting hours
@@ -46,7 +49,7 @@ The scout reads only in the posting hours: 08:00 to 22:00 (or the owner's `--hou
 Outside: read nothing and stop with nothing to report. The program decides this; do not work it out from the clock. The owner's hours ("only 10 to 8") go in with `--hours 10:00-20:00 --date <today> --said "<the owner's words>"`; a new market ("we ship worldwide now") with `--market global`. The market is where the buyers are, never the owner's own time zone.
 
 ## Recalibration
-The job runs each day. First: `python3 -I scripts/calibrate.py due <campaign folder>/listening/venues.json <campaign folder>/listening/record.json --date <today>`. "not due": stop, with nothing to report. "due": count from `threads.jsonl`, `record.json` and the cards since the last calibration (`stats.json`, with `days` and `cards`), run the venue search again (step 4: new communities are added), then step 6 with `--mode review`, and post the changes.
+The job runs each day. First: `python3 -I scripts/calibrate.py due <campaign folder>/listening/venues.json <campaign folder>/listening/record.json --date <today>`. "not due": stop, with nothing to report. "due": count from `threads.jsonl`, `record.json` and the cards since the last calibration (`stats.json`, with `days` and `cards`), run the venue search again (step 4: new communities are added), then step 6 with `--mode review` (and `--mode groups` when it gives `find_more`), and post the changes.
 
 ## Rules
 - The programs decide intervals, groups, the Facebook search plan and the daily cap. Do not change them by hand.

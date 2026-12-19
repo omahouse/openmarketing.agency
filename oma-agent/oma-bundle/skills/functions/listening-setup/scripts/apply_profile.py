@@ -1,8 +1,8 @@
 """Write one business-type profile into the campaign's venue table.
 
-Usage: python3 -I apply_profile.py profiles.json venues.json <type> [--leave-out x,threads] [--facebook-search light] [--market NP] [--out venues.json]
+Usage: python3 -I apply_profile.py profiles.json venues.json <type> [--leave-out x,threads] [--facebook-search light] [--market ID] [--out venues.json]
        python3 -I apply_profile.py profiles.json venues.json --only-facebook-search --facebook-search <plan> [--facebook-groups N] [--date D] [--said "..."] [--out venues.json]
-       python3 -I apply_profile.py profiles.json venues.json --market NP|US,CA|global [--hours 09:00-21:00] [--date D] [--said "..."] [--out venues.json]
+       python3 -I apply_profile.py profiles.json venues.json --market ID|US,CA|global [--hours 09:00-21:00] [--date D] [--said "..."] [--out venues.json]
        python3 -I apply_profile.py profiles.json venues.json --hours-now [--owner-zone Europe/Berlin] [--now 2026-12-19T06:00Z]
        python3 -I apply_profile.py profiles.json venues.json --show-owner
 
@@ -128,7 +128,7 @@ def market_hours(market, earlier=None, hours=None):
     table = json.load(open(COUNTRY_ZONES, encoding="utf-8"))["zones"]
     unknown = [c for c in codes if c not in table]
     if unknown:
-        raise ValueError(f"unknown country code {', '.join(unknown)}: give ISO 3166 codes such as NP, US or GB, or global")
+        raise ValueError(f"unknown country code {', '.join(unknown)}: give ISO 3166 codes such as ID, US or GB, or global")
     zones = sorted({z for c in codes for z in table[c]})
     return {"market": codes, "zones": zones, "from": start, "to": end}
 
@@ -360,7 +360,7 @@ def main(argv):
     ap.add_argument("--date"); ap.add_argument("--said"); ap.add_argument("--show-owner", action="store_true")
     ap.add_argument("--tie", choices=["none", "light"], help="the owner's choice on a playful 'it's ours' aside")
     ap.add_argument("--delivery", default="", help="who posts, e.g. reddit=oma,facebook=person (the owner's choice)")
-    ap.add_argument("--market", help="country codes of a brand that sells or serves only there (NP, US,CA), or global")
+    ap.add_argument("--market", help="country codes of a brand that sells or serves only there (ID, US,CA), or global")
     ap.add_argument("--hours", help="the posting hours, HH:MM-HH:MM in the market's time zones (the owner's choice)")
     ap.add_argument("--hours-now", action="store_true", help="say whether it is now inside the posting hours")
     ap.add_argument("--owner-zone", help="the owner's IANA time zone; counts only for a global brand")

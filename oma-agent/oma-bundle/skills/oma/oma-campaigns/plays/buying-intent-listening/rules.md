@@ -31,9 +31,10 @@ What the owner chose (sites left out, the Facebook search plan, the number of gr
 ## Find the venues first
 Before the research, the orchestrator looks for the communities where this business's buyers ask. The venue table's rows are only a start; most of the right communities are found here.
 - **Seeds**, from the setup: the category words people use ("slide deck generator", "soy candles"), the problems the product solves, and 2 to 5 competitors (from the product facts and a web search for "<category> alternatives").
+- **The market's own words.** Where the buyers write in another language, or mix one with English, the seeds and the query list also hold the asks the way they type them: in that language, in its own script and in Latin letters, and mixed with English. Take the words from the market's real posts that the venue search reads, not from a translation alone. A Jakarta bag shop also searches "tas kondangan dimana" and "rekomendasi tas pesta", not only "where to buy a party bag in Jakarta". A search in English only does not count the market's buyers.
 - **Candidates on each site** (all through Composio; see "Where each read comes from"):
   - Reddit: a subreddit search for each category word and problem (`REDDIT_GET_SUBREDDITS_SEARCH`), and every subreddit where a competitor is named in the last 90 days (`REDDIT_SEARCH_ACROSS_SUBREDDITS`, time filter year, counting posts from the last 90 days by date). For each subreddit, the weekly active users and the rules (`SCRAPECREATORS_GET_REDDIT_SUBREDDIT`).
-  - Facebook: the public groups found by their own names, as in "Facebook groups" below. Each candidate has its id as the key and its `name`.
+  - Facebook: public groups and pages where buyers ask each other, as in "Facebook groups and pages" below. Each candidate has its id as the key, its `name`, its `kind` (group or page), and from its first page or two of posts `posts_read` and `seller_posts` (a seller's own listing or ad). discover.py drops a sellers' group or page and writes the others to `listen.group_candidates`, the ones where a buyer already asked first.
   - Web forums: a web search for "<category> forum", "<problem> forum", "<competitor> alternative", "<competitor> community" and "site:indiehackers.com OR site:quora.com <category>" (`GETANYAPI_SEARCH_WEB`). For saas, b2b and devtool also: the competitors' own community forums (where their users ask for what the competitor does not do), and the forums of the buyer's trade (for example accountants, recruiters, agency owners). Keep a forum domain only when it has threads from the last 30 days with people asking. Each forum gets the key `web:<domain>`. Give the web counts to `calibrate.py` even when they are 0, so the note says "no forum with buyers", not "not researched".
   - Hacker News and Stack Exchange are each one community, searched as a whole.
 - **Counts for each candidate:** buyer threads in the last 30 days (Reddit, Hacker News, Stack Exchange and web reads are free or cost a fraction of a cent, so use 30 days there), competitor mentions in 90 days, weekly active users, and the promotion rule from its live rules.
@@ -42,13 +43,14 @@ Before the research, the orchestrator looks for the communities where this busin
 
 ## Research first
 Before the first answer, the orchestrator studies the communities where this business's buyers ask. It takes a few hours on day 1.
-- Run the queries on each site of the profile and on each of `listen.research_targets`: over the **last 30 days** where reads are free or nearly free (Reddit, Hacker News, Stack Exchange, web forums), over the **last 7 days** on X, Threads and Facebook. Give each count its own `days` in `stats.json`. Do this on Facebook keyword search (every business type, unless the owner left Facebook out) and on 2 times the profile's number of candidate Facebook groups.
+- Run the queries on each site of the profile and on each of `listen.research_targets`: over the **last 30 days** where reads are free or nearly free (Reddit, Hacker News, Stack Exchange, web forums), over the **last 7 days** on X, Threads and Facebook. Give each count its own `days` in `stats.json`. Do this on Facebook keyword search (every business type, unless the owner left Facebook out), in the market's words too, and on the first 2 times the profile's number of groups and pages in `listen.group_candidates`.
 - **Facebook research has a cap,** in `listen.research_budget`: the plan's queries (3 when the plan is off but the budget allows it), the first 2 pages of each, and at most 10 pages for each candidate group. About $0.06 to $0.45. Do not page further: relevance order puts the best matches first. Write the searches made as `calls` in `stats.json`; calibrate.py flags a research that went over.
 - Other paid reads stay within `research_max_paid_posts`.
 - Search by relevance within the week, with every result page. A search sorted by newest covers only a few hours and matches loosely.
 - Keep only matches that name the topic, read each match's full text (Reddit search gives only about 200 characters), and run `intent-check` on each one. Count buyer threads by site, community and group; a cross-post counts once. A buyer thread counts only when its ask is for what this business sells: `intent-check` judges the person, not the topic, and a group read brings every post of the group.
 - For each community with buyer threads: read its rules (a row in `venues.json`), the usual length of the top replies (`aim_chars`), and whether replies that name a product stay up.
 - Run `calibrate.py --mode research`. It sets each site's read interval from buyer threads a week, the 10 communities to look in first, and the groups to keep. A paid site (X, Threads) with no buyer threads is not read.
+- When it gives `listen.facebook_groups.find_more`, find that many new groups and pages now ("Replace at once" in "Facebook groups and pages"), before the note.
 - Post the research note: what was found and each setting with its reason. Then the scout starts.
 
 | Buyer threads a week on a site | Read it every |
@@ -65,7 +67,7 @@ A site is always read at least 2 times within its thread age.
 The `recalibrate` job runs each day and asks `calibrate.py due`. It is due 14 days after the first answer (or after the research, when no answer came), then 30 days after the last recalibration. When it is not due, the job ends with nothing to report. When it is due, the orchestrator counts the play's own results since the last calibration and runs `calibrate.py --mode review`:
 - **Read intervals:** from buyer threads a week, as in the table. If more than 1 in 5 buyer threads were too old when found, read that site one step faster.
 - **Sites that were stopped:** a 7-day look back first; a site with buyers again comes back.
-- **Communities and groups:** the 10 with the most buyer threads come first. A Facebook group with fewer than 1 buyer post in 2 weeks is replaced by a new one from the research.
+- **Communities and groups:** the 10 with the most buyer threads come first. A Facebook group or page with fewer than 1 buyer post in 2 weeks is replaced at once ("Replace at once" in "Facebook groups and pages").
 - **Daily cap:** if the owner posted fewer than half of the drafts, 1 answer a day less. If they posted 4 in 5 or more and 5 or more buyer threads a week were skipped at the cap, 1 more, up to the play's limit.
 - The recalibration note lists each change with the numbers behind it. Between calibrations, these settings do not change.
 
@@ -88,14 +90,22 @@ Highest priority first: a buyer-now thread under 2 hours old.
 - Read the live rules page of each community at kickoff and every 30 days. A change goes into `venues.json` with the date.
 - Where a community removes product mentions, the answer helps without the product (help mode).
 
-## Facebook groups
-- Public posts only. Two reads, both through GetAnyAPI on Composio's shared account (no account to connect, no Facebook login):
-  - **Keyword search** over Facebook posts, with dates. It finds posts in public groups too, so it runs with the query list like the other sites.
-  - **The new posts of chosen groups.** At setup, the orchestrator finds public groups where the audience asks (a web search for "<topic> facebook group"), keeps the ones the research shows buyers in, and adds a row `facebook:<group>` for each. A page holds about 3 posts.
-  - A web search result's title is often the title of one post, not the group's name. Choose a group by its own name and its posts, and read each candidate back the full 7 days: an active group can need 30 pages a week.
-- Group rules: OMA cannot read a group's About page on the shared account. A group without read rules gets `promotion: banned`, so answers there help without the product.
-- Only members can comment. Approvals says to join the group first.
-- A group that brings only skips for 2 weeks is replaced at the learn step. A group that can no longer be read is dropped and logged.
+## Facebook groups and pages
+- Public posts only, through GetAnyAPI on Composio's shared account (no account to connect, no Facebook login). Three reads:
+  - **Keyword search** over Facebook posts, with dates. It finds posts in public groups too, so it runs with the query list like the other sites, in the market's words too. For a local market, put the place in the words ("party bag Jakarta"): the `location` filter favors posts tagged at a place, and an ask is seldom tagged, so use it only as a second try.
+  - **The new posts of the chosen groups and pages.** A page of results holds about 3 posts.
+  - **The comments under those posts.** People also ask under someone else's post: "where is this from?", "any shop for this in Bandung?". Read the comments of a new post that shows or asks for what this business sells and has comments, at most 10 posts a run. A comment that asks is a thread of its own, with the comment's link, and the answer goes under it. When the post or its replies already name where the item is from, the comment is not a buyer thread for this business.
+- **Where buyers ask, not where people sell.** Find candidates in this order:
+  1. The group or page of each buyer post that the keyword search finds: buyers already ask there.
+  2. The market's own groups where people ask each other: the city or the country with women, mothers, parents, wedding, students, expats, "ask" or "recommendations", in the market's words too (a web search for "<city> <words> facebook group").
+  3. The topic's groups: a web search for "<topic> facebook group".
+  4. Public pages where the market's people talk about the topic: events, weddings, local media and lifestyle pages (`GETANYAPI_FACEBOOK_SEARCH_PAGES`, with the market as `location`). Never a shop's, a brand's or a competitor's page: an answer there sends its buyer elsewhere.
+- Buy-and-sell, wholesale, "online shopping" and marketplace groups hold sellers' listings, and an answer there goes under someone's ad. Read the first page or two of each candidate and count the listings and ads: discover.py drops a group or page where 4 in 5 or more of the posts read are listings or ads.
+- A web search result's title is often the title of one post, not the group's name. Choose a group by its own name and its posts, and read each candidate back the full 7 days: an active group can need 30 pages a week.
+- **Replace at once.** When calibrate.py keeps fewer groups than the profile's number, `listen.facebook_groups.find_more` says how many to find. Find them now, not at the next recalibration: new candidates as above (not the ones already read), the research read of each (the last 7 days, within `listen.research_budget`), their counts added to `facebook_groups` in `stats.json`, then `calibrate.py --mode groups`. It changes only the groups, once: when it finds no more with buyers, the note says so, and the group reads wait for the recalibration.
+- Group rules: OMA cannot read a group's About page on the shared account. A group without read rules gets `promotion: banned`, so answers there help without the product. A page has no member rules: its row starts at `promotion: check`, and has `kind: page`.
+- Only members can comment in a group: Approvals says to join the group first. Anyone can comment on a page.
+- A group or page that brings only skips for 2 weeks is replaced. One that can no longer be read is dropped and logged.
 
 ## Facebook keyword search: the plan
 Facebook keyword search costs about $0.0104 a search (20 posts). How much OMA searches is a plan:
@@ -125,13 +135,13 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 | Subreddit rules (other way) | `SCRAPECREATORS_GET_REDDIT_SUBREDDIT` | Shared |
 | X search, replies to a post | `GETANYAPI_TWITTER_SEARCH` (query_type Latest, limit 20, follow nextCursor), `GETANYAPI_TWITTER_REPLIES` | Shared |
 | Threads search | `GETANYAPI_THREADS_SEARCH` (no start_date: filter the dates yourself) | Shared |
-| Facebook keyword search; a group's new posts; comments | `GETANYAPI_FACEBOOK_SEARCH_POSTS`, `GETANYAPI_FACEBOOK_GROUP_POSTS` (sort CHRONOLOGICAL, follow nextCursor), `GETANYAPI_FACEBOOK_POST_COMMENTS` | Shared |
-| Finding Facebook groups | `GETANYAPI_SEARCH_WEB` | Shared |
+| Facebook keyword search; a group's new posts; a page's new posts; comments and their replies | `GETANYAPI_FACEBOOK_SEARCH_POSTS`, `GETANYAPI_FACEBOOK_GROUP_POSTS` (sort CHRONOLOGICAL, follow nextCursor), `GETANYAPI_FACEBOOK_PROFILE_POSTS`, `GETANYAPI_FACEBOOK_POST_COMMENTS`, `GETANYAPI_FACEBOOK_COMMENT_REPLIES` | Shared |
+| Finding Facebook groups and pages | `GETANYAPI_SEARCH_WEB`, `GETANYAPI_FACEBOOK_SEARCH_PAGES` | Shared |
 | Hacker News, Stack Exchange | Their free public APIs (hn.algolia.com, api.stackexchange.com) | None |
 | Finding subreddits | `REDDIT_GET_SUBREDDITS_SEARCH` | The owner's Reddit account, reading only |
 | Web forums (`web:<domain>`) | `GETANYAPI_SEARCH_WEB` with `site:<domain>` and the query, then the thread page | Shared |
 
-- Every GetAnyAPI call: `max_cost_usd: "0.02"` and an `idempotency_key` of letters, digits, `-` and `_` only. Do not call `GETANYAPI_GET_API_CONTRACT`: it is not on the shared account, and the price is known (X about $0.0004 a page, Threads and a group page $0.0012, Facebook search $0.0104).
+- Every GetAnyAPI call: `max_cost_usd: "0.02"` and an `idempotency_key` of letters, digits, `-` and `_` only. Do not call `GETANYAPI_GET_API_CONTRACT`: it is not on the shared account, and the price is known (X about $0.0004 a page, Threads and a group page $0.0012, Facebook search $0.0104). A page's posts, comments, replies and the page search are paid per call too, within the same paid-read cap.
 - "Not available on the instant account" means that one tool is not shared, not that the site cannot be read. Try the tool in this table before you write a site off.
 
 ## Pasted posts

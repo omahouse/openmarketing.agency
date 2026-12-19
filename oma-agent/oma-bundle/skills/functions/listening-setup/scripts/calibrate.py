@@ -1,15 +1,18 @@
 """Set how often to read each site, which communities to watch first, which Facebook groups to keep, and the daily
 answer cap, from counts. Used twice: after the research step (counts from the last 7 days of posts, before the first
 answer) and at each recalibration (counts from the play's own logs: day 14, then every 30 days).
+When either keeps fewer Facebook groups than the profile's number, listen.facebook_groups.find_more says how many new
+ones to look for at once; after that search, --mode groups sets only the groups, from the old and the new counts.
+It runs once after each research or recalibration: it never asks for another search.
 
-Usage: python3 -I calibrate.py venues.json stats.json profiles.json --mode research|review --date 2026-12-15 [--out venues.json]
+Usage: python3 -I calibrate.py venues.json stats.json profiles.json --mode research|review|groups --date 2026-12-15 [--out venues.json]
        python3 -I calibrate.py due venues.json record.json --date 2026-12-29     is a recalibration due today?
 
 venues.json    the campaign's venue table, with the "listen" block that apply_profile.py wrote
 stats.json     {"days": 7,                       (the default window; any count may carry its own "days")
                 "sites": {"reddit": {"days": 30, "found": 480, "buyer_threads": 31, "too_old_when_found": 1}, ...},
                 "communities": {"reddit:r/candles": {"buyer_threads": 4}, ...},
-                "facebook_groups": {"facebook:candle makers uk": {"buyer_threads": 2}, ...},
+                "facebook_groups": {"facebook:candle makers uk": {"buyer_threads": 2}, ...},   (groups and pages)
                 "facebook_search": {"found": 95, "buyer_threads": 7, "calls": 6},   (calls: the searches made)
                 "cards": {"made": 12, "posted": 9, "skipped_at_cap": 6}}          (cards: review mode only)
 
@@ -68,9 +71,11 @@ def calibrate(venues, stats, profiles, mode, date):
     def max_age(site):
         return out["venues"].get(site, out["default"])["max_age_hours"]
 
+    only_groups = mode == "groups"
+
     # 1. Sites: read interval from buyer threads a week. Only the profile's sites; the owner's leave-out stays out.
     sites = {}
-    for site in base["sites"]:
+    for site in ([] if only_groups else base["sites"]):
         if site not in L["sites"] and site not in L.get("dropped", {}):
             continue                                       # left out by the owner
         s = stats.get("sites", {}).get(site)
@@ -102,7 +107,8 @@ def calibrate(venues, stats, profiles, mode, date):
     for site in list(L.get("dropped", {})):
         if site in sites:
             del L["dropped"][site]
-    L["sites"] = sites
+    if not only_groups:
+        L["sites"] = sites
 
     # 2. Communities to look in first: the most buyer threads a week.
     comm = sorted(((k, v.get("buyer_threads", 0) / wk(v)) for k, v in stats.get("communities", {}).items()),
@@ -110,7 +116,9 @@ def calibrate(venues, stats, profiles, mode, date):
     counts = stats.get("communities", {})
     focus = [{"key": k, "buyer_threads_per_week": round(r, 1)} for k, r in comm
              if counts[k].get("buyer_threads", 0) >= FOCUS_MIN_THREADS][:FOCUS]
-    if focus != L.get("focus") or (not focus and mode == "research"):
+    if only_groups:
+        focus = L.get("focus")
+    elif focus != L.get("focus") or (not focus and mode == "research"):
         if focus:
             changes.append({"what": "communities to look in first: " + ", ".join(f["key"] for f in focus[:5]) + ("…" if len(focus) > 5 else ""),
                             "why": "the most buyer threads a week"})
@@ -119,25 +127,43 @@ def calibrate(venues, stats, profiles, mode, date):
                             "why": f"no community had {FOCUS_MIN_THREADS} or more buyer threads; the search covers each whole site"})
     L["focus"] = focus
 
-    # 3. Facebook groups: keep the ones where buyers ask; replace the rest.
+    # 3. Facebook groups and pages: keep the ones where buyers ask; replace the rest at once, not at the next
+    #    recalibration: find_more asks for one more search, and --mode groups uses its counts.
     groups = stats.get("facebook_groups", {})
+    G = L["facebook_groups"]
     if groups:
         keep, replace = [], []
         for k, v in sorted(groups.items(), key=lambda kv: -kv[1].get("buyer_threads", 0)):
             rate = v.get("buyer_threads", 0) / wk(v)
             (keep if rate >= GROUP_MIN_PER_WEEK else replace).append(k)
-        want = min(L["facebook_groups"]["count"], ceil["facebook_groups"])
-        L["facebook_groups"]["keep"] = keep[:want]
-        L["facebook_groups"]["replace"] = replace + keep[want:]
-        if L["facebook_groups"]["replace"]:
-            changes.append({"what": "replace groups: " + ", ".join(L["facebook_groups"]["replace"]),
-                            "why": f"fewer than {GROUP_MIN_PER_WEEK} buyer posts a week, or more groups than the profile's {want}"})
+        want = min(G["count"], ceil["facebook_groups"])
+        before = list(G.get("keep") or [])
+        G["keep"] = keep[:want]
+        G["replace"] = replace + keep[want:]
+        if only_groups:
+            G["find_more"] = 0
+            new = [k for k in G["keep"] if k not in before]
+            if new:
+                changes.append({"what": "new groups: " + ", ".join(new),
+                                "why": f"{GROUP_MIN_PER_WEEK} or more buyer posts a week in the search for new groups"})
+            if len(G["keep"]) < want:
+                changes.append({"what": f"{len(G['keep'])} of {want} groups kept; the group reads wait for the recalibration",
+                                "why": "the search for new groups found no more with buyers"})
+        else:
+            G["find_more"] = want - len(G["keep"])
+            if G["replace"]:
+                changes.append({"what": "replace groups: " + ", ".join(G["replace"]),
+                                "why": f"fewer than {GROUP_MIN_PER_WEEK} buyer posts a week, or more groups than the profile's {want}"})
+            if G["find_more"]:
+                changes.append({"what": f"find {G['find_more']} new groups now",
+                                "why": f"{len(G['keep'])} of {want} groups have buyers; the replacements are found now, "
+                                       "not at the next recalibration"})
 
     # 3b. Facebook keyword search: the plan follows buyer threads a week, within the monthly budget. A plan the owner
     #     pinned in the chat stays.
     fb = L.get("facebook_search")
     fs = stats.get("facebook_search")
-    if fb is not None:
+    if fb is not None and not only_groups:
         cfg = profiles["facebook_search_plans"]
         budget = min(L["budget"].get("max_facebook_search_usd_per_month", 0), ceil["max_facebook_search_usd_per_month"])
         old = fb["plan"]
@@ -235,7 +261,7 @@ def main(argv):
         return 0
     ap = argparse.ArgumentParser(description="Calibrate the listening from counts.")
     ap.add_argument("venues"); ap.add_argument("stats"); ap.add_argument("profiles")
-    ap.add_argument("--mode", choices=("research", "review"), required=True)
+    ap.add_argument("--mode", choices=("research", "review", "groups"), required=True)
     ap.add_argument("--date", required=True); ap.add_argument("--out")
     a = ap.parse_args(argv)
     res = calibrate(*(json.load(open(f)) for f in (a.venues, a.stats, a.profiles)), a.mode, a.date)
