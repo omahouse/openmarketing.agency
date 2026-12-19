@@ -408,6 +408,36 @@ def test_a_running_campaign_gets_a_new_plan_once_when_its_play_adds_numbers(home
     assert monitoring_plan.plan_missing(root, lambda root: None) == [] and started == ["news"]
 
 
+def test_a_running_campaign_plans_again_once_when_its_play_gets_a_new_version(home, monkeypatch):
+    started = []
+    monkeypatch.setattr(monitoring_plan, "_TRIED", {})
+    monkeypatch.setattr(monitoring_plan, "_ERRORS", {})
+    monkeypatch.setattr(monitoring_plan, "plan_in_background",
+                        lambda root, campaign_id, complete: started.append(campaign_id))
+    _with_play_numbers(home)
+    play, record, root = home / "oma/plays/answers-play/play.yaml", home / "oma/campaigns/news/config.yaml", home / "oma"
+    record.write_text(safe_dump({**CONFIG, "play": "answers-play", "installation_state": "installed"}), encoding="utf-8")
+    play.write_text(safe_dump({"version": 2, "kpis": {"from_play": NUMBERS}}), encoding="utf-8")
+    monitoring.save_plan(home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "digest")
+    assert monitoring.read_plan(home, "news")["play_version"] == 2
+    assert monitoring_plan.plan_missing(root, lambda root: None) == []
+    play.write_text(safe_dump({"version": 3, "kpis": {"from_play": NUMBERS}}), encoding="utf-8")
+    assert monitoring_plan.plan_missing(root, lambda root: None) == ["news"]
+    monitoring.save_plan(home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "digest")
+    assert monitoring_plan.plan_missing(root, lambda root: None) == [] and started == ["news"]
+
+
+def test_a_plan_measures_each_number_once(home):
+    ctx = monitoring.context(home, "news")
+    twice = {**PLAN["measures"][0], "id": "again", "label": "Again", "headline": False}
+    with pytest.raises(monitoring.MonitoringError, match="both measure .* keep one"):
+        monitoring.validate({**PLAN, "measures": [*PLAN["measures"], twice]}, ctx)
+    other_window = {**twice, "window": "28d" if PLAN["measures"][0]["window"] != "28d" else "daily"}
+    assert len(monitoring.validate({**PLAN, "measures": [*PLAN["measures"], other_window]}, ctx)["measures"]) == 5
+    assert "never two measures with the same source, metric and window" in monitoring.SYSTEM_PROMPT
+    assert "URL Inspection" in monitoring.SOURCE_READS["google-search-console"]
+
+
 def test_founder_posts_kpis_define_each_metric_its_weekly_review_reads():
     """build_week.py reads these metrics by name and shape; the planner only sees the play's KPI lines."""
     bundle = Path(__file__).resolve().parents[2]

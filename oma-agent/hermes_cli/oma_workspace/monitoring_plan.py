@@ -114,7 +114,7 @@ _TRIED: dict[str, float] = {}
 
 def plan_missing(root, completion) -> list[str]:
     """Plan each running campaign that has no monitoring plan yet, however it was started, or whose play's own
-    numbers changed since its plan (an update of the play). A plan that failed waits an hour before the next try,
+    version or numbers changed since its plan (an update of the play). A plan that failed waits an hour before the next try,
     so a missing model isn't asked again on every sweep."""
     from hermes_cli.oma_campaigns.install import _campaigns_dir
     from hermes_cli.oma_campaigns.source import _member, read_mapping
@@ -135,7 +135,7 @@ def plan_missing(root, completion) -> list[str]:
             if (config.get("installation_state") != "installed"
                     or config.get("lifecycle_state", "resumed") != "resumed"
                     or ((saved := monitoring.read_plan(home, campaign_id)) is not None
-                        and not monitoring.play_numbers_changed(home, campaign_id, saved))):
+                        and not monitoring.play_changed(home, campaign_id, saved))):
                 continue
         except (OSError, ValueError):
             continue

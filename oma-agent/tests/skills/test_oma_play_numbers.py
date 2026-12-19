@@ -54,3 +54,8 @@ def test_the_technical_seo_play_declares_the_numbers_its_checker_saves(plays):
     declared = {number["metric"]: number["unit"] for number in play["kpis"]["from_play"]}
     rows = checker.numbers({"issues": []}, "technical-seo", "2026-12-19")
     assert declared == {row["metric"]: row["unit"] for row in rows}
+    # A KPI that is one of these numbers names it, so the planner measures it and does not list it as a gap.
+    import re
+    named = {re.search(r"\((\w+)\)$", line).group(1) for line in play["kpis"]["leading"] + play["kpis"]["lagging"]
+             if re.search(r"\((\w+)\)$", line)}
+    assert {"p0_open", "issues_live", "issues_confirmed"} <= named
