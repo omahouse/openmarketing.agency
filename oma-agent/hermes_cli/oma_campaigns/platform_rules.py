@@ -58,24 +58,68 @@ def _either(kinds: list[str]) -> str:
     return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " or " + words[-1]
 
 
+def _document_errors(kind: object, every: list[dict]) -> list[str]:
+    """What any draft gets wrong about a document and its pages, whatever the platform: only a document has a title,
+    and page pictures belong to a post's one document."""
+    errors = []
+    if any("title" in item for item in every if item.get("kind") != "document"):
+        errors.append("Only a document has a `title`; leave it out of pictures and videos.")
+    pages = [item for item in every if item.get("role") == "page"]
+    if not pages:
+        return errors
+    if kind != "post" or sum(item.get("kind") == "document" for item in every) != 1:
+        errors.append("Page pictures (`role: page`) show the pages of a post's one document: save them in a post "
+                      "with exactly one `kind: document` item, or leave them out.")
+    if any(item.get("kind") != "image" for item in pages):
+        errors.append("A page (`role: page`) is a picture of one page of the document: give it `kind: image`.")
+    if any(not isinstance(item.get("preview"), dict) for item in pages):
+        errors.append("Each page picture (`role: page`) is a file of a published preview: give it `preview`.")
+    return errors
+
+
+def _document_post_errors(name: str, limits: dict, media: list[dict], pages: list[dict],
+                          covers: list[dict]) -> list[str]:
+    """What the platform refuses in a post's document: page pictures where it doesn't show pages, and (LinkedIn) a
+    document beside other media, without a title, or without its page pictures."""
+    errors = []
+    documents = [item for item in media if item.get("kind") == "document"]
+    if pages and not limits.get("document_pages"):
+        errors.append(f"{name} doesn't show a document page by page; leave the page pictures (`role: page`) out.")
+    if documents and limits.get("single_document") and (len(media) > 1 or covers):
+        errors.append(f"A {name} document post carries one document (`kind: document`) and its page pictures "
+                      "(`role: page`), nothing else.")
+    if limits.get("document_title") == "required" and any(not str(item.get("title") or "").strip()
+                                                           for item in documents):
+        errors.append(f"Give the {name} document a `title`: {name} shows it on the document.")
+    if documents and limits.get("document_pages") == "required" and not pages:
+        errors.append("Add one picture per page of the document (`kind: image`, `role: page`, in page order) so the "
+                      "owner sees the pages in Approvals.")
+    if len(pages) > limits.get("max_document_pages", len(pages)):
+        errors.append(f"A {name} document has at most {limits['max_document_pages']} pages; this has {len(pages)} "
+                      "page pictures.")
+    return errors
+
+
 def check(draft: dict) -> tuple[list[str], list[str]]:
     """The problems that stop this draft being saved for review, and advice that does not."""
     platform, kind = draft.get("platform"), draft.get("kind")
     rule = rules().get(platform) if isinstance(platform, str) else None
+    content = draft.get("content") or {}
+    every: list = [item for item in content.get("media") or [] if isinstance(item, dict)]
+    errors: list[str] = _document_errors(kind, every)
     if rule is not None and kind == "profile-update" and person_only(draft) and draft.get("delivery") != "person":
         return [f"{rule['name']} doesn't let OMA change the profile through its API. Set delivery to person so the "
                 f"owner makes the change (see {channel_file(platform)})."], []
     if rule is None or kind not in ("post", "reply"):
-        return [], []
+        return errors, []
     limits = rule["post" if kind == "post" else "reply"]
-    content = draft.get("content") or {}
     text = content.get("text") or ""
-    every: list = [item for item in content.get("media") or [] if isinstance(item, dict)]
-    # A cover goes with the video; it isn't one of the post's pictures, so it doesn't count against them.
+    # A cover goes with the video, and a page picture shows a page of the document for the owner's preview; neither is
+    # one of the post's pictures, so they don't count against them.
     covers = [item for item in every if item.get("role") == "cover"]
-    media = [item for item in every if item.get("role") != "cover"]
+    pages = [item for item in every if item.get("role") == "page"]
+    media = [item for item in every if item.get("role") not in ("cover", "page")]
     name, guide = rule["name"], channel_file(platform)
-    errors: list[str] = []
     warnings: list[str] = []
     if person_only(draft) and draft.get("delivery") != "person":
         errors.append(f"{name} doesn't let OMA send this {action(draft).replace('_', ' ')} through its API. Set "
@@ -96,6 +140,7 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
             errors.append(f"{name} posts take at most {limits['max_media']} media items; this has {len(media)}.")
         if limits.get("single_video") and any(item.get("kind") == "video" for item in media) and len(media) > 1:
             errors.append(f"A {name} video post has exactly one video and nothing else.")
+        errors += _document_post_errors(name, limits, media, pages, covers)
         if covers:
             videos = [item for item in media if item.get("kind") == "video"]
             if not limits.get("cover"):

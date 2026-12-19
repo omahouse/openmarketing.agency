@@ -28,13 +28,17 @@
         "title": {"type": "string", "maxLength": 256, "pattern": "\\S"},
         "text": {"type": "string", "maxLength": 16000},
         "media": {
-          "type": "array", "maxItems": 20,
+          "type": "array", "maxItems": 320,
+          "description": "At most 20 items, plus a document's page pictures (role page), up to 300.",
+          "contains": {"not": {"required": ["role"], "properties": {"role": {"const": "page"}}}},
+          "minContains": 0, "maxContains": 20,
           "items": {
             "type": "object", "additionalProperties": false, "required": ["asset_id", "kind"],
             "properties": {
               "asset_id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["image", "video", "document"]},
               "url": {"$ref": "#/$defs/url"}, "alt_text": {"type": "string", "maxLength": 2000},
-              "role": {"enum": ["avatar", "banner", "cover"], "description": "In a profile-update: the profile picture or the header/banner image. In a video post: the image the platform shows before the video plays (Instagram Reel cover, YouTube thumbnail)."},
+              "title": {"type": "string", "maxLength": 300, "pattern": "\\S", "description": "A document's title, which the platform shows on it (LinkedIn shows it above the pages). Only a document has one."},
+              "role": {"enum": ["avatar", "banner", "cover", "page"], "description": "In a profile-update: the profile picture or the header/banner image. In a video post: the image the platform shows before the video plays (Instagram Reel cover, YouTube thumbnail). In a document post: one page of the post's document as a picture, in page order, for the owner's preview; the publisher never sends it."},
               "preview": {
                 "type": "object", "additionalProperties": false, "required": ["name", "version", "file"],
                 "description": "A file in one of the campaign's published previews, uploaded at delivery where the platform takes files.",
