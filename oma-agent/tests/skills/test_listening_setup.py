@@ -1,5 +1,5 @@
-"""The buying-intent-listening setup: the starting venue rows fit the business type, and the posting hours follow
-where the buyers are."""
+"""The buying-intent-listening setup: the starting venue rows fit the business type, the posting hours follow
+where the buyers are, and the Facebook groups are the ones where buyers ask."""
 
 import importlib.util
 import json
@@ -12,6 +12,16 @@ SKILL = Path(__file__).resolve().parents[2] / "oma-bundle/skills/functions/liste
 spec = importlib.util.spec_from_file_location("apply_profile", SKILL / "scripts/apply_profile.py")
 apply_profile = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apply_profile)
+
+
+def _script(name):
+    loaded = importlib.util.spec_from_file_location(name, SKILL / f"scripts/{name}.py")
+    module = importlib.util.module_from_spec(loaded)
+    loaded.loader.exec_module(module)
+    return module
+
+
+discover, calibrate = _script("discover"), _script("calibrate")
 
 PROFILES = json.loads((SKILL / "data/profiles.json").read_text(encoding="utf-8"))
 VENUES = json.loads((SKILL / "data/venues.json").read_text(encoding="utf-8"))
@@ -99,3 +109,57 @@ def test_the_listening_roles_have_the_hours_check():
     for job in play["jobs"]:
         if any("--hours-now" in check for check in job["checks"]):
             assert "listening-setup" in skills[job["owner"]], job["id"]
+
+
+def _shop_with_groups():
+    """A made-up Jakarta bag shop: a buy-and-sell group, a mothers' group, an outfit group with buyers, a wedding page."""
+    venues = apply_profile.apply(PROFILES, VENUES, "ecommerce", market="ID")
+    candidates = {"seeds": {}, "candidates": [
+        {"key": "facebook:101", "site": "facebook", "name": "Jual Beli Jakarta", "kind": "group",
+         "posts_read": 6, "seller_posts": 6},
+        {"key": "facebook:102", "site": "facebook", "name": "Ibu-Ibu Jakarta", "kind": "group",
+         "posts_read": 6, "seller_posts": 1},
+        {"key": "facebook:103", "site": "facebook", "name": "Kondangan Outfit Ideas", "kind": "group",
+         "posts_read": 6, "seller_posts": 2, "buyer_threads_30d": 2, "found_by": ["buyer post in keyword search"]},
+        {"key": "facebook:104", "site": "facebook", "name": "Jakarta Weddings", "kind": "page",
+         "posts_read": 6, "seller_posts": 0, "buyer_threads_30d": 1}]}
+    return discover.discover(venues, candidates, "2026-12-19")
+
+
+def test_sellers_groups_are_not_researched_and_groups_with_buyers_come_first():
+    shop = _shop_with_groups()
+    dropped = {d["key"]: d["why"] for d in shop["listen"]["discovery"]["dropped"]}
+    assert "sellers' group: 6 of 6 posts" in dropped["facebook:101"]
+    assert shop["listen"]["group_candidates"] == ["facebook:103", "facebook:104", "facebook:102"]
+    assert shop["venues"]["facebook:104"]["kind"] == "page"
+    assert "kind" not in shop["venues"]["facebook:103"]
+
+
+def test_too_few_posts_read_do_not_make_a_sellers_group():
+    shop = discover.discover(apply_profile.apply(PROFILES, VENUES, "ecommerce"), {"candidates": [
+        {"key": "facebook:201", "site": "facebook", "name": "New group", "posts_read": 3, "seller_posts": 3}]},
+        "2026-12-19")
+    assert shop["listen"]["group_candidates"] == ["facebook:201"]
+
+
+def test_groups_without_buyers_are_replaced_at_once_and_only_once():
+    shop = _shop_with_groups()
+    stats = {"days": 7, "sites": {"reddit": {"days": 30, "buyer_threads": 8}},
+             "facebook_groups": {"facebook:102": {"buyer_threads": 0}, "facebook:103": {"buyer_threads": 2},
+                                 "facebook:104": {"buyer_threads": 0}},
+             "facebook_search": {"found": 40, "buyer_threads": 2, "calls": 6}}
+    researched = calibrate.calibrate(shop, stats, PROFILES, "research", "2026-12-19")
+    groups = researched["listen"]["facebook_groups"]
+    assert groups["keep"] == ["facebook:103"] and groups["find_more"] == 7
+    assert any(c["what"] == "find 7 new groups now" for c in researched["listen"]["calibration"]["changes"])
+
+    stats["facebook_groups"].update({"facebook:105": {"buyer_threads": 3}, "facebook:106": {"buyer_threads": 0}})
+    regrouped = calibrate.calibrate(researched, stats, PROFILES, "groups", "2026-12-19")
+    groups = regrouped["listen"]["facebook_groups"]
+    assert groups["keep"] == ["facebook:105", "facebook:103"] and groups["find_more"] == 0
+    whats = [c["what"] for c in regrouped["listen"]["calibration"]["changes"]]
+    assert whats == ["new groups: facebook:105", "2 of 8 groups kept; the group reads wait for the recalibration"]
+    for key in ("sites", "facebook_search", "focus"):
+        assert regrouped["listen"][key] == researched["listen"][key], key
+    assert regrouped["caps"] == researched["caps"]
+    assert calibrate.due(regrouped, {"answers": []}, "2027-01-02")[0]   # the research date still starts the clock
