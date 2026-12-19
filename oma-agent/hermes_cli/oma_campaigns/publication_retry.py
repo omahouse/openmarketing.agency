@@ -4,6 +4,10 @@ Where a delivery stands lives on its publisher card only. A delivery blocked on 
 whose last try stopped on an error (kept in ``result``) and whose card is blocked with that error. Trying again works
 on that same card: now (the card is unblocked) or at a time the owner picks (the card is held for release until
 then). Dropping it is final, and completes the card so the campaign's follow-up may fill its slot.
+
+A publisher can also block its card while it still holds the claim, to ask the owner something (a page it can't
+change, say). The owner can drop that delivery too, whatever the card offers as answers: the claim is released, so
+that run can record nothing more.
 """
 
 from contextlib import ExitStack
@@ -40,6 +44,18 @@ def _blocked_delivery(home: Path, campaign_id: str, publication_id: str, revisio
     """The campaign and board connections (held until the caller is done) and the publication, still blocked on the
     exact error the owner saw, on its own card: a stale click is refused."""
     _check_approver(approver)
+    conn, board_conn, row, card = _delivery_card(home, campaign_id, publication_id, revision, stack)
+    result = json.loads(row["result"]) if row["result"] else None
+    if row["status"] != "approved" or not isinstance(result, dict) or "error" not in result or card is None:
+        raise PublicationError(409, _GONE)
+    if not isinstance(digest, str) or not compare_digest(result_digest(result), digest):
+        raise PublicationError(409, "This delivery changed. Refresh and try again.")
+    return conn, board_conn, row
+
+
+def _delivery_card(home: Path, campaign_id: str, publication_id: str, revision: int, stack: ExitStack):
+    """The campaign and board connections (held until the caller is done), the publication, and its own publisher
+    card while that card is blocked (None otherwise)."""
     directory, config = _campaign(home, campaign_id)
     if not campaign_data_exists(directory):
         raise PublicationError(404, "Publication not found.")
@@ -51,14 +67,10 @@ def _blocked_delivery(home: Path, campaign_id: str, publication_id: str, revisio
     stack.enter_context(bind_profile_scope(home, hydrate_secrets=False))
     board_conn = stack.enter_context(connect_closing(board=board))
     card = kanban_db.get_task(board_conn, row["task_id"]) if row["task_id"] else None
-    result = json.loads(row["result"]) if row["result"] else None
-    if (row["status"] != "approved" or not isinstance(result, dict) or "error" not in result or card is None
-            or card.status != "blocked" or card.assignee != publisher or card.created_by != "oma-publications"
-            or card.idempotency_key != f"oma-publication:{row['id']}:{row['revision']}"):
-        raise PublicationError(409, _GONE)
-    if not isinstance(digest, str) or not compare_digest(result_digest(result), digest):
-        raise PublicationError(409, "This delivery changed. Refresh and try again.")
-    return conn, board_conn, row
+    own = (card is not None and card.status == "blocked" and card.assignee == publisher
+           and card.created_by == "oma-publications"
+           and card.idempotency_key == f"oma-publication:{row['id']}:{row['revision']}")
+    return conn, board_conn, row, card if own else None
 
 
 def retry_blocked_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
@@ -86,9 +98,15 @@ def retry_blocked_publication(home: Path, campaign_id: str, publication_id: str,
 
 
 def drop_blocked_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
-                             result_digest: str) -> dict:
+                             result_digest: str | None = None, block_event: int | None = None) -> dict:
     """The owner gives up on a blocked delivery: it becomes final, and its card completes, so the campaign's next
-    follow-up may fill the slot."""
+    follow-up may fill the slot. A delivery whose last try stopped on an error is named by that error's digest; one
+    whose publisher still holds the claim and asks the owner on its card is named by the card's open question
+    (``block_event``, as Approvals read it), so a stale click is refused either way."""
+    if (result_digest is None) == (block_event is None):
+        raise PublicationError(422, "Name the blocked delivery by its result_digest or by its card's block_event.")
+    if block_event is not None:
+        return _drop_asking_delivery(home, campaign_id, publication_id, revision, approver, block_event)
     with ExitStack() as stack:
         conn, board_conn, row = _blocked_delivery(home, campaign_id, publication_id, revision, approver,
                                                   result_digest, stack)
@@ -98,6 +116,35 @@ def drop_blocked_publication(home: Path, campaign_id: str, publication_id: str, 
                      (json.dumps(result), at, publication_id))
         if not kanban_db.complete_task(board_conn, row["task_id"],
                                        result=f"{approver} dropped this delivery: {result['error'][:300]}"):
+            raise PublicationError(409, _GONE)
+        return _view(_row(conn, publication_id))
+
+
+# Why a delivery the owner dropped while its card asked them never went out, when the card's question can't be read.
+_DROPPED_ASKING = "The owner chose not to publish it while the publisher waited for their answer."
+
+
+def _drop_asking_delivery(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
+                          block_event: object) -> dict:
+    """The owner drops a delivery whose publisher holds the claim and blocked its own card to ask them, whatever the
+    card offered as answers. It fails as their drop (``dropped_by``, why the card waited as the error), the claim is
+    released so the stopped run can record nothing more, and the card completes."""
+    _check_approver(approver)
+    with ExitStack() as stack:
+        conn, board_conn, row, card = _delivery_card(home, campaign_id, publication_id, revision, stack)
+        event = kanban_db.latest_block_event(board_conn, card.id) if card else None
+        if (row["status"] != "publishing" or card is None or type(block_event) is not int
+                or (event["id"] if event else 0) != block_event):
+            raise PublicationError(409, _GONE)
+        payload = json.loads(event["payload"] or "{}") if event is not None and event["kind"] == "blocked" else {}
+        reason = payload.get("reason") if isinstance(payload, dict) else None
+        error = " ".join(reason.split())[:2000] if isinstance(reason, str) and reason.strip() else _DROPPED_ASKING
+        at = publications._now()
+        result = {"error": error, "dropped_by": approver, "dropped_at": at}
+        conn.execute("UPDATE publications SET status = 'failed', claim_token = NULL, result = ?, updated_at = ? "
+                     "WHERE id = ?", (json.dumps(result), at, publication_id))
+        _clear_person_step(conn, publication_id)
+        if not kanban_db.complete_task(board_conn, card.id, result=f"{approver} chose not to publish it: {error[:300]}"):
             raise PublicationError(409, _GONE)
         return _view(_row(conn, publication_id))
 
