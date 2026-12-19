@@ -2855,19 +2855,30 @@ def trailing_continue_intent(text: str) -> bool:
 # After real tool work, a short visible reply whose LAST sentence is a plan that starts with
 # "Let me" / "Let's" ("Let me set up the roles and draft the jobs.") is a model that stopped
 # instead of acting: the owner gets the announcement and nothing else. Only the last sentence
-# decides, and "let me/us know" is an offer to the reader, not a plan.
+# decides, and "let me/us know" is an offer to the reader, not a plan. The same holds for a last
+# sentence that announces work without "let me" ("Now fetching data.", "Now the LinkedIn read."),
+# and for a reply that ends on a colon ("Batching independent reads:"): the list it opens never came.
+# A dot inside a word (Next.js, presenton.ai, v0.9.13) doesn't end the sentence.
+_IN_SENTENCE = r"(?:[^.!?\n]|[.!?](?=[^\s.!?]))"
+_WORK_ING = (r"(?:fetching|checking|reading|running|loading|pulling|querying|searching|looking|opening|calling"
+             r"|testing|verifying|writing|saving|collecting|getting|trying|fixing|moving on)")
+_WORK_NOUN = r"(?:read|reads|check|checks|step|part|pass|call|calls|fetch|query|search|lookup)"
 _TOOL_TURN_PLAN_TAIL_RE = re.compile(
-    r"(?:^|[.!?:;\n]\s*)(?:let me|let['\u2019]s)\b(?!\s+(?:me\s+)?know\b)[^.!?\n]{0,160}[.:\u2026]?\s*$",
+    r"(?:^|[.!?:;\n]\s*)(?:"
+    r"(?:let me|let['\u2019]s)\b(?!\s+(?:me\s+)?know\b)" + _IN_SENTENCE + r"{0,160}"
+    r"|now,?\s+(?:" + _WORK_ING + r"\b|on to\b|onto\b)" + _IN_SENTENCE + r"{0,160}"
+    r"|now,?\s+the\b" + _IN_SENTENCE + r"{0,120}\b" + _WORK_NOUN
+    + r")[.:\u2026]?\s*$",
     re.IGNORECASE,
 )
 
 
 def tool_turn_ends_on_plan(text: str) -> bool:
-    """Whether a short reply ENDS on a "Let me ..." plan (stall guard, only after tool work this turn)."""
+    """Whether a short reply ENDS on a plan or an opened list (stall guard, only after tool work this turn)."""
     t = (text or "").strip()
     if not t or len(t) > _TRAILING_CONTINUE_INTENT_MAX_CHARS:
         return False
-    return bool(_TOOL_TURN_PLAN_TAIL_RE.search(t[-200:]))
+    return t.endswith(":") or bool(_TOOL_TURN_PLAN_TAIL_RE.search(t[-200:]))
 
 
 # Broader tail detector for PROMOTED REASONING only (reasoning-only clean stop with tools offered
