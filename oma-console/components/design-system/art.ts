@@ -67,6 +67,8 @@ export const objects = {
   spyglass: art("/design-system/objects/spyglass.webp", "0087ac9f705b355ead6618c1bbd738ae", true),
   /** A pufferfish, for something that went wrong, such as data that couldn't load. */
   pufferfish: art("/design-system/objects/pufferfish.webp", "005519d7762696b22be51e215cfdc05d", true),
+  /** Two speech bubbles, OMA's mark beside "Ask OMA" in the chat's header and its launcher. */
+  askOma: art("/design-system/objects/ask-oma.webp", "figma:369:8043", true),
 } satisfies Record<string, Art>;
 export type ObjectName = keyof typeof objects;
 
@@ -126,6 +128,7 @@ export const logos: Record<string, Art> = {
   openrouter: art("/design-system/logos/openrouter.svg", "b7b542f8e2edaafd1446ad1755ea4e0b", true),
   whatsapp: art("/design-system/logos/whatsapp.svg", "660a8d4ef7cdb7255d35cdce5bcb431a", true),
   telegram: art("/design-system/logos/telegram.svg", "a3774d532c15561e8c102a2055dd1e33", true),
+  slack: art("/design-system/logos/slack.svg", "figma:893:28847", true),
   cloudflare: art("/design-system/logos/cloudflare.svg", "8e3dbaf8f6c2aefd985ed7beb0dfbca6", true),
   // TikTok's mark from the campaign ideas frame of the handoff; Instagram's camera drawn to match it.
   tiktok: art("/design-system/logos/tiktok.svg", "figma:447:13684", true),

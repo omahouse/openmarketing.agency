@@ -37,7 +37,8 @@ export type ChatMessagePage = { messages: ChatMessage[]; nextOffset: number | nu
 export type ChatTranscript = ChatMessagePage & { recordedTools?: ChatToolCall[] };
 
 export type ChatHistory = {
-  chats: Array<{ id: string; title: string }>;
+  /** The saved chats, newest first; `lastActive` is when each last moved, in milliseconds, when oma-agent says. */
+  chats: Array<{ id: string; title: string; lastActive?: number }>;
   active?: ChatTranscript & { id: string; isProjectSetup?: boolean; handle?: string | null };
   error?: string;
 };

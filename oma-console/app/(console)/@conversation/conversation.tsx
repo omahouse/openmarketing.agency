@@ -9,6 +9,7 @@ import { workspaceId } from "@/lib/server/agent-workspace";
 import { loadChatHistory } from "@/lib/server/chat-history";
 import { HermesChat } from "@/components/hermes-chat";
 import { findPreview } from "@/lib/server/previews";
+import { loadChannelSettings } from "@/lib/server/channels";
 
 /** The asset a new chat edits, from `?chat=new&asset=<campaign>/<name>/<version>`. */
 async function assetContext(asset: unknown) {
@@ -46,11 +47,14 @@ async function LoadConversation({ searchParams, campaignParams }: Props) {
   const query = await searchParams;
   const campaignId = campaignParams ? workspaceId.safeParse((await campaignParams).id).data : undefined;
   const chat = query?.chat ?? (!campaignParams && query?.setup === "1" ? "setup" : undefined);
-  const [status, history, asset] = await Promise.all([
+  const [status, history, asset, channels] = await Promise.all([
     agentStatus("default"),
     loadChatHistory(user.id, campaignId, chat),
     chat === "new" ? assetContext(query?.asset) : undefined,
+    // The workspace chat offers to set up a messaging channel for pings until one is connected.
+    campaignId ? undefined : loadChannelSettings().catch(() => undefined),
   ]);
+  const notifyChannels = channels ? !Object.values(channels.connections).some((connection) => connection?.configured && !connection.disabled) : false;
   return <HermesChat key={(history.active?.id ?? "new") + (asset ? ":" + String(query?.asset) : "")} status={status}
-    history={history} campaignId={campaignId} asset={history.active ? undefined : asset} />;
+    history={history} campaignId={campaignId} asset={history.active ? undefined : asset} notifyChannels={notifyChannels} />;
 }

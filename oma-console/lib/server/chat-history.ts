@@ -15,7 +15,10 @@ const newTurn = z.object({ threadId: id, turnId: id, message: z.string(), campai
 const maxHistoryOffset = 1_000_000;
 const offsetValue = z.number().int().min(0).max(maxHistoryOffset);
 const sessions = z.object({
-  data: z.array(z.object({ id: z.string(), _lineage_root_id: z.string().nullish(), title: z.string().nullish(), preview: z.string().nullish() })),
+  data: z.array(z.object({
+    id: z.string(), _lineage_root_id: z.string().nullish(), title: z.string().nullish(), preview: z.string().nullish(),
+    last_active: z.number().nullish().catch(undefined), started_at: z.number().nullish().catch(undefined),
+  })),
   has_more: z.boolean().optional(),
 });
 const transcript = z.object({
@@ -196,7 +199,12 @@ export async function loadChatHistory(userId: string, campaignId?: string, selec
         if (!threadId || !id.safeParse(threadId).success || seen.has(threadId)) continue;
         seen.add(threadId);
         const label = (row.title || row.preview || "Conversation").replace(/\s+/g, " ").trim();
-        chats.push({ id: threadId, title: threadId === setup?.sessionId ? "Project setup" : redact(label).slice(0, 80) || "Conversation" });
+        const at = row.last_active ?? row.started_at;
+        chats.push({
+          id: threadId, title: threadId === setup?.sessionId ? "Project setup" : redact(label).slice(0, 80) || "Conversation",
+          // Seconds since the epoch from oma-agent; milliseconds here, as Date takes them.
+          ...(at && { lastActive: at < 1e12 ? at * 1000 : at }),
+        });
       }
       if (!page.data.data.length || !(page.data.has_more ?? page.data.data.length >= sessionPageSize)) break;
     }

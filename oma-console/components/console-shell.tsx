@@ -2,17 +2,19 @@
 
 "use client";
 
-import { createContext, Suspense, useEffect, useState, type ReactNode } from "react";
+import { createContext, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CircleAlert, LogOut, Maximize2, Menu, MessageSquare, Minimize2, Minus, PanelLeft, X } from "lucide-react";
+import { CircleAlert, LogOut, Menu, MessageSquare, PanelLeft, X } from "lucide-react";
 
 import { logoutAction } from "@/app/actions/auth";
 import { PreviewModal } from "@/components/preview-modal";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { CampaignChatContext, type CampaignChat } from "@/components/campaign-chat-context";
-import { CrewAvatar, Cushion } from "@/components/design-system";
-import { chatMinimizedCookieValue, chatPageHref, chatPagePath, chatReturnHref } from "@/lib/chat-panel";
+import { Cushion, objects, Sea } from "@/components/design-system";
+import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
+import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
+import { greetingName } from "@/lib/greeting-name";
 import { RailNavigate } from "@/components/rail-navigate";
 import { railDestinationOf, railGroups, type RailId } from "@/lib/console-rail";
 import "./console-shell.css";
@@ -25,32 +27,33 @@ const sideChat: CampaignChat = {
   crew: [], expanded: false, toggleExpanded: () => undefined, fixed: true, heading: "Ask OMA", agentName: "OMA", face: "lead", history: true,
 };
 
-/** The rail's icons, drawn as in the design: 20px, 2px strokes (2.3 on the current page). */
-const icons: Record<RailId, ReactNode> = {
+/** The rail's icons, drawn as in the design: 22px line glyphs, the current page's in ink. */
+const drawn: Partial<Record<RailId, OmaIconName>> = {
+  chat: "railChat", campaigns: "railCampaigns", approvals: "railApprovals", calendar: "railCalendar", brand: "railBrand",
+  settings: "railSettings",
+};
+/** Destinations the design has no glyph for keep their own, at the rail's size and weight. */
+const icons: Partial<Record<RailId, ReactNode>> = {
   home: <>
     <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
     <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
   </>,
-  campaigns: <><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></>,
-  approvals: <><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></>,
-  calendar: <>
-    <path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" />
-    <path d="M8 14h.01" /><path d="M12 14h.01" /><path d="M16 14h.01" /><path d="M8 18h.01" /><path d="M12 18h.01" /><path d="M16 18h.01" />
-  </>,
   history: <><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></>,
   assets: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
-  brand:<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528" />,
   incidents: <><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></>,
   apps: <>
     <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" />
     <rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" />
   </>,
   mcps: <><path d="M12 22v-5M9 8V2M15 8V2" /><path d="M18 8v5a6 6 0 0 1-12 0V8z" /></>,
-  settings: <>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-  </>,
 };
+
+function RailGlyph({ id }: { id: RailId }) {
+  const name = drawn[id];
+  if (name) return <OmaIcon name={name} />;
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"
+    strokeLinejoin="round" aria-hidden="true">{icons[id]}</svg>;
+}
 
 // Pages that carry the open chat along when the user moves to them.
 const chatless = new Set(["/apps", "/external-mcps", "/incidents"]);
@@ -112,9 +115,6 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
   const [navigationPath, setNavigationPath] = useState<string>();
   const [mobilePane, setMobilePane] = useState<{ pathname: string; chat: boolean }>();
   const [minimized, setMinimized] = useState(Boolean(chatMinimized));
-  // Expanded in place: a campaign's chat takes its page until the person goes back. Desktop only. The workspace chat
-  // expands to its own page instead, which has an address to keep and a Back link.
-  const [expanded, setExpanded] = useState(false);
   const chatPage = pathname === chatPagePath;
   const [seenRequest, setSeenRequest] = useState(chatRequest);
   if (chatRequest !== seenRequest) {
@@ -130,15 +130,23 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
   const chatOpen = hasConversation && (mobilePane?.pathname === pathname ? mobilePane.chat : Boolean(chatLinked) || chatPage);
   // The chat page is the chat, so it can't be folded away there.
   const folded = minimized && !chatPage;
-  const back = chatPage ? chatReturnHref(new URLSearchParams(search).get("from"), selectedChat ?? null) : "";
-  const backTo = railDestinationOf(back.split("?")[0]);
 
   function fold(next: boolean) {
     setMinimized(next);
-    if (next) setExpanded(false);
     document.cookie = chatMinimizedCookieValue(next);
   }
   const active = railDestinationOf(pathname);
+  // Beside a page the chat is a panel that greets the person on that page and goes to its own page or folds away; on
+  // its own page it takes the screen.
+  const expandHref = chatPage ? undefined : chatPageHref(pathname, search, selectedChat ?? null);
+  const name = greetingName(email);
+  const chatContext = useMemo<CampaignChat>(() => ({
+    ...sideChat,
+    side: chatPage ? { mode: "page", name } : {
+      mode: "panel", page: active?.label, name, expandHref,
+      close: () => { setMinimized(true); document.cookie = chatMinimizedCookieValue(true); },
+    },
+  }), [chatPage, name, active?.label, expandHref]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1001px)");
@@ -153,13 +161,13 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
     return (
       <>
         <Link href="/home" className="rail-brand" aria-label="OMA home" onNavigate={close && (() => close("/home"))}>
-          {/* The OMA lockup from public/; it narrows to its mark while the rail is closed. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="rail-logo" src="/oma-wordmark.svg" alt="OMA" />
+          <OmaIcon name="railLogo" className="rail-mark" />
+          <span className="rail-label rail-wordmark">OMA</span>
         </Link>
+        <span className="rail-brand-rule" aria-hidden="true" />
         <RailNavigate value={close}>{brand}</RailNavigate>
         {railGroups.map((group, index) => (
-          <div key={group[0].href} className="rail-group">
+          <div key={group[0].href} className="rail-group" data-group={group.at(-1)?.id === "settings" ? "end" : undefined}>
             {index > 0 && <span className="rail-rule" aria-hidden="true" />}
             {group.map(({ id, href, label }) => {
               const current = href === active?.href;
@@ -168,10 +176,7 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
                   href={selectedChat && !chatless.has(href) ? { pathname: href, query: { chat: selectedChat } } : href}
                   onNavigate={close && (() => close(href))}
                   aria-current={current ? (pathname === href ? "page" : "location") : undefined}>
-                  <span className="rail-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={current ? 2.3 : 2}
-                      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[id]}</svg>
-                  </span>
+                  <span className="rail-icon"><RailGlyph id={id} /></span>
                   <span className="rail-label">{label}</span>
                 </Link>
               );
@@ -191,7 +196,9 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
 
   return (
     <div className="workbench" data-chat-open={chatOpen} data-chat-minimized={hasConversation && folded}
-      data-chat-expanded={hasConversation && (chatPage || !minimized && expanded) || undefined}>
+      data-chat-page={hasConversation && chatPage || undefined}>
+      {/* The calm sea along the bottom of every page, its lighthouse at the right, under a pale sky. */}
+      <Sea horizon={36} calm className="workbench-sea" />
       <nav className="rail" aria-label="Main">{navigation()}</nav>
       <div className="workbench-stage">
         <header className="workbench-bar">
@@ -226,37 +233,17 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
         <main id="main-content" tabIndex={-1} className={hasConversation ? "workbench-content" : "workbench-single"}>
           <div className="workbench-main">{children}</div>
           {hasConversation && <aside id="workspace-conversation" className="workbench-chat" aria-label="Workspace conversation">
-            {/* Desktop only: fold the chat into a launcher at the bottom-right, or bring it back. The chat stays mounted. */}
-            {!chatPage && <button type="button" className="workbench-chat-fold" aria-controls="workspace-conversation-body"
-              aria-expanded={!minimized} aria-label={minimized ? "Open chat" : "Minimize chat"} title={minimized ? "Open chat" : "Minimize chat"}
-              onClick={() => fold(!minimized)}>
-              {minimized ? <>
-                <CrewAvatar role="lead" size={44} title="OMA" className="workbench-chat-launcher-face" />
-                <span className="workbench-chat-launcher-copy" aria-hidden="true">
-                  <strong>Ask OMA</strong><span>Plan, write or check anything</span>
-                </span>
-                <span className="workbench-chat-launcher-go" aria-hidden="true"><MessageSquare size={18} strokeWidth={2.2} /></span>
-              </> : <Minus size={18} strokeWidth={2.4} aria-hidden="true" />}
+            {/* Desktop only, while the chat is folded away: the launcher that brings it back. The chat stays mounted. */}
+            {!chatPage && minimized && <button type="button" className="workbench-chat-fold" aria-controls="workspace-conversation-body"
+              aria-expanded={false} aria-label="Open chat" title="Open chat" onClick={() => fold(false)}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- a decorative object from public/ */}
+              <img src={objects.askOma.src ?? undefined} alt="" className="workbench-chat-launcher-art" />
+              <span className="workbench-chat-launcher-copy" aria-hidden="true">
+                <strong>Ask OMA</strong><span>Plan, write or check anything</span>
+              </span>
             </button>}
-            {chatPage
-              ? <Cushion asChild size="control" className="workbench-chat-expand"><Link href={back}>
-                <Minimize2 size={16} strokeWidth={2.4} aria-hidden="true" />
-                {back.startsWith("/campaigns/") ? "Back to the campaign" : `Back to ${backTo?.label.toLowerCase() ?? "the page"}`}
-              </Link></Cushion>
-              : !minimized && (pathname.startsWith("/campaigns/") ? (expanded
-                ? <Cushion type="button" size="control" className="workbench-chat-expand" onClick={() => setExpanded(false)}>
-                  <Minimize2 size={16} strokeWidth={2.4} aria-hidden="true" />Back to the campaign
-                </Cushion>
-                : <button type="button" className="workbench-chat-expand" aria-label="Expand chat" title="Expand chat" onClick={() => setExpanded(true)}>
-                  <Maximize2 size={16} strokeWidth={2.4} aria-hidden="true" />
-                </button>)
-                : <Link className="workbench-chat-expand" href={chatPageHref(pathname, search, selectedChat ?? null)}
-                  aria-label="Expand chat" title="Open the chat on its own page">
-                  <Maximize2 size={16} strokeWidth={2.4} aria-hidden="true" />
-                </Link>)}
-            {/* The chat page is the chat itself, with its own big heading; beside a page the chat is a panel. */}
             <div id="workspace-conversation-body" className="workbench-chat-body">
-              {chatPage ? conversation : <CampaignChatContext.Provider value={sideChat}>{conversation}</CampaignChatContext.Provider>}
+              <CampaignChatContext.Provider value={chatContext}>{conversation}</CampaignChatContext.Provider>
             </div>
           </aside>}
         </main>
