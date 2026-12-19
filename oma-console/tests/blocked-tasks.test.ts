@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { readBlockedTask, readBlockedTasks } from "../lib/server/blocked-tasks";
+import type { CampaignPublication } from "../lib/server/agent-publications";
 import type { TaskBoard, TaskDetail } from "../lib/tasks";
 
 const task = (id: string, status: string, createdAt = 1, failure = "") => ({
@@ -105,4 +106,21 @@ test("carries the task's description and its newest comments to the card, capped
   assert.equal(item.commentsOmitted, 23, "Kanban's five and the eighteen older ones the card left out");
   assert.ok(item.comments[10].body.length <= 1501 && item.comments[10].body.endsWith("…"), "a long comment is clipped");
   assert.deepEqual([item.comments[11].body, item.comments[11].userSummary], ["", "note 30"], "a text that only repeats its summary is sent once");
+});
+
+test("Approvals and the chat's card name a delivery card for its post, and keep its ID out of the title", async () => {
+  const id = "05ace51f04234c11835e1a36d5fdd483";
+  const boards = [board("campaign-launch", [{ ...task("t5", "blocked"), title: `Publish publication ${id}`, assignee: "launch__publisher" }],
+    false, "Launch week")];
+  const read = async (_board: string, taskId: string) => detail(taskId, { blockReason: "The page is built with Elementor." });
+  const post = { id, platform: "wordpress", kind: "post", status: "publishing", target: null,
+    content: { title: "Canva Alternative: 7 Tools Compared", text: "…", media: [] } } as unknown as CampaignPublication;
+  const { items: [item] } = await readBlockedTasks(campaigns, async () => boards, read, async () => [], async () => null,
+    async (campaign, publication) => campaign === "launch" && publication === id ? post : null);
+  assert.equal(item.title, "Canva Alternative: 7 Tools Compared");
+  const unread = await readBlockedTask(campaigns, "campaign-launch", "t5", async () => boards, read, async () => [], async () => null,
+    async () => { throw new Error("down"); });
+  assert.equal(unread?.title, "Publish an approved post", "the step in words when the post can't be read");
+  const orphan = await readBlockedTasks([], async () => boards, read, async () => [], async () => null, async () => post);
+  assert.equal(orphan.items[0].title, "Publish an approved post", "no campaign owns the board, so no post is read");
 });
