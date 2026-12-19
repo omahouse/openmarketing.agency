@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 
+import { deliveryCardPublication, taskTitle } from "./campaign-overview";
 import { platformName } from "./publication-labels";
 
 export const historyEvents = ["approved", "posted", "opened_pull_request", "failed", "dropped", "rejected", "cancelled",
@@ -66,9 +67,24 @@ const verbs: Record<HistoryEvent, string> = {
   restored: "put back", answered: "answered", resolved: "closed", finished: "finished",
 };
 
-/** What it was done to, in a few words: "the X post “New colours.”" or the task's title. */
-export function historyWhat(item: HistoryItem) {
-  if (item.task) return item.task.title;
+/** The posts the loaded rows are about, by campaign and ID, so a publisher's card can be named for its post. */
+export type HistoryPosts = Map<string, NonNullable<HistoryItem["publication"]>>;
+export function historyPosts(items: HistoryItem[]): HistoryPosts {
+  return new Map(items.flatMap((item) => item.publication ? [[`${item.campaignId}:${item.publication.id}`, item.publication]] : []));
+}
+
+/**
+ * What it was done to, in a few words: "the X post “New colours.”" or the task's title. A publisher's delivery card is
+ * named for its post when a loaded row is about it ("the card for the WordPress post “…”"), else for its step; never
+ * by its ID.
+ */
+export function historyWhat(item: HistoryItem, posts?: HistoryPosts): string {
+  if (item.task) {
+    const id = deliveryCardPublication(item.task.title);
+    if (!id) return item.task.title;
+    const post = posts?.get(`${item.campaignId}:${id}`);
+    return post ? `the card for ${historyWhat({ ...item, task: undefined, publication: post })}` : taskTitle(item.task.title);
+  }
   const post = item.publication;
   if (!post) return "";
   const words = post.title || post.excerpt.split("\n").find((line) => line.trim()) || "";
@@ -78,12 +94,12 @@ export function historyWhat(item: HistoryItem) {
 }
 
 /** The row as one sentence, with the detail under it (a reason, an answer, a summary) kept apart. */
-export function historySentence(item: HistoryItem, viewer: Viewer) {
+export function historySentence(item: HistoryItem, viewer: Viewer, posts?: HistoryPosts) {
   const who = historyWho(item, viewer);
   const automatic = item.event === "approved" && item.actor === "oma";
   const verb = automatic ? "approved" : verbs[item.event];
   const tail = automatic ? " by itself, as the campaign’s settings say" : item.event === "resolved" ? " by itself" : "";
-  return `${who} ${verb} ${historyWhat(item)}${tail}`.trim();
+  return `${who} ${verb} ${historyWhat(item, posts)}${tail}`.trim();
 }
 
 export function historyDetail(item: HistoryItem) {

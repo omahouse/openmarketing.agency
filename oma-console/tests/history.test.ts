@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  filterHistory, historyAction, historyDays, historyDetail, historyItem, historySentence, type HistoryItem,
+  filterHistory, historyAction, historyDays, historyDetail, historyItem, historyPosts, historySentence, type HistoryItem,
 } from "../lib/history";
 import { railDestinationOf } from "../lib/console-rail";
 
@@ -92,4 +92,15 @@ test("an owner's drop reads as their choice, not as OMA giving up", () => {
     reason: "The page is built with Elementor." });
   assert.equal(historySentence(dropped, viewer), "You chose not to publish the X post “New colours.”");
   assert.equal(historyDetail(dropped), "The page is built with Elementor.");
+});
+
+test("a publisher's card is named for its post, never by its ID", () => {
+  const card = (title: string) => row({ event: "answered", publication: null, reason: 'Chose: "Keep the page as it is"',
+    task: { board: "campaign-social", id: "t_2", title, summary: null, role: "publisher", asked_by_person: false } });
+  const answered = card(`Publish publication ${id}`);
+  const approved = row({ event: "approved", publication: post("failed", { title: "Open-Source Canva Alternative" }) });
+  assert.equal(historySentence(answered, viewer, historyPosts([approved, answered])),
+    "You answered the card for the X post “Open-Source Canva Alternative”");
+  assert.equal(historySentence(answered, viewer), "You answered Publish an approved post", "the step in words when no row is about the post");
+  assert.equal(historySentence(card("Write the launch guide"), viewer, historyPosts([approved])), "You answered Write the launch guide");
 });

@@ -16,7 +16,7 @@ import { Cushion } from "@/components/design-system";
 import { useNow } from "@/components/use-now";
 import { approvalPath, taskPath } from "@/lib/console-links";
 import {
-  filterHistory, historyAction, historyDays, historyDetail, historySentence, historyWho, type HistoryEvent,
+  filterHistory, historyAction, historyDays, historyDetail, historyPosts, historySentence, historyWho, type HistoryEvent,
   type HistoryFilter, type HistoryItem, type HistoryPage, type Viewer,
 } from "@/lib/history";
 import { DeletePublication } from "../approvals/delete-publication";
@@ -56,6 +56,7 @@ export function HistoryView({ viewer, campaigns, campaign, first, error }: Props
   const next = loaded ? loaded.next : first.nextBefore;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const days = now === null ? [] : historyDays(filterHistory(items, filter, viewer), new Date(now), zone);
+  const posts = historyPosts(items);
   const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
   function done(message: string) {
@@ -116,7 +117,7 @@ export function HistoryView({ viewer, campaigns, campaign, first, error }: Props
           const action = acts ? historyAction(item, links) : null;
           const detail = historyDetail(item);
           const who = historyWho(item, viewer);
-          const sentence = historySentence(item, viewer);
+          const sentence = historySentence(item, viewer, posts);
           return <li key={item.key} className="history-row" data-tone={tones[item.event]}>
             <span className="history-icon" aria-hidden="true">{icons[item.event]}</span>
             <div className="history-text">
