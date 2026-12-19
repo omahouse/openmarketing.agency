@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { instagramFrame } from "../lib/instagram-frame";
+import { instagramFrame } from "../lib/picture-frame";
 
 test("an Instagram post shows at its first picture's shape, kept between 4:5 and 1.91:1", () => {
   assert.equal(instagramFrame(1080, 1350), 0.8, "a 4:5 post shows whole, not cut to a square");

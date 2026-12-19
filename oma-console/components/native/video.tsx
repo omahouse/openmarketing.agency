@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { ChevronUp, Ellipsis, Heart, ListFilter, MessageCircle, Music2, Play, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { draftShape, personName } from "@/lib/draft-identity";
-import { Face, OtherFace, Rich, Visual, Words, count, cover, images, useAgo, who, type DraftEdit, type Item, type Target, type TheirPost } from "./parts";
+import { Face, OtherFace, Rich, Slides, Visual, Words, count, cover, images, useAgo, who, type DraftEdit, type Item, type Target, type TheirPost } from "./parts";
 
 function Player({ item, poster }: { item?: Item; poster?: string }) {
   const still = poster ?? (item ? cover(item) ?? images(item)[0]?.url : undefined);
@@ -103,12 +103,11 @@ function YouTubeLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
 function TikTokLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   const { name, handle } = who(item);
   const film = item.content.media.find(({ kind, url }) => kind === "video" && url);
-  const still = images(item)[0]?.url;
   return <article className="np np-tt" aria-label="Preview on TikTok">
-    {/* The video plays whole on the phone; a wide one shows with bars above and below, as TikTok shows it. */}
+    {/* The video plays whole on the phone; a wide one shows with bars above and below, as TikTok shows it. A photo
+        post shows each photo whole, one at a time. */}
     <div className="np-tt-phone" data-film={film ? "" : undefined}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {film ? <Visual media={film} poster={cover(item)} /> : still && <img src={still} alt="" referrerPolicy="no-referrer" />}
+      {film ? <Visual media={film} poster={cover(item)} /> : images(item).length > 0 && <Slides item={item} className="np-tt-photo" />}
       <span className="np-tt-side" aria-hidden="true"><Face item={item} size={40} /><Heart size={26} fill="currentColor" /><MessageCircle size={26} />
         <Share2 size={26} /></span>
       <div className="np-tt-caption">

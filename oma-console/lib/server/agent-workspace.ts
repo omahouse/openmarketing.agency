@@ -58,8 +58,11 @@ export const nativeCampaignPublication = z.object({
     done_at: z.string().optional(), done_by: z.string().optional() }).optional(),
   content: z.object({ text: z.string(), title: z.string().optional(), media: z.array(z.object({
     asset_id: z.string(), kind: z.enum(["image", "video", "document"]), url: z.string().optional(), alt_text: z.string().optional(),
-    // In a profile update: the profile picture or the header image. In a video post: the video's cover.
-    role: z.enum(["avatar", "banner", "cover"]).optional(),
+    // In a profile update: the profile picture or the header image. In a video post: the video's cover. In a document
+    // post (a LinkedIn PDF carousel): a picture of one page, which only the preview shows.
+    role: z.enum(["avatar", "banner", "cover", "page"]).optional(),
+    // A document's title, which LinkedIn shows above its pages.
+    title: z.string().optional(),
     preview: z.object({ name: z.string(), version: z.number().int().positive(), file: z.string() }).optional(),
   })).optional(),
   // In a profile update: each field's new value, and the current one when the agent read it.

@@ -5,12 +5,12 @@
 
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Bookmark, Camera, Heart, MessageCircle, MoreHorizontal, Send } from "lucide-react";
 
 import { draftShape, personName } from "@/lib/draft-identity";
-import { instagramFrame } from "@/lib/instagram-frame";
-import { Face, OtherFace, Rich, Slides, Words, count, useAgo, visuals, who, type DraftEdit, type Item, type TheirPost } from "./parts";
+import { instagramFrame } from "@/lib/picture-frame";
+import { Face, OtherFace, Rich, Slides, Words, count, useAgo, usePictureSize, visuals, who, type DraftEdit, type Item, type TheirPost } from "./parts";
 
 /**
  * The post's pictures in Instagram's frame: the first picture's own shape, kept between 4:5 and 1.91:1, which the other
@@ -18,20 +18,8 @@ import { Face, OtherFace, Rich, Slides, Words, count, useAgo, visuals, who, type
  */
 function Photos({ item }: { item: Item }) {
   const shown = visuals(item);
-  const first = shown[0]?.kind === "image" ? shown[0].url : undefined;
-  const [frame, setFrame] = useState<{ url: string; ratio: number }>();
-  useEffect(() => {
-    if (!first) return;
-    const probe = new Image();
-    probe.referrerPolicy = "no-referrer";
-    probe.onload = () => {
-      const ratio = instagramFrame(probe.naturalWidth, probe.naturalHeight);
-      if (ratio) setFrame({ url: first, ratio });
-    };
-    probe.src = first;
-    return () => { probe.onload = null; };
-  }, [first]);
-  const ratio = frame && frame.url === first ? frame.ratio : undefined;
+  const size = usePictureSize(shown[0]?.kind === "image" ? shown[0].url : undefined);
+  const ratio = size && instagramFrame(...size);
   if (!shown.length) {
     return <div className="np-ig-photo np-ig-empty"><Camera size={28} aria-hidden="true" /><span>
       {item.content.media.length ? "The media has no preview yet" : "Instagram posts need an image or a video"}</span></div>;

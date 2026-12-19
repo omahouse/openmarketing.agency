@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useNow } from "@/components/use-now";
+import { feedCrops, feedFrame, feedLayout, feedShows, frameBounds, linkedinCollage, pairCollage } from "@/lib/picture-frame";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 
@@ -151,12 +152,37 @@ export function Visual({ media, className, poster }: { media: Item["content"]["m
   return <img className={className} src={media.url} alt={media.alt} referrerPolicy="no-referrer" />;
 }
 
+/** Pictures' own sizes, each read once it loads: `[width, height]`, or nothing until then or for no picture. */
+export function usePictureSizes(urls: (string | undefined)[]) {
+  const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(new Map());
+  const key = urls.join("\n");
+  useEffect(() => {
+    const probes = key.split("\n").filter(Boolean).map((url) => {
+      const probe = new Image();
+      probe.referrerPolicy = "no-referrer";
+      probe.onload = () => {
+        const { naturalWidth: width, naturalHeight: height } = probe;
+        if (width && height) setSizes((last) => last.has(url) ? last : new Map(last).set(url, [width, height]));
+      };
+      probe.src = url;
+      return probe;
+    });
+    return () => probes.forEach((probe) => { probe.onload = null; });
+  }, [key]);
+  return urls.map((url) => url ? sizes.get(url) : undefined);
+}
+
+/** A picture's own size, read once it loads: `[width, height]`, or nothing until then or for no picture. */
+export function usePictureSize(url: string | undefined) {
+  return usePictureSizes([url])[0];
+}
+
 /** The post's pictures and videos one at a time, in its order, with "2/5" and arrows to the one before and the next. */
-export function Slides({ item, className, style, children }: {
-  item: Item; className?: string; style?: CSSProperties; children?: ReactNode;
+export function Slides({ item, className, style, start = 0, children }: {
+  item: Item; className?: string; style?: CSSProperties; start?: number; children?: ReactNode;
 }) {
   const shown = visuals(item);
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(start);
   const index = Math.min(at, Math.max(0, shown.length - 1));
   const picture = shown[index];
   if (!picture) return null;
@@ -180,18 +206,111 @@ function moreVisuals(hidden: Item["content"]["media"]) {
   return `${hidden.length} more ${hidden.length === 1 ? noun[0] : noun[1]}`;
 }
 
-export function Media({ item, className, limit = 4 }: { item: Item; className?: string; limit?: number }) {
+/** One picture of a grid. The network crops it to its cell; a click shows it whole. */
+function Cell({ media, poster, index, more, open, style }: {
+  media: Item["content"]["media"][number]; poster?: string; index: number; more: number; open: (index: number) => void; style?: CSSProperties;
+}) {
+  const extra = more > 0 && <span className="np-cell-more" aria-hidden="true">+{more}</span>;
+  // A video plays in its cell, whole; only a picture opens.
+  if (media.kind === "video") return <div className="np-cell" style={style}><Visual media={media} poster={poster} />{extra}</div>;
+  return <button type="button" className="np-cell" style={style} aria-label={`See picture ${index + 1} whole`} onClick={() => open(index)}>
+    <Visual media={media} />{extra}
+  </button>;
+}
+
+/**
+ * Pictures placed in a block the way the network places them (`pairCollage`, `linkedinCollage`), each tile sized from
+ * the pictures' own shapes. Until every picture is measured, each one is taken as 4:5, the shape the makers draw, and
+ * shows whole inside its tile.
+ */
+function Collage({ shown, layout, className, poster, more, open }: {
+  shown: Item["content"]["media"]; layout: "pair" | "linkedin"; className: string; poster?: string; more: number;
+  open: (index: number) => void;
+}) {
+  const sizes = usePictureSizes(shown.map(({ kind, url }) => kind === "image" ? url : undefined));
+  // A video's shape is read by its player; a feed shows a video whole in its tile.
+  const ratios = shown.map(({ kind }, index) => kind === "video" ? 16 / 9 : sizes[index] ? sizes[index][0] / sizes[index][1] : 4 / 5);
+  const measured = shown.every(({ kind }, index) => kind === "video" || sizes[index]);
+  const block = layout === "pair" ? pairCollage(ratios[0], ratios[1]) : linkedinCollage(ratios);
+  const percent = (value: number) => `${+(value * 100).toFixed(3)}%`;
+  return <div className={className} data-count={shown.length} data-layout={layout} data-arrangement={block.arrangement}
+    data-measured={measured ? "" : undefined} style={{ aspectRatio: `1 / ${+block.height.toFixed(4)}` }}>
+    {shown.map((media, index) => {
+      const tile = block.tiles[index];
+      return <Cell key={media.assetId + media.url} media={media} poster={poster} index={index} open={open}
+        more={index === shown.length - 1 ? more : 0} style={{ left: percent(tile.x), top: percent(tile.y / block.height),
+          width: percent(tile.width), height: percent(tile.height / block.height) }} />;
+    })}
+  </div>;
+}
+
+/**
+ * The post's pictures and videos laid out as its network's feed lays them out (`feedLayout`). The preview crops a
+ * picture only where the network crops it, and exactly as much; then the reviewer can still open every picture whole.
+ */
+export function Media({ item, className }: { item: Item; className?: string }) {
   const all = visuals(item);
-  const shown = all.slice(0, limit);
+  const network = item.platform;
+  const layout = feedLayout(network, all.length);
+  const shown = all.slice(0, feedShows(layout, all.length));
   const poster = cover(item);
+  const [whole, setWhole] = useState<number>();
+  const lone = layout === "single" && all[0]?.kind === "image" ? all[0].url : undefined;
+  const size = usePictureSize(lone);
   // Files the Console has no picture of (no address); pictures past the grid are counted apart, as "more".
   const files = item.content.media.filter(({ role }) => role !== "cover").length - all.length;
   if (!shown.length && !files) return null;
+  const name = platformName(network);
+  const classes = "np-media" + (className ? " " + className : "");
+  const back = <button type="button" className="np-whole-back" onClick={() => setWhole(undefined)}><ChevronLeft size={14} aria-hidden="true" />
+    Back to the feed view</button>;
+  let pictures: ReactNode = null;
+  if (whole !== undefined) {
+    pictures = <>{back}<Slides item={item} start={whole} className="np-whole" /></>;
+  } else if (layout === "slides") {
+    pictures = <Slides item={item} className="np-whole" />;
+  } else if (layout === "single") {
+    const media = shown[0];
+    // A network with a frame shows a lone picture at its own shape, kept between the frame's bounds (Facebook's
+    // frame is in the CSS). Until the picture is measured it shows whole.
+    const framed = media?.kind === "image" && frameBounds(network) !== undefined && network !== "facebook";
+    const frame = size && feedFrame(network, ...size);
+    const cut = size !== undefined && feedCrops(network, ...size);
+    pictures = <>
+      {media && <div className={classes} data-count={1} data-frame={framed ? "" : undefined}
+        style={framed && frame ? { "--np-frame": frame } as CSSProperties : undefined}>
+        <Visual media={media} poster={poster} />
+      </div>}
+      {cut && <p className="np-media-note">{name} crops this picture in the feed.{" "}
+        <button type="button" onClick={() => setWhole(0)}>See it whole</button></p>}
+    </>;
+  } else if (layout === "pair" || layout === "linkedin") {
+    pictures = <>
+      <Collage shown={shown} layout={layout} className={classes} poster={poster} more={all.length - shown.length} open={setWhole} />
+      {layout === "linkedin" && <p className="np-media-note">This is how {name} lays them out in the feed.{" "}
+        <button type="button" onClick={() => setWhole(0)}>See each one whole</button></p>}
+    </>;
+  } else if (layout === "row") {
+    pictures = <>
+      <div className={classes} data-count={shown.length} data-layout="row">
+        {shown.map((media, index) => <Cell key={media.assetId + media.url} media={media} poster={poster} index={index} more={0} open={setWhole} />)}
+      </div>
+      {shown.length > 2 && <p className="np-media-note">Scroll sideways to see all {shown.length}.{" "}
+        <button type="button" onClick={() => setWhole(0)}>Step through them</button></p>}
+    </>;
+  } else {
+    pictures = <>
+      <div className={classes} data-count={shown.length} data-layout={layout}>
+        {shown.map((media, index) => <Cell key={media.assetId + media.url} media={media} poster={poster} index={index}
+          more={0} open={setWhole} />)}
+      </div>
+      <p className="np-media-note">This is how {name} lays them out in the feed.{" "}
+        <button type="button" onClick={() => setWhole(0)}>See each one whole</button></p>
+    </>;
+  }
   return <>
-    {shown.length > 0 && <div className={"np-media" + (className ? " " + className : "")} data-count={shown.length}>
-      {shown.map((media) => <Visual key={media.assetId + media.url} media={media} poster={poster} />)}
-    </div>}
-    {all.length > shown.length && <p className="np-files">{moreVisuals(all.slice(limit))}</p>}
+    {shown.length > 0 && pictures}
+    {all.length > shown.length && whole === undefined && layout !== "linkedin" && <p className="np-files">{moreVisuals(all.slice(shown.length))}</p>}
     {files > 0 && <p className="np-files">{files} {files === 1 ? "attachment" : "attachments"} without a preview</p>}
   </>;
 }
