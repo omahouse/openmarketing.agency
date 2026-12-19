@@ -19,7 +19,7 @@ import { docsPage, draftShape, personName } from "@/lib/draft-identity";
 import { emailDocument, isHtmlArticle, isHtmlEmail, plainWords } from "@/lib/email-html";
 import { platformName } from "@/lib/publication-labels";
 import { PlatformMark } from "./mark";
-import { Face, Folded, Media, OtherFace, Rich, Visual, Words, address, host, images, useAgo, who, type DraftEdit, type Item } from "./parts";
+import { Face, Folded, Media, OtherFace, Rich, Slides, Visual, Words, address, host, images, useAgo, usePictureSize, who, type DraftEdit, type Item } from "./parts";
 
 const markdown = (text: string) => <MarkdownContent className="np-prose" text={text} />;
 /** An article body as its site draws it: HTML from the CMS as formatted prose, or Markdown. */
@@ -156,17 +156,22 @@ export function ReviewReplyLook({ item, edit }: { item: Item; edit?: DraftEdit }
   </article>;
 }
 
+/**
+ * A pin as its page shows it: every picture whole, one at a time, beside the title and the description. The feed may
+ * cut a pin taller than 2:3, so the preview says so.
+ */
 export function PinterestLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
-  const picture = images(item)[0];
   const { name } = who(item);
+  const size = usePictureSize(images(item)[0]?.url);
+  const tall = size !== undefined && size[1] / size[0] > 1.5 * 1.01;
   return <article className="np np-pin" aria-label="Preview on Pinterest">
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    {picture ? <img className="np-pin-image" src={picture.url} alt={picture.alt} referrerPolicy="no-referrer" />
+    {images(item).length ? <Slides item={item} className="np-pin-image" />
       : <div className="np-pin-image np-pin-empty">Pins need an image</div>}
     <div className="np-pin-side">
       <Words className="np-pin-title" field="title" single value={item.content.title ?? ""} edit={edit} label="the title"
         show={(title) => title} placeholder="Add a title" />
       <Words className="np-pin-text" value={item.content.text} edit={edit} label="the description" />
+      {tall && <p className="np-pin-note">Pinterest may cut a pin taller than 2:3 in the feed.</p>}
       <span className="np-pin-who"><Face item={item} size={32} /><b>{name}</b></span>
     </div>
   </article>;
@@ -248,7 +253,7 @@ export function ProfileLook({ item }: { item: Item }) {
       {item.content.text && <MarkdownContent className="np-profile-why" text={item.content.text} />}
       {/* No new header image: show no empty header, only the parts that change. */}
       <div className="np-profile-card" data-banner={banner ? "" : undefined}>
-        {banner && <div className="np-profile-banner"><Visual media={{ ...banner, alt: banner.alt || `${platform} header` }} /></div>}
+        {banner && <div className="np-profile-banner" data-platform={item.platform}><Visual media={{ ...banner, alt: banner.alt || `${platform} header` }} /></div>}
         <div className="np-profile-head">
           <span className="np-profile-avatar">{avatar
             ? <Visual media={{ ...avatar, alt: avatar.alt || `${platform} profile picture` }} />

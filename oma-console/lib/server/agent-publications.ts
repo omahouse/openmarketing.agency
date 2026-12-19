@@ -110,8 +110,9 @@ const publication = nativeCampaignPublication
     ...(value.delivery_waits && { platformWait: { waits: value.delivery_waits, reason: value.wait_reason ?? "" } }),
     ...(!submissionKinds.has(value.kind) && result && "error" in result && {
       deliveryIssue: { error: result.error, nextStep: result.next_step ?? null, ...(result.dropped_by && { dropped: true as const }) } }),
-    content: { text: content.text, ...(content.title && { title: content.title }), media: (content.media ?? []).map(({ asset_id, kind, url, alt_text, role, preview }) => ({
-      assetId: asset_id, kind, url: httpsLink(url), alt: alt_text ?? "", ...(role && { role }), ...(preview && { preview }),
+    content: { text: content.text, ...(content.title && { title: content.title }), media: (content.media ?? []).map(({ asset_id, kind, url, alt_text, role, title, preview }) => ({
+      assetId: asset_id, kind, url: httpsLink(url), alt: alt_text ?? "", ...(role && { role }), ...(title?.trim() && { title: title.trim() }),
+      ...(preview && { preview }),
     })), ...(content.fields?.length && { fields: content.fields.map(({ label, value, current }) => ({ label, value, current: current ?? null })) }) },
     target: target ? { providerId: target.id, url: value.platform === "wordpress" ? cmsLink(target.url) : httpsLink(target.url),
       text: target.text ?? "", author: target.name || target.author_name || target.author_handle || "",

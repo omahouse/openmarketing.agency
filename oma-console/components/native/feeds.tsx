@@ -5,11 +5,13 @@
 
 "use client";
 
-import type { ReactNode } from "react";
-import { ChevronDown, Earth, MessageCircle, MoreHorizontal, Plus, Repeat2, Send, Share2, ThumbsUp } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Earth, FileText, Maximize, MessageCircle, MoreHorizontal, Plus, Repeat2, Send, Share2, ThumbsUp } from "lucide-react";
 
 import { communityName, draftShape, personName } from "@/lib/draft-identity";
-import { Face, Folded, Icon, Media, OtherFace, Rich, Slides, Words, count, useAgo, visuals, who, type DraftEdit, type Item, type Target, type TheirPost } from "./parts";
+import { documentPost, pageCount, type DocumentPost } from "@/lib/document-pages";
+import { feedLayout } from "@/lib/picture-frame";
+import { Face, Folded, Icon, Media, OtherFace, Rich, Slides, Visual, Words, count, useAgo, visuals, who, type DraftEdit, type Item, type Target, type TheirPost } from "./parts";
 
 type App = "linkedin" | "facebook";
 
@@ -66,6 +68,46 @@ function FacebookSlides({ item }: { item: Item }) {
   </>;
 }
 
+/**
+ * A LinkedIn document post (a PDF carousel) as LinkedIn's viewer shows it: the title on top, one whole page at a time,
+ * arrows, and "1 / 7" with a full-screen button under the page. Without pictures of its pages it shows as a file with
+ * its title.
+ */
+function DocumentPages({ post }: { post: DocumentPost<Item["content"]["media"][number]> }) {
+  const [at, setAt] = useState(0);
+  const viewer = useRef<HTMLDivElement>(null);
+  const { title, pages, shown } = post;
+  const index = Math.min(at, Math.max(0, shown.length - 1));
+  const page = shown[index];
+  if (!page) {
+    return <div className="np-doc np-doc-file"><FileText size={26} aria-hidden="true" />
+      <span><strong>{title}</strong>{pages.length > 0 ? pageCount(pages.length) : "PDF document"}</span></div>;
+  }
+  return <div className="np-doc" ref={viewer}>
+    <div className="np-doc-title"><strong>{title}</strong><span>{pageCount(pages.length)}</span></div>
+    <div className="np-doc-page">
+      <Visual key={page.assetId + page.url} media={page} className="np-doc-picture" />
+      {index > 0 && <button type="button" className="np-slides-step" data-side="left" aria-label="Previous page" onClick={() => setAt(index - 1)}>
+        <ChevronLeft size={16} /></button>}
+      {index < shown.length - 1 && <button type="button" className="np-slides-step" data-side="right" aria-label="Next page" onClick={() => setAt(index + 1)}>
+        <ChevronRight size={16} /></button>}
+    </div>
+    <div className="np-doc-count">{index + 1} / {shown.length}
+      <button type="button" className="np-doc-full" aria-label="Full screen" onClick={() => {
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void viewer.current?.requestFullscreen?.();
+      }}><Maximize size={15} aria-hidden="true" /></button></div>
+  </div>;
+}
+
+/** The post's pictures, a video or a document, the way the network's feed shows them. */
+function FeedMedia({ item, app }: { item: Item; app: App }) {
+  const document = documentPost(item.platform, item.content.media);
+  if (document) return <DocumentPages post={document} />;
+  if (feedLayout(app, visuals(item).length) === "slides") return <FacebookSlides item={item} />;
+  return <Media item={item} className="np-fd-media" />;
+}
+
 function Comment({ app, face, name, when, children, ours }: {
   app: App; face: ReactNode; name: string; when: string; children: ReactNode; ours?: boolean;
 }) {
@@ -100,7 +142,7 @@ export function FeedLook({ item, edit, app }: { item: Item; edit?: DraftEdit; ap
         </header>
         <Words className="np-fd-text" value={content.text} edit={edit} label="the post"
           show={(text) => <Folded lines={app === "linkedin" ? 3 : 5} label={app === "linkedin" ? "…more" : "See more"}><Rich text={text} /></Folded>} />
-        {app === "facebook" && visuals(item).length > 1 ? <FacebookSlides item={item} /> : <Media item={item} className="np-fd-media" />}
+        <FeedMedia item={item} app={app} />
         <Acts app={app} />
       </div>
     </article>;
