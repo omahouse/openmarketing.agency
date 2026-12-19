@@ -602,6 +602,9 @@ def test_campaign_blocker_guidance_scopes_block_triage_to_orchestrator_and_syncs
         guidance[path] = after
         assert "Complete the assigned task with what you have" in after
         assert "Mark only the affected task as Blocked" in after
+        # A question for the person reads as one on its card, with its likely answers one click away.
+        assert "gets the question itself as its title, ending in a question mark" in after
+        assert "one-click `options` label" in after
         assert ("Check why ... is blocked" in after) == (role == "orchestrator")
         assert ("Each blocked card is triaged once" in after) == (role == "orchestrator")
         assert ("`kanban_unblock`" in after) == (role == "orchestrator")

@@ -208,7 +208,7 @@ KANBAN_BLOCK_SCHEMA = _schema(
         "task_id": _prop("string", _DESC_TASK_ID_DEFAULT),
         "reason": _prop("string", (
                 "What you need answered or what stopped you, in one or "
-                "two sentences. Don't paste the whole conversation; the "
+                "two sentences; ask a question as a question, ending in '?'. Don't paste the whole conversation; the "
                 "human has the board and can ask follow-ups via comments. "
                 "Link what it asks about (the post, the comment, the page) in Markdown."
         )),
@@ -466,7 +466,11 @@ KANBAN_CREATE_SCHEMA = _schema(
         "tasks on its next tick and spawns the assigned profiles."
     ),
     {
-        "title": _prop("string", "Short task title (required)."),
+        "title": _prop("string", (
+                "Short task title (required). A card created blocked for a person shows it as the headline: "
+                "a question for them is the question itself, ending in '?' (\"Does the Team plan have a minimum "
+                "number of seats?\"); a step for them names their action (\"Connect Search Console\")."
+        )),
         "assignee": _prop("string", (
                 "Profile name that should execute this task "
                 "(e.g. 'researcher-a', 'reviewer', 'writer'). "
