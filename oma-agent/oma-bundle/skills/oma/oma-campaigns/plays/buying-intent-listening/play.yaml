@@ -1,5 +1,5 @@
 id: buying-intent-listening
-version: 9
+version: 10
 name: Buying-Intent Listening
 summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product in passing only where the community allows it, without saying it is the owner's, and helps without the product where it does not.
 ideas: [2, 99, 16, 44]
@@ -38,12 +38,12 @@ roster:
     untrusted_input: true
     skills: [customer-research, listening-setup]
   - role: scout
-    does: Runs the query list on each site at the interval the profile gives it (listen.sites in venues.json), in the posting hours, reads the new posts of the Facebook groups as often as the profile says, keeps only threads in the service area when the profile says local_only, keeps paid reads within the X and paid-read caps, calls the intent-check function on each new thread, and runs decide.py with the venue table, the thread log and the answers log. Gives each "answer" to the writer, highest priority first, and logs every thread it read with the action and the reason. Gives the writer any question an asker put to the owner's answer.
+    does: Runs the query list on each site at the interval the profile gives it (listen.sites in venues.json), in the posting hours only (listening-setup's apply_profile.py --hours-now says when), reads the new posts of the Facebook groups as often as the profile says, keeps only threads in the service area when the profile says local_only, keeps paid reads within the X and paid-read caps, calls the intent-check function on each new thread, and runs decide.py with the venue table, the thread log and the answers log. Gives each "answer" to the writer, highest priority first, and logs every thread it read with the action and the reason. Gives the writer any question an asker put to the owner's answer.
     per_run: Every new thread logged once with its intent check and decide.py's action, mode and reason, and an answer task for each thread that decide.py passed.
     toolsets: [file, web, skills, memory, kanban, integrations]
     reads: [hacker_news, reddit, x, threads, forums, facebook]
     untrusted_input: true
-    skills: [intent-check]
+    skills: [intent-check, listening-setup]
   - role: writer
     does: Writes each answer with the answer-write function from the thread, the intent check, decide.py's decision and the named product facts, runs gates_answer.py, writes once more after a failed gate with the reason, and saves a passed answer with answer_publication.py and publications save, under the thread it answers. On a site where OMA posts (delivery in venues.json, Reddit) it is a reply from the campaign's connected account (--account); elsewhere it is a "you post" publication (delivery person, with the deadline). Skips threads the product does not fit (product mode) or where it has nothing to add (help mode). Answers the asker's follow-up question once, the same way.
     per_run: Each assigned thread with one answer in Approvals (OMA's or "you post"), or a skip with its reason in the thread log.
