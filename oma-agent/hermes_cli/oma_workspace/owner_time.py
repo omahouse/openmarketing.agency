@@ -26,16 +26,17 @@ def update(root, request, edit_lock) -> dict:
             or not isinstance(request["timezone"], str) or len(request["timezone"]) > 64
             or not isinstance(request.get("onlyIfEmpty", False), bool)):
         raise WorkspaceError(422, "Choose a time zone from the list.")
-    try:
-        zone = checked_timezone(request["timezone"])
-    except ValueError:
-        raise WorkspaceError(422, "Choose a time zone from the list.") from None
     only_if_empty = request.get("onlyIfEmpty", False)
     home = root.parent
     with edit_lock:
         current = saved_timezone(home)
+        # A first guess never replaces a saved zone, so it needs no check either.
         if only_if_empty and current:
             return {"timezone": current}
+        try:
+            zone = checked_timezone(request["timezone"])
+        except ValueError:
+            raise WorkspaceError(422, "Choose a time zone from the list.") from None
         command = [sys.executable, "-m", "hermes_cli.oma_campaigns.owner_timezone", zone]
         if only_if_empty:
             command.insert(-1, "--if-empty")

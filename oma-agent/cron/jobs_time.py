@@ -24,6 +24,8 @@ from datetime import datetime
 from typing import Any, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from cron.zone_names import load_zone
+
 logger = logging.getLogger(__name__)
 
 TIMEZONE_KEY = "timezone"
@@ -56,7 +58,8 @@ def _warn_once(kind: str, value: Any, detail: str) -> None:
 def normalize_timezone(value: Any) -> Optional[str]:
     """Validate a job's ``timezone`` and return the canonical IANA key.
 
-    ``None``/``""`` mean "inherit the profile timezone", stored as an ABSENT key. Anything that
+    ``None``/``""`` mean "inherit the profile timezone", stored as an ABSENT key. An old name
+    such as ``Asia/Calcutta`` is stored as its current one (``cron.zone_names``). Anything that
     is not a resolvable IANA zone raises ValueError BEFORE the record is written, so a typo can
     never reach the tick loop.
     """
@@ -70,7 +73,7 @@ def normalize_timezone(value: Any) -> Optional[str]:
     if not name:
         return None
     try:
-        return ZoneInfo(name).key
+        return load_zone(name).key
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise ValueError(
             f"Unknown timezone {name!r}. Use an IANA key from "
@@ -125,7 +128,7 @@ def zone_for_job(job_or_timezone: Any) -> Optional[ZoneInfo]:
     if not isinstance(value, str) or not value.strip():
         return None
     try:
-        return ZoneInfo(value.strip())
+        return load_zone(value.strip())
     except (ZoneInfoNotFoundError, ValueError) as exc:
         _warn_once(TIMEZONE_KEY, value, str(exc))
         return None

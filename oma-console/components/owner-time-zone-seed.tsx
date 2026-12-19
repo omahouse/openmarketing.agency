@@ -4,7 +4,7 @@
 
 import { useEffect } from "react";
 
-import { browserTimeZone } from "@/lib/time-zone";
+import { browserTimeZone, firstGuessSettled } from "@/lib/time-zone";
 
 const SENT = "oma-time-zone-sent";
 
@@ -20,8 +20,8 @@ export function OwnerTimeZoneSeed() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ timezone: zone, onlyIfEmpty: true }),
     }).then((response) => {
-      // Mark it sent only once OMA answered, so a stack that is still starting gets it on the next visit.
-      if (response.ok) localStorage.setItem(SENT, zone);
+      // Mark it sent only once OMA settled it, so a stack that is still starting gets it on the next visit.
+      if (firstGuessSettled(response.status)) localStorage.setItem(SENT, zone);
     }, () => undefined);
   }, []);
   return null;
