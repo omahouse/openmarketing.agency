@@ -463,7 +463,9 @@ KANBAN_CREATE_SCHEMA = _schema(
         "orchestrator workers to fan out — decompose work into child "
         "tasks with specific assignees, link them into a pipeline, "
         "then complete your own task. The dispatcher picks up the new "
-        "tasks on its next tick and spawns the assigned profiles."
+        "tasks on its next tick and spawns the assigned profiles. To correct "
+        "or join your own cards that wait for a person, create the new card "
+        "with 'replaces': the old cards close in the same call."
     ),
     {
         "title": _prop("string", "Short task title (required)."),
@@ -587,6 +589,18 @@ KANBAN_CREATE_SCHEMA = _schema(
             ),
         },
         "tools": {**_TOOLS_PROP, "description": "Only with initial_status='blocked'. " + _TOOLS_PROP["description"]},
+        "replaces": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": (
+                "Ids of your own cards that wait for a person and that this card replaces: a corrected "
+                "version, or several cards joined into one. Each one closes in the same call (archived, with "
+                "a comment that names this card), so the person sees only the new card, and cards that "
+                "waited for it wait for this one. Put the whole corrected content on this card: the person "
+                "reads only it. Allowed only for blocked cards on this board that are assigned to you, with "
+                "this card also assigned to you. When one doesn't qualify, nothing is created or closed."
+            ),
+        },
         "skills": {
             "type": "array",
             "items": {"type": "string"},

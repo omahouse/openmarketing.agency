@@ -1228,6 +1228,21 @@ def _persisted_session_id(session_id: Optional[str]) -> Optional[str]:
         return session_id if state.sessions.get(session_id) else None
 
 
+def _check_replacing_own_cards(replaces: list[str], assignee: Any) -> None:
+    """``replaces`` closes cards outside a worker's task scope, so it is held to the caller's own cards: this run's
+    profile must be the new card's assignee, and ``kanban_db`` requires each replaced card to have that assignee,
+    wait for a person (blocked) and be on this board. A team lead can retire its own owner cards this way, never
+    another agent's card or one a run is working on."""
+    from hermes_cli import kanban_db as kb
+
+    for old_id in replaces:
+        _reject_inherited_task_mutation(old_id)
+    caller = kb._canonical_assignee(_persisted_identity())
+    _check(caller == kb._canonical_assignee(str(assignee)),
+           f"kanban_create refused: replaces is only for your own cards, so the new card must be assigned to you "
+           f"({caller}), like the cards it replaces. Nothing was created or closed.")
+
+
 @_kanban_handler("kanban_create")
 def _handle_create(args: dict, **kw) -> str:
     """Create a (child) task; orchestrator workers use this to fan out."""
@@ -1264,6 +1279,9 @@ def _handle_create(args: dict, **kw) -> str:
                                               "initial_status='blocked'")
     options = _block_options(args.get("options"), "needs_input")
     questions = _block_questions(args.get("questions"), "needs_input")
+    replaces = list(dict.fromkeys(_coerce_str_list(args.get("replaces"), "replaces", "task ids", strip=True) or []))
+    if replaces:
+        _check_replacing_own_cards(replaces, assignee)
     from hermes_cli.oma_maintenance_slot import operator_board
     board = operator_board(assignee, args.get("board"))
     with _board(board) as (kb, conn):
@@ -1284,24 +1302,28 @@ def _handle_create(args: dict, **kw) -> str:
         if project_id is None and workspace_kind is None and workspace_path is None:
             if self_task is not None and self_task.project_id:
                 project_id, project_source_task_id = self_task.project_id, self_task.id
-        new_tid = kb.create_task(
-            conn, title=_redact(str(title).strip()), body=_redact_opt(args.get("body")),
-            assignee=str(assignee), user_summary=user_summary,
-            parents=tuple(parents), tenant=args.get("tenant") or os.environ.get("HERMES_TENANT"),
-            priority=_opt_int(args.get("priority"), 0),
-            workspace_kind=workspace_kind, workspace_path=workspace_path, project_id=project_id,
-            # Board-project inheritance must read the board this call opened, not the
-            # session's current board.
-            board=board,
-            project_source_task_id=project_source_task_id, triage=triage,
-            creator_task_id=self_tid,
-            idempotency_key=args.get("idempotency_key"),
-            max_runtime_seconds=_opt_int(args.get("max_runtime_seconds")), skills=skills,
-            model_override=model_override, provider_override=provider_override,
-            goal_mode=goal_mode, goal_max_turns=_opt_int(args.get("goal_max_turns")),
-            completion_contract=args.get("completion_contract"),
-            initial_status=initial_status,
-            created_by=_persisted_identity(), session_id=session_id)
+        try:
+            new_tid = kb.create_task(
+                conn, title=_redact(str(title).strip()), body=_redact_opt(args.get("body")),
+                assignee=str(assignee), user_summary=user_summary,
+                parents=tuple(parents), tenant=args.get("tenant") or os.environ.get("HERMES_TENANT"),
+                priority=_opt_int(args.get("priority"), 0),
+                workspace_kind=workspace_kind, workspace_path=workspace_path, project_id=project_id,
+                # Board-project inheritance must read the board this call opened, not the
+                # session's current board.
+                board=board,
+                project_source_task_id=project_source_task_id, triage=triage,
+                creator_task_id=self_tid,
+                idempotency_key=args.get("idempotency_key"),
+                max_runtime_seconds=_opt_int(args.get("max_runtime_seconds")), skills=skills,
+                model_override=model_override, provider_override=provider_override,
+                goal_mode=goal_mode, goal_max_turns=_opt_int(args.get("goal_max_turns")),
+                completion_contract=args.get("completion_contract"),
+                initial_status=initial_status,
+                created_by=_persisted_identity(), session_id=session_id, replaces=replaces)
+        except ValueError as e:
+            _check(not replaces, f"kanban_create refused: {e}. Nothing was created or closed.")
+            raise
         if block_reason:
             # The person's question, and any one-click answers, ride on the blocker like kanban_block's.
             kb.block_task(conn, new_tid, kind="needs_input", reason=block_reason, options=options, questions=questions,
@@ -1310,7 +1332,7 @@ def _handle_create(args: dict, **kw) -> str:
         wait = [e for e in kb.list_events(conn, new_tid) if e.kind == "dependency_wait"]
         gate = {"gated": True, "gated_by": wait[-1].payload["parent"]} if wait else {"gated": False}
         return _ok(task_id=new_tid, **landed, **gate, **({"waits_for_tools": sorted(tools)} if tools else {}),
-                   subscribed=_maybe_auto_subscribe(conn, new_tid))
+                   **({"replaced": replaces} if replaces else {}), subscribed=_maybe_auto_subscribe(conn, new_tid))
 
 
 def _live_tui_session_key(session_key: str, profile: Optional[str]) -> str:

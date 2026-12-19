@@ -1203,6 +1203,7 @@ def create_task(
     completion_contract: Optional[str] = None,
     publication_hold: bool = False,
     inherit_parent_notifications: bool = True,
+    replaces: Iterable[str] = (),
 ) -> str:
     """Create a task (optionally under ``parents``); returns its id.
 
@@ -1221,8 +1222,11 @@ def create_task(
     in the active profile's projects.db — see ``_resolve_project_link``.
     ``workspace_kind=None`` (omitted) inherits a project-scoped board's project;
     an explicit ``"scratch"`` or ``project_id=""`` is a request for no project.
+    ``replaces``: blocked cards this task supersedes, closed in the same transaction
+    (``kanban_db_graph.close_replaced_tasks``); when one may not be replaced, ``ValueError`` and
+    nothing is created. Not for composition under an outer transaction.
     """
-    from hermes_cli.kanban_db_graph import initial_task_state, inherit_creator_origin
+    from hermes_cli.kanban_db_graph import close_replaced_tasks, initial_task_state, inherit_creator_origin
     from hermes_cli.kanban_pr_acceptance import validate_contract
 
     completion_contract = validate_contract(completion_contract)
@@ -1261,6 +1265,7 @@ def create_task(
         conn, project_id, project_source_task_id, workspace_kind, workspace_path
     )
     parents = tuple(p for p in parents if p)
+    replaces = tuple(dict.fromkeys(r for r in replaces if r))
     skills_list = _normalize_task_skills(skills)
     _refuse_reserved_skills(skills_list, assignee)
 
@@ -1273,6 +1278,10 @@ def create_task(
             (idempotency_key,),
         ).fetchone()
         if row:
+            if replaces:
+                # Returning the existing card would close the replaced ones in favour of a card this call
+                # did not write.
+                raise ValueError(f"idempotency_key already names {row['id']}; a replacing card must be new")
             return row["id"]
 
     now = int(time.time())
@@ -1370,6 +1379,11 @@ def create_task(
                 # ACK-edge: the originating channel hears a child BLOCK, not just the fan-in.
                 inherit_creator_origin(conn, task_id, creator_task_id, created_at=now)
                 inherit_notify_subs(conn, task_id, parents, created_at=now, enabled=inherit_parent_notifications)
+                if replaces:
+                    close_replaced_tasks(conn, task_id, title.strip(), replaces, assignee=assignee,
+                                         parents=parents, author=created_by or "kanban")
+            for old_id in replaces:
+                _cleanup_workspace(conn, old_id)
             return task_id
         except sqlite3.IntegrityError:
             if attempt == 1:
