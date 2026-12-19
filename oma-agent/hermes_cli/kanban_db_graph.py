@@ -53,6 +53,60 @@ def initial_task_state(
     return "ready", tenant
 
 
+# Children that have not started yet: the replaced card's open state is what holds them back.
+_WAITING_CHILD_STATUSES = ("todo", "triage", "blocked", "scheduled")
+
+
+def close_replaced_tasks(
+    conn: sqlite3.Connection, new_id: str, new_title: str, replaces: tuple[str, ...], *,
+    assignee: Optional[str], parents: tuple[str, ...], author: str,
+) -> None:
+    """Archive each card in *replaces* in favour of *new_id*, inside ``create_task``'s transaction.
+
+    Only a card that still waits for a person can be replaced: on this board, ``blocked`` and unclaimed, with the
+    new card's assignee, and not a publication's delivery card (the owner settles those in Approvals). Anything
+    else raises ``ValueError``, which rolls the new card back too. Archived, not done: no completion follow-up
+    or "done" ping for work that never happened, and the card leaves the person's waiting list. Children that
+    waited for the old card wait for the new one, so closing it releases nothing early, and whoever followed
+    the old card follows the new one.
+    """
+    from hermes_cli.kanban_db import _append_event, add_comment, link_tasks
+
+    for old_id in replaces:
+        if old_id in parents:
+            raise ValueError(f"the new card can't wait for {old_id}, a card it replaces")
+        row = conn.execute(
+            "SELECT status, assignee, claim_lock, created_by FROM tasks WHERE id = ?", (old_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"{old_id} is not on this board")
+        if row["assignee"] != assignee:
+            raise ValueError(f"{old_id} is assigned to {row['assignee'] or 'nobody'}, not {assignee}: "
+                             "a card is replaced only by a card for the same assignee")
+        if row["status"] != "blocked" or row["claim_lock"] is not None:
+            raise ValueError(f"{old_id} is {row['status']}: only a blocked card that waits for a person "
+                             "can be replaced")
+        if row["created_by"] == "oma-publications":
+            raise ValueError(f"{old_id} is a publication's delivery card: the owner settles it in Approvals")
+        conn.execute(
+            "UPDATE tasks SET status = 'archived', result = ?, block_kind = NULL, "
+            "    claim_expires = NULL, worker_pid = NULL, worker_started_at = NULL "
+            "WHERE id = ?", (f"Replaced by {new_id}.", old_id),
+        )
+        placeholders = ",".join("?" * len(_WAITING_CHILD_STATUSES))
+        for child in conn.execute(
+            "SELECT l.child_id FROM task_links l JOIN tasks t ON t.id = l.child_id "
+            f"WHERE l.parent_id = ? AND t.status IN ({placeholders}) ORDER BY l.child_id",
+            (old_id, *_WAITING_CHILD_STATUSES),
+        ).fetchall():
+            link_tasks(conn, new_id, child["child_id"], inherit_notifications=False)
+        _append_event(conn, old_id, "archived", {"reason": "replaced", "replaced_by": new_id})
+        add_comment(conn, old_id, author, f"Replaced by {new_id}: {new_title}",
+                    user_summary=f"Replaced by a new card: {new_title}")
+    inherit_notify_subs(conn, new_id, replaces)
+    _append_event(conn, new_id, "replaces", {"tasks": list(replaces)})
+
+
 def _validate_children_graph(children: list) -> None:
     """DB-free shape check + Kahn's cycle check on the sibling graph (a cycle
     would deadlock every involved child in ``todo`` forever)."""
