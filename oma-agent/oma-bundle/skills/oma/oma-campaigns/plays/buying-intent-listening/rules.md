@@ -188,7 +188,11 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
   - at most `product_per_site_per_day` (1) answer a day that names the product; the others on that site help without it;
   - a thread where the community's bot (AutoModerator) asks makers to be open about their product gets help mode;
   - for `removed_pause_days` (3) after the site itself removes an answer ("Removed by Reddit"), answers there help without the product. The daily review tells the owner.
-- A thread is worth an answer only while it is young: the post's time plus the venue's maximum age.
+- A thread is worth an answer only while it is young: the post's time plus the venue's maximum age (`max_age_hours`), unless the owner chose to answer older posts.
+- **Older buyer posts.** In a small community a buyer's question can stay open for days. The owner can let OMA answer buyer posts up to 15 days old ("answer older posts too"): save it with `apply_profile.py --max-age-days` (see the listening-setup skill). Then:
+  - a post past the site's own limit gets an answer only when no reply answered it well (the intent check's `covered: answered`); decide.py skips the others;
+  - its answer reads as late, as a person who finds an old question writes ("in case you're still looking");
+  - when the owner raises the limit, take out of `seen` in `record.json` the threads that `threads.jsonl` shows as skipped "too old" and that are inside the new limit, so the next read checks them again.
 - `answers_per_day` and `answers_per_community_per_day`: the caps, from the profile. Posted answers and drafts waiting in Approvals count; skipped and late ones do not. At a cap, later threads are logged as "skip: daily cap".
 - `product_share_percent`: in each community, after 3 answers, the share of answers that name the product over 30 days stays under the profile's share (1 in 3 for most types). Above it, decide.py gives help mode. An account that only names its own product gets removed.
 - The venue table's own limits (for example r/SaaS: 1 product mention in 60 days) come first.
@@ -199,6 +203,7 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 
 ## Daily review
 - Drafts posted, skipped and past their deadline, and answers removed, by venue and community.
+- Buyer threads skipped as too old, when the owner has not chosen about older posts: tell the owner once how many and how old, and that OMA can answer posts up to 15 days old if they want. Do not ask again.
 - Answers marked posted with no link found yet: look again.
 - Follow-ups from askers, and whether each got its one draft.
 - Caps and the product share used per community; X reads and paid posts used.

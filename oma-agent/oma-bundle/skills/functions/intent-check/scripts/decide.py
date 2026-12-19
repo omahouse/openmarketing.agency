@@ -7,7 +7,9 @@ thread.json  {"id", "venue", "community", "created_at", "url", "pasted"} (more f
              pasted: true = the owner pasted this post in the chat. The seen check, the age limit and the daily caps
              do not apply, and a post that is not a buyer thread gets help mode instead of a skip.
              On Reddit and Facebook the community (subreddit or group) is part of the venue key.
-venues.json  the play's venue table, with its caps
+venues.json  the play's venue table, with its caps and the owner's choices (listen.owner): `max_age_days` lets
+             buyer posts older than the site's own limit get an answer, up to OWNER_MAX_AGE_DAYS, while no reply
+             answered them well (check.json `covered: answered`)
 record.json  optional: {"seen": [thread ids],
                         "post_venues": ["reddit", "x"],        venues where a connected account can post; missing = all
                         "answers": [{"venue_key": "reddit:r/saas", "at": "2026-11-02T…", "mode": "product" | "help", "text": "…", "url": "…"}]}
@@ -20,6 +22,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 PRIORITY_NOW_HOURS = 2
+OWNER_MAX_AGE_DAYS = 15   # the oldest post the owner can ask OMA to answer
 GROUP_VENUES = ('reddit', 'facebook')
 
 
@@ -76,7 +79,14 @@ def decide(check, thread, venues, record, now):
     pasted = bool(thread.get('pasted'))
     created = ts(thread['created_at']) if thread.get('created_at') else now
     age_h = round((now - created).total_seconds() / 3600, 1)
-    max_age = rule.get('max_age_hours', d['max_age_hours'])
+    site_age = rule.get('max_age_hours', d['max_age_hours'])
+    owner = (venues.get('listen') or {}).get('owner') or {}
+    try:
+        owner_days = min(max(int(owner.get('max_age_days') or 0), 0), OWNER_MAX_AGE_DAYS)
+    except (TypeError, ValueError):
+        owner_days = 0
+    max_age = max(site_age, owner_days * 24)
+    late = age_h > site_age
     out = {'thread': thread.get('id'), 'url': thread.get('url'), 'venue_key': key, 'rule_used': rkey,
            'promotion': rule['promotion'], 'link': rule['link'], 'aim_chars': rule.get('aim_chars', d['aim_chars']),
            'max_chars': rule.get('max_chars', d['max_chars']), 'rows': rule.get('rows', []), 'venue_note': rule.get('note', ''),
@@ -84,9 +94,11 @@ def decide(check, thread, venues, record, now):
            'intent': check.get('intent'), 'ask': check.get('ask'), 'injection': bool(check.get('injection'))}
     if pasted:
         out['pasted'] = True
+    if late and not pasted:
+        out['late'] = True   # past the site's own limit, inside the owner's: the answer reads as late
     answers = record.get('answers', [])
     # the owner may allow one playful aside that the product is theirs (listen.owner.tie: light); default none
-    owner_tie = 'light' if (((venues.get('listen') or {}).get('owner') or {}).get('tie') == 'light') else 'none'
+    owner_tie = 'light' if owner.get('tie') == 'light' else 'none'
 
     def skip(reason):
         out.update(action='skip', reason=reason, mode=None, tie=None, priority=None)
@@ -110,6 +122,8 @@ def decide(check, thread, venues, record, now):
         return skip('this account already answered')
     if check.get('covered') == 'brand_named':
         return skip('a reply already names the brand')
+    if late and not pasted and check.get('covered') == 'answered':
+        return skip('older than %d hours and the replies already answered it' % site_age)
     day = now - timedelta(days=1)
     today = [a for a in answers if ts(a['at']) >= day]
     if not pasted and len(today) >= caps.get('answers_per_day', 5):

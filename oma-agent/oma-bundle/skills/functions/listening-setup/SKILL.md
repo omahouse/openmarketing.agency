@@ -1,6 +1,6 @@
 ---
 name: listening-setup
-version: 6
+version: 7
 description: >-
   The files and programs of the buying-intent-listening play: the venue table, the business-type profiles,
   apply_profile.py, discover.py and calibrate.py. Use it at kickoff (business type, profile, venue search, research, first calibration)
@@ -61,4 +61,6 @@ The job runs each day. First: `python3 -I scripts/calibrate.py due <campaign fol
   OMA posts on a site only through a connection that can post there; without one the answers stay "you post".
 - The owner's choice on saying the product is theirs ("you can say it's ours", "never say it's mine"): `--tie light` allows one playful aside, `--tie none` (the default) allows none. Save it the same way:
   `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --tie light --date <today> --said "<the owner's words>" --out <campaign folder>/listening/venues.json`
+- The owner's choice on older posts ("answer older posts too", "up to 15 days"): `--max-age-days 15` lets OMA answer buyer posts up to that age (at most 15 days) where no reply answered them well; `--max-age-days 0` goes back to each site's own limit. Save it the same way, then do what "Older buyer posts" in the play's rules says:
+  `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --max-age-days 15 --date <today> --said "<the owner's words>" --out <campaign folder>/listening/venues.json`
 - Never run step 3 again on a calibrated table: it resets the read intervals.
