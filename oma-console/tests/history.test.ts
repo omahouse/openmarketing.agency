@@ -86,3 +86,10 @@ test("filters keep your rows or OMA's, posts or tasks", () => {
 test("History has its place on the rail", () => {
   assert.equal(railDestinationOf("/history")?.label, "History");
 });
+
+test("an owner's drop reads as their choice, not as OMA giving up", () => {
+  const dropped = row({ event: "dropped", by: "owner@example.com", publication: post("failed"),
+    reason: "The page is built with Elementor." });
+  assert.equal(historySentence(dropped, viewer), "You chose not to publish the X post “New colours.”");
+  assert.equal(historyDetail(dropped), "The page is built with Elementor.");
+});

@@ -62,7 +62,7 @@ export function historyWho(item: HistoryItem, viewer: Viewer) {
 
 const verbs: Record<HistoryEvent, string> = {
   approved: "approved", posted: "posted", opened_pull_request: "opened", failed: "couldn’t post",
-  dropped: "stopped trying to post", rejected: "rejected", cancelled: "cancelled", skipped: "skipped",
+  dropped: "chose not to publish", rejected: "rejected", cancelled: "cancelled", skipped: "skipped",
   restored: "put back", answered: "answered", resolved: "closed", finished: "finished",
 };
 

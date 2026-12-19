@@ -91,7 +91,11 @@ export function HistoryView({ viewer, campaigns, campaign, first, error }: Props
       {campaigns.length > 0 && <label className="history-filter" htmlFor={`${ids}-campaign`}>
         <span>Campaign</span>
         <select id={`${ids}-campaign`} className="ds-input" value={campaign ?? ""}
-          onChange={(event) => router.push(historyHref(event.target.value || undefined))}>
+          onChange={(event) => {
+            setNotice("");
+            setProblem("");
+            router.push(historyHref(event.target.value || undefined));
+          }}>
           <option value="">All campaigns</option>
           {campaigns.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select>

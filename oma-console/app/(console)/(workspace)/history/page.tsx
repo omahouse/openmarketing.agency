@@ -28,7 +28,8 @@ async function History({ searchParams }: Props) {
     if (!(cause instanceof WorkspaceRequestError)) throw cause;
     error = cause.message;
   }
-  return <HistoryView key={campaign ?? ""} viewer={{ id: user.id, email: user.email }} campaigns={campaigns} campaign={campaign}
+  // Not keyed by campaign: who did it and what it was stay chosen when the reader picks another campaign.
+  return <HistoryView viewer={{ id: user.id, email: user.email }} campaigns={campaigns} campaign={campaign}
     first={page} error={error} />;
 }
 
