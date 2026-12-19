@@ -513,7 +513,8 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
           ? <Cushion asChild size="sm" tone="navy"><Link href={review}>Choose account</Link></Cushion>
           : (
             <form action={approve}>
-              <input type="hidden" name="operation" value="approve" />
+              {/* Approving as it is would be refused once its time passed: "now" is the owner's explicit choice. */}
+              <input type="hidden" name="operation" value={late ? "post-now" : "approve"} />
               <input type="hidden" name="revision" value={item.revision} />
               <input type="hidden" name="schedule_version" value={item.scheduleVersion} />
               <input type="hidden" name="status" value={item.status} />
