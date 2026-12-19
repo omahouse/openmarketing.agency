@@ -20,12 +20,16 @@ const labels: Record<SkipReason, string> = {
 };
 
 /** Reasons about the draft itself, where the team can make it again: fix it, move it to a better network, or offer it
- * at a better time. "Other" is the owner's call, so it starts unticked. */
+ * at a better time. "Other" alone says nothing to fix, so it starts unticked. */
 const remakeReasons: readonly SkipReason[] = ["off_brand", "weak_facts", "weak_media", "too_salesy", "wrong_place", "bad_timing"];
 
-/** Whether "Make a better one" starts ticked for the reasons picked. */
-export function remakeByDefault(why: readonly SkipReason[]) {
-  return why.some((key) => remakeReasons.includes(key));
+/**
+ * Whether "Make a better one" starts ticked: for a reason about the draft itself, or when the owner wrote their own
+ * words ("very basic video, why the black background?"). The team lead reads the words and makes it again only when
+ * they are about how the draft was made, not when they say the idea is unwanted.
+ */
+export function remakeByDefault(why: readonly SkipReason[], note = "") {
+  return why.some((key) => remakeReasons.includes(key)) || Boolean(note.trim());
 }
 
 /**

@@ -69,10 +69,10 @@ export function SkipReasons({ draft, busy, problem, onSkip }: {
   const noteId = useId();
   const [why, setWhy] = useState<SkipReason[]>([]);
   const [note, setNote] = useState("");
-  // Untouched, "Make a better one" follows the reasons picked; once the owner ticks or unticks it, their choice stays.
+  // Untouched, "Make a better one" follows the reasons and words; once the owner ticks or unticks it, their choice stays.
   const [chosen, setChosen] = useState<boolean | null>(null);
   const said = why.length > 0 || Boolean(note.trim());
-  const remake = !draft.remade && (chosen ?? remakeByDefault(why));
+  const remake = !draft.remade && (chosen ?? remakeByDefault(why, note));
   const toggle = (key: SkipReason) => setWhy((picked) => picked.includes(key) ? picked.filter((one) => one !== key) : [...picked, key]);
   return <div className="ds-group">
     <div className="ds-toggles" role="group" aria-label="Reasons">

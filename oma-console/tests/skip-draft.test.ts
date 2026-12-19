@@ -255,8 +255,11 @@ test("Make a better one starts ticked for a reason about the draft itself, and t
     assert.equal(remakeByDefault([key]), true, key);
   }
   assert.equal(remakeByDefault([]), false, "no reason, no remake");
-  assert.equal(remakeByDefault(["other"]), false, "Other is the owner's call");
+  assert.equal(remakeByDefault(["other"]), false, "Other alone says nothing to fix");
   assert.equal(remakeByDefault(["other", "too_salesy"]), true);
+  assert.equal(remakeByDefault([], "very basic video, why the black background?"), true, "the owner's words: the team lead decides");
+  assert.equal(remakeByDefault(["other"], "the picture is blurry"), true);
+  assert.equal(remakeByDefault([], "   "), false, "blank words are no words");
 
   /** The dialog's body with its state (reasons, words, the owner's own tick or null), what it draws and what Skip says. */
   function body(state: unknown[], remade = false) {
@@ -286,9 +289,13 @@ test("Make a better one starts ticked for a reason about the draft itself, and t
   assert.deepEqual(salesy.ticked, [false], "unticking is the owner's choice, kept whatever they pick next");
 
   assert.deepEqual(body([["too_salesy"], "", false]).said, [["too_salesy"], "", false], "unticked: nothing is made again");
-  assert.deepEqual(body([["other"], "Use our new logo.", null]).said, [["other"], "Use our new logo.", false]);
-  assert.deepEqual(body([["other"], "Use our new logo.", true]).said, [["other"], "Use our new logo.", true],
-    "the owner may tick it for Other; the team lead reads their words");
+  assert.deepEqual(body([["other"], "", null]).said, [["other"], "", false], "Other alone: nothing to fix");
+  assert.deepEqual(body([["other"], "Use our new logo.", null]).said, [["other"], "Use our new logo.", true],
+    "the owner's words tick it; the team lead reads them");
+  assert.deepEqual(body([[], "Very basic video. Why the black background?", null]).said,
+    [[], "Very basic video. Why the black background?", true], "words alone tick it too");
+  assert.deepEqual(body([["other"], "Use our new logo.", false]).said, [["other"], "Use our new logo.", false],
+    "the owner may untick it");
   assert.deepEqual(body([[], "", true]).said, [[], "", false], "a tick with nothing said asks for nothing");
 
   // A draft OMA already made again: no third one, and the owner reads why.
