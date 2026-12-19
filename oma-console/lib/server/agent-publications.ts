@@ -7,6 +7,7 @@ import {
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
 import { maxSkipNote, skipReasonKeys } from "../skip-reasons";
+import { publicationNoteField, publishedNote } from "../publication-note";
 import { previewToken } from "./previews";
 
 const skipReasons = { paid_only: "paid", sign_in_only: "sign_in", site_broken: "broken", captcha_only: "captcha" } as const;
@@ -46,6 +47,23 @@ function reviewAccount(account: { id: string; name?: string; handle?: string; av
  * step and was never dropped. */
 function waitsOnOwner(value: { status: string; delivery_state?: string }, result: z.infer<typeof nativeCampaignPublication>["result"]) {
   return value.delivery_state === "blocked" || (value.status === "failed" && Boolean(result && "error" in result && !result.dropped_by));
+}
+
+/** How it went out: the publisher's receipt, or the owner's word that they posted it. */
+type PublishedResult = {
+  providerId: string; url: string; publishedAt: string;
+  /** OMA's note, in plain words, when it went out in another form than approved. */
+  note?: string;
+  postedByPerson?: true;
+};
+
+function publishedResult(platform: string, status: string,
+  result: z.infer<typeof nativeCampaignPublication>["result"]): PublishedResult | null {
+  if (result && "provider_id" in result) return { providerId: result.provider_id,
+    url: ["wordpress", "ghost", "listmonk"].includes(platform) ? cmsLink(result.url) : httpsLink(result.url),
+    publishedAt: result.published_at, ...publishedNote(status === "published", result.note) };
+  if (result && "posted_by" in result) return { providerId: "", url: httpsLink(result.url), publishedAt: result.published_at, postedByPerson: true };
+  return null;
 }
 
 const publication = nativeCampaignPublication
@@ -132,11 +150,7 @@ const publication = nativeCampaignPublication
     /** The campaign agent that wrote this revision, such as "demo__responder"; empty from an older oma-agent. */
     author: value.author ?? "",
     approval: approval ? { approvedBy: approval.by ?? "", approvedAt: approval.at, source: approval.source } : null,
-    result: result && "provider_id" in result ? { providerId: result.provider_id,
-      url: ["wordpress", "ghost", "listmonk"].includes(value.platform) ? cmsLink(result.url) : httpsLink(result.url),
-      publishedAt: result.published_at }
-      : result && "posted_by" in result ? { providerId: "", url: httpsLink(result.url), publishedAt: result.published_at, postedByPerson: true as const }
-      : null,
+    result: publishedResult(value.platform, value.status, result),
   }));
 
 const cursor = z.number().int().positive();
@@ -427,12 +441,15 @@ const calendarItem = z.object({
   delivery_state: z.enum(deliveryStates).nullish(), next_step: z.string().nullish(), wait_reason: z.string().nullish(),
   delivery_waits: z.number().int().positive().nullish(), person_step: z.string().nullish(),
   blocked_reason: z.string().nullish(), result_digest: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
+  note: publicationNoteField,
 }).transform((item) => ({
   campaignId: item.campaign_id, campaignName: item.campaign_name, id: item.id, revision: item.revision,
   status: item.status, kind: item.kind, platform: item.platform ?? "",
   account: item.account ? item.account.name || item.account.handle || item.account.id : "",
   title: item.title ?? "", excerpt: item.excerpt, mediaCount: item.media_count,
   approvalSource: item.approval_source ?? null, url: cmsLink(item.url ?? undefined), error: item.error ?? "",
+  /** OMA's note, in plain words, when it went out in another form than approved. */
+  ...publishedNote(item.status === "published", item.note),
   scheduledAt: item.scheduled_at ?? null, scheduleVersion: item.schedule_version, scheduleEditable: item.schedule_editable,
   at: item.calendar_at, basis: item.calendar_basis,
   ...(item.delivery_state && { deliveryState: item.delivery_state }), ...(item.person_step && { personStep: item.person_step }),

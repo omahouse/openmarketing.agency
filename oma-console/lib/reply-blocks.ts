@@ -17,6 +17,8 @@ export type ReplyPublication = {
   at: string | null;
   /** The live post, once there is one. */
   url: string | null;
+  /** OMA's note, when it went out in another form than approved. */
+  note?: string;
   /** The owner posts it from their own account; OMA never sends it. */
   person?: true;
 };

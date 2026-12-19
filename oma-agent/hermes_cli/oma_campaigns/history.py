@@ -104,7 +104,9 @@ def _post_events(view: dict, item: dict, key: str) -> list[dict]:
         person = result.get("posted_by") == "person"
         events.append({"key": f"{key}:published", "at": at, "event": event,
                        "actor": "person" if person else "oma", "by": result.get("by") if person else None,
-                       "publication": item})
+                       "publication": item,
+                       # The publisher's sentence for the owner when it went out in another form than approved.
+                       **({"note": result["note"]} if result.get("note") else {})})
     elif view["status"] == "failed":
         dropped = result.get("dropped_by")
         events.append({"key": f"{key}:failed", "at": result.get("dropped_at") or view["updated_at"],

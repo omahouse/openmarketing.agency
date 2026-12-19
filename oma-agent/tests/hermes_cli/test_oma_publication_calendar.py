@@ -58,7 +58,8 @@ def test_calendar_places_scheduled_published_and_legacy_unscheduled_publications
         dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
     claim = publications.claim_publication(home, "demo", PUBLISHER, sent["id"], 1)
     publications.finish_publication(home, "demo", PUBLISHER, sent["id"], 1, claim["claim_token"],
-                                    {"provider_id": "x-1", "url": "https://x.com/demo/status/1"})
+                                    {"provider_id": "x-1", "url": "https://x.com/demo/status/1",
+                                     "note": "X refused the video, so it went out as a picture."})
 
     items = by_id(publications.calendar_publications(home, *JANUARY))
 
@@ -67,6 +68,9 @@ def test_calendar_places_scheduled_published_and_legacy_unscheduled_publications
     assert items[scheduled["id"]]["calendar_at"] == "2035-01-10T03:45:00+00:00"
     assert items[scheduled["id"]]["schedule_editable"] and items[scheduled["id"]]["campaign_id"] == "demo"
     assert items[sent["id"]]["calendar_basis"] == "published" and items[sent["id"]]["url"].startswith("https://x.com/")
+    # The publisher's note to the owner travels with what went out; nothing else has one.
+    assert items[sent["id"]]["note"] == "X refused the video, so it went out as a picture."
+    assert "note" not in items[scheduled["id"]]
     assert items[draft]["status"] == "draft" and items[draft]["calendar_at"] == UNROUTED_AT
     assert items[legacy["id"]]["calendar_basis"] == "unscheduled" and items[legacy["id"]]["calendar_at"] is None
     assert items[legacy["id"]]["account"] == {"id": "fixture", "name": "Demo"}

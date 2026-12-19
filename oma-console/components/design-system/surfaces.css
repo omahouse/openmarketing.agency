@@ -115,6 +115,26 @@ fieldset.ds-section:disabled { opacity: 0.85; }
   text-align: left;
 }
 .ds-next-step > span { flex: 1 1 16em; min-width: 0; }
+/* OMA's note on a post it published in another form than approved: one calm sky line, never an error. */
+.ds-oma-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: var(--harbor-sky-top);
+  color: var(--ds-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ds-oma-note > svg { flex: none; margin-top: 2px; color: var(--ds-link); }
+.ds-oma-note b { font-weight: 800; }
+.ds-oma-note .ds-quiet { font-size: inherit; }
 
 /* Tabs: a pressed-in strip with the current tab raised in white. */
 .ds-tabs {

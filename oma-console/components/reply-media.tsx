@@ -13,6 +13,7 @@ import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from "reac
 
 import { useReplyData, type PublicationResult } from "@/components/reply-blocks";
 import { NativePreview } from "@/components/native-preview";
+import { PublicationNote } from "@/components/publication-note";
 import { imageFile, videoFile } from "@/lib/asset-library";
 import { approvalPath } from "@/lib/console-links";
 import { reviewKind, youtubeId, youtubeStill } from "@/lib/reply-blocks";
@@ -131,6 +132,7 @@ export function PublicationBlock({ campaign, id }: { campaign: string; id: strin
         ? <a className="rb-row-go" href={live} target="_blank" rel="noopener noreferrer">See it live<ExternalLink size={13} strokeWidth={2.6} aria-hidden="true" /></a>
         : <Link className="rb-row-go" href={approvalPath(campaign, id)}>{item.status === "pending_approval" ? "Review" : "Open"}</Link>}
     </div>
+    <PublicationNote note={item.result?.note} />
     <div className="rb-post-look"><NativePreview item={item} /></div>
   </div>;
 }

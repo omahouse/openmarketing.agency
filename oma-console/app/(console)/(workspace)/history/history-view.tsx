@@ -13,6 +13,7 @@ import {
 import { loadMoreHistoryAction } from "@/app/actions/history";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { Cushion } from "@/components/design-system";
+import { PublicationNote } from "@/components/publication-note";
 import { useNow } from "@/components/use-now";
 import { approvalPath, taskPath } from "@/lib/console-links";
 import {
@@ -123,6 +124,7 @@ export function HistoryView({ viewer, campaigns, campaign, first, error }: Props
             <div className="history-text">
               <p><b>{who}</b>{sentence.slice(who.length)}</p>
               {detail && <p className="history-detail">{detail}</p>}
+              <PublicationNote note={item.note} />
               <p className="history-meta"><time dateTime={item.at}>{clock.format(new Date(item.at))}</time>
                 {!campaign && <> · {item.campaignName}</>}</p>
             </div>

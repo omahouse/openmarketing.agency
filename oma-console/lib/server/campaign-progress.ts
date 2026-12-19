@@ -53,8 +53,9 @@ async function readRecentPublications(id: string) {
     const { publications, skipped } = await listCampaignPublications(id, undefined, 6);
     return {
       state: "ready" as const,
-      items: publications.map(({ id, status, platform, account }) => ({
+      items: publications.map(({ id, status, platform, account, result }) => ({
         id, status, platform, account: account.displayName || account.handle,
+        ...(result?.note && { note: result.note }),
       })),
       skipped,
     };

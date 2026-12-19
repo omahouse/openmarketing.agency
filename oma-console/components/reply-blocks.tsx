@@ -21,6 +21,7 @@ import {
 } from "react";
 
 import { PlatformMark } from "@/components/native-preview";
+import { PublicationNote } from "@/components/publication-note";
 import { ChatCallout } from "@/components/reply-openui";
 import { useNow } from "@/components/use-now";
 import { MarkdownContent } from "@/components/workspace-document";
@@ -281,7 +282,8 @@ function PublicationRow({ item, line, action }: { item: ReplyPublication; line: 
       // eslint-disable-next-line @next/next/no-img-element -- YouTube's own still, at its own address
       ? <span className="rb-mark" data-still=""><img src={youtubeStill(video)} alt="" loading="lazy" referrerPolicy="no-referrer" /></span>
       : <span className="rb-mark">{item.platform ? <PlatformMark platform={item.platform} size={18} /> : <i aria-hidden="true" />}</span>}
-    <span className="rb-row-text"><strong>{item.title || "Untitled"}</strong><small>{line}</small></span>
+    <span className="rb-row-text"><strong>{item.title || "Untitled"}</strong><small>{line}</small>
+      <PublicationNote note={item.note} as="span" /></span>
     <RowGo action={action} />
   </li>;
 }
