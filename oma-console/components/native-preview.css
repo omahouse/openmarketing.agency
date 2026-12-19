@@ -218,11 +218,12 @@
 .np-ig-ring { display: inline-flex; padding: 2px; border-radius: 50%; background: conic-gradient(#feda75, #fa7e1e, #d62976, #962fbf, #4f5bd5, #feda75); }
 .np-ig-ring .np-face { box-shadow: 0 0 0 2px #fff; }
 .np-slides { position: relative; }
-.np-ig-photo { display: block; width: 100%; aspect-ratio: 1; background: #efefef; object-fit: cover; }
+/* Instagram's frame: the first picture's shape, kept between 4:5 and 1.91:1 (`--np-ig-ratio`); its own shape until measured. */
+.np-ig-photo { display: block; width: 100%; height: auto; aspect-ratio: var(--np-ig-ratio, auto); background: #efefef; object-fit: cover; }
 /* A video shows whole at its own shape; until its size is known, as a vertical Reel. */
 video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; background: #000; object-fit: contain; }
 .np-ig-theirs { aspect-ratio: 4 / 3; background: linear-gradient(135deg, #f2e7dc, #e7d8f2); }
-.np-ig-empty { display: grid; place-items: center; align-content: center; gap: 8px; color: #737373; }
+.np-ig-empty { aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 8px; color: #737373; }
 .np-slides-count { position: absolute; top: 12px; right: 12px; padding: 4px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.7); color: #fff; font-size: 12px; font-weight: 600; }
 .np-slides-step { position: absolute; top: 50%; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.88); color: #262626; cursor: pointer; transform: translateY(-50%); }
 .np-slides-step[data-side="left"] { left: 10px; }

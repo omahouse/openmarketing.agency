@@ -5,19 +5,38 @@
 
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Bookmark, Camera, Heart, MessageCircle, MoreHorizontal, Send } from "lucide-react";
 
 import { draftShape, personName } from "@/lib/draft-identity";
+import { instagramFrame } from "@/lib/instagram-frame";
 import { Face, OtherFace, Rich, Slides, Words, count, useAgo, visuals, who, type DraftEdit, type Item, type TheirPost } from "./parts";
 
+/**
+ * The post's pictures in Instagram's frame: the first picture's own shape, kept between 4:5 and 1.91:1, which the other
+ * slides take too. Until the first picture is measured, each one shows at its own shape.
+ */
 function Photos({ item }: { item: Item }) {
   const shown = visuals(item);
+  const first = shown[0]?.kind === "image" ? shown[0].url : undefined;
+  const [frame, setFrame] = useState<{ url: string; ratio: number }>();
+  useEffect(() => {
+    if (!first) return;
+    const probe = new Image();
+    probe.referrerPolicy = "no-referrer";
+    probe.onload = () => {
+      const ratio = instagramFrame(probe.naturalWidth, probe.naturalHeight);
+      if (ratio) setFrame({ url: first, ratio });
+    };
+    probe.src = first;
+    return () => { probe.onload = null; };
+  }, [first]);
+  const ratio = frame && frame.url === first ? frame.ratio : undefined;
   if (!shown.length) {
     return <div className="np-ig-photo np-ig-empty"><Camera size={28} aria-hidden="true" /><span>
       {item.content.media.length ? "The media has no preview yet" : "Instagram posts need an image or a video"}</span></div>;
   }
-  return <Slides item={item} className="np-ig-photo">
+  return <Slides item={item} className="np-ig-photo" style={ratio ? { "--np-ig-ratio": ratio } as CSSProperties : undefined}>
     {shown.length === 1 && shown[0].kind === "video" && <span className="np-slides-count" aria-hidden="true">Reel</span>}
   </Slides>;
 }
