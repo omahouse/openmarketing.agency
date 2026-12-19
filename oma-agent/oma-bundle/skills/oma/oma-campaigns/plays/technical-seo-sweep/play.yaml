@@ -1,5 +1,5 @@
 id: technical-seo-sweep
-version: 4
+version: 5
 name: Technical SEO
 summary: Read every host of the site the way search engines and AI crawlers do, every day; keep one list of the faults that take pages out of search or confuse it; fix each cause in the source (a pull request, a setting in a connected tool, or exact steps for the owner); and count a fix only when the live page is right and Google agrees.
 ideas: [21]
@@ -64,18 +64,19 @@ jobs:
     owner: orchestrator
     cadence: daily
     checks:
-      - "The issue list: each issue that can move to its next state, and the one fix in progress with its age"
+      - "The issue list: each issue that can move to its next state, and the one fix in progress with its age. An issue in applied becomes live only by check: run check now for each one that the watch did not check today"
       - Pull requests that were merged or closed, and owner's steps that were done, since the last review
       - Messages from other campaigns on this board, each checked on the live site before it counts
       - "Card results since the last review that name something for another campaign: send them in one message"
       - "Cards that wait for the owner in the same place: join them into one card for one visit"
-      - "When no fix is being written and fewer than 3 cards wait for the owner, queue the next one from the top of the list"
+      - "When no fix is being written, queue the next one from the top of the list. A fix with steps for the owner starts only when fewer than 3 such cards wait; when 3 wait, take the top issue that OMA fixes itself (a pull request or a connected tool), while fewer than 3 of those wait"
     max_items: 30
   - id: site-watch
     owner: auditor
     cadence: daily
     checks:
       - "site-health crawl in watch mode: key pages, robots.txt, sitemaps, copies of the site and bots; when nothing is new, back or gone, finish with one line"
+      - "check for each issue in applied: a pass makes it live"
     max_items: 80
   - id: site-crawl
     owner: auditor
@@ -100,6 +101,7 @@ kpis:
 limits:
   fixes_in_progress: 1
   max_cards_waiting_for_owner: 3
+  max_own_fixes_waiting: 3
   max_fixes_on_one_card: 3
   full_crawls_per_week: 1
   max_urls_per_crawl: 600
