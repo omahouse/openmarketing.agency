@@ -181,3 +181,5 @@ def test_the_setup_builds_the_query_list_in_the_market_words():
                           .read_text(encoding="utf-8"))
     setup = next(task["task"] for task in play["kickoff"] if task.get("title") == "Set up listening from the site")
     assert "build the query list, in the words and languages the market writes" in setup
+    venues = next(task["task"] for task in play["kickoff"] if task.get("title") == "Find the communities")
+    assert "the market's real asks (never sellers' listings or ads)" in venues
