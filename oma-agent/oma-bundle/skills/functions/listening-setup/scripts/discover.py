@@ -12,7 +12,8 @@ candidates.json  {"seeds": {"category": ["slide deck generator", ...], "problems
                     {"key": "facebook:2403721346759140", "site": "facebook", "name": "Consultants Toolbox",
                      "kind": "group", "found_by": ["buyer post in keyword search"], "posts_read": 6, "seller_posts": 1, ...},
                     {"key": "web:indiehackers.com", "site": "web", ...}]}
-                 A Facebook group's or page's key is its id; give its "name" too, so cards can say where to answer,
+                 A Facebook group's or page's key is its id; give its "name" too, as people know it, so cards can say
+                 where to answer (never "Facebook group <id>": discover.py refuses a name that is only an id),
                  "kind" (group or page), and from its first page or two of posts "posts_read" and "seller_posts"
                  (the posts that are a seller's own listing or ad).
 
@@ -28,6 +29,7 @@ the groups and pages the research reads, with the ones where a buyer already ask
 import argparse
 import json
 import math
+import re
 import sys
 
 KEEP = 15                     # communities researched (the site-wide search still covers each whole site)
@@ -36,6 +38,14 @@ MAX_COMPETITOR = 10
 SITES_WITH_COMMUNITIES = {"reddit", "facebook", "web", "stackexchange"}
 SELLER_SHARE = 0.8            # a Facebook group or page where this share of the posts read are listings is a sellers' place
 MIN_POSTS_READ = 5            # fewer posts read than this say nothing about a group
+ID_ONLY = re.compile(r"^(?:facebook\s+(?:group|page)\s*)?[\d\s:#-]*$", re.I)
+
+
+def unnamed(cands):
+    """Facebook candidates without a name a person can find: the Approvals card says where to answer by this name."""
+    return [c["key"] for c in cands.get("candidates", [])
+            if (c.get("site") or c["key"].split(":")[0]) == "facebook"
+            and ID_ONLY.fullmatch(" ".join(str(c.get("name") or "").split()))]
 
 
 def score(c):
@@ -62,6 +72,12 @@ def why(c):
 
 
 def discover(venues, cands, date, keep=KEEP):
+    missing = unnamed(cands)
+    if missing:
+        raise ValueError("give these Facebook candidates the name people know them by, not an id: "
+                         + ", ".join(missing) + ". No Facebook read gives a group's name: a web search for the group's "
+                         "link gives it (the result for the group itself, its title before ' | Facebook'); else the words "
+                         "of the link, else 2 to 5 words from its posts, such as 'a Bandung mothers' group'")
     out = json.loads(json.dumps(venues))
     rows = out["venues"]
     kept, dropped, groups = [], [], []

@@ -163,3 +163,21 @@ def test_groups_without_buyers_are_replaced_at_once_and_only_once():
         assert regrouped["listen"][key] == researched["listen"][key], key
     assert regrouped["caps"] == researched["caps"]
     assert calibrate.due(regrouped, {"answers": []}, "2027-01-02")[0]   # the research date still starts the clock
+
+
+@pytest.mark.parametrize("name", [None, "", "1369703609706857", "Facebook group 1369703609706857"])
+def test_a_facebook_candidate_needs_the_name_people_know_it_by(name):
+    """The Approvals card tells the owner where to answer by this name; an id helps no one."""
+    candidates = {"candidates": [{"key": "facebook:1369703609706857", "site": "facebook", "name": name,
+                                  "posts_read": 6, "seller_posts": 0}]}
+    with pytest.raises(ValueError, match="facebook:1369703609706857"):
+        discover.discover(apply_profile.apply(PROFILES, VENUES, "ecommerce"), candidates, "2026-12-19")
+
+
+def test_the_setup_builds_the_query_list_in_the_market_words():
+    import hermes_yaml as yaml
+
+    play = yaml.safe_load((SKILL.parents[1] / "oma/oma-campaigns/plays/buying-intent-listening/play.yaml")
+                          .read_text(encoding="utf-8"))
+    setup = next(task["task"] for task in play["kickoff"] if task.get("title") == "Set up listening from the site")
+    assert "build the query list, in the words and languages the market writes" in setup
