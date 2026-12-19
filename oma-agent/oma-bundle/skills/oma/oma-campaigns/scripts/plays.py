@@ -58,7 +58,15 @@ REQUIRE_KEYS = {"channel", "mode", "fallback", "optional", "note"}
 ROLE_KEYS = {"role", "does", "per_run", "toolsets", "reads", "writes", "untrusted_input", "skills"}
 DELIVERABLE_KEYS = {"id", "what", "cadence", "owner", "approval", "standing_ok"}
 JOB_KEYS = {"id", "owner", "cadence", "checks", "max_items", "schedule_note"}
-KPI_KEYS = {"leading", "lagging", "targets", "baseline_weeks"}
+# Roles OMA adds to every campaign itself; a play role with the same name would be merged into it.
+RESERVED_ROLES = {"analyst": "'analyst' is OMA's own analytics collector on every campaign; give the play's role "
+                             "another name, such as 'checker' or 'researcher'"}
+KPI_KEYS = {"leading", "lagging", "targets", "baseline_weeks", "from_play"}
+# The numbers a play's own programs save (kpis.from_play); units and windows match the monitoring plan's.
+FROM_PLAY_KEYS = {"metric", "label", "unit", "window"}
+FROM_PLAY_UNITS = ("count", "ratio", "percent", "currency", "seconds")
+FROM_PLAY_WINDOWS = ("daily", "weekly", "28d", "per-send", "lifetime")
+SNAKE_METRIC = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 SLOT_KEYS = {"id", "required", "source", "ask"}
 KICKOFF_KEYS = {"owner", "task", "title", "after"}
 # A kickoff card's title is its `title`, else the first sentence of its task (hermes_cli/oma_campaigns/kickoff.py).
@@ -455,6 +463,8 @@ def _check_roster(data, info, vocab, where, rep, skill_ids, read_req, write_req)
             rep.err(w, "role must be a lowercase, hyphen-separated slug")
             continue
         w = f"{where} role '{name}'"
+        if name in RESERVED_ROLES:
+            rep.err(w, RESERVED_ROLES[name])
         if name in roles:
             rep.err(w, "duplicate role")
         roles[name] = role
@@ -580,6 +590,34 @@ def _check_jobs(data, where, rep, roles, cadence_re):
         rep.err(where, "jobs must include 'campaign-review' owned by the orchestrator")
 
 
+def _check_from_play(entries, where, rep):
+    """kpis.from_play: the numbers the play's programs save for the dashboard, 1 to 10, each with a unique metric."""
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 10:
+        rep.err(where, "kpis.from_play must list 1 to 10 numbers")
+        return
+    seen = set()
+    for i, entry in enumerate(entries):
+        w = f"{where} kpis.from_play[{i}]"
+        if not isinstance(entry, dict):
+            rep.err(w, "must be a mapping {metric, label, unit, window}")
+            continue
+        check_unknown(entry, FROM_PLAY_KEYS, w, rep)
+        metric = entry.get("metric")
+        if not isinstance(metric, str) or not SNAKE_METRIC.match(metric):
+            rep.err(w, "metric must be one snake_case word")
+        elif metric in seen:
+            rep.err(w, f"metric '{metric}' is listed twice")
+        else:
+            seen.add(metric)
+        label = entry.get("label")
+        if not isinstance(label, str) or not label.strip() or len(label) > 40:
+            rep.err(w, "label must be a short text of 40 characters or fewer")
+        if entry.get("unit") not in FROM_PLAY_UNITS:
+            rep.err(w, f"unit must be one of {list(FROM_PLAY_UNITS)}")
+        if entry.get("window") not in FROM_PLAY_WINDOWS:
+            rep.err(w, f"window must be one of {list(FROM_PLAY_WINDOWS)}")
+
+
 def _check_metrics_and_limits(data, vocab, where, rep):
     kpis = data.get("kpis")
     if not isinstance(kpis, dict):
@@ -594,6 +632,8 @@ def _check_metrics_and_limits(data, vocab, where, rep):
             is_int(kpis.get("baseline_weeks")) and kpis["baseline_weeks"] > 0
         ):
             rep.err(where, "kpis.baseline_weeks must be a positive integer")
+        if "from_play" in kpis:
+            _check_from_play(kpis["from_play"], where, rep)
 
     limits = data.get("limits")
     if not isinstance(limits, dict) or not limits:

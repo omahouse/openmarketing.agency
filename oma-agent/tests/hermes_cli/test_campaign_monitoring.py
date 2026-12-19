@@ -351,3 +351,90 @@ def test_founder_posts_kpis_define_each_metric_its_weekly_review_reads():
     assert "never a ratio" in result and "per-send" in result and "issue" in result and " X " in result
     for metric in ("post_visits", "post_signups"):
         assert "daily" in next(line for line in lines if f"({metric}):" in line)
+
+
+NUMBERS = [{"metric": "answers_recommending", "label": "Answers that recommend us", "unit": "count",
+            "window": "weekly"},
+           {"metric": "answers_asked", "label": "Answers asked", "unit": "count", "window": "weekly"}]
+
+
+def _with_play_numbers(home: Path, numbers=NUMBERS) -> None:
+    play = home / "oma/plays/answers-play"
+    play.mkdir(parents=True)
+    (play / "play.yaml").write_text(safe_dump({"kpis": {"leading": ["Answers that recommend us"],
+                                                        "from_play": numbers}}), encoding="utf-8")
+    (home / "oma/campaigns/news/config.yaml").write_text(safe_dump({**CONFIG, "play": "answers-play"}),
+                                                         encoding="utf-8")
+
+
+def _row(**changes):
+    return {"source": "oma-play", "account": "news", "metric": "answers_recommending",
+            "period_start": "2026-12-14", "period_end": "2026-12-21", "value": 64, "unit": "count",
+            "dimensions": {"engine": "all"}, **changes}
+
+
+def test_planner_offers_the_numbers_a_play_saves_itself_only_when_it_declares_them(home):
+    recommended = _measure(id="recommended", label="Answers that recommend us", source="oma-play",
+                           metric="answers_recommending", unit="count", window="weekly", headline=False)
+    with pytest.raises(monitoring.MonitoringError, match="not a connected tool"):
+        monitoring.validate({**PLAN, "measures": [*PLAN["measures"], recommended]}, monitoring.context(home, "news"))
+    _with_play_numbers(home)
+    ctx = monitoring.context(home, "news")
+    source = next(item for item in ctx["builtin_sources"] if item["id"] == "oma-play")
+    assert [number["metric"] for number in source["metrics"]] == ["answers_recommending", "answers_asked"]
+    assert "`answers_recommending` (count, weekly)" in source["reports"]
+    plan = monitoring.validate({**PLAN, "measures": [*PLAN["measures"], recommended]}, ctx)
+    assert plan["measures"][-1]["source"] == "oma-play"
+    for broken, problem in ((recommended | {"metric": "answers_named"}, "not a number this campaign's play saves"),
+                            (recommended | {"window": "28d"}, "saved in count, weekly")):
+        with pytest.raises(monitoring.MonitoringError, match=problem):
+            monitoring.validate({**PLAN, "measures": [*PLAN["measures"], broken]}, ctx)
+
+
+def test_a_play_number_needs_no_collector_and_is_never_a_gap(home):
+    _with_play_numbers(home)
+    recommended = _measure(id="recommended", label="Answers that recommend us", source="oma-play",
+                           metric="answers_recommending", unit="count", window="weekly", headline=False)
+    plan = monitoring.save_plan(home, "news", monitoring.validate(
+        {**PLAN, "measures": [*PLAN["measures"], recommended]}, monitoring.context(home, "news")), "abc")
+    assert monitoring.collected_by_oma(recommended)
+    body = monitoring._task_body(plan, "news")
+    assert "`recommended`" not in body and "`oma-play` numbers itself" in body
+    # A campaign whose plan has no play numbers keeps its analyst task as it was.
+    assert "oma-play" not in monitoring._task_body(monitoring.validate(PLAN, monitoring.context(home, "news")), "news")
+    with pytest.raises(monitoring.MonitoringError, match="never a gap"):
+        monitoring.move_to_gap(home, "news", "recommended", "No source.")
+
+
+def test_a_campaign_agent_saves_its_play_numbers_for_the_dashboard(home):
+    from hermes_cli.oma_campaigns.analytics import list_analytics
+
+    with pytest.raises(monitoring.MonitoringError, match="declares no numbers"):
+        monitoring.save_play_numbers(home, "news", "news__publisher", [_row()])
+    _with_play_numbers(home)
+    saved = monitoring.save_play_numbers(home, "news", "news__publisher",
+                                         [_row(), _row(metric="answers_asked", value=234)])
+    assert saved == {"campaign_id": "news", "saved": 2}
+    rows = list_analytics(home, "news", source="oma-play", metric="answers_recommending")
+    assert [row["value"] for row in rows["observations"]] == [64]
+    for agent, rows, problem in (
+        ("other__writer", [_row()], "Only an agent of this campaign"),
+        ("news__publisher", [_row(metric="answers_named")], "one of the play's metrics"),
+        ("news__publisher", [_row(source="getanyapi")], "use source `oma-play`"),
+        ("news__publisher", [_row(unit="ratio")], "saved in count"),
+        ("news__publisher", [_row(account="other")], "as account"),
+        ("news__publisher", [_row(value="64")], "finite number"),
+        ("news__publisher", [], "1–100 rows"),
+    ):
+        with pytest.raises(monitoring.MonitoringError, match=problem):
+            monitoring.save_play_numbers(home, "news", agent, rows)
+
+
+def test_the_analyst_does_not_write_a_plays_own_numbers(home, monkeypatch):
+    import io
+
+    from hermes_cli.oma_campaigns.__main__ import _save_analytics
+
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps([_row()])))
+    with pytest.raises(ValueError, match="play-numbers-save"):
+        _save_analytics(home, "news")

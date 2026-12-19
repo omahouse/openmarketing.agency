@@ -225,8 +225,25 @@ def _add_plan_commands(commands) -> None:
     applied.add_argument("--summary", required=True, help="What you changed, per teammate, in a sentence or two")
 
 
+def _play_numbers_save(_args) -> dict:
+    """A campaign agent saves the numbers its play made (a weekly check) for the campaign's dashboard."""
+    from . import monitoring
+    from .publications import _agent_campaign
+
+    home, campaign_id, agent_id = _agent_campaign()
+    payload = sys.stdin.read(256 * 1024 + 1)
+    if len(payload.encode("utf-8")) > 256 * 1024:
+        raise ValueError("The rows exceed 256 KiB.")
+    try:
+        rows = json.loads(payload)
+    except (ValueError, RecursionError):
+        raise ValueError("Supply the rows as a JSON array on stdin.") from None
+    return monitoring.save_play_numbers(home, campaign_id, agent_id, rows)
+
+
 # Commands whose caller (and campaign) comes from the active profile rather than the default home.
 _CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
+                    "play-numbers-save": _play_numbers_save,
                     **dict.fromkeys(("analytics-plan-save", "analytics-refresh"), _analytics_lead),
                     **dict.fromkeys(("instructions", "soul-save", "instructions-applied"), _instructions)}
 
@@ -244,6 +261,8 @@ def _save_analytics(home: Path, campaign_id: str) -> dict:
         raise ValueError("Supply 1–100 analytics observations on stdin.")
     if any(row.get("source") == "oma-publications" for row in rows):
         raise ValueError("OMA publication counts are managed locally, not written by the Analyst.")
+    if any(row.get("source") == "oma-play" for row in rows):
+        raise ValueError("The play's own numbers are saved by its agents with play-numbers-save, not by the Analyst.")
     return {"campaign_id": campaign_id, "saved": save_observations(home, campaign_id, rows)}
 
 
@@ -377,6 +396,8 @@ def main(argv=None) -> int:
     saas_page_key.add_argument("email", help="The connected Gmail address used to create the SaaS Page key")
     commands.add_parser("analytics-status", help="Read campaign analytics refresh status").add_argument("id")
     commands.add_parser("analytics-save", help="Save observed analytics from a JSON array on stdin").add_argument("id")
+    commands.add_parser("play-numbers-save", help="Campaign agent: save the numbers your play made (its "
+                        "kpis.from_play metrics, source oma-play) from a JSON array on stdin")
     read = commands.add_parser("analytics-read", help="Read saved campaign observations without calling providers")
     read.add_argument("id")
     for flag in ("source", "account", "metric", "start", "end", "breakdown"):

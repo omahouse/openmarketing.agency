@@ -164,6 +164,7 @@ const collectorRefresh = z.object({
 const day = 86_400_000;
 const sourceNames: Record<string, string> = {
   "oma-publications": "OMA publications",
+  "oma-play": "Campaign checks",
   "google-analytics": "Google Analytics 4",
   "google-search-console": "Google Search Console",
   "wordpress-com": "WordPress.com",

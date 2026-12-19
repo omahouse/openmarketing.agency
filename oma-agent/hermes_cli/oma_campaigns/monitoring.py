@@ -46,6 +46,10 @@ SOURCE_READS = {
 }
 # The counts OMA saves itself under fixed names; any other publication metric gets an analyst's collector.
 BUILTIN_METRICS = {PUBLICATIONS: ("published", "drafts_created")}
+# Numbers a play's own programs make from the campaign's work (a weekly check, a count in its files), declared in the
+# play's `kpis.from_play`. The campaign's agents save them with `play-numbers-save`; no collector reaches them.
+PLAY_NUMBERS = "oma-play"
+_SNAKE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 
 SYSTEM_PROMPT = """You plan what a marketing campaign's owner monitors. Think like that owner: the person who runs \
 this campaign and opens its dashboard to answer "is this working, and what should I do next?". Choose exactly the \
@@ -86,8 +90,9 @@ Reply with one JSON object and nothing else:
   ]
 }
 
-Rules: 3 to 10 measures, 1 to 4 of them headline. Use only connected tools or oma-publications as a source; \
+Rules: 3 to 10 measures, 1 to 4 of them headline. Use only connected tools or a built-in source as a source; \
 put a measure the goals ask for but no connected tool can supply under gaps, with what would make it measurable. \
+An oma-play measure uses one of the metrics that source lists, with its unit and window: the play saves it itself. \
 An oma-publications measure can use only the publication fields listed for that source; a measure that needs \
 anything else, such as a campaign file or the date a fact was checked, goes under gaps too. \
 Prefer rates and outcomes over raw volume, and per-send or 28-day windows over all-time totals. Never invent a \
@@ -99,7 +104,9 @@ class MonitoringError(ValueError):
 
 
 def collected_by_oma(measure: dict) -> bool:
-    """A measure OMA fills itself, so no analyst collector is written or expected for it."""
+    """A measure OMA or the campaign's play fills itself, so no analyst collector is written or expected for it."""
+    if measure.get("source") == PLAY_NUMBERS:
+        return True
     return measure.get("metric") in BUILTIN_METRICS.get(str(measure.get("source")), ())
 
 
@@ -123,8 +130,8 @@ def _agent(home: Path, agent_id: str) -> dict:
             "description": str(record.get("description", ""))[:400]}
 
 
-def _play_kpis(home: Path, config: dict) -> dict:
-    """The leading and lagging KPIs of the play the campaign was made from, or {} without one."""
+def _play_kpi_block(home: Path, config: dict) -> dict:
+    """The `kpis` mapping of the play the campaign was made from, or {} without one."""
     from hermes_cli.oma_campaigns.kickoff import campaign_play, play_dir
 
     play = campaign_play(home, config)
@@ -133,10 +140,41 @@ def _play_kpis(home: Path, config: dict) -> dict:
         kpis = read_mapping(folder / "play.yaml").get("kpis") if folder else None
     except (OSError, ValueError):
         return {}
-    if not isinstance(kpis, dict):
-        return {}
+    return kpis if isinstance(kpis, dict) else {}
+
+
+def _play_kpis(home: Path, config: dict) -> dict:
+    """The leading and lagging KPIs of the play the campaign was made from, or {} without one."""
+    kpis = _play_kpi_block(home, config)
     found = {key: _texts(kpis.get(key), 300)[:8] for key in ("leading", "lagging")}
     return {key: value for key, value in found.items() if value}
+
+
+def play_numbers(home: Path, config: dict) -> list[dict]:
+    """The numbers the campaign's play saves itself (`kpis.from_play`), each {metric, label, unit, window}. Entries
+    that don't name a snake_case metric, a known unit and a known window are left out: the play validator reports
+    them."""
+    numbers, seen = [], set()
+    entries = _play_kpi_block(home, config).get("from_play")
+    for item in entries if isinstance(entries, list) else []:
+        if not isinstance(item, dict):
+            continue
+        metric, label = item.get("metric"), item.get("label")
+        if (not isinstance(metric, str) or not _SNAKE.fullmatch(metric) or metric in seen
+                or not isinstance(label, str) or not label.strip()
+                or item.get("unit") not in UNITS or item.get("window") not in WINDOWS):
+            continue
+        seen.add(metric)
+        numbers.append({"metric": metric, "label": " ".join(label.split())[:40], "unit": item["unit"],
+                        "window": item["window"]})
+    return numbers[:MAX_MEASURES]
+
+
+def _play_source(numbers: list[dict]) -> dict:
+    listed = "; ".join(f"`{n['metric']}` ({n['unit']}, {n['window']}): {n['label']}" for n in numbers)
+    return {"id": PLAY_NUMBERS, "metrics": numbers,
+            "reports": "The numbers this campaign's play saves itself after each of its runs, from its own work: "
+                       f"{listed}. Use one of these metrics with its unit and window; no collector is needed."}
 
 
 def context(home: Path, campaign_id: str) -> dict:
@@ -150,6 +188,7 @@ def context(home: Path, campaign_id: str) -> dict:
     tools = [{"id": tool, "connected": bool(bindings.get(tool)),
               "via": (bindings.get(tool) or {}).get("source"), "reports": SOURCE_READS.get(tool, "")}
              for tool in config.get("integrations", []) if isinstance(tool, str)]
+    numbers = play_numbers(home, {"id": campaign_id, **config})
     return {
         "campaign": {"id": campaign_id, "name": str(config.get("name", campaign_id)),
                      "description": str(config.get("description", ""))[:1200],
@@ -158,9 +197,37 @@ def context(home: Path, campaign_id: str) -> dict:
                      # Only a campaign made from a play gets the key, so other campaigns keep their saved plans.
                      **({"kpis": kpis} if (kpis := _play_kpis(home, {"id": campaign_id, **config})) else {})},
         "tools": tools,
-        "builtin_sources": [{"id": PUBLICATIONS, "reports": SOURCE_READS[PUBLICATIONS]}],
+        "builtin_sources": [{"id": PUBLICATIONS, "reports": SOURCE_READS[PUBLICATIONS]},
+                            *([_play_source(numbers)] if numbers else [])],
         "team": [_agent(home, agent) for agent in config.get("agents", []) if isinstance(agent, str)],
     }
+
+
+def save_play_numbers(home: Path, campaign_id: str, agent_id: str, rows) -> dict:
+    """Save numbers the campaign's play made, for the dashboard. Only an agent of this campaign saves them, and only
+    under the metrics, units and source its play declares; the account is the campaign."""
+    from hermes_cli.oma_campaigns.analytics import save_observations
+
+    _, config = _campaign(home, campaign_id)
+    if agent_id not in config.get("agents", []):
+        raise MonitoringError("Only an agent of this campaign saves its play's numbers.")
+    declared = {number["metric"]: number for number in play_numbers(home, {"id": campaign_id, **config})}
+    if not declared:
+        raise MonitoringError("This campaign's play declares no numbers of its own (kpis.from_play).")
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 100 or any(not isinstance(row, dict) for row in rows):
+        raise MonitoringError("Supply 1–100 rows as a JSON array.")
+    for index, row in enumerate(rows):
+        number = declared.get(row.get("metric"))
+        if row.get("source") != PLAY_NUMBERS or number is None:
+            raise MonitoringError(f"rows[{index}]: use source `{PLAY_NUMBERS}` and one of the play's metrics: "
+                                  f"{', '.join(sorted(declared))}.")
+        if row.get("unit") != number["unit"] or row.get("account") != campaign_id:
+            raise MonitoringError(f"rows[{index}]: `{number['metric']}` is saved in {number['unit']} with the "
+                                  f"campaign id `{campaign_id}` as account.")
+        value = row.get("value")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or abs(value) == float("inf"):
+            raise MonitoringError(f"rows[{index}]: `value` must be a finite number.")
+    return {"campaign_id": campaign_id, "saved": save_observations(home, campaign_id, rows)}
 
 
 def context_digest(value: dict) -> str:
@@ -175,7 +242,7 @@ def _text(item: dict, key: str, limit: int, where: str) -> str:
     return " ".join(value.split())[:limit]
 
 
-def _measure(item, index: int, sources: set[str]) -> dict:
+def _measure(item, index: int, sources: set[str], declared: dict[str, dict]) -> dict:
     where = f"measures[{index}]"
     if not isinstance(item, dict):
         raise MonitoringError(f"{where} must be an object.")
@@ -192,6 +259,14 @@ def _measure(item, index: int, sources: set[str]) -> dict:
         if item.get(key) not in allowed:
             raise MonitoringError(f"{where}: `{key}` must be one of {', '.join(allowed)}.")
         measure[key] = item[key]
+    if measure["source"] == PLAY_NUMBERS:
+        number = declared.get(measure["metric"])
+        if number is None:
+            raise MonitoringError(f"{where}: `{measure['metric']}` is not a number this campaign's play saves; "
+                                  f"use one of {', '.join(sorted(declared))}.")
+        if (measure["unit"], measure["window"]) != (number["unit"], number["window"]):
+            raise MonitoringError(f"{where}: `{measure['metric']}` is saved in {number['unit']}, "
+                                  f"{number['window']}.")
     measure["headline"] = item.get("headline") is True
     return measure
 
@@ -200,11 +275,14 @@ def validate(plan, ctx: dict) -> dict:
     """Return a clean plan, or raise MonitoringError with what to fix."""
     if not isinstance(plan, dict):
         raise MonitoringError("Reply with one JSON object.")
-    sources = {tool["id"] for tool in ctx["tools"] if tool["connected"]} | {PUBLICATIONS}
+    declared = {number["metric"]: number for source in ctx.get("builtin_sources", [])
+                if source.get("id") == PLAY_NUMBERS for number in source.get("metrics", [])}
+    sources = ({tool["id"] for tool in ctx["tools"] if tool["connected"]} | {PUBLICATIONS}
+               | ({PLAY_NUMBERS} if declared else set()))
     raw = plan.get("measures")
     if not isinstance(raw, list) or not 3 <= len(raw) <= MAX_MEASURES:
         raise MonitoringError(f"`measures` must list 3 to {MAX_MEASURES} measures.")
-    measures = [_measure(item, index, sources) for index, item in enumerate(raw)]
+    measures = [_measure(item, index, sources, declared) for index, item in enumerate(raw)]
     ids = [measure["id"] for measure in measures]
     if len(set(ids)) != len(ids):
         raise MonitoringError("Each measure needs a unique `id`.")
@@ -336,8 +414,10 @@ def _task_body(plan: dict, campaign_id: str) -> str:
         "- If the source has no data yet, return []. Never return a guess or a placeholder zero.",
         f"Save each with `{CLI} analytics-collector-save {campaign_id} <measure-id> < collector.py`. "
         "A rejected save says why; fix and save again.",
-        f"OMA saves `{PUBLICATIONS}` {' and '.join(f'`{name}`' for name in BUILTIN_METRICS[PUBLICATIONS])} itself, "
-        "so those aren't listed here.",
+        f"OMA saves `{PUBLICATIONS}` {' and '.join(f'`{name}`' for name in BUILTIN_METRICS[PUBLICATIONS])} itself"
+        + (f", and the campaign's play saves its `{PLAY_NUMBERS}` numbers itself"
+           if any(measure["source"] == PLAY_NUMBERS for measure in plan["measures"]) else "")
+        + ", so those aren't listed here.",
         _gap_line(campaign_id),
         "A tool that isn't connected is never a blocker: never block this card or open a card asking the person to "
         "connect it, since Campaign → Tools already shows them every tool that isn't connected; the measure is "
