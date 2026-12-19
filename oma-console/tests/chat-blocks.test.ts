@@ -321,6 +321,28 @@ test("a draft whose time passed says so, with Approve and post now, and Pick a n
   assert.match(card(draft), /<article class="cb-card ds-card cb-draft"[^>]*>.*<div class="cb-preview"><article class="np np-/);
 });
 
+test("a waiting draft can be skipped from the chat: Skip sends its revision, then the workspace is read again", async () => {
+  const sent: Array<[string, string, FormData]> = [];
+  let reads = 0;
+  const state = session({ campaigns: [connectedListening], draft: { campaignId: "buying-intent", item: draft } });
+  const blockActions: ChatBlockActions = { ...actions, updatePublication: async (campaignId, id, _previous, form) => {
+    sent.push([campaignId, id, form]);
+    return { message: "Skipped. OMA tells the team why, so the next drafts change." };
+  } };
+  const { html, drawn } = watching(() => render(createElement(DraftPreview, { campaignId: "buying-intent", publicationId: draftId }),
+    state, () => { reads += 1; }, blockActions));
+  assert.match(html, /<button data-tone="white" data-size="sm" class="ds-cushion" type="button"><svg[^]*?<\/svg>Skip<\/button>/);
+  const skip = drawn.find(({ props }) => typeof props.send === "function" && typeof props.onDone === "function");
+  assert.deepEqual(skip?.props.draft, { id: draftId, revision: 2, platform: "reddit", media: 0 });
+  const form = new FormData();
+  form.set("operation", "skip");
+  await (skip!.props.send as (form: FormData) => Promise<unknown>)(form);
+  assert.deepEqual(sent.map(([campaignId, id]) => [campaignId, id]), [["buying-intent", draftId]]);
+  (skip!.props.onDone as (line: string) => void)("Skipped. OMA tells the team why, so the next drafts change.");
+  assert.equal(reads, 1, "the next draft, if any, takes its place");
+  shows(render(createElement(Tip, { tip: "approving" }), session()), "<strong>Skip</strong> stops it. Say why, and the next drafts change.");
+});
+
 test("the tip on approving is true for a draft whose time passed, and leaves a done line once closed", () => {
   const html = render(createElement(Tip, { tip: "approving" }), session());
   shows(html, "sends it at its planned time, or soon if it has none or that time has passed.");

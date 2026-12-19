@@ -180,6 +180,8 @@ test("shows what needs the reviewer: missing tools, then one deck with the listi
   assert.match(drafts, /<a[^>]*class="ds-cushion cmp-act" href="\/campaigns\/launch\/drafts\/p-reddit"><svg[^]*?<\/svg>Edit<\/a>/,
     "Edit opens the draft's own editor");
   assert.match(drafts, /<input type="hidden" name="operation" value="approve"\/><input type="hidden" name="revision" value="3"\/>/);
+  assert.match(drafts, /<button data-tone="white" data-size="md" class="ds-cushion cmp-act" type="button"><svg[^]*?<\/svg>Skip<\/button><form/,
+    "Skip sits with Edit, before Approve");
   assert.equal(drafts.match(/class="cmp-dlayer"/g)?.length, 2, "two more drafts stack under the card");
   assert.match(drafts, /href="\/campaigns\/launch\?view=activity"[^>]*>See all activity</);
 

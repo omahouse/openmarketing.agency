@@ -1,7 +1,7 @@
 /**
- * The reviewer's no for a publication that hasn't gone out: a draft awaiting approval, one approved but not sent yet,
- * or one that failed. After the reviewer confirms, it leaves the campaign with its publisher card, so it never goes out.
- * OMA keeps it: History shows it and can put it back.
+ * Cancel for a publication that hasn't gone out: one approved but not sent yet, or one that failed. After the reviewer
+ * confirms, it leaves the campaign with its publisher card, so it never goes out. OMA keeps it: History shows it and can
+ * put it back. A draft that waits for approval is skipped instead (SkipDraft), with why if the owner says.
  */
 
 "use client";
@@ -19,14 +19,13 @@ export function canDelete({ status, deliveryState }: Pick<CampaignPublication, "
 }
 
 const questions: Partial<Record<CampaignPublication["status"], string>> = {
-  pending_approval: "Reject this draft? It won’t go out. You can put it back from History.",
   approved: "Cancel this approved post? It comes off the schedule and won’t go out. You can put it back from History.",
   failed: "Cancel this post? OMA stops trying to send it. You can put it back from History.",
 };
 
-export function DeletePublication({ campaignId, publication, label = "Cancel", className = "cb wh q-cush", onDone, onError }: {
+export function DeletePublication({ campaignId, publication, className = "cb wh q-cush", onDone, onError }: {
   campaignId: string; publication: Pick<CampaignPublication, "id" | "revision" | "status" | "deliveryState">;
-  label?: "Cancel" | "Reject"; className?: string;
+  className?: string;
   onDone: (message: string) => void;
   /** Says why it couldn't be deleted, where the detail shows its other problems; an empty message clears it. */
   onError: (message: string) => void;
@@ -44,11 +43,10 @@ export function DeletePublication({ campaignId, publication, label = "Cancel", c
       const outcome = await updateCampaignPublicationAction(campaignId, publication.id, {}, form)
         .catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
       if (outcome.error) return onError(outcome.error);
-      onDone(label === "Reject" ? "Rejected. It won’t go out. You can put it back from History."
-        : outcome.message ?? "Cancelled. It won’t go out.");
+      onDone(outcome.message ?? "Cancelled. It won’t go out.");
     });
   }
 
   return <button type="button" className={className} disabled={busy} onClick={remove}>
-    <Ban size={15} aria-hidden="true" />{busy ? (label === "Reject" ? "Rejecting…" : "Cancelling…") : label}</button>;
+    <Ban size={15} aria-hidden="true" />{busy ? "Cancelling…" : "Cancel"}</button>;
 }

@@ -16,6 +16,7 @@ import { ArrowUpRight, Check, MessageSquare, Pencil, RotateCcw } from "lucide-re
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { NativePreview, characterBudget, editsInPlace, titleBudget } from "@/components/native-preview";
+import { SkipDraft } from "@/components/skip-draft";
 import { canEditCopy } from "@/components/publication-editor";
 import { useNow } from "@/components/use-now";
 import { goesOutAt, missedTime } from "@/lib/campaign-overview";
@@ -73,7 +74,7 @@ function localInput(instant: Date) {
 }
 
 /** The release time, with a way to change it in the reviewer's own time zone, to send it now, and the draft's other
- * quiet actions after them, such as Reject. */
+ * quiet actions after them, such as Skip. */
 function Timing({ item, busy, run, late = false, children }: {
   item: CampaignPublication; busy: boolean; run: (form: Record<string, string>, done: (message?: string) => void) => void;
   /** Its time passed while it waited for approval. Approve sends it now, so this offers a new time instead of Post now. */
@@ -184,6 +185,10 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     });
   }
 
+  // The owner's no, with why if they say: OMA keeps the reason and tells the team lead.
+  const skip = <SkipDraft draft={{ id, revision, platform: publication.platform, media: content.media.length }}
+    send={(form) => updateCampaignPublicationAction(campaignId, id, {}, form)} onDone={onDone} />;
+
   async function ask(note: string) {
     setSending(true);
     setError("");
@@ -233,9 +238,7 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     {isSubmission(publication) && !keylessRoutes.has(publication.platform) && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />}
 
     {why && rationale && <p className="why">{rationale}</p>}
-    {pending && person && <div className="ap-acts">
-      <DeletePublication campaignId={campaignId} publication={publication} label="Reject" className="qb ap-reject" onDone={onDone} onError={setError} />
-    </div>}
+    {pending && person && <div className="ap-acts">{skip}</div>}
     {asking && <AskBox label="What should change?" placeholder="What should change?" busy={sending} onSend={ask} autoFocus />}
     {choosing && <p className="ap-account">
       <label htmlFor={accountField}>Post from</label>
@@ -279,8 +282,7 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
       {canDelete(publication) && <DeletePublication campaignId={campaignId} publication={publication} className="cb wh q-cush ml" onDone={onDone} onError={setError} />}
     </div>}
     {!person && (pending || publication.scheduleEditable || publication.canPostNow) && <Timing item={publication} busy={busy} run={run} late={late}>
-      {pending && <DeletePublication campaignId={campaignId} publication={publication} label="Reject" className="qb ap-reject"
-        onDone={onDone} onError={setError} />}
+      {pending && skip}
     </Timing>}
     {error && <p role="alert" className="ds-problem">{error}</p>}
     {notice && <p role="status" className="ap-note">{notice}</p>}

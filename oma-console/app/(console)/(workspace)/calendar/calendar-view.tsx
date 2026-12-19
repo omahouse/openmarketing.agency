@@ -6,8 +6,10 @@ import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { Cushion } from "@/components/design-system";
 import { OpenStepNote } from "@/components/open-step-note";
+import { SkipDraft } from "@/components/skip-draft";
 import { approvalPath } from "@/lib/console-links";
 import { deliveryLabels, deliveryStatus } from "@/lib/delivery-state";
 import type { OpenStep } from "@/lib/first-session";
@@ -207,9 +209,11 @@ export function PublicationDetail({ item, zone, full, onClose }: {
       {canUnapprove({ status: item.status, human: item.approvalSource === "human", delivery: item.delivery,
         deliveryState: item.deliveryState }) && <UndoApproval campaignId={item.campaignId} id={item.id} revision={item.revision}
         scheduleVersion={item.scheduleVersion} className="cb wh" onDone={onClose} />}
-      {cancellable && canDelete(cancellable) && <DeletePublication campaignId={item.campaignId} publication={cancellable}
-        label={item.status === "pending_approval" ? "Reject" : "Cancel"} className="cb wh"
-        onDone={() => { onClose(); router.refresh(); }} onError={setProblem} />}
+      {item.status === "pending_approval" ? <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform,
+        media: item.mediaCount }} className="cb wh" send={(form) => updateCampaignPublicationAction(item.campaignId, item.id, {}, form)}
+        onDone={() => { onClose(); router.refresh(); }} />
+        : cancellable && canDelete(cancellable) && <DeletePublication campaignId={item.campaignId} publication={cancellable}
+          className="cb wh" onDone={() => { onClose(); router.refresh(); }} onError={setProblem} />}
       {item.url && <Cushion asChild size="control"><a href={item.url} target="_blank" rel="noreferrer">View live <ArrowUpRight size={16} strokeWidth={2.4} aria-hidden="true" /></a></Cushion>}
     </div>
     {problem && <p role="alert" className="ds-problem">{problem}</p>}
