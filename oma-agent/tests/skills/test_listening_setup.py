@@ -87,3 +87,15 @@ def test_the_owner_hours_and_the_market_survive_a_profile_apply():
 def test_wrong_markets_and_hours_are_refused(market, hours):
     with pytest.raises(ValueError):
         apply_profile.set_market(apply_profile.apply(PROFILES, VENUES, "ecommerce"), market=market, hours=hours)
+
+
+def test_the_listening_roles_have_the_hours_check():
+    """The scout's listening jobs run apply_profile.py --hours-now first, so the scout carries listening-setup."""
+    import hermes_yaml as yaml
+
+    play = yaml.safe_load((SKILL.parents[1] / "oma/oma-campaigns/plays/buying-intent-listening/play.yaml")
+                          .read_text(encoding="utf-8"))
+    skills = {role["role"]: role.get("skills") or [] for role in play["roster"]}
+    for job in play["jobs"]:
+        if any("--hours-now" in check for check in job["checks"]):
+            assert "listening-setup" in skills[job["owner"]], job["id"]
