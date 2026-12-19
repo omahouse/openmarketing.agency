@@ -252,9 +252,10 @@ export async function updateCampaignPublicationAction(
       const note = form.get("note");
       const why = form.getAll("why");
       const words = typeof note === "string" ? note.trim() : "";
-      await skipCampaignPublication(campaignId, publicationId, { revision: reviewed.revision, approver: user.id, why,
-        ...(words && { note: words }) });
-      return { message: skippedLine(why.length > 0 || Boolean(words)) };
+      const skipped = await skipCampaignPublication(campaignId, publicationId, { revision: reviewed.revision, approver: user.id,
+        why, ...(words && { note: words }), ...(form.get("remake") === "true" && { remake: true }) });
+      // oma-agent says whether the team makes a better one (not for a draft it already made again, or without a why).
+      return { message: skippedLine(why.length > 0 || Boolean(words), skipped.remake === true) };
     }
     if (operation === "restore") {
       await restoreCampaignPublication(campaignId, publicationId, { approver: user.id });

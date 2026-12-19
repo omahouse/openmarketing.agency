@@ -25,6 +25,7 @@ import type { changeCampaignRunAction, updateCampaignPublicationAction } from "@
 import { ChannelMark, Cushion } from "@/components/design-system";
 import { NativePreview, PlatformMark } from "@/components/native-preview";
 import { SkipDraft } from "@/components/skip-draft";
+import { remadeLine } from "@/lib/skip-reasons";
 import { useNow } from "@/components/use-now";
 import { draftLabels, goesOutAt, missedTime, wasDueAt } from "@/lib/campaign-overview";
 import { approvalPath, askAboutDraftPath, campaignPath, draftEditorPath } from "@/lib/console-links";
@@ -519,6 +520,7 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
       {head(item.platform, title, when)}
       <div className="cb-preview"><NativePreview item={item} /></div>
       <div className="cb-foot">
+        {item.remadeAfter && <p className="cb-hint">{remadeLine(item.remadeAfter)}</p>}
         {person && <p className="cb-hint">{youPostWhy(item)}</p>}
         {late && <p className="ds-warn">{late}</p>}
         {item.needsConnection
@@ -543,7 +545,8 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
           <MessageSquare size={15} aria-hidden="true" />Ask for changes</Link></Cushion>
         <Cushion asChild size="sm" tone="white"><Link href={draftEditorPath(campaignId, item.id)}>
           <Pencil size={15} aria-hidden="true" />Edit</Link></Cushion>
-        <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length }} cushion="sm"
+        <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
+          remade: Boolean(item.remadeAfter) }} cushion="sm"
           send={(form) => actions.updatePublication(campaignId, item.id, {}, form)}
           onDone={(line) => { setSkipped({ platform: item.platform, title, line }); refresh(); }} />
         {result.error && !approving && <p className="ds-problem" role="alert">{result.error}</p>}

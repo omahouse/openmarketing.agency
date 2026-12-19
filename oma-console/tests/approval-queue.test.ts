@@ -218,6 +218,11 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   assert.match(html, /<div class="ap-time">[^]*?<button type="button" class="qb ap-reject"><svg[^]*?<\/svg>Skip<\/button>/,
     "the reviewer can say no as well as yes");
   assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Approve<\/button>/);
+  assert.doesNotMatch(html, /Remade after/);
+  // Made again after the owner skipped an earlier one: the draft says so, in their reasons.
+  const remade = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Product Launch", skipped: 0,
+    items: [{ ...xReply, remadeAfter: { why: ["too_salesy"], note: "Feels like an ad." } }] }] }));
+  assert.match(remade, /<p class="ap-note">Remade after your skip: Too salesy<\/p>/);
 
   const long = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Product Launch", skipped: 0,
     items: [{ ...xReply, content: { text: "word ".repeat(70), media: [] } }] }] }));

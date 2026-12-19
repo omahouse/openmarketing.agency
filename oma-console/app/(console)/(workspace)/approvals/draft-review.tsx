@@ -17,6 +17,7 @@ import { ArrowUpRight, Check, MessageSquare, Pencil, RotateCcw } from "lucide-re
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { NativePreview, characterBudget, editsInPlace, titleBudget } from "@/components/native-preview";
 import { SkipDraft } from "@/components/skip-draft";
+import { remadeLine } from "@/lib/skip-reasons";
 import { canEditCopy } from "@/components/publication-editor";
 import { PublicationNote } from "@/components/publication-note";
 import { useNow } from "@/components/use-now";
@@ -187,7 +188,8 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
   }
 
   // The owner's no, with why if they say: OMA keeps the reason and tells the team lead.
-  const skip = <SkipDraft draft={{ id, revision, platform: publication.platform, media: content.media.length }}
+  const skip = <SkipDraft draft={{ id, revision, platform: publication.platform, media: content.media.length,
+    remade: Boolean(publication.remadeAfter) }}
     send={(form) => updateCampaignPublicationAction(campaignId, id, {}, form)} onDone={onDone} />;
 
   async function ask(note: string) {
@@ -221,6 +223,7 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
       Not posted yet. {publication.platformWait.reason} Approve it to try again {late ? "now" : "at the time below"}, or pick
       another time.</p>}
     {asked && pending && <p className="ap-note" data-tone="asked">You asked for changes to this version. The new one replaces it here when it’s ready.</p>}
+    {pending && publication.remadeAfter && <p className="ap-note">{remadeLine(publication.remadeAfter)}</p>}
 
     {pending && person && <p className="ap-note">{youPostWhy(publication)}{youPostConnectHref(publication, campaignId)
       && <> <Link href={youPostConnectHref(publication, campaignId)}>Connect {platformName(publication.platform)}</Link></>}</p>}

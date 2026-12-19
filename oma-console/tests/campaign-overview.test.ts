@@ -182,6 +182,10 @@ test("shows what needs the reviewer: missing tools, then one deck with the listi
   assert.match(drafts, /<input type="hidden" name="operation" value="approve"\/><input type="hidden" name="revision" value="3"\/>/);
   assert.match(drafts, /<button data-tone="white" data-size="md" class="ds-cushion cmp-act" type="button"><svg[^]*?<\/svg>Skip<\/button><form/,
     "Skip sits with Edit, before Approve");
+  assert.doesNotMatch(drafts, /Remade after/);
+  assert.match(render([{ ...redditReply, remadeAfter: { why: ["weak_facts"], note: "" } }]),
+    /<div class="cmp-dcard-actions"><p class="cmp-note">Remade after your skip: Wrong or weak facts<\/p>/,
+    "a draft made again after a skip says why, first");
   assert.equal(drafts.match(/class="cmp-dlayer"/g)?.length, 2, "two more drafts stack under the card");
   assert.match(drafts, /href="\/campaigns\/launch\?view=activity"[^>]*>See all activity</);
 

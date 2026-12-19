@@ -33,6 +33,10 @@ const task = z.object({
 }).transform((value) => ({ board: value.board, id: value.id, title: value.title, summary: value.summary ?? "",
   role: value.role ?? "", askedByPerson: value.asked_by_person }));
 
+/** The draft the team made again after the owner skipped one and asked for a better one, and where it stands now
+ * (`stopped` when the owner skipped it too). */
+const remake = z.object({ id: z.string().regex(/^[a-f0-9]{32}$/), status: z.string().max(32) });
+
 export const historyItem = z.object({
   key: z.string().min(1).max(220), at: z.string().datetime({ offset: true }), event: z.enum(historyEvents),
   actor: z.enum(["person", "oma"]), by: z.string().max(200).nullish(),
@@ -111,6 +115,15 @@ export function historyDetail(item: HistoryItem) {
   if (item.event === "answered") return item.reason.replace(/^Chose: /, "");
   if (["rejected", "cancelled", "skipped", "failed", "dropped", "resolved"].includes(item.event)) return item.reason;
   return "";
+}
+
+/** What a skipped row says of the better one OMA made from it: a link to it while it is in the campaign, or that the
+ * owner skipped that one too. Never its ID. */
+export function historyRemake(item: HistoryItem, approval: (campaign: string, id: string) => string) {
+  const made = item.event === "skipped" ? item.remadeAs : undefined;
+  if (!made) return null;
+  if (made.status === "stopped") return { line: "OMA made a new one, and you skipped that too." };
+  return { line: "OMA made a new one.", link: { label: "See it", href: approval(item.campaignId, made.id) } };
 }
 
 export type HistoryAction = { kind: "cancel" | "restore" | "review"; label: string } | { kind: "view" | "open"; label: string; href: string };

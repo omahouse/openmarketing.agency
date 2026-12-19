@@ -78,6 +78,9 @@ export const nativeCampaignPublication = z.object({
       posted_at: z.string().optional(), stats: targetStats.optional() }).optional() }).optional(),
   target_type: z.string().optional(), rationale: z.string().optional(), checks: z.array(z.string()).optional(),
   author: z.string().optional(),
+  // Made again after the owner skipped an earlier draft: why they skipped it. Reasons stay plain strings, so one a newer
+  // oma-agent adds never hides the draft.
+  remake_of: z.string().optional(), remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).optional(),
   approval: z.object({ revision: publicationRevision, source: z.enum(["human", "automatic"]), by: z.string().nullable(), at: z.string() }).nullable(),
   // note: the publisher's one sentence for the owner when it went out in another form than approved.
   result: z.object({ provider_id: z.string(), url: z.string().optional(), published_at: z.string(), note: publicationNoteField })
@@ -1386,9 +1389,10 @@ export async function editWorkspacePublication(id: string, item: string,
 }
 
 /** Deletes a publication that hasn't gone out, with its publisher card, so it never goes out. `skip` is the owner's
- * Skip of a draft that waits for them, with why when they said it. */
+ * Skip of a draft that waits for them, with why when they said it and whether the team makes a better one; the answer's
+ * `remake` says whether it does. */
 export async function deleteWorkspacePublication(id: string, item: string,
-  body: { revision: number; approver: string; reason?: string; skip?: { why?: string[]; note?: string } }) {
+  body: { revision: number; approver: string; reason?: string; skip?: { why?: string[]; note?: string; remake?: true } }) {
   if (!publicationId.safeParse(item).success) throw new WorkspaceRequestError(404, "Publication not found.");
   let reply: unknown;
   try {
@@ -1403,9 +1407,15 @@ export async function deleteWorkspacePublication(id: string, item: string,
       && error.message === "Invalid publication update request.") {
       throw new WorkspaceRequestError(501, "This OMA can’t skip drafts yet. Update OMA, then try again.");
     }
+    // An agent from before "Make a better one" refuses `remake`.
+    if (body.skip?.remake && error instanceof WorkspaceRequestError && error.status === 422
+      && error.message.startsWith("Send the skip as")) {
+      throw new WorkspaceRequestError(501, "This OMA can’t make a better one yet. Untick “Make a better one”, or update OMA.");
+    }
     throw error;
   }
-  const result = z.object({ id: z.string(), revision: z.number(), deleted: z.literal(true) }).safeParse(reply);
+  const result = z.object({ id: z.string(), revision: z.number(), deleted: z.literal(true), remake: z.boolean().optional() })
+    .safeParse(reply);
   if (!result.success || result.data.id !== item || result.data.revision !== body.revision) {
     throw new WorkspaceRequestError(502, "The agent workspace returned an invalid publication update.");
   }

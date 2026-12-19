@@ -11,6 +11,7 @@ import { Cushion } from "@/components/design-system";
 import { OpenStepNote } from "@/components/open-step-note";
 import { PublicationNote } from "@/components/publication-note";
 import { SkipDraft } from "@/components/skip-draft";
+import { remadeLine } from "@/lib/skip-reasons";
 import { approvalPath } from "@/lib/console-links";
 import { deliveryLabels, deliveryStatus } from "@/lib/delivery-state";
 import type { OpenStep } from "@/lib/first-session";
@@ -212,7 +213,7 @@ export function PublicationDetail({ item, zone, full, onClose }: {
         deliveryState: item.deliveryState }) && <UndoApproval campaignId={item.campaignId} id={item.id} revision={item.revision}
         scheduleVersion={item.scheduleVersion} className="cb wh" onDone={onClose} />}
       {item.status === "pending_approval" ? <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform,
-        media: item.mediaCount }} className="cb wh" send={(form) => updateCampaignPublicationAction(item.campaignId, item.id, {}, form)}
+        media: item.mediaCount, remade: Boolean(item.remadeAfter) }} className="cb wh" send={(form) => updateCampaignPublicationAction(item.campaignId, item.id, {}, form)}
         onDone={() => { onClose(); router.refresh(); }} />
         : cancellable && canDelete(cancellable) && <DeletePublication campaignId={item.campaignId} publication={cancellable}
           className="cb wh" onDone={() => { onClose(); router.refresh(); }} onError={setProblem} />}

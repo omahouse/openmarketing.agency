@@ -1,7 +1,8 @@
 /**
  * Skip for a draft that waits for the owner's OK. The button opens "Why skip it?": a few quick reasons and a line for
  * their own words, both optional, and "Skip without a reason" is one click. The draft doesn't go out; History keeps it
- * and Put back brings it back. A reason goes to the campaign's team lead at once, so the next drafts change.
+ * and Put back brings it back. A reason goes to the campaign's team lead at once, so the next drafts change, and "Make
+ * a better one" (ticked for a reason about the draft itself) has the team make it again, once.
  * The action that sends it is passed in, so this component never loads the server modules.
  */
 
@@ -11,7 +12,9 @@ import { useId, useState, useTransition } from "react";
 import { Ban } from "lucide-react";
 
 import { Cushion, HarborDialog, type CushionSize } from "@/components/design-system";
-import { maxSkipNote, skipChoices, skipForm, skippedLine, type SkipReason, type SkippableDraft } from "@/lib/skip-reasons";
+import {
+  maxSkipNote, remakeByDefault, skipChoices, skipForm, skippedLine, type SkipReason, type SkippableDraft,
+} from "@/lib/skip-reasons";
 
 type Outcome = { error?: string; message?: string };
 
@@ -41,13 +44,14 @@ function SkipDialog({ draft, send, onClose, onDone }: {
 }) {
   const [busy, start] = useTransition();
   const [problem, setProblem] = useState("");
-  function skip(why: readonly SkipReason[], note: string) {
+  function skip(why: readonly SkipReason[], note: string, remake: boolean) {
     setProblem("");
+    const said = why.length > 0 || Boolean(note.trim());
     start(async () => {
-      const outcome: Outcome = await send(skipForm(draft.revision, why, note))
+      const outcome: Outcome = await send(skipForm(draft.revision, why, note, remake))
         .catch(() => ({ error: "Couldn’t reach OMA. Try again." }));
       if (outcome.error) return setProblem(outcome.error);
-      onDone(outcome.message ?? skippedLine(why.length > 0 || Boolean(note.trim())));
+      onDone(outcome.message ?? skippedLine(said, remake));
     });
   }
   return <HarborDialog title="Why skip it?" description="It won’t go out. You can put it back from History." busy={busy}
@@ -56,15 +60,19 @@ function SkipDialog({ draft, send, onClose, onDone }: {
   </HarborDialog>;
 }
 
-/** The dialog's body: the quick reasons to pick any of, a line for the owner's own words, and the two ways to skip. */
+/** The dialog's body: the quick reasons to pick any of, a line for the owner's own words, "Make a better one", and the
+ * two ways to skip. */
 export function SkipReasons({ draft, busy, problem, onSkip }: {
-  draft: Pick<SkippableDraft, "platform" | "media">; busy: boolean; problem: string;
-  onSkip: (why: readonly SkipReason[], note: string) => void;
+  draft: Pick<SkippableDraft, "platform" | "media" | "remade">; busy: boolean; problem: string;
+  onSkip: (why: readonly SkipReason[], note: string, remake: boolean) => void;
 }) {
   const noteId = useId();
   const [why, setWhy] = useState<SkipReason[]>([]);
   const [note, setNote] = useState("");
+  // Untouched, "Make a better one" follows the reasons and words; once the owner ticks or unticks it, their choice stays.
+  const [chosen, setChosen] = useState<boolean | null>(null);
   const said = why.length > 0 || Boolean(note.trim());
+  const remake = !draft.remade && (chosen ?? remakeByDefault(why, note));
   const toggle = (key: SkipReason) => setWhy((picked) => picked.includes(key) ? picked.filter((one) => one !== key) : [...picked, key]);
   return <div className="ds-group">
     <div className="ds-toggles" role="group" aria-label="Reasons">
@@ -76,10 +84,14 @@ export function SkipReasons({ draft, busy, problem, onSkip }: {
       <textarea id={noteId} className="ds-input" rows={3} maxLength={maxSkipNote} value={note} disabled={busy}
         placeholder="What would make it right?" onChange={(event) => setNote(event.target.value)} />
     </div>
+    {draft.remade
+      ? <p className="ds-hint">OMA already made this one again after your last skip. Skip it, and OMA leaves the idea out.</p>
+      : <label className="ds-check"><input type="checkbox" checked={remake} disabled={busy}
+        onChange={(event) => setChosen(event.target.checked)} />Make a better one</label>}
     {problem && <p className="ds-problem" role="alert">{problem}</p>}
     <div className="ds-dialog-foot">
-      <Cushion type="button" size="control" disabled={busy} onClick={() => onSkip([], "")}>Skip without a reason</Cushion>
-      <Cushion type="button" tone="navy" size="control" disabled={busy || !said} onClick={() => onSkip(why, note)}>
+      <Cushion type="button" size="control" disabled={busy} onClick={() => onSkip([], "", false)}>Skip without a reason</Cushion>
+      <Cushion type="button" tone="navy" size="control" disabled={busy || !said} onClick={() => onSkip(why, note, remake && said)}>
         {busy ? "Skipping…" : "Skip"}</Cushion>
     </div>
   </div>;

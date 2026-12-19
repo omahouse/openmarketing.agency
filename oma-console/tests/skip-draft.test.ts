@@ -12,7 +12,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { skipChoices, skipForm, skippedLine } from "../lib/skip-reasons";
+import { remadeLine, remakeByDefault, skipChoices, skipForm, skippedLine } from "../lib/skip-reasons";
 import type { CalendarPublication } from "../lib/server/agent-publications";
 
 const require = createRequire(import.meta.url);
@@ -116,7 +116,8 @@ test("Why skip it? offers the reasons to pick, a line for the owner's words, and
   const click = (label: string) => (buttons.find(({ props }) => props.children === label)!.props.onClick as () => void)();
   click("Skip");
   click("Skip without a reason");
-  assert.deepEqual(said, [[["too_salesy"], "Feels like an ad."], [[], ""]]);
+  assert.deepEqual(said, [[["too_salesy"], "Feels like an ad.", true], [[], "", false]],
+    "Too salesy ticks Make a better one; skipping without a reason never asks for one");
 
   const refused = renderToStaticMarkup(createElement(SkipReasons, { draft, busy: true,
     problem: "This OMA can’t skip drafts yet. Update OMA, then try again.", onSkip() {} }));
@@ -245,4 +246,155 @@ test("Skip asks oma-agent to delete the draft with the owner's reasons and words
     return form;
   })()), { message: "It won’t go out. You can put it back from History." });
   assert.deepEqual(calls.at(-1)?.body, { revision: 2, approver: "owner" });
+});
+
+// "Make a better one": the team makes the same work again, once, fixing what the owner said.
+
+test("Make a better one starts ticked for a reason about the draft itself, and the owner can untick it", () => {
+  for (const key of ["off_brand", "weak_facts", "weak_media", "too_salesy", "wrong_place", "bad_timing"] as const) {
+    assert.equal(remakeByDefault([key]), true, key);
+  }
+  assert.equal(remakeByDefault([]), false, "no reason, no remake");
+  assert.equal(remakeByDefault(["other"]), false, "Other alone says nothing to fix");
+  assert.equal(remakeByDefault(["other", "too_salesy"]), true);
+  assert.equal(remakeByDefault([], "very basic video, why the black background?"), true, "the owner's words: the team lead decides");
+  assert.equal(remakeByDefault(["other"], "the picture is blurry"), true);
+  assert.equal(remakeByDefault([], "   "), false, "blank words are no words");
+
+  /** The dialog's body with its state (reasons, words, the owner's own tick or null), what it draws and what Skip says. */
+  function body(state: unknown[], remade = false) {
+    let call = 0;
+    const said: unknown[] = [];
+    const ticked: unknown[] = [];
+    const { html, drawn } = withHooks({
+      useState: (initial: unknown) => {
+        const index = call++;
+        return [index < state.length ? state[index] : initial, (value: unknown) => { if (index === 2) ticked.push(value); }];
+      },
+    }, () => watching(() => renderToStaticMarkup(createElement(SkipReasons, { draft: { ...draft, remade }, busy: false,
+      problem: "", onSkip: (...args: unknown[]) => { said.push(args); } }))));
+    const skip = drawn.find(({ props }) => props.children === "Skip" && typeof props.onClick === "function");
+    (skip!.props.onClick as () => void)();
+    return { html, said: said[0], drawn, ticked };
+  }
+  const box = (html: string) => html.match(/<label class="ds-check"><input type="checkbox"[^>]*\/>Make a better one<\/label>/)?.[0];
+
+  assert.equal(box(body([[], "", null]).html), '<label class="ds-check"><input type="checkbox"/>Make a better one</label>',
+    "shown from the start, unticked until a reason is picked");
+  const salesy = body([["too_salesy"], "", null]);
+  assert.equal(box(salesy.html), '<label class="ds-check"><input type="checkbox" checked=""/>Make a better one</label>');
+  assert.deepEqual(salesy.said, [["too_salesy"], "", true]);
+  const input = salesy.drawn.find(({ type, props }) => type === "input" && props.type === "checkbox");
+  (input!.props.onChange as (event: unknown) => void)({ target: { checked: false } });
+  assert.deepEqual(salesy.ticked, [false], "unticking is the owner's choice, kept whatever they pick next");
+
+  assert.deepEqual(body([["too_salesy"], "", false]).said, [["too_salesy"], "", false], "unticked: nothing is made again");
+  assert.deepEqual(body([["other"], "", null]).said, [["other"], "", false], "Other alone: nothing to fix");
+  assert.deepEqual(body([["other"], "Use our new logo.", null]).said, [["other"], "Use our new logo.", true],
+    "the owner's words tick it; the team lead reads them");
+  assert.deepEqual(body([[], "Very basic video. Why the black background?", null]).said,
+    [[], "Very basic video. Why the black background?", true], "words alone tick it too");
+  assert.deepEqual(body([["other"], "Use our new logo.", false]).said, [["other"], "Use our new logo.", false],
+    "the owner may untick it");
+  assert.deepEqual(body([[], "", true]).said, [[], "", false], "a tick with nothing said asks for nothing");
+
+  // A draft OMA already made again: no third one, and the owner reads why.
+  const again = body([["off_brand"], "", null], true);
+  assert.equal(box(again.html), undefined);
+  assert.match(again.html, /<p class="ds-hint">OMA already made this one again after your last skip\. Skip it, and OMA leaves the idea out\.<\/p>/);
+  assert.deepEqual(again.said, [["off_brand"], "", false]);
+  assert.doesNotMatch(again.html, /[a-f0-9]{32}/, "no ids in the dialog");
+});
+
+test("the Skip form carries remake only when it is ticked and the owner said why", () => {
+  assert.deepEqual([...skipForm(2, ["too_salesy"], " Feels like an ad. ", true).entries()], [["operation", "skip"],
+    ["revision", "2"], ["why", "too_salesy"], ["note", "Feels like an ad."], ["remake", "true"]]);
+  assert.deepEqual([...skipForm(2, ["too_salesy"], "", false).entries()], [["operation", "skip"], ["revision", "2"],
+    ["why", "too_salesy"]], "unticked, the field stays out, as from a Console before it");
+  assert.deepEqual([...skipForm(2, [], " ", true).entries()], [["operation", "skip"], ["revision", "2"]]);
+  assert.equal(skippedLine(true, true), "Skipped. OMA makes a better one and sends it to you to approve.");
+  assert.equal(skippedLine(true, false), "Skipped. OMA tells the team why, so the next drafts change.");
+  assert.equal(skippedLine(false, true), "Skipped. It won’t go out. You can put it back from History.");
+});
+
+test("Skip sends remake: true to oma-agent, and says a better one comes only when oma-agent makes one", async (t) => {
+  stub(t, "../lib/dal.ts", { requireUser: async () => ({ id: "owner" }) });
+  stub(t, "../lib/server/agent-setup.ts", { requireAgentSetup: () => {}, completeAgentSetup: () => {}, needsAgentSetup: () => false });
+  stub(t, "../lib/server/project-setup.ts", { isProjectSetupComplete: () => true, readProjectSetup: () => null });
+  stub(t, "../lib/server/analytics.ts", { prepareCampaignDashboard: async () => ({}) });
+  stub(t, require.resolve("next/cache"), { revalidatePath: () => {} });
+  const actions = require.resolve("../app/actions/workspace.ts");
+  delete require.cache[actions];
+  t.after(() => { delete require.cache[actions]; });
+  const { updateCampaignPublicationAction } = require(actions) as typeof import("../app/actions/workspace");
+  const { skipCampaignPublication } = await import("../lib/server/agent-publications");
+
+  // This oma-agent makes it again unless the draft was a remake already; `old` is one from before "Make a better one".
+  let remade = false;
+  let old = false;
+  const calls = await agent(t, (body) => {
+    const skip = body.skip as Record<string, unknown>;
+    if (old && "remake" in skip) return [422, { message: 'Send the skip as {"why": [...], "note": "..."}; both are optional.' }];
+    return [200, { id, revision: body.revision, deleted: true, stopped: "skipped", remake: skip.remake === true && !remade }];
+  });
+
+  assert.deepEqual(await updateCampaignPublicationAction("demo", id, {}, skipForm(2, ["too_salesy"], "Feels like an ad.", true)),
+    { message: "Skipped. OMA makes a better one and sends it to you to approve." });
+  assert.deepEqual(calls[0].body, { revision: 2, approver: "owner",
+    skip: { why: ["too_salesy"], note: "Feels like an ad.", remake: true } });
+  assert.deepEqual(await updateCampaignPublicationAction("demo", id, {}, skipForm(2, ["too_salesy"], "", false)),
+    { message: "Skipped. OMA tells the team why, so the next drafts change." });
+  assert.deepEqual(calls[1].body, { revision: 2, approver: "owner", skip: { why: ["too_salesy"] } });
+  remade = true;
+  assert.deepEqual(await updateCampaignPublicationAction("demo", id, {}, skipForm(2, ["off_brand"], "", true)),
+    { message: "Skipped. OMA tells the team why, so the next drafts change." }, "oma-agent's answer decides the line");
+  // Nothing said: remake never goes, whatever the caller sends.
+  await skipCampaignPublication("demo", id, { revision: 2, approver: "owner", why: [], remake: true });
+  assert.deepEqual(calls.at(-1)?.body, { revision: 2, approver: "owner", skip: {} });
+
+  // An oma-agent from before "Make a better one" refuses the field: the owner reads what to do.
+  old = true;
+  assert.deepEqual(await updateCampaignPublicationAction("demo", id, {}, skipForm(2, ["bad_timing"], "", true)),
+    { error: "This OMA can’t make a better one yet. Untick “Make a better one”, or update OMA." });
+  assert.deepEqual(await updateCampaignPublicationAction("demo", id, {}, skipForm(2, ["bad_timing"], "", false)),
+    { message: "Skipped. OMA tells the team why, so the next drafts change." }, "unticked, it still skips there");
+});
+
+test("a draft made again after a skip says so, in the owner's reasons", async (t) => {
+  assert.equal(remadeLine({ why: ["too_salesy"], note: "Feels like an ad." }), "Remade after your skip: Too salesy");
+  assert.equal(remadeLine({ why: ["off_brand", "weak_facts"], note: "" }), "Remade after your skip: Off-brand, Wrong or weak facts");
+  assert.equal(remadeLine({ why: ["other"], note: "Use our new logo." }), "Remade after your skip: “Use our new logo.”",
+    "Other gives way to the owner's own words");
+  assert.equal(remadeLine({ why: [], note: "x".repeat(100) }), `Remade after your skip: “${"x".repeat(79)}…”`);
+  assert.equal(remadeLine({ why: [], note: "" }), "Remade after your skip");
+
+  // oma-agent's `remade_after` reaches the draft and the calendar; a reason a newer oma-agent adds is left out.
+  const remadeAfter = { why: ["too_salesy", "too_long"], note: "Feels like an ad." };
+  const native = { id, revision: 1, approval: null, result: null, task_id: null, created_at: "t", updated_at: "t",
+    status: "pending_approval", platform: "x", kind: "post", account: { id: "acct", name: "Demo" }, content: { text: "Hi" },
+    remake_of: "b".repeat(32), remade_after: remadeAfter };
+  const calendar = { campaign_id: "demo", campaign_name: "Demo", id, revision: 1, status: "pending_approval", kind: "post",
+    platform: "x", task_id: null, account: null, title: null, excerpt: "Hi", media_count: 0, approval_source: null, url: null,
+    error: null, schedule_version: 1, schedule_editable: true, created_at: "t", updated_at: "t", scheduled_at: null,
+    calendar_at: null, calendar_basis: "unscheduled", remade_after: remadeAfter };
+  let answer: unknown = { campaign_id: "demo", mode: "approve", publications: [native], next_cursor: null };
+  await agent(t, () => [200, answer]);
+  const { loadPublicationCalendar, readCampaignPublication } = await import("../lib/server/agent-publications");
+  const read = await readCampaignPublication("demo", id);
+  assert.deepEqual(read?.remadeAfter, { why: ["too_salesy"], note: "Feels like an ad." });
+  answer = { start: "s", end: "e", truncated: false, unavailable_campaigns: [], publications: [calendar] };
+  const [day] = (await loadPublicationCalendar({ start: "2035-01-01T00:00:00Z", end: "2035-01-20T00:00:00Z" })).publications;
+  assert.deepEqual(day.remadeAfter, { why: ["too_salesy"], note: "Feels like an ad." });
+
+  // The calendar's side panel says so too, and Skip there offers no third one.
+  stub(t, "../app/actions/workspace.ts", { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) });
+  stub(t, "../app/actions/tasks.ts", { answerBlockedTask: async () => ({}) });
+  const view = require.resolve("../app/(console)/(workspace)/calendar/calendar-view.tsx");
+  t.after(() => { delete require.cache[view]; });
+  const { PublicationDetail } = require(view) as typeof import("../app/(console)/(workspace)/calendar/calendar-view");
+  const full = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" });
+  const { html, drawn } = watching(() => render(createElement(PublicationDetail, { item: day, zone: "UTC", full, onClose() {} })));
+  assert.match(html, /<p class="calendar-note">Remade after your skip: Too salesy<\/p><p class="calendar-excerpt">Hi<\/p>/);
+  assert.equal((drawn.find(({ type }) => type === SkipDraft)?.props.draft as { remade?: boolean }).remade, true);
+  assert.doesNotMatch(html.replace(/href="[^"]*"/g, ""), /[a-f0-9]{32}/, "no ids on the card");
 });
