@@ -400,6 +400,8 @@ def test_a_play_number_needs_no_collector_and_is_never_a_gap(home):
     assert monitoring.collected_by_oma(recommended)
     body = monitoring._task_body(plan, "news")
     assert "`recommended`" not in body and "`oma-play` numbers itself" in body
+    # A campaign whose plan has no play numbers keeps its analyst task as it was.
+    assert "oma-play" not in monitoring._task_body(monitoring.validate(PLAN, monitoring.context(home, "news")), "news")
     with pytest.raises(monitoring.MonitoringError, match="never a gap"):
         monitoring.move_to_gap(home, "news", "recommended", "No source.")
 

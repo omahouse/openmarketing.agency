@@ -414,8 +414,10 @@ def _task_body(plan: dict, campaign_id: str) -> str:
         "- If the source has no data yet, return []. Never return a guess or a placeholder zero.",
         f"Save each with `{CLI} analytics-collector-save {campaign_id} <measure-id> < collector.py`. "
         "A rejected save says why; fix and save again.",
-        f"OMA saves `{PUBLICATIONS}` {' and '.join(f'`{name}`' for name in BUILTIN_METRICS[PUBLICATIONS])} itself, "
-        f"and the campaign's play saves its `{PLAY_NUMBERS}` numbers itself, so those aren't listed here.",
+        f"OMA saves `{PUBLICATIONS}` {' and '.join(f'`{name}`' for name in BUILTIN_METRICS[PUBLICATIONS])} itself"
+        + (f", and the campaign's play saves its `{PLAY_NUMBERS}` numbers itself"
+           if any(measure["source"] == PLAY_NUMBERS for measure in plan["measures"]) else "")
+        + ", so those aren't listed here.",
         _gap_line(campaign_id),
         "A tool that isn't connected is never a blocker: never block this card or open a card asking the person to "
         "connect it, since Campaign → Tools already shows them every tool that isn't connected; the measure is "
