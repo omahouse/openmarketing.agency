@@ -46,6 +46,7 @@ _SCAFFOLD_TAIL = (
 # Fingerprints of earlier normalized root starters, including the previous branding.
 # Match exactly so a user-edited persona is never replaced.
 _PREVIOUS_OMA_SOUL_SHA256 = frozenset({
+    "75be33e51ac3b6dd3a7fe0d125af027d8cd432e3aef268ebdde9ac8c38a6fde9",
     "238130a46cebbda8440d66491efa280d6fb9e7b6cca9c04567a9847bb49afd74",
     "3c1ad6dfa54bd14191da512a3741103be4b0c92699d17a1a8b2a850a6b7ea14d",
     "2413ec788d736adeb53543b572b4916d6f65b61771e2e644866b7aa5bc3856c8",
