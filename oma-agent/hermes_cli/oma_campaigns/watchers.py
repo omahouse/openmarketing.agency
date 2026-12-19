@@ -5,9 +5,9 @@ Each watcher is `watchers/<tool>.py` in the campaign folder and defines `check(c
 sandbox (`watcher_child`), reaching providers only through `ctx.tool` on the orchestrator's MCP routes, and returns
 new items plus a checkpoint. OMA's test replays the last day of real activity, runs it quietly, and checks that a
 changed response format makes it raise; only tested, unchanged code whose tool connection still matches runs on
-schedule. New items become one card for the orchestrator; failures become a daily repair card. OMA asks the
-orchestrator for a watcher whenever a tool is connected or its connection changes, and retires watchers of tools
-that are no longer connected.
+schedule. New items become one card for the orchestrator; a watcher that fails two scheduled runs in a row becomes a
+daily repair card. OMA asks the orchestrator for a watcher whenever a tool is connected or its connection changes,
+and retires watchers of tools that are no longer connected.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -41,6 +41,9 @@ KINDS = ("message", "comment", "mention", "reply", "review", "order", "form", "e
 MAX_ITEMS, MAX_CHECKPOINT, MAX_SUMMARY, MAX_OUTPUT, TIMEOUT = 50, 16_000, 500, 1024 * 1024, 120
 REPLAY_HOURS, REPLAY_RUNS, QUIET_RUNS, QUIET_BUDGET = 24, 30, 2, 10
 SEEN, PARALLEL = 500, 4
+# A single failure is often a restart or a short outage, and the next run retries by itself: a watcher asks for a
+# repair only when this many of its runs in a row have failed.
+REPAIR_AFTER = 2
 SETUP_AUTHOR, ACTIVITY_AUTHOR, REPAIR_AUTHOR = "oma-activity-setup", "oma-activity", "oma-activity-repair"
 # The board dispatches by priority, then age: setup cards wait behind the campaign's own work (priority 0).
 SETUP_PRIORITY = -1
@@ -338,7 +341,8 @@ def try_watcher(home: Path, campaign_id: str, tool: str, profile: Path | None = 
         # Scheduled runs continue from where the test stopped, so history is never reported as new.
         status[tool] = {**entry, "code": _digest(code), "binding": binding, "tested": True, "tested_at": _stamp(now),
                         "error": None, "checkpoint": checkpoint, "seen": [item["id"] for item in replayed][-SEEN:],
-                        "last_ok": None, "next_due_at": _stamp(now), "every": entry.get("every", DEFAULT_EVERY)}
+                        "last_ok": None, "failed_runs": 0, "next_due_at": _stamp(now),
+                        "every": entry.get("every", DEFAULT_EVERY)}
         _write_status(directory, status)
     # The first passing watcher installs the no-model job that runs it (Control mode keeps it parked).
     from hermes_cli.oma_campaigns.watchers_cron import ensure_for_campaign
@@ -371,7 +375,7 @@ def _ready(directory: Path, config: dict, now: datetime, force: bool) -> list[tu
 
 
 def _settle(directory: Path, results: list, now: datetime) -> tuple[dict[str, list[dict]], list[dict]]:
-    """Record each run; return the items nobody has seen yet and the failures."""
+    """Record each run; return the items nobody has seen yet and the failures, each with its runs failed in a row."""
     fresh, failures = {}, []
     with _locked(directory):
         status = _read_status(directory)
@@ -381,15 +385,16 @@ def _settle(directory: Path, results: list, now: datetime) -> tuple[dict[str, li
                 continue  # Saved again while it ran: the new code waits for its own test.
             entry.update(last_run_at=_stamp(now), next_due_at=_stamp(now + timedelta(minutes=entry.get("every", DEFAULT_EVERY))))
             if isinstance(outcome, WatcherError):
-                entry.update(last_ok=False, error=str(outcome))
-                failures.append({"tool": tool, "error": str(outcome)})
+                failed_runs = entry.get("failed_runs", 0) + 1
+                entry.update(last_ok=False, error=str(outcome), failed_runs=failed_runs)
+                failures.append({"tool": tool, "error": str(outcome), "failed_runs": failed_runs})
                 continue
             seen = list(entry.get("seen") or [])
             known = set(seen)
             new = [item for item in outcome["items"] if item["id"] not in known]
             if entry.get("checkpoint") is not None and new:
                 fresh[tool] = new
-            entry.update(last_ok=True, error=None, checkpoint=outcome["checkpoint"],
+            entry.update(last_ok=True, error=None, failed_runs=0, checkpoint=outcome["checkpoint"],
                          seen=(seen + [item["id"] for item in new])[-SEEN:])
         _write_status(directory, status)
     return fresh, failures
@@ -419,8 +424,9 @@ def run_due(home: Path, campaign_id: str, profile: Path | None = None, *, force:
               "new": {tool: len(items) for tool, items in fresh.items()}, "failed": failures}
     if fresh:
         result["card"] = post_activity(home, campaign_id, config, fresh)
-    if failures:
-        result["repair_card"] = queue_repair(home, campaign_id, config, failures)
+    repeated = [failure for failure in failures if failure["failed_runs"] >= REPAIR_AFTER]
+    if repeated:
+        result["repair_card"] = queue_repair(home, campaign_id, config, repeated)
     return result
 
 

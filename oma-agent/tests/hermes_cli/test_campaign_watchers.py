@@ -163,16 +163,35 @@ def test_the_test_catches_what_breaks_in_production(home, inbox, code, history, 
     assert watchers.watcher_status(home, "news")["missing"] == ["google-analytics", "listmonk"]
 
 
-def test_a_failing_watcher_queues_one_repair_card_a_day(home, inbox):
+def _failed_runs(home: Path, tool: str) -> int:
+    return json.loads((home / "oma/campaigns/news/watchers/status.json").read_text())[tool]["failed_runs"]
+
+
+def test_a_watcher_failing_twice_in_a_row_queues_one_repair_card_a_day(home, inbox):
     watchers.save_watcher(home, "news", "listmonk", GOOD)
     assert watchers.try_watcher(home, "news", "listmonk")["passed"]
     _inbox(inbox[1], HISTORY, fault="Error validating access token: Session has expired.")
-    first, second = (watchers.run_due(home, "news", force=True) for _ in range(2))
-    assert "Session has expired" in first["failed"][0]["error"] and first["repair_card"] == second["repair_card"]
+    # One failure is often a restart or a short outage: the next run retries before anyone is asked.
+    first = watchers.run_due(home, "news", force=True)
+    assert "Session has expired" in first["failed"][0]["error"] and "repair_card" not in first
+    assert _failed_runs(home, "listmonk") == 1 and _tasks(home) == []
+    second, third = (watchers.run_due(home, "news", force=True) for _ in range(2))
+    assert second["repair_card"] and second["repair_card"] == third["repair_card"]
+    assert _failed_runs(home, "listmonk") == 3
     [(card, _)] = _tasks(home)
     assert card.title == "Repair the campaign's activity watchers" and "Campaign -> Tools" in card.body
     assert "quota or rate limit is used up, the watcher is fine" in card.body
     assert [item["state"] for item in watchers.watcher_status(home, "news")["watchers"]] == ["missing", "failing"]
+
+
+def test_a_run_that_works_between_two_failures_queues_no_repair_card(home, inbox):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    outage = "Connection refused: the gateway is restarting."
+    for fault in (outage, None, outage):
+        _inbox(inbox[1], HISTORY, fault=fault)
+        assert "repair_card" not in watchers.run_due(home, "news", force=True)
+    assert _failed_runs(home, "listmonk") == 1 and _tasks(home) == []
 
 
 def test_setup_cards_follow_the_connected_tools(home):
