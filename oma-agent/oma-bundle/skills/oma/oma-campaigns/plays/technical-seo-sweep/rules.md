@@ -102,7 +102,7 @@ Count fixes by state, never by a tool's score: **found → proposed → applied 
 | `caught` | `times_back` and new P0 issues after week 2 | faults that a release brought and the watch found |
 | `page_clicks` | Search Console, 28 days against the 28 days before | the fixed pages, next to pages of the same kind that nobody touched |
 
-- The owner sees the issue list on the campaign's Results tab by itself: the issues in each state, the urgent ones and the last checks. A collector reads the fixed pages with `ctx.issues()` and asks Search Console for their visits. The orchestrator puts the counts of the issue list in the review note. A measure that no tool gives goes in the plan's gaps and is no card.
+- The owner sees the issue list on the campaign's Results tab by itself: the issues in each state, the urgent ones and the last checks. A collector reads the fixed pages with `ctx.issues()` and asks Search Console for their visits. After each watch and each full crawl, the auditor saves the play's numbers for the dashboard: site-health `numbers`, piped into `hermes --run-module hermes_cli.oma_campaigns play-numbers-save`. The orchestrator puts the counts of the issue list in the review note. A measure that no tool and no play number gives goes in the plan's gaps and is no card.
 - Wait 4 weeks before you compare visits, and 12 for a move of addresses.
 - Report visits apart from fixes. When a fix changed nothing in the visits, say so.
 

@@ -389,6 +389,25 @@ def test_a_running_campaign_without_a_plan_gets_one_however_it_was_started(home,
     assert monitoring_plan.plan_missing(root, lambda root: None) == [] and started == ["news", "news"]
 
 
+def test_a_running_campaign_gets_a_new_plan_once_when_its_play_adds_numbers(home, monkeypatch):
+    started = []
+    monkeypatch.setattr(monitoring_plan, "_TRIED", {})
+    monkeypatch.setattr(monitoring_plan, "_ERRORS", {})
+    monkeypatch.setattr(monitoring_plan, "plan_in_background",
+                        lambda root, campaign_id, complete: started.append(campaign_id))
+    record, root = home / "oma/campaigns/news/config.yaml", home / "oma"
+    record.write_text(safe_dump({**CONFIG, "installation_state": "installed"}), encoding="utf-8")
+    monitoring.save_plan(home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "digest")
+    assert monitoring.read_plan(home, "news")["play_numbers"] == []
+    assert monitoring_plan.plan_missing(root, lambda root: None) == []
+    _with_play_numbers(home)
+    record.write_text(safe_dump({**CONFIG, "play": "answers-play", "installation_state": "installed"}), encoding="utf-8")
+    assert monitoring_plan.plan_missing(root, lambda root: None) == ["news"]
+    monitoring.save_plan(home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "digest")
+    assert monitoring.read_plan(home, "news")["play_numbers"] == ["answers_asked", "answers_recommending"]
+    assert monitoring_plan.plan_missing(root, lambda root: None) == [] and started == ["news"]
+
+
 def test_founder_posts_kpis_define_each_metric_its_weekly_review_reads():
     """build_week.py reads these metrics by name and shape; the planner only sees the play's KPI lines."""
     bundle = Path(__file__).resolve().parents[2]

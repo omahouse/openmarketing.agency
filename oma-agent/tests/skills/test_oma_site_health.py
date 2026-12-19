@@ -325,5 +325,30 @@ class Show(unittest.TestCase):
                 self.assertIn(expected, out.getvalue())
 
 
+class Numbers(unittest.TestCase):
+    def issues(self):
+        states = (("P0", "found"), ("P1", "proposed"), ("P1", "applied"), ("P2", "live"), ("P1", "confirmed"), ("P1", "accepted"), ("digest", "found"))
+        return {"issues": [{"id": f"issue-{index}", "priority": priority, "state": state, "history": [{"state": state}]}
+                           for index, (priority, state) in enumerate(states)]}
+
+    def test_numbers_count_the_list_for_one_day_and_skip_low_priority_issues(self):
+        rows = sh.numbers(self.issues(), "technical-seo", "2026-12-19")
+        self.assertEqual([row["metric"] for row in rows], list(sh.NUMBERS))
+        self.assertEqual({row["metric"]: row["value"] for row in rows},
+                         {"p0_open": 1, "issues_open": 3, "issues_live": 2, "issues_confirmed": 1})
+        self.assertEqual({(row["source"], row["account"], row["period_start"], row["period_end"], row["unit"], json.dumps(row["dimensions"])) for row in rows},
+                         {("oma-play", "technical-seo", "2026-12-19", "2026-12-20", "count", "{}")})
+
+    def test_the_numbers_command_prints_rows_for_the_save_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = f"{folder}/ISSUES.json"
+            sh.save(path, self.issues())
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(sh.main(["numbers", path, "--account", "technical-seo", "--day", "2026-12-31"]), 0)
+        rows = json.loads(out.getvalue())
+        self.assertEqual({row["period_end"] for row in rows}, {"2027-01-01"})
+        self.assertEqual(len(rows), 4)
+
+
 if __name__ == "__main__":
     unittest.main()

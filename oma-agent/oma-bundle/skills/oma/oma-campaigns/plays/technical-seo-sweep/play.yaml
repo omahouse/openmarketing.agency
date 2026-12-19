@@ -1,5 +1,5 @@
 id: technical-seo-sweep
-version: 6
+version: 7
 name: Technical SEO
 summary: Read every host of the site the way search engines and AI crawlers do, every day; keep one list of the faults that take pages out of search or confuse it; fix each cause in the source (a pull request, a setting in a connected tool, or exact steps for the owner); and count a fix only when the live page is right and Google agrees.
 ideas: [21]
@@ -77,6 +77,7 @@ jobs:
     checks:
       - "site-health crawl in watch mode: key pages, robots.txt, sitemaps, copies of the site and bots; when nothing is new, back or gone, finish with one line"
       - "check for each issue in applied: a pass makes it live"
+      - "Save the play's numbers for the dashboard: site-health numbers, then play-numbers-save"
     max_items: 80
   - id: site-crawl
     owner: auditor
@@ -84,6 +85,7 @@ jobs:
     checks:
       - "site-health crawl in full mode with the last 28 days of Search Console page rows, and the cause of each new issue"
       - "URL Inspection of the key pages and of pages from each issue that is live and not confirmed"
+      - "Save the play's numbers for the dashboard: site-health numbers, then play-numbers-save"
     max_items: 600
   - id: proof-note
     owner: orchestrator
@@ -97,6 +99,11 @@ kpis:
   lagging: ["Fixes confirmed by Google", "Key pages in Google's index", "Search visits to pages that were blocked before"]
   targets: after_baseline
   baseline_weeks: 2
+  from_play:
+    - {metric: p0_open, label: Urgent problems open, unit: count, window: daily}
+    - {metric: issues_open, label: Problems open, unit: count, window: daily}
+    - {metric: issues_live, label: Fixes that work, unit: count, window: daily}
+    - {metric: issues_confirmed, label: Fixes Google confirmed, unit: count, window: daily}
 
 limits:
   fixes_in_progress: 1

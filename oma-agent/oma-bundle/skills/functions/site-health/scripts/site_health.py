@@ -15,7 +15,7 @@ and treats every page as data. The file formats are in references/contract.md.
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 import gzip
 from html.parser import HTMLParser
 import http.client
@@ -887,6 +887,22 @@ def counts(issues):
             "p0_open": sum(issue["priority"] == "P0" and issue["state"] in OPEN for issue in issues["issues"])}
 
 
+# The play's own numbers for the campaign dashboard, in this order. Low-priority ("digest") issues do not count.
+NUMBERS = ("p0_open", "issues_open", "issues_live", "issues_confirmed")
+
+
+def numbers(issues, account, day):
+    """The issue list's counts on one day, as dashboard rows: one row for each number, for the whole day."""
+    counted = [issue for issue in issues["issues"] if issue["priority"] != "digest"]
+    values = {"p0_open": counts(issues)["p0_open"],
+              "issues_open": sum(issue["state"] in OPEN for issue in counted),
+              "issues_live": sum(issue["state"] in ("live", "confirmed") for issue in counted),
+              "issues_confirmed": sum(issue["state"] == "confirmed" for issue in counted)}
+    end = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+    return [{"source": "oma-play", "account": account, "metric": metric, "period_start": day, "period_end": end,
+             "dimensions": {}, "value": values[metric], "unit": "count"} for metric in NUMBERS]
+
+
 def check_one(site, web, issue):
     """The issue's pass test: read the issue's own pages again. It passes when none shows the issue and the site answered."""
     kind, targets = issue["check"], set()
@@ -937,6 +953,7 @@ def main(argv=None):
     one = sub.add_parser("mark"); one.add_argument("issues"); one.add_argument("id")
     one.add_argument("state", choices=("proposed", "applied", "accepted", "confirmed")); one.add_argument("--note", required=True)
     one = sub.add_parser("report"); one.add_argument("issues"); one.add_argument("--json", action="store_true")
+    one = sub.add_parser("numbers"); one.add_argument("issues"); one.add_argument("--account", required=True); one.add_argument("--day")
     one = sub.add_parser("show"); one.add_argument("file"); one.add_argument("id", nargs="?")
     args = parser.parse_args(argv)
 
@@ -992,6 +1009,8 @@ def main(argv=None):
             for item in sorted(items, key=lambda item: -item.get("rank", 0)):
                 visits = f" · {item['search_28d']['clicks']} visits in 28 days" if "search_28d" in item else ""
                 print(f"{item['rank']:7} {item['priority']:6} {item.get('state', ''):9} {item['id']} · {item['count']} page(s){visits}")
+    elif args.command == "numbers":
+        print(json.dumps(numbers(load(args.issues), args.account, args.day or datetime.now(UTC).date().isoformat())))
     elif args.command == "mark":
         issues = load(args.issues)
         issue = next((item for item in issues["issues"] if item["id"] == args.id), None)

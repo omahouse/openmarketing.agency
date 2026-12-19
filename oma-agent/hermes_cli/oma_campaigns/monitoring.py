@@ -334,11 +334,23 @@ def read_plan(home: Path, campaign_id: str) -> dict | None:
 
 
 def save_plan(home: Path, campaign_id: str, plan: dict, digest: str) -> dict:
-    directory, _ = _campaign(home, campaign_id)
+    directory, config = _campaign(home, campaign_id)
     record = {**plan, "campaign_id": campaign_id, "context": digest,
+              "play_numbers": _offered_numbers(home, campaign_id, config),
               "created_at": datetime.now(UTC).isoformat(timespec="seconds")}
     atomic_write_text(_member(directory, PLAN_FILE), json.dumps(record, ensure_ascii=False, indent=2) + "\n")
     return record
+
+
+def _offered_numbers(home: Path, campaign_id: str, config: dict) -> list[str]:
+    return sorted(number["metric"] for number in play_numbers(home, {"id": campaign_id, **config}))
+
+
+def play_numbers_changed(home: Path, campaign_id: str, plan: dict) -> bool:
+    """The play's own numbers differ from those offered when the plan was written: an update of the play added or
+    removed some, and a running campaign needs a new plan to measure them."""
+    _, config = _campaign(home, campaign_id)
+    return sorted(plan.get("play_numbers") or []) != _offered_numbers(home, campaign_id, config)
 
 
 def move_to_gap(home: Path, campaign_id: str, measure_id: str, reason: str) -> dict:
