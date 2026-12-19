@@ -304,6 +304,8 @@ test("a draft whose time passed says so, with Approve and post now, and Pick a n
     const html = card(late);
     shows(html, `<p class="ds-warn">It was due today at ${time("2035-01-01T10:00:00Z")}. Post it now, or pick a new time.</p>`);
     assert.match(html, /<button data-tone="navy"[^>]*type="submit"[^>]*>.*Approve and post now<\/button>/);
+    // Its time passed, so a plain approval would be refused: the button posts it now, as it says.
+    assert.match(html, /<input type="hidden" name="operation" value="post-now"\/>/);
     assert.match(html, new RegExp(`<a data-tone="white"[^>]*href="/approvals/buying-intent/${draftId}">Pick a new time</a>`));
     assert.doesNotMatch(html, /goes out/);
 
@@ -311,6 +313,7 @@ test("a draft whose time passed says so, with Approve and post now, and Pick a n
     shows(onTime, `<span class="cb-when">goes out at ${time("2035-01-01T15:00:00Z")}</span>`);
     assert.doesNotMatch(onTime, /ds-warn|Pick a new time|Approve and post now/);
     assert.match(onTime, />Approve<\/button>/);
+    assert.match(onTime, /<input type="hidden" name="operation" value="approve"\/>/);
   } finally {
     clock = null;
   }
