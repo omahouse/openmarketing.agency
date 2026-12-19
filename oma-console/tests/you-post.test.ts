@@ -188,7 +188,21 @@ test("the campaign page never says OMA sends it, and counts an approved one as w
   }));
   assert.match(card, /You post this one from your own account once you approve it\. OMA doesn’t post it\./);
   assert.match(card, /<\/svg>Approve<\/button>/);
+  assert.match(card, /<input type="hidden" name="operation" value="approve"\/>/, "its time can't pass, so it is a plain approval");
   assert.doesNotMatch(card, /goes out|was due|Approve and|Pick a new time/);
+});
+
+test("on the campaign page, a draft OMA sends whose time passed posts now, as its button says", () => {
+  const late = answer("pending_approval", { delivery: undefined, scheduledAt: "2035-01-01T08:00:00+00:00" });
+  const card = render(createElement(CampaignOverviewPanel, {
+    campaignId: "demo", publications: [late], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
+    tasks: { answer: async () => ({}), operate: async () => ({}) }, crew: ["Team lead"], running: false,
+  }));
+  assert.match(card, /was due/);
+  assert.match(card, /<\/svg>Approve and post now<\/button>/);
+  // A plain approval would be refused once the time passed (schedule_expired).
+  assert.match(card, /<input type="hidden" name="operation" value="post-now"\/>/);
+  assert.match(card, />Pick a new time<\/a>/);
 });
 
 test("the chat's Goes out lists leave out what the owner posts", () => {
