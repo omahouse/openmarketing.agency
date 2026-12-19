@@ -1743,7 +1743,7 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
         "unapprove": (pub.unapprove_publication, {"revision", "schedule_version", "approver"}, set()),
         "answer": (pub.answer_publication, {"revision", "approver", "answers"}, set()),
         "person-done": (pub.finish_person_step, {"revision", "approver"}, set()),
-        "delete": (pub.delete_publication, {"revision", "approver"}, {"reason"}),
+        "delete": (pub.delete_publication, {"revision", "approver"}, {"reason", "skip"}),
         # Put back what a person rejected or cancelled: it waits for approval again.
         "restore": (pub.restore_publication, {"approver"}, set()),
         "posted": (pub.person_posted, {"revision", "approver"}, {"url"}),

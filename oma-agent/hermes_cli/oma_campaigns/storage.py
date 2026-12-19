@@ -166,6 +166,9 @@ def connect_campaign_data(directory: Path, *, write: bool = False):
                     # One statement at a time: executescript would commit the open write transaction.
                     for statement in filter(str.strip, _STOPPED.split(";")):
                         conn.execute(statement)
+                if "skip" not in {entry[1] for entry in conn.execute("PRAGMA table_info(stopped_publications)")}:
+                    # The owner's skip of a draft: the reasons they picked and their words (skips.Skip.record).
+                    conn.execute("ALTER TABLE stopped_publications ADD COLUMN skip TEXT")
             yield conn
 
 

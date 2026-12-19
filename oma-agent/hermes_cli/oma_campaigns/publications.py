@@ -30,6 +30,7 @@ from hermes_cli.oma_campaigns.publication_tasks import (
     FINAL_STEPS, MAX_DELIVERY_WAITS, MERGED_ON_GITHUB, NEXT_STEPS, NOT_MERGING, _merge_body, _task_body,
 )
 from hermes_cli.oma_campaigns.schema import validate_record
+from hermes_cli.oma_campaigns.skips import log_skip, parse_skip, stop_kind, tell_team_lead
 from hermes_cli.oma_campaigns.source import DEFAULT_CAMPAIGN_MODE, campaign_role_id, read_mapping
 from hermes_cli.oma_campaigns.storage import campaign_data_exists, connect_campaign_data
 from hermes_cli.sqlite_safe_read import connect_tracked
@@ -65,8 +66,6 @@ _NO_DESTINATION = ("Name where this goes: its platform, one of the campaign's co
 PERSON_DELIVERY = "person"
 # A change to the brand's own profile: fields and pictures the owner (or, where the API allows, OMA) sets.
 PROFILE_KIND = "profile-update"
-# What a person who skips a "you post" publication says, kept for the campaign's learn step.
-SKIPS = "skipped-publications.jsonl"
 _MAX_SKIP_REASON = 200
 # One wait for a person's step, inside the terminal tool's default 180-second limit; the publisher repeats it.
 PERSON_WAIT_SECONDS = 150
@@ -1039,18 +1038,27 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
 
 
 def delete_publication(home: Path, campaign_id: str, publication_id: str, revision: int, approver: str,
-                       reason: str | None = None) -> dict:
+                       reason: str | None = None, skip: object = None) -> dict:
     """A reviewer's no: the publication leaves the campaign before anything of it goes out, and the publisher's card
     for it, when there is one, is archived so it never runs. Its row and current revision move to
     ``stopped_publications``, so History can show it and ``restore_publication`` can put it back. Once the publisher
     has claimed it (it is going out or went out) it stays. A reason ("Skip: no time") is also kept in the campaign's
-    skip log for the learn step."""
+    skip log for the learn step.
+
+    ``skip`` is the owner's skip of a draft that waits for their OK, with why when they said it (``skips``): it is kept
+    with the stopped post, logged for the learn step, and its reason goes to the team lead at once."""
     directory, config = _campaign(home, campaign_id)
     if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
         raise PublicationError(422, "A valid approver is required.")
     if reason is not None and (not isinstance(reason, str) or not reason.strip() or len(reason) > _MAX_SKIP_REASON
                                or not reason.isprintable()):
         raise PublicationError(422, f"Say why in at most {_MAX_SKIP_REASON} characters.")
+    try:
+        owner_skip = None if skip is None else parse_skip(skip)
+    except ValueError as error:
+        raise PublicationError(422, str(error)) from None
+    if owner_skip is not None and reason is not None:
+        raise PublicationError(422, "Send a skip or a reason, not both.")
     if not campaign_data_exists(directory):
         raise PublicationError(404, "Publication not found.")
     # Writers take the campaign lock before the board lock, and the publisher claims under the campaign lock, so no
@@ -1060,33 +1068,30 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
         _check_revision(row, revision)
         if row["status"] in ("publishing", "published"):
             raise PublicationError(409, "This publication is already going out or went out, so it can't be deleted.")
+        if owner_skip is not None and row["status"] != "pending_approval":
+            raise PublicationError(409, "Only a draft that waits for your OK can be skipped. Refresh to see where it is.")
         if row["task_id"] and config.get("kanban_board"):
             with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=config["kanban_board"]) as board:
                 card = kanban_db.get_task(board, row["task_id"])
                 if card and card.status not in ("done", "archived"):
                     kanban_db.archive_task(board, row["task_id"])
-        skipped = _view(row) if reason else None
+        skipped = _view(row) if reason or owner_skip else None
+        words = owner_skip.words() if owner_skip else reason.strip() if reason else None
         saved = {key: row[key] for key in row.keys() if key != "draft"}
-        conn.execute(
-            "INSERT INTO stopped_publications (id, revision, status, stopped_at, stopped_by, reason, publication, draft) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (publication_id, row["revision"], row["status"], _now(), approver.strip(), reason.strip() if reason else None,
-             json.dumps(saved), row["draft"]))
+        stop = conn.execute(
+            "INSERT INTO stopped_publications (id, revision, status, stopped_at, stopped_by, reason, publication, draft, "
+            "skip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (publication_id, row["revision"], row["status"], _now(), approver.strip(), words, json.dumps(saved),
+             row["draft"], owner_skip.record() if owner_skip else None)).lastrowid
         conn.execute("DELETE FROM publication_revisions WHERE publication_id = ?", (publication_id,))
         conn.execute("DELETE FROM publications WHERE id = ?", (publication_id,))
     if skipped:
-        _log_skip(directory, skipped, reason.strip(), approver)
+        log_skip(directory, skipped, words, approver, _now(), owner_skip)
+    if owner_skip is not None:
+        tell_team_lead(home, config, skipped, owner_skip, f"{publication_id}:{stop}")
     _LOG.info("Publication %s of campaign %s stopped by %s.", publication_id, campaign_id, approver)
     return {"id": publication_id, "revision": revision, "deleted": True,
-            "stopped": stop_kind(row["status"], reason)}
-
-
-def stop_kind(status: str, reason: str | None) -> str:
-    """How History names a stop: ``skipped`` (the owner was to post it and chose not to), ``rejected`` (before it
-    was approved) or ``cancelled`` (after)."""
-    if reason and reason.strip().lower().startswith("skip:"):
-        return "skipped"
-    return "rejected" if status in ("draft", "pending_approval") else "cancelled"
+            "stopped": stop_kind(row["status"], reason, owner_skip)}
 
 
 # A restored publication starts its approval again: nothing of its old approval, claim, delivery or holds carries on.
@@ -1125,37 +1130,6 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
         view = _view(_row(conn, publication_id))
     _LOG.info("Publication %s of campaign %s put back by %s.", publication_id, campaign_id, approver)
     return view
-
-
-def _log_skip(directory: Path, view: dict, reason: str, approver: str) -> None:
-    """One line per skipped publication: where it would have gone and why, never its text."""
-    target = view.get("target") or {}
-    entry = {"at": _now(), "id": view["id"], "kind": view.get("kind"), "platform": view.get("platform"),
-             "delivery": view.get("delivery", "oma"), "community": target.get("community"), "url": target.get("url"),
-             "reason": reason, "by": approver}
-    try:
-        with (directory / SKIPS).open("a", encoding="utf-8") as log:
-            log.write(json.dumps({key: value for key, value in entry.items() if value is not None}) + "\n")
-    except OSError:
-        _LOG.warning("Could not log the skip of publication %s.", view["id"])
-
-
-def skipped_publications(home: Path, campaign_id: str, *, limit: int = 200) -> list[dict]:
-    """The latest skips with their reasons, newest first."""
-    directory, _config = _campaign(home, campaign_id)
-    try:
-        lines = (directory / SKIPS).read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    out = []
-    for line in reversed(lines):
-        try:
-            out.append(json.loads(line))
-        except ValueError:
-            continue
-        if len(out) >= limit:
-            break
-    return out
 
 
 def _edited_draft(row: sqlite3.Row, revision: int, text: str, title: str | None) -> dict:

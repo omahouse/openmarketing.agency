@@ -32,7 +32,7 @@ def _todays_learn_step(home: Path) -> str | None:
         # The review still runs; the next fire claims the day.
         logger.warning("Could not record today's learning for %s", home.name, exc_info=True)
         return None
-    return learn_step(previous) if learns else None
+    return learn_step(previous, directory) if learns else None
 
 
 def _with_review_steps(job: dict, home: Path, extra_prompt: Optional[str]) -> Optional[str]:

@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from hermes_cli.oma_campaigns.analytics import list_analytics, save_observations
+from hermes_cli.oma_campaigns.analytics import campaign_dir, list_analytics, save_observations
 from hermes_cli.oma_campaigns.analytics_cron import analyst_profile, analytics_status
 from hermes_cli.oma_campaigns.delete import delete_campaign
 from hermes_cli.oma_campaigns.install import configure, create, default_home, install, installed
@@ -21,6 +21,7 @@ from hermes_cli.oma_campaigns.collectors import collector_status, run_collectors
 from hermes_cli.oma_campaigns.monitoring import move_to_gap, read_plan
 from hermes_cli.oma_campaigns.plan_review import plan_tools, save_plan
 from hermes_cli.oma_campaigns.schema import KINDS, validate_record
+from hermes_cli.oma_campaigns.skips import owner_skips, since_time
 from hermes_cli.oma_campaigns.source import campaign_role_id, read_mapping
 from hermes_constants import get_default_hermes_root, get_hermes_home
 
@@ -211,6 +212,10 @@ def _add_plan_commands(commands) -> None:
     plan_save.add_argument("--reason", help="What changed in the goals or plan, and the evidence for it")
     plan_save.add_argument("--results-through", help="results_through from plan-tools, once you learned from the "
                            "results up to it")
+    skips = commands.add_parser("skips", help="Team lead: the drafts the owner skipped and why, newest first, with how "
+                                "often each reason came back")
+    skips.add_argument("id", nargs="?")
+    skips.add_argument("--since", help="Only skips after this time (the one the learn step gives)")
     commands.add_parser("instructions", help="Team lead: read the owner's instructions, the version waiting to be "
                         "applied, and each teammate's SOUL with its revision").add_argument("id", nargs="?")
     soul_save = commands.add_parser("soul-save", help="Team lead: save a teammate's whole edited SOUL from stdin for the "
@@ -737,10 +742,12 @@ def main(argv=None) -> int:
                 raise ValueError("Only the default agent refreshes the campaign roles' skills.")
             print(json.dumps(refresh_role_skills(default_home(), args.id), indent=2))
             return 0
-        if args.command in {"plan-tools", "plan-save"}:
+        if args.command in {"plan-tools", "plan-save", "skips"}:
             home, campaign_id = _plan_campaign(args.id)
             if args.command == "plan-tools":
                 result = plan_tools(home, campaign_id)
+            elif args.command == "skips":
+                result = owner_skips(campaign_dir(home, campaign_id), since_time(args.since))
             else:
                 try:
                     payload = json.loads(sys.stdin.read(128 * 1024))
