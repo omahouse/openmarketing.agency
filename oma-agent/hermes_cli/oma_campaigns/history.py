@@ -4,8 +4,8 @@ It reads, and never writes:
 
 - publications: what was approved (by a person or automatically), what went out (OMA posted it, the owner posted it,
   a pull request opened), what didn't go out, and a blocked delivery the owner dropped;
-- stopped publications: what a person rejected, cancelled or skipped (with why, when they said it), and when
-  one was put back;
+- stopped publications: what a person rejected, cancelled or skipped (with why, when they said it, and the draft the
+  team made again when the owner asked for a better one), and when one was put back;
 - the campaign board: a person's answers to a card that waited for them, a card that closed by itself once its tool
   was connected, and the work the team finished. The steps OMA runs to keep a campaign going (follow-ups, watchers,
   plan checks, the publisher's own delivery cards) stay out: History is for what a person decides or can see.
@@ -132,6 +132,7 @@ def _stopped_events(conn: sqlite3.Connection) -> list[dict]:
     # in it shows where it stands now, so its rows offer what fits (review it, cancel it again).
     live = {row[0]: row[1] for row in conn.execute("SELECT id, status FROM publications")}
     newest = {row["id"]: row["seq"] for row in rows}
+    remakes = _remakes(conn, rows, live)
     events = []
     for row in rows:
         try:
@@ -146,11 +147,30 @@ def _stopped_events(conn: sqlite3.Connection) -> list[dict]:
         events += _post_events(view, item, f"s:{row['seq']}")
         events.append({"key": f"s:{row['seq']}:stopped", "at": row["stopped_at"],
                        "event": stop_kind(row["status"], row["reason"], skip), "actor": "person", "by": row["stopped_by"],
-                       "publication": item, "reason": row["reason"]})
+                       "publication": item, "reason": row["reason"],
+                       **({"remade_as": remakes[row["id"]]} if skip and skip.remake and row["id"] in remakes else {})})
         if row["restored_at"]:
             events.append({"key": f"s:{row['seq']}:restored", "at": row["restored_at"], "event": "restored",
                            "actor": "person", "by": row["restored_by"], "publication": item})
     return events
+
+
+def _remakes(conn: sqlite3.Connection, stopped: list[sqlite3.Row], live: dict[str, str]) -> dict[str, dict]:
+    """The draft made again from each skipped one, by the skipped one's ID: its ID and where it stands now (``stopped``
+    when the owner skipped it too)."""
+    remakes = {}
+    if "remake_of" in {entry[1] for entry in conn.execute("PRAGMA table_info(publications)")}:
+        for made, status, skipped in conn.execute(
+                "SELECT id, status, remake_of FROM publications WHERE remake_of IS NOT NULL"):
+            remakes[skipped] = {"id": made, "status": status}
+    for row in stopped:
+        try:
+            skipped = json.loads(row["publication"]).get("remake_of")
+        except (ValueError, AttributeError):
+            continue
+        if skipped and row["id"] not in live:
+            remakes.setdefault(skipped, {"id": row["id"], "status": "stopped"})
+    return remakes
 
 
 def _board_events(home: Path, campaign_id: str, board: str, before: _Cursor | None, limit: int) -> list[dict] | None:

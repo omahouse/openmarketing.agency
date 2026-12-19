@@ -77,7 +77,7 @@ def test_a_skip_with_a_reason_is_kept_shown_and_told_to_the_team_lead(home, cloc
     draft = _save(home, "Our plan is 40% off this week only. Buy now!")
     _tick(clock)
     stopped = _skip(home, draft, {"why": ["too_salesy", "off_brand"], "note": "  Feels like\nan ad. "})
-    assert stopped == {"id": draft["id"], "revision": 1, "deleted": True, "stopped": "skipped"}
+    assert stopped == {"id": draft["id"], "revision": 1, "deleted": True, "stopped": "skipped", "remake": False}
     with pytest.raises(publications.PublicationError):
         publications.get_publication(home, "demo", AUTHOR, draft["id"])
 
@@ -146,7 +146,8 @@ def test_put_back_restores_a_skipped_draft_and_it_no_longer_counts_against_it(ho
 
 def test_only_a_draft_that_waits_for_the_owner_is_skipped_and_only_for_known_reasons(home, clock):
     draft = _save(home, "Hello.")
-    refused = [{"why": ["boring"]}, {"why": "too_salesy"}, {"note": "x" * 501}, {"note": 5}, {"because": "no"}, "no"]
+    refused = [{"why": ["boring"]}, {"why": "too_salesy"}, {"note": "x" * 501}, {"note": 5}, {"because": "no"},
+               {"why": ["off_brand"], "remake": "yes"}, "no"]
     for skip in refused:
         with pytest.raises(WorkspaceError) as error:
             _skip(home, draft, skip)
@@ -199,3 +200,158 @@ def test_the_learn_step_counts_the_reasons_given_since_it_last_learned(campaign,
     assert json.loads(capsys.readouterr().out) == listed
     assert cli(["skips", "demo", "--since", "yesterday"]) == 1
     assert "--since takes a time" in capsys.readouterr().err
+
+
+# "Make a better one": the owner's skip asks the team to make the same work again, once.
+
+def _remake(home: Path, skipped: dict, text: str, **draft) -> dict:
+    """The writer's new draft for a skipped one, linked back to it."""
+    return publications.save_publication(home, "demo", AUTHOR, {
+        "kind": "post", "platform": "x", "account": ACCOUNT, "content": {"text": text},
+        "scheduled_at": "2035-01-09T09:00:00+00:00", **draft}, remake_of=skipped["id"])
+
+
+def _lead_card() -> str:
+    [card] = _notes()
+    return card.body
+
+
+@pytest.mark.parametrize("skip, remake", [
+    *[({"why": [reason], "remake": True}, True) for reason in ("off_brand", "weak_facts", "weak_media", "too_salesy")],
+    # Another network the plan uses, or the next good time: the team lead decides which, from its card's steps.
+    ({"why": ["wrong_place"], "remake": True}, True),
+    ({"why": ["bad_timing"], "remake": True}, True),
+    # The team lead reads the owner's words and decides whether they are about how it was made.
+    ({"why": ["other"], "note": "Use our new logo.", "remake": True}, True),
+    ({"note": "Use our new logo.", "remake": True}, True),
+    # The owner unticked "Make a better one", or their Console is older than it.
+    ({"why": ["too_salesy"], "remake": False}, False),
+    ({"why": ["too_salesy"]}, False),
+])
+def test_the_team_makes_it_again_only_when_the_owner_asks_and_says_why(home, skip, remake):
+    draft = _save(home, "Our plan is 40% off this week only. Buy now!")
+    assert _skip(home, draft, skip)["remake"] is remake
+    body = _lead_card()
+    assert f"Its ID is {draft['id']}." in body and "It went to Shiva." in body
+    assert "It was set for 2035-01-09T09:00:00+00:00." in body
+    if remake:
+        assert "The owner asked for a better one: have it made again, once." in body
+    else:
+        assert "The owner didn't ask for a new one: don't make it again." in body
+    # The steps cover every reason, and the command the maker saves with.
+    assert "save --remake-of <ID>" in body and "Not for this network: the same idea made for another network" in body
+    assert "Bad timing: the same draft, unchanged, at the next good time." in body
+    assert "Don't redraft" not in body
+    (logged,) = skips.skipped_publications(home, "demo")
+    assert logged.get("remake", False) is remake
+
+
+def test_without_a_reason_nothing_is_made_again(home):
+    draft = _save(home, "Hello from Demo.")
+    assert _skip(home, draft, {"remake": True})["remake"] is False
+    assert _notes() == []
+    with pytest.raises(publications.PublicationError) as error:
+        _remake(home, draft, "Hello again from Demo.")
+    assert error.value.status == 409 and "didn't ask" in str(error.value)
+
+
+def test_a_remake_links_back_waits_for_the_owner_and_is_made_once(home, clock, monkeypatch):
+    draft = _save(home, "Our plan is 40% off this week only. Buy now!")
+    _tick(clock)
+    _skip(home, draft, {"why": ["too_salesy"], "note": "Feels like an ad.", "remake": True})
+    _tick(clock)
+    # Even where the campaign approves drafts by itself, the owner sees the one made after their skip.
+    monkeypatch.setattr(publications, "automatic_approval", lambda config, draft: True)
+    remade = _remake(home, draft, "Tired of chasing invoices? Here is how teams get paid on time. (Demo does it.)")
+    assert remade["status"] == "pending_approval" and remade["approval"] is None
+    assert remade["remake_of"] == draft["id"]
+    assert remade["remade_after"] == {"why": ["too_salesy"], "note": "Feels like an ad."}
+
+    # Its next revision keeps the link, and still waits for the owner.
+    revised = publications.save_publication(home, "demo", AUTHOR, {
+        "kind": "post", "platform": "x", "account": ACCOUNT, "scheduled_at": "2035-01-09T09:00:00+00:00",
+        "content": {"text": "Tired of chasing invoices? Teams that get paid on time do one thing. (Demo does it.)"}},
+        publication_id=remade["id"], revision=1)
+    assert (revised["revision"], revised["status"], revised["remake_of"]) == (2, "pending_approval", draft["id"])
+    # Approvals and the calendar show it was made again, and why.
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["remade_after"] == {"why": ["too_salesy"], "note": "Feels like an ad."}
+    [day] = publications.calendar_publications(home, "2035-01-01T00:00:00+00:00", "2035-01-20T00:00:00+00:00",
+                                               campaign_id="demo")["publications"]
+    assert day["remade_after"]["why"] == ["too_salesy"]
+
+    # One remake per skipped draft.
+    with pytest.raises(publications.PublicationError) as error:
+        _remake(home, draft, "A third try at the same idea, in other words entirely.")
+    assert error.value.status == 409 and "only once" in str(error.value)
+    with pytest.raises(publications.PublicationError) as error:
+        publications.save_publication(home, "demo", AUTHOR, {"kind": "post", "content": {"text": "x"}},
+                                      publication_id=remade["id"], revision=2, remake_of=draft["id"])
+    assert error.value.status == 422
+
+    # The maker reads the skipped draft, with why, where it was and when.
+    shown = publications.stopped_publication(home, "demo", AUTHOR, draft["id"])
+    assert (shown["status"], shown["content"]["text"], shown["scheduled_at"]) == (
+        "skipped", "Our plan is 40% off this week only. Buy now!", "2035-01-09T09:00:00+00:00")
+    assert shown["skip"] == {"why": ["Too salesy"], "note": "Feels like an ad.", "remake": True}
+    assert shown["put_back"] is False
+
+    # History: the skipped post links to the one made again, by where it stands now.
+    rows = history.campaign_history(home)["items"]
+    [skipped] = [row for row in rows if row["event"] == "skipped"]
+    assert skipped["remade_as"] == {"id": remade["id"], "status": "pending_approval"}
+
+
+def test_only_a_skip_that_asked_for_it_can_be_made_again(home, clock):
+    rejected = _save(home, "Rejected the old way.")
+    publications.delete_publication(home, "demo", rejected["id"], 1, "user-1")
+    put_back = _save(home, "Skipped, then put back.")
+    _skip(home, put_back, {"why": ["off_brand"], "remake": True})
+    server.campaign_publications(home / "oma", "demo", publication_id=put_back["id"], operation="restore",
+                                 request={"approver": "user-1"})
+    for skipped, status in ((rejected, 404), (put_back, 409), ({"id": "f" * 32}, 404), ({"id": "nope"}, 422)):
+        with pytest.raises(publications.PublicationError) as error:
+            _remake(home, skipped, "A new try at it, in other words entirely.")
+        assert error.value.status == status, skipped
+
+
+def test_a_remake_the_owner_skips_too_leaves_the_idea_out(home, clock):
+    draft = _save(home, "Our plan is 40% off this week only. Buy now!")
+    _skip(home, draft, {"why": ["too_salesy"], "remake": True})
+    remade = _remake(home, draft, "Tired of chasing invoices? Here is how teams get paid on time.")
+    _tick(clock)
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn):
+            kanban_db.complete_task(conn, card.id, result="Queued the writer.")
+    # The owner skips the remake too, and ticks "Make a better one" again: it is not made a third time.
+    assert _skip(home, remade, {"why": ["off_brand"], "remake": True})["remake"] is False
+    [card] = [card for card in _notes() if card.status != "done"]
+    assert "It was already made again once, after an earlier skip (Too salesy). Leave the idea out" in card.body
+    assert "add one line to `learnings.md`" in card.body
+    for skipped, words in ((draft, "made again already"), (remade, "Leave the idea out")):
+        with pytest.raises(publications.PublicationError) as error:
+            _remake(home, skipped, "Yet another try at it, in other words entirely.")
+        assert error.value.status == 409 and words in str(error.value)
+
+    # History: the first skip links to the remake, which the owner skipped too.
+    first = [row for row in history.campaign_history(home)["items"] if row["publication"]["id"] == draft["id"]]
+    assert [row["remade_as"] for row in first if row["event"] == "skipped"] == [{"id": remade["id"], "status": "stopped"}]
+
+    # The learn step counts it as a strong sign.
+    listed = skips.owner_skips(home / "oma/campaigns/demo")
+    assert listed["remakes_skipped"] == 1
+    assert [(skip["was_remake"], skip["remake"]) for skip in listed["skips"]] == [(True, False), (False, True)]
+    step = learn_step(None, home / "oma/campaigns/demo")
+    assert "1 of them was a draft already made again after an earlier skip (`was_remake`)" in step
+
+
+def test_a_remake_skipped_without_a_reason_still_reaches_the_team_lead(home, clock):
+    draft = _save(home, "Our plan is 40% off this week only. Buy now!")
+    _skip(home, draft, {"why": ["too_salesy"], "remake": True})
+    remade = _remake(home, draft, "Tired of chasing invoices? Here is how teams get paid on time.")
+    with connect_closing(board="campaign-demo") as conn:
+        for card in kanban_db.list_tasks(conn):
+            kanban_db.complete_task(conn, card.id, result="Queued the writer.")
+    _skip(home, remade, {})
+    [card] = [card for card in _notes() if card.status != "done"]
+    assert "Why: they didn't say." in card.body and "Leave the idea out" in card.body
