@@ -635,7 +635,8 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
             ? <Cushion asChild tone="navy" className="cmp-act"><Link href={review}>Choose account</Link></Cushion>
             : (
               <form action={action}>
-                <input type="hidden" name="operation" value="approve" />
+                {/* Its time passed: a plain approval would be refused, so the button posts it now, as it says. */}
+                <input type="hidden" name="operation" value={missed !== null ? "post-now" : "approve"} />
                 <input type="hidden" name="revision" value={item.revision} />
                 <input type="hidden" name="schedule_version" value={item.scheduleVersion} />
                 <input type="hidden" name="status" value={item.status} />
