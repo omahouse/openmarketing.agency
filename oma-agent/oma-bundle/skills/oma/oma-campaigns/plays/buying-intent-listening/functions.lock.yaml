@@ -1,7 +1,7 @@
 # Function versions this play calls. A pin moves only after the new version passes all its gates and the
 # claim check, and wins or ties its blind duels against the pinned version or a control.
 play: buying-intent-listening
-play_version: 8
+play_version: 9
 contract: 2
 claim_check: 1
 functions:
@@ -15,3 +15,4 @@ programs:
   calibrate: functions/listening-setup/scripts/calibrate.py
   profiles: functions/listening-setup/data/profiles.json
   venues: functions/listening-setup/data/venues.json
+  country_zones: functions/listening-setup/data/country_zones.json

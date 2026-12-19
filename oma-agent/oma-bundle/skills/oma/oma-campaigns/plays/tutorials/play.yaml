@@ -134,7 +134,7 @@ slots:
   - {id: sample_data, required: false, source: user, ask: "Names and numbers that are safe to show on screen, if the test account has none."}
 
 kickoff:
-  - {owner: producer, task: "Run brand-look on the brand folder and save look.json."}
+  - {owner: producer, title: "Read the brand's look", task: "Run brand-look on the brand folder and save look.json."}
   - {owner: researcher, task: "Build the task list from the docs, help pages, changelog, onboarding emails and public questions; save each task with its words, sources and counts."}
   - {owner: producer, task: "Open the product URL off camera, with the saved test account when it needs a sign-in; list the screens, the sign-in steps, any pop-ups to close and the sample data; save it as the product notes."}
   - {owner: orchestrator, task: "Pick the first task (order in rules.md) and queue it as one card."}

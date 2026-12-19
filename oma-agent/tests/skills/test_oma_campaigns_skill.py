@@ -1761,6 +1761,35 @@ def test_play_notice_is_one_short_line(bundle, run_campaign_script):
         assert valid or "notice must be one line" in result.stdout
 
 
+def test_kickoff_card_titles_are_plain_words(bundle, run_campaign_script):
+    """A kickoff card's title is its `title`, else its task's first sentence; people read it on the board."""
+    import hermes_yaml as yaml
+
+    home, _, _ = bundle
+    root = Path(__file__).resolve().parents[2]
+    script = root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py"
+
+    def run(*args):
+        return run_campaign_script(script, *args, "--home", str(home), "--json", PYTHONPATH=str(root))
+
+    created = run("new", "titled-kickoff", "--from", "seo-blog-engine")
+    assert created.returncode == 0, created.stdout + created.stderr
+    path = Path(json.loads(created.stdout)["play_yaml"])
+    play = yaml.safe_load(path.read_text(encoding="utf-8"))
+    owner = play["kickoff"][0]["owner"]
+    for task, valid in (({"task": "Read the site and note the pages."}, True),
+                        ({"task": "Save the site record to site.json. Then stop."}, False),
+                        ({"title": "Map the site", "task": "Save the site record to site.json."}, True),
+                        ({"title": "Fill venues.json", "task": "Fill the venue table."}, False),
+                        ({"title": "Set listen_hours", "task": "Set the hours."}, False),
+                        ({"title": "", "task": "Map the site."}, False)):
+        first = {"owner": owner, **task}
+        path.write_text(yaml.safe_dump({**play, "kickoff": [first, *play["kickoff"][1:]]}, sort_keys=False),
+                        encoding="utf-8")
+        result = run("validate", "titled-kickoff")
+        assert (result.returncode == 0) is valid, (task, result.stdout + result.stderr)
+
+
 def test_bundled_plays_show_valid_existing_campaign_records():
     import hermes_yaml as yaml
     from hermes_cli.oma_campaigns.integrations import canonical_integration_id, integration_catalog

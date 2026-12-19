@@ -6,7 +6,7 @@
     "link": "no = no link; if_asked = only when the person asks for one; ok = one relevant link is fine",
     "aim_chars": "the usual length of the top replies there (library median of the top 3 replies)",
     "max_chars": "the longest answer; with the link it must fit on a card of 1,000 characters",
-    "max_age_hours": "after this, the thread is too old to answer", "delivery": "who posts the answers on a site: oma = OMA posts through the campaign's connected account once the answer is approved (or at once in yolo mode); person = a \"you post\" draft the owner posts from their own account. The owner's choice in listen.owner.delivery wins"
+    "max_age_hours": "after this, the thread is too old to answer", "types": "the business types a starting row fits (saas, devtool, oss, b2b, ecommerce, consumer_app, creator, local); apply_profile.py takes out each row whose types leave out the campaign's type. A row without types fits every type", "delivery": "who posts the answers on a site: oma = OMA posts through the campaign's connected account once the answer is approved (or at once in yolo mode); person = a \"you post\" draft the owner posts from their own account. The owner's choice in listen.owner.delivery wins"
   },
   "caps": {
    "answers_per_day": 3,
@@ -41,18 +41,18 @@
                       "note": "Short, like a reply between people. One post holds 500 characters. The lengths are a first guess: the library has no Threads replies yet."},
     "facebook":      {"promotion": "check", "tie": "any", "link": "no", "aim_chars": 250, "max_chars": 500, "max_age_hours": 48, "rows": ["RG1", "RG2", "RG3"],
                       "note": "Public groups only. Each group sets its own rules: read them at setup and add a row 'facebook:<group>'. If they cannot be read, that row gets promotion 'banned'. Only members can comment. The lengths are a first guess: the library has no Facebook replies yet."},
-    "reddit:r/saas":        {"promotion": "limited", "limit": {"mentions": 1, "days": 60}, "tie": "top", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA26", "RA27", "RA28", "RA31"],
+    "reddit:r/saas":        {"types": ["saas", "devtool", "oss", "b2b"], "promotion": "limited", "limit": {"mentions": 1, "days": 60}, "tie": "top", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA26", "RA27", "RA28", "RA31"],
                              "note": "1 product mention in 60 days, tie at the start. Never name a reply tool or a lead tool."},
-    "reddit:r/startups":    {"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA32", "RA33", "RA34"], "note": "Promotion only in the stickied thread."},
-    "reddit:r/entrepreneur":{"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA36", "RA38"], "note": "No promotion, no links, no 'DM me'."},
-    "reddit:r/smallbusiness":{"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA39", "RA40"], "note": "Since June 2026, promotional product mentions are removed."},
-    "reddit:r/webdev":      {"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA41", "RA42", "RA43"], "note": "No commercial promotion."},
-    "reddit:r/devops":      {"promotion": "allowed", "tie": "top", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA44", "RA45"],
+    "reddit:r/startups":    {"types": ["saas", "devtool", "oss", "b2b"], "promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA32", "RA33", "RA34"], "note": "Promotion only in the stickied thread."},
+    "reddit:r/entrepreneur":{"types": ["saas", "devtool", "oss", "b2b"], "promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA36", "RA38"], "note": "No promotion, no links, no 'DM me'."},
+    "reddit:r/smallbusiness":{"types": ["saas", "devtool", "oss", "b2b"], "promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA39", "RA40"], "note": "Since June 2026, promotional product mentions are removed."},
+    "reddit:r/webdev":      {"types": ["saas", "devtool", "oss", "b2b"], "promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA41", "RA42", "RA43"], "note": "No commercial promotion."},
+    "reddit:r/devops":      {"types": ["saas", "devtool", "oss", "b2b"], "promotion": "allowed", "tie": "top", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA44", "RA45"],
                              "note": "The tie in full at the top. Not for promotion only."},
-    "reddit:r/sysadmin":    {"promotion": "allowed", "tie": "any", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA48", "RA49", "RA50"],
+    "reddit:r/sysadmin":    {"types": ["saas", "devtool", "oss", "b2b"], "promotion": "allowed", "tie": "any", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA48", "RA49", "RA50"],
                              "note": "Vendors may join an existing discussion and say the tie."},
-    "reddit:r/selfhosted":  {"promotion": "allowed", "tie": "any", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA51"], "note": "Mention your own service only when it is relevant. Do not over-promote."},
-    "reddit:r/marketing":   {"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA52", "RA53"], "note": "Zero tolerance for self-promotion."},
-    "reddit:r/sales":       {"promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA57", "RA58", "RA60"], "note": "Vendors may not answer recommendation requests with a product. Advice only."}
+    "reddit:r/selfhosted":  {"types": ["saas", "devtool", "oss", "b2b"], "promotion": "allowed", "tie": "any", "link": "if_asked", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA51"], "note": "Mention your own service only when it is relevant. Do not over-promote."},
+    "reddit:r/marketing":   {"types": ["saas", "devtool", "oss", "b2b"], "promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA52", "RA53"], "note": "Zero tolerance for self-promotion."},
+    "reddit:r/sales":       {"types": ["saas", "devtool", "oss", "b2b"], "promotion": "banned", "tie": "any", "link": "no", "aim_chars": 200, "max_chars": 600, "max_age_hours": 24, "rows": ["RA57", "RA58", "RA60"], "note": "Vendors may not answer recommendation requests with a product. Advice only."}
   }
 }
