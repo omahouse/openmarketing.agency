@@ -228,9 +228,11 @@ test("lists what went out today in the order it went out, with the link to each"
   assert.equal(out[1].url, "https://www.reddit.com/r/selfhosted/comments/early/c/");
   assert.equal(out[0].url, "", "without a link, View opens the publication in Approvals");
 
+  // "Today" and its times are the reader's, which the server doesn't know: the list shows once the browser has its
+  // clock, so the server's page and the browser's first render agree.
   const html = render([reply("early", "selfhosted", "published", new Date().toISOString())]);
-  assert.match(html, /<section class="cmp-glance" aria-label="Went out today"><h3 class="cmp-glance-h"><svg[^]*?<\/svg>Went out today<span class="cmp-glance-n">1<\/span><\/h3>/);
-  assert.match(html, /<span class="cmp-glance-what">Reply in r\/selfhosted<\/span><span class="cmp-glance-when">[^<]+<\/span><a class="cmp-link" href="https:\/\/www\.reddit\.com\/r\/selfhosted\/comments\/early\/c\/" target="_blank" rel="noreferrer">View<\/a>/);
+  assert.match(html, /<strong>All caught up<\/strong>/);
+  assert.doesNotMatch(html, /Went out today|cmp-glance-when/);
 });
 
 test("lists what comes next soonest first: approved posts waiting for their time, then the agents' scheduled runs", () => {
@@ -447,11 +449,26 @@ test("shows what the team did, is doing and will do next, each column counted, w
   }));
   assert.match(html, /<h2 id="cmp-state-h" class="cmp-h2">What the team is up to<\/h2>/);
   for (const label of ["Done", "Doing", "Next"]) assert.match(html, new RegExp(`aria-label="${label}"`));
-  assert.match(html, /<a href="https:\/\/x\.com\/acme\/status\/1"[^>]*>Notion page went live\.<\/a><span class="cmp-state-meta">X @acme · Dec 30<\/span>/);
-  assert.match(html, /Write the launch thread\.<span class="cmp-state-meta">Writer · Running · 8:00\sAM<\/span>/);
+  // The server doesn't know the reader's time zone: each time is its own element, in UTC until the browser has its clock.
+  const went = new Date(2034, 11, 30, 9, 0).toISOString();
+  assert.match(html, new RegExp(`<a href="https://x\\.com/acme/status/1"[^>]*>Notion page went live\\.</a><span class="cmp-state-meta">X @acme · <time dateTime="${went}">[^<]+ UTC</time></span>`, "i"));
+  assert.match(html, new RegExp(`Write the launch thread\\.<span class="cmp-state-meta">Writer · Running · <time dateTime="${now.toISOString()}">[^<]+ UTC</time></span>`, "i"));
   assert.match(html, /Post the Reddit answer\.<span class="cmp-state-meta">Publisher · Blocked · Needs the Reddit password\.<\/span>/);
   assert.match(html, /data-col="next"[^]*Nothing yet\./);
   assert.ok(html.indexOf('data-col="done"') < html.indexOf('data-col="doing"'));
+});
+
+test("a team-state line keeps its time in its own element, so the server's page and the reader's browser agree", () => {
+  const at = "2035-01-01T08:58:00.000Z";
+  const html = renderToStaticMarkup(createElement(TeamState, {
+    state: { done: [], doing: [{ source: "card", id: "t_9", summary: "Fix the sitemap.", status: "done", at, role: "engineer" }], next: [],
+      awaitingApproval: 0, asOf: at },
+  }));
+  // The words around the time are plain text; the time is a <time> with the instant, filled in the reader's zone.
+  assert.match(html, /Fix the sitemap\.<span class="cmp-state-meta">Engineer · <time dateTime="2035-01-01T08:58:00\.000Z">Jan 1, 8:58\sAM UTC<\/time><\/span>/i);
+  // The words the browser shows once it has its clock: the reader's own day and time.
+  assert.deepEqual(teamStateDetails({ source: "card", id: "t_9", summary: "s", status: "done", at, role: "engineer" }, new Date(at)),
+    [shortWhen(new Date(at), new Date(at))]);
 });
 
 test("each team-state column's badge counts the whole column, not only the items the server sent", () => {
