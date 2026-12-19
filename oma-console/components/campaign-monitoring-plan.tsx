@@ -98,7 +98,7 @@ export function CampaignMonitoringPlan({ id, dashboardGeneratedAt, onPlan }: {
               {plan.gaps.map((gap) => <li key={gap.label}><strong>{gap.label}</strong> {gap.reason}</li>)}
             </ul>
           </>}
-          {stale && <p className="analytics-notice" role="note">The dashboard was designed before this plan. Regenerate it to follow the plan.</p>}
+          {stale && <p className="analytics-notice" role="note">The dashboard was made before this plan. OMA redesigns it once to follow the plan; Regenerate dashboard does it now.</p>}
         </>}
         {(view?.error || error) && <p className="ds-problem" role="alert">{view?.error || error}</p>}
         <div>

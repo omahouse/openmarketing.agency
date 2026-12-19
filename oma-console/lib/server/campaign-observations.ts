@@ -325,7 +325,8 @@ function periodsOf(rows: Observation[], field: MeasurementField) {
   return [...periods.values()].sort((a, b) => a.end - b.end || a.start - b.start);
 }
 
-const unitNotes: Record<string, string> = { count: "", ratio: "Share from 0 to 1", percent: "Percent" };
+/** What a card's note says about a unit. A share's format already shows it as a percent, so it needs no words. */
+const unitNotes: Record<string, string> = { count: "", ratio: "", percent: "" };
 
 function projectMeasurements(rows: Observation[], fields: MeasurementField[], range?: AnalyticsDateRange) {
   if (!fields.length) return {};
@@ -348,7 +349,8 @@ function projectMeasurements(rows: Observation[], fields: MeasurementField[], ra
     const before = last && (range === "all" ? periods.findIndex(earlier) : periods.findLastIndex(earlier));
     const previous = before !== undefined && before >= 0 ? values[before] : null;
     const span = last ? Math.round((last.end - last.start) / day) : 0;
-    const window = span > 1 ? `${span}-day total` : span === 1 ? "Daily value" : "";
+    // A count over a window is a total; a share or an average over one is not.
+    const window = span > 1 ? (field.unit === "count" ? `${span}-day total` : `Over ${span} days`) : span === 1 ? "Daily value" : "";
     const unit = Object.hasOwn(unitNotes, field.unit) ? unitNotes[field.unit] : !field.path.length ? field.unit : "";
     return [field.id, {
       labels, values, display, latest: values.at(-1) ?? null, previous,
@@ -402,9 +404,10 @@ export function observationQueryResult(
     countsBySource.set(label, (countsBySource.get(label) ?? 0) + 1);
     return label;
   });
-  const note = rows.length === 0 ? "No saved observations in this period."
-    : page.next_cursor ? "Showing the 100 newest observations in this period."
-      : `${rows.length} saved observation${rows.length === 1 ? "" : "s"} in this period.`;
+  // The details area under the dashboard says this above the saved records.
+  const note = rows.length === 0 ? "Nothing saved in this period."
+    : page.next_cursor ? "The 100 newest saved numbers in this period."
+      : `${rows.length} saved number${rows.length === 1 ? "" : "s"} in this period.`;
 
   const measurements = projectMeasurements(history ?? rows, fields, range);
   return {

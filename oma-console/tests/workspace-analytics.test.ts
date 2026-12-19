@@ -12,10 +12,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { AnalyticsGenerationDetails } from "../components/analytics-generation-details";
+import { SavedRecords } from "../components/analytics-saved-records";
+import { lastUpdateNotice } from "../lib/analytics";
 import { getDb, sqliteSchemaVersion } from "../lib/db";
 import { analyticsLibrary } from "../lib/analytics-library";
 import spec from "../lib/server/analytics-library.spec.json";
 import { validateAnalyticsProgram } from "../lib/server/analytics-program";
+import { repairDashboard } from "../lib/server/analytics-repair";
 import { generateAnalytics, queryAnalytics, queryLegacyAnalytics, readAnalytics, requireAnalyticsCampaign } from "../lib/server/analytics";
 import { analyticsQueryResult, summarizeAnalytics } from "../lib/server/analytics-data";
 import type { MeasurementField } from "../lib/server/campaign-observations";
@@ -60,6 +63,21 @@ test("analytics counts only observed sources and task completions in the UTC win
   assert.equal(empty.timeline.counts.length, 0);
 });
 
+const clicksField: MeasurementField = { id: "m1111111111111111", source: "search", account: "website", metric: "search",
+  unit: "count", numeric: true, path: ["totals", "clicks"] };
+
+/** A dashboard with clicks by period and, given a page field, a table of the first saved page. */
+function measurementDashboard(id: string, pageId?: string) {
+  const field = `activity.measurements.${id}`;
+  const page = `activity.measurements.${pageId}`;
+  return [
+    observationDashboard.replace("root = Dashboard([filters])", `root = Dashboard([filters, search${pageId ? ", pages" : ""}])`),
+    'search = Section("Search", [clicks])',
+    `clicks = Row([Card("Clicks by period", [Bars(${field}.labels, [Series("Clicks", ${field}.values)], "number")], "full", ${field}.note)], 320)`,
+    ...(pageId ? [`pages = Section("Pages", [Row([Card("First saved page", [Table([Column("Period", ${page}.labels, "primary"), Column("Page", ${page}.display, "text")])], "full", ${page}.note)])])`] : []),
+  ].join("\n");
+}
+
 test("the OpenUI renderer and server share a spec and accept only live read-only programs", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(analyticsLibrary.toSpec())), spec);
   assert.deepEqual(validateAnalyticsProgram(observationDashboard), { source: observationDashboard, measurementFields: [] });
@@ -68,29 +86,18 @@ test("the OpenUI renderer and server share a spec and accept only live read-only
   const scoped = validateAnalyticsProgram(observationDashboard.replace("{dateRange: $dateRange}", '{dateRange: $dateRange, campaignId: "other"}'));
   assert.ok(scoped.source.includes(observationQueryStatement) && !scoped.source.includes("other"));
   assert.ok(validateAnalyticsProgram(observationDashboard.replace(", {}, 60)", ', {"sources": {"total": 0}}, 30)')).source.includes(observationQueryStatement));
-  assert.throws(() => validateAnalyticsProgram(observationDashboard.replace("activity.sources.counts", "[10, 30]")), /bind the chart labels and values/i);
+  const source = measurementDashboard(clicksField.id);
+  assert.throws(() => validateAnalyticsProgram(source.replace(`activity.measurements.${clicksField.id}.values`, "[10, 30]"), [clicksField]), /Series shows a fixed value instead of query data/);
   assert.throws(() => validateAnalyticsProgram(observationDashboard + '\nchange = Mutation("write", {})'));
-  assert.throws(() => validateAnalyticsProgram(observationDashboard.replace('Column("Source", activity.observations.source, "primary")',
-    'Column("Source", activity.observations.source, "link")')), /columns/i);
-  assert.throws(() => validateAnalyticsProgram(observationDashboard.replace('activity.observations.value, "text"',
-    'activity.observations.value, "number"')), /columns/i);
+  const table = `t = Section("Clicks", [Row([Card("Clicks", [Table([Column("Period", activity.measurements.${clicksField.id}.labels, "primary"), Column("Clicks", activity.measurements.${clicksField.id}.values, "number")])])])])`;
+  const tabled = observationDashboard.replace("[filters]", "[filters, t]") + "\n" + table;
+  assert.doesNotThrow(() => validateAnalyticsProgram(tabled, [clicksField]));
+  assert.throws(() => validateAnalyticsProgram(tabled.replace('labels, "primary"', 'labels, "link"'), [clicksField]), /columns/i);
+  assert.throws(() => validateAnalyticsProgram(tabled.replace('values, "number"', 'values, "text"'), [clicksField]), /columns/i);
 });
 
-function measurementDashboard(id: string, pageId?: string) {
-  const field = `activity.measurements.${id}`;
-  const chart = observationDashboard.replace('Kpi("Observations shown", activity.sources.total, "number")',
-    `Kpi("Latest clicks", ${field}.latest, "number")`)
-    .replace(/Card\("Observations by source"[^\n]+/,
-      `Card("Clicks by period", [Bars(${field}.labels, [Series("Clicks", ${field}.values)], "number")], "full", ${field}.note)], 320)`);
-  if (!pageId) return chart;
-  const page = `activity.measurements.${pageId}`;
-  return chart.replace("[summary, coverage, records]", "[summary, coverage, pages, records]") +
-    `\npages = Row([Card("First saved page", [Table([Column("Period", ${page}.labels, "primary"), Column("Page", ${page}.display, "text")])], "full", ${page}.note)])`;
-}
-
 test("OpenUI uses only offered measurements with matching chart labels and values", () => {
-  const field = { id: "m1111111111111111", source: "search", account: "website", metric: "search",
-    unit: "count", numeric: true, path: ["totals", "clicks"] };
+  const field = clicksField;
   const other = { ...field, id: "m2222222222222222", path: ["totals", "impressions"] };
   const source = measurementDashboard(field.id);
   assert.deepEqual(validateAnalyticsProgram(source, [field, other]), { source, measurementFields: [field] });
@@ -98,42 +105,65 @@ test("OpenUI uses only offered measurements with matching chart labels and value
   assert.throws(() => validateAnalyticsProgram(source, [{ ...field, numeric: false }]), /bind displayed values/i);
   assert.throws(() => validateAnalyticsProgram(source.replace(`${field.id}.values`, `${other.id}.values`), [field, other]), /same query dataset/);
   assert.throws(() => validateAnalyticsProgram(observationDashboard, [field]), /show actual values/i);
-  const text = observationDashboard.replace(/Card\("Observations by source"[^\n]+/,
-    `Card("Variant", [Table([Column("Period", activity.measurements.${field.id}.labels, "primary"), Column("Variant", activity.measurements.${field.id}.display, "text")])], "full", activity.measurements.${field.id}.note)], 320)`);
+  const text = source.replace(/^clicks = .+$/m,
+    `clicks = Row([Card("Variant", [Table([Column("Period", activity.measurements.${field.id}.labels, "primary"), Column("Variant", activity.measurements.${field.id}.display, "text")])], "full", activity.measurements.${field.id}.note)], 320)`);
   const textField = { ...field, numeric: false, path: ["variant"] };
   assert.deepEqual(validateAnalyticsProgram(text, [textField]).measurementFields, [textField]);
   assert.throws(() => validateAnalyticsProgram(text.replace(`${field.id}.labels`, `${other.id}.labels`), [textField, other]), /same measurement ID/);
 });
 
-test("OpenUI drops a stray note column and names what the model got wrong", () => {
+test("OpenUI refuses bookkeeping about saved records and names what the model got wrong", () => {
   const published = { id: "m92fe89cd762bf7a3", source: "oma-publications", account: "social", metric: "published",
     unit: "count", numeric: true, path: [] };
   const drafts = { ...published, id: "m2cbb9af523d59ef4", metric: "drafts_created" };
   const field = (id: string) => `activity.measurements.${id}`;
-  // A model reply that added the observation note as a seventh table column.
+  // A model reply with record counts by source and the table of saved records beside its measurements.
   const reply = [
     "root = Dashboard([filters, overview])",
     '$dateRange = "7d"',
     observationQueryStatement,
     'filters = FilterBar([SelectFilter($dateRange, [{value: "7d", label: "Last 7 days"}, {value: "28d", label: "Last 28 days"}], "Observation period")])',
-    'overview = Section("Campaign observations", [summary, measurements, records])',
-    `summary = Kpis([Kpi("Published (latest)", ${field(published.id)}.latest, "number", null, null, "Single observation"), Kpi("Drafts created (latest)", ${field(drafts.id)}.latest, "number")])`,
-    `measurements = Row([Card("Published by observation", [Bars(${field(published.id)}.labels, [Series("Published", ${field(published.id)}.values)], "number")], "half", ${field(published.id)}.note)], 320)`,
-    'records = Row([Card("Saved observations", [Table([Column("Source", activity.observations.source, "primary"), Column("Account", activity.observations.account, "text"), Column("Metric", activity.observations.metric, "text"), Column("Value", activity.observations.value, "text"), Column("Period", activity.observations.period, "text"), Column("Dimensions", activity.observations.dimensions, "text"), Column("Note", activity.observations.note, "text")])], "full", activity.observations.note)], 420)',
+    'overview = Section("Campaign observations", [summary, sources, records])',
+    `summary = Kpis([Kpi("Published", ${field(published.id)}.latest, "number"), Kpi("Drafts created", ${field(drafts.id)}.latest, "number")])`,
+    'sources = Row([Card("Saved records by source", [Bars(activity.sources.labels, [Series("Records", activity.sources.counts)], "number")], "full", activity.sources.note)], 320)',
+    'records = Row([Card("Saved observations", [Table([Column("Source", activity.observations.source, "primary"), Column("Value", activity.observations.value, "text")])], "full", activity.observations.note)], 480)',
   ].join("\n");
-  const repaired = validateAnalyticsProgram(reply, [published, drafts]);
-  assert.ok(!repaired.source.includes('Column("Note"') && repaired.source.includes('"text")])], "full", activity.observations.note)'));
-  assert.deepEqual(repaired.measurementFields, [published, drafts]);
+  assert.throws(() => validateAnalyticsProgram(reply, [published, drafts]),
+    /reads activity\.sources\.labels: record counts and tables of saved records are bookkeeping, not results\. Leave them out, because the console lists the saved records in a details area under the dashboard/);
+  const repaired = repairDashboard(reply, [published, drafts])!;
+  assert.equal(repaired.major, false);
+  assert.ok(repaired.changes.includes("left out record counts and saved-record tables, which the console lists under the dashboard"), repaired.changes.join());
+  assert.doesNotMatch(repaired.source, /activity\.(sources|observations)|Saved records|Saved observations/);
+  const valid = validateAnalyticsProgram(repaired.source, [published, drafts]);
+  assert.deepEqual(valid.measurementFields, [published, drafts]);
+  // The plain date picker label replaces the old one.
+  assert.match(valid.source, /\], "Period"\)\]\)$/m);
 
-  // Its retry kept the columns but dropped the table card's note subtitle.
-  const noSubtitle = repaired.source.replace('"full", activity.observations.note)', '"full")');
-  assert.throws(() => validateAnalyticsProgram(noSubtitle, [published, drafts]), /activity\.observations\.note as the fourth argument/);
-  assert.throws(() => validateAnalyticsProgram(repaired.source.replace(', Column("Account", activity.observations.account, "text")', ""),
-    [published, drafts]), /missing observation table columns: activity\.observations\.account\./);
-  assert.throws(() => validateAnalyticsProgram(repaired.source, [published]),
+  assert.throws(() => validateAnalyticsProgram(valid.source, [published]),
     /Kpi shows activity\.measurements\.m2cbb9af523d59ef4\.latest, but m2cbb9af523d59ef4 is not one of the measurement_fields/);
-  assert.throws(() => validateAnalyticsProgram(repaired.source.replace(`${field(drafts.id)}.latest`, "activity.observations.note"),
-    [published, drafts]), /Kpi shows activity\.observations\.note, but notes are only card subtitles/);
+  assert.throws(() => validateAnalyticsProgram(valid.source.replace(`${field(drafts.id)}.latest`, `${field(drafts.id)}.note`),
+    [published, drafts]), /Kpi shows activity\.measurements\.m2cbb9af523d59ef4\.note, but notes are only card subtitles/);
+});
+
+test("the saved records fold under the dashboard, and an unfinished update is told in plain words", () => {
+  const html = renderToStaticMarkup(createElement(SavedRecords, { records: {
+    source: ["Google Search Console"], account: ["sc-domain:example.test"], metric: ["search_performance"], period: ["23 Nov 2026"],
+    value: ['{"clicks":12}'], dimensions: ["country: NP"], note: "1 saved number in this period.",
+  } }));
+  // Closed until the reader opens it, and its own words are plain.
+  assert.match(html, /^<details class="analytics-generation analytics-records"><summary>Saved numbers behind this dashboard<\/summary>/);
+  assert.match(html, /<p>1 saved number in this period\.<\/p>/);
+  assert.match(html, /<td>Google Search Console<\/td><td>sc-domain:example\.test<\/td><td>search_performance<\/td><td>23 Nov 2026<\/td><td>\{&quot;clicks&quot;:12\}<\/td><td>country: NP<\/td>/);
+  const words = html.replace(/<[^>]+>/g, " ");
+  assert.doesNotMatch(words, /observation|collector|record/i);
+
+  const notice = "The last data update did not finish, so some numbers may be missing. OMA tries again at the next update.";
+  assert.equal(lastUpdateNotice({ state: "idle", last_outcome: "error" }), notice);
+  assert.equal(lastUpdateNotice({ state: "unavailable", last_outcome: "partial" }), notice);
+  assert.equal(lastUpdateNotice({ state: "idle", last_outcome: "ok" }), null);
+  assert.equal(lastUpdateNotice({ state: "running", last_outcome: "error" }), null, "an update that runs may still finish");
+  assert.equal(lastUpdateNotice({ state: "idle", last_outcome: "error" }, true), null);
+  assert.equal(lastUpdateNotice(undefined), null);
 });
 
 test("generation details show the saved inputs and escape agent-generated source", () => {
@@ -319,7 +349,6 @@ test("generation saves the layout once and reads revised observations from the s
     library: analyticsLibrary, store: null,
   });
   const rendered = JSON.stringify(evaluated);
-  assert.match(rendered, /"label":"Latest clicks","value":12/);
   assert.match(rendered, /"name":"Clicks","values":\[12\]/);
   assert.match(rendered, /"label":"Page","values":\["\/pricing"\]/);
 
@@ -340,13 +369,13 @@ test("generation saves the layout once and reads revised observations from the s
   recordedValue = null;
   const empty = await queryAnalytics(key, "7d");
   assert.deepEqual(empty.observations.value, []);
-  assert.equal(empty.observations.note, "No saved observations in this period.");
+  assert.equal(empty.observations.note, "Nothing saved in this period.");
   assert.deepEqual(empty.measurements[measurementId].values, []);
   assert.equal(empty.measurements[measurementId].latest, null);
 
   const otherKey = { ...key, id: "other" };
   // An empty sample is refused before the agent is asked, so no generic layout is saved.
-  await assert.rejects(generateAnalytics(otherKey), { status: 409, message: /No observations have been collected/ });
+  await assert.rejects(generateAnalytics(otherKey), { status: 409, message: /No numbers have been saved/ });
   assert.deepEqual(readAnalytics(otherKey), { report: null, generating: false });
   assert.equal(paths.filter((path) => path === "/workspace/analytics").length, 2);
 
@@ -356,7 +385,8 @@ test("generation saves the layout once and reads revised observations from the s
   const fallback = await generateAnalytics(otherKey);
   assert.equal(fallback.report?.fallback, true);
   assert.match(fallback.report?.generation?.repairs?.[0] ?? "", /both drafts failed validation\. Last check: \S/);
-  assert.match(fallback.report?.source ?? "", /^section\d+ = Section\("Saved observations"/m);
+  assert.match(fallback.report?.source ?? "", /^section1 = Section\("Campaign at a glance"/m);
+  assert.doesNotMatch(fallback.report?.source ?? "", /activity\.(sources|observations)/, "the starter shows measurements only");
   assert.deepEqual(readAnalytics(otherKey).report?.source, fallback.report?.source);
   assert.deepEqual(readAnalytics(key), saved);
 

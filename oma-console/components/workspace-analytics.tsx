@@ -9,10 +9,11 @@ import { Renderer, useRendererQuery } from "@openuidev/react-lang";
 import { RefreshCw, Sparkles } from "lucide-react";
 
 import { AnalyticsGenerationDetails } from "@/components/analytics-generation-details";
+import { SavedRecords } from "@/components/analytics-saved-records";
 import { CampaignMonitoringPlan } from "@/components/campaign-monitoring-plan";
 import { Loading } from "@/components/ui";
 import {
-  analyticsDateRange, legacyAnalyticsQueryTool, observationQueryTool,
+  analyticsDateRange, lastUpdateNotice, legacyAnalyticsQueryTool, observationQueryTool,
   type AnalyticsCollectorStatus, type AnalyticsView, type ObservationQueryResult,
 } from "@/lib/analytics";
 import { AnalyticsTooltips, analyticsLibrary } from "@/lib/analytics-library";
@@ -138,7 +139,7 @@ export function WorkspaceAnalytics({ id }: { id: string }) {
       <header className="analytics-header">
         <div className="analytics-title">
           <p className="analytics-meta">
-            <span className="analytics-meta-item">Campaign performance from saved observations</span>
+            <span className="analytics-meta-item">Results from the numbers OMA saved</span>
             <span ref={setMetaSlot} className="analytics-slot" />
             {report && (
               <span className="analytics-meta-item">
@@ -206,6 +207,8 @@ function OpenUIAnalytics({ source, path, collectorPath, headerSlots, tooltips }:
   source: string; path: string; collectorPath?: string; headerSlots?: HeaderSlots; tooltips?: Record<string, string>;
 }) {
   const [lastCollectedAt, setLastCollectedAt] = useState<string | null>(null);
+  // The saved records are bookkeeping, not results: they fold away under the dashboard rather than sit in it.
+  const [records, setRecords] = useState<ObservationQueryResult["observations"]>();
   const tools = useMemo(() => ({
     async [collectorPath ? observationQueryTool : legacyAnalyticsQueryTool]({ dateRange }: Record<string, unknown>) {
       const range = analyticsDateRange.parse(dateRange);
@@ -214,6 +217,7 @@ function OpenUIAnalytics({ source, path, collectorPath, headerSlots, tooltips }:
         params.set("source", "observations");
         const data = await requestAnalytics<ObservationQueryResult>(path + "?" + params);
         setLastCollectedAt(data.lastCollectedAt);
+        setRecords(data.observations);
         return data;
       }
       return requestAnalytics(path + "?" + params);
@@ -233,6 +237,7 @@ function OpenUIAnalytics({ source, path, collectorPath, headerSlots, tooltips }:
           </Renderer.QueryError>
           <Renderer.Content className="analytics-canvas" />
         </Renderer>
+        {collectorPath && records && <SavedRecords records={records} />}
       </AnalyticsTooltips.Provider>
     </ThemeProvider>
   );
@@ -264,7 +269,7 @@ function DashboardToolbar({ path, lastCollectedAt, slots }: { path: string; last
         wasActive.current = pending;
       } catch (error) {
         if (controller.signal.aborted) return;
-        setStatusError(error instanceof Error ? error.message : "Couldn’t check the collector status.");
+        setStatusError(error instanceof Error ? error.message : "Couldn’t check for new numbers.");
       }
       timer = setTimeout(check, wasActive.current ? 2_000 : 30_000);
     }
@@ -295,6 +300,7 @@ function DashboardToolbar({ path, lastCollectedAt, slots }: { path: string; last
     }
   }
 
+  const notice = lastUpdateNotice(status, queueing || active);
   const tone = queueing || active ? "busy" : status?.state === "unavailable" || (status?.last_outcome && status.last_outcome !== "ok") ? "warning"
     : lastCollectedAt ? "ok" : "idle";
 
@@ -313,9 +319,9 @@ function DashboardToolbar({ path, lastCollectedAt, slots }: { path: string; last
             <span role="status">
               {queueing ? "Refreshing data…" : status?.state === "queued" ? "Refresh queued"
                 : status?.state === "running" ? "Collecting analytics…" : status?.state === "unavailable" ? "Analyst unavailable"
-                  : isLoading ? "Loading observations…" : lastCollectedAt
+                  : isLoading ? "Loading numbers…" : lastCollectedAt
                     ? <>Updated <Ago at={lastCollectedAt} /></>
-                    : "Waiting for observations"}
+                    : "Waiting for the first numbers"}
             </span>
           </span>
           <Cushion type="button" size="xs" disabled={queueing || active || status?.state === "unavailable"} onClick={refresh}>
@@ -326,9 +332,7 @@ function DashboardToolbar({ path, lastCollectedAt, slots }: { path: string; last
       )}
       {statusError && <p className="ds-problem" role="alert">{statusError}</p>}
       {refreshError && <p className="ds-problem" role="alert">{refreshError}</p>}
-      {!queueing && !active && status?.last_outcome && status.last_outcome !== "ok" && (
-        <p className="analytics-notice analytics-banner analytics-fallback">Previous collector result was {status.last_outcome}. Saved observations may include partial results.</p>
-      )}
+      {notice && <p className="analytics-notice analytics-banner analytics-fallback" role="note">{notice}</p>}
     </>
   );
 }

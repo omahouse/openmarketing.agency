@@ -6,7 +6,6 @@
 
 import { createParser, isElementNode, type ElementNode, type LibrarySpec } from "@openuidev/lang-core";
 
-import { observationColumns } from "../analytics";
 import { dateFilterStatement, observationQueryStatement } from "../observation-dashboard";
 import spec from "./analytics-library.spec.json";
 import { measurementLabel, rankedField, shortSourceName, snapshotGroups, sourceName, type MeasurementField, type SnapshotGroup } from "./campaign-observations";
@@ -76,15 +75,28 @@ export { measurementLabel };
 const ranked = rankedField;
 const labelOf = (field: MeasurementField) => field.label ?? measurementLabel(field);
 
+/** The one format a share must use to read as a percent: "ratio" shows 0.08 as 8%, "percent" shows 8 as 8%. */
+export function unitFormat(field: Pick<MeasurementField, "unit">) {
+  if (/^ratio$/i.test(field.unit)) return "ratio";
+  if (/^(percent|%)$/i.test(field.unit)) return "percent";
+}
+
 /** The dashboard library's formats: "ratio" shows 0.08 as 8%, "percent" expects 8 for 8%. */
 export function formatFor(field: Pick<MeasurementField, "unit" | "path" | "metric">) {
   if (/^(usd|eur|gbp|inr|currency)$/i.test(field.unit)) return "currency";
-  if (/^ratio$/i.test(field.unit)) return "ratio";
-  if (/^(percent|%)$/i.test(field.unit)) return "percent";
+  const share = unitFormat(field);
+  if (share) return share;
   if (/second/i.test(field.unit)) return "duration";
   if (/position|average|avg|score|ctr|rate/i.test([...field.path, field.metric].join(" "))) return "number";
   return "compact";
 }
+
+/** A trend needs this many saved periods; with fewer, a measurement shows as its latest value. */
+export const trendPeriods = 3;
+
+/** Whether a measurement has the saved periods a trend needs, so its best form is a trend chart rather than a tile. */
+export const hasTrend = (field: Pick<MeasurementField, "numeric" | "periods"> | undefined) =>
+  Boolean(field?.numeric && (field.periods ?? 0) >= trendPeriods);
 
 /** How much a reader cares about a measurement at a glance: outcomes first, then audience, then volume. */
 function importance(field: MeasurementField) {
@@ -153,33 +165,6 @@ function measurementTable(field: MeasurementField, label = labelOf(field)) {
   ] });
 }
 
-const columnLabels: Record<typeof observationColumns[number], string> = {
-  source: "Source", account: "Account", metric: "Metric", period: "Period", value: "Value", dimensions: "Dimensions",
-};
-
-/** The required record of every saved observation, last on every dashboard. */
-export function recordsSection() {
-  const columns = observationColumns.map((column) => element("Column", {
-    label: columnLabels[column], values: bound(`${queryName}.observations.${column}`), kind: column === "source" ? "primary" : "text",
-  }));
-  return element("Section", {
-    title: "Saved observations",
-    rows: [element("Row", { items: [element("Card", {
-      title: "All saved observations", content: [element("Table", { columns })], width: "full",
-      subtitle: bound(`${queryName}.observations.note`),
-    })], height: 480 })],
-    description: "Every record the collector saved for this campaign in the selected period.",
-  });
-}
-
-function sourcesCard(width: typeof cardWidths[number]) {
-  return element("Card", {
-    title: "Observations by source",
-    content: [element("Bars", { labels: bound(`${queryName}.sources.labels`), series: [element("Series", { name: "Observations", values: bound(`${queryName}.sources.counts`) })], format: "number" })],
-    width, subtitle: bound(`${queryName}.sources.note`),
-  });
-}
-
 const widthsFor = (count: number): typeof cardWidths[number] => count >= 4 ? "quarter" : count === 3 ? "third" : count === 2 ? "half" : "full";
 const columnsOf: Record<typeof cardWidths[number], number> = { quarter: 3, third: 4, half: 6, "two-thirds": 8, "three-quarters": 9, full: 12 };
 
@@ -218,14 +203,17 @@ function trendCard(field: MeasurementField) {
   return element("Card", { title: `${labelOf(field)} over time`, content: [seriesChart("TimeSeries", field, labelOf(field))], subtitle: measurementPath(field, "note") });
 }
 
-/** Ordered, populated sections: headline KPIs and the strongest comparison, one chapter per source, details. */
-function leadSections(fields: MeasurementField[], withSources = true) {
+/**
+ * Ordered, populated sections: headline KPIs and the strongest comparison, one chapter per source, details. Each
+ * measurement shows once, in its best form: a trend when it has the periods for one, otherwise a tile.
+ */
+function leadSections(fields: MeasurementField[]) {
   // Without sample values every measurement counts as active.
   const active = (field: MeasurementField) => field.active !== false;
   const numeric = fields.filter((field) => field.numeric && !ranked(field));
   const details = fields.filter((field) => !field.numeric || ranked(field));
   const groups = snapshotGroups(fields).filter((group) => group.fields.some(active));
-  const trend = (field: MeasurementField) => (field.periods ?? 0) >= 3 && active(field);
+  const trend = (field: MeasurementField) => hasTrend(field) && active(field);
   const sections: Node[] = [];
 
   if (numeric.length) {
@@ -245,24 +233,30 @@ function leadSections(fields: MeasurementField[], withSources = true) {
       if (field.source !== primary) tile.props.label = `${shortSourceName(field.source)} ${labelOf(field).toLowerCase()}`;
       return tile;
     };
-    // The lead visual: a trend when there is history, else the primary source's general comparison.
+    // The lead visual: a headline trend when there is history, else the primary source's general comparison.
     const hero = headline.find(trend);
     const lead = groups.filter((group) => group.source === primary).sort((a, b) => Number(!b.label) - Number(!a.label) || b.fields.length - a.fields.length)[0]
       ?? groups[0];
     const leadCard = hero ? trendCard(hero) : lead ? snapshotCard(lead, snapshotTitle(lead)) : undefined;
     const used = new Set<SnapshotGroup>(hero || !lead ? [] : [lead]);
-    const side = numeric.find((field) => (field.unit === "ratio" || field.unit === "percent") && active(field) && !headline.includes(field) && field !== hero);
-    const sideCard = side ? statCard(side) : withSources ? sourcesCard("third") : undefined;
-    const rows: Node[] = [element("Kpis", { items: headline.map(kpiOf) })];
+    // A rate that isn't a headline and has no trend sits beside the lead chart.
+    const side = numeric.find((field) => unitFormat(field) && active(field) && !headline.includes(field) && !trend(field));
+    const sideCard = side ? statCard(side) : undefined;
+    // A headline measurement with a trend shows as its trend, never also as a tile.
+    const tiles = headline.filter((field) => !trend(field));
+    const rows: Node[] = tiles.length ? [element("Kpis", { items: tiles.map(kpiOf) })] : [];
     if (leadCard) {
       leadCard.props.width = sideCard ? "two-thirds" : "full";
       if (sideCard) sideCard.props.width = "third";
       rows.push(element("Row", { items: sideCard ? [leadCard, sideCard] : [leadCard], height: 320 }));
     }
-    sections.push(element("Section", {
-      title: "Campaign at a glance", rows,
-      description: "The latest saved value of the measurements that matter most, with change against the previous period when one exists.",
-    }));
+    if (rows.length) {
+      sections.push(element("Section", {
+        title: "Campaign at a glance", rows,
+        description: tiles.length ? "The latest saved value of the measurements that matter most, with change against the previous period when one exists."
+          : "How the measurement that matters most moved over the saved periods.",
+      }));
+    }
 
     // One chapter per source, most active first: single values as a KPI strip, then comparisons and trends.
     const sources = [...new Set(ordered.map((field) => field.source))];
@@ -270,10 +264,13 @@ function leadSections(fields: MeasurementField[], withSources = true) {
     for (const source of sources) {
       const own = numeric.filter((field) => field.source === source);
       const grouped = (field: MeasurementField) => groups.some((group) => group.fields.includes(field));
-      const singles = own.filter((field) => active(field) && !grouped(field) && !headline.includes(field) && field !== side && !trend(field));
+      // Up to four trends a source; any more show as tiles, so every measurement is somewhere, once.
+      const charted = own.filter(trend).filter((field) => field !== hero).slice(0, 4);
+      const singles = own.filter((field) => active(field) && !grouped(field) && !tiles.includes(field) && field !== side
+        && field !== hero && !charted.includes(field));
       const cards: Node[] = [
         ...groups.filter((group) => group.source === source && !used.has(group)).map((group) => snapshotCard(group, snapshotTitle(group))),
-        ...own.filter(trend).filter((field) => field !== hero).slice(0, 4).map(trendCard),
+        ...charted.map(trendCard),
       ];
       const rows: Node[] = [...(singles.length ? [element("Kpis", { items: singles.slice(0, 6).map(kpi) })] : []), ...rowsOf(cards, 320)];
       if (!rows.length) continue;
@@ -301,12 +298,6 @@ function leadSections(fields: MeasurementField[], withSources = true) {
     sections.push(element("Section", { title: "Details", rows: rowsOf(tables, 400),
       description: "Text and ranked values, listed by the period they were saved for." }));
   }
-  if (!numeric.length) {
-    sections.unshift(element("Section", { title: "Campaign activity", rows: [
-      element("Kpis", { items: [element("Kpi", { label: "Observations shown", value: bound(`${queryName}.sources.total`), format: "number" })] }),
-      element("Row", { items: [sourcesCard("full")], height: 320 }),
-    ], description: "How many observations each connected source saved in this period." }));
-  }
   return sections;
 }
 
@@ -317,7 +308,7 @@ function snapshotTitle(group: SnapshotGroup) {
 
 /** A complete, valid dashboard designed from this campaign's measurement fields. */
 export function starterDashboard(fields: MeasurementField[]) {
-  return printDashboard([...leadSections(fields), recordsSection()]);
+  return printDashboard(leadSections(fields));
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -337,26 +328,31 @@ function format(value: unknown) {
   }
 }
 
-/** A single number: the latest numeric measurement or the observation total. */
+/** A single number: the latest value of a numeric measurement. */
 function singleValue(value: unknown, context: Context) {
   const binding = bindingOf(value);
   const field = measurement(binding, context);
-  if (field?.numeric) {
-    if (binding!.field !== "latest") context.changes.add("bound a single value to .latest");
-    return `${queryName}.measurements.${field.id}.latest`;
-  }
-  if (binding?.dataset === "sources" && (binding.field === "total" || binding.field === "counts")) return `${queryName}.sources.total`;
+  if (!field?.numeric) return;
+  if (binding!.field !== "latest") context.changes.add("bound a single value to .latest");
+  return field;
+}
+
+/** The format a value shows in: a share's own unit format, so it reads as a percent; else the draft's; else the default. */
+function valueFormat(field: Pick<MeasurementField, "unit" | "path" | "metric"> | undefined, drafted: unknown, context: Context) {
+  const share = field && unitFormat(field);
+  const chosen = format(drafted);
+  if (share && chosen && chosen !== share) context.changes.add("showed shares in their unit's format, as percents");
+  return share ?? chosen ?? (field && formatFor(field));
 }
 
 function fixKpi(node: Node, context: Context) {
-  const value = singleValue(node.props.value, context);
-  if (!value) return void context.changes.add("dropped a KPI without a live value");
-  const field = measurement(bindingOf(bound(value)), context);
+  const field = singleValue(node.props.value, context);
+  if (!field) return void context.changes.add("dropped a KPI without a live value");
   const previous = bindingOf(node.props.previous);
-  const keepPrevious = field && previous?.dataset === "measurements" && previous.id === field.id;
+  const keepPrevious = previous?.dataset === "measurements" && previous.id === field.id;
   if (node.props.previous !== undefined && node.props.previous !== null && !keepPrevious) context.changes.add("dropped a KPI comparison without a live previous value");
-  return element("Kpi", { label: text(node.props.label) || (field ? labelOf(field) : "Observations shown"), value: bound(value),
-    format: format(node.props.format) ?? (field && formatFor(field)), previous: keepPrevious ? measurementPath(field, "previous") : undefined });
+  return element("Kpi", { label: text(node.props.label) || labelOf(field), value: measurementPath(field, "latest"),
+    format: valueFormat(field, node.props.format, context), previous: keepPrevious ? measurementPath(field, "previous") : undefined });
 }
 
 function fixChart(node: Node, context: Context): Node | undefined {
@@ -368,7 +364,7 @@ function fixChart(node: Node, context: Context): Node | undefined {
     if (node.typeName === "TimeSeries") context.changes.add("drew a snapshot comparison as bars");
     return element("Bars", { labels: snapshotPath(group, "labels"),
       series: [element("Series", { name: text(series[0]?.props.name) || "Latest value", values: snapshotPath(group, "values") })],
-      format: format(node.props.format) ?? formatFor(group.fields[0]) });
+      format: valueFormat(group.fields[0], node.props.format, context) });
   }
   // A measurement chart has one series whose labels and values come from the same numeric measurement.
   const field = [measurement(labels, context), ...valueBindings.map((binding) => measurement(binding, context))]
@@ -377,20 +373,10 @@ function fixChart(node: Node, context: Context): Node | undefined {
   if (field) {
     const name = text(series[0]?.props.name) || measurementLabel(field);
     const chart = seriesChart(type, field, name);
-    chart.props.format = format(node.props.format) === "percent" && field.unit === "ratio" ? "ratio" : format(node.props.format) ?? chart.props.format;
+    chart.props.format = valueFormat(field, node.props.format, context);
     if (type === "TimeSeries") chart.props.type = (seriesTypes as readonly string[]).includes(node.props.type as string) ? node.props.type : "line";
     if (series.length !== 1 || measurement(labels, context) !== field) context.changes.add("matched chart labels and values to one measurement");
     return chart;
-  }
-  const counts = series.find((item) => bindingOf(item.props.values)?.dataset === "sources");
-  if (labels?.dataset === "sources" || counts) {
-    // Source labels are categories, not periods, so they always use bars.
-    if (type === "TimeSeries") context.changes.add("drew source counts as bars");
-    return element("Bars", {
-      labels: bound(`${queryName}.sources.labels`),
-      series: [element("Series", { name: text(counts?.props.name) || "Observations", values: bound(`${queryName}.sources.counts`) })],
-      format: format(node.props.format) ?? "number",
-    });
   }
   context.changes.add(`dropped a ${node.typeName} without live data`);
 }
@@ -405,13 +391,6 @@ function fixColumn(node: Node, context: Context): ColumnPlan | undefined {
     if (chosen !== node.props.kind && node.props.kind !== undefined) context.changes.add("changed column kinds to the ones each value supports");
     return chosen;
   };
-  if (binding?.dataset === "observations" && (observationColumns as readonly string[]).includes(binding.field)) {
-    return { group: "observations", node: element("Column", { label, values: bound(`${queryName}.observations.${binding.field}`), kind: kind(textKinds, binding.field === "source" ? "primary" : "text") }) };
-  }
-  if (binding?.dataset === "sources" && (binding.field === "labels" || binding.field === "counts")) {
-    const counts = binding.field === "counts";
-    return { group: "sources", labels: !counts, node: element("Column", { label, values: bound(`${queryName}.sources.${binding.field}`), kind: counts ? kind(numberKinds, "number") : kind(textKinds, "primary") }) };
-  }
   if (binding?.dataset === "snapshots" && context.groups.has(binding.id) && (binding.field === "labels" || binding.field === "values")) {
     const base = `${queryName}.snapshots.${binding.id}`;
     return binding.field === "labels"
@@ -450,9 +429,8 @@ function fixTable(node: Node, context: Context): Node | undefined {
 function fixContent(node: Node, context: Context): Node | undefined {
   switch (node.typeName) {
     case "Stat": {
-      const value = singleValue(node.props.value, context);
-      const field = value && measurement(bindingOf(bound(value)), context);
-      return value ? element("Stat", { value: bound(value), format: format(node.props.format) ?? (field && formatFor(field)) }) : undefined;
+      const field = singleValue(node.props.value, context);
+      return field && element("Stat", { value: measurementPath(field, "latest"), format: valueFormat(field, node.props.format, context) });
     }
     case "Bars": case "TimeSeries": return fixChart(node, context);
     case "Table": return fixTable(node, context);
@@ -466,7 +444,6 @@ function fixSubtitle(value: unknown, context: Context) {
   const binding = bindingOf(value);
   if (binding?.field !== "note") return;
   if (binding.dataset === "snapshots") return context.groups.has(binding.id) ? bound(`${queryName}.snapshots.${binding.id}.note`) : undefined;
-  if (binding.dataset !== "measurements") return bound(`${queryName}.${binding.dataset}.note`);
   const field = measurement(binding, context);
   return field && bound(`${queryName}.measurements.${field.id}.note`);
 }
@@ -508,31 +485,6 @@ function restoreQuery(source: string) {
   return [output.trim(), '$dateRange = "7d"', observationQueryStatement].join("\n");
 }
 
-function hasCompleteRecords(sections: Node[]) {
-  return sections.some((section) => elements(section.props.rows).some((row) => elements(row.props.items).some((card) => {
-    if (bindingOf(card.props.subtitle)?.field !== "note" || bindingOf(card.props.subtitle)?.dataset !== "observations") return false;
-    const fields = new Set(elements(card.props.content).flatMap((item) => elements(item.props.columns))
-      .map((column) => bindingOf(column.props.values)).filter((binding) => binding?.dataset === "observations").map((binding) => binding!.field));
-    return observationColumns.every((column) => fields.has(column));
-  })));
-}
-
-/** Remove partial record tables; the canonical records section replaces them. */
-function withoutRecords(sections: Node[]) {
-  return sections.flatMap((section) => {
-    const rows = elements(section.props.rows).flatMap((row) => {
-      if (row.typeName !== "Row") return [row];
-      const items = elements(row.props.items).flatMap((card) => {
-        const content = elements(card.props.content).filter((item) => !elements(item.props.columns)
-          .some((column) => bindingOf(column.props.values)?.dataset === "observations"));
-        return content.length ? [element("Card", { ...card.props, content })] : [];
-      });
-      return items.length ? [element("Row", { ...row.props, items })] : [];
-    });
-    return rows.length ? [element("Section", { ...section.props, rows })] : [];
-  });
-}
-
 const usesMeasurement = (sections: Node[]) => {
   let used = false;
   const visit = (value: unknown) => {
@@ -562,33 +514,170 @@ export function repairDashboard(value: string, fields: MeasurementField[] = []) 
   }
   if (!root) return;
   const top = root.typeName === "Dashboard" ? elements(root.props.children) : [root];
+  // Record counts and saved-record tables are bookkeeping, not results: they go before anything else is fixed.
+  if (bookkeeping(top)) context.changes.add("left out record counts and saved-record tables, which the console lists under the dashboard");
   const loose: Node[] = [];
-  let sections: Node[] = [];
+  const sections: Node[] = [];
   for (const child of top) {
     if (child.typeName === "FilterBar") continue;
     if (child.typeName === "Section") {
-      const rows = fixRows(elements(child.props.rows), context);
+      const rows = fixRows(prune(elements(child.props.rows), bookkeeping), context);
       if (rows.length) sections.push(element("Section", { title: text(child.props.title) ?? "", rows, description: text(child.props.description) || undefined }));
     } else loose.push(child);
   }
-  const looseRows = fixRows(loose, context);
+  const looseRows = fixRows(prune(loose, bookkeeping), context);
   if (looseRows.length) sections.unshift(element("Section", { title: "", rows: looseRows }));
-  if (!sections.length) return;
-  if (!hasCompleteRecords(sections)) {
-    sections = withoutRecords(sections);
-    sections.push(recordsSection());
-    context.changes.add("added the saved observations table");
-  }
+  if (!sections.length && !fields.length) return;
   let major = false;
   if (fields.length && !usesMeasurement(sections)) {
-    // The draft shows none of the offered measurements. Lead with them, without repeating a source chart it already has.
-    const hasSources = printDashboard(sections).includes(`${queryName}.sources.counts`);
-    sections.unshift(...leadSections(fields, !hasSources).filter((section) => section.props.title !== "Details"));
+    // The draft shows none of the offered measurements. Lead with them.
+    sections.unshift(...leadSections(fields).filter((section) => section.props.title !== "Details"));
     context.changes.add("added the campaign measurements");
     major = true;
   }
+  const once = showEachOnce(sections, context.fields);
+  if (once !== sections) context.changes.add("showed each measurement once, in its best form");
+  if (!once.length) return;
   // `major` marks a repair that adds content of the console's choosing rather than fixing the model's own design.
-  return { source: printDashboard(sections), changes: [...context.changes], major };
+  return { source: printDashboard(once), changes: [...context.changes], major };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// What the owner sees
+
+/** Whether a value reads the saved-record bookkeeping: record counts by source, or the raw records. */
+function bookkeeping(value: unknown) {
+  return bindingsIn(value).some((binding) => binding.dataset === "sources" || binding.dataset === "observations");
+}
+
+/**
+ * Remove the KPI tiles and card contents `unwanted` names, and subtitles that read bookkeeping. Cards and rows left
+ * empty go too, and a row that lost a card shares its width again. Loose Cards stay loose for the repair to place.
+ */
+function prune(rows: Node[], unwanted: (node: Node) => boolean): Node[] {
+  return rows.flatMap((row) => {
+    if (row.typeName === "Kpis") {
+      const items = elements(row.props.items).filter((item) => !unwanted(item));
+      return items.length ? [element("Kpis", { ...row.props, items })] : [];
+    }
+    const before = row.typeName === "Card" ? [row] : elements(row.props.items);
+    const cards = before.flatMap((card) => {
+      const content = elements(card.props.content).filter((item) => !unwanted(item));
+      return content.length ? [element(card.typeName as Component, {
+        ...card.props, content, subtitle: bookkeeping(card.props.subtitle) ? undefined : card.props.subtitle,
+      })] : [];
+    });
+    if (row.typeName === "Card" || !cards.length) return cards;
+    const columns = cards.reduce((sum, card) => sum + (columnsOf[card.props.width as typeof cardWidths[number]] ?? 0), 0);
+    if (cards.length < before.length && columns !== 12) for (const card of cards) card.props.width = widthsFor(cards.length);
+    return [element("Row", { ...row.props, items: cards })];
+  });
+}
+
+function pruneSections(sections: Node[], unwanted: (node: Node) => boolean) {
+  return sections.flatMap((section) => {
+    const rows = prune(elements(section.props.rows), unwanted);
+    return rows.length ? [element("Section", { ...section.props, rows })] : [];
+  });
+}
+
+/** A place where one measurement shows on its own. */
+export type MeasurementView = { id: string; form: "tile" | "trend" | "bars" | "table"; node: Node; place: string };
+
+/**
+ * Every place a single measurement shows on its own, in reading order: KPI tiles, Stats, and its own charts and
+ * tables. A snapshot's Bars compare several measurements side by side, so they don't count.
+ */
+export function measurementViews(root: unknown): MeasurementView[] {
+  const views: MeasurementView[] = [];
+  const own = (value: unknown, field: string) => {
+    const binding = bindingOf(value);
+    return binding?.dataset === "measurements" && binding.field === field ? binding.id : undefined;
+  };
+  const visit = (value: unknown, card?: string) => {
+    if (Array.isArray(value)) return value.forEach((item) => visit(item, card));
+    if (!isElementNode(value)) return;
+    const where = card === undefined ? "" : ` in the card "${card}"`;
+    const add = (id: string | undefined, form: MeasurementView["form"], place: string) => {
+      if (id) views.push({ id, form, node: value, place });
+    };
+    switch (value.typeName) {
+      case "Kpi": return add(own(value.props.value, "latest"), "tile", `the Kpi "${text(value.props.label) ?? ""}"`);
+      case "Stat": return add(own(value.props.value, "latest"), "tile", `a Stat${where}`);
+      case "TimeSeries": return add(own(value.props.labels, "labels"), "trend", `a TimeSeries${where}`);
+      case "Bars": return add(own(value.props.labels, "labels"), "bars", `Bars${where}`);
+      case "Table": {
+        const binding = elements(value.props.columns).map((column) => bindingOf(column.props.values)).find((item) => item?.dataset === "measurements");
+        return add(binding?.dataset === "measurements" ? binding.id : undefined, "table", `a Table${where}`);
+      }
+    }
+    const title = value.typeName === "Card" ? text(value.props.title) ?? "" : card;
+    Object.values(value.props).forEach((prop) => visit(prop, title));
+  };
+  visit(root);
+  return views;
+}
+
+/** The measurements shown in more than one place, each with every place it shows, in reading order. */
+export function repeatedMeasurements(root: unknown) {
+  const byId = new Map<string, MeasurementView[]>();
+  for (const view of measurementViews(root)) byId.set(view.id, [...(byId.get(view.id) ?? []), view]);
+  return [...byId].filter(([, views]) => views.length > 1);
+}
+
+/** A measurement's best form: a trend once it has the periods for one, otherwise a tile with its latest value. */
+const formOrder = { trend: ["trend", "bars", "tile", "table"], single: ["tile", "table", "bars", "trend"] } as const;
+
+/** Of the places a measurement shows, the one in its best form; the first of those in reading order. */
+export function bestView(views: MeasurementView[], field: MeasurementField | undefined) {
+  const order: readonly string[] = formOrder[hasTrend(field) ? "trend" : "single"];
+  return views.reduce((best, view) => order.indexOf(view.form) < order.indexOf(best.form) ? view : best);
+}
+
+/** Keep each measurement in one place, in its best form. Returns the same sections when nothing repeats. */
+function showEachOnce(sections: Node[], fields: Map<string, MeasurementField>) {
+  const drop = new Set<Node>();
+  for (const [id, views] of repeatedMeasurements(sections)) {
+    const keep = bestView(views, fields.get(id));
+    for (const view of views) if (view !== keep) drop.add(view.node);
+  }
+  return drop.size ? pruneSections(sections, (node) => drop.has(node)) : sections;
+}
+
+/** Give every value of a share its unit's format, so 0.08 reads 8%. Returns whether anything changed. */
+function shareFormats(value: unknown, fields: Map<string, MeasurementField>, groups: Map<string, SnapshotGroup>): boolean {
+  if (Array.isArray(value)) return value.map((item) => shareFormats(item, fields, groups)).some(Boolean);
+  if (!isElementNode(value)) return false;
+  const binding = bindingOf(value.typeName === "Kpi" || value.typeName === "Stat" ? value.props.value
+    : value.typeName === "Bars" || value.typeName === "TimeSeries" ? value.props.labels : undefined);
+  const field = binding?.dataset === "measurements" ? fields.get(binding.id)
+    : binding?.dataset === "snapshots" ? groups.get(binding.id)?.fields[0] : undefined;
+  const share = field && unitFormat(field);
+  const changed = Boolean(share && value.props.format !== share);
+  if (changed) value.props.format = share;
+  return Object.values(value.props).map((prop) => shareFormats(prop, fields, groups)).some(Boolean) || changed;
+}
+
+/**
+ * What a saved dashboard shows its owner: measurements only, each once in its best form, and shares as percents.
+ * Dashboards keep the program they were made with, so one saved with record counts, the records table, or a
+ * measurement shown twice is cleaned when it is read. Returns the source unchanged when nothing applies.
+ */
+export function forOwners(source: string, fields: MeasurementField[] = []) {
+  let root: Node | null | undefined;
+  try {
+    root = parser.parse(source).root;
+  } catch {
+    return source;
+  }
+  const top = root?.typeName === "Dashboard" ? elements(root.props.children) : [];
+  if (!top.length || top.some((child) => child.typeName !== "FilterBar" && child.typeName !== "Section")) return source;
+  const sections = top.filter((child) => child.typeName === "Section");
+  const byId = new Map(fields.map((field) => [field.id, field]));
+  const formats = shareFormats(sections, byId, new Map(snapshotGroups(fields).map((group) => [group.id, group])));
+  const cleaned = showEachOnce(pruneSections(sections, bookkeeping), byId);
+  const output = printDashboard(cleaned);
+  return formats || output !== printDashboard(sections) ? output : source;
 }
 
 
@@ -663,11 +752,6 @@ export function compactStatCards(source: string, fields: MeasurementField[] = []
 // ---------------------------------------------------------------------------------------------------------
 // Tooltips
 
-const datasetInfo: Record<string, string> = {
-  sources: "How many records each connected source has saved in this period.",
-  observations: "Every saved record behind this dashboard, newest first.",
-};
-
 /** Every binding anywhere inside a node, in reading order. */
 function bindingsIn(value: unknown, found: Binding[] = []): Binding[] {
   const binding = bindingOf(value);
@@ -683,8 +767,8 @@ function bindingsIn(value: unknown, found: Binding[] = []): Binding[] {
 
 /**
  * What each KPI tile and card shows, in one sentence for its hover tooltip, keyed by the tile's label or the
- * card's title: the description of the first measurement it binds, or what the sources and records datasets
- * are. Computed on every read, so saved dashboards get tooltips too and a new plan's descriptions apply at once.
+ * card's title: the description of the first measurement it binds. Computed on every read, so saved dashboards
+ * get tooltips too and a new plan's descriptions apply at once.
  */
 export function tooltipsFor(source: string, fields: MeasurementField[]): Record<string, string> {
   let root: Node | null | undefined;
@@ -700,8 +784,6 @@ export function tooltipsFor(source: string, fields: MeasurementField[]): Record<
       if (binding.dataset === "measurements") {
         const field = byId.get(binding.id);
         if (field) return field.description ?? `${labelOf(field)} from ${sourceName(field.source)}.`;
-      } else if (binding.dataset in datasetInfo) {
-        return datasetInfo[binding.dataset];
       }
     }
   };

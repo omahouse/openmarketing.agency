@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { dashboardSystemPrompt, validateAnalyticsProgram } from "../lib/server/analytics-program";
-import { compactStatCards, measurementLabel, printDashboard, recordsSection, repairDashboard, starterDashboard, tooltipsFor } from "../lib/server/analytics-repair";
+import { compactStatCards, forOwners, measurementLabel, printDashboard, repairDashboard, starterDashboard, tooltipsFor } from "../lib/server/analytics-repair";
 import type { MeasurementField } from "../lib/server/campaign-observations";
 
 const field = (id: string, path: MeasurementField["path"], numeric = true, metric = "search_performance", source = "google-search-console"): MeasurementField =>
@@ -22,13 +22,20 @@ test("the prompt documents only what the validator accepts", () => {
   assert.match(dashboardSystemPrompt, /TimeSeries\(labels: activity\.measurements\.<id>\.labels/);
   assert.match(dashboardSystemPrompt, /Column\(label: string, values: a live binding, kind\?: "primary" \| "text" \| "number" \| "bar"\)/);
   assert.ok(dashboardSystemPrompt.length + starterDashboard(fields).length < 30_000);
+  // Bookkeeping about saved records is never offered, and each measurement has one place.
+  assert.doesNotMatch(dashboardSystemPrompt, /activity\.(sources|observations)/);
+  assert.match(dashboardSystemPrompt, /Never show record counts, counts by source, or tables of saved records/);
+  assert.match(dashboardSystemPrompt, /show each measurement once, in its best form\. With fewer than 3 periods that is one tile with its latest value/);
+  assert.doesNotMatch(dashboardSystemPrompt, /appears once beyond the headline/);
 });
 
 test("the starter is a valid, story-ordered dashboard for any set of measurements", () => {
-  for (const set of [fields, [], fields.slice(3, 4), fields.slice(0, 1)]) {
+  const history = fields.map((item) => ({ ...item, periods: 5 }));
+  for (const set of [fields, [], fields.slice(3, 4), fields.slice(0, 1), history, history.slice(0, 1)]) {
     const starter = starterDashboard(set);
+    // The validator refuses bookkeeping and a measurement shown twice, so every starter has neither.
     assert.doesNotThrow(() => validateAnalyticsProgram(starter, set), starter);
-    assert.match(starter, /^section\d+ = Section\("Saved observations"/m);
+    assert.doesNotMatch(starter, /activity\.(sources|observations)/);
   }
   const starter = starterDashboard(fields);
   // Lead KPIs and a hero trend, ranked values only in tables, and rows whose widths fill the grid.
@@ -39,9 +46,10 @@ test("the starter is a valid, story-ordered dashboard for any set of measurement
   // With one saved period there is no trend to draw; the source's measurements are compared instead.
   assert.doesNotMatch(starter, /TimeSeries/);
   assert.match(starter, /Card\("Google Search Console measurements compared", \[Bars\(activity\.snapshots\.s[0-9a-f]{16}\.labels/);
-  const withHistory = starterDashboard(fields.map((item) => ({ ...item, periods: 5 })));
+  const withHistory = starterDashboard(history);
   assert.match(withHistory, /Card\("Clicks over time", \[TimeSeries\(/);
-  assert.doesNotThrow(() => validateAnalyticsProgram(withHistory, fields));
+  // With a trend, a measurement shows as its trend, not also as a tile.
+  assert.doesNotMatch(withHistory, /Kpi\("Clicks"/);
   assert.doesNotMatch(starter, /m4{16}\.(latest|values)/);
   assert.match(starter, /Column\("Page", activity\.measurements\.m4{16}\.display, "text"\)/);
   assert.equal(measurementLabel(fields[2]), "CTR");
@@ -64,26 +72,32 @@ test("repairs a draft with the slips models make, keeping its own design", () =>
   const repaired = repairDashboard(draft, fields)!;
   assert.doesNotThrow(() => validateAnalyticsProgram(repaired.source, fields), repaired.source);
   assert.equal(repaired.major, false);
-  // The model's section, titles, chart type, and series style survive; unusable parts are dropped, not guessed.
-  assert.match(repaired.source, /Section\("Search performance", \[Kpis\(\[Kpi\("Clicks", activity\.measurements\.m1{16}\.latest, "compact"\), Kpi\("CTR", activity\.measurements\.m3{16}\.latest, "percent"\)\]\)/);
-  assert.match(repaired.source, /Card\("Clicks over time", \[TimeSeries\([^\n]+"area"[^\n]+\], "full", activity\.measurements\.m1{16}\.note\)\], 320\)/);
-  assert.doesNotMatch(repaired.source, /Donut|PeriodPicker|"badge"|"date"|Pages/);
+  // The model's section, titles, and formats survive; unusable parts are dropped, not guessed. Clicks has one saved
+  // period, so its tile is its best form and the one-dot trend of it goes.
+  assert.match(repaired.source, /Section\("Search performance", \[Kpis\(\[Kpi\("Clicks", activity\.measurements\.m1{16}\.latest, "compact"\), Kpi\("CTR", activity\.measurements\.m3{16}\.latest, "percent"\)\]\)\]/);
+  assert.doesNotMatch(repaired.source, /TimeSeries|Donut|PeriodPicker|"badge"|"date"|Pages|activity\.(sources|observations)/);
   assert.deepEqual(repaired.changes.sort(), [
-    "added the saved observations table", "bound a single value to .latest", "changed column kinds to the ones each value supports",
-    "dropped a KPI comparison without a live previous value", "dropped a KPI without a live value", "dropped a card without live content",
+    "bound a single value to .latest", "dropped a KPI comparison without a live previous value", "dropped a KPI without a live value",
+    "left out record counts and saved-record tables, which the console lists under the dashboard",
+    "showed each measurement once, in its best form",
   ]);
+  // With three or more saved periods the trend is the best form: it stays, in its own style, and the tile goes.
+  const trended = fields.map((item) => item.id === fields[0].id ? { ...item, periods: 3 } : item);
+  const withTrend = repairDashboard(draft, trended)!;
+  assert.doesNotThrow(() => validateAnalyticsProgram(withTrend.source, trended), withTrend.source);
+  assert.match(withTrend.source, /Section\("Search performance", \[Kpis\(\[Kpi\("CTR"[^\n]+\]\), Row\(\[Card\("Clicks over time", \[TimeSeries\([^\n]+"area"[^\n]+\], "full", activity\.measurements\.m1{16}\.note\)\], 320\)/);
+  assert.doesNotMatch(withTrend.source, /Kpi\("Clicks"/);
 });
 
 test("the column kinds in the reported error are repaired, and a draft without measurements is a major repair", () => {
-  const draft = starterDashboard([]).replace('Column("Value", activity.observations.value, "text")', 'Column("Value", activity.observations.value, "number")');
-  assert.throws(() => validateAnalyticsProgram(draft, []), /Use text or primary columns/);
-  assert.doesNotThrow(() => validateAnalyticsProgram(repairDashboard(draft, [])!.source, []));
+  const pages = fields.slice(3, 4);
+  const draft = starterDashboard(pages).replace(`.display, "text")`, `.display, "number")`);
+  assert.throws(() => validateAnalyticsProgram(draft, pages), /Use text or primary columns/);
+  assert.doesNotThrow(() => validateAnalyticsProgram(repairDashboard(draft, pages)!.source, pages));
 
   const withoutMeasurements = repairDashboard(starterDashboard([]), fields)!;
   assert.equal(withoutMeasurements.major, true);
   assert.doesNotThrow(() => validateAnalyticsProgram(withoutMeasurements.source, fields));
-  // The source coverage chart already on the page isn't repeated beside the new hero trend.
-  assert.equal(withoutMeasurements.source.match(/activity\.sources\.counts/g)?.length, 1);
   assert.equal(repairDashboard("Sorry, I can't help with that.", fields), undefined);
 });
 
@@ -134,23 +148,22 @@ test("snapshot groups follow metric families, and the starter leads with active 
 
 test("rows of single-number cards become KPI strips, and stat cards beside a chart keep their row", () => {
   const a = (digit: string) => "activity.measurements.m" + digit.repeat(16);
-  const records = printDashboard([recordsSection()]).split("\n").find((line) => line.startsWith("section1 = "))!.replace("section1", "records");
+  const withVisits = [...fields, field("6", [], true, "profile_visits", "linkedin")];
   const source = [
-    "root = Dashboard([filters, ga, li, records])",
+    "root = Dashboard([filters, ga, li])",
     ...printDashboard([]).split("\n").slice(1),
     `ga = Section("Search", [Row([Card("Clicks", [Stat(${a("1")}.latest, "compact")], "half", ${a("1")}.note), Card("Impressions", [Stat(${a("2")}.latest)], "half")], 320), Row([Card("CTR", [Stat(${a("3")}.latest, "number")], "full")], 400)])`,
-    `li = Section("LinkedIn", [Row([Card("Compared", [Bars(${a("5")}.labels, [Series("Followers", ${a("5")}.values)])], "two-thirds"), Card("Followers", [Stat(${a("5")}.latest)], "third")], 320)])`,
-    records,
+    `li = Section("LinkedIn", [Row([Card("Compared", [Bars(${a("5")}.labels, [Series("Followers", ${a("5")}.values)])], "two-thirds"), Card("Followers", [Stat(${a("6")}.latest)], "third")], 320)])`,
   ].join("\n");
-  assert.doesNotThrow(() => validateAnalyticsProgram(source, fields), source);
-  const compact = compactStatCards(source, fields);
-  assert.doesNotThrow(() => validateAnalyticsProgram(compact, fields), compact);
+  assert.doesNotThrow(() => validateAnalyticsProgram(source, withVisits), source);
+  const compact = compactStatCards(source, withVisits);
+  assert.doesNotThrow(() => validateAnalyticsProgram(compact, withVisits), compact);
   // Two rows of stat cards merge into one strip, with change against the previous period.
   assert.match(compact, new RegExp(`Section\\("Search", \\[Kpis\\(\\[Kpi\\("Clicks", ${a("1")}\\.latest, "compact", ${a("1")}\\.previous\\), Kpi\\("Impressions", ${a("2")}\\.latest, "compact", ${a("2")}\\.previous\\), Kpi\\("CTR"`));
   assert.doesNotMatch(compact, /Stat\(activity\.measurements\.m1/);
   // A Stat beside a chart is the design's hero pairing, so it stays a card.
   assert.match(compact, /Card\("Followers", \[Stat\(/);
-  assert.equal(compactStatCards(compact, fields), compact);
+  assert.equal(compactStatCards(compact, withVisits), compact);
 });
 
 test("every tile and card explains what it shows on hover, from its measure's description", () => {
@@ -160,6 +173,80 @@ test("every tile and card explains what it shows on hover, from its measure's de
   assert.ok(values.includes("Clicks from Google search results."), JSON.stringify(tips));
   // A measure without a description still says what it is and where it comes from.
   assert.ok(values.some((tip) => tip.endsWith("from LinkedIn.")), JSON.stringify(tips));
-  assert.ok(values.includes("Every saved record behind this dashboard, newest first."), "the records table explains itself");
   assert.deepEqual(tooltipsFor("not a program", described), {});
+});
+
+/** The measure behind the reported Technical SEO dashboard: one share, saved once. */
+const indexed: MeasurementField = { id: "m" + "a".repeat(16), source: "google-search-console", account: "seo",
+  metric: "key_pages_indexed_share", unit: "ratio", path: [], numeric: true, periods: 1, label: "Key pages in Google's index" };
+const share = `activity.measurements.${indexed.id}`;
+const program = (...sections: string[]) => [
+  `root = Dashboard([filters, ${sections.map((_, index) => `part${index}`).join(", ")}])`,
+  ...printDashboard([]).split("\n").slice(1),
+  ...sections.map((section, index) => `part${index} = ${section}`),
+].join("\n");
+
+test("a measurement shows once, in its best form: the check names the repeat and the repair keeps one", () => {
+  // As the agent drew it: a KPI tile, and the same share again as a Stat card.
+  const draft = program(`Section("Technical SEO", [Kpis([Kpi("Key pages in Google's index", ${share}.latest, "ratio")]), `
+    + `Row([Card("Key pages in Google's index", [Stat(${share}.latest, "ratio")], "full", ${share}.note)], 320)])`);
+  assert.throws(() => validateAnalyticsProgram(draft, [indexed]), new RegExp("^Error: Key pages in Google's index \\(ma{16}\\) is shown 2 times: "
+    + "the Kpi \"Key pages in Google's index\" and a Stat in the card \"Key pages in Google's index\"\\. Show each measurement once, in its best "
+    + "form: one tile with its latest value, because a trend needs 3 or more saved periods\\. Keep the Kpi \"Key pages in Google's index\" and remove the other\\.$"));
+  const repaired = repairDashboard(draft, [indexed])!;
+  assert.equal(repaired.major, false);
+  assert.deepEqual(repaired.changes, ["showed each measurement once, in its best form"]);
+  const { source } = validateAnalyticsProgram(repaired.source, [indexed]);
+  assert.equal(source.match(/\.latest/g)?.length, 1);
+  assert.match(source, /Kpis\(\[Kpi\("Key pages in Google's index"/);
+
+  // With three saved periods its best form is a trend, in place of the tile.
+  const weekly = { ...indexed, periods: 3 };
+  const trended = draft.replace(`Stat(${share}.latest, "ratio")`, `TimeSeries(${share}.labels, [Series("Indexed", ${share}.values)], "line", "ratio")`);
+  assert.throws(() => validateAnalyticsProgram(trended, [weekly]),
+    /in its best form: one TimeSeries, because it has 3 saved periods\. Keep a TimeSeries in the card "Key pages in Google's index" and remove the other\./);
+  assert.throws(() => validateAnalyticsProgram(draft, [weekly]), /one TimeSeries, because it has 3 saved periods\. Replace them with one TimeSeries of it\./);
+  const kept = repairDashboard(trended, [weekly])!.source;
+  assert.doesNotThrow(() => validateAnalyticsProgram(kept, [weekly]), kept);
+  assert.match(kept, /TimeSeries\(/);
+  assert.doesNotMatch(kept, /Kpi\(/);
+});
+
+test("a share reads as a percent, with no unit words in its note", async () => {
+  const { observationQueryResult } = await import("../lib/server/campaign-observations");
+  const draft = program(`Section("Technical SEO", [Kpis([Kpi("Key pages in Google's index", ${share}.latest, "number")])])`);
+  assert.throws(() => validateAnalyticsProgram(draft, [indexed]),
+    /Kpi shows Key pages in Google's index, a ratio measurement: pass "ratio" as its format so it reads as a percent\./);
+  assert.throws(() => validateAnalyticsProgram(draft.replace(', "number")', ")"), [indexed]), /pass "ratio" as its format/);
+  const repaired = repairDashboard(draft, [indexed])!;
+  assert.match(repaired.source, /Kpi\("Key pages in Google's index", activity\.measurements\.ma{16}\.latest, "ratio"\)/);
+  assert.deepEqual(repaired.changes, ["showed shares in their unit's format, as percents"]);
+  assert.match(starterDashboard([indexed]), /Kpi\("Key pages in Google's index", activity\.measurements\.ma{16}\.latest, "ratio"/);
+
+  // The note under a share says its window and period, not how it is stored.
+  const row = { id: 1, source: "google-search-console", account: "seo", metric: "key_pages_indexed_share", unit: "ratio", value: 1,
+    dimensions: {}, period_start: "2026-11-21T00:00:00+00:00", period_end: "2026-12-19T00:00:00+00:00", collected_at: "2026-12-19T06:00:00+00:00" };
+  const result = observationQueryResult({ observations: [row], last_collected_at: null, next_cursor: null }, [indexed]);
+  assert.equal(result.measurements[indexed.id].note, "Over 28 days · latest 21 Nov – 18 Dec 2026");
+  assert.equal(result.observations.note, "1 saved number in this period.");
+});
+
+test("a saved dashboard reaches its owner without bookkeeping, repeats, or technical words", () => {
+  const records = 'Table([Column("Source", activity.observations.source, "primary"), Column("Account", activity.observations.account, "text"), '
+    + 'Column("Metric", activity.observations.metric, "text"), Column("Value", activity.observations.value, "text"), '
+    + 'Column("Period", activity.observations.period, "text"), Column("Dimensions", activity.observations.dimensions, "text")])';
+  // A dashboard saved before this check, as the Technical SEO campaign had it.
+  const saved = program(
+    `Section("Technical SEO", [Kpis([Kpi("Key pages in Google's index", ${share}.latest, "ratio")]), Row([`
+      + `Card("Key pages in Google's index", [Stat(${share}.latest, "ratio")], "two-thirds", ${share}.note), `
+      + 'Card("Saved records by source", [Bars(activity.sources.labels, [Series("Records", activity.sources.counts)], "number")], "third", activity.sources.note)], 320)])',
+    `Section("Saved observations", [Row([Card("Saved observations", [${records}], "full", activity.observations.note)], 480)], `
+      + '"Every record the collector saved for this campaign in the selected period.")',
+  ).replace('], "Period")', '], "Observation period")');
+  const shown = forOwners(saved, [indexed]);
+  assert.doesNotMatch(shown, /activity\.(sources|observations)|Saved records|Saved observations|Observation period|collector/);
+  assert.equal(shown.match(/\.latest/g)?.length, 1);
+  assert.doesNotThrow(() => validateAnalyticsProgram(shown, [indexed]), shown);
+  assert.equal(forOwners(shown, [indexed]), shown, "a clean dashboard is left as it is");
+  assert.equal(forOwners("not a program", [indexed]), "not a program");
 });

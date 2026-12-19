@@ -55,7 +55,7 @@ test("since the start, each number is compared with its first saved week", () =>
   assert.equal(sinceStart.measurements[field.id].previous, 0.27);
   // The records table stays the newest page.
   assert.equal(sinceStart.observations.metric.length, 2);
-  assert.equal(sinceStart.observations.note, "Showing the 100 newest observations in this period.");
+  assert.equal(sinceStart.observations.note, "The 100 newest saved numbers in this period.");
   // One saved week has nothing to be compared with.
   const one = weeks([0.27]);
   const single = observationQueryResult({ observations: one, last_collected_at: null, next_cursor: null }, [field], { history: one, range: "all" });
