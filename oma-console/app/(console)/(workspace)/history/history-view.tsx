@@ -125,6 +125,8 @@ export function HistoryView({ viewer, campaigns, campaign, first, error }: Props
             <div className="history-text">
               <p><b>{who}</b>{sentence.slice(who.length)}</p>
               {detail && <p className="history-detail">{detail}</p>}
+              {remade && <p className="history-detail">{remade.line}{remade.link && <> <Link href={remade.link.href}>
+                {remade.link.label}</Link></>}</p>}
               <PublicationNote note={item.note} />
               <p className="history-meta"><time dateTime={item.at}>{clock.format(new Date(item.at))}</time>
                 {!campaign && <> · {item.campaignName}</>}</p>
