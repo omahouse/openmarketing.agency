@@ -70,6 +70,15 @@ export type AnalyticsCollectorStatus = {
   last_successful_refresh_at: string | null;
 };
 
+/**
+ * What the dashboard says when the last data update didn't finish: what happened and what OMA does, in plain words.
+ * Nothing while an update runs or once one finished. The update's own result word stays out of the owner's view.
+ */
+export function lastUpdateNotice(status: Pick<AnalyticsCollectorStatus, "state" | "last_outcome"> | undefined, updating = false) {
+  if (updating || status?.state === "queued" || status?.state === "running" || !status?.last_outcome || status.last_outcome === "ok") return null;
+  return "The last data update did not finish, so some numbers may be missing. OMA tries again at the next update.";
+}
+
 export type AnalyticsReport = {
   dataSource?: "observations";
   source: string;

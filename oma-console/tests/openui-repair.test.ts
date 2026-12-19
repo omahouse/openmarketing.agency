@@ -78,8 +78,11 @@ test("the design guidance and worked example reach the prompt and pass the valid
 });
 
 test("dashboards with labelled arguments or a fence validate after repair", () => {
-  const labelled = observationDashboard.replace('Card("Saved observations", [', 'Card(title: "Saved observations", content: [');
-  assert.doesNotThrow(() => validateAnalyticsProgram("```openui\n" + labelled + "\n```"));
+  const field = { id: "m" + "1".repeat(16), source: "search", account: "site", metric: "clicks", unit: "count", path: [], numeric: true };
+  const value = `activity.measurements.${field.id}`;
+  const labelled = observationDashboard.replace("[filters]", "[filters, clicks]")
+    + `\nclicks = Section("Search", [Row([Card(title: "Clicks", content: [Bars(${value}.labels, [Series("Clicks", ${value}.values)])], width: "full")])])`;
+  assert.doesNotThrow(() => validateAnalyticsProgram("```openui\n" + labelled + "\n```", [field]));
 });
 
 const brand = [
