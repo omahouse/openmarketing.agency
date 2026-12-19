@@ -30,7 +30,9 @@ from hermes_cli.oma_campaigns.publication_tasks import (
     FINAL_STEPS, MAX_DELIVERY_WAITS, MERGED_ON_GITHUB, NEXT_STEPS, NOT_MERGING, _merge_body, _task_body,
 )
 from hermes_cli.oma_campaigns.schema import validate_record
-from hermes_cli.oma_campaigns.skips import log_skip, parse_skip, stop_kind, tell_team_lead
+from hermes_cli.oma_campaigns.skips import (
+    log_skip, parse_skip, remake_wanted, skip_from, stop_kind, stored_skip, tell_team_lead,
+)
 from hermes_cli.oma_campaigns.source import DEFAULT_CAMPAIGN_MODE, campaign_role_id, read_mapping
 from hermes_cli.oma_campaigns.storage import campaign_data_exists, connect_campaign_data
 from hermes_cli.sqlite_safe_read import connect_tracked
@@ -241,8 +243,16 @@ def _view(row: sqlite3.Row) -> dict:
         **({"target_type": answers} if (answers := reply_targets.target_type(draft)) else {}),
         # The campaign agent that wrote this revision; a reviewer's own edit keeps it.
         **({"author": author} if (author := _column(row, "author")) else {}),
+        # Made again after the owner skipped an earlier draft: that draft's ID, and the reasons they gave.
+        **({"remake_of": remake_of, "remade_after": _remade_after(row)} if (remake_of := _column(row, "remake_of"))
+           else {}),
         **({"schedule_editable": True} if row["status"] in ("draft", "pending_approval") else {}),
     }
+
+
+def _remade_after(row: sqlite3.Row) -> dict:
+    skip = skip_from(json.loads(_column(row, "remade_after") or "{}"))
+    return {"why": list(skip.why), **({"note": skip.note} if skip.note else {})}
 
 
 def result_digest(result: object) -> str:
@@ -497,6 +507,7 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
         **{key: view[key] for key in ("delivery_waits", "wait_reason", "delivery_state", "blocked_reason",
                                       "result_digest") if view.get(key)},
         **({"person_step": view["person_step"].get("reason")} if view.get("person_step") else {}),
+        **({"remade_after": view["remade_after"]} if view.get("remade_after") else {}),
         "schedule_editable": bool(view.get("schedule_editable")),
         "calendar_at": at, "calendar_basis": basis,
         # The owner posts this one from their own account: the calendar must not show it as a post OMA sends.
@@ -600,6 +611,28 @@ def get_publication(home: Path, campaign_id: str, agent_id: str, publication_id:
         raise PublicationError(403, "The agent does not belong to this campaign.")
     with connect_campaign_data(directory) as conn:
         return _view(_row(conn, publication_id))
+
+
+def stopped_publication(home: Path, campaign_id: str, agent_id: str, publication_id: str) -> dict:
+    """A publication a person stopped, as it was when they did: what a teammate reads to make a skipped draft again.
+    ``status`` says how it stopped (``skipped``, ``rejected`` or ``cancelled``), ``skip`` why the owner skipped it and
+    whether they asked for a better one, and ``put_back`` whether it is back in the campaign."""
+    directory, config = _campaign(home, campaign_id)
+    if agent_id not in config["agents"]:
+        raise PublicationError(403, "The agent does not belong to this campaign.")
+    if not isinstance(publication_id, str) or not _ID.fullmatch(publication_id):
+        raise PublicationError(404, "Publication not found.")
+    with connect_campaign_data(directory) as conn:
+        stop = conn.execute("SELECT * FROM stopped_publications WHERE id = ? ORDER BY seq DESC LIMIT 1",
+                            (publication_id,)).fetchone() if conn is not None and conn.execute(
+            "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'stopped_publications'").fetchone() else None
+    if stop is None:
+        raise PublicationError(404, "Publication not found.")
+    skip = stored_skip(stop)
+    view = _view({**json.loads(stop["publication"]), "draft": stop["draft"], "revision": stop["revision"]})
+    return {**view, "status": stop_kind(stop["status"], stop["reason"], skip), "stopped_at": stop["stopped_at"],
+            **({"skip": {"why": skip.labels(), "note": skip.note, "remake": skip.remake}} if skip else {}),
+            "put_back": stop["restored_at"] is not None}
 
 
 def review_pending_publication(home: Path, campaign_id: str, publication_id: str) -> dict:
@@ -741,13 +774,45 @@ def _known_picture(directory: Path, draft: object) -> object:
     return draft
 
 
+def _remake_source(conn: sqlite3.Connection, skipped_id: object) -> str:
+    """The owner's skip a new draft makes good (``Skip.record``), refused unless the owner asked for a better one, it
+    still stands and nothing was made from it yet: a skipped draft is made again once."""
+    if not isinstance(skipped_id, str) or not _ID.fullmatch(skipped_id):
+        raise PublicationError(422, "--remake-of takes the ID of the draft the owner skipped, from the team lead's card.")
+    stop = conn.execute("SELECT * FROM stopped_publications WHERE id = ? ORDER BY seq DESC LIMIT 1",
+                        (skipped_id,)).fetchone()
+    skip = stored_skip(stop) if stop is not None else None
+    if skip is None:
+        raise PublicationError(404, "The owner skipped no draft with this ID. Use the ID from the team lead's card.")
+    if stop["restored_at"] is not None or conn.execute("SELECT 1 FROM publications WHERE id = ?", (skipped_id,)).fetchone():
+        raise PublicationError(409, "The owner put the skipped draft back, so it waits for them again. Don't make it "
+                                    "again.")
+    if json.loads(stop["publication"]).get("remake_of"):
+        raise PublicationError(409, "This draft was already made again after an earlier skip, and the owner skipped it "
+                                    "too. Leave the idea out.")
+    if not skip.remake:
+        raise PublicationError(409, "The owner didn't ask for this draft to be made again.")
+    if (conn.execute("SELECT 1 FROM publications WHERE remake_of = ?", (skipped_id,)).fetchone()
+            or conn.execute("SELECT 1 FROM stopped_publications WHERE json_extract(publication, '$.remake_of') = ?",
+                            (skipped_id,)).fetchone()):
+        raise PublicationError(409, "This skipped draft was made again already. OMA makes a skipped draft again only "
+                                    "once.")
+    return json.dumps({"why": list(skip.why), **({"note": skip.note} if skip.note else {})}, ensure_ascii=False)
+
+
 def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *,
-                     publication_id: str | None = None, revision: int | None = None) -> dict:
+                     publication_id: str | None = None, revision: int | None = None,
+                     remake_of: str | None = None) -> dict:
+    """Save a new draft, or a new revision of one. ``remake_of`` is the draft the owner skipped and asked to have made
+    again (``skips``): the new draft keeps the link and the owner's reasons in all its revisions, and always waits for
+    the owner's OK, whatever the campaign approves by itself."""
     directory, config = _campaign(home, campaign_id)
     if agent_id not in config["agents"]:
         raise PublicationError(403, "The agent does not belong to this campaign.")
     if publication_id is None and revision is not None:
         raise PublicationError(422, "A new publication has no previous revision.")
+    if publication_id is not None and remake_of is not None:
+        raise PublicationError(422, "Give --remake-of only when you save the new draft; its later revisions keep it.")
     scheduled_at = None
     if isinstance(draft, dict):
         scheduled_at = _release_time(draft)
@@ -797,7 +862,10 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
             _check_revision(row, revision)
             if row["status"] not in ("draft", "pending_approval"):
                 raise PublicationError(409, "Only drafts and publications awaiting approval can be edited.")
-        automatic = not waits and automatic_approval(config, draft)
+        remade_after = _remake_source(conn, remake_of) if remake_of is not None else None
+        # The owner skipped the draft this one makes again: they see the new one before it goes out.
+        remake = remake_of is not None or (row is not None and bool(_column(row, "remake_of")))
+        automatic = not waits and not remake and automatic_approval(config, draft)
         status = "draft" if waits else "approved" if automatic else "pending_approval"
         if automatic:
             _publisher(home, config)
@@ -814,6 +882,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
                          (revision, status, at, at if automatic else None, agent_id, item_id))
         conn.execute("UPDATE publications SET scheduled_at = ?, schedule_version = 1 WHERE id = ?",
                      (scheduled_at, item_id))
+        if remake_of is not None:
+            conn.execute("UPDATE publications SET remake_of = ?, remade_after = ? WHERE id = ?",
+                         (remake_of, remade_after, item_id))
         # A draft OMA would approve itself but for a missing connection waits for that connection, not for a person.
         hold = needs_connection(config, draft) if status == "pending_approval" and _approves_itself(config, draft) else None
         conn.execute("UPDATE publications SET connection_hold = ? WHERE id = ?", (hold, item_id))
@@ -1070,6 +1141,8 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
             raise PublicationError(409, "This publication is already going out or went out, so it can't be deleted.")
         if owner_skip is not None and row["status"] != "pending_approval":
             raise PublicationError(409, "Only a draft that waits for your OK can be skipped. Refresh to see where it is.")
+        if owner_skip is not None:
+            owner_skip = remake_wanted(owner_skip, _column(row, "remake_of"))
         if row["task_id"] and config.get("kanban_board"):
             with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=config["kanban_board"]) as board:
                 card = kanban_db.get_task(board, row["task_id"])
@@ -1091,7 +1164,9 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
         tell_team_lead(home, config, skipped, owner_skip, f"{publication_id}:{stop}")
     _LOG.info("Publication %s of campaign %s stopped by %s.", publication_id, campaign_id, approver)
     return {"id": publication_id, "revision": revision, "deleted": True,
-            "stopped": stop_kind(row["status"], reason, owner_skip)}
+            "stopped": stop_kind(row["status"], reason, owner_skip),
+            # Whether the team makes it again: the owner asked for a better one, said why, and it wasn't a remake.
+            **({"remake": owner_skip.remake} if owner_skip is not None else {})}
 
 
 # A restored publication starts its approval again: nothing of its old approval, claim, delivery or holds carries on.
@@ -2118,7 +2193,10 @@ def main(argv=None) -> int:
                "Approvals.")
     save.add_argument("--id")
     save.add_argument("--revision", type=int)
-    commands.add_parser("show", help="Read a saved publication or draft by ID").add_argument("id")
+    save.add_argument("--remake-of", metavar="ID", help="The ID of the draft the owner skipped and asked to have made "
+                      "again, from the team lead's card; only for the new draft. OMA makes a skipped draft again once.")
+    commands.add_parser("show", help="Read a saved publication or draft by ID, or one the owner skipped "
+                        "(status skipped, with why)").add_argument("id")
     calendar = commands.add_parser("calendar", help="List this campaign's publications by release time, from now")
     calendar.add_argument("--days", type=int, required=True, choices=range(1, 63), metavar="1-62",
                           help="How many days ahead to read")
@@ -2143,10 +2221,17 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         scope = _agent_campaign()
-        if args.command in ("save", "show"):
-            result = (save_publication(*scope, _input(), publication_id=args.id, revision=args.revision)
-                      if args.command == "save" else get_publication(*scope, args.id))
+        if args.command == "save":
+            result = save_publication(*scope, _input(), publication_id=args.id, revision=args.revision,
+                                      remake_of=args.remake_of)
             result = _with_approval_link(*scope[:2], result)
+        elif args.command == "show":
+            try:
+                result = _with_approval_link(*scope[:2], get_publication(*scope, args.id))
+            except PublicationError as error:
+                if error.status != 404:
+                    raise
+                result = stopped_publication(*scope, args.id)
         elif args.command == "calendar":
             start = datetime.fromisoformat(_now())
             result = calendar_publications(scope[0], start.isoformat(), (start + timedelta(days=args.days)).isoformat(),
