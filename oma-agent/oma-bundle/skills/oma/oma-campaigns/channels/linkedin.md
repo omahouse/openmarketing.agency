@@ -1,6 +1,6 @@
 # LinkedIn: channel rules
 
-Checked 2026-12-04.
+Checked 2026-12-19.
 
 ## Who publishes
 The publisher uses the campaign's authorized official connector and the account the user connected, whatever its name. A company page needs an admin on the connected member; posting as a member uses the member's own permission.
@@ -11,9 +11,44 @@ The publisher uses the campaign's authorized official connector and the account 
 - No engagement pods or bought reactions.
 
 ## Formats and media
-- Text up to 3,000 characters, images, one video, or a PDF document shown as a carousel.
+- Text up to 3,000 characters, 1 to 20 images, one video, or a PDF document that LinkedIn shows as a carousel: one page at a time with a page counter.
 - Comments are at most 1,250 characters.
 - Links work, but posts with an outside link usually reach fewer people; consider the link in the first comment.
+- Media is a public https link or a published campaign preview file (`preview`). Pictures go to `LINKEDIN_CREATE_LINKED_IN_POST` as `images`, which takes only file references: run `hermes --run-module hermes_cli.oma_campaigns.media upload <id> <revision> --files` and pass each entry's `file` unchanged, in order.
+
+## Document posts (PDF carousels)
+A document post has one media item of `kind: document` (the PDF, with the `title` LinkedIn shows on it) and one picture per page (`kind: image`, `role: page`, in page order). The page pictures are the owner's preview in Approvals; never send them, except in the [fallback](#when-linkedin-refuses-the-document). A document post carries nothing else: no other picture, video or cover. LinkedIn takes a PDF of up to 300 pages and 100 MB; a campaign preview file holds at most 10 MB.
+
+No Composio tool attaches a document to a post, so the publisher puts the PDF on LinkedIn and then calls LinkedIn's Posts API itself, through the connected account:
+
+1. **Get the PDF's link.** Run `hermes --run-module hermes_cli.oma_campaigns.media upload <id> <revision>`. Its one entry is the document, with its `url`, its `title` and, when Composio hosts it, its `file`. Page pictures aren't in it.
+2. **Upload it, owned by the post's author** (the saved `account.id`):
+   - A member (`urn:li:person:…`): `LINKEDIN_UPLOAD_DOCUMENT` with `document_url` set to the entry's `url`, or `file` set to its `file`. It returns `document_urn` once LinkedIn has processed the file.
+   - A company page (`urn:li:organization:…`): `LINKEDIN_INITIALIZE_DOCUMENT_UPLOAD` with `owner` set to the organization's URN. It returns `document` (the URN) and `upload_url`. In `COMPOSIO_REMOTE_WORKBENCH`, download the PDF from the entry's `url` and `PUT` its bytes to `upload_url` (`requests.put(upload_url, data=pdf)`); if LinkedIn answers 401, send the same `PUT` with the workbench's `proxy_execute` for the `linkedin` toolkit. Then read `LINKEDIN_GET_DOCUMENT` every few seconds until `status` is `AVAILABLE`.
+3. **Create the post.** `COMPOSIO_PROXY_EXECUTE` (or `proxy_execute` in the workbench) with toolkit `linkedin`, method `POST`, endpoint `https://api.linkedin.com/rest/posts`, the headers `LinkedIn-Version` and `X-Restli-Protocol-Version: 2.0.0`, and this body:
+   ```json
+   {"author": "urn:li:organization:5518210",
+    "commentary": "Five pricing mistakes from our first year \\(and what we changed\\). Swipe through.\n\n#pricing",
+    "visibility": "PUBLIC",
+    "distribution": {"feedDistribution": "MAIN_FEED", "targetEntities": [], "thirdPartyDistributionChannels": []},
+    "content": {"media": {"id": "urn:li:document:D4E10AQGx2mPq7vR3sA", "title": "5 pricing mistakes from our first year"}},
+    "lifecycleState": "PUBLISHED",
+    "isReshareDisabledByAuthor": false}
+   ```
+   - `author` is the saved `account.id`; `content.media.id` the document's URN; `content.media.title` the document's `title` unchanged.
+   - `commentary` is the approved text unchanged, written in LinkedIn's little text format: put a backslash before each `\`, `|`, `{`, `}`, `@`, `[`, `]`, `(`, `)`, `<`, `>`, `*`, `_` and `~`, and before a `#` that doesn't start a hashtag. A hashtag such as `#pricing` stays as it is. Without the backslashes LinkedIn cuts or changes the text.
+   - `LinkedIn-Version` is the month two months before the current one, as `YYYYMM` (on 19 December 2026: `202610`). If LinkedIn says the version isn't active, use one month earlier.
+4. **Record it.** LinkedIn answers 201 with the post's URN in the `x-restli-id` header (`urn:li:share:…` or `urn:li:ugcPost:…`). Finish with that URN as `provider_id` and `https://www.linkedin.com/feed/update/<urn>/` as `url`.
+
+### When LinkedIn refuses the document
+Never post the text alone. When the document can't go out (the upload is refused, the document's `status` is `PROCESSING_FAILED`, the Posts API refuses the document, or the call can't be made through the connected account), post the page pictures as a picture post instead:
+
+1. After an unclear outcome, such as a timeout on the post call, look for the post on the account first. Never post twice.
+2. Run `hermes --run-module hermes_cli.oma_campaigns.media upload <id> <revision> --pages --files`: one entry per page picture, in page order, each with its `file`.
+3. `LINKEDIN_CREATE_LINKED_IN_POST` with the saved `author`, the approved text as `commentary`, and `images`: each page's `file` unchanged, in page order.
+4. Finish with `provider_id`, `url` and `note`: one plain sentence for the owner, such as "LinkedIn refused the PDF, so the 8 pages went out as a picture post."
+
+A picture post holds at most 20 pictures. When the document has more than 20 pages, don't fall back: finish with LinkedIn's error and `next_step: revise`.
 
 ## When the platform says no
 Kinds are explained in `references/social-publishing.md`. A `finish` with `next_step` `manual`, `wait_for_message` or `reconnect` answers `block_card`: your terminal can't write the board, so block your own card with `kanban_block`, kind `needs_input`, and that error as `reason`, then stop. For a wait, `retry` and complete your card.
@@ -21,6 +56,8 @@ Kinds are explained in `references/social-publishing.md`. A `finish` with `next_
 | What happens | Kind | What to do |
 |---|---|---|
 | A rate limit or a posting cap | wait | `retry` with the platform's reset time |
+| A document's `status` is still `PROCESSING` after about 2 minutes | wait | `retry` 10 minutes later; the next run uploads it again |
+| The document is refused or its processing failed | content | Post the pages as pictures ([fallback](#when-linkedin-refuses-the-document)) |
 | No admin role on the company page, or the token expired (tokens last about 60 days) | setup | Finish with `next_step: reconnect` |
 | Commenting on other people's posts isn't permitted through the API | not allowed | Hand the comment to a person |
 | Direct messages aren't available through the API | not allowed | Hand the message to a person |
@@ -35,4 +72,6 @@ Kinds are explained in `references/social-publishing.md`. A `finish` with `next_
 
 ## Sources to re-check
 - LinkedIn Marketing API, posts: https://learn.microsoft.com/linkedin/marketing/community-management/shares/posts-api
+- LinkedIn Marketing API, documents (100 MB, 300 pages): https://learn.microsoft.com/linkedin/marketing/community-management/shares/documents-api
+- LinkedIn little text format (commentary escaping): https://learn.microsoft.com/linkedin/marketing/community-management/shares/little-text-format
 - LinkedIn Professional Community Policies: https://www.linkedin.com/legal/professional-community-policies

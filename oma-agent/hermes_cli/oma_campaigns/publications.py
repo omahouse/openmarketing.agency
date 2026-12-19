@@ -189,7 +189,7 @@ def metric_records(directory: Path) -> list[dict]:
     """The campaign's publications as facts a data collector can count or look up, newest first: never their
     content, accounts or delivery tokens. ``provider_id`` is the platform's ID for the published post and ``media``
     counts its files by kind, so a collector can find the campaign's own posts on a brand account and check each
-    one's format with the platform."""
+    one's format with the platform. A document's page pictures are the owner's preview, not files of the post."""
     with connect_campaign_data(directory) as conn:
         rows = conn.execute(_SELECT + " ORDER BY p.seq DESC LIMIT ?", (_METRIC_LIMIT,)).fetchall() if conn else []
     records = []
@@ -197,7 +197,7 @@ def metric_records(directory: Path) -> list[dict]:
         draft, result = json.loads(row["draft"]), json.loads(row["result"]) if row["result"] else {}
         published = row["status"] == "published"
         media = Counter(item.get("kind") for item in (draft.get("content") or {}).get("media") or []
-                        if isinstance(item, dict))
+                        if isinstance(item, dict) and item.get("role") != "page")
         records.append({
             **{key: row[key] for key in ("id", "revision", "status", "created_at", "updated_at", "approved_at")},
             "kind": draft.get("kind"), "platform": draft.get("platform"), "author": _column(row, "author"),
@@ -1464,9 +1464,11 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
     publisher, board = _publisher(home, config)
     if agent_id != publisher:
         raise PublicationError(403, "Only the campaign publisher can record a result.")
+    # note: one sentence for the owner when it went out in another form than approved, such as a LinkedIn document's
+    # pages posted as pictures after LinkedIn refused the PDF.
     if not isinstance(result, dict) or set(result) not in (
-            {"provider_id"}, {"provider_id", "url"}, {"error"}, {"error", "next_step"},
-            {"error", "next_step", "questions"}, {"error", "dropped"}):
+            {"provider_id"}, {"provider_id", "url"}, {"provider_id", "note"}, {"provider_id", "url", "note"},
+            {"error"}, {"error", "next_step"}, {"error", "next_step", "questions"}, {"error", "dropped"}):
         raise PublicationError(422, "Supply a provider receipt or a definitive error.")
     if any(not isinstance(value, str) or not value.strip() or len(value) > 2048
            for key, value in result.items() if key not in ("questions", "dropped")):

@@ -37,7 +37,9 @@
       "name": "LinkedIn", "channel": "linkedin",
       "who_posts": {"post": "api", "reply": "api", "reply_elsewhere": "person", "message": "person", "profile": "person", "connect": "composio"},
       "post": {"media": "optional", "media_kinds": ["image", "video", "document"], "max_media": 20, "max_text": 3000,
-               "formats": "Text, images, one video, or a PDF document shown as a carousel, from a member or a company page."},
+               "single_document": true, "document_title": "required", "document_pages": "required",
+               "max_document_pages": 300,
+               "formats": "Text, images, one video, or a PDF document of up to 300 pages and 100 MB that LinkedIn shows as a carousel, one page at a time with a page counter, from a member or a company page."},
       "reply": {"max_text": 1250},
       "links": "clickable",
       "messages": {}
