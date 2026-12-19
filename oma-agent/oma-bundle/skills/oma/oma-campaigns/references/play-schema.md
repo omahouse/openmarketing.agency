@@ -30,6 +30,7 @@ A play is a folder with a `play.yaml`, a `rules.md` and an `example.md`. Bundled
 | `ideas` | no | Catalog numbers from `ideas/catalog.yaml` that this play shows. Each must exist in the catalog. |
 | `example` | no for custom plays | The worked example file inside the play folder, normally `example.md`. It must contain `## Business`, `## Campaign` and `## Team`. Bundled plays always have one. |
 | `pairs_with` | no | Plays that complement this one. |
+| `results` | no | `work`: the play's own sections of "What OMA did" on the campaign's Results tab. See below. |
 
 Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.yaml`, `rules.md` or `example.md` also fails validation, so a scaffold can't be used before it is finished.
 
@@ -85,6 +86,24 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 - `kickoff`: `{owner, task}`, at least 2. Each task waits for the one before it; add `after` (the numbers of the
   earlier tasks it needs, counting from 1, or `[]` to start at once) when it needs fewer, so independent work runs
   side by side on day one. The campaign keeps each task's `after`.
+
+## `results`
+
+The Results tab shows what OMA did in sections. OMA fills two by itself: the problems on the site, from a site-health list, and the publications. A play adds its own under `results.work`, for work that is neither:
+
+```yaml
+results:
+  work:
+    - id: actions                       # lowercase slug; not problems or publications
+      title: Changes OMA made           # at most 60 characters
+      stages: [{id: planned, label: Planned}, {id: written, label: Written, owner: true}, {id: live, label: Live}]
+      aside: [{id: dropped, label: Dropped}]                       # optional, at most 4
+      facts: [{id: checks_run, label: Weekly checks, unit: count}]  # optional, at most 6
+```
+
+- `stages`: 2 to 8, in order. `owner: true` marks a stage that waits for the owner; the Console links it to Approvals. `aside` holds what left the stages, such as dropped items. Labels are at most 40 characters, in plain words for the owner.
+- `facts`: numbers the section shows, each with a unit: `count`, `ratio`, `percent`, `currency` or `seconds`.
+- The campaign's agents fill a section with `hermes --run-module hermes_cli.oma_campaigns work-save <campaign-id> <section-id>` and JSON on stdin: `{"records": [{"id", "title", "detail", "stage", "at", "effect": {"tone", "text"}}], "facts": {"<fact id>": number}, "status": {"tone", "text"}}`, each part optional. A record's `id` is the agent's own stable name for the item; a save with the same `id` moves it, and the latest saved come first. `stage` is one of the section's stages or `aside` ids. Facts and status replace the saved ones. Tones: `good`, `warn` or `bad` for the status, and `good`, `bad`, `neutral` or `wait` for an effect. Title at most 160 characters, detail 240, effect and status text 160.
 
 ## Channel rules
 

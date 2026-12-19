@@ -7,6 +7,8 @@ source, metric and unit. A collector reaches providers only through `ctx.tool(se
 which calls the analyst profile's own MCP routes; it has no network, files or imports beyond a short list.
 A collector reads its own campaign's publications, without their content, from `ctx.publications()`: a measure of the
 campaign's own publications counts them, and a platform measure matches their provider IDs to the account's posts.
+A Technical SEO campaign's collector reads its problem list from `ctx.issues()`, so a Search Console measure can ask
+for the visits of the pages it fixed.
 
 The analyst saves a collector (checked before it is stored), then tests it (run and its rows validated).
 Only a collector whose tested code is unchanged runs on a refresh. A failure is recorded and handed back
@@ -30,6 +32,7 @@ from hermes_cli._startup_fast import project_root_str
 from hermes_cli.oma_campaigns.analytics import AnalyticsError, _prepare, campaign_dir, save_observations
 from hermes_cli.oma_campaigns.monitoring import collected_by_oma, read_plan
 from hermes_cli.oma_campaigns.publications import metric_records
+from hermes_cli.oma_campaigns.site_issues import records as issue_records
 from hermes_cli.oma_campaigns.source import _member, read_mapping
 from utils import atomic_write_text
 
@@ -189,9 +192,9 @@ def _child_pythonpath() -> str:
 def _execute(home: Path, profile: Path, campaign_id: str, measure: dict, code: str) -> list[dict]:
     # Every collector may read its own campaign's publications: a publications measure counts them, and a platform
     # measure uses their provider IDs to tell the campaign's posts from the rest of the brand account.
-    records = metric_records(campaign_dir(home, campaign_id))
+    directory = campaign_dir(home, campaign_id)
     payload = json.dumps({"code": code, "measure": measure, "campaign_id": campaign_id, "servers": _servers(profile),
-                          "publications": records})
+                          "publications": metric_records(directory), "issues": issue_records(directory)})
     with TemporaryDirectory(prefix="oma-collector-") as scratch:
         env = {"PATH": os.environ.get("PATH", ""), "HOME": scratch, "TMPDIR": scratch, "PYTHONDONTWRITEBYTECODE": "1",
                "PYTHONPATH": _child_pythonpath()}

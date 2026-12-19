@@ -266,6 +266,23 @@ def _save_analytics(home: Path, campaign_id: str) -> dict:
     return {"campaign_id": campaign_id, "saved": save_observations(home, campaign_id, rows)}
 
 
+def _save_work(args) -> dict:
+    """A campaign agent records what it did in one of its play's Results sections."""
+    from .publications import _agent_campaign
+    from .work_done import save_work
+
+    home, _own, agent_id = _agent_campaign()
+    limit = 1024 * 1024
+    payload = sys.stdin.read(limit + 1)
+    if len(payload.encode("utf-8")) > limit:
+        raise ValueError("The work exceeds 1 MiB.")
+    try:
+        data = json.loads(payload)
+    except (ValueError, RecursionError):
+        raise ValueError('Supply {"records": [...], "facts": {...}, "status": {...}} as JSON on stdin.') from None
+    return save_work(home, args.id, agent_id, args.section, data)
+
+
 def _create(home, args) -> dict:
     result = create(home, args.path)
     # Tools Composio already connects are linked now, so the reply names only the ones still to connect.
@@ -488,6 +505,13 @@ def main(argv=None) -> int:
     spend_record.add_argument("cost_usd", help="What the call cost in US dollars, such as 0.0012")
     spend_record.add_argument("--key", help="The call's idempotency key, so a retry is counted once")
     spend_record.add_argument("--note", help="One line on what the call read")
+    work_save = commands.add_parser("work-save", help="Campaign agent: save your work for one Results section that "
+                                    "the campaign's play declares, as JSON on stdin: {\"records\": [{\"id\", "
+                                    "\"title\", \"detail\", \"stage\", \"at\", \"effect\": {\"tone\", "
+                                    "\"text\"}}], \"facts\": {\"<fact id>\": number}, \"status\": {\"tone\", "
+                                    "\"text\"}}, each part optional")
+    work_save.add_argument("id", help="Your campaign's ID")
+    work_save.add_argument("section", help="The section's id from the play's results.work")
     spend = commands.add_parser("spend", help="Paid tool calls today, this month (UTC) and since the campaign began")
     spend.add_argument("id", nargs="?", help="Campaign ID; from a campaign profile, its own campaign")
     spend.add_argument("--tool", action="append", help="Count only this tool; repeat for more")
@@ -699,6 +723,9 @@ def main(argv=None) -> int:
                       else record_spend(home, campaign_id, agent_id, args.tool, args.cost_usd,
                                         call_key=args.key, note=args.note))
             print(json.dumps(result, indent=2))
+            return 0
+        if args.command == "work-save":
+            print(json.dumps(_save_work(args), indent=2, ensure_ascii=False))
             return 0
         if args.command == "app-login":
             return _app_login(args)

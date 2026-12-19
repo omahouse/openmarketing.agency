@@ -229,3 +229,41 @@ def test_route_headers_use_the_profiles_own_key_over_the_gateways(home, monkeypa
     headers = collectors._servers(profile)["blog"]["headers"]
 
     assert headers == {"Authorization": "Bearer campaign-key", "X-Api-Key": "shared-key"}
+
+
+ISSUES = '''
+def collect(ctx):
+    issues = ctx.issues()
+    fixed = [item for item in issues if item["state"] == "applied"]
+    extra = sorted({key for item in issues for key in item} - {
+        "id", "check", "priority", "state", "scope", "what", "pages", "urls", "first_seen", "last_seen", "live_at",
+        "confirmed_at"})
+    if extra:
+        raise ValueError(extra)
+    value = fixed[0]["pages"] * 1000 + len(fixed[0]["urls"]) if fixed else len(issues)
+    return [{"source": "listmonk", "account": ctx.campaign_id, "metric": "open_rate", "unit": "ratio", "dimensions": {},
+             "period_start": "2026-12-01", "period_end": "2026-12-02", "value": value}]
+'''
+
+
+def test_a_collector_reads_the_pages_of_the_campaigns_site_problems(home):
+    """A Search Console measure asks for the visits of the pages a Technical SEO campaign fixed."""
+    from hermes_cli.oma_campaigns import site_issues
+
+    profile = home / "profiles/news__analyst"
+    collectors.save_collector(home, "news", "open-rate", ISSUES)
+    result = collectors.try_collector(home, profile, "news", "open-rate")
+    assert result["passed"] and result["rows"][0]["value"] == 0  # No problem list: no issues.
+
+    data = json.loads((Path(__file__).parent / "fixtures/site_health_issues.json").read_text(encoding="utf-8"))
+    applied = next(issue for issue in data["issues"] if issue["state"] == "applied")
+    applied["urls"] = [f"https://docs.rotafox.ai/archive/{n}" for n in range(250)]
+    folder = home / "oma/campaigns/news/site-health"
+    folder.mkdir()
+    (folder / "ISSUES.json").write_text(json.dumps(data), encoding="utf-8")
+    result = collectors.try_collector(home, profile, "news", "open-rate")
+    assert result["passed"], result
+    assert result["rows"][0]["value"] == 163 * 1000 + 200  # Its page count, and at most 200 of its addresses.
+
+    record = next(item for item in site_issues.records(folder.parent) if item["state"] == "applied")
+    assert (record["first_seen"], record["live_at"], record["confirmed_at"]) == ("2026-12-17T12:20:41+00:00", None, None)
