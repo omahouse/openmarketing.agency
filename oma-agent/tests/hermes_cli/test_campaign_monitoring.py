@@ -336,3 +336,18 @@ def test_a_running_campaign_without_a_plan_gets_one_however_it_was_started(home,
     monitoring.save_plan(home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "digest")
     monitoring_plan._ERRORS.clear()
     assert monitoring_plan.plan_missing(root, lambda root: None) == [] and started == ["news", "news"]
+
+
+def test_founder_posts_kpis_define_each_metric_its_weekly_review_reads():
+    """build_week.py reads these metrics by name and shape; the planner only sees the play's KPI lines."""
+    bundle = Path(__file__).resolve().parents[2]
+    kpis = monitoring._play_kpis(bundle, {"id": "founder-posts", "play": "founder-posts"})
+    lines = [*kpis["leading"], *kpis["lagging"]]
+    script = (bundle / "oma-bundle/skills/functions/weekly-review/scripts/build_week.py").read_text(encoding="utf-8")
+    for metric in ("post_result", "post_visits", "post_signups", "form_answers_posts"):
+        assert metric in script
+        assert any(f"({metric}):" in line for line in lines), metric
+    result = next(line for line in lines if "(post_result):" in line)
+    assert "never a ratio" in result and "per-send" in result and "issue" in result and " X " in result
+    for metric in ("post_visits", "post_signups"):
+        assert "daily" in next(line for line in lines if f"({metric}):" in line)
