@@ -24,6 +24,7 @@ import { RunView } from "@/components/campaign-run-view";
 import { ToolSyncFailed } from "@/components/campaign-tool-sync";
 import { NativePreview, PlatformMark } from "@/components/native-preview";
 import { SkipDraft } from "@/components/skip-draft";
+import { remadeLine } from "@/lib/skip-reasons";
 import { useCampaignFeed } from "@/components/use-campaign-feed";
 import { useNow } from "@/components/use-now";
 import { TaskThread, threadSize } from "@/components/task-thread";
@@ -630,6 +631,7 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
       </div>
       <NativePreview item={item} />
       <div className="cmp-dcard-actions">
+        {item.remadeAfter && <p className="cmp-note">{remadeLine(item.remadeAfter)}</p>}
         {person && <p className="cmp-note">{youPostWhy(item)}{youPostConnectHref(item, campaignId)
           && <> <Link href={youPostConnectHref(item, campaignId)}>Connect {platformName(item.platform)}</Link></>}</p>}
         {result.error && !pending && <p className="cmp-problem" role="alert">{result.error}</p>}
@@ -638,8 +640,8 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
           <Cushion asChild tone="white" className="cmp-act"><Link href={draftEditorPath(campaignId, item.id)}>
             <Pencil size={15} aria-hidden="true" />Edit</Link></Cushion>
           {onAsk && <Cushion type="button" tone="white" className="cmp-act" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</Cushion>}
-          {!approved && <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length }}
-            cushion="md" className="cmp-act" send={(form) => update(campaignId, item.id, {}, form)}
+          {!approved && <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
+            remade: Boolean(item.remadeAfter) }} cushion="md" className="cmp-act" send={(form) => update(campaignId, item.id, {}, form)}
             onDone={(message) => { onSkipped(message); router.refresh(); }} />}
           {missed !== null && <Cushion asChild tone="white" className="cmp-act"><Link href={review}>Pick a new time</Link></Cushion>}
           {item.needsConnection

@@ -6,7 +6,7 @@ import {
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
-import { maxSkipNote, skipReasonKeys } from "../skip-reasons";
+import { knownReasons, maxSkipNote, skipReasonKeys } from "../skip-reasons";
 import { previewToken } from "./previews";
 
 const skipReasons = { paid_only: "paid", sign_in_only: "sign_in", site_broken: "broken", captcha_only: "captcha" } as const;
@@ -131,6 +131,9 @@ const publication = nativeCampaignPublication
     checks: (value.checks ?? []).map((check) => check.trim()).filter(Boolean).slice(0, 6),
     /** The campaign agent that wrote this revision, such as "demo__responder"; empty from an older oma-agent. */
     author: value.author ?? "",
+    /** Made again after the owner skipped an earlier draft, and why they skipped it. */
+    ...(value.remake_of && value.remade_after && {
+      remadeAfter: { why: knownReasons(value.remade_after.why), note: value.remade_after.note?.trim() ?? "" } }),
     approval: approval ? { approvedBy: approval.by ?? "", approvedAt: approval.at, source: approval.source } : null,
     result: result && "provider_id" in result ? { providerId: result.provider_id,
       url: ["wordpress", "ghost", "listmonk"].includes(value.platform) ? cmsLink(result.url) : httpsLink(result.url),
@@ -308,12 +311,14 @@ export async function deleteCampaignPublication(campaignId: string, id: string, 
 const skipped = z.object({
   revision: publicationRevision, approver: z.string().min(1).max(128),
   why: z.array(z.enum(skipReasonKeys)).max(skipReasonKeys.length).refine((why) => new Set(why).size === why.length),
-  note: z.string().trim().optional(),
+  note: z.string().trim().optional(), remake: z.boolean().optional(),
 }).strict();
 
 /**
  * The owner's Skip of a draft that waits for them: the reviewer's no (oma-agent's `delete`) with `skip`, the reasons
  * they picked and their own words, both optional. oma-agent keeps them with the skipped post and tells the team lead.
+ * `remake: true` ("Make a better one") has the team make it again once; it is sent only when ticked and the owner said
+ * why, so an oma-agent from before it still takes every other skip.
  */
 export async function skipCampaignPublication(campaignId: string, id: string, input: unknown) {
   if (!workspaceId.safeParse(campaignId).success || !publicationId.safeParse(id).success) {
@@ -321,9 +326,10 @@ export async function skipCampaignPublication(campaignId: string, id: string, in
   }
   const reviewed = skipped.safeParse(input);
   if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
-  const { why, note, ...rest } = reviewed.data;
+  const { why, note, remake, ...rest } = reviewed.data;
   if (note && note.length > maxSkipNote) throw new WorkspaceRequestError(422, `Say why in at most ${maxSkipNote} characters.`);
-  return deleteWorkspacePublication(campaignId, id, { ...rest, skip: { ...(why.length > 0 && { why }), ...(note && { note }) } });
+  return deleteWorkspacePublication(campaignId, id, { ...rest, skip: { ...(why.length > 0 && { why }), ...(note && { note }),
+    ...(remake && (why.length > 0 || note) && { remake: true as const }) } });
 }
 
 /** The owner posted a "you post" publication themselves, with its link when they have it. */
@@ -427,6 +433,7 @@ const calendarItem = z.object({
   delivery_state: z.enum(deliveryStates).nullish(), next_step: z.string().nullish(), wait_reason: z.string().nullish(),
   delivery_waits: z.number().int().positive().nullish(), person_step: z.string().nullish(),
   blocked_reason: z.string().nullish(), result_digest: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
+  remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).nullish(),
 }).transform((item) => ({
   campaignId: item.campaign_id, campaignName: item.campaign_name, id: item.id, revision: item.revision,
   status: item.status, kind: item.kind, platform: item.platform ?? "",
@@ -442,6 +449,8 @@ const calendarItem = z.object({
     nextStep: item.next_step ?? null, digest: item.result_digest } }),
   /** "person": the owner posts it from their own account, worth posting by `postBy`; OMA never posts it. */
   ...(item.delivery === "person" && { delivery: "person" as const, postBy: instant(item.post_by ?? undefined) ?? null }),
+  /** Made again after the owner skipped an earlier draft, and why they skipped it. */
+  ...(item.remade_after && { remadeAfter: { why: knownReasons(item.remade_after.why), note: item.remade_after.note?.trim() ?? "" } }),
 }));
 const calendarPage = z.object({
   start: z.string(), end: z.string(), publications: z.array(z.unknown()), truncated: z.boolean(),

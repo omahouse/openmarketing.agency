@@ -55,3 +55,15 @@ test("the campaign list shows the campaign being read, and is there with one cam
   const none = render(createElement(HistoryView, { viewer, campaigns: [], first: page }));
   assert.doesNotMatch(none, /<span>Campaign<\/span>/, "no campaigns, nothing to pick");
 });
+
+test("a skipped post's row links to the better one OMA made, by words, not by ID", async () => {
+  const { historyItem } = await import("../lib/history");
+  const [skipped, made] = ["a", "b"].map((letter) => letter.repeat(32));
+  const items = [historyItem.parse({ key: "s:1:stopped", at: "2035-01-02T09:12:00+00:00", event: "skipped", actor: "person",
+    by: "user-1", campaign_id: "social", campaign_name: "Social posts", reason: "Too salesy · “Feels like an ad.”",
+    publication: { id: skipped, revision: 1, status: "stopped", kind: "post", platform: "linkedin", excerpt: "Buy now!" },
+    remade_as: { id: made, status: "pending_approval" } })];
+  const html = render(createElement(HistoryView, { viewer, campaigns, first: { ...page, items } }));
+  assert.match(html, /<p class="history-detail">Too salesy · “Feels like an ad\.”<\/p><p class="history-detail">OMA made a new one\. <a href="\/approvals\/social\/b{32}">See it<\/a><\/p>/);
+  assert.doesNotMatch(html.replace(/href="[^"]*"/g, ""), /[a-f0-9]{32}/, "no ids in the row's words");
+});

@@ -16,8 +16,8 @@ import { Cushion } from "@/components/design-system";
 import { useNow } from "@/components/use-now";
 import { approvalPath, taskPath } from "@/lib/console-links";
 import {
-  filterHistory, historyAction, historyDays, historyDetail, historyPosts, historySentence, historyWho, type HistoryEvent,
-  type HistoryFilter, type HistoryItem, type HistoryPage, type Viewer,
+  filterHistory, historyAction, historyDays, historyDetail, historyPosts, historyRemake, historySentence, historyWho,
+  type HistoryEvent, type HistoryFilter, type HistoryItem, type HistoryPage, type Viewer,
 } from "@/lib/history";
 import { DeletePublication } from "../approvals/delete-publication";
 
@@ -116,6 +116,7 @@ export function HistoryView({ viewer, campaigns, campaign, first, error }: Props
         {day.rows.map(({ item, acts }) => {
           const action = acts ? historyAction(item, links) : null;
           const detail = historyDetail(item);
+          const remade = historyRemake(item, approvalPath);
           const who = historyWho(item, viewer);
           const sentence = historySentence(item, viewer, posts);
           return <li key={item.key} className="history-row" data-tone={tones[item.event]}>
@@ -123,6 +124,8 @@ export function HistoryView({ viewer, campaigns, campaign, first, error }: Props
             <div className="history-text">
               <p><b>{who}</b>{sentence.slice(who.length)}</p>
               {detail && <p className="history-detail">{detail}</p>}
+              {remade && <p className="history-detail">{remade.line}{remade.link && <> <Link href={remade.link.href}>
+                {remade.link.label}</Link></>}</p>}
               <p className="history-meta"><time dateTime={item.at}>{clock.format(new Date(item.at))}</time>
                 {!campaign && <> · {item.campaignName}</>}</p>
             </div>

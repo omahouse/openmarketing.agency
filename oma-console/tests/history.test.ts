@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  filterHistory, historyAction, historyDays, historyDetail, historyItem, historyPosts, historySentence, type HistoryItem,
+  filterHistory, historyAction, historyDays, historyDetail, historyItem, historyPosts, historyRemake, historySentence,
+  type HistoryItem,
 } from "../lib/history";
 import { railDestinationOf } from "../lib/console-rail";
 
@@ -103,4 +104,21 @@ test("a publisher's card is named for its post, never by its ID", () => {
     "You answered the card for the X post “Open-Source Canva Alternative”");
   assert.equal(historySentence(answered, viewer), "You answered Publish an approved post", "the step in words when no row is about the post");
   assert.equal(historySentence(card("Write the launch guide"), viewer, historyPosts([approved])), "You answered Write the launch guide");
+});
+
+test("a skipped post links to the better one OMA made from it, never by its ID", () => {
+  const remake = "b".repeat(32);
+  const skipped = row({ event: "skipped", reason: "Too salesy", publication: post("stopped"),
+    remade_as: { id: remake, status: "pending_approval" } });
+  assert.deepEqual(historyRemake(skipped, links.approval),
+    { line: "OMA made a new one.", link: { label: "See it", href: `/approvals/social/${remake}` } });
+  assert.deepEqual(historyRemake(row({ event: "skipped", publication: post("stopped"), remade_as: { id: remake, status: "stopped" } }),
+    links.approval), { line: "OMA made a new one, and you skipped that too." });
+  assert.equal(historyRemake(row({ event: "skipped", publication: post("stopped") }), links.approval), null,
+    "no remake asked for, or none made yet");
+  assert.equal(historyRemake(row({ event: "approved", publication: post("approved"), remade_as: { id: remake, status: "approved" } }),
+    links.approval), null, "only the skipped row links to it");
+  assert.equal(historyItem.safeParse({ key: "p:x", at: "2035-01-02T09:12:00+00:00", event: "skipped", actor: "person",
+    campaign_id: "social", campaign_name: "Social", publication: post("stopped"), remade_as: { id: "nope", status: "x" } }).success,
+  false);
 });
