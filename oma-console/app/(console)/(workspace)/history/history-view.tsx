@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
+import { useId, useState, useTransition, type ReactNode } from "react";
 import {
   ArrowUpRight, Ban, CircleAlert, CircleCheck, CircleX, GitPullRequest, MessageSquareReply, Send, SkipForward, Sparkles,
   Undo2,
@@ -73,21 +73,31 @@ export function HistoryView({ viewer, campaigns, campaign, first, error }: Props
     });
   }
 
-  const chip = <K extends keyof HistoryFilter>(key: K, value: HistoryFilter[K], label: string) =>
-    <button type="button" aria-pressed={filter[key] === value} onClick={() => setFilter({ ...filter, [key]: value })}>{label}</button>;
+  const ids = useId();
+  // Each filter is one labelled box: a campaign to pick from a list, then who did it and what it was, one choice each.
+  const choices = <K extends keyof HistoryFilter>(key: K, label: string, options: [HistoryFilter[K], string][]) =>
+    <div className="history-filter" role="group" aria-labelledby={`${ids}-${key}`}>
+      <span id={`${ids}-${key}`}>{label}</span>
+      <div className="history-seg">{options.map(([value, text]) => <button key={value} type="button"
+        aria-pressed={filter[key] === value} onClick={() => setFilter({ ...filter, [key]: value })}>{text}</button>)}</div>
+    </div>;
 
   return <div className="history-page">
     <header className="history-heading">
       <h1>History</h1>
       <p>Who did what in your campaigns, newest first.</p>
     </header>
-    {campaigns.length > 1 && <nav className="history-campaigns" aria-label="Campaign">
-      <Link href={historyHref()} aria-current={!campaign ? "page" : undefined}>All campaigns</Link>
-      {campaigns.map(({ id, name }) => <Link key={id} href={historyHref(id)} aria-current={campaign === id ? "page" : undefined}>{name}</Link>)}
-    </nav>}
-    <div className="history-filters">
-      <div role="group" aria-label="Who">{chip("who", "all", "Everyone")}{chip("who", "you", "You")}{chip("who", "oma", "OMA")}</div>
-      <div role="group" aria-label="What">{chip("type", "all", "Everything")}{chip("type", "posts", "Posts")}{chip("type", "tasks", "Tasks")}</div>
+    <div className="history-filters" role="search" aria-label="Filter History">
+      {campaigns.length > 0 && <label className="history-filter" htmlFor={`${ids}-campaign`}>
+        <span>Campaign</span>
+        <select id={`${ids}-campaign`} className="ds-input" value={campaign ?? ""}
+          onChange={(event) => router.push(historyHref(event.target.value || undefined))}>
+          <option value="">All campaigns</option>
+          {campaigns.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>}
+      {choices("who", "Done by", [["all", "Everyone"], ["you", "You"], ["oma", "OMA"]])}
+      {choices("type", "Show", [["all", "Everything"], ["posts", "Posts"], ["tasks", "Tasks"]])}
     </div>
     {error && <p role="alert" className="ds-problem">{error}</p>}
     {problem && <p role="alert" className="ds-problem">{problem}</p>}
