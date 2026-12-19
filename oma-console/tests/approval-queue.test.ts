@@ -215,7 +215,7 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   assert.match(html, />Why this one\?<\/button>/);
   assert.match(html, /href="\/campaigns\/launch\/drafts\/x1\?from=approvals"><svg[^]*?<\/svg>Edit<\/a>/);
   assert.match(html, /aria-expanded="false"><svg[^]*?<\/svg>Ask for changes<\/button>/);
-  assert.match(html, /<div class="ap-time">[^]*?<button type="button" class="qb ap-reject"><svg[^]*?<\/svg>Reject<\/button>/,
+  assert.match(html, /<div class="ap-time">[^]*?<button type="button" class="qb ap-reject"><svg[^]*?<\/svg>Skip<\/button>/,
     "the reviewer can say no as well as yes");
   assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Approve<\/button>/);
 
@@ -231,7 +231,7 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   assert.match(done, /<span class="qtag">Went out<\/span>/);
   assert.match(done, /href="https:\/\/x\.com\/presentonai\/status\/10"[^>]*>View it on X/);
   assert.doesNotMatch(done, />Approve</);
-  assert.doesNotMatch(done, />(?:Reject|Cancel)</, "what went out can't be cancelled from here");
+  assert.doesNotMatch(done, />(?:Skip|Cancel)</, "what went out can't be cancelled from here");
   const queued = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Product Launch", skipped: 0,
     items: [{ ...xReply, status: "approved" as const }] }], initial: { campaignId: "launch", publicationId: "x1" } }));
   assert.match(queued, /<div class="ap-acts"><button type="button" class="cb wh q-cush ml"><svg[^]*?<\/svg>Cancel<\/button><\/div>/,

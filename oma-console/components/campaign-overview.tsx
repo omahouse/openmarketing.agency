@@ -22,6 +22,7 @@ import { CampaignChatContext, type ChatAbout } from "@/components/campaign-chat-
 import { RunView } from "@/components/campaign-run-view";
 import { ToolSyncFailed } from "@/components/campaign-tool-sync";
 import { NativePreview, PlatformMark } from "@/components/native-preview";
+import { SkipDraft } from "@/components/skip-draft";
 import { useCampaignFeed } from "@/components/use-campaign-feed";
 import { useNow } from "@/components/use-now";
 import { TaskThread, threadSize } from "@/components/task-thread";
@@ -347,9 +348,10 @@ function blockedBy({ assignee }: CampaignBlocker, agents: Record<string, string>
 function WaitingDeck({ campaignId, blockers, issues, ask, items, agents, update, tasks, onAsk, onUnblocked }: {
   campaignId: string; blockers: CampaignBlocker[]; issues: PublicationIssue[]; ask?: ListingAsk; items: CampaignPublication[];
   agents: Record<string, string>; update: UpdatePublication; tasks: TaskActions; onAsk?: (item: CampaignPublication) => void;
+  /** What the owner just settled, an answered task or a skipped draft, shown where the deck was. */
   onUnblocked: (note: { role: string; heading: string; text: string }) => void;
 }) {
-  // Answered tasks leave the deck at once; the page's refresh then drops them for good.
+  // Answered tasks and skipped drafts leave the deck at once; the page's refresh then drops them for good.
   const [answered, setAnswered] = useState<string[]>([]);
   const cards: DeckCard[] = [
     ...blockers.map((blocker): DeckCard => ({ id: `task:${blocker.board}/${blocker.id}`, kind: "task", blocker })),
@@ -383,7 +385,12 @@ function WaitingDeck({ campaignId, blockers, issues, ask, items, agents, update,
             ? <ListingCard key={current.id} campaignId={campaignId} ask={current.ask} update={update} pager={pager}
               onLater={cards.length > 1 ? next : undefined} />
             : <DraftCard key={current.id} campaignId={campaignId} item={current.item} pager={pager}
-              update={update} onAsk={onAsk} onDone={next} />}
+              update={update} onAsk={onAsk} onDone={next} onSkipped={(text) => {
+                setSelected(cards[index + 1]?.id ?? cards[0].id);
+                setAnswered((done) => [...done, current.id]);
+                onUnblocked({ role: "Team lead", heading: "Skipped",
+                  text: `${draftLabels(current.item).title}: ${text.replace(/^Skipped\. /, "")}` });
+              }} />}
     </div>
   );
 }
@@ -585,10 +592,12 @@ function IssueCard({ campaignId, issue, pager }: { campaignId: string; issue: Pu
   );
 }
 
-function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
+function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }: {
   campaignId: string; item: CampaignPublication; pager: ReactNode; update: UpdatePublication; onDone: () => void;
   /** Talk the draft over in the campaign's chat. */
   onAsk?: (item: CampaignPublication) => void;
+  /** The owner skipped it: the line to show in its place. */
+  onSkipped: (message: string) => void;
 }) {
   const router = useRouter();
   const [result, action, pending] = useActionState(answerFailures(update.bind(null, campaignId, item.id)), {});
@@ -628,6 +637,9 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk }: {
           <Cushion asChild tone="white" className="cmp-act"><Link href={draftEditorPath(campaignId, item.id)}>
             <Pencil size={15} aria-hidden="true" />Edit</Link></Cushion>
           {onAsk && <Cushion type="button" tone="white" className="cmp-act" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</Cushion>}
+          {!approved && <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length }}
+            cushion="md" className="cmp-act" send={(form) => update(campaignId, item.id, {}, form)}
+            onDone={(message) => { onSkipped(message); router.refresh(); }} />}
           {missed !== null && <Cushion asChild tone="white" className="cmp-act"><Link href={review}>Pick a new time</Link></Cushion>}
           {item.needsConnection
             ? <ConnectToApprove item={item} campaignId={campaignId} />

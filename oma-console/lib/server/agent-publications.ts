@@ -6,6 +6,7 @@ import {
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
+import { maxSkipNote, skipReasonKeys } from "../skip-reasons";
 import { previewToken } from "./previews";
 
 const skipReasons = { paid_only: "paid", sign_in_only: "sign_in", site_broken: "broken", captcha_only: "captcha" } as const;
@@ -302,6 +303,27 @@ export async function deleteCampaignPublication(campaignId: string, id: string, 
     reason: z.string().trim().min(1).max(200).optional() }).safeParse(input);
   if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
   return deleteWorkspacePublication(campaignId, id, reviewed.data);
+}
+
+const skipped = z.object({
+  revision: publicationRevision, approver: z.string().min(1).max(128),
+  why: z.array(z.enum(skipReasonKeys)).max(skipReasonKeys.length).refine((why) => new Set(why).size === why.length),
+  note: z.string().trim().optional(),
+}).strict();
+
+/**
+ * The owner's Skip of a draft that waits for them: the reviewer's no (oma-agent's `delete`) with `skip`, the reasons
+ * they picked and their own words, both optional. oma-agent keeps them with the skipped post and tells the team lead.
+ */
+export async function skipCampaignPublication(campaignId: string, id: string, input: unknown) {
+  if (!workspaceId.safeParse(campaignId).success || !publicationId.safeParse(id).success) {
+    throw new WorkspaceRequestError(404, "Publication not found.");
+  }
+  const reviewed = skipped.safeParse(input);
+  if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
+  const { why, note, ...rest } = reviewed.data;
+  if (note && note.length > maxSkipNote) throw new WorkspaceRequestError(422, `Say why in at most ${maxSkipNote} characters.`);
+  return deleteWorkspacePublication(campaignId, id, { ...rest, skip: { ...(why.length > 0 && { why }), ...(note && { note }) } });
 }
 
 /** The owner posted a "you post" publication themselves, with its link when they have it. */

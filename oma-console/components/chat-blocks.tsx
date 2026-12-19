@@ -24,6 +24,7 @@ import type { closeTip, saveGroundRules } from "@/app/actions/home";
 import type { changeCampaignRunAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { ChannelMark, Cushion } from "@/components/design-system";
 import { NativePreview, PlatformMark } from "@/components/native-preview";
+import { SkipDraft } from "@/components/skip-draft";
 import { useNow } from "@/components/use-now";
 import { draftLabels, goesOutAt, missedTime, wasDueAt } from "@/lib/campaign-overview";
 import { approvalPath, askAboutDraftPath, campaignPath, draftEditorPath } from "@/lib/console-links";
@@ -444,6 +445,11 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
   }
   // What "I posted it" or a skip said, once the owner did one.
   const [posted, setPosted] = useState("");
+  // The draft the owner skipped, with what Skip said: read again, the workspace no longer lists it.
+  const [skipped, setSkipped] = useState<{ platform: string; title: string; line: string } | null>(null);
+  useEffect(() => {
+    if (skipped) doneLine.current?.focus();
+  }, [skipped]);
   const [problem, setProblem] = useState("");
   const [busy, startPosting] = useTransition();
   function tell(fields: Record<string, string>) {
@@ -470,6 +476,14 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
       {when && <span className="cb-when">{when}</span>}
     </header>
   );
+  if (skipped) {
+    return (
+      <section className="cb-card ds-card" aria-label={skipped.title}>
+        {head(skipped.platform, skipped.title)}
+        <DoneLine line={doneLine}>{skipped.line}</DoneLine>
+      </section>
+    );
+  }
   if (out) {
     // Approved, or let out by the ground rules: nothing is left to approve, only when it goes out. One the owner posts
     // waits for them: the steps to post it, or a way to them in Approvals.
@@ -529,6 +543,9 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
           <MessageSquare size={15} aria-hidden="true" />Ask for changes</Link></Cushion>
         <Cushion asChild size="sm" tone="white"><Link href={draftEditorPath(campaignId, item.id)}>
           <Pencil size={15} aria-hidden="true" />Edit</Link></Cushion>
+        <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length }} cushion="sm"
+          send={(form) => actions.updatePublication(campaignId, item.id, {}, form)}
+          onDone={(line) => { setSkipped({ platform: item.platform, title, line }); refresh(); }} />
         {result.error && !approving && <p className="ds-problem" role="alert">{result.error}</p>}
       </div>
     </article>
@@ -544,6 +561,7 @@ const tipCopy: Record<TipName, { title: string; body: ReactNode }> = {
           you post yourself waits for you to post it from your own account.</li>
         <li><strong>Ask for changes</strong> opens a chat with the agents about it.</li>
         <li><strong>Edit</strong> lets you fix the words yourself.</li>
+        <li><strong>Skip</strong> stops it. Say why, and the next drafts change.</li>
       </ul>
       <span className="cb-tip-more">Every draft also waits on the <Link href="/approvals">Approvals</Link> page.</span>
     </>,

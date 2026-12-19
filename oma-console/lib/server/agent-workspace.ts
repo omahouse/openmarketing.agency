@@ -1383,8 +1383,10 @@ export async function editWorkspacePublication(id: string, item: string,
   return result.data;
 }
 
-/** Deletes a publication that hasn't gone out, with its publisher card, so it never goes out. */
-export async function deleteWorkspacePublication(id: string, item: string, body: { revision: number; approver: string; reason?: string }) {
+/** Deletes a publication that hasn't gone out, with its publisher card, so it never goes out. `skip` is the owner's
+ * Skip of a draft that waits for them, with why when they said it. */
+export async function deleteWorkspacePublication(id: string, item: string,
+  body: { revision: number; approver: string; reason?: string; skip?: { why?: string[]; note?: string } }) {
   if (!publicationId.safeParse(item).success) throw new WorkspaceRequestError(404, "Publication not found.");
   let reply: unknown;
   try {
@@ -1393,6 +1395,11 @@ export async function deleteWorkspacePublication(id: string, item: string, body:
     // An agent from before deleting existed doesn't know the request.
     if (error instanceof WorkspaceRequestError && error.status === 404 && error.message === "Unknown workspace request.") {
       throw new WorkspaceRequestError(501, "Update oma-agent to delete drafts: restart OMA, then try again.");
+    }
+    // An agent from before Skip refuses the field it doesn't know.
+    if (body.skip && error instanceof WorkspaceRequestError && error.status === 422
+      && error.message === "Invalid publication update request.") {
+      throw new WorkspaceRequestError(501, "This OMA can’t skip drafts yet. Update OMA, then try again.");
     }
     throw error;
   }

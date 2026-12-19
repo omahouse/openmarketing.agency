@@ -90,7 +90,7 @@ test("before approval it says the owner posts it, and Approve is just Approve", 
   const html = render(createElement(ApprovalQueue, { groups: groups(pending), initial: { campaignId: "demo", publicationId: "p1" } }));
   assert.match(html, /You post this one from your own account once you approve it\. OMA doesn’t post it\./);
   assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Approve<\/button>/);
-  assert.match(html, />Reject<\/button>/);
+  assert.match(html, /<div class="ap-acts"><button type="button" class="qb ap-reject"><svg[^]*?<\/svg>Skip<\/button><\/div>/);
   assert.doesNotMatch(html, />I posted it</);
 });
 

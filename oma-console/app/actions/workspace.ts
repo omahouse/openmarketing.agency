@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/dal";
-import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, restoreCampaignPublication, retryCampaignPublication, unapproveCampaignPublication } from "@/lib/server/agent-publications";
+import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, restoreCampaignPublication, retryCampaignPublication, skipCampaignPublication, unapproveCampaignPublication } from "@/lib/server/agent-publications";
+import { skippedLine } from "@/lib/skip-reasons";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
 import { applyCampaignInstructions, readInstructionsVersion, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
@@ -246,6 +247,14 @@ export async function updateCampaignPublicationAction(
         ...(typeof reason === "string" && reason.trim() && { reason: reason.trim() }) });
       return { message: typeof reason === "string" && reason.trim() ? "Skipped. OMA learns from the reason."
         : "It won’t go out. You can put it back from History." };
+    }
+    if (operation === "skip") {
+      const note = form.get("note");
+      const why = form.getAll("why");
+      const words = typeof note === "string" ? note.trim() : "";
+      await skipCampaignPublication(campaignId, publicationId, { revision: reviewed.revision, approver: user.id, why,
+        ...(words && { note: words }) });
+      return { message: skippedLine(why.length > 0 || Boolean(words)) };
     }
     if (operation === "restore") {
       await restoreCampaignPublication(campaignId, publicationId, { approver: user.id });
