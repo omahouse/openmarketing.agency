@@ -556,3 +556,13 @@ test("a failed sign-in check waits in Blockers with the form that saves another 
     appLogins: { launch: login } }));
   assert.doesNotMatch(task, /app-login-fix/);
 });
+
+test("a publisher's delivery card that asks the owner can always be stopped, whatever answers it offers", () => {
+  const asking = { ...blockedTask("t5", "2035-01-01T06:00:00+00:00", ["Done — published the rewrite on the live post"]),
+    title: "Canva Alternative: 7 Tools Compared", assignee: "launch__publisher",
+    delivery: { campaignId: "launch", id: "c".repeat(32), revision: 2 } };
+  const html = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [asking] } }));
+  assert.match(html, /<strong>Done — published the rewrite on the live post<\/strong>[^]*?<div class="ap-acts"><button type="button" class="qb"><svg[^]*?<\/svg>Don’t publish it<\/button><\/div>/);
+  const other = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [blockedTask("t6", "2035-01-01T06:00:00+00:00", ["Blue"])] } }));
+  assert.doesNotMatch(other, /Don’t publish it/, "other tasks have no publication to stop");
+});

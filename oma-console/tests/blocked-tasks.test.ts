@@ -113,14 +113,16 @@ test("Approvals and the chat's card name a delivery card for its post, and keep 
   const boards = [board("campaign-launch", [{ ...task("t5", "blocked"), title: `Publish publication ${id}`, assignee: "launch__publisher" }],
     false, "Launch week")];
   const read = async (_board: string, taskId: string) => detail(taskId, { blockReason: "The page is built with Elementor." });
-  const post = { id, platform: "wordpress", kind: "post", status: "publishing", target: null,
+  const post = { id, revision: 3, platform: "wordpress", kind: "post", status: "publishing", target: null,
     content: { title: "Canva Alternative: 7 Tools Compared", text: "…", media: [] } } as unknown as CampaignPublication;
   const { items: [item] } = await readBlockedTasks(campaigns, async () => boards, read, async () => [], async () => null,
     async (campaign, publication) => campaign === "launch" && publication === id ? post : null);
   assert.equal(item.title, "Canva Alternative: 7 Tools Compared");
+  assert.deepEqual(item.delivery, { campaignId: "launch", id, revision: 3 }, "the owner can choose not to publish it");
   const unread = await readBlockedTask(campaigns, "campaign-launch", "t5", async () => boards, read, async () => [], async () => null,
     async () => { throw new Error("down"); });
   assert.equal(unread?.title, "Publish an approved post", "the step in words when the post can't be read");
+  assert.equal(unread?.delivery, undefined);
   const orphan = await readBlockedTasks([], async () => boards, read, async () => [], async () => null, async () => post);
   assert.equal(orphan.items[0].title, "Publish an approved post", "no campaign owns the board, so no post is read");
 });

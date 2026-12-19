@@ -10,7 +10,7 @@
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Send, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Send, SkipForward, TriangleAlert } from "lucide-react";
 
 import type { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import type { updateCampaignPublicationAction } from "@/app/actions/workspace";
@@ -27,8 +27,8 @@ import { useNow } from "@/components/use-now";
 import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import {
-  activityDays, comingUp, draftLabels, goesOutAt, justStarted, listingAsk, missedTime, publicationIssues, teamStateDetails, waitedFor,
-  waitingForYou, wasDueAt, wentOutToday,
+  activityDays, comingUp, dontPublishFields, dontPublishQuestion, draftLabels, goesOutAt, justStarted, listingAsk, missedTime,
+  publicationIssues, teamStateDetails, waitedFor, waitingForYou, wasDueAt, wentOutToday,
   type ActivityRow, type CampaignBlocker, type ListingAsk, type PublicationIssue, type ScheduledRun,
 } from "@/lib/campaign-overview";
 import { approvalPath, approvalsPath, campaignPath, campaignTasksPath, draftEditorPath, taskPath } from "@/lib/console-links";
@@ -371,7 +371,7 @@ function WaitingDeck({ campaignId, blockers, issues, ask, items, agents, update,
       {left > 1 && <span aria-hidden="true" className="cmp-dlayer" data-depth="2" />}
       {left > 0 && <span aria-hidden="true" className="cmp-dlayer" data-depth="1" />}
       {current.kind === "task"
-        ? <BlockerCard key={current.id} blocker={current.blocker} {...blockedBy(current.blocker, agents)} tasks={tasks} pager={pager}
+        ? <BlockerCard key={current.id} blocker={current.blocker} {...blockedBy(current.blocker, agents)} tasks={tasks} update={update} pager={pager}
           onAnswered={(note) => {
             setSelected(cards[index + 1]?.id ?? cards[0].id);
             setAnswered((done) => [...done, current.id]);
@@ -455,8 +455,8 @@ function DeckPager({ position, total, onMove }: { position: number; total: numbe
  * A task that stopped until the reviewer answers: the agent's question and why, the answers it offered as cards, and a
  * line for anything else. An answer is recorded and the task continues in one step, so a refused one leaves no stray reply.
  */
-function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
-  blocker: CampaignBlocker; who: string; role: string; tasks: TaskActions; pager: ReactNode;
+function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
+  blocker: CampaignBlocker; who: string; role: string; tasks: TaskActions; update: UpdatePublication; pager: ReactNode;
   onAnswered: (note: { role: string; heading: string; text: string }) => void;
 }) {
   const router = useRouter();
@@ -464,7 +464,7 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
   const [busy, setBusy] = useState<string>();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  const { board, id, title, assignee, summary, stopped, reason, block } = blocker;
+  const { board, id, title, assignee, summary, stopped, reason, block, delivery } = blocker;
   const options = block?.options ?? [];
   const questions = stopped ? [] : block?.questions ?? [];
   const since = block?.at ? waitedFor(block.at) : "";
@@ -483,6 +483,13 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
   }
   const answer = (key: string, choice: { option: number } | { body: string }) => settle(key, async () => block
     ? tasks.answer(board, id, block.event, choice) : { error: "Refresh the page, then answer this task." }, "Sent. The task continues.");
+  // A delivery card the publisher blocked to ask the owner: whatever it offers, the owner can choose not to publish it.
+  const dontPublish = () => {
+    if (!delivery || !block || !window.confirm(dontPublishQuestion)) return;
+    const form = new FormData();
+    for (const [key, value] of Object.entries(dontPublishFields(delivery, block.event))) form.set(key, value);
+    void settle("drop", () => update(delivery.campaignId, delivery.id, {}, form), "It won’t go out.", "Not published");
+  };
 
   const tech = [`Task: ${id}`, `Board: ${board}`, ...(assignee ? [`Agent: ${assignee}`] : []),
     ...(block?.at ? [`Waiting since: ${new Date(block.at * 1000).toISOString().replace("T", " ").slice(0, 16)} UTC`] : []),
@@ -526,6 +533,12 @@ function BlockerCard({ blocker, who, role, tasks, pager, onAnswered }: {
         </div>}
         {questions.length > 0 && <BlockQuestionsForm questions={questions} busy={Boolean(busy)}
           onSend={async (body) => { await answer("form", { body }); return true; }} />}
+        {delivery && block && <div className="cmp-dcard-actions">
+          <span className="cmp-dcard-buttons">
+            <Cushion type="button" tone="white" className="cmp-act" disabled={Boolean(busy)} onClick={dontPublish}>
+              <SkipForward size={15} aria-hidden="true" />{busy === "drop" ? "Stopping…" : "Don’t publish it"}</Cushion>
+          </span>
+        </div>}
         <form className="cmp-bq-ask" onSubmit={(event) => {
           event.preventDefault();
           const reply = String(new FormData(event.currentTarget).get("reply") ?? "").trim();

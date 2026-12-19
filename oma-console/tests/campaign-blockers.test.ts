@@ -125,7 +125,7 @@ test("names a publisher's delivery card for its post, never by its publication I
     { ...task("t2", "blocked"), title: `Submit directory listing ${"b".repeat(32)}`, assignee: "launch__publisher" },
   ], false, "Launch week");
   const asked: string[][] = [];
-  const post = { id, platform: "wordpress", kind: "post", status: "publishing", target: null,
+  const post = { id, revision: 2, platform: "wordpress", kind: "post", status: "publishing", target: null,
     content: { title: "Canva Alternative: 7 Tools Compared", text: "…", media: [] } } as unknown as CampaignPublication;
   const read = async (_board: string, taskId: string) => detail(taskId, "The page is built with Elementor.");
   const { items } = await readCampaignBlockers(launch, async () => [cards], read,
@@ -133,6 +133,10 @@ test("names a publisher's delivery card for its post, never by its publication I
   assert.deepEqual(items.map(({ title }) => title), ["Canva Alternative: 7 Tools Compared", "Submit an approved listing"],
     "the post's own title, or the step in words when the post can't be read");
   assert.deepEqual(asked, [["launch", id], ["launch", "b".repeat(32)]], "each delivery card's post is read from its own campaign");
+  assert.deepEqual(items.map(({ delivery }) => delivery), [{ campaignId: "launch", id, revision: 2 }, undefined],
+    "a card whose publisher holds the claim carries its publication, so the owner can choose not to publish it");
+  const settled = await readCampaignBlockers(launch, async () => [cards], read, async () => ({ ...post, status: "approved" }));
+  assert.equal(settled.items[0].delivery, undefined, "no claim held, nothing to drop from the card");
 });
 
 test("keeps an agent's own title, and reads no post for it", async () => {

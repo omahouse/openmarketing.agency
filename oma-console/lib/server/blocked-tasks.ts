@@ -7,7 +7,8 @@ import type { BlockQuestion } from "@/lib/block-questions";
 import { blockedReason, type TaskBoard, type TaskThread } from "../tasks";
 import { readBrowserStep, type BrowserStep } from "./agent-live-browser";
 import { readCampaignPublication } from "./agent-publications";
-import { blockerText, campaignBoard, namedTitle, taskThread } from "./campaign-blockers";
+import type { DeliveryCard } from "../campaign-overview";
+import { blockerText, campaignBoard, namedCard, taskThread } from "./campaign-blockers";
 import { readTaskPreviews, type TaskPreview } from "./task-previews";
 import { listWorkspaceTasks, readWorkspaceTask } from "./workspace-tasks";
 
@@ -36,6 +37,8 @@ export type BlockedTask = {
   block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null; tools?: { id: string; name: string }[] };
   /** One step a campaign publisher's card asks in its real browser (a CAPTCHA), done right in Approvals. */
   browserStep?: BrowserStep;
+  /** A publisher's delivery card that holds its claim: the owner can always choose not to publish it. */
+  delivery?: DeliveryCard;
   createdAt: number | null;
 } & TaskThread;
 
@@ -59,8 +62,8 @@ function owners(boards: TaskBoard[], campaigns: Campaigns) {
 async function blockedTask(board: TaskBoard, task: TaskBoard["tasks"][number], campaign: { id: string; name: string } | undefined,
   read: typeof readWorkspaceTask, previews: typeof readTaskPreviews, browser: typeof readBrowserStep,
   publication: typeof readCampaignPublication): Promise<BlockedTask> {
-  const [detail, title] = await Promise.all([read(board.slug, task.id).catch(() => undefined),
-    namedTitle(campaign?.id, task.title, publication)]);
+  const [detail, named] = await Promise.all([read(board.slug, task.id).catch(() => undefined),
+    namedCard(campaign?.id, task.title, publication)]);
   // A campaign publisher's card can wait on one step in its browser (a CAPTCHA while signing up to read a form).
   const browserStep = campaign && task.assignee?.endsWith("__publisher")
     ? await browser(campaign.id, task.id).catch(() => null) : null;
@@ -72,7 +75,7 @@ async function blockedTask(board: TaskBoard, task: TaskBoard["tasks"][number], c
   const linked = detail ? await previews([detail.blockReason, ...detail.comments.map(({ body }) => body), detail.body])
     .catch(() => []) : [];
   return {
-    board: board.slug, boardName: board.name, id: task.id, title, assignee: task.assignee,
+    board: board.slug, boardName: board.name, id: task.id, ...named, assignee: task.assignee,
     createdAt: task.createdAt, ...text, ...taskThread(detail), ...(details && { details }), ...(linked.length && { previews: linked }),
     ...(campaign && { campaign }), ...(detail?.block && { block: detail.block }), ...(browserStep && { browserStep }),
   };

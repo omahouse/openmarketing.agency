@@ -388,6 +388,13 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   assert.match(stopped, /<strong>Pia<\/strong><span>paused by OMA<\/span>[^]*?<div class="doc-prose cmp-bq-md"><p>The run failed twice in a row, so OMA paused the task\.<\/p><\/div>/);
   assert.match(stopped, /<button [^>]*type="button">Try again<\/button><button [^>]*type="button">Close task<\/button>/, "nobody asked a question: try again or close it");
   assert.match(stopped, /placeholder="Or tell Pia what to change, then try again"/);
+  assert.doesNotMatch(html + stopped, /Don’t publish it/, "only a delivery card can be dropped from here");
+
+  const card = render([], [], { more: 0, items: [{ ...blocker, title: "Canva Alternative: 7 Tools Compared",
+    block: { event: 12, options: ["Done — published the rewrite on the live post"] },
+    delivery: { campaignId: "launch", id: "c".repeat(32), revision: 2 } }] });
+  assert.match(card, /<strong>Done — published the rewrite on the live post<\/strong>[^]*?<button [^>]*type="button"><svg[^]*?<\/svg>Don’t publish it<\/button>/,
+    "whatever the publisher offers, the owner can choose not to publish it");
   assert.match(stopped, /<pre>Task: t_8f2a\n[^<]*\n\nLast error:\npid 32586 exited with code 130 \[owner admission settled interrupted\]<\/pre>/,
     "the exit stays in the technical details, and no comment does: the thread has them");
   assert.doesNotMatch(stopped.replace(/<pre>[^]*?<\/pre>/g, ""), /exited with code|cmp-bq-latest/, "no exit codes on the card itself");

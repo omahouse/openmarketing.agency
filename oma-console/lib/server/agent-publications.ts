@@ -350,10 +350,14 @@ export async function retryCampaignPublication(campaignId: string, id: string, i
   return mutateWorkspacePublication(campaignId, id, "retry", reviewed.data);
 }
 
+/** A drop names the error the owner saw, or the open question of a delivery card that still holds its claim. */
+const droppedAction = blockedAction.strict().or(z.object({ revision: publicationRevision, approver: z.string().min(1).max(128),
+  block_event: z.number().int().nonnegative() }).strict());
+
 /** Give up on a blocked delivery: it becomes final, and the campaign may fill its slot. */
 export async function dropCampaignPublication(campaignId: string, id: string, input: unknown) {
   if (!workspaceId.safeParse(campaignId).success) throw new WorkspaceRequestError(404, "Publication not found.");
-  const reviewed = blockedAction.safeParse(input);
+  const reviewed = droppedAction.safeParse(input);
   if (!reviewed.success) throw new WorkspaceRequestError(422, "Refresh and try again.");
   return mutateWorkspacePublication(campaignId, id, "drop", reviewed.data);
 }
