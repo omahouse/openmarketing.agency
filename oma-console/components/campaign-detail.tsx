@@ -15,6 +15,7 @@ import { CampaignProgress } from "@/components/campaign-progress";
 import { CampaignModeSettings } from "@/components/campaign-mode-settings";
 import { CampaignSettings } from "@/components/campaign-settings";
 import { CampaignTools } from "@/components/campaign-tools";
+import { CampaignWork } from "@/components/campaign-work";
 import { ToolsChip } from "@/components/campaign-tool-sync";
 import { HarborWord, Cushion, type HarborTone } from "@/components/design-system";
 import { WorkspaceAnalytics } from "@/components/workspace-analytics";
@@ -191,7 +192,11 @@ export function CampaignDetail({
           : overview}
       </>}
       {view === "instructions" && <div className="set-page">{instructions}</div>}
-      {view === "analytics" && <WorkspaceAnalytics key={campaign.id} id={campaign.id} />}
+      {/* Results: what OMA did first, from its own records, then what it changed, from the connected tools. */}
+      {view === "analytics" && <>
+        <CampaignWork key={"work:" + campaign.id} campaign={campaign.id} />
+        <WorkspaceAnalytics key={campaign.id} id={campaign.id} />
+      </>}
       {view === "agents" && <>
         {agents}
         {configuration && !query.get("agent") && <CampaignAgentSync campaignId={campaign.id} revision={configuration.revision} />}

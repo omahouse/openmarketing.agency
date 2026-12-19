@@ -2,7 +2,7 @@
 
 /** What a campaign's dashboard tracks and why, from the monitoring plan oma-agent wrote when the campaign started. */
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { ListChecks } from "lucide-react";
 
 import type { MonitoringPlan, MonitoringPlanView } from "@/lib/server/campaign-monitoring";
@@ -24,11 +24,16 @@ export function orderedMeasures(plan: MonitoringPlan) {
   return [...plan.measures.filter((measure) => measure.headline), ...plan.measures.filter((measure) => !measure.headline)];
 }
 
-export function CampaignMonitoringPlan({ id, dashboardGeneratedAt }: { id: string; dashboardGeneratedAt?: number }) {
+export function CampaignMonitoringPlan({ id, dashboardGeneratedAt, onPlan }: {
+  id: string; dashboardGeneratedAt?: number;
+  /** Whether the campaign has a plan, after every read; false when it can't be read. */
+  onPlan?: (hasPlan: boolean) => void;
+}) {
   const path = `/api/campaigns/${id}/monitoring`;
   const [view, setView] = useState<MonitoringPlanView>();
   const [error, setError] = useState("");
   const [asked, setAsked] = useState(0);
+  const reportPlan = useEffectEvent((hasPlan: boolean) => onPlan?.(hasPlan));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,9 +44,12 @@ export function CampaignMonitoringPlan({ id, dashboardGeneratedAt }: { id: strin
         if (controller.signal.aborted) return;
         setView(result);
         setError("");
+        reportPlan(Boolean(result.plan));
         if (result.planning) timer = setTimeout(update, 3000);
       } catch (problem) {
-        if (!controller.signal.aborted) setError(problem instanceof Error ? problem.message : "Couldn’t load the monitoring plan.");
+        if (controller.signal.aborted) return;
+        setError(problem instanceof Error ? problem.message : "Couldn’t load the monitoring plan.");
+        reportPlan(false);
       }
     }
     void update();
