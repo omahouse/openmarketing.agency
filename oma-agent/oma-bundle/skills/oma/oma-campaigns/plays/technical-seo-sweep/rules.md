@@ -25,7 +25,7 @@ The first two weeks or so are a clean-up, with a fix on most days. After that th
 - Work goes on while a connection is missing. The fix for that system becomes the owner's steps.
 
 ## From issue to fix
-1. Take the open issue at the top of `report`: P0 first, then by rank. Skip issues that wait for the owner. The owner's time is the scarce thing: a fix that costs them more work than it is worth goes to `accepted` with one line in the monthly note, not to a card.
+1. Take the open issue at the top of `report`: P0 first, then by rank. Skip issues that wait for the owner. When 3 cards with steps for the owner wait, take the top issue that OMA can fix itself: the site record says which host has a connected repository or tool. The owner's time is the scarce thing: a fix that costs them more work than it is worth goes to `accepted` with one line in the monthly note, not to a card.
 2. Join all issues with the same cause. They get one fix and one card.
 3. **A yes needs a finished fix.** Only a fix card offers "Do it" or "Done", and only when the fix is written: the exact setting, its value now, the new value, the risk, the undo, and passed gates. No card says "the fix is ready" before that, and no card describes a change in general words and asks for a yes. "Do it" means that OMA can and will make the change with a connected tool. When the owner makes the change, the answer is "Done", and the card never says that OMA applies it. **One card for one visit.** Fixes that the owner makes in the same place (the same admin screen, file manager or settings page of one host) go on one card: at most 3, in the order to do them, each with its own steps, undo and check. A fix for another place gets its own card. When a fix is corrected, the orchestrator makes a new card with the whole corrected fix and closes the old card with a link to it. A comment under the old text is not a correction: the owner copies what the card shows.
 4. The cause must be proven by the auditor: a header, a file or a setting that shows it. No fix from a guess.
@@ -43,7 +43,7 @@ The first two weeks or so are a clean-up, with a fix on most days. After that th
 8. An issue with the route `decision` is a question, not a fix. The orchestrator asks the owner on a card, with the numbers for the whole set: pages, visits and impressions in 28 days, their share of all visits, and how many pages have visits or impressions. For a large set of similar pages the choices are, in this order: keep them all (your advice when the set brings visits); take out only pages with no impression in 90 days; make the pages differ more. Never offer to remove the whole set when it brings visits, and never call a page with impressions useless. The engineer writes a fix only after the answer.
 9. "We want it this way" is a decision: add it to `accepted` in `SITE.json` with the date, and `mark` it `accepted`. Never raise it again.
 
-A fix that waits for the owner is not in progress: the review starts the next one. At most 3 cards wait for the owner, and a card for one visit counts once. When 3 wait, no new fix starts, except a P0, and a fix for a place where a card already waits.
+A fix that waits for the owner is not in progress: the review starts the next one. At most 3 cards with steps for the owner wait, and a card for one visit counts once. When 3 wait, no new fix with steps for the owner starts, except a P0, and a fix for a place where a card already waits. A fix that OMA makes itself, as a pull request or as new values in a connected tool, does not wait for these cards: the owner only says yes or merges. At most 3 of these wait at a time. When the engineer finds that such a fix needs steps for the owner after all and 3 cards wait, it adds the fix to the card that waits for the same place, or keeps it `proposed` with no card until a card closes.
 
 **Join the waiting cards.** When two cards wait for the same place, or a new fix is for a place where a card waits, the orchestrator makes one new card with all of their fixes and closes the old cards with a link to it. A fix that already passed its check is not on the new card. After "Done", OMA runs the check of each fix on the card. A new card holds only the fixes that still fail, with what the check saw.
 
@@ -55,6 +55,7 @@ A fix that waits for the owner is not in progress: the review starts the next on
 
 ## After a fix
 - The auditor runs `check` for each issue of the fix as soon as it is applied. Pass: `check` makes it `live`, also for an issue that only a full crawl finds. Do not wait for the weekly crawl. Fail: undo it when the site is worse than before, and go back to the cause. A check that says the pages did not answer proves nothing: run it again in the next run.
+- An issue that stays in `applied` (the pages did not answer, a cache still served the old page, or the owner applied it before a check ran) gets `check` again in each daily watch until it passes. The review runs `check` for each one that the watch did not check that day.
 - For a rule on a host or a proxy, open three pages of the real site and the CMS connection first, before anything else. When one fails, undo the rule at once.
 - The publisher saves the old value before each change, in the fix's folder.
 - After 7 days, inspect some of the fixed pages in Search Console. Google read the page after the fix, and its answer agrees: `mark confirmed`. Not yet: look again each week, for 6 weeks. Still not: a new look at the cause, not a second copy of the same fix.
@@ -121,6 +122,8 @@ Count fixes by state, never by a tool's score: **found → proposed → applied 
 - A redirect rule on a host that the real site loads its pages from.
 - Code for the owner that nobody ran.
 - Three cards that send the owner to the same screen three times.
+- No work while 3 cards wait for the owner, when a pull request could fix the next issue.
+- A fix the owner applied that stays `applied` for days because nobody ran its check.
 - A card that asks for a yes to a change that is not written yet.
 - Checking in a browser, where the redirect and the script hide the fault.
 - Pages that bring visits taken out of search because there are many of them.
