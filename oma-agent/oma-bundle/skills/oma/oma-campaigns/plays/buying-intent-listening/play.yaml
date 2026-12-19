@@ -1,5 +1,5 @@
 id: buying-intent-listening
-version: 8
+version: 9
 name: Buying-Intent Listening
 summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product in passing only where the community allows it, without saying it is the owner's, and helps without the product where it does not.
 ideas: [2, 99, 16, 44]
@@ -71,7 +71,8 @@ jobs:
     owner: scout
     cadence: hourly
     checks:
-      - "In the posting hours only: new threads on each site whose interval in the profile has passed, that match the query list, since that site's last read"
+      - "First run apply_profile.py --hours-now with the owner's time zone (--owner-zone): outside the posting hours, read nothing and stop with nothing to report"
+      - "Inside the posting hours: new threads on each site whose interval in the profile has passed, that match the query list, since that site's last read"
       - Threads already in the thread log are not read again
       - "Questions from askers under the owner's answers of the last 48 hours"
       - "Posts the owner pasted in the chat"
@@ -80,7 +81,7 @@ jobs:
     owner: scout
     cadence: 2/day
     checks:
-      - "New posts in each chosen Facebook group since the last read; with reads_per_day 1 in the profile, the first run of the day only"
+      - "Inside the posting hours only (apply_profile.py --hours-now): new posts in each chosen Facebook group since the last read; with reads_per_day 1 in the profile, the first run of the day only"
       - "paid posts read today against the paid-read cap"
       - "Groups that can no longer be read"
     max_items: 200
@@ -141,17 +142,18 @@ slots:
   - {id: owner_views, required: false, source: research, ask: "The owner's views on the problem the product solves, from their posts and the site's blog, for answers without the product."}
   - {id: voice, required: false, source: research, ask: "5 to 10 past posts or comments from the owner's accounts."}
   - {id: queries, required: true, source: research, ask: "What people write when they need this: the profile's query forms filled with the product's words, the problem in their words, the category, and competitors' names."}
-  - {id: posting_hours, required: false, source: user, ask: "The hours when the owner can post, with the time zone. Default: 08:00 to 22:00 in the owner's time zone."}
+  - {id: market, required: true, source: research, ask: "Where the buyers are, from the shipping, delivery or service-area facts: the countries (ISO codes) of a brand that sells or serves only there, such as NP for a shop that delivers only inside Nepal, or global for a brand that sells worldwide. It sets the time zones of the posting hours."}
+  - {id: posting_hours, required: false, source: user, ask: "The hours to read and answer in. Default: 08:00 to 22:00 in every time zone of the market (a local brand), or in the owner's time zone (a global brand)."}
   - {id: venues, required: false, source: user, ask: "Sites, communities and Facebook groups to leave out. Default: none; the search covers each whole site."}
   - {id: facebook_search, required: false, source: research, ask: "How much to search Facebook by keyword: auto (OMA picks the plan from buyers a week and the budget), off, light (3 queries every 6 hours, about $4 a month), standard (8 queries every 6 hours, about $10) or full (8 queries every 2 hours, about $30). Default auto. The owner can change it in the chat at any time."}
   - {id: facebook_groups, required: false, source: research, ask: "Public Facebook groups where the audience asks for products like this, as many as the profile gives (0 to 10), with their links and rules. OMA finds them at setup; the owner can add or remove groups."}
   - {id: signup_tracking, required: false, source: user, ask: "Where signups are counted, and does the signup form ask 'How did you hear about us?'"}
 
 kickoff:
-  - {owner: orchestrator, task: "Pick the business type from the site and apply its profile to venues.json with apply_profile.py (leaving out the sites the owner left out). Build the product facts with ids from the site, docs and pricing page; save 5 to 10 of the owner's past posts word for word as the voice samples (listening/voice.md holds only those posts and the owner's views, never rules on how to answer); build the query list; read the live rules of each community in the venue table and note any change; find the profile's number of public Facebook groups where the audience asks, and add a row for each from its rules. Set up the tracked links."}
-  - {owner: orchestrator, task: "Find the venues before the research: from the setup, write the seeds (category words, problems, 2 to 5 competitors); find candidate subreddits (subreddit search, and where competitors were named in the last 90 days), public Facebook groups and web forums; count each candidate's buyer threads in 30 days, competitor mentions in 90 days, weekly active users and promotion rule; write listening/candidates.json and run discover.py."}
-  - {owner: orchestrator, task: "Community research before the first answer: first read the owner's choices (apply_profile.py --show-owner); they win over any note. Run the queries over the last 30 days on the free sites (Reddit, Hacker News, Stack Exchange, web forums) and the last 7 days on X, Threads and Facebook, on each site of the profile and on the research targets from discover.py, on Facebook keyword search (unless the owner left Facebook out) and on the candidate Facebook groups (within listen.research_budget: the plan's queries, 2 pages each, 10 pages a group), run intent-check on the matches, count buyer threads by site, community and group, read each community's rules, the usual reply length, and whether replies that name a product stay up. Write the rows to venues.json, run calibrate.py --mode research, and post the research note."}
-  - {owner: scout, task: "After the research note: start the listening at the calibrated intervals and the Facebook group reads, and give the first answer tasks to the writer."}
+  - {owner: orchestrator, title: "Set up listening from the site", task: "Pick the business type from the site and apply its profile to venues.json with apply_profile.py (leaving out the sites the owner left out). Build the product facts with ids from the site, docs and pricing page; from their shipping, delivery or service-area facts, set the market with apply_profile.py --market (the country codes when the brand sells or serves only there, such as NP; global when it sells worldwide), so the posting hours follow the buyers' time zones; save 5 to 10 of the owner's past posts word for word as the voice samples (listening/voice.md holds only those posts and the owner's views, never rules on how to answer); build the query list; read the live rules of each community in the venue table and note any change; find the profile's number of public Facebook groups where the audience asks, and add a row for each from its rules. Set up the tracked links."}
+  - {owner: orchestrator, title: "Find the communities", task: "Find the venues before the research: from the setup, write the seeds (category words, problems, 2 to 5 competitors); find candidate subreddits (subreddit search, and where competitors were named in the last 90 days), public Facebook groups and web forums; count each candidate's buyer threads in 30 days, competitor mentions in 90 days, weekly active users and promotion rule; write listening/candidates.json and run discover.py."}
+  - {owner: orchestrator, title: "Research where buyers ask", task: "Community research before the first answer: first read the owner's choices (apply_profile.py --show-owner); they win over any note. Run the queries over the last 30 days on the free sites (Reddit, Hacker News, Stack Exchange, web forums) and the last 7 days on X, Threads and Facebook, on each site of the profile and on the research targets from discover.py, on Facebook keyword search (unless the owner left Facebook out) and on the candidate Facebook groups (within listen.research_budget: the plan's queries, 2 pages each, 10 pages a group), run intent-check on the matches, count buyer threads by site, community and group, read each community's rules, the usual reply length, and whether replies that name a product stay up. Write the rows to venues.json, run calibrate.py --mode research, and post the research note."}
+  - {owner: scout, title: "Start listening", task: "After the research note: start the listening at the calibrated intervals and the Facebook group reads, and give the first answer tasks to the writer."}
 
 plan:
   - "Day 1: setup from the site and the accounts; the business type picks the profile; the venue search finds the communities where buyers ask; the research of the last 30 days of posts (7 on paid sites) shows where buyers really ask and sets the intervals, the communities and the groups. Then listening starts, and the first drafts reach the owner in Approvals on day 1 or 2."

@@ -60,7 +60,11 @@ DELIVERABLE_KEYS = {"id", "what", "cadence", "owner", "approval", "standing_ok"}
 JOB_KEYS = {"id", "owner", "cadence", "checks", "max_items", "schedule_note"}
 KPI_KEYS = {"leading", "lagging", "targets", "baseline_weeks"}
 SLOT_KEYS = {"id", "required", "source", "ask"}
-KICKOFF_KEYS = {"owner", "task", "after"}
+KICKOFF_KEYS = {"owner", "task", "title", "after"}
+# A kickoff card's title is its `title`, else the first sentence of its task (hermes_cli/oma_campaigns/kickoff.py).
+# People read it on the board, so it never names a file, a script or a field.
+KICKOFF_TITLE_LENGTH = 80
+FILE_IN_TITLE = re.compile(r"[\w-]+\.(?:json|jsonl|py|ya?ml|md|csv|txt|sh)\b|[\w-]+_[\w-]+\b")
 STEALTH = re.compile(r"camofox|stealth|undetect|anti[-_]?detect", re.IGNORECASE)
 VOCAB_KEYS = [
     "product_types", "stages", "fallbacks", "write_policies", "approvals", "toolsets",
@@ -647,6 +651,16 @@ def _check_kickoff_and_plan(data, where, rep, roles):
             rep.err(w, f"owner '{task.get('owner')}' is not a role in the roster")
         if not nonempty_str(task.get("task")):
             rep.err(w, "task must be a non-empty string")
+        elif "title" in task:
+            if not nonempty_str(task["title"]) or len(task["title"].strip()) > KICKOFF_TITLE_LENGTH:
+                rep.err(w, f"title must be a non-empty string of at most {KICKOFF_TITLE_LENGTH} characters")
+            elif FILE_IN_TITLE.search(task["title"]):
+                rep.err(w, "title is the card's name on the board: say it in plain words, without a file, script or field name")
+        else:
+            first = re.split(r"(?<=[.!?])\s|[:;(]", " ".join(task["task"].split()), maxsplit=1)[0]
+            if FILE_IN_TITLE.search(first):
+                rep.err(w, "the task's first sentence names a file, script or field, and it becomes the card title: "
+                           "give a plain title")
         after = task.get("after")
         if after is not None and not (isinstance(after, list) and len(set(after)) == len(after)
                                       and all(type(n) is int and 1 <= n <= i for n in after)):
