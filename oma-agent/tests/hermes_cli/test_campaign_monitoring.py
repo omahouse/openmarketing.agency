@@ -297,6 +297,57 @@ def test_analyst_cards_move_unreachable_measures_to_gaps_instead_of_asking_the_o
     assert "goes under gaps too" in monitoring.SYSTEM_PROMPT
 
 
+def test_the_planner_writes_gaps_for_the_owner_in_plain_words():
+    assert "Write its reason in plain words for them: what is missing, and what would add it" in monitoring.SYSTEM_PROMPT
+
+
+def test_the_collector_card_explains_the_site_problem_list_to_campaigns_that_keep_one(home, monkeypatch):
+    """A Technical SEO campaign's play pins site-health, which writes the list on day one; any campaign that already
+    keeps a list reads it too."""
+    plan = monitoring.save_plan(home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "abc")
+    assert not monitoring.keeps_issue_list(home, "news")
+    assert "ctx.issues()" not in monitoring._task_body(plan, "news")
+
+    play = home / "oma/plays/site-play"
+    play.mkdir(parents=True)
+    (play / "play.yaml").write_text(safe_dump({"id": "site-play"}), encoding="utf-8")
+    (play / "functions.lock.yaml").write_text(safe_dump({"functions": {"site-health": 3}}), encoding="utf-8")
+    record = home / "oma/campaigns/news/config.yaml"
+    record.write_text(safe_dump({**CONFIG, "play": "site-play"}), encoding="utf-8")
+    assert monitoring.keeps_issue_list(home, "news")
+
+    board = "campaign-news"
+    monkeypatch.setattr(monitoring, "_analyst_board", lambda home, campaign_id: ("news__analyst", board))
+    with bind_profile_scope(home, hydrate_secrets=False):
+        kb.create_board(board)
+        write = monitoring.queue_task(home, "news", plan)
+        with connect_closing(board=board) as conn:
+            body = next(task.body for task in kb.list_tasks(conn) if task.id == write)
+    assert "`ctx.issues()` returns this campaign's list of site problems" in body and "live_at" in body
+
+    record.write_text(safe_dump(CONFIG), encoding="utf-8")
+    assert not monitoring.keeps_issue_list(home, "news")
+    (home / "oma/campaigns/news/site-health").mkdir()
+    (home / "oma/campaigns/news/site-health/ISSUES.json").write_text('{"issues": []}', encoding="utf-8")
+    assert monitoring.keeps_issue_list(home, "news")
+
+
+def test_search_console_tells_the_planner_about_fixed_pages_only_when_the_campaign_keeps_a_problem_list(home):
+    record = home / "oma/campaigns/news/config.yaml"
+    record.write_text(safe_dump({**CONFIG, "integrations": [*CONFIG["integrations"], monitoring.SEARCH_CONSOLE]}),
+                      encoding="utf-8")
+    reports = lambda: {tool["id"]: tool["reports"] for tool in monitoring.context(home, "news")["tools"]}
+    before = reports()
+    assert monitoring.ISSUE_PAGES not in before[monitoring.SEARCH_CONSOLE]
+
+    (home / "oma/campaigns/news/site-health").mkdir()
+    (home / "oma/campaigns/news/site-health/ISSUES.json").write_text('{"issues": []}', encoding="utf-8")
+    after = reports()
+    assert after[monitoring.SEARCH_CONSOLE].endswith(monitoring.ISSUE_PAGES)
+    assert {key: value for key, value in after.items() if key != monitoring.SEARCH_CONSOLE} == {
+        key: value for key, value in before.items() if key != monitoring.SEARCH_CONSOLE}
+
+
 def test_planner_reads_the_kpis_of_the_play_the_campaign_came_from(home):
     play = home / "oma/plays/digest-play"
     play.mkdir(parents=True)

@@ -15,6 +15,7 @@ import re
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
+from hermes_cli.oma_campaigns import site_issues
 from hermes_cli.oma_campaigns.connection_state import saved_bindings
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status
 from hermes_cli.oma_campaigns.source import _member, campaign_role_id, read_mapping
@@ -44,6 +45,11 @@ SOURCE_READS = {
                   "else, such as posting cadence, per-platform counts, approval share or time to publish, name your "
                   "own metric and the analyst writes the code that computes it.",
 }
+SEARCH_CONSOLE = "google-search-console"
+# Only campaigns with a problem list get this, so other campaigns keep their saved plans.
+ISSUE_PAGES = (" For this campaign a collector also reads its own problem list with the pages of each fix, so Search "
+               "Console can report the clicks and impressions of the pages OMA fixed, next to pages of the same kind "
+               "that nobody touched.")
 # The counts OMA saves itself under fixed names; any other publication metric gets an analyst's collector.
 BUILTIN_METRICS = {PUBLICATIONS: ("published", "drafts_created")}
 
@@ -82,7 +88,7 @@ Reply with one JSON object and nothing else:
     }
   ],
   "gaps": [
-    {"label": "Deck starts from newsletter clicks", "reason": "Needs GA4 connected to measure."}
+    {"label": "Deck starts from newsletter clicks", "reason": "No connected tool sees deck starts yet. Connecting Google Analytics would add it."}
   ]
 }
 
@@ -91,7 +97,11 @@ put a measure the goals ask for but no connected tool can supply under gaps, wit
 An oma-publications measure can use only the publication fields listed for that source; a measure that needs \
 anything else, such as a campaign file or the date a fact was checked, goes under gaps too. \
 Prefer rates and outcomes over raw volume, and per-send or 28-day windows over all-time totals. Never invent a \
-source, a tool or a number."""
+source, a tool or a number.
+
+The owner reads each gap on the dashboard. Write its reason in plain words for them: what is missing, and what would \
+add it, such as a tool to connect. Name a product the way the owner knows it, such as Google Analytics; never a file \
+name, a path, a source or tool ID, or code."""
 
 
 class MonitoringError(ValueError):
@@ -147,8 +157,10 @@ def context(home: Path, campaign_id: str) -> dict:
         bindings = saved_bindings(config)
     except ValueError:
         bindings = {}
+    issues = keeps_issue_list(home, campaign_id)
     tools = [{"id": tool, "connected": bool(bindings.get(tool)),
-              "via": (bindings.get(tool) or {}).get("source"), "reports": SOURCE_READS.get(tool, "")}
+              "via": (bindings.get(tool) or {}).get("source"),
+              "reports": SOURCE_READS.get(tool, "") + (ISSUE_PAGES if issues and tool == SEARCH_CONSOLE else "")}
              for tool in config.get("integrations", []) if isinstance(tool, str)]
     return {
         "campaign": {"id": campaign_id, "name": str(config.get("name", campaign_id)),
@@ -299,7 +311,23 @@ def mark_queued(home: Path, campaign_id: str, plan: dict, task_id: str) -> dict:
     return record
 
 
-def _task_body(plan: dict, campaign_id: str) -> str:
+def keeps_issue_list(home: Path, campaign_id: str) -> bool:
+    """A campaign with a site-health problem list, or whose play pins the function that writes one on day one."""
+    from hermes_cli.oma_campaigns.kickoff import campaign_play, play_dir
+
+    directory, config = _campaign(home, campaign_id)
+    if site_issues.load(directory) is not None:
+        return True
+    play = campaign_play(home, {"id": campaign_id, **config})
+    folder = play_dir(home, play) if play else None
+    try:
+        pins = read_mapping(folder / "functions.lock.yaml").get("functions") if folder else None
+    except (OSError, ValueError):
+        return False
+    return isinstance(pins, dict) and "site-health" in pins
+
+
+def _task_body(plan: dict, campaign_id: str, *, issues: bool = False) -> str:
     """Step 1: write one collector per measure. The code, not the model, fetches on every refresh."""
     lines = [plan["summary"], "", "Write a data collector for each measure:", *_measure_lines(plan)]
     if plan["gaps"]:
@@ -321,6 +349,12 @@ def _task_body(plan: dict, campaign_id: str) -> str:
         "url) to tell this campaign's posts from the rest of the account, and asks the platform for each post's "
         "real format (for example Instagram's media_type and media_product_type, or a YouTube Short's /shorts/ link "
         "or length): media only says what OMA sent.",
+        *(["- `ctx.issues()` returns this campaign's list of site problems, each {id, check, priority, state, scope, "
+           "what, pages, urls, first_seen, last_seen, live_at, confirmed_at}: priority is P0, P1 or digest; state is "
+           "found, proposed, applied, live (the live site no longer shows it), confirmed (Google agrees) or accepted "
+           "(the owner keeps it as it is); pages counts the pages it was found on and urls lists up to 200 of them; "
+           "live_at and confirmed_at say when it last reached that state, else null. A Search Console measure of "
+           "the fixed pages asks for the clicks of the urls of live and confirmed issues."] if issues else []),
         "- Imports: json, math, statistics, re, datetime, collections, itertools, functools, decimal, "
         "urllib.parse, zoneinfo. No files, network, eval or private attributes.",
         "- Each row is exactly {source, account, metric, period_start, period_end, value, unit, dimensions}, with "
@@ -388,7 +422,8 @@ def queue_task(home: Path, campaign_id: str, plan: dict) -> str:
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
         write = kanban_db.create_task(
             conn, board=board, assignee=analyst, created_by="oma-monitoring",
-            title="Write the campaign's data collectors", body=_task_body(plan, campaign_id),
+            title="Write the campaign's data collectors",
+            body=_task_body(plan, campaign_id, issues=keeps_issue_list(home, campaign_id)),
             user_summary="Set up automatic data collection for the campaign's planned metrics.", idempotency_key=key)
         kanban_db.create_task(
             conn, board=board, assignee=analyst, created_by="oma-monitoring",

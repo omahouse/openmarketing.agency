@@ -935,6 +935,22 @@ def campaign_analytics(root, campaign_id, action="", query=""):
         raise WorkspaceError(422, "Check the analytics filters or campaign configuration.") from error
 
 
+def campaign_work(root, campaign_id):
+    """What OMA did for the campaign, for the Results tab: one section per kind of work."""
+    if not valid_id(campaign_id):
+        raise WorkspaceError(404, "Campaign not found.")
+    try:
+        from hermes_cli.oma_campaigns.work_done import WorkError, work_view
+    except ImportError as error:
+        raise WorkspaceError(503, "Update oma-agent to see what OMA did.") from error
+    try:
+        return work_view(root.parent, campaign_id)
+    except WorkError as error:
+        raise WorkspaceError(error.status, str(error)) from error
+    except (OSError, sqlite3.Error) as error:
+        raise WorkspaceError(503, "The campaign's records are unavailable.") from error
+
+
 def default_agent_completion(root, system, user_message, *, max_tokens, timeout, unavailable, truncated, empty):
     from agent.auxiliary_client import call_llm
     from agent.runtime_scope import bind_profile_scope
@@ -2716,6 +2732,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         changes = re.fullmatch(r"/workspace/campaigns/([^/]+)/changes", self.path)
         analytics = re.fullmatch(r"/workspace/campaigns/([^/?]+)/analytics(/status)?(?:\?(.*))?", self.path)
         progress = re.fullmatch(r"/workspace/campaigns/([^/]+)/progress", self.path)
+        work = re.fullmatch(r"/workspace/campaigns/([^/?]+)/work", self.path)
         monitoring = re.fullmatch(r"/workspace/campaigns/([a-z0-9]+(?:-[a-z0-9]+)*)/monitoring", self.path)
         task = re.fullmatch(r"/workspace/campaigns/([^/]+)/tasks/([^/]+)", self.path)
         workspace_task = self.task_path.fullmatch(self.path)
@@ -2781,6 +2798,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
                 result = campaign_analytics(self.server.root, analytics[1], "status" if analytics[2] else "", analytics[3] or "")
             elif progress:
                 result = campaign_progress(self.server.root, progress[1])
+            elif work:
+                result = campaign_work(self.server.root, work[1])
             elif monitoring:
                 result = read_campaign_plan(self.server.root, monitoring[1])
             elif task:

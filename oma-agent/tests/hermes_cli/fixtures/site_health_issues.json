@@ -1,0 +1,344 @@
+{
+ "issues": [
+  {
+   "id": "open-copy:quiet-otter-1234.hostingersite.com",
+   "check": "open-copy",
+   "priority": "P0",
+   "scope": "quiet-otter-1234.hostingersite.com",
+   "what": "Another host serves a copy of the site that search engines may index. A robots.txt rule is not enough: a blocked page can still be indexed, and the block hides a noindex",
+   "count": 2,
+   "checked": 2,
+   "kinds": {
+    "quiet-otter-1234.hostingersite.com/blogs/*": 1,
+    "quiet-otter-1234.hostingersite.com/compare/*": 1
+   },
+   "route": "hosting",
+   "examples": [
+    {
+     "url": "https://quiet-otter-1234.hostingersite.com/blogs/async-presentation-api-polling-webhooks-queues/",
+     "canonical": "https://quiet-otter-1234.hostingersite.com/blogs/async-presentation-api-polling-webhooks-queues/",
+     "blocked_by_robots_for": [
+      "Googlebot"
+     ]
+    }
+   ],
+   "rank": 46.7,
+   "search_28d": {
+    "clicks": 0,
+    "impressions": 0
+   },
+   "urls": [
+    "https://quiet-otter-1234.hostingersite.com/blogs/async-presentation-api-polling-webhooks-queues/",
+    "https://quiet-otter-1234.hostingersite.com/compare/slidesgo-vs-rotafox/"
+   ],
+   "first_seen": "2026-12-17T12:20:41+00:00",
+   "times_back": 0,
+   "history": [
+    {
+     "at": "2026-12-17T12:20:43+00:00",
+     "state": "found"
+    },
+    {
+     "at": "2026-12-17T12:38:58+00:00",
+     "state": "proposed",
+     "note": "Fix saved as an owner approval card (t_5e170e17): a 301 for the preview host name only, in the Hostinger .htaccess, with /wp-json, /wp-admin, /wp-login.php, /wp-cron.php, /wp-content and /wp-includes kept open. Fix folder: site-health/fixes/2026-12-17-close-preview-host (site-fix gates PASS)."
+    },
+    {
+     "at": "2026-12-17T15:00:43+00:00",
+     "state": "proposed",
+     "note": "Owner ticked Done on card t_5e170e17 (2026-12-17). OMA re-check the same minute: pass false, 2 pages still answer on the preview host with a self-canonical and no redirect (HTTP 200, even with a cache-buster). rotafox.ai unaffected; site not worse. Fix not in effect; card re-blocked for the owner to confirm the .htaccess edit and purge cache."
+    }
+   ],
+   "state": "proposed",
+   "last_seen": "2026-12-18T13:21:39+00:00"
+  },
+  {
+   "id": "canonical-redirects:rotafox.ai",
+   "check": "canonical-redirects",
+   "priority": "P1",
+   "scope": "rotafox.ai",
+   "what": "The canonical names an address that redirects, so the page and its redirect disagree on the main address",
+   "count": 7,
+   "checked": 37,
+   "kinds": {
+    "rotafox.ai/generate-ai-presentations-with-your-own-template": 1,
+    "rotafox.ai/about": 1,
+    "rotafox.ai/compare": 1,
+    "rotafox.ai/compare/*": 2,
+    "rotafox.ai/blogs/*": 2
+   },
+   "route": "cms-or-code",
+   "examples": [
+    {
+     "url": "https://rotafox.ai/generate-ai-presentations-with-your-own-template",
+     "canonical": "https://rotafox.ai/generate-ai-presentations-with-your-own-template/",
+     "redirects_to": "https://rotafox.ai/generate-ai-presentations-with-your-own-template",
+     "status": 308
+    }
+   ],
+   "rank": 6.16,
+   "search_28d": {
+    "clicks": 4990,
+    "impressions": 224385
+   },
+   "urls": [
+    "https://rotafox.ai/generate-ai-presentations-with-your-own-template",
+    "https://rotafox.ai/about",
+    "https://rotafox.ai/compare"
+   ],
+   "first_seen": "2026-12-17T12:20:41+00:00",
+   "times_back": 0,
+   "history": [
+    {
+     "at": "2026-12-17T12:20:43+00:00",
+     "state": "found"
+    },
+    {
+     "at": "2026-12-17T13:13:16+00:00",
+     "state": "proposed",
+     "note": "Fix written with site-fix (gates PASS), route owner-steps; saved for the owner's answer on card t_0afd5e53. One Rank Math file on the blog's WordPress makes the canonical and the sitemaps name the non-slash address that opens."
+    }
+   ],
+   "state": "proposed",
+   "last_seen": "2026-12-18T13:21:39+00:00"
+  },
+  {
+   "id": "templated-set:rotafox.ai/community/*",
+   "check": "templated-set",
+   "priority": "P1",
+   "scope": "rotafox.ai/community/*",
+   "what": "1642 near-identical pages are 77% of the sitemap",
+   "count": 1,
+   "checked": 1642,
+   "kinds": {
+    "rotafox.ai/community/*": 1
+   },
+   "route": "decision",
+   "examples": [
+    {
+     "url": "https://rotafox.ai/community/presentations",
+     "titles": [
+      "Community Presentation ## | Rotafox",
+      "Community Presentation Designs & Slide Decks | Rotafox",
+      "Training & Development at… | Presentation ## | Rotafox"
+     ],
+     "pages_with_visits": 328
+    }
+   ],
+   "rank": 5.88,
+   "search_28d": {
+    "clicks": 1038,
+    "impressions": 88422
+   },
+   "urls": [
+    "https://rotafox.ai/community/presentations"
+   ],
+   "first_seen": "2026-12-17T12:20:41+00:00",
+   "times_back": 0,
+   "history": [
+    {
+     "at": "2026-12-17T12:20:43+00:00",
+     "state": "found"
+    },
+    {
+     "at": "2026-12-17T15:02:09+00:00",
+     "state": "accepted",
+     "note": "Owner chose 'Keep the gallery as it is' on card t_0ea4e944 (2026-12-17): the ~1,479 templated pages are accepted as they are. Recorded in SITE.json accepted; not raised again. No fix."
+    }
+   ],
+   "state": "accepted",
+   "last_seen": "2026-12-17T12:26:18+00:00"
+  },
+  {
+   "id": "old-version-indexable:docs.rotafox.ai/archive/*",
+   "check": "old-version-indexable",
+   "priority": "P1",
+   "scope": "docs.rotafox.ai/archive/*",
+   "what": "Pages of an old version can win in search over the current page",
+   "count": 163,
+   "checked": 163,
+   "kinds": {
+    "docs.rotafox.ai/archive/*": 163
+   },
+   "route": "code",
+   "examples": [
+    {
+     "url": "https://docs.rotafox.ai/archive/v0.9.0-beta/api-reference/files/upload-source-files",
+     "canonical": "https://docs.rotafox.ai/archive/v0.9.0-beta/api-reference/files/upload-source-files"
+    }
+   ],
+   "rank": 5.0,
+   "search_28d": {
+    "clicks": 0,
+    "impressions": 442
+   },
+   "urls": [
+    "https://docs.rotafox.ai/archive/v0.9.0-beta/api-reference/files/upload-source-files",
+    "https://docs.rotafox.ai/archive/v0.9.0-beta/api-reference/images/delete-an-uploaded-image",
+    "https://docs.rotafox.ai/archive/v0.9.0-beta/api-reference/images/list-uploaded-images"
+   ],
+   "first_seen": "2026-12-17T12:20:41+00:00",
+   "times_back": 0,
+   "history": [
+    {
+     "at": "2026-12-17T12:20:43+00:00",
+     "state": "found"
+    },
+    {
+     "at": "2026-12-17T13:30:03+00:00",
+     "state": "proposed",
+     "note": "Fix folder fixes/2026-12-17-archived-docs-versions-noindex (site-fix gates PASS, 1st run). Pull-request publication 5a77ded3ffe44b18883385c855ae0b47: rotafox/rotafox_docs docs.json gains seo.paths robots=noindex for the six archived versions. Waits in Approvals."
+    },
+    {
+     "at": "2026-12-17T15:48:48+00:00",
+     "state": "applied",
+     "note": "PR #7 merged 2026-12-17T15:08Z in rotafox/rotafox_docs (docs.json noindex for archived versions); merge card t_c1aa5ec3 unblocked for read-back and live re-check"
+    }
+   ],
+   "state": "applied",
+   "last_seen": "2026-12-17T12:26:18+00:00"
+  },
+  {
+   "id": "pages-compete:rotafox.ai/blogs/*",
+   "check": "pages-compete",
+   "priority": "P1",
+   "scope": "rotafox.ai/blogs/*",
+   "what": "Two indexable pages have the same heading or title, so they compete for the same searches",
+   "count": 3,
+   "checked": null,
+   "kinds": {
+    "rotafox.ai/blogs/*": 3
+   },
+   "route": "content",
+   "examples": [
+    {
+     "url": "https://rotafox.ai/blogs/how-many-slides-should-a-presentation-have-2",
+     "pages": [
+      "https://rotafox.ai/blogs/how-many-slides-should-a-presentation-have-2",
+      "https://rotafox.ai/blogs/how-many-slides-should-a-presentation-have"
+     ],
+     "same": "h1",
+     "text": "how many slides should a presentation have? a time-by-time guide"
+    }
+   ],
+   "rank": 3.13,
+   "search_28d": {
+    "clicks": 1337,
+    "impressions": 140474
+   },
+   "urls": [
+    "https://rotafox.ai/blogs/how-many-slides-should-a-presentation-have-2",
+    "https://rotafox.ai/blogs/create-powerpoint-presentations-with-claude-plugin",
+    "https://rotafox.ai/blogs/power-bi-to-powerpoint-automation-2"
+   ],
+   "first_seen": "2026-12-17T12:20:41+00:00",
+   "times_back": 0,
+   "history": [
+    {
+     "at": "2026-12-17T12:20:43+00:00",
+     "state": "found"
+    }
+   ],
+   "state": "found",
+   "last_seen": "2026-12-17T12:26:18+00:00"
+  },
+  {
+   "id": "broken-link:docs.rotafox.ai",
+   "check": "broken-link",
+   "priority": "P1",
+   "scope": "docs.rotafox.ai",
+   "what": "Pages link to addresses that do not open",
+   "count": 6,
+   "checked": null,
+   "kinds": {
+    "docs.rotafox.ai/api-reference/*": 2,
+    "docs.rotafox.ai/create-presentation-template-with-ai": 1,
+    "docs.rotafox.ai/v3/*": 3
+   },
+   "route": "cms-or-code",
+   "examples": [
+    {
+     "url": "https://docs.rotafox.ai/api-reference/files/upload-files-v1",
+     "status": 404,
+     "linked_from": [
+      "https://rotafox.ai/blogs/generate-presentation-slides-from-pdf-word-document-ai"
+     ],
+     "links": 1
+    }
+   ],
+   "rank": 2.98,
+   "search_28d": {
+    "clicks": 2,
+    "impressions": 20
+   },
+   "urls": [
+    "https://docs.rotafox.ai/api-reference/files/upload-files-v1",
+    "https://docs.rotafox.ai/api-reference/presentation/generate-presentation-async-v1",
+    "https://docs.rotafox.ai/create-presentation-template-with-ai"
+   ],
+   "first_seen": "2026-12-17T12:20:41+00:00",
+   "times_back": 0,
+   "history": [
+    {
+     "at": "2026-12-17T12:20:43+00:00",
+     "state": "found"
+    }
+   ],
+   "state": "found",
+   "last_seen": "2026-12-17T12:26:18+00:00"
+  }
+ ],
+ "updated_at": "2026-12-18T13:21:39+00:00",
+ "runs": [
+  {
+   "at": "2026-12-17T12:20:41+00:00",
+   "mode": "full",
+   "pages": 608,
+   "requests": 1294,
+   "open": 12,
+   "new": 12,
+   "back": 0,
+   "gone": 0
+  },
+  {
+   "at": "2026-12-17T12:26:18+00:00",
+   "mode": "full",
+   "pages": 607,
+   "requests": 1293,
+   "open": 12,
+   "new": 0,
+   "back": 0,
+   "gone": 0
+  },
+  {
+   "at": "2026-12-17T13:25:08+00:00",
+   "mode": "watch",
+   "pages": 55,
+   "requests": 206,
+   "open": 12,
+   "new": 0,
+   "back": 0,
+   "gone": 0
+  },
+  {
+   "at": "2026-12-17T12:26:18+00:00",
+   "mode": "full",
+   "pages": 607,
+   "requests": 1293,
+   "open": 12,
+   "new": 0,
+   "back": 0,
+   "gone": 0
+  },
+  {
+   "at": "2026-12-18T13:21:39+00:00",
+   "mode": "watch",
+   "pages": 55,
+   "requests": 206,
+   "open": 11,
+   "new": 0,
+   "back": 0,
+   "gone": 0
+  }
+ ]
+}

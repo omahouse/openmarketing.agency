@@ -51,7 +51,7 @@ TOP_REQUIRED = [
     "requires", "roster", "deliverables", "jobs", "kpis", "limits", "slots", "kickoff",
     "plan", "rules",
 ]
-TOP_OPTIONAL = ["notice", "tools", "pairs_with", "based_on", "example", "ideas"]
+TOP_OPTIONAL = ["notice", "tools", "pairs_with", "based_on", "example", "ideas", "results"]
 NOTICE_LENGTH = 160
 FITS_KEYS = {"product_types", "stages", "best_when", "avoid_when"}
 REQUIRE_KEYS = {"channel", "mode", "fallback", "optional", "note"}
@@ -61,6 +61,14 @@ JOB_KEYS = {"id", "owner", "cadence", "checks", "max_items", "schedule_note"}
 KPI_KEYS = {"leading", "lagging", "targets", "baseline_weeks"}
 SLOT_KEYS = {"id", "required", "source", "ask"}
 KICKOFF_KEYS = {"owner", "task", "title", "after"}
+# results.work: the play's own sections of "What OMA did" on the Results tab, filled by its agents with `work-save`.
+# hermes_cli/oma_campaigns/work_done.py reads them by the same rules and leaves out a section that breaks one.
+RESULT_SECTION_KEYS = {"id", "title", "stages", "aside", "facts"}
+RESULT_SECTION_ID = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
+RESULT_ITEM_ID = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
+RESULT_BUILT_IN = ("problems", "publications")
+RESULT_UNITS = ("count", "ratio", "percent", "currency", "seconds")  # the monitoring plan's units
+RESULT_LABEL, RESULT_TITLE, RESULT_STAGES, RESULT_ASIDE, RESULT_FACTS = 40, 60, (2, 8), 4, 6
 # A kickoff card's title is its `title`, else the first sentence of its task (hermes_cli/oma_campaigns/kickoff.py).
 # People read it on the board, so it never names a file, a script or a field.
 KICKOFF_TITLE_LENGTH = 80
@@ -606,6 +614,75 @@ def _check_metrics_and_limits(data, vocab, where, rep):
                 rep.err(where, f"limit '{key}' must be a number >= 0")
 
 
+def _check_result_items(items, keys, where, rep, seen):
+    for i, item in enumerate(items):
+        w = f"{where}[{i}]"
+        if not isinstance(item, dict):
+            rep.err(w, "must be a mapping")
+            continue
+        check_unknown(item, keys, w, rep)
+        item_id = item.get("id")
+        if not (isinstance(item_id, str) and RESULT_ITEM_ID.match(item_id)):
+            rep.err(w, "id must be a lowercase slug of at most 40 characters")
+        elif item_id in seen:
+            rep.err(w, f"duplicate id '{item_id}'")
+        seen.add(item_id)
+        label = item.get("label")
+        if not (nonempty_str(label) and len(label.strip()) <= RESULT_LABEL):
+            rep.err(w, f"label must be a non-empty string of at most {RESULT_LABEL} characters")
+        if "owner" in item and not isinstance(item["owner"], bool):
+            rep.err(w, "owner must be true or false")
+        if "unit" in keys and item.get("unit") not in RESULT_UNITS:
+            rep.err(w, f"unit must be one of {list(RESULT_UNITS)}")
+
+
+def _check_results(data, where, rep):
+    if "results" not in data:
+        return
+    results = data["results"]
+    if not isinstance(results, dict):
+        rep.err(where, "results must be a mapping")
+        return
+    check_unknown(results, {"work"}, f"{where} results", rep)
+    work = results.get("work")
+    if not isinstance(work, list) or not work:
+        rep.err(where, "results.work must be a non-empty list of sections")
+        return
+    section_ids = set()
+    for i, section in enumerate(work):
+        w = f"{where} results.work[{i}]"
+        if not isinstance(section, dict):
+            rep.err(w, "must be a mapping")
+            continue
+        check_unknown(section, RESULT_SECTION_KEYS, w, rep)
+        sid = section.get("id")
+        if not (isinstance(sid, str) and RESULT_SECTION_ID.match(sid)):
+            rep.err(w, "id must be a lowercase, hyphen-separated slug of at most 40 characters")
+        elif sid in RESULT_BUILT_IN:
+            rep.err(w, f"id '{sid}' is a section OMA fills itself; choose another")
+        elif sid in section_ids:
+            rep.err(w, f"duplicate section '{sid}'")
+        section_ids.add(sid)
+        title = section.get("title")
+        if not (nonempty_str(title) and len(title.strip()) <= RESULT_TITLE):
+            rep.err(w, f"title must be a non-empty string of at most {RESULT_TITLE} characters")
+        stages, aside, facts = section.get("stages"), section.get("aside", []), section.get("facts", [])
+        low, high = RESULT_STAGES
+        if not isinstance(stages, list) or not low <= len(stages) <= high:
+            rep.err(w, f"stages must list {low} to {high} stages in order")
+            stages = stages if isinstance(stages, list) else []
+        if not isinstance(aside, list) or len(aside) > RESULT_ASIDE:
+            rep.err(w, f"aside must be a list of at most {RESULT_ASIDE}")
+            aside = aside if isinstance(aside, list) else []
+        if not isinstance(facts, list) or len(facts) > RESULT_FACTS:
+            rep.err(w, f"facts must be a list of at most {RESULT_FACTS}")
+            facts = facts if isinstance(facts, list) else []
+        places = set()
+        _check_result_items(stages, {"id", "label", "owner"}, f"{w} stages", rep, places)
+        _check_result_items(aside, {"id", "label"}, f"{w} aside", rep, places)
+        _check_result_items(facts, {"id", "label", "unit"}, f"{w} facts", rep, set())
+
+
 def _check_slots(data, vocab, where, rep):
     slot_ids = set()
     slots = data.get("slots")
@@ -738,6 +815,7 @@ def validate_play(pid: str, info: dict, vocab: dict, rep: Report, skill_ids):
     _check_deliverables(data, vocab, where, rep, roles, cadence_re)
     _check_jobs(data, where, rep, roles, cadence_re)
     _check_metrics_and_limits(data, vocab, where, rep)
+    _check_results(data, where, rep)
     _check_slots(data, vocab, where, rep)
     _check_kickoff_and_plan(data, where, rep, roles)
     _check_reference_files(data, info, where, rep)
