@@ -1,5 +1,5 @@
 id: buying-intent-listening
-version: 13
+version: 14
 name: Buying-Intent Listening
 summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product in passing only where the community allows it, without saying it is the owner's, and helps without the product where it does not.
 ideas: [2, 99, 16, 44]
@@ -73,7 +73,7 @@ jobs:
     checks:
       - "First run apply_profile.py --hours-now with the owner's time zone (--owner-zone): outside the posting hours, read nothing and stop with nothing to report"
       - "Inside the posting hours: new threads on each site whose interval in the profile has passed, that match the query list, since that site's last read"
-      - Threads already in the thread log are not read again
+      - "Threads already in the thread log are not read again, except threads skipped as too old that the owner's longer age limit now covers"
       - "Questions from askers under the owner's answers of the last 48 hours"
       - "Posts the owner pasted in the chat"
     max_items: 40
@@ -92,6 +92,7 @@ jobs:
     checks:
       - "Drafts posted, skipped (skipped-publications.jsonl) and past their deadline since the last review, and answers that were removed"
       - "Answers marked posted with no link found yet"
+      - "Buyer threads skipped as too old: when the owner has not chosen about older posts, tell them once (how many, how old) that OMA can answer posts up to 15 days old"
       - Caps used per community and the product share per community, against the profile
       - X reads and paid posts used against the daily caps
     max_items: 30
@@ -145,6 +146,7 @@ slots:
   - {id: queries, required: true, source: research, ask: "What people write when they need this: the profile's query forms filled with the product's words, the problem in their words, the category, and competitors' names, in the words and languages the market writes them (its own script, Latin letters, mixed with English), taken from buyers' asks, never from sellers' listings or ads."}
   - {id: market, required: true, source: research, ask: "Where the buyers are, from the shipping, delivery or service-area facts: the countries (ISO codes) of a brand that sells or serves only there, such as ID for a shop that delivers only inside Indonesia, or global for a brand that sells worldwide. It sets the time zones of the posting hours."}
   - {id: posting_hours, required: false, source: user, ask: "The hours to read and answer in. Default: 08:00 to 22:00 in every time zone of the market (a local brand), or in the owner's time zone (a global brand)."}
+  - {id: thread_age, required: false, source: user, ask: "How old a buyer post OMA may still answer. Default: each site's own limit (1 day on Reddit, 2 on Facebook, 7 on Stack Exchange). The owner can allow up to 15 days; then an older post gets an answer only when no reply answered it well."}
   - {id: venues, required: false, source: user, ask: "Sites, communities and Facebook groups to leave out. Default: none; the search covers each whole site."}
   - {id: facebook_search, required: false, source: research, ask: "How much to search Facebook by keyword: auto (OMA picks the plan from buyers a week and the budget), off, light (3 queries every 6 hours, about $4 a month), standard (8 queries every 6 hours, about $10) or full (8 queries every 2 hours, about $30). Default auto. The owner can change it in the chat at any time."}
   - {id: facebook_groups, required: false, source: research, ask: "Public Facebook groups and pages where the market's people ask each other for products like this (not buy-and-sell groups), as many as the profile gives (0 to 10), with their links and rules. OMA finds them at setup; the owner can add or remove groups."}

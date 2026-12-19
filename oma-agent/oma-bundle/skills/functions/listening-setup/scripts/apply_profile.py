@@ -299,6 +299,24 @@ def set_tie(venues, tie, date=None, said=None):
     return out
 
 
+OWNER_MAX_AGE_DAYS = 15   # the same limit as intent-check's decide.py
+
+
+def set_max_age(venues, days, date=None, said=None):
+    """The owner lets OMA answer older buyer posts ("answer posts up to 15 days old"): 1 to 15 days; 0 = each site's own limit."""
+    if not 0 <= days <= OWNER_MAX_AGE_DAYS:
+        raise ValueError(f"--max-age-days takes 0 (each site's own limit) to {OWNER_MAX_AGE_DAYS}")
+    out = json.loads(json.dumps(venues))
+    owner = out.setdefault("listen", {}).setdefault("owner", {})
+    if days:
+        owner["max_age_days"] = days
+    else:
+        owner.pop("max_age_days", None)
+    what = f"answer buyer posts up to {days} days old" if days else "each site's own age limit"
+    owner.setdefault("said", []).append({"date": date, "what": what, **({"said": said} if said else {})})
+    return out
+
+
 def set_delivery(venues, choices, date=None, said=None):
     """The owner says who posts on a site ("OMA posts on Reddit", "I post on Facebook"): record it in listen.owner."""
     out = json.loads(json.dumps(venues))
@@ -327,6 +345,8 @@ def show_owner(venues):
     lines.append(f"- Facebook keyword search: {fb.get('plan', 'off')}" +
                  (" (the owner chose it: keep it)" if fb.get("pinned") else " (auto: the counts choose)"))
     lines.append(f"- Facebook groups: {g.get('count', 0)}" + (" (the owner chose it)" if o.get("facebook_groups") is not None else ""))
+    lines.append(f"- Older buyer posts: answered up to {o['max_age_days']} days old where no reply answered them well (the owner chose it)"
+                 if o.get("max_age_days") else "- Older buyer posts: no; each site's own age limit (1 day on Reddit)")
     b = L.get("budget") or {}
     lines.append(f"- Budgets: Facebook search ${b.get('max_facebook_search_usd_per_month', 0)} a month, "
                  f"{b.get('max_paid_posts_per_day', 0)} paid posts a day, {b.get('max_x_reads_per_day', 0)} X reads a day")
@@ -360,6 +380,7 @@ def main(argv):
     ap.add_argument("--date"); ap.add_argument("--said"); ap.add_argument("--show-owner", action="store_true")
     ap.add_argument("--tie", choices=["none", "light"], help="the owner's choice on a playful 'it's ours' aside")
     ap.add_argument("--delivery", default="", help="who posts, e.g. reddit=oma,facebook=person (the owner's choice)")
+    ap.add_argument("--max-age-days", type=int, help="answer buyer posts up to this many days old, at most 15; 0 = each site's own limit")
     ap.add_argument("--market", help="country codes of a brand that sells or serves only there (ID, US,CA), or global")
     ap.add_argument("--hours", help="the posting hours, HH:MM-HH:MM in the market's time zones (the owner's choice)")
     ap.add_argument("--hours-now", action="store_true", help="say whether it is now inside the posting hours")
@@ -382,6 +403,8 @@ def main(argv):
     try:
         if (a.market is not None or a.hours) and not a.type:
             res = set_market(json.load(open(a.venues)), a.market, a.hours, a.date, a.said)
+        elif a.max_age_days is not None and not a.type:
+            res = set_max_age(json.load(open(a.venues)), a.max_age_days, a.date, a.said)
         elif a.tie and not a.type and not a.only_facebook_search and not a.delivery:
             res = set_tie(json.load(open(a.venues)), a.tie, a.date, a.said)
         elif a.delivery and not a.type and not a.only_facebook_search:
@@ -390,7 +413,7 @@ def main(argv):
             res = set_facebook_search(json.load(open(a.venues)), a.facebook_search or "auto", a.facebook_groups,
                                       json.load(open(a.profiles)), a.date, a.said)
         elif not a.type:
-            raise ValueError("give the business type, --only-facebook-search, --delivery, --tie, --market or --hours")
+            raise ValueError("give the business type, --only-facebook-search, --delivery, --tie, --max-age-days, --market or --hours")
         else:
             res = apply(json.load(open(a.profiles)), json.load(open(a.venues)), a.type, a.leave_out.split(","), a.facebook_search,
                         a.market)
