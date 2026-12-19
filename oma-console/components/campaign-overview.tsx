@@ -7,7 +7,7 @@
 
 "use client";
 
-import { useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Send, SkipForward, TriangleAlert } from "lucide-react";
@@ -19,6 +19,7 @@ import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { ConnectToApprove } from "@/components/connect-to-approve";
 import { CrewAvatar, Cushion, objects, roleLabel } from "@/components/design-system";
 import { CampaignChatContext, type ChatAbout } from "@/components/campaign-chat-context";
+import { LocalWhen } from "@/components/local-time";
 import { RunView } from "@/components/campaign-run-view";
 import { ToolSyncFailed } from "@/components/campaign-tool-sync";
 import { NativePreview, PlatformMark } from "@/components/native-preview";
@@ -29,7 +30,7 @@ import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import {
   activityDays, comingUp, dontPublishFields, dontPublishQuestion, draftLabels, goesOutAt, justStarted, listingAsk, missedTime,
-  publicationIssues, teamStateDetails, waitedFor, waitingForYou, wasDueAt, wentOutToday,
+  publicationIssues, shortWhen, teamStateParts, waitedFor, waitingForYou, wasDueAt, wentOutToday,
   type ActivityRow, type CampaignBlocker, type ListingAsk, type PublicationIssue, type ScheduledRun,
 } from "@/lib/campaign-overview";
 import { approvalPath, approvalsPath, campaignPath, campaignTasksPath, draftEditorPath, taskPath } from "@/lib/console-links";
@@ -618,7 +619,7 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
   // One the owner posts from their own account has no time OMA sends it at.
   const person = personPosts(item);
   const when = missed !== null && now !== null ? `was due ${wasDueAt(new Date(missed), new Date(now))}`
-    : item.scheduledAt && !person ? `goes out ${goesOutAt(new Date(item.scheduledAt))}` : "";
+    : item.scheduledAt && !person ? <>goes out <LocalWhen at={new Date(item.scheduledAt)} words={goesOutAt} /></> : "";
   return (
     <article className="cmp-dcard" aria-live="polite">
       <div className="cmp-dcard-head">
@@ -670,13 +671,16 @@ function NothingWaiting({ campaignId, publications, agents, activity, progress, 
   progress: ProgressFeed; running: boolean; approves: boolean; connected: string[];
 }) {
   const runs = progress?.data?.schedule.jobs ?? noRuns;
-  const now = new Date();
-  const fresh = justStarted(running, publications, activity?.data, now);
+  // What went out today and when the next ones go depend on the reader's day and time zone, which the server doesn't
+  // know: they show once the browser has its clock, so the server's page and the browser's first render agree.
+  const clock = useNow();
+  const now = clock === null ? null : new Date(clock);
+  const fresh = justStarted(running, publications, activity?.data, now ?? undefined);
   // Until the activity is read, a campaign with nothing drafted yet may be new or quiet; an unreadable one is quiet.
   if (fresh === undefined && !activity?.error) return <p className="cmp-note" role="status">Checking the campaign…</p>;
-  if (fresh) return <FirstRun campaignId={campaignId} activity={activity?.data} agents={agents} runs={runs} approves={approves} connected={connected} now={now} />;
-  const out = wentOutToday(publications, now);
-  const next = comingUp(publications, runs, agents, now);
+  if (fresh) return <FirstRun campaignId={campaignId} activity={activity?.data} agents={agents} runs={runs} approves={approves} connected={connected} now={now ?? new Date()} />;
+  const out = now ? wentOutToday(publications, now) : [];
+  const next = now ? comingUp(publications, runs, agents, now) : [];
   return (
     <div className="cmp-caught ds-pop">
       <div className="cmp-caught-head">
@@ -808,11 +812,16 @@ export function TeamState({ state, now }: { state: NonNullable<SavedCampaign["st
 
 function TeamStateLine({ item, now }: { item: TeamStateItem; now?: Date }) {
   const who = item.role ? (item.role === "orchestrator" ? "Team lead" : roleLabel(agentRole(item.role))) : null;
-  const details = [...(who ? [who] : []), ...teamStateDetails(item, now)];
+  const { before, at, after } = teamStateParts(item);
+  // The time is in the reader's own time zone, which the server doesn't know, so it is its own element.
+  const details: ReactNode[] = [...(who ? [who] : []), ...before,
+    ...(at ? [<LocalWhen key="at" at={at} words={(time, clock) => shortWhen(time, now ?? clock)} />] : []), ...after];
   return (
     <li data-source={item.source}>
       {item.url ? <a href={item.url} target="_blank" rel="noreferrer">{item.summary}</a> : item.summary}
-      {details.length > 0 && <span className="cmp-state-meta">{details.join(" · ")}</span>}
+      {details.length > 0 && <span className="cmp-state-meta">
+        {details.map((part, index) => <Fragment key={index}>{index > 0 && " · "}{part}</Fragment>)}
+      </span>}
     </li>
   );
 }

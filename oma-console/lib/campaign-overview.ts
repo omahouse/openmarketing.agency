@@ -400,10 +400,17 @@ const stateWords: Record<string, string> = {
   blocked: "Blocked", held: "Held", publishing: "Going out", running: "Running", ready: "Ready", todo: "To do",
 };
 
+/**
+ * The parts of an item's line on the team's Done, Doing or Next: the words before its time, the time, and the words
+ * after it. A page shows the time in the reader's own time zone, so it stays apart from the words.
+ */
+export function teamStateParts(item: TeamStateItem) {
+  const before = [stateWords[item.status] ?? null, teamStateWhere(item)].filter((part): part is string => Boolean(part));
+  return { before, at: validDate(item.at), after: item.reason ? [item.reason] : [] };
+}
+
 /** What a person reads beside an item on the team's Done, Doing or Next, after its role: where, when and how it stands. */
 export function teamStateDetails(item: TeamStateItem, now = new Date()) {
-  const at = validDate(item.at);
-  return [
-    stateWords[item.status] ?? null, teamStateWhere(item), at && shortWhen(at, now), item.reason || null,
-  ].filter((part): part is string => Boolean(part));
+  const { before, at, after } = teamStateParts(item);
+  return [...before, ...(at ? [shortWhen(at, now)] : []), ...after];
 }
