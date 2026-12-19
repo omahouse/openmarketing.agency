@@ -115,3 +115,26 @@
 [data-tint="coral"] { --harbor: var(--harbor-coral); --harbor-top: var(--harbor-coral-top); --harbor-deep: var(--harbor-coral-deep); --harbor-shade: var(--harbor-coral-shade); }
 [data-tint="pink"] { --harbor: var(--harbor-pink); --harbor-top: var(--harbor-pink-top); --harbor-deep: var(--harbor-pink-deep); --harbor-shade: var(--harbor-pink-shade); }
 [data-tint="beige"] { --harbor: var(--harbor-beige); --harbor-top: var(--harbor-beige-top); --harbor-deep: var(--harbor-beige-deep); --harbor-shade: var(--harbor-beige-shade); }
+
+/*
+ * One colour per campaign, everywhere it shows: a soft row fill (filters, labels), a dot, and an ink for its word on
+ * white. Set on an element with data-tint; campaignTone() in lib/campaign-tone.ts picks the tone.
+ */
+:root {
+  --harbor-mint-row: #dcf1e1;  --harbor-mint-dot: #7dbe8e;  --harbor-mint-ink: #2f6e43;
+  --harbor-sky-row: #cdebf2;   --harbor-sky-dot: #7fc4d4;   --harbor-sky-ink: #1f6577;
+  --harbor-lemon-row: #faeaa8; --harbor-lemon-dot: #e2bb4f; --harbor-lemon-ink: #7a5800;
+  --harbor-peach-row: #fcdccd; --harbor-peach-dot: #e99b7c; --harbor-peach-ink: #8f4a2e;
+  --harbor-lilac-row: #e4def9; --harbor-lilac-dot: #9a8ad8; --harbor-lilac-ink: #4f3f99;
+  --harbor-coral-row: #fcdcd4; --harbor-coral-dot: #e48877; --harbor-coral-ink: #8f3a2c;
+  --harbor-pink-row: #f9dce4;  --harbor-pink-dot: #d98aa1;  --harbor-pink-ink: #8f3a55;
+  --harbor-beige-row: #ebe6dc; --harbor-beige-dot: #aea28c; --harbor-beige-ink: #5f5546;
+}
+[data-tint="mint"] { --harbor-row: var(--harbor-mint-row); --harbor-dot: var(--harbor-mint-dot); --harbor-ink: var(--harbor-mint-ink); }
+[data-tint="sky"] { --harbor-row: var(--harbor-sky-row); --harbor-dot: var(--harbor-sky-dot); --harbor-ink: var(--harbor-sky-ink); }
+[data-tint="lemon"] { --harbor-row: var(--harbor-lemon-row); --harbor-dot: var(--harbor-lemon-dot); --harbor-ink: var(--harbor-lemon-ink); }
+[data-tint="peach"] { --harbor-row: var(--harbor-peach-row); --harbor-dot: var(--harbor-peach-dot); --harbor-ink: var(--harbor-peach-ink); }
+[data-tint="lilac"] { --harbor-row: var(--harbor-lilac-row); --harbor-dot: var(--harbor-lilac-dot); --harbor-ink: var(--harbor-lilac-ink); }
+[data-tint="coral"] { --harbor-row: var(--harbor-coral-row); --harbor-dot: var(--harbor-coral-dot); --harbor-ink: var(--harbor-coral-ink); }
+[data-tint="pink"] { --harbor-row: var(--harbor-pink-row); --harbor-dot: var(--harbor-pink-dot); --harbor-ink: var(--harbor-pink-ink); }
+[data-tint="beige"] { --harbor-row: var(--harbor-beige-row); --harbor-dot: var(--harbor-beige-dot); --harbor-ink: var(--harbor-beige-ink); }

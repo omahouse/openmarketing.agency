@@ -14,6 +14,8 @@ export type ChatAbout = {
   prefix: string;
   /** Changes each time it's asked for, so asking again about the same draft brings the chip back. */
   key: number;
+  /** Words put in the box with it, such as what the owner typed in the calendar's "How should OMA unblock this?". */
+  text?: string;
 };
 
 export type CampaignChat = {

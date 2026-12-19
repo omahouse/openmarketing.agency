@@ -31,8 +31,8 @@ for (const [path, exports] of Object.entries<Record<string, unknown>>({
 }
 const { ApprovalQueue } = require("../app/(console)/(workspace)/approvals/approval-queue.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/approval-queue");
-const { PublicationDetail } = require("../app/(console)/(workspace)/calendar/calendar-view.tsx") as
-  typeof import("../app/(console)/(workspace)/calendar/calendar-view");
+const { CalendarPopover } = require("../app/(console)/(workspace)/calendar/calendar-popover.tsx") as
+  typeof import("../app/(console)/(workspace)/calendar/calendar-popover");
 
 const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} };
 const render = (element: ReactElement) => renderToStaticMarkup(createElement(AppRouterContext.Provider,
@@ -104,10 +104,13 @@ test("Approvals and the calendar offer Undo approval, which posts the revision a
   assert.match(html, /<button type="button" class="cb wh q-cush"><svg[^]*?<\/svg>Undo approval<\/button>/);
 
   const calendar = await loadPublicationCalendar({ start: "2035-01-01T00:00:00Z", end: "2035-02-01T00:00:00Z" });
-  const full = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" });
+  const formats = { time: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }),
+    weekday: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }),
+    monthDay: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }),
+    full: new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) };
   const [held, sending] = calendar.publications;
-  assert.match(render(createElement(PublicationDetail, { item: held, zone: "UTC", full, onClose() {} })), />Undo approval</);
-  assert.doesNotMatch(render(createElement(PublicationDetail, { item: sending, zone: "UTC", full, onClose() {} })),
+  assert.match(render(createElement(CalendarPopover, { item: held, zone: "UTC", formats, anchor: null, onClose() {} })), />Undo approval</);
+  assert.doesNotMatch(render(createElement(CalendarPopover, { item: sending, zone: "UTC", formats, anchor: null, onClose() {} })),
     />Undo approval</, "it is already going out");
 
   const undone = await unapproveCampaignPublication("demo", id, { revision: 2, schedule_version: 3, approver: "owner" });

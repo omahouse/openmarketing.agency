@@ -2,7 +2,7 @@
 
 "use client";
 
-import { createContext, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CircleAlert, LogOut, Menu, MessageSquare, PanelLeft, X } from "lucide-react";
@@ -10,7 +10,8 @@ import { CircleAlert, LogOut, Menu, MessageSquare, PanelLeft, X } from "lucide-r
 import { logoutAction } from "@/app/actions/auth";
 import { PreviewModal } from "@/components/preview-modal";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { CampaignChatContext, type CampaignChat } from "@/components/campaign-chat-context";
+import { AskOmaContext, type AskOma } from "@/components/ask-oma";
+import { CampaignChatContext, type CampaignChat, type ChatAbout } from "@/components/campaign-chat-context";
 import { Cushion, objects, Sea } from "@/components/design-system";
 import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
@@ -140,13 +141,21 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
   // its own page it takes the screen.
   const expandHref = chatPage ? undefined : chatPageHref(pathname, search, selectedChat ?? null);
   const name = greetingName(email);
+  // What a page handed to the chat, such as a blocked card on the calendar, with the words to put in its box.
+  const [about, setAbout] = useState<ChatAbout>();
+  const ask = useCallback<AskOma>((handed) => {
+    setAbout((last) => ({ ...handed, key: (last?.key ?? 0) + 1 }));
+    setMinimized(false);
+    document.cookie = chatMinimizedCookieValue(false);
+    setMobilePane({ pathname, chat: true });
+  }, [pathname]);
   const chatContext = useMemo<CampaignChat>(() => ({
-    ...sideChat,
+    ...sideChat, about,
     side: chatPage ? { mode: "page", name } : {
       mode: "panel", page: active?.label, name, expandHref,
       close: () => { setMinimized(true); document.cookie = chatMinimizedCookieValue(true); },
     },
-  }), [chatPage, name, active?.label, expandHref]);
+  }), [chatPage, name, active?.label, expandHref, about]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1001px)");
@@ -231,7 +240,7 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
           )}
         </header>
         <main id="main-content" tabIndex={-1} className={hasConversation ? "workbench-content" : "workbench-single"}>
-          <div className="workbench-main">{children}</div>
+          <div className="workbench-main"><AskOmaContext.Provider value={hasConversation && !chatPage ? ask : null}>{children}</AskOmaContext.Provider></div>
           {hasConversation && <aside id="workspace-conversation" className="workbench-chat" aria-label="Workspace conversation">
             {/* Desktop only, while the chat is folded away: the launcher that brings it back. The chat stays mounted. */}
             {!chatPage && minimized && <button type="button" className="workbench-chat-fold" aria-controls="workspace-conversation-body"

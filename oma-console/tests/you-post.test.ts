@@ -35,8 +35,8 @@ for (const [path, exports] of Object.entries<Record<string, unknown>>({
 }
 const { ApprovalQueue } = require("../app/(console)/(workspace)/approvals/approval-queue.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/approval-queue");
-const { PublicationDetail, statusLabel } = require("../app/(console)/(workspace)/calendar/calendar-view.tsx") as
-  typeof import("../app/(console)/(workspace)/calendar/calendar-view");
+const { CalendarPopover, statusLabel } = require("../app/(console)/(workspace)/calendar/calendar-popover.tsx") as
+  typeof import("../app/(console)/(workspace)/calendar/calendar-popover");
 const { DraftEditor } = require("../components/draft-editor.tsx") as typeof import("../components/draft-editor");
 const { CampaignOverviewPanel } = require("../components/campaign-overview.tsx") as typeof import("../components/campaign-overview");
 
@@ -220,20 +220,23 @@ test("the calendar shows who posts it, never a release time OMA keeps", () => {
     scheduledAt: "2035-01-01T09:00:00+00:00", scheduleVersion: 1, scheduleEditable: true, at: "2035-01-01T09:00:00+00:00",
     basis: "scheduled", delivery: "person", postBy: "2035-01-01T14:00:00+00:00",
   };
-  const full = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-  const detail = (shown: CalendarPublication) => render(createElement(PublicationDetail, { item: shown, zone: "UTC", full, onClose: () => {} }));
+  const formats = { time: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }),
+    weekday: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }),
+    monthDay: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }),
+    full: new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) };
+  const detail = (shown: CalendarPublication) => render(createElement(CalendarPopover, { item: shown, zone: "UTC", formats, anchor: null, onClose: () => {} }));
   assert.equal(statusLabel(item), "You post it");
   const ready = detail(item);
-  assert.match(ready, /<dt>Who posts it<\/dt><dd>You, from your own account · by <time [^>]*>Jan 1, 2035, 2:00 PM<\/time><\/dd>/);
+  assert.match(ready, /<span>You post it · by Jan 1, Mon · 2:00 PM<\/span>/);
   assert.match(ready, /Approved\. Post it from your account, then tap “I posted it”\./);
   assert.match(ready, /href="\/approvals\/demo\/p1">Post it yourself<\/a>/);
   assert.doesNotMatch(ready, /Goes live|Went live|release time|>Approved</, "no release time to move: OMA never sends it");
 
   const posted = { ...item, status: "published" as const, basis: "published" as const, scheduleEditable: false };
   assert.equal(statusLabel(posted), "You posted it");
-  assert.match(detail(posted), /<dt>You posted it<\/dt>/);
+  assert.match(detail(posted), /<span>You posted it · Jan 1, Mon · 9:00 AM<\/span>/);
   assert.doesNotMatch(detail(posted), /Went live|Published/);
-  assert.match(detail(answerless(item)), /Goes live/, "one OMA sends keeps its release time");
+  assert.match(detail(answerless(item)), /Move release time[^]*type="datetime-local"/, "one OMA sends keeps its release time");
 });
 
 /** The same item, sent by OMA. */

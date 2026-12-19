@@ -150,24 +150,32 @@ test("Skip opens the dialog, sends the draft's revision with the reasons, and sa
   assert.deepEqual(done, ["Skipped. OMA tells the team why, so the next drafts change."]);
 });
 
-test("the calendar's side panel skips a draft that waits for approval, and cancels an approved one", (t) => {
+/** The calendar card's popover formats, in UTC. */
+const popoverFormats = () => ({
+  time: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }),
+  weekday: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }),
+  monthDay: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }),
+  full: new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }),
+});
+
+test("the calendar card's popover skips a draft that waits for approval, and cancels an approved one", (t) => {
   stub(t, "../app/actions/workspace.ts", { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) });
   stub(t, "../app/actions/tasks.ts", { answerBlockedTask: async () => ({}) });
-  const view = require.resolve("../app/(console)/(workspace)/calendar/calendar-view.tsx");
+  const view = require.resolve("../app/(console)/(workspace)/calendar/calendar-popover.tsx");
   t.after(() => { delete require.cache[view]; });
-  const { PublicationDetail } = require(view) as typeof import("../app/(console)/(workspace)/calendar/calendar-view");
+  const { CalendarPopover } = require(view) as typeof import("../app/(console)/(workspace)/calendar/calendar-popover");
   const item: CalendarPublication = {
     campaignId: "demo", campaignName: "Demo", id, revision: 2, status: "pending_approval", kind: "post", platform: "linkedin",
     account: "", title: "", excerpt: "Hello", mediaCount: 0, approvalSource: null, url: undefined, error: "", scheduledAt: null,
     scheduleVersion: 0, scheduleEditable: false, at: null, basis: "unscheduled",
   } as unknown as CalendarPublication;
-  const full = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" });
-  const waiting = render(createElement(PublicationDetail, { item, zone: "UTC", full, onClose() {} }));
-  assert.match(waiting, /<button type="button" class="cb wh"><svg[^]*?<\/svg>Skip<\/button>/);
+  const formats = popoverFormats();
+  const waiting = render(createElement(CalendarPopover, { item, zone: "UTC", formats, anchor: null, onClose() {} }));
+  assert.match(waiting, /<button type="button" class="cal-menu-item"><svg[^]*?<\/svg>Skip<\/button>/);
   assert.doesNotMatch(waiting, />(?:Reject|Cancel)</);
-  const approved = render(createElement(PublicationDetail, { item: { ...item, status: "approved", approvalSource: "automatic" },
-    zone: "UTC", full, onClose() {} }));
-  assert.match(approved, /<button type="button" class="cb wh"><svg[^]*?<\/svg>Cancel<\/button>/);
+  const approved = render(createElement(CalendarPopover, { item: { ...item, status: "approved", approvalSource: "automatic" },
+    zone: "UTC", formats, anchor: null, onClose() {} }));
+  assert.match(approved, /<button type="button" class="cal-menu-item"><svg[^]*?<\/svg>Cancel<\/button>/);
   assert.doesNotMatch(approved, />Skip</, "only a draft that waits for approval is skipped");
 });
 
@@ -386,15 +394,15 @@ test("a draft made again after a skip says so, in the owner's reasons", async (t
   const [day] = (await loadPublicationCalendar({ start: "2035-01-01T00:00:00Z", end: "2035-01-20T00:00:00Z" })).publications;
   assert.deepEqual(day.remadeAfter, { why: ["too_salesy"], note: "Feels like an ad." });
 
-  // The calendar's side panel says so too, and Skip there offers no third one.
+  // The calendar card's popover says so too, and Skip there offers no third one.
   stub(t, "../app/actions/workspace.ts", { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) });
   stub(t, "../app/actions/tasks.ts", { answerBlockedTask: async () => ({}) });
-  const view = require.resolve("../app/(console)/(workspace)/calendar/calendar-view.tsx");
+  const view = require.resolve("../app/(console)/(workspace)/calendar/calendar-popover.tsx");
   t.after(() => { delete require.cache[view]; });
-  const { PublicationDetail } = require(view) as typeof import("../app/(console)/(workspace)/calendar/calendar-view");
-  const full = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" });
-  const { html, drawn } = watching(() => render(createElement(PublicationDetail, { item: day, zone: "UTC", full, onClose() {} })));
-  assert.match(html, /<p class="calendar-note">Remade after your skip: Too salesy<\/p><p class="calendar-excerpt">Hi<\/p>/);
+  const { CalendarPopover } = require(view) as typeof import("../app/(console)/(workspace)/calendar/calendar-popover");
+  const { html, drawn } = watching(() => render(createElement(CalendarPopover, { item: day, zone: "UTC", formats: popoverFormats(),
+    anchor: null, onClose() {} })));
+  assert.match(html, /<p>Hi<\/p><\/div><p class="cal-pop-note">Remade after your skip: Too salesy<\/p>/);
   assert.equal((drawn.find(({ type }) => type === SkipDraft)?.props.draft as { remade?: boolean }).remade, true);
   assert.doesNotMatch(html.replace(/href="[^"]*"/g, ""), /[a-f0-9]{32}/, "no ids on the card");
 });

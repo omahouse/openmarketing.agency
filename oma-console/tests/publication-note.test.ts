@@ -35,8 +35,8 @@ for (const [path, exports] of Object.entries<Record<string, unknown>>({
 }
 const { HistoryView } = require("../app/(console)/(workspace)/history/history-view.tsx") as
   typeof import("../app/(console)/(workspace)/history/history-view");
-const { PublicationDetail } = require("../app/(console)/(workspace)/calendar/calendar-view.tsx") as
-  typeof import("../app/(console)/(workspace)/calendar/calendar-view");
+const { CalendarPopover } = require("../app/(console)/(workspace)/calendar/calendar-popover.tsx") as
+  typeof import("../app/(console)/(workspace)/calendar/calendar-popover");
 const { CaughtUp } = require("../app/(console)/(workspace)/approvals/caught-up.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/caught-up");
 
@@ -146,11 +146,14 @@ test("the Console reads the note from what went out: the post list, the calendar
   const calendar = await loadPublicationCalendar({ start: "2035-01-01T00:00:00Z", end: "2035-02-01T00:00:00Z" });
   assert.equal(calendar.skipped, 0);
   assert.deepEqual(calendar.publications.map((item) => item.note), [note, undefined, undefined, undefined]);
-  const full = new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" });
-  const detail = render(createElement(PublicationDetail, { item: calendar.publications[0], zone: "UTC", full, onClose() {} }));
-  assert.match(detail, /<\/dl><p class="ds-oma-note">.*<b>Note from OMA:<\/b> LinkedIn refused the PDF, so the 6 pages went out as pictures\.<\/span><\/p>/);
+  const formats = { time: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" }),
+    weekday: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" }),
+    monthDay: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }),
+    full: new Intl.DateTimeFormat("en", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }) };
+  const detail = render(createElement(CalendarPopover, { item: calendar.publications[0], zone: "UTC", formats, anchor: null, onClose() {} }));
+  assert.match(detail, /<p class="ds-oma-note[^"]*">.*<b>Note from OMA:<\/b> LinkedIn refused the PDF, so the 6 pages went out as pictures\.<\/span><\/p>/);
   assert.doesNotMatch(detail, /ds-problem/, "a note, not an error");
-  assert.doesNotMatch(render(createElement(PublicationDetail, { item: calendar.publications[1], zone: "UTC", full, onClose() {} })),
+  assert.doesNotMatch(render(createElement(CalendarPopover, { item: calendar.publications[1], zone: "UTC", formats, anchor: null, onClose() {} })),
     /Note from OMA|error/);
 });
 

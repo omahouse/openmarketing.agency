@@ -198,6 +198,8 @@ export function HermesChat({
   if (panel?.about && panel.about.key !== seenAbout) {
     setSeenAbout(panel.about.key);
     setEditing({ label: panel.about.label, prefix: panel.about.prefix });
+    // Words a page handed over with it, such as the calendar's "How should OMA unblock this?", wait in the box.
+    if (panel.about.text) setDraft(panel.about.text);
   }
   const compact = Boolean(panel && !panel.expanded);
   const latestDraft = useRef<string | undefined>(undefined);

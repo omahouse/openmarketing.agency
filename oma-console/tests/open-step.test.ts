@@ -311,31 +311,31 @@ async function calendarPage(t: TestContext, calendar: PublicationCalendar | Erro
   });
   stub(t, "../app/actions/workspace.ts", { updateCampaignPublicationAction: async () => ({}) });
   const { default: Calendar } = fresh<Page<{ searchParams: Promise<object> }>>(t, "../app/(console)/(workspace)/calendar/page.tsx");
-  return { html: await render(createElement(Calendar, { searchParams: Promise.resolve({ month: "2035-01" }) })), readFor };
+  return { html: await render(createElement(Calendar, { searchParams: Promise.resolve({ week: "2035-01-15" }) })), readFor };
 }
 
-test("Calendar names the open step on a month with nothing at all in it, and reads it only then", async (t) => {
-  await t.test("an empty month", async (t) => {
+test("Calendar names the open step on a week with nothing at all in it, and reads it only then", async (t) => {
+  await t.test("an empty week", async (t) => {
     const { html, readFor } = await calendarPage(t, month([]), rules);
     assert.deepEqual(readFor, ["owner"]);
     assert.match(html, new RegExp(`<span class="ds-next-step"><span>Your posts and emails will show here on the day they go out\\.</span>`
-      + `${toStep(rules)}[^]*?</span><div class="calendar-layout"`));
+      + `${toStep(rules)}[^]*?</span><section class="cal-board"`));
   });
-  await t.test("an empty month and no step open", async (t) => {
+  await t.test("an empty week and no step open", async (t) => {
     const { html, readFor } = await calendarPage(t, month([]), null);
     assert.deepEqual(readFor, ["owner"]);
-    assert.match(html, /<h1>Calendar<\/h1>/);
+    assert.match(html, /<h1><svg[^]*?<\/svg>Calendar<\/h1>/);
     assert.doesNotMatch(html, /ds-next-step|href="\/home"/);
   });
-  await t.test("a month with a publication", async (t) => {
+  await t.test("a week with a publication", async (t) => {
     const { html, readFor } = await calendarPage(t, month([planned]), rules);
     assert.deepEqual(readFor, []);
-    assert.match(html, /Reddit · Reply in r\/selfhosted/);
+    assert.match(html, /aria-label="Reply in r\/selfhosted · Scheduled · 9:00 AM · Buying-Intent Listening"/);
     assert.doesNotMatch(html, /ds-next-step/);
   });
-  await t.test("a month only partly read", async (t) => {
+  await t.test("a week only partly read", async (t) => {
     const { readFor } = await calendarPage(t, month([], { unavailableCampaigns: ["Buying-Intent Listening"] }), rules);
-    assert.deepEqual(readFor, [], "a campaign that couldn't be read may have something this month");
+    assert.deepEqual(readFor, [], "a campaign that couldn't be read may have something this week");
   });
   await t.test("a calendar that can't be read", async (t) => {
     const { html, readFor } = await calendarPage(t, new real.workspace.WorkspaceRequestError(503, "Couldn’t reach the agent workspace."), rules);

@@ -25,7 +25,7 @@
 }
 /* A campaign's word in its own colour: the soft fill, a line a little stronger, the word in its deep shade. */
 .chat-camp-word[data-tint] {
-  border-color: color-mix(in srgb, var(--harbor-deep) 35%, #fff); background: var(--harbor-top); color: var(--harbor-shade, var(--harbor-deep));
+  border-color: color-mix(in srgb, var(--harbor-dot) 45%, #fff); background: var(--harbor-row); color: var(--harbor-ink);
 }
 .chat-camp-faces { display: flex; align-items: center; }
 .chat-camp-faces > * {
