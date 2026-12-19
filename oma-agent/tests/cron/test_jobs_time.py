@@ -37,6 +37,18 @@ class TestNormalizeTimezone:
         with pytest.raises(ValueError, match="IANA name"):
             jobs_time.normalize_timezone(9)
 
+    @pytest.mark.parametrize("old, current", [
+        ("Asia/Katmandu", "Asia/Kathmandu"), ("Asia/Calcutta", "Asia/Kolkata"),
+        ("Europe/Kiev", "Europe/Kyiv"), ("US/Eastern", "America/New_York"),
+        ("America/Buenos_Aires", "America/Argentina/Buenos_Aires")])
+    def test_old_name_is_stored_as_its_current_name(self, old, current):
+        assert jobs_time.normalize_timezone(old) == current
+        assert jobs_time.zone_for_job({"timezone": old}).key == current
+
+    @pytest.mark.parametrize("zone", ["Europe/Oslo", "UTC"])
+    def test_a_zone_that_loads_keeps_its_name(self, zone):
+        assert jobs_time.normalize_timezone(zone) == zone
+
 
 class TestGraceMinutesNormalization:
     """The ``0 == False`` trap: 0 must survive as a real override."""

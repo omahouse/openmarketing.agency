@@ -1273,6 +1273,36 @@ def test_console_time_zone_endpoint_saves_once_and_validates(bundle, monkeypatch
                         ["hermes_cli.oma_campaigns.owner_timezone", "Europe/Berlin"]]
 
 
+def test_console_time_zone_endpoint_takes_old_names_and_keeps_a_saved_zone(bundle, monkeypatch):
+    import threading
+
+    from hermes_cli.oma_campaigns.owner_timezone import save_timezone
+    from hermes_cli.oma_workspace import owner_time
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+
+    home, _source, _main = bundle
+    commands = []
+
+    def run(_root, command, _env, **_kwargs):
+        commands.append(command[3:])
+        save_timezone(home, command[-1], if_empty="--if-empty" in command)
+
+    monkeypatch.setattr(owner_time, "run_campaign_command", run)
+    root, lock = home / "oma", threading.Lock()
+    # With no zone saved, a first guess is still checked.
+    with pytest.raises(WorkspaceError) as refused:
+        owner_time.update(root, {"timezone": "Nowhere/City", "onlyIfEmpty": True}, lock)
+    assert refused.value.status == 422
+    # Chrome reports Nepal as "Asia/Katmandu"; OMA saves its current name.
+    assert owner_time.update(root, {"timezone": "Asia/Katmandu", "onlyIfEmpty": True}, lock) == {"timezone": "Asia/Kathmandu"}
+    assert owner_time.read(root) == {"timezone": "Asia/Kathmandu"}
+    # With a zone saved, a first guess returns it before any check, even for a name OMA does not know.
+    for guess in ("Nowhere/City", "Asia/Calcutta"):
+        assert owner_time.update(root, {"timezone": guess, "onlyIfEmpty": True}, lock) == {"timezone": "Asia/Kathmandu"}
+    assert owner_time.update(root, {"timezone": "Asia/Calcutta"}, lock) == {"timezone": "Asia/Kolkata"}
+    assert commands == [["--if-empty", "Asia/Kathmandu"], ["Asia/Kolkata"]]
+
+
 def test_every_campaign_role_reads_times_in_the_owner_time_zone(bundle, capsys):
     home, _source, main = bundle
     assert main(["install", "demo"]) == 0

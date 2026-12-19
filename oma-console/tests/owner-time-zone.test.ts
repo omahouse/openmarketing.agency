@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { WorkspaceRequestError } from "../lib/server/agent-workspace";
 import { ownerTimeZoneResponse } from "../lib/server/owner-time-zone-http";
-import { browserTimeZone, timeZoneChoices } from "../lib/time-zone";
+import { browserTimeZone, currentTimeZoneName, firstGuessSettled, timeZoneChoices } from "../lib/time-zone";
 
 const origin = "http://localhost:3000";
 const url = `${origin}/api/settings/time-zone`;
@@ -51,4 +51,19 @@ test("the browser's zone is a first guess only when it says something", () => {
   assert.equal(browserTimeZone(() => { throw new Error("no Intl"); }), undefined);
   assert.deepEqual(timeZoneChoices("Asia/Calcutta", () => ["Europe/Berlin", "Asia/Kolkata"]),
     ["Asia/Calcutta", "Asia/Kolkata", "Europe/Berlin", "UTC"]);
+});
+
+test("old names that Chrome reports become current names in the first guess and the list", () => {
+  assert.equal(browserTimeZone(() => "Asia/Katmandu"), "Asia/Kathmandu");
+  assert.equal(browserTimeZone(() => "Asia/Calcutta"), "Asia/Kolkata");
+  assert.equal(currentTimeZoneName("Europe/Kiev"), "Europe/Kyiv");
+  assert.equal(currentTimeZoneName("Europe/Oslo"), "Europe/Oslo");
+  assert.equal(currentTimeZoneName("toString"), "toString");
+  assert.deepEqual(timeZoneChoices("", () => ["Asia/Calcutta", "Asia/Katmandu", "Asia/Kolkata"]),
+    ["Asia/Kathmandu", "Asia/Kolkata", "UTC"]);
+});
+
+test("the first guess stops once OMA saved or refused it, and tries again while OMA starts", () => {
+  for (const status of [200, 422]) assert.equal(firstGuessSettled(status), true);
+  for (const status of [401, 404, 500, 503]) assert.equal(firstGuessSettled(status), false);
 });
