@@ -504,6 +504,8 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
         "media_count": len(content.get("media") or []),
         "approval_source": (view.get("approval") or {}).get("source"),
         "url": result.get("url"), "error": result.get("error"), "next_step": result.get("next_step"),
+        # The publisher's sentence for the owner when it went out in another form than approved.
+        **({"note": result["note"]} if result.get("note") else {}),
         **{key: view[key] for key in ("delivery_waits", "wait_reason", "delivery_state", "blocked_reason",
                                       "result_digest") if view.get(key)},
         **({"person_step": view["person_step"].get("reason")} if view.get("person_step") else {}),

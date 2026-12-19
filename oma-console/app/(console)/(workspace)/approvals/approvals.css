@@ -192,6 +192,7 @@
 .cu-r .t a { color: inherit; text-decoration: none; }
 .cu-r .t a:hover { text-decoration: underline; }
 .cu-r .t small { display: block; color: var(--ds-faint); font-size: 12px; font-weight: 600; }
+.cu-r .t > .ds-oma-note { margin-top: 6px; }
 .cu-r .m { color: var(--ds-faint); font-size: 13px; white-space: nowrap; }
 .cu-none { margin: 0; padding: 10px 4px; color: var(--ds-faint); font-size: 14px; }
 

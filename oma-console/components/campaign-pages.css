@@ -791,6 +791,8 @@
 }
 .campaign-progress-pill { margin-inline-start: auto; padding: 1px 8px; border-radius: 999px; background: var(--raised); font-size: 0.75rem; font-weight: 600; }
 .campaign-progress-row .campaign-progress-pill { color: var(--muted); }
+.campaign-progress-row > .ds-oma-note { flex-basis: 100%; }
+.campaign-progress-row > .ds-oma-note, .campaign-progress-row > .ds-oma-note span { color: var(--ds-ink); }
 .campaign-progress-row .campaign-progress-pill:is([data-state="published"], [data-state="queued"], [data-state="approved"]) { color: var(--positive); background: var(--positive-soft); }
 .campaign-progress-row .campaign-progress-pill:is([data-state="failed"], [data-state="pending_approval"], [data-state="rejected"]) { color: var(--warning); background: var(--warning-soft); }
 .campaign-progress + .cmp-activities { margin-top: 26px; }

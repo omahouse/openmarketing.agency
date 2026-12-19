@@ -73,6 +73,7 @@
 .history-detail { color: var(--ds-body); font-size: 14px; line-height: 1.45; display: -webkit-box; overflow: hidden;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .history-meta { color: var(--ds-muted); font-size: 13px; font-weight: 700; }
+.history-text > .ds-oma-note { margin: 2px 0; }
 .history-act { display: flex; align-items: center; gap: 8px; }
 .history-more { justify-self: center; }
 
