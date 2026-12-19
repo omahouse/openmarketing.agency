@@ -17,6 +17,7 @@ import {
 } from "@/lib/analytics";
 import { AnalyticsTooltips, analyticsLibrary } from "@/lib/analytics-library";
 import { analyticsTheme } from "@/lib/analytics-theme";
+import { firstDashboardStep } from "@/lib/first-dashboard";
 
 const noTooltips: Record<string, string> = {};
 import { observationDashboard } from "@/lib/observation-dashboard";
@@ -47,6 +48,9 @@ export function WorkspaceAnalytics({ id }: { id: string }) {
   const [actionError, setActionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [plan, setPlan] = useState<boolean>();
+  const [observations, setObservations] = useState<number>();
+  const [autoStarted, setAutoStarted] = useState(false);
   // The collector toolbar lives inside the OpenUI renderer (it needs its query state) but shows in the page header.
   const [metaSlot, setMetaSlot] = useState<HTMLElement | null>(null);
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
@@ -63,7 +67,11 @@ export function WorkspaceAnalytics({ id }: { id: string }) {
         if (controller.signal.aborted) return;
         setView(result);
         setReadError("");
-        if (result.generating) timer = setTimeout(update, 3000);
+        if (result.generating) {
+          // A start that lost the race to another one failed with "already running": the running one supersedes it.
+          setActionError("");
+          timer = setTimeout(update, 3000);
+        }
       } catch (error) {
         if (!controller.signal.aborted) setReadError(error instanceof Error ? error.message : "Couldn’t load analytics.");
       }
@@ -90,6 +98,31 @@ export function WorkspaceAnalytics({ id }: { id: string }) {
     }
   }
 
+  // Without a saved dashboard, one look at the saved measurements tells whether a first one has something to draw.
+  const noDashboard = Boolean(view && !view.report && !view.generating);
+  useEffect(() => {
+    if (!noDashboard || observations !== undefined) return;
+    const controller = new AbortController();
+    requestAnalytics<ObservationQueryResult>(path + "?dateRange=28d&source=observations", { signal: controller.signal })
+      .then((result) => setObservations(result.sources.total), () => {
+        if (!controller.signal.aborted) setObservations(0);
+      });
+    return () => controller.abort();
+  }, [noDashboard, observations, path]);
+
+  const firstStep = firstDashboardStep({
+    view, busy: submitting, failed: Boolean(actionError), tried: autoStarted, plan, observations,
+  });
+  const startFirst = useEffectEvent(() => {
+    setAutoStarted(true);
+    void generate();
+  });
+  useEffect(() => {
+    if (firstStep !== "start") return;
+    const timer = setTimeout(startFirst);
+    return () => clearTimeout(timer);
+  }, [firstStep]);
+
   const report = view?.report;
   const busy = submitting || Boolean(view?.generating);
   const generateButton = view && (
@@ -101,9 +134,9 @@ export function WorkspaceAnalytics({ id }: { id: string }) {
 
   return (
     <section className="workspace-analytics" aria-labelledby="analytics-heading">
+      <h2 id="analytics-heading" className="results-part-title">What it changed</h2>
       <header className="analytics-header">
         <div className="analytics-title">
-          <h2 id="analytics-heading" className="sr-only">Results</h2>
           <p className="analytics-meta">
             <span className="analytics-meta-item">Campaign performance from saved observations</span>
             <span ref={setMetaSlot} className="analytics-slot" />
@@ -127,11 +160,11 @@ export function WorkspaceAnalytics({ id }: { id: string }) {
         </div>
       )}
       {actionError && <p className="ds-warn" data-tone="bad" role="alert">{actionError}</p>}
-      <CampaignMonitoringPlan id={id} dashboardGeneratedAt={report?.generatedAt} />
-      {!view && !readError && <Loading label="Loading analytics…" />}
+      <CampaignMonitoringPlan id={id} dashboardGeneratedAt={report?.generatedAt} onPlan={setPlan} />
+      {(!view || firstStep === "check") && !readError && <Loading label="Loading analytics…" />}
       {busy && <p className="analytics-notice analytics-banner" role="status">oma-agent is generating your dashboard. You can return to this tab when it’s ready.</p>}
 
-      {view && !report && !busy && (
+      {view && !report && !busy && firstStep !== "check" && (
         <div className="analytics-empty">
           {/* eslint-disable-next-line @next/next/no-img-element -- a small picture from the design system */}
           <img className="analytics-empty-art" src={objects.lighthouse.src ?? undefined} alt="" aria-hidden="true" />

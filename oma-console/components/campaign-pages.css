@@ -798,6 +798,67 @@
 @container (max-width: 40rem) {
   .campaign-progress-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Results: "What OMA did" from OMA's own records, then "What it changed" from the connected tools. Tokens only. */
+.results-part-title { margin: 0; color: var(--text); font-family: var(--ds-display); font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+.workspace-analytics > .results-part-title { margin-bottom: 12px; }
+.campaign-work { display: grid; gap: 14px; min-width: 0; }
+.campaign-work-none { margin: 0; color: var(--muted); font-size: 14px; }
+.campaign-work-section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--harbor-card-shadow);
+  color: var(--text);
+}
+.campaign-work-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.campaign-work-head h3 { margin: 0; font-family: var(--ds-display); font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.campaign-work-link { color: var(--accent); font-size: 13.5px; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+
+/* The stages in order, joined by a short line: each a count over its label. A stage that waits for the owner is amber. */
+.campaign-work-stages { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.campaign-work-stages > li { position: relative; display: grid; align-content: start; gap: 4px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--raised); }
+.campaign-work-stages > li + li::before { content: ""; position: absolute; top: 50%; left: -10px; width: 10px; height: 2px; background: var(--border); }
+.campaign-work-count { font-size: 24px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.campaign-work-stage { color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.3; }
+.campaign-work-stages > li[data-empty] .campaign-work-count { color: var(--muted); }
+.campaign-work-stages > li[data-owner] { background: var(--warning-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 35%, transparent); }
+.campaign-work-stages > li[data-owner] :is(.campaign-work-count, .campaign-work-stage) { color: var(--warning); }
+
+.campaign-work-aside { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: -6px 0 0; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.campaign-work-aside b, .campaign-work-status b { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* One line: the status in its tone, then the facts. */
+.campaign-work-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0; color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.campaign-work-tone { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: var(--raised); color: var(--text); font-weight: 800; }
+.campaign-work-tone > i { width: 7px; height: 7px; border-radius: 50%; background: var(--control); }
+.campaign-work-tone[data-tone="good"] { background: var(--positive-soft); color: var(--positive); }
+.campaign-work-tone[data-tone="warn"] { background: var(--warning-soft); color: var(--warning); }
+.campaign-work-tone[data-tone="bad"] { background: var(--negative-soft); color: var(--negative); }
+.campaign-work-tone:is([data-tone="good"], [data-tone="warn"], [data-tone="bad"]) > i { background: currentColor; }
+
+.campaign-work-records { display: grid; margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
+.campaign-work-records > li { display: grid; gap: 3px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.campaign-work-records > li:last-child { border-bottom: 0; }
+.campaign-work-record-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.campaign-work-record-head strong { font-size: 14px; font-weight: 800; }
+.campaign-work-pill { padding: 1px 8px; border-radius: 999px; background: var(--raised); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.campaign-work-when { margin-inline-start: auto; color: var(--muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.campaign-work-detail { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.campaign-work-effect { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.4; }
+.campaign-work-effect > svg { flex: none; }
+.campaign-work-effect[data-tone="good"] { color: var(--positive); }
+.campaign-work-effect[data-tone="bad"] { color: var(--negative); }
+/* Too early to tell: quiet grey, not a result yet. */
+.campaign-work-effect[data-tone="wait"] { font-style: italic; font-weight: 600; }
+.campaign-work-more { justify-self: start; }
+@media (max-width: 720px) {
+  .campaign-work-stages { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .campaign-work-stages > li + li::before { display: none; }
+}
 @media (max-width: 420px) {
   .campaign-progress-task { grid-template-columns: 10px minmax(0, 1fr) 16px; gap: 3px 8px; }
   .campaign-progress-task-title { grid-column: 2; }
