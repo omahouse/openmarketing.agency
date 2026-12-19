@@ -30,6 +30,7 @@ test("a newer plan redesigns the saved dashboard once, and a live design is left
     source: "oma-play", metric: "fast_pages_share" };
   let plan = { summary: "Can Google find and load the site?", gaps: [], created_at: new Date(now - day).toISOString(), measures: [indexed] };
   const prompts: string[] = [];
+  const contexts: { source_names: Record<string, string> }[] = [];
   const server = createServer(async (request, response) => {
     const url = request.url ?? "";
     if (url === "/workspace/campaigns/seo/monitoring") {
@@ -44,6 +45,7 @@ test("a newer plan redesigns the saved dashboard once, and a live design is left
       let body = "";
       for await (const chunk of request) body += chunk;
       prompts.push(String(JSON.parse(body).prompt));
+      contexts.push(JSON.parse(body).observationContext);
       // Both drafts fail, so the console saves its starter dashboard: enough to see what was asked and saved.
       response.end(JSON.stringify({ source: "incomplete program", userMessage: "sample" }));
     } else {
@@ -78,10 +80,14 @@ test("a newer plan redesigns the saved dashboard once, and a live design is left
   assert.equal(await startMissingDashboards(key.userId, [key.id], now + missingCheckMs), null);
   assert.equal(prompts.length, 2);
 
-  // A dashboard saved with the saved records and a measure twice reaches the owner with measurements only, once each.
+  // The model gets each source's display name beside its ID.
+  assert.deepEqual(contexts[0].source_names, { "google-search-console": "Google Search Console" });
+
+  // A dashboard saved with the saved records, a measure twice, and a source ID as a title reaches the owner with
+  // measurements only, once each, under the source's name.
   const layout = saved();
   const share = `activity.measurements.${measurementFieldId("google-search-console", "seo", "key_pages_indexed_share", "ratio", [])}`;
-  const cluttered = layout.source.replace(/^root = Dashboard\(\[filters, section1\]\)$/m, "root = Dashboard([filters, section1, records])")
+  const cluttered = layout.source.replace('Section("Campaign at a glance"', 'Section("google-search-console"').replace(/^root = Dashboard\(\[filters, section1\]\)$/m, "root = Dashboard([filters, section1, records])")
     + `\nrecords = Section("Saved observations", [Row([Card("Key pages in Google's index", [Stat(${share}.latest, "ratio")], "half", ${share}.note), `
     + 'Card("Saved records by source", [Bars(activity.sources.labels, [Series("Records", activity.sources.counts)], "number")], "half", activity.sources.note)], 320)])';
   db.prepare("UPDATE workspace_analytics SET layout = ? WHERE user_id = ? AND target_id = ?")
@@ -89,6 +95,7 @@ test("a newer plan redesigns the saved dashboard once, and a live design is left
   const shown = readAnalytics(key).report!.source;
   assert.doesNotMatch(shown, /activity\.(sources|observations)|Saved records|Saved observations/);
   assert.equal(shown.match(new RegExp(`${share.replaceAll(".", "\\.")}\\.latest`, "g"))?.length, 1);
+  assert.match(shown, /^section1 = Section\("Google Search Console", /m);
 
   // A play update gives the campaign a new plan with a new measure: the next page view redesigns the dashboard for it.
   plan = { ...plan, created_at: new Date(now + 60_000).toISOString(), measures: [indexed, speed] };
@@ -98,6 +105,8 @@ test("a newer plan redesigns the saved dashboard once, and a live design is left
   assert.match(prompts[2], /monitoring plan changed after the saved dashboard was designed/);
   assert.doesNotMatch(prompts[2], /noticeably different/, "a plan redesign follows the plan, not a new look");
   assert.ok(saved().measurementFields.some((field: { label?: string }) => field.label === "Pages that load fast"));
+  // The new plan's measure comes from another source, still without saved rows: its name is offered too.
+  assert.deepEqual(contexts[2].source_names, { "google-search-console": "Google Search Console", "oma-play": "Campaign checks" });
 
   // The design saved before the plan's time, so the plan still reads newer: it isn't redesigned again for it.
   assert.ok(Date.parse(plan.created_at) > readAnalytics(key).report!.generatedAt);

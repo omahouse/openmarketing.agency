@@ -658,8 +658,42 @@ function shareFormats(value: unknown, fields: Map<string, MeasurementField>, gro
   return Object.values(value.props).map((prop) => shareFormats(prop, fields, groups)).some(Boolean) || changed;
 }
 
+/** Where a source can be named: titles and labels, then the sentences under them. */
+const titleProps: Partial<Record<string, string>> = { Section: "title", Card: "title", Kpi: "label" };
+const proseProps: Partial<Record<string, string>> = { Section: "description", Card: "subtitle" };
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /**
- * What a saved dashboard shows its owner: measurements only, each once in its best form, and shares as percents.
+ * Name each source by its display name where the model wrote its ID, such as a Section titled "oma-play". A title
+ * or label that is exactly a source ID of the fields gets the name; in a sentence, only an ID with a separator
+ * ("google-search-console") is replaced, since a one-word ID such as reddit can be a plain word. Returns whether
+ * anything changed.
+ */
+function sourceTitles(value: unknown, names: Map<string, string>, prose: RegExp | undefined): boolean {
+  if (Array.isArray(value)) return value.map((item) => sourceTitles(item, names, prose)).some(Boolean);
+  if (!isElementNode(value)) return false;
+  let changed = false;
+  const title = titleProps[value.typeName];
+  const name = title && typeof value.props[title] === "string" ? names.get(value.props[title].trim().toLowerCase()) : undefined;
+  if (title && name && value.props[title] !== name) {
+    value.props[title] = name;
+    changed = true;
+  }
+  const sentence = proseProps[value.typeName];
+  const words = sentence ? value.props[sentence] : undefined;
+  if (prose && typeof words === "string") {
+    const named = words.replace(prose, (id) => names.get(id.toLowerCase()) ?? id);
+    if (named !== words) {
+      value.props[sentence!] = named;
+      changed = true;
+    }
+  }
+  return Object.values(value.props).map((prop) => sourceTitles(prop, names, prose)).some(Boolean) || changed;
+}
+
+/**
+ * What a saved dashboard shows its owner: measurements only, each once in its best form, shares as percents, and
+ * sources by name.
  * Dashboards keep the program they were made with, so one saved with record counts, the records table, or a
  * measurement shown twice is cleaned when it is read. Returns the source unchanged when nothing applies.
  */
@@ -675,9 +709,13 @@ export function forOwners(source: string, fields: MeasurementField[] = []) {
   const sections = top.filter((child) => child.typeName === "Section");
   const byId = new Map(fields.map((field) => [field.id, field]));
   const formats = shareFormats(sections, byId, new Map(snapshotGroups(fields).map((group) => [group.id, group])));
+  const names = new Map(fields.filter((field) => field.source).map((field) => [field.source.toLowerCase(), sourceName(field.source)]));
+  const separated = [...names.keys()].filter((id) => /[-_.]/.test(id));
+  const prose = separated.length ? new RegExp(`(?<![\\w.-])(?:${separated.map(escapeRegExp).join("|")})(?![\\w-])`, "gi") : undefined;
+  const named = sourceTitles(sections, names, prose);
   const cleaned = showEachOnce(pruneSections(sections, bookkeeping), byId);
   const output = printDashboard(cleaned);
-  return formats || output !== printDashboard(sections) ? output : source;
+  return formats || named || output !== printDashboard(sections) ? output : source;
 }
 
 

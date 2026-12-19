@@ -133,6 +133,11 @@ export function shortSourceName(source: string) {
   return Object.hasOwn(shortSourceNames, source) ? shortSourceNames[source] : sourceName(source);
 }
 
+/** The display name of each source the prompt offers, so source sections are titled with it and never with the ID. */
+export function promptSourceNames(rows: { source: string }[]) {
+  return Object.fromEntries([...new Set(rows.map((row) => row.source))].sort().map((source) => [source, sourceName(source)]));
+}
+
 export function sourceName(source: string) {
   return Object.hasOwn(sourceNames, source) ? sourceNames[source]
     : source.split(/[-_]/).map((word) => word === "com" ? "com" : word[0]?.toUpperCase() + word.slice(1)).join(" ").replace(/ com$/, ".com");
@@ -288,6 +293,7 @@ export async function campaignObservationContext(id: string, now: number) {
     sample_truncated: page.next_cursor !== null || observations.length !== page.observations.length,
     measurement_fields: fields,
     snapshot_groups: promptSnapshotGroups(fields),
+    source_names: promptSourceNames([...fields, ...observations]),
   };
 }
 
