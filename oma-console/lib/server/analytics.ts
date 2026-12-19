@@ -9,7 +9,9 @@ import { loadAgentWorkspace, workspaceRequest, WorkspaceRequestError } from "./a
 import { analyticsQueryResult, summarizeAnalytics } from "./analytics-data";
 import { dashboardOutline, dashboardSystemPrompt, validateAnalyticsProgram } from "./analytics-program";
 import { compactStatCards, forOwners, repairDashboard, starterDashboard, tooltipsFor, trendPeriods } from "./analytics-repair";
-import { campaignObservationContext, measurementField, promptSnapshotGroups, queryCampaignObservations, type MeasurementField } from "./campaign-observations";
+import {
+  campaignObservationContext, measurementField, promptSnapshotGroups, promptSourceNames, queryCampaignObservations, type MeasurementField,
+} from "./campaign-observations";
 import { readCampaignProgress } from "./campaign-progress";
 import { plannedFields, planScope, readMonitoringPlan, type MonitoringPlan } from "./campaign-monitoring";
 
@@ -290,8 +292,9 @@ async function scopedToPlan(id: string, context: ObservationContext): Promise<Ob
   // Saved rows of a planned measure keep their sampled periods; a measure with none yet is still offered.
   const saved = new Map(planScope(plan, context.measurement_fields).map((field) => [field.id, field]));
   const fields = plannedFields(plan, id).map((field) => ({ ...field, ...saved.get(field.id), label: field.label }));
-  return { ...context, observations: planScope(plan, context.observations), measurement_fields: fields,
-    snapshot_groups: promptSnapshotGroups(fields) };
+  const observations = planScope(plan, context.observations);
+  return { ...context, observations, measurement_fields: fields,
+    snapshot_groups: promptSnapshotGroups(fields), source_names: promptSourceNames([...fields, ...observations]) };
 }
 
 /**

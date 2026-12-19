@@ -22,6 +22,10 @@ test("the prompt documents only what the validator accepts", () => {
   assert.match(dashboardSystemPrompt, /TimeSeries\(labels: activity\.measurements\.<id>\.labels/);
   assert.match(dashboardSystemPrompt, /Column\(label: string, values: a live binding, kind\?: "primary" \| "text" \| "number" \| "bar"\)/);
   assert.ok(dashboardSystemPrompt.length + starterDashboard(fields).length < 30_000);
+  // Source sections take the source's display name, which the user message offers beside each source ID.
+  assert.match(dashboardSystemPrompt, /source_names \(the display name of each source ID/);
+  assert.match(dashboardSystemPrompt, /one Section per source titled with its name from source_names/);
+  assert.match(dashboardSystemPrompt, /never write a source ID such as google-search-console/);
   // Bookkeeping about saved records is never offered, and each measurement has one place.
   assert.doesNotMatch(dashboardSystemPrompt, /activity\.(sources|observations)/);
   assert.match(dashboardSystemPrompt, /Never show record counts, counts by source, or tables of saved records/);
@@ -249,4 +253,31 @@ test("a saved dashboard reaches its owner without bookkeeping, repeats, or techn
   assert.doesNotThrow(() => validateAnalyticsProgram(shown, [indexed]), shown);
   assert.equal(forOwners(shown, [indexed]), shown, "a clean dashboard is left as it is");
   assert.equal(forOwners("not a program", [indexed]), "not a program");
+});
+
+test("a source ID written as a title reads as the source's name", () => {
+  const issues: MeasurementField = { id: "m" + "b".repeat(16), source: "oma-play", account: "seo", metric: "open_issues",
+    unit: "count", path: [], numeric: true, periods: 1, label: "Open issues" };
+  const karma: MeasurementField = { id: "m" + "c".repeat(16), source: "reddit", account: "u", metric: "karma",
+    unit: "count", path: [], numeric: true, periods: 1, label: "Karma" };
+  const value = (item: MeasurementField) => `activity.measurements.${item.id}.latest`;
+  // As the Technical SEO dashboard was generated after a new plan: two Sections titled with source IDs.
+  const saved = program(
+    `Section("oma-play", [Kpis([Kpi("Open issues", ${value(issues)}, "compact")])], "How the campaign's own issue list is moving across every priority")`,
+    `Section("Google-Search-Console", [Row([Card("google-search-console", [Bars(${share}.labels, [Series("Indexed", ${share}.values)], "ratio")], "full", `
+      + '"Saved by google-search-console each week.")], 320)], "What google-search-console recorded; oma-playground is another word.")',
+    `Section("reddit", [Kpis([Kpi("Karma", ${value(karma)}, "compact")])], "Your reddit karma.")`,
+  );
+  const fields = [issues, indexed, karma];
+  assert.doesNotThrow(() => validateAnalyticsProgram(saved, fields));
+  const shown = forOwners(saved, fields);
+  assert.doesNotThrow(() => validateAnalyticsProgram(shown, fields), shown);
+  assert.match(shown, /^section1 = Section\("Campaign checks", .+, "How the campaign's own issue list is moving across every priority"\)$/m);
+  assert.match(shown, /^section2 = Section\("Google Search Console", \[Row\(\[Card\("Google Search Console", .+, "Saved by Google Search Console each week\."\)\], 320\)\], "What Google Search Console recorded; oma-playground is another word\."\)$/m);
+  // A one-word ID is a title only on its own: in a sentence it can be a plain word.
+  assert.match(shown, /^section3 = Section\("Reddit", .+, "Your reddit karma\."\)$/m);
+  assert.equal(forOwners(shown, fields), shown);
+  // Only the IDs of the dashboard's own sources are names: a title that happens to look like an ID stays.
+  const other = program('Section("oma-play", [Kpis([Kpi("Indexed", ' + share + '.latest, "ratio")])])');
+  assert.equal(forOwners(other, [indexed]), other);
 });

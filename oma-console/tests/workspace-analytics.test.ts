@@ -319,6 +319,7 @@ test("generation saves the layout once and reads revised observations from the s
   assert.equal(sent.snapshot, undefined);
   assert.match(String(sent.prompt), /Show actual values/);
   const [sample] = JSON.parse(userMessage.split("\n\n")[1]).observations;
+  assert.deepEqual(JSON.parse(userMessage.split("\n\n")[1]).source_names, { "google-search-console": "Google Search Console" });
   assert.deepEqual(sample.value, rawValue(12));
   assert.deepEqual(sample.dimensions, { country: "NP" });
   assert.equal(paths.filter((path) => path === "/workspace/analytics").length, 2);
