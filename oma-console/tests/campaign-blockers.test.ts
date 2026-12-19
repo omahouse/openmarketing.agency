@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { campaignBoard, readCampaignBlockers } from "../lib/server/campaign-blockers";
+import type { CampaignPublication } from "../lib/server/agent-publications";
 import type { TaskBoard, TaskDetail } from "../lib/tasks";
 
 const task = (id: string, status: string, failure = "") => ({
@@ -115,4 +116,29 @@ test("says in plain words why OMA stopped a task, from its stop summary or its l
   assert.equal(interrupted.summary, "Its run was stopped before it finished, for example by a restart, so OMA paused the task.",
     "an agent without stop summaries: read from the exit");
   assert.equal(interrupted.stopped, true);
+});
+
+test("names a publisher's delivery card for its post, never by its publication ID", async () => {
+  const id = "05ace51f04234c11835e1a36d5fdd483";
+  const cards = board("campaign-launch", [
+    { ...task("t1", "blocked"), title: `Publish publication ${id}`, assignee: "launch__publisher" },
+    { ...task("t2", "blocked"), title: `Submit directory listing ${"b".repeat(32)}`, assignee: "launch__publisher" },
+  ], false, "Launch week");
+  const asked: string[][] = [];
+  const post = { id, platform: "wordpress", kind: "post", status: "publishing", target: null,
+    content: { title: "Canva Alternative: 7 Tools Compared", text: "…", media: [] } } as unknown as CampaignPublication;
+  const read = async (_board: string, taskId: string) => detail(taskId, "The page is built with Elementor.");
+  const { items } = await readCampaignBlockers(launch, async () => [cards], read,
+    async (campaign, publication) => { asked.push([campaign, publication]); return publication === id ? post : null; });
+  assert.deepEqual(items.map(({ title }) => title), ["Canva Alternative: 7 Tools Compared", "Submit an approved listing"],
+    "the post's own title, or the step in words when the post can't be read");
+  assert.deepEqual(asked, [["launch", id], ["launch", "b".repeat(32)]], "each delivery card's post is read from its own campaign");
+});
+
+test("keeps an agent's own title, and reads no post for it", async () => {
+  let reads = 0;
+  const { items: [item] } = await readCampaignBlockers(launch, async () => [board("campaign-launch", [task("t1", "blocked")], false, "Launch week")],
+    async (_board, id) => detail(id, ""), async () => { reads += 1; return null; });
+  assert.equal(item.title, "Task t1");
+  assert.equal(reads, 0);
 });

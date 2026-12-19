@@ -30,6 +30,28 @@ export function draftLabels(publication: CampaignPublication) {
   return { tab: title.length <= 24 ? title : platformName(publication.platform), title };
 }
 
+/** OMA names a publisher's delivery card with its publication's ID, such as "Publish publication 05ace51f…". */
+const deliveryCard = /^(Publish publication|Submit directory listing|Launch product|Open pull request) ([0-9a-f]{32})$/;
+const deliverySteps: Record<string, string> = {
+  "Publish publication": "Publish an approved post", "Submit directory listing": "Submit an approved listing",
+  "Launch product": "Launch the approved product", "Open pull request": "Open the approved pull request",
+};
+
+/** The ID of the publication a delivery card is for, from the card's title; undefined for any other task. */
+export function deliveryCardPublication(title: string) {
+  return deliveryCard.exec(title.trim())?.[2];
+}
+
+/**
+ * A task's title as a person reads it. A delivery card is named for its post, such as "Canva Alternative: 7 Tools", or
+ * for its step when the post can't be read; IDs stay in the technical details. Other titles stay as the agent wrote them.
+ */
+export function taskTitle(title: string, publication?: CampaignPublication | null) {
+  const card = deliveryCard.exec(title.trim());
+  if (!card) return title;
+  return publication ? draftHeadline(publication) : deliverySteps[card[1]];
+}
+
 export type ListingAsk = {
   /** Every question the listings asked, once each, in the order they first came up. */
   questions: string[];
