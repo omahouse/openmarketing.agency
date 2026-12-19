@@ -10,7 +10,7 @@ import pytest
 from hermes_cli import kanban_db
 from hermes_cli.config import atomic_config_write
 from hermes_cli.kanban_db_connect import connect_closing
-from hermes_cli.oma_campaigns import platform_rules, publications
+from hermes_cli.oma_campaigns import platform_rules, publications, skips
 from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_workspace import server
 from tests import oma_campaign_fixtures
@@ -139,7 +139,7 @@ def test_a_skip_keeps_its_reason_for_the_learn_step_but_not_the_text(bundle, clo
     publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
     publications.delete_publication(home, "demo", saved["id"], 1, "operator", reason="Skip: no time")
     assert publications.list_publications(home, "demo")["publications"] == []
-    (skip,) = publications.skipped_publications(home, "demo")
+    (skip,) = skips.skipped_publications(home, "demo")
     assert skip["reason"] == "Skip: no time" and skip["delivery"] == "person"
     assert "Slotbox" not in json.dumps(skip)
     with pytest.raises(publications.PublicationError, match="at most 200"):

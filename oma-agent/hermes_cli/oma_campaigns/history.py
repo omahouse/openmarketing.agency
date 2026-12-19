@@ -4,7 +4,8 @@ It reads, and never writes:
 
 - publications: what was approved (by a person or automatically), what went out (OMA posted it, the owner posted it,
   a pull request opened), what didn't go out, and a blocked delivery the owner dropped;
-- stopped publications: what a person rejected, cancelled or skipped, and when one was put back;
+- stopped publications: what a person rejected, cancelled or skipped (with why, when they said it), and when
+  one was put back;
 - the campaign board: a person's answers to a card that waited for them, a card that closed by itself once its tool
   was connected, and the work the team finished. The steps OMA runs to keep a campaign going (follow-ups, watchers,
   plan checks, the publisher's own delivery cards) stay out: History is for what a person decides or can see.
@@ -24,9 +25,8 @@ from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.oma_campaigns import connect_waits
 from hermes_cli.oma_campaigns.install import _campaigns_dir
-from hermes_cli.oma_campaigns.publications import (
-    _SELECT, PublicationError, _campaign, _view, stop_kind,
-)
+from hermes_cli.oma_campaigns.publications import _SELECT, PublicationError, _campaign, _view
+from hermes_cli.oma_campaigns.skips import stop_kind, stored_skip
 from hermes_cli.oma_campaigns.source import campaign_role_id
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
 from hermes_cli.sqlite_safe_read import connect_tracked
@@ -137,6 +137,7 @@ def _stopped_events(conn: sqlite3.Connection) -> list[dict]:
         try:
             saved = json.loads(row["publication"])
             view = {**_view({**saved, "draft": row["draft"], "revision": row["revision"]}), "status": row["status"]}
+            skip = stored_skip(row)
         except (ValueError, TypeError, KeyError):
             continue
         open_stop = row["restored_at"] is None and newest[row["id"]] == row["seq"] and row["id"] not in live
@@ -144,7 +145,7 @@ def _stopped_events(conn: sqlite3.Connection) -> list[dict]:
         # What happened before the stop (an approval, a failed try) stays in History with it.
         events += _post_events(view, item, f"s:{row['seq']}")
         events.append({"key": f"s:{row['seq']}:stopped", "at": row["stopped_at"],
-                       "event": stop_kind(row["status"], row["reason"]), "actor": "person", "by": row["stopped_by"],
+                       "event": stop_kind(row["status"], row["reason"], skip), "actor": "person", "by": row["stopped_by"],
                        "publication": item, "reason": row["reason"]})
         if row["restored_at"]:
             events.append({"key": f"s:{row['seq']}:restored", "at": row["restored_at"], "event": "restored",

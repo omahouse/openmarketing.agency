@@ -44,6 +44,7 @@ analysts and `maintenance` can't load this skill, and OMA refuses `plan-tools` a
 | `plan-tools [<id>]` | `goals`, `plans`, `flow`, `tools` and their `changes`, `learnings` and `learnings_path`, `state` (`done`, `doing` and `next`, read live as in `campaign-state`), `recent_changes` (the last five revisions and their reasons), `tools_digest`, `plans_revision`, `results_through` (latest saved results day) and `results_learned_through` (day last learned from). |
 | `analytics-read <id> [--source S] [--account A] [--metric M] [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--limit N] [--before C]` | Saved results, newest first, `--limit` rows (default 50, at most 100). When `next_cursor` is set, pass it as `--before` for the next page. Never calls a provider. |
 | `plan-save [<id>] --reviewed <tools_digest> --revision <plans_revision> [--reason "..."] [--results-through <date>] < <file>` | Saves the revised goals, plans and flow from the JSON file (step 4). Answers with `changed_items`, `flow_cleared` and `results_learned_through`. |
+| `skips [<id>] [--since <time>]` | The drafts the owner skipped and why, newest first: the reasons they picked (`why`), their own `words`, and whether they put it back (`put_back`). `reasons` counts each reason over the skips that still stand, `without_reason` the ones with none. |
 | `messages [--open]`, `campaign-learnings <id>` | What other campaigns told you, and what they know (`oma-campaign-comms`). |
 
 ## Learn and Adapt
@@ -61,8 +62,11 @@ and plan; you choose where to look and how deep. Places worth looking:
 
 - **The campaign's own history:** cards finished, blocked, failed or superseded on the board (`kanban_list`,
   `kanban_show`) and what their results and comments say; work that keeps stalling or a step that keeps failing;
-  the reasons a person gave for skipping publications they were to post (`skipped-publications.jsonl`, in the folder
-  of `learnings_path`); your saves notes and past runs.
+  your saves notes and past runs.
+- **The owner's skips:** every draft the owner skipped in Approvals, and why. Run `skips --since <time>` with the
+  time the learn step gave (leave `--since` out on the first learning); the learn step already says how many there
+  were. A reason is the owner telling you what they don't want, whatever the work: a post, a reply, a listing, a page
+  change. A draft they put back (`put_back`) no longer counts against it.
 - **Results:** `analytics-read`, from the day after `results_learned_through` when `results_through` is later. Compare
   equivalent periods: a week with a week and a full day with a full day, never a partial day with a full one.
 - **Other campaigns:** messages they sent you (`messages`) and what they learned (`campaign-learnings <id>`), when
@@ -75,6 +79,8 @@ There is something to learn when what you find:
 
 - moves a goal's measure, or shows it met, out of reach or not moving over a comparable period;
 - confirms, refines or contradicts a line in `learnings.md`;
+- repeats a reason the owner gave for skipping drafts (`reasons` counts it twice or more), or the same point in their
+  `words`;
 - shows how a recent change (`recent_changes`) worked, once it has run a comparable period;
 - settles a test in the plan (`Test: <what>, until <date>; success = <measure and threshold>`) whose date has
   passed;
@@ -134,6 +140,12 @@ Judge each goal and the plan steps that serve it from step 1, as one of:
 - **Off track on strong or repeated evidence**, not one noisy data point: move effort to what works (topics,
   formats, channels, cadence).
 - **A step that is impossible or keeps failing:** drop or replace it.
+- **A skip reason that repeats:** change what makes those drafts. Rewrite the plan item behind them (its angle, tone,
+  facts to check, pictures, network or timing, whichever the reason names) and keep the lesson as a standing fact in
+  `learnings.md`. For example, three LinkedIn posts skipped as "Too salesy" in a week: the item becomes "LinkedIn — 2
+  posts a week that teach one thing from the customer's side; the product is named once, at the end", and Messaging
+  gets "- The owner skips salesy posts: lead with the reader's problem (3 skipped as Too salesy, last 7 days)." One
+  skip is not a pattern: you passed it on to the team when it happened.
 - **A test whose date passed:** keep, change or drop it from its result.
 - **A goal that is met, out of reach or measuring the wrong thing:** retarget it. Keep each goal measurable and
   say how it is measured.

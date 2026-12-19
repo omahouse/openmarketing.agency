@@ -21,6 +21,7 @@ import logging
 from pathlib import Path
 import sqlite3
 
+from hermes_cli.oma_campaigns.skips import learn_line
 from hermes_cli.oma_campaigns.source import _member
 from hermes_cli.oma_campaigns.storage import connect_campaign_data, peek_mark, read_mark, swap_mark
 from utils import atomic_write_text
@@ -44,11 +45,13 @@ LEARN_STEP = (
 )
 
 
-def learn_step(last_learned_at: str | None) -> str:
-    """``LEARN_STEP`` with where this learning starts: the previous learn step, or the campaign's start."""
+def learn_step(last_learned_at: str | None, directory: Path | None = None) -> str:
+    """``LEARN_STEP`` with where this learning starts: the previous learn step, or the campaign's start. With the
+    campaign's *directory*, it also says how many drafts the owner skipped since then, and for which reasons."""
     since = (f"The campaign last learned at {last_learned_at} (UTC): start from there." if last_learned_at
              else "This is the campaign's first learning: start from its kickoff.")
-    return f"{LEARN_STEP} {since}"
+    skipped = learn_line(directory, last_learned_at) if directory is not None else ""
+    return f"{LEARN_STEP} {since}" + (f" {skipped}" if skipped else "")
 
 
 def last_learned_at(directory: Path) -> str | None:
