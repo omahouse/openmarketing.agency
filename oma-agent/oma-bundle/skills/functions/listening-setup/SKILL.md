@@ -1,6 +1,6 @@
 ---
 name: listening-setup
-version: 5
+version: 6
 description: >-
   The files and programs of the buying-intent-listening play: the venue table, the business-type profiles,
   apply_profile.py, discover.py and calibrate.py. Use it at kickoff (business type, profile, venue search, research, first calibration)
@@ -32,7 +32,7 @@ Setup notes, research notes and earlier runs are history: where they say somethi
    It takes out the starting subreddits that do not fit the type (`listen.rows_out_of_type`); step 4 finds this business's own communities.
    Then set the market from the shipping, delivery or service-area facts: the country codes when the brand sells or serves only there (a local business, a shop that delivers only inside its country), `global` when it sells worldwide. When the facts do not say, use `global`.
    `python3 -I scripts/apply_profile.py data/profiles.json <campaign folder>/listening/venues.json --market ID --out <campaign folder>/listening/venues.json`
-4. Find the venues ("Find the venues first" in the play's rules). Write the seeds and every candidate you checked to `listening/candidates.json` in the form at the top of `scripts/discover.py`, also the ones with nothing, so the reasons are kept. Give each Facebook group or page its `name`, its `kind` (group or page), and `posts_read` and `seller_posts` from its first page or two of posts. When the market's buyers write another language, the seeds hold their words too ("The market's own words" in the play's rules). Then:
+4. Find the venues ("Find the venues first" in the play's rules). Write the seeds and every candidate you checked to `listening/candidates.json` in the form at the top of `scripts/discover.py`, also the ones with nothing, so the reasons are kept. Give each Facebook group or page the `name` people know it by ("Every group and page has the name" in the play's rules; discover.py refuses an id), its `kind` (group or page), and `posts_read` and `seller_posts` from its first page or two of posts. When the market's buyers write another language, the seeds hold their words too, and the words found in the market's real posts go into `listening/queries.md` ("The market's own words" in the play's rules). Then:
    `python3 -I scripts/discover.py <campaign folder>/listening/venues.json <campaign folder>/listening/candidates.json --date <today> --out <campaign folder>/listening/venues.json`
    Use the counts from your own reads only. Do not take communities, threads or counts from notes, memory or earlier runs: the search must find them again.
 5. Do the research step of the play's rules, on each site, on `listen.research_targets` and on the groups and pages in `listen.group_candidates` (the first 2 times the profile's number). Write the counts to `listening/stats.json` in the form at the top of `scripts/calibrate.py`, with the web counts even when they are 0, and the Facebook searches made as `calls`. Facebook reads stay within `listen.research_budget` (the plan's queries, the first 2 pages of each, at most 10 pages a group). Count a buyer thread only when its ask is for what this business sells.
