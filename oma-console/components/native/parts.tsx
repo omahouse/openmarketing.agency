@@ -152,13 +152,15 @@ export function Visual({ media, className, poster }: { media: Item["content"]["m
 }
 
 /** The post's pictures and videos one at a time, in its order, with "2/5" and arrows to the one before and the next. */
-export function Slides({ item, className, children }: { item: Item; className?: string; children?: ReactNode }) {
+export function Slides({ item, className, style, children }: {
+  item: Item; className?: string; style?: CSSProperties; children?: ReactNode;
+}) {
   const shown = visuals(item);
   const [at, setAt] = useState(0);
   const index = Math.min(at, Math.max(0, shown.length - 1));
   const picture = shown[index];
   if (!picture) return null;
-  return <div className="np-slides">
+  return <div className="np-slides" style={style}>
     <Visual key={picture.assetId + picture.url} media={picture} poster={cover(item)} className={className} />
     {children}
     {shown.length > 1 && <>
