@@ -1466,11 +1466,15 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
         raise PublicationError(403, "Only the campaign publisher can record a result.")
     if not isinstance(result, dict) or set(result) not in (
             {"provider_id"}, {"provider_id", "url"}, {"error"}, {"error", "next_step"},
-            {"error", "next_step", "questions"}):
+            {"error", "next_step", "questions"}, {"error", "dropped"}):
         raise PublicationError(422, "Supply a provider receipt or a definitive error.")
     if any(not isinstance(value, str) or not value.strip() or len(value) > 2048
-           for key, value in result.items() if key != "questions"):
+           for key, value in result.items() if key not in ("questions", "dropped")):
         raise PublicationError(422, "Invalid publication result.")
+    if "dropped" in result and result["dropped"] is not True:
+        raise PublicationError(422, "dropped must be true: the owner chose on this card that it doesn't go out.")
+    # The owner's skip on the card is recorded as theirs, as a drop in Approvals is; the flag itself isn't kept.
+    recorded = {key: value for key, value in result.items() if key != "dropped"}
     if result.get("next_step", NEXT_STEPS[0]) not in NEXT_STEPS:
         raise PublicationError(422, f"next_step must be one of {', '.join(NEXT_STEPS)}.")
     if (result.get("next_step") == "needs_input") != ("questions" in result):
@@ -1490,7 +1494,7 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
         if (row["status"] in ("published", "failed") or (row["status"] == "approved" and row["result"])) \
                 and compare_digest(row["claim_token"] or "", receipt_key):
             saved = _view(row)
-            if {key: value for key, value in saved["result"].items() if key not in _RECORDED} != result:
+            if {key: value for key, value in saved["result"].items() if key not in _RECORDED} != recorded:
                 raise PublicationError(409, "A different result is already recorded for this claim.")
             replayed = saved
         else:
@@ -1503,6 +1507,13 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
             # background), the error is final.
             held = retryable(result) and _live_delivery_card(home, board, publisher, row)
             status = "published" if "error" not in result else "approved" if held else "failed"
+            if result.get("dropped"):
+                # Final and the owner's: it leaves what waits for them, and History says they stopped it.
+                owner = _card_answer_author(home, board, row["task_id"])
+                if owner is None:
+                    raise PublicationError(409, "Nobody answered on this card, so only the owner can drop it: ask them "
+                                                "on the card first, or record the error without dropped.")
+                result = {**recorded, "dropped_by": owner, "dropped_at": at}
             result = {**result, "published_at": at} if status == "published" else result
             # Keep only the digest on a settled claim so a receipt can be replayed, but the token cannot be read back.
             conn.execute("UPDATE publications SET status = ?, claim_token = ?, result = ?, updated_at = ? WHERE id = ?",
@@ -1533,6 +1544,22 @@ def retryable(result: dict) -> bool:
     """Whether a publisher error leaves the same approved copy deliverable once its owner acts, rather than final: an
     error with no next step, or one OMA does not pursue (already listed, revise, or a directory it skips)."""
     return "error" in result and bool(result.get("next_step")) and result["next_step"] not in FINAL_STEPS
+
+
+def _card_answer_author(home: Path, board: str, task_id: str | None) -> str | None:
+    """Who answered this delivery card in Approvals: the author of its newest comment from a person (a person signs
+    with their email, an agent with its profile). None when nobody has, or the board can't be read (a read; the
+    publisher's terminal may not write the board)."""
+    if not task_id:
+        return None
+    try:
+        with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
+            row = conn.execute("SELECT author FROM task_comments WHERE task_id = ? AND author LIKE '%@%' "
+                               "ORDER BY id DESC LIMIT 1", (task_id,)).fetchone()
+    except (OSError, sqlite3.Error):
+        return None
+    author = row[0].strip() if row and isinstance(row[0], str) else ""
+    return author or None
 
 
 def _live_delivery_card(home: Path, board: str, publisher: str, row: sqlite3.Row) -> bool:

@@ -344,3 +344,56 @@ def test_an_error_whose_card_the_publisher_never_blocked_is_settled_by_recovery(
     closed = publications.get_publication(home, "demo", AUTHOR, second["id"])
     assert closed["status"] == "failed" and closed["result"] == {"error": ERROR, "next_step": "manual"}
     assert publication_retry.block_unblocked_errors(home, "demo") == {"blocked": [], "failed": []}
+
+
+def _asked_and_answered(home, answer: str | None) -> tuple[dict, str]:
+    """The publisher holds its claim and asks the owner on its own card (a page it can't change, say); the owner
+    answers in Approvals, which records their answer as a comment signed with their email and continues the card."""
+    from hermes_cli.oma_workspace.blocked_tasks import answer_blocked_task
+
+    approved = _approved(home)
+    task, token = _running_claim(home, approved)
+    card = _card(task)
+    with connect_closing(board=BOARD) as conn:
+        assert kanban_db.block_task(conn, task, kind="needs_input", reason="The page is built with Elementor.",
+                                    expected_run_id=card.current_run_id,
+                                    options=["Turn on Elementor editing", "Keep the page as it is — skip this update"])
+        if answer:
+            event = kanban_db.latest_block_event(conn, task)
+            answer_blocked_task(conn, task, {"action": "answer", "author": "owner@example.com", "body": answer,
+                                             "blockEvent": event["id"]})
+    return approved, token
+
+
+def test_the_owners_skip_on_the_card_is_their_drop_not_a_failure(bundle, clock):
+    home = _campaign(bundle)
+    approved, token = _asked_and_answered(home, "Keep the page as it is — skip this update.")
+    skip = {"error": "Skipped by the owner: keep the page as it is.", "dropped": True}
+    finish = (home, "demo", PUBLISHER, approved["id"], 1, token)
+    finished = publications.finish_publication(*finish, skip)
+    assert finished["status"] == "failed" and "block_card" not in finished
+    assert finished["result"] == {"error": skip["error"], "dropped_by": "owner@example.com",
+                                  "dropped_at": "2035-01-01T00:00:00+00:00"}
+    # Nothing waits for the owner any more: the Console shows a failure only when nobody dropped it.
+    assert not publications._awaits_owner(finished["status"], finished["result"])
+    assert _listed(home, approved["id"])["result"]["dropped_by"] == "owner@example.com"
+    # A replay of the same skip is idempotent; another result for the claim is refused.
+    assert publications.finish_publication(*finish, skip) == finished
+    with pytest.raises(publications.PublicationError, match="different result"):
+        publications.finish_publication(*finish, {"error": "Something else.", "dropped": True})
+
+
+def test_only_an_answer_from_the_owner_lets_the_publisher_drop_it(bundle, clock):
+    home = _campaign(bundle)
+    approved, token = _asked_and_answered(home, None)
+    finish = (home, "demo", PUBLISHER, approved["id"], 1, token)
+    with pytest.raises(publications.PublicationError, match="Nobody answered on this card") as unasked:
+        publications.finish_publication(*finish, {"error": "Skipped.", "dropped": True})
+    assert unasked.value.status == 409
+    with pytest.raises(publications.PublicationError, match="dropped must be true"):
+        publications.finish_publication(*finish, {"error": "Skipped.", "dropped": "yes"})
+    with pytest.raises(publications.PublicationError, match="provider receipt or a definitive error"):
+        publications.finish_publication(*finish, {"error": "Skipped.", "next_step": "manual", "dropped": True})
+    # Refused tries change nothing: the claim still records a plain error, which waits for the owner.
+    failed = publications.finish_publication(*finish, {"error": "Skipped."})
+    assert failed["status"] == "failed" and publications._awaits_owner(failed["status"], failed["result"])
