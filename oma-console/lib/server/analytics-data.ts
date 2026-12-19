@@ -1,6 +1,6 @@
 /** Converts live campaign monitoring records into bounded, read-only analytics metrics. */
 
-import type { AnalyticsDateRange, AnalyticsQueryResult, AnalyticsSnapshot, AnalyticsSource } from "../analytics";
+import { rangeDays, type AnalyticsDateRange, type AnalyticsQueryResult, type AnalyticsSnapshot, type AnalyticsSource } from "../analytics";
 import type { CampaignProgressSnapshot } from "./campaign-progress";
 
 const DAY = 86_400_000;
@@ -74,7 +74,8 @@ export function analyticsQueryResult(snapshot: AnalyticsSnapshot, dateRange: Ana
     return { labels: rows.map(({ label }) => label), counts, total: counts.reduce((sum, count) => sum + count, 0), note: note + coverage };
   }
 
-  const days = dateRange === "7d" ? 7 : 28;
+  // The activity timeline holds 28 days, so a longer range shows all of them.
+  const days = Math.min(rangeDays(dateRange) ?? 28, 28);
   const timeline = snapshot.timeline.slice(-days).map(({ label, count }) => ({
     label: utcDay.format(new Date(label)), count,
   }));

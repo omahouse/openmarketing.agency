@@ -29,7 +29,7 @@ async function analytics(request: Request, { params }: Context) {
       const sources = params.getAll("source");
       const range = analyticsDateRange.safeParse(dateRanges[0]);
       if (dateRanges.length !== 1 || !range.success) {
-        return Response.json({ error: "Choose a 7- or 28-day date range." }, { status: 422, headers });
+        return Response.json({ error: "Choose a date range: the last 7, 28 or 90 days, or since the start." }, { status: 422, headers });
       }
       if (sources.length > 1 || (sources.length && sources[0] !== "observations")) {
         return Response.json({ error: "Unknown dashboard data source." }, { status: 422, headers });

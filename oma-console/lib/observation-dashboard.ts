@@ -1,14 +1,28 @@
 /** Shares a valid live-query example with the generator and renders observations beside saved older layouts. */
 
-import { observationQueryTool } from "./analytics";
+import { analyticsDateRanges, observationQueryTool } from "./analytics";
 
 export const observationQueryStatement = `activity = Query("${observationQueryTool}", {dateRange: $dateRange}, {}, 60)`;
+
+/** The one date picker every campaign dashboard has, with every period a reader can pick. */
+export const dateRangeFilter = `SelectFilter($dateRange, [${analyticsDateRanges.map(({ value, label }) =>
+  `{value: "${value}", label: "${label}"}`).join(", ")}], "Observation period")`;
+export const dateFilterStatement = `filters = FilterBar([${dateRangeFilter}])`;
+
+/**
+ * Give a saved or generated dashboard the current date picker. Dashboards keep the program they were made with,
+ * so one saved with fewer periods gets the new ones when it is read. Its label and placement stay as they were.
+ */
+export function withCurrentDateRanges(source: string) {
+  return source.replace(/SelectFilter\(\s*\$dateRange\s*,\s*\[[^\]]*\]\s*,\s*("(?:[^"\\\n]|\\.)*")\s*\)/g,
+    (_, label: string) => dateRangeFilter.replace('"Observation period"', () => label));
+}
 
 export const observationDashboard = [
   "root = Dashboard([filters, overview])",
   '$dateRange = "7d"',
   observationQueryStatement,
-  'filters = FilterBar([SelectFilter($dateRange, [{value: "7d", label: "Last 7 days"}, {value: "28d", label: "Last 28 days"}], "Observation period")])',
+  dateFilterStatement,
   'overview = Section("Campaign observations", [summary, coverage, records])',
   'summary = Kpis([Kpi("Observations shown", activity.sources.total, "number")])',
   'coverage = Row([Card("Observations by source", [Bars(activity.sources.labels, [Series("Observations", activity.sources.counts)], "number")], "full", activity.sources.note)], 320)',
