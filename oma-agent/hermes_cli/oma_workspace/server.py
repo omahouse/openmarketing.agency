@@ -53,7 +53,7 @@ from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
 from .kanban_projection import progress_content, progress_task, progress_text, progress_timestamp
 from .model_catalog import MODEL_KEY
-from .monitoring_plan import plan_in_background, read_campaign_plan
+from .monitoring_plan import MonitoringPlanWorker, plan_in_background, read_campaign_plan
 from .onboarding import (
     confirm_onboarding, onboarding_activity, onboarding_post_media, onboarding_posts, onboarding_progress,
     onboarding_search, request_plan_changes, start_onboarding, steer_plan_revision,
@@ -3301,9 +3301,12 @@ def main():
         Thread(target=default_tools.reconcile_external, args=(server.root, server.edit_lock), daemon=True).start()
         recovery = PublicationRecoveryWorker(server.root.parent, edit_lock=server.edit_lock)
         directories = DirectoryRecoveryWorker(server.root.parent)
+        # A campaign the default agent started with `lifecycle <id> resumed` never passed through Workspace.
+        plans = MonitoringPlanWorker(server.root, monitoring_completion)
         try:
             server.serve_forever()
         finally:
+            plans.stop()
             directories.stop()
             recovery.stop()
 
