@@ -498,6 +498,13 @@ def test_tool_turn_plan_tail_catches_let_me_announcements():
         "Found the runtime. Let me locate the bundled interpreter and run the play's job generator.",
         "Brand and time zone are set. Let's write the campaign file next.",
         "Now the rules: let me read them",
+        # A dot inside a word doesn't end the sentence.
+        "Report B covers presenton.ai. Let me verify whether GA4 tags the Next.js landing page and check v0.9.13.",
+        # Work announced without "let me", and a list opened that never came.
+        "X gave 40 authored posts. Now the LinkedIn personal-profile read.",
+        "Now fetching data.",
+        "Schemas in hand. Now on to the X posts.",
+        "Now fetching data. Batching independent reads:",
     ):
         assert tool_turn_ends_on_plan(tail), tail
 
@@ -510,6 +517,11 @@ def test_tool_turn_plan_tail_ignores_offers_and_answers():
         "Done. Let us know what you think.",
         "Let me be clear: nothing posts without your approval. The first post goes out Thursday.",
         "The campaign is live and the first post goes out Thursday.",
+        "Now nothing posts without your approval.",
+        "Now the check passed and the plan is saved.",
+        "Saved 12 observations. Now waiting for the next refresh.",
+        "The watcher is fixed. Now the X watcher runs every 10 minutes.",
+        "Saved the v0.9.13 numbers for presenton.ai.",
         "",
         None,
         ("Long report. " * 40) + "Let me check the logs.",
