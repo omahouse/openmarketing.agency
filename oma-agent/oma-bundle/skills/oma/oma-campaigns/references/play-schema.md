@@ -21,7 +21,7 @@ A play is a folder with a `play.yaml`, a `rules.md` and an `example.md`. Bundled
 | `roster` | yes | Roles. Must include `orchestrator` and `publisher`. See below. |
 | `deliverables` | yes | What the campaign ships and how often. See below. |
 | `jobs` | yes | Scheduled work. Must include `campaign-review` owned by the orchestrator. |
-| `kpis` | yes | `leading`, `lagging`, `targets` and, for `after_baseline`, `baseline_weeks`. |
+| `kpis` | yes | `leading`, `lagging`, `targets` and, for `after_baseline`, `baseline_weeks`. Optional `from_play`: the numbers the play's own programs save. |
 | `limits` | yes | Numeric caps, such as posts per day. An enforcement layer can read them, and agents must respect them. |
 | `slots` | yes | Business-specific inputs to fill before install. |
 | `kickoff` | yes | First tasks, copied into the campaign's `kickoff` field; OMA queues them in order at the campaign's first start so day one has visible work. They follow [how a campaign starts](review-signals.md#how-a-campaign-starts). |
@@ -79,6 +79,7 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 ## `kpis`, `limits`, `slots`, `kickoff`, `plan`
 
 - `kpis.targets`: `after_baseline` (with `baseline_weeks`) or `fixed` when the user gave a number. Never invent targets.
+- `kpis.from_play`: numbers that only the play's own work can give, such as the counts of a weekly check, 1 to 10 `{metric, label, unit, window}` (`metric` one snake_case word, `label` 40 characters or fewer, `unit` and `window` as in the monitoring plan). The monitoring plan offers them as the built-in source `oma-play`, with no collector. The campaign's agents save them with `hermes --run-module hermes_cli.oma_campaigns play-numbers-save` (a JSON array on stdin; each row `{source: "oma-play", account: <campaign id>, metric, period_start, period_end, value, unit, dimensions}`); rules.md says which program makes them and when.
 - `limits`: snake_case names with numbers, such as `max_posts_per_platform_per_day: 2` or `vote_requests: 0`. Platform rules live in the channel files. Put business-specific limits in the existing campaign `plans` and relevant personas.
 - `slots`: `{id, required, source, ask}`. `source` says where to look first (`brand`, `playbook`, `research`, `user`, `integration`); `ask` says in plain words what the value is. When it can't be found, the campaign records it as missing (a need, or a first step in `plans`); campaigns are created without asking the user.
 - `kickoff`: `{owner, task}`, at least 2. Each task waits for the one before it; add `after` (the numbers of the
