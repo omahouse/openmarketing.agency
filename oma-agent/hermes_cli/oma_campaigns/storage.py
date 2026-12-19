@@ -162,6 +162,11 @@ def connect_campaign_data(directory: Path, *, write: bool = False):
                 if "author" not in columns:
                     # The campaign agent that wrote the current revision, so a reviewer knows whom to ask.
                     conn.execute("ALTER TABLE publications ADD COLUMN author TEXT")
+                if "remake_of" not in columns:
+                    # A draft the owner skipped and asked to have made again: the skipped one's ID, and the reasons
+                    # they gave then (skips.Skip.record), which the new draft shows.
+                    conn.execute("ALTER TABLE publications ADD COLUMN remake_of TEXT")
+                    conn.execute("ALTER TABLE publications ADD COLUMN remade_after TEXT")
                 if not conn.execute("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'stopped_publications'").fetchone():
                     # One statement at a time: executescript would commit the open write transaction.
                     for statement in filter(str.strip, _STOPPED.split(";")):

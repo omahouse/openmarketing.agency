@@ -718,6 +718,7 @@
 }
 .cmp-glance-what { flex: 1; min-width: 0; color: var(--ds-ink); font-weight: 700; overflow-wrap: anywhere; }
 .cmp-glance-what strong { font-weight: 800; }
+.cmp-glance-what > .ds-oma-note { margin-top: 6px; }
 .cmp-glance-when { flex: none; color: #8a969b; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cmp-glance-list .cmp-link { align-self: center; font-size: 13px; }
 .cmp-steps i {

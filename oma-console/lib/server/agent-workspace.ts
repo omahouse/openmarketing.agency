@@ -9,6 +9,7 @@ import { z } from "zod";
 import { catalogError, modelCatalog, speeds, speedsFor, takesApiKey, type ModelCatalog } from "../model-catalog";
 
 import { unconnectedTools } from "../campaign-tools-view";
+import { publicationNoteField } from "../publication-note";
 
 export const workspaceId = z.string().max(64).regex(/^[a-z0-9]+(?:[-_][a-z0-9]+|__[a-z0-9]+)*$/);
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
@@ -81,7 +82,8 @@ export const nativeCampaignPublication = z.object({
   // oma-agent adds never hides the draft.
   remake_of: z.string().optional(), remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).optional(),
   approval: z.object({ revision: publicationRevision, source: z.enum(["human", "automatic"]), by: z.string().nullable(), at: z.string() }).nullable(),
-  result: z.object({ provider_id: z.string(), url: z.string().optional(), published_at: z.string() })
+  // note: the publisher's one sentence for the owner when it went out in another form than approved.
+  result: z.object({ provider_id: z.string(), url: z.string().optional(), published_at: z.string(), note: publicationNoteField })
     // The owner posted it themselves; the link comes from them or, later, from the publisher.
     .or(z.object({ posted_by: z.literal("person"), by: z.string(), url: z.string().optional(), published_at: z.string() }))
     .or(z.object({ error: z.string(), next_step: z.enum(["manual", "wait_for_message", "revise", "reconnect", "already_listed",

@@ -19,6 +19,7 @@ import { NativePreview, characterBudget, editsInPlace, titleBudget } from "@/com
 import { SkipDraft } from "@/components/skip-draft";
 import { remadeLine } from "@/lib/skip-reasons";
 import { canEditCopy } from "@/components/publication-editor";
+import { PublicationNote } from "@/components/publication-note";
 import { useNow } from "@/components/use-now";
 import { goesOutAt, missedTime } from "@/lib/campaign-overview";
 import { draftEditorPath } from "@/lib/console-links";
@@ -211,6 +212,7 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     {linked && <p className="ap-standing" role="status">{now !== null && standing(publication, now)}
       {publication.result?.url && <> <a href={publication.result.url} target="_blank" rel="noreferrer">
         View it on {platformName(publication.platform)} <ArrowUpRight size={13} aria-hidden="true" /></a></>}</p>}
+    {linked && <PublicationNote note={publication.result?.note} />}
     {pending && publication.directoryTermsUrl && <p className="ap-note">Approving this submission accepts the{" "}
       <a href={publication.directoryTermsUrl} target="_blank" rel="noreferrer">directory’s terms</a>.</p>}
     {isSubmission(publication) && publication.account.id && <p className="ap-note">

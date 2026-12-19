@@ -12,6 +12,7 @@ import { CircleCheck, Clock } from "lucide-react";
 import { CrewAvatar, objects } from "@/components/design-system";
 import { PlatformMark } from "@/components/native-preview";
 import { OpenStepNote } from "@/components/open-step-note";
+import { PublicationNote } from "@/components/publication-note";
 import { useNow } from "@/components/use-now";
 import { comingUp, wentOutToday, type ScheduledRun } from "@/lib/campaign-overview";
 import { approvalPath } from "@/lib/console-links";
@@ -68,7 +69,8 @@ export function CaughtUp({ groups, step }: { groups: CampaignPublicationGroup[];
           {out.length ? <ul>{out.map((row) => <li className="cu-r" key={`${row.campaignId}/${row.id}`}>
             <PlatformMark platform={row.platform} size={24} />
             <span className="t">{row.url ? <a href={row.url} target="_blank" rel="noreferrer">{row.title}</a>
-              : <Link href={approvalPath(row.campaignId, row.id)}>{row.title}</Link>}<small>{row.campaign}</small></span>
+              : <Link href={approvalPath(row.campaignId, row.id)}>{row.title}</Link>}<small>{row.campaign}</small>
+              <PublicationNote note={row.note} as="span" /></span>
             <span className="m">{row.time}</span>
           </li>)}</ul> : <p className="cu-none">Nothing yet today.</p>}
         </section>

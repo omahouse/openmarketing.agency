@@ -295,7 +295,11 @@ export function missedTime(item: CampaignPublication, now: number) {
   return shape === "listing" || shape === "launch" || shape === "pull-request" ? null : at;
 }
 
-export type WentOut = { id: string; platform: string; title: string; time: string; url: string };
+export type WentOut = {
+  id: string; platform: string; title: string; time: string; url: string;
+  /** OMA's note, when it went out in another form than approved. */
+  note?: string;
+};
 
 /** What went out today, in the order it went out, with the link to it where the platform gave one. */
 export function wentOutToday(publications: CampaignPublication[], now = new Date()): WentOut[] {
@@ -305,7 +309,8 @@ export function wentOutToday(publications: CampaignPublication[], now = new Date
     const name = platformName(item.platform);
     const title = item.kind === "directory-listing" ? `Listed on ${name}`
       : item.kind === "product-launch" ? `Launched on ${name}` : draftLabels(item).title;
-    return [{ at, item: { id: item.id, platform: item.platform, title, time: clock.format(at), url: item.result?.url ?? "" } }];
+    return [{ at, item: { id: item.id, platform: item.platform, title, time: clock.format(at), url: item.result?.url ?? "",
+      ...(item.result?.note && { note: item.result.note }) } }];
   }).sort((a, b) => a.at.getTime() - b.at.getTime()).map(({ item }) => item);
 }
 

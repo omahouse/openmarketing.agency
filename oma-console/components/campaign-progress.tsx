@@ -18,6 +18,7 @@ import { markdownText } from "@/lib/workspace-document";
 import { describeSchedule } from "@/lib/job-schedule";
 import { relativeTime } from "@/lib/relative-time";
 import { Cushion } from "@/components/design-system";
+import { PublicationNote } from "@/components/publication-note";
 import { taskFailureLine } from "@/lib/campaign-overview";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -269,6 +270,7 @@ export function CampaignProgress({ campaign, agents, kanban, group }: {
                   <strong>{label(item.platform)}</strong>
                   <span>{item.account}</span>
                   <span className="campaign-progress-pill" data-state={item.status}>{label(item.status)}</span>
+                  <PublicationNote note={item.note} />
                 </li>)}
               </ul>}
             {snapshot.publications.state === "ready" && snapshot.publications.skipped > 0 &&

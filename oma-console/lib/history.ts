@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { deliveryCardPublication, taskTitle } from "./campaign-overview";
 import { platformName } from "./publication-labels";
+import { publicationNoteField, publishedNote } from "./publication-note";
 
 export const historyEvents = ["approved", "posted", "opened_pull_request", "failed", "dropped", "rejected", "cancelled",
   "skipped", "restored", "answered", "resolved", "finished"] as const;
@@ -41,12 +42,13 @@ export const historyItem = z.object({
   actor: z.enum(["person", "oma"]), by: z.string().max(200).nullish(),
   campaign_id: z.string().min(1).max(64), campaign_name: z.string().max(200),
   publication: publication.nullish(), task: task.nullish(), reason: z.string().max(2000).nullish(),
-  remade_as: remake.nullish(),
+  // On what went out: the publisher's sentence for the owner when it went out in another form than approved.
+  note: publicationNoteField,
 }).transform((value) => ({
   key: value.key, at: value.at, event: value.event, actor: value.actor, by: value.by ?? "",
   campaignId: value.campaign_id, campaignName: value.campaign_name || value.campaign_id,
   publication: value.publication ?? undefined, task: value.task ?? undefined, reason: value.reason ?? "",
-  ...(value.remade_as && { remadeAs: value.remade_as }),
+  ...publishedNote(value.event === "posted" || value.event === "opened_pull_request", value.note),
 }));
 export type HistoryItem = z.output<typeof historyItem>;
 export type HistoryPage = { items: HistoryItem[]; nextBefore: string | null; unavailable: string[]; skipped: number };

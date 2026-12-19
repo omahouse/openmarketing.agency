@@ -114,11 +114,14 @@ def test_approvals_and_what_went_out_are_listed_with_who_did_them(home, clock):
         dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
     claim = publications.claim_publication(home, "demo", PUBLISHER, draft["id"], 1)
     publications.finish_publication(home, "demo", PUBLISHER, draft["id"], 1, claim["claim_token"],
-                                    {"provider_id": "42", "url": "https://x.com/demo/status/42"})
+                                    {"provider_id": "42", "url": "https://x.com/demo/status/42",
+                                     "note": "X refused the video, so it went out as a picture."})
     rows = history.campaign_history(home)["items"]
     assert [(row["event"], row["actor"], row["by"]) for row in rows] == [("posted", "oma", None),
                                                                          ("approved", "person", "user-1")]
     assert rows[0]["publication"]["url"] == "https://x.com/demo/status/42"
+    # What went out carries the publisher's note to the owner; the approval has none.
+    assert rows[0]["note"] == "X refused the video, so it went out as a picture." and "note" not in rows[1]
     assert rows[0]["publication"]["status"] == "published" and approved["approval"]["by"] == "user-1"
     # A delete is refused once it went out, so nothing moves to the stopped posts.
     with pytest.raises(publications.PublicationError):

@@ -20,6 +20,7 @@ import { ConnectToApprove } from "@/components/connect-to-approve";
 import { CrewAvatar, Cushion, objects, roleLabel } from "@/components/design-system";
 import { CampaignChatContext, type ChatAbout } from "@/components/campaign-chat-context";
 import { LocalWhen } from "@/components/local-time";
+import { PublicationNote } from "@/components/publication-note";
 import { RunView } from "@/components/campaign-run-view";
 import { ToolSyncFailed } from "@/components/campaign-tool-sync";
 import { NativePreview, PlatformMark } from "@/components/native-preview";
@@ -694,10 +695,10 @@ function NothingWaiting({ campaignId, publications, agents, activity, progress, 
         <section className="cmp-glance" aria-label="Went out today">
           <h3 className="cmp-glance-h"><Check size={13} strokeWidth={3} aria-hidden="true" />Went out today<span className="cmp-glance-n">{out.length}</span></h3>
           <ul className="cmp-glance-list">
-            {out.map(({ id, platform, title, time, url }) => (
+            {out.map(({ id, platform, title, time, url, note }) => (
               <li key={id}>
                 <span className="cmp-glance-mark"><PlatformMark platform={platform} size={14} /></span>
-                <span className="cmp-glance-what">{title}</span>
+                <span className="cmp-glance-what">{title}<PublicationNote note={note} as="span" /></span>
                 <span className="cmp-glance-when">{time}</span>
                 {url ? <a className="cmp-link" href={url} target="_blank" rel="noreferrer">View</a>
                   : <Link className="cmp-link" href={approvalPath(campaignId, id)}>View</Link>}

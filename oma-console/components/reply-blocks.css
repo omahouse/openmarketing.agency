@@ -292,6 +292,7 @@
 .rb-row-text :is(strong, small) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; }
 .rb-row-text strong { color: var(--chat-ink); font-size: 13.5px; font-weight: 600; line-height: 18px; }
 .rb-row-text small { color: var(--chat-muted); font-size: 12.5px; line-height: 16px; }
+.rb-row-text > .ds-oma-note { margin-top: 4px; font-size: 12.5px; }
 :is(.rb-oma, .rb-post) .rb-row-go {
   display: inline-flex;
   align-items: center;
