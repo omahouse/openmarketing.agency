@@ -38,7 +38,8 @@ SOURCE_READS = {
               "visits over a date range with referrer and bot flag, so clicks per link, per tag and per day.",
     "google-analytics": "GA4 reports: sessions, users, engagement, events and conversions, landing pages, and traffic "
                         "filtered by source, medium or campaign (for example utm_source=newsletter).",
-    "google-search-console": "Search Console: clicks, impressions, CTR and position by query and page.",
+    "google-search-console": "Search Console: clicks, impressions, CTR and position by query and page; and, through "
+                             "URL Inspection, whether each named page is in Google's index.",
     PUBLICATIONS: "OMA's own record of this campaign's publications: for each one its kind, platform, status, "
                   "author, and when it was created, approved (by a person or automatically), scheduled and published. "
                   "OMA saves two daily counts itself, `published` and `drafts_created` (unit count); for anything "
@@ -99,6 +100,7 @@ Reply with one JSON object and nothing else:
 Rules: 3 to 10 measures, 1 to 4 of them headline. Use only connected tools or a built-in source as a source; \
 put a measure the goals ask for but no connected tool can supply under gaps, with what would make it measurable. \
 An oma-play measure uses one of the metrics that source lists, with its unit and window: the play saves it itself. \
+Each number gets one measure: never two measures with the same source, metric and window. \
 An oma-publications measure can use only the publication fields listed for that source; a measure that needs \
 anything else, such as a campaign file or the date a fact was checked, goes under gaps too. \
 Prefer rates and outcomes over raw volume, and per-send or 28-day windows over all-time totals. Never invent a \
@@ -140,16 +142,21 @@ def _agent(home: Path, agent_id: str) -> dict:
             "description": str(record.get("description", ""))[:400]}
 
 
-def _play_kpi_block(home: Path, config: dict) -> dict:
-    """The `kpis` mapping of the play the campaign was made from, or {} without one."""
+def _play_file(home: Path, config: dict) -> dict:
+    """The play.yaml of the play the campaign was made from, or {} without one."""
     from hermes_cli.oma_campaigns.kickoff import campaign_play, play_dir
 
     play = campaign_play(home, config)
     folder = play_dir(home, play) if play else None
     try:
-        kpis = read_mapping(folder / "play.yaml").get("kpis") if folder else None
+        return read_mapping(folder / "play.yaml") if folder else {}
     except (OSError, ValueError):
         return {}
+
+
+def _play_kpi_block(home: Path, config: dict) -> dict:
+    """The `kpis` mapping of the play the campaign was made from, or {} without one."""
+    kpis = _play_file(home, config).get("kpis")
     return kpis if isinstance(kpis, dict) else {}
 
 
@@ -300,6 +307,14 @@ def validate(plan, ctx: dict) -> dict:
         raise MonitoringError("Each measure needs a unique `id`.")
     if not 1 <= sum(measure["headline"] for measure in measures) <= MAX_HEADLINE:
         raise MonitoringError(f"Mark 1 to {MAX_HEADLINE} measures as headline.")
+    # Two measures with the same source, metric and window read the same saved rows: the owner would see one number twice.
+    first: dict[tuple, str] = {}
+    for measure in measures:
+        key = (measure["source"], measure["metric"], measure["window"])
+        if key in first:
+            raise MonitoringError(f"`{first[key]}` and `{measure['id']}` both measure `{measure['metric']}` from "
+                                  f"{measure['source']} ({measure['window']}): keep one.")
+        first[key] = measure["id"]
     gaps = plan.get("gaps", [])
     if not isinstance(gaps, list) or len(gaps) > MAX_GAPS:
         raise MonitoringError(f"`gaps` must be a list of at most {MAX_GAPS}.")
@@ -336,21 +351,26 @@ def read_plan(home: Path, campaign_id: str) -> dict | None:
 def save_plan(home: Path, campaign_id: str, plan: dict, digest: str) -> dict:
     directory, config = _campaign(home, campaign_id)
     record = {**plan, "campaign_id": campaign_id, "context": digest,
-              "play_numbers": _offered_numbers(home, campaign_id, config),
+              **_play_offer(home, campaign_id, config),
               "created_at": datetime.now(UTC).isoformat(timespec="seconds")}
     atomic_write_text(_member(directory, PLAN_FILE), json.dumps(record, ensure_ascii=False, indent=2) + "\n")
     return record
 
 
-def _offered_numbers(home: Path, campaign_id: str, config: dict) -> list[str]:
-    return sorted(number["metric"] for number in play_numbers(home, {"id": campaign_id, **config}))
+def _play_offer(home: Path, campaign_id: str, config: dict) -> dict:
+    """What the campaign's play gave the plan: its version and its own numbers."""
+    version = _play_file(home, {"id": campaign_id, **config}).get("version")
+    return {"play_version": version if isinstance(version, int) and not isinstance(version, bool) else None,
+            "play_numbers": sorted(number["metric"] for number in play_numbers(home, {"id": campaign_id, **config}))}
 
 
-def play_numbers_changed(home: Path, campaign_id: str, plan: dict) -> bool:
-    """The play's own numbers differ from those offered when the plan was written: an update of the play added or
-    removed some, and a running campaign needs a new plan to measure them."""
+def play_changed(home: Path, campaign_id: str, plan: dict) -> bool:
+    """The campaign's play is not the one the plan was written from: an update gave it a new version (new KPIs) or
+    other numbers of its own, and a running campaign needs a new plan to follow it."""
     _, config = _campaign(home, campaign_id)
-    return sorted(plan.get("play_numbers") or []) != _offered_numbers(home, campaign_id, config)
+    now = _play_offer(home, campaign_id, config)
+    return (sorted(plan.get("play_numbers") or []) != now["play_numbers"]
+            or plan.get("play_version") != now["play_version"])
 
 
 def move_to_gap(home: Path, campaign_id: str, measure_id: str, reason: str) -> dict:

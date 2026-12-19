@@ -1,5 +1,5 @@
 id: technical-seo-sweep
-version: 7
+version: 8
 name: Technical SEO
 summary: Read every host of the site the way search engines and AI crawlers do, every day; keep one list of the faults that take pages out of search or confuse it; fix each cause in the source (a pull request, a setting in a connected tool, or exact steps for the owner); and count a fix only when the live page is right and Google agrees.
 ideas: [21]
@@ -95,8 +95,8 @@ jobs:
     max_items: 40
 
 kpis:
-  leading: ["Open P0 issues (target: none)", "Issues live, by the script's own test", "Share of sitemap pages that open and are their own main address"]
-  lagging: ["Fixes confirmed by Google", "Key pages in Google's index", "Search visits to pages that were blocked before"]
+  leading: ["Open P0 issues, target none (p0_open)", "Issues live, by the script's own test (issues_live)", "Share of sitemap pages that open and are their own main address"]
+  lagging: ["Fixes confirmed by Google (issues_confirmed)", "Key pages in Google's index, from URL Inspection of the key pages (key_pages_indexed)", "Search visits to pages that were blocked before"]
   targets: after_baseline
   baseline_weeks: 2
   from_play:
