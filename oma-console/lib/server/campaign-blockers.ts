@@ -1,6 +1,6 @@
 /** The tasks on a campaign's board that stopped and wait for someone, each with the reason its agent gave. */
 
-import { deliveryCardPublication, isPlain, isRunFailure, taskTitle, type CampaignBlocker } from "../campaign-overview";
+import { deliveryCardPublication, isPlain, isRunFailure, taskTitle, type CampaignBlocker, type DeliveryCard } from "../campaign-overview";
 import { clip } from "../onboarding-findings";
 import { blockedReason, type TaskBoard, type TaskDetail, type TaskThread } from "../tasks";
 import { readCampaignPublication } from "./agent-publications";
@@ -82,11 +82,16 @@ export function taskThread(detail: TaskDetail | undefined): TaskThread {
   };
 }
 
-/** A task's title in words: a delivery card is named for its post, read from the campaign; other titles stay. */
-export async function namedTitle(campaignId: string | undefined, title: string, publication = readCampaignPublication) {
+/**
+ * A task as a person reads it: a delivery card is named for its post, read from the campaign, and while its publisher
+ * holds the claim it carries the publication, so the owner can choose not to publish it. Other titles stay.
+ */
+export async function namedCard(campaignId: string | undefined, title: string, publication = readCampaignPublication):
+  Promise<{ title: string; delivery?: DeliveryCard }> {
   const id = deliveryCardPublication(title);
   const item = id && campaignId ? await publication(campaignId, id).catch(() => null) : null;
-  return taskTitle(title || "Untitled task", item);
+  return { title: taskTitle(title || "Untitled task", item),
+    ...(item && campaignId && item.status === "publishing" && { delivery: { campaignId, id: item.id, revision: item.revision } }) };
 }
 
 export async function readCampaignBlockers(campaign: { id: string; board: string }, load = listWorkspaceTasks,
@@ -97,11 +102,11 @@ export async function readCampaignBlockers(campaign: { id: string; board: string
     if (found.unavailable) return { items: [], more: 0, error: "Couldn’t read the campaign’s board, so some tasks that need you may be missing." };
     const blocked = found.tasks.filter(({ status }) => status === "blocked");
     const items = await Promise.all(blocked.slice(0, shown).map(async (task) => {
-      const [detail, title] = await Promise.all([read(found.slug, task.id).catch(() => undefined),
-        namedTitle(campaign.id, task.title, publication)]);
+      const [detail, named] = await Promise.all([read(found.slug, task.id).catch(() => undefined),
+        namedCard(campaign.id, task.title, publication)]);
       const reason = (detail && blockedReason({ blockReason: detail.blockReason, failure: task.failure }))
         || detail?.userSummary?.trim() || firstParagraph(detail?.body) || blockedReason({ blockReason: "", failure: task.failure });
-      return { board: found.slug, id: task.id, title, assignee: task.assignee,
+      return { board: found.slug, id: task.id, ...named, assignee: task.assignee,
         ...blockerText(detail, reason, task.failure), ...taskThread(detail), ...(detail?.block && { block: detail.block }) };
     }));
     return { items, more: Math.max(0, blocked.length - shown) };

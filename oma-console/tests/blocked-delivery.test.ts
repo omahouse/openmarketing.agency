@@ -109,11 +109,18 @@ test("lists a blocked delivery as held on its owner, retries it at a time and dr
     scheduled_at: "2035-01-02T09:30:00+05:45" });
   assert.equal(again.revision, 1);
   await dropCampaignPublication("demo", id, { revision: 1, approver: "owner", result_digest: digest });
+  // A delivery card that asks the owner is dropped by its open question: "Don't publish it".
+  await dropCampaignPublication("demo", id, { revision: 1, approver: "owner", block_event: 12 });
   const posted = calls.filter(({ method }) => method === "POST");
-  assert.deepEqual(posted.map(({ path }) => path), [
-    `/workspace/campaigns/demo/publications/${id}/retry`, `/workspace/campaigns/demo/publications/${id}/drop`]);
+  assert.deepEqual(posted.map(({ path }) => path), [`/workspace/campaigns/demo/publications/${id}/retry`,
+    `/workspace/campaigns/demo/publications/${id}/drop`, `/workspace/campaigns/demo/publications/${id}/drop`]);
   assert.deepEqual(posted[0].body, { revision: 1, approver: "owner", result_digest: digest, scheduled_at: "2035-01-02T09:30:00+05:45" });
   assert.deepEqual(posted[1].body, { revision: 1, approver: "owner", result_digest: digest });
+  assert.deepEqual(posted[2].body, { revision: 1, approver: "owner", block_event: 12 });
+  for (const named of [{ result_digest: digest, block_event: 12 }, { block_event: -1 }, {}]) {
+    await assert.rejects(dropCampaignPublication("demo", id, { revision: 1, approver: "owner", ...named }),
+      (error: unknown) => error instanceof WorkspaceRequestError && error.status === 422, "one way to name it, and a real one");
+  }
   await assert.rejects(retryCampaignPublication("demo", id, { revision: 1, approver: "owner", result_digest: "stale" }),
     (error: unknown) => error instanceof WorkspaceRequestError && error.status === 422);
 

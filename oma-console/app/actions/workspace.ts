@@ -268,6 +268,13 @@ export async function updateCampaignPublicationAction(
     if (operation === "retry" || operation === "drop") {
       const scheduledAt = form.get("scheduled_at");
       const blocked = { revision: reviewed.revision, approver: user.id, result_digest: form.get("result_digest") };
+      // A delivery card that asks the owner is dropped by its open question: "Don't publish it".
+      const question = publicationVersion(form.get("block_event"));
+      if (operation === "drop" && question !== undefined) {
+        await dropCampaignPublication(campaignId, publicationId,
+          { revision: reviewed.revision, approver: user.id, block_event: question });
+        return { message: "It won’t go out. History shows you stopped it." };
+      }
       if (operation === "drop") {
         await dropCampaignPublication(campaignId, publicationId, blocked);
         return { message: "Dropped. The campaign can fill its place." };

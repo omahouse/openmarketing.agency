@@ -82,6 +82,18 @@ export function listingAsk(publications: CampaignPublication[]): ListingAsk | un
   };
 }
 
+/** The publication a blocked delivery card is for, while its publisher holds the claim: the owner can drop it. */
+export type DeliveryCard = { campaignId: string; id: string; revision: number };
+
+/** What the owner confirms before dropping a delivery card that asks them. */
+export const dontPublishQuestion = "Don’t publish this? It won’t go out, the card closes, and History shows you stopped it.";
+
+/** The form fields that drop a delivery card that asks the owner: its revision and the open question they saw, so a
+ * stale click is refused. */
+export function dontPublishFields(delivery: DeliveryCard, blockEvent: number) {
+  return { operation: "drop", revision: String(delivery.revision), block_event: String(blockEvent) };
+}
+
 /** A task on the campaign's board that stopped until someone answers it. */
 export type CampaignBlocker = {
   board: string;
@@ -97,6 +109,8 @@ export type CampaignBlocker = {
   reason: string;
   /** The open blocker an answer must match, when it started and the answers its agent offered; absent when it couldn't be read. */
   block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null };
+  /** A publisher's delivery card that holds its claim: the owner can always choose not to publish it. */
+  delivery?: DeliveryCard;
 } & TaskThread;
 
 /** A publication that can't go further without the reviewer, other than a post or reply to approve. */

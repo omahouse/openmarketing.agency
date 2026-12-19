@@ -12,11 +12,13 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, CalendarClock, Check, ChevronDown, Coins, KeyRound, Plug, RotateCcw, SkipForward, Upload, X } from "lucide-react";
 
 import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
+import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { NativePreview } from "@/components/native-preview";
 import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import { agentDisplayName } from "@/lib/agent-name";
+import { dontPublishFields, dontPublishQuestion } from "@/lib/campaign-overview";
 import { campaignPath, taskPath } from "@/lib/console-links";
 import { platformName } from "@/lib/publication-labels";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
@@ -77,7 +79,7 @@ export function TaskBlocker({ task, head, onDone, fix }: {
   const router = useRouter();
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState("");
-  const { board, id, title, summary, stopped, reason, details, previews, block, assignee } = task;
+  const { board, id, title, summary, stopped, reason, details, previews, block, assignee, delivery } = task;
   const options = stopped ? [] : block?.options ?? [];
   const questions = stopped ? [] : block?.questions ?? [];
   // Tools the task waits for the person to connect: OMA resumes it once they are, so connecting is the whole answer.
@@ -101,6 +103,14 @@ export function TaskBlocker({ task, head, onDone, fix }: {
   const answer = (key: string, choice: { option: number } | { body: string }, done: string) => block
     ? settle(key, () => answerBlockedTask(board, id, block.event, choice), done)
     : (setError("Refresh the page, then answer this task."), Promise.resolve(false));
+  // A delivery card the publisher blocked to ask the owner: whatever it offers, the owner can choose not to publish it.
+  const dontPublish = () => {
+    if (!delivery || !block || !window.confirm(dontPublishQuestion)) return;
+    const form = new FormData();
+    for (const [key, value] of Object.entries(dontPublishFields(delivery, block.event))) form.set(key, value);
+    void settle("drop", () => updateCampaignPublicationAction(delivery.campaignId, delivery.id, {}, form),
+      `“${title}” won’t go out. History shows you stopped it.`);
+  };
 
   return <>
     {head}
@@ -138,6 +148,10 @@ export function TaskBlocker({ task, head, onDone, fix }: {
     {questions.length > 0 && <BlockQuestionsForm questions={questions} busy={Boolean(busy)}
       onSend={(body, skipped) => answer("form", { body }, skipped ? `Skipped. ${agent} carries on without the answers.`
         : `Sent your answers to ${agent}.`)} />}
+    {delivery && block && <div className="ap-acts">
+      <button type="button" className="qb" disabled={Boolean(busy)} onClick={dontPublish}>
+        <SkipForward size={15} aria-hidden="true" />{busy === "drop" ? "Stopping…" : "Don’t publish it"}</button>
+    </div>}
     <AskBox label={`Tell ${agent} something else`} placeholder={stopped ? `Or tell ${agent} what to do differently`
       : options.length || questions.length || tools.length ? `Or tell ${agent} something else` : `Tell ${agent} what to do`}
       busy={Boolean(busy)} maxLength={maxTaskComment}
