@@ -1732,9 +1732,10 @@ def campaign_publications(root, campaign_id, query="", *, publication_id=None, r
         "restore": (pub.restore_publication, {"approver"}, set()),
         "posted": (pub.person_posted, {"revision", "approver"}, {"url"}),
         "edit": (pub.edit_publication, {"revision", "approver", "text"}, {"title"}),
-        # A blocked delivery: try the same approved copy again (now, or at scheduled_at), or drop it.
+        # A blocked delivery: try the same approved copy again (now, or at scheduled_at), or drop it. A drop names the
+        # error it answers (result_digest), or the open question of a card that still holds its claim (block_event).
         "retry": (retry.retry_blocked_publication, {"revision", "approver", "result_digest"}, {"scheduled_at"}),
-        "drop": (retry.drop_blocked_publication, {"revision", "approver", "result_digest"}, set()),
+        "drop": (retry.drop_blocked_publication, {"revision", "approver"}, {"result_digest", "block_event"}),
     }
     try:
         if publication_id is not None:

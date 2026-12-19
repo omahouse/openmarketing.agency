@@ -397,3 +397,53 @@ def test_only_an_answer_from_the_owner_lets_the_publisher_drop_it(bundle, clock)
     # Refused tries change nothing: the claim still records a plain error, which waits for the owner.
     failed = publications.finish_publication(*finish, {"error": "Skipped."})
     assert failed["status"] == "failed" and publications._awaits_owner(failed["status"], failed["result"])
+
+
+def _open_question(task: str) -> int:
+    with connect_closing(board=BOARD) as conn:
+        event = kanban_db.latest_block_event(conn, task)
+    return event["id"] if event else 0
+
+
+def test_the_owner_drops_a_card_that_asks_them_whatever_answers_it_offers(bundle, clock):
+    home = _campaign(bundle)
+    approved, token = _asked_and_answered(home, None)
+    task = approved["task_id"]
+    drop = {"revision": 1, "approver": "owner@example.com", "block_event": _open_question(task)}
+    dropped = campaign_publications(home / "oma", "demo", publication_id=approved["id"], operation="drop", request=drop)
+    assert dropped["status"] == "failed"
+    assert dropped["result"] == {"error": "The page is built with Elementor.", "dropped_by": "owner@example.com",
+                                 "dropped_at": "2035-01-01T00:00:00+00:00"}
+    assert not publications._awaits_owner(dropped["status"], dropped["result"])
+    assert _card(task).status == "done"
+    assert "delivery_state" not in _listed(home, approved["id"])
+    # The claim is released: the stopped run can record nothing more, and a second click is refused.
+    with pytest.raises(publications.PublicationError, match="does not own"):
+        publications.finish_publication(home, "demo", PUBLISHER, approved["id"], 1, token, {"provider_id": "1"})
+    with pytest.raises(WorkspaceError, match="no longer waiting"):
+        campaign_publications(home / "oma", "demo", publication_id=approved["id"], operation="drop", request=drop)
+
+
+def test_a_drop_by_question_needs_the_open_question_of_a_card_that_still_holds_its_claim(bundle, clock):
+    home = _campaign(bundle)
+    approved, _token = _asked_and_answered(home, None)
+    event = _open_question(approved["task_id"])
+    request = {"revision": 1, "approver": "owner"}
+    with pytest.raises(WorkspaceError, match="no longer waiting"):
+        campaign_publications(home / "oma", "demo", publication_id=approved["id"], operation="drop",
+                              request={**request, "block_event": event + 1})
+    for both in ({}, {"block_event": event, "result_digest": "0" * 64}):
+        with pytest.raises(WorkspaceError, match="result_digest or by its card's block_event"):
+            campaign_publications(home / "oma", "demo", publication_id=approved["id"], operation="drop",
+                                  request={**request, **both})
+    # A delivery that stopped on an error is still dropped by that error's digest, not by its card's question.
+    blocked = _blocked(home)
+    with pytest.raises(WorkspaceError, match="no longer waiting"):
+        campaign_publications(home / "oma", "demo", publication_id=blocked["id"], operation="drop",
+                              request={**request, "block_event": _open_question(blocked["task_id"])})
+    # A card that runs again (the owner answered) has no open question to drop it by.
+    answered, _token = _asked_and_answered(home, "Turn on Elementor editing")
+    with pytest.raises(WorkspaceError, match="no longer waiting"):
+        campaign_publications(home / "oma", "demo", publication_id=answered["id"], operation="drop",
+                              request={**request, "block_event": _open_question(answered["task_id"])})
+    assert _listed(home, approved["id"])["status"] == "publishing"
