@@ -7,7 +7,7 @@
 import { createParser, isElementNode, type ElementNode, type LibrarySpec } from "@openuidev/lang-core";
 
 import { observationColumns } from "../analytics";
-import { observationQueryStatement } from "../observation-dashboard";
+import { dateFilterStatement, observationQueryStatement } from "../observation-dashboard";
 import spec from "./analytics-library.spec.json";
 import { measurementLabel, rankedField, shortSourceName, snapshotGroups, sourceName, type MeasurementField, type SnapshotGroup } from "./campaign-observations";
 import { repairProgram } from "./openui-repair";
@@ -32,8 +32,6 @@ export const valueFormats = ["number", "compact", "currency", "currency-compact"
 const seriesTypes = ["line", "area", "bar"] as const;
 const textKinds = ["primary", "text"] as const;
 const numberKinds = ["number", "bar"] as const;
-
-export const dateFilterStatement = 'filters = FilterBar([SelectFilter($dateRange, [{value: "7d", label: "Last 7 days"}, {value: "28d", label: "Last 28 days"}], "Observation period")])';
 
 type Props = Record<string, unknown>;
 type Node = ElementNode;

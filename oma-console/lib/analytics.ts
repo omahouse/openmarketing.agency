@@ -2,8 +2,20 @@
 
 import { z } from "zod";
 
-export const analyticsDateRange = z.enum(["7d", "28d"]);
+/** The periods a reader can pick. Slow results (search, AI answers) need months, so "Since start" shows all of it. */
+export const analyticsDateRanges = [
+  { value: "7d", label: "Last 7 days", days: 7 },
+  { value: "28d", label: "Last 28 days", days: 28 },
+  { value: "90d", label: "Last 90 days", days: 90 },
+  { value: "all", label: "Since start", days: null },
+] as const;
+export const analyticsDateRange = z.enum(["7d", "28d", "90d", "all"]);
 export type AnalyticsDateRange = z.infer<typeof analyticsDateRange>;
+
+/** Days a range covers, or null for everything saved. */
+export function rangeDays(range: AnalyticsDateRange) {
+  return analyticsDateRanges.find((option) => option.value === range)?.days ?? null;
+}
 export const legacyAnalyticsQueryTool = "workspace_activity";
 export const observationQueryTool = "campaign_observations";
 export const observationColumns = ["source", "account", "metric", "period", "value", "dimensions"] as const;

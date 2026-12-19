@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AnalyticsDateRange, AnalyticsReport, AnalyticsView } from "../analytics";
 import { getDb, writeTransaction } from "../db";
+import { withCurrentDateRanges } from "../observation-dashboard";
 import { loadAgentWorkspace, workspaceRequest, WorkspaceRequestError } from "./agent-workspace";
 import { analyticsQueryResult, summarizeAnalytics } from "./analytics-data";
 import { dashboardOutline, dashboardSystemPrompt, validateAnalyticsProgram } from "./analytics-program";
@@ -64,8 +65,9 @@ function readLayout(key: AnalyticsKey) {
     : savedDashboard.safeParse(layout).data;
   if (!dashboard) return { report: null, generating, measurementFields: [] };
   const { measurementFields = [], ...saved } = dashboard;
-  // Dashboards saved before stat cards were compacted get the same layout when read.
-  const report = "dataSource" in saved && saved.dataSource === "observations" ? polishDashboard(saved, measurementFields) : saved;
+  // Dashboards saved before stat cards were compacted, or with fewer date ranges, get the same layout when read.
+  const report = "dataSource" in saved && saved.dataSource === "observations"
+    ? polishDashboard({ ...saved, source: withCurrentDateRanges(saved.source) }, measurementFields) : saved;
   return { report: { ...report, generatedAt: Number(row.generated_at) }, generating, measurementFields };
 }
 

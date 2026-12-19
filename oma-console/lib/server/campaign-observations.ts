@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import type { AnalyticsDateRange, ObservationQueryResult } from "../analytics";
+import { rangeDays, type AnalyticsDateRange, type ObservationQueryResult } from "../analytics";
 import { workspaceRequest, WorkspaceRequestError } from "./agent-workspace";
 
 const observation = z.object({
@@ -218,13 +218,16 @@ function dimensionLabel(dimensions: Record<string, unknown>) {
 
 function observationWindow(range: AnalyticsDateRange, now: number) {
   const today = Math.floor(now / day) * day;
-  const days = range === "7d" ? 7 : 28;
+  const days = rangeDays(range);
   return new URLSearchParams({
-    start: new Date(today - (days - 1) * day).toISOString(),
+    ...(days !== null && { start: new Date(today - (days - 1) * day).toISOString() }),
     end: new Date(today + day).toISOString(),
     limit: "100",
   });
 }
+
+/** Charts read at most this many pages of 100 records: years of weekly totals, months of daily ones. */
+const historyPages = 10;
 
 function* valueLeaves(value: Observation["value"], path: ValuePath = []): Generator<{ path: ValuePath; numeric: boolean }> {
   if (Array.isArray(value)) {
@@ -323,7 +326,7 @@ function periodsOf(rows: Observation[], field: MeasurementField) {
 
 const unitNotes: Record<string, string> = { count: "", ratio: "Share from 0 to 1", percent: "Percent" };
 
-function projectMeasurements(rows: Observation[], fields: MeasurementField[]) {
+function projectMeasurements(rows: Observation[], fields: MeasurementField[], range?: AnalyticsDateRange) {
   if (!fields.length) return {};
   return Object.fromEntries(fields.map((field) => {
     const periods = periodsOf(rows, field);
@@ -338,8 +341,10 @@ function projectMeasurements(rows: Observation[], fields: MeasurementField[]) {
       display.push(value !== null && typeof value !== "object" ? String(value) : null);
     }
     const last = periods.at(-1);
-    // The change baseline is the newest earlier period that doesn't overlap the latest one.
-    const before = last && periods.findLastIndex((period) => period.end <= last.start);
+    // The change baseline is the newest earlier period that doesn't overlap the latest one; since the start, the
+    // oldest one, so each tile shows how far the number came over the campaign.
+    const earlier = (period: Period) => last !== undefined && period.end <= last.start;
+    const before = last && (range === "all" ? periods.findIndex(earlier) : periods.findLastIndex(earlier));
     const previous = before !== undefined && before >= 0 ? values[before] : null;
     const span = last ? Math.round((last.end - last.start) / day) : 0;
     const window = span > 1 ? `${span}-day total` : span === 1 ? "Daily value" : "";
@@ -371,12 +376,24 @@ function projectSnapshots(measurements: ReturnType<typeof projectMeasurements>, 
 export async function queryCampaignObservations(
   id: string, range: AnalyticsDateRange, fields: MeasurementField[] = [], now = Date.now(),
 ): Promise<ObservationQueryResult> {
-  const page = await readCampaignObservations(id, observationWindow(range, now));
-  return observationQueryResult(page, fields);
+  const filters = observationWindow(range, now);
+  const page = await readCampaignObservations(id, filters);
+  // The table shows the newest page; the charts and tiles read every saved period of the range.
+  const history = [...page.observations];
+  let cursor = page.next_cursor;
+  for (let read = 1; cursor !== null && fields.length && read < historyPages; read++) {
+    const older = await readCampaignObservations(id, new URLSearchParams([...filters, ["before", String(cursor)]]));
+    history.push(...older.observations);
+    cursor = older.next_cursor;
+  }
+  return observationQueryResult(page, fields, { history, range });
 }
 
 /** Project a page of saved observations into the live query's datasets. */
-export function observationQueryResult(page: Pick<z.infer<typeof observationPage>, "observations" | "last_collected_at" | "next_cursor">, fields: MeasurementField[] = []): ObservationQueryResult {
+export function observationQueryResult(
+  page: Pick<z.infer<typeof observationPage>, "observations" | "last_collected_at" | "next_cursor">,
+  fields: MeasurementField[] = [], { history, range }: { history?: Observation[]; range?: AnalyticsDateRange } = {},
+): ObservationQueryResult {
   const rows = page.observations;
   const countsBySource = new Map<string, number>();
   const source = rows.map((row) => {
@@ -388,7 +405,7 @@ export function observationQueryResult(page: Pick<z.infer<typeof observationPage
     : page.next_cursor ? "Showing the 100 newest observations in this period."
       : `${rows.length} saved observation${rows.length === 1 ? "" : "s"} in this period.`;
 
-  const measurements = projectMeasurements(rows, fields);
+  const measurements = projectMeasurements(history ?? rows, fields, range);
   return {
     lastCollectedAt: page.last_collected_at,
     sources: {
