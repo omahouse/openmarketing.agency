@@ -295,3 +295,44 @@ def test_analyst_cards_move_unreachable_measures_to_gaps_instead_of_asking_the_o
         assert "analytics-plan-gap news <measure-id> --reason" in body
         assert "Don't open a card for it, and don't ask the owner to add tracking." in body
     assert "goes under gaps too" in monitoring.SYSTEM_PROMPT
+
+
+def test_planner_reads_the_kpis_of_the_play_the_campaign_came_from(home):
+    play = home / "oma/plays/digest-play"
+    play.mkdir(parents=True)
+    (play / "play.yaml").write_text(safe_dump({"kpis": {
+        "leading": ["Visits from tracked links (issue_visits)"], "lagging": ["Signups from the issue (issue_signups)"],
+        "targets": "after_baseline", "baseline_weeks": 4}}), encoding="utf-8")
+    assert "kpis" not in monitoring.context(home, "news")["campaign"]
+    record = home / "oma/campaigns/news/config.yaml"
+    record.write_text(safe_dump({**CONFIG, "play": "digest-play"}), encoding="utf-8")
+    assert monitoring.context(home, "news")["campaign"]["kpis"] == {
+        "leading": ["Visits from tracked links (issue_visits)"], "lagging": ["Signups from the issue (issue_signups)"]}
+    assert "exactly that name as the measure's `metric`" in monitoring.SYSTEM_PROMPT
+
+
+def test_a_running_campaign_without_a_plan_gets_one_however_it_was_started(home, monkeypatch):
+    """The default agent starts campaigns with `lifecycle <id> resumed`, which never passes through Workspace."""
+    started = []
+    monkeypatch.setattr(monitoring_plan, "_TRIED", {})
+    monkeypatch.setattr(monitoring_plan, "_ERRORS", {})
+    monkeypatch.setattr(monitoring_plan, "plan_in_background",
+                        lambda root, campaign_id, complete: started.append(campaign_id))
+    record = home / "oma/campaigns/news/config.yaml"
+    root = home / "oma"
+
+    def config(**changes):
+        record.write_text(safe_dump({**CONFIG, "installation_state": "installed", **changes}), encoding="utf-8")
+
+    config(lifecycle_state="paused")
+    assert monitoring_plan.plan_missing(root, lambda root: None) == [] and started == []
+    config(lifecycle_state="resumed")
+    assert monitoring_plan.plan_missing(root, lambda root: None) == ["news"]
+    # A plan that failed waits an hour; one that is saved is never asked for again.
+    monitoring_plan._ERRORS["news"] = "The default agent's model request failed."
+    assert monitoring_plan.plan_missing(root, lambda root: None) == []
+    monitoring_plan._TRIED["news"] -= monitoring_plan._RETRY_SECONDS
+    assert monitoring_plan.plan_missing(root, lambda root: None) == ["news"]
+    monitoring.save_plan(home, "news", monitoring.validate(PLAN, monitoring.context(home, "news")), "digest")
+    monitoring_plan._ERRORS.clear()
+    assert monitoring_plan.plan_missing(root, lambda root: None) == [] and started == ["news", "news"]

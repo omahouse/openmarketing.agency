@@ -3,11 +3,14 @@
 Starting a campaign runs this in the background: a plan that still matches the campaign's goals, plans,
 tools and team is kept; otherwise the default agent writes a new one, it is validated and saved, and a
 Kanban task asks the analyst to collect it. The Console can also read the plan or ask for a new one.
+A campaign can also start outside Workspace (the default agent's `lifecycle <id> resumed`), so a worker plans
+every running campaign that still has no plan.
 """
 
 import json
 import logging
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
+import time
 
 from .errors import WorkspaceError
 
@@ -102,3 +105,68 @@ def plan_in_background(root, campaign_id: str, complete, *, replace: bool = Fals
                     _ERRORS[campaign_id] = problem
     Thread(target=run, name=f"monitoring-plan-{campaign_id}", daemon=True).start()
     return {"planning": True}
+
+
+_SWEEP_SECONDS = 300
+_RETRY_SECONDS = 3600
+_TRIED: dict[str, float] = {}
+
+
+def plan_missing(root, completion) -> list[str]:
+    """Plan each running campaign that has no monitoring plan yet, however it was started. A plan that failed
+    waits an hour before the next try, so a missing model isn't asked again on every sweep."""
+    from hermes_cli.oma_campaigns.install import _campaigns_dir
+    from hermes_cli.oma_campaigns.source import _member, read_mapping
+
+    monitoring = _module()
+    home = root.parent
+    try:
+        folders = sorted(_campaigns_dir(home).iterdir())
+    except FileNotFoundError:
+        return []
+    started = []
+    for folder in folders:
+        campaign_id = folder.name
+        try:
+            if folder.is_symlink() or not folder.is_dir():
+                continue
+            config = read_mapping(_member(folder, "config.yaml"))
+            if (config.get("installation_state") != "installed"
+                    or config.get("lifecycle_state", "resumed") != "resumed"
+                    or monitoring.read_plan(home, campaign_id) is not None):
+                continue
+        except (OSError, ValueError):
+            continue
+        now = time.monotonic()
+        with _GUARD:
+            failed = campaign_id in _ERRORS
+        if failed and now - _TRIED.get(campaign_id, float("-inf")) < _RETRY_SECONDS:
+            continue
+        _TRIED[campaign_id] = now
+        try:
+            plan_in_background(root, campaign_id, completion(root))
+        except WorkspaceError:
+            continue  # Already planning.
+        started.append(campaign_id)
+    return started
+
+
+class MonitoringPlanWorker:
+    """Sweeps for running campaigns without a monitoring plan: at Workspace start, then every few minutes."""
+
+    def __init__(self, root, completion):
+        self._stop = Event()
+        self._thread = Thread(target=self._loop, args=(root, completion), name="oma-monitoring-plans", daemon=True)
+        self._thread.start()
+
+    def _loop(self, root, completion) -> None:
+        while not self._stop.is_set():
+            try:
+                plan_missing(root, completion)
+            except Exception:  # A sweep must never take Workspace down.
+                _LOG.exception("Monitoring plan sweep failed")
+            self._stop.wait(_SWEEP_SECONDS)
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join()
