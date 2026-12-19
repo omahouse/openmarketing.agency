@@ -1,0 +1,57 @@
+/** History's filters: one labelled box each, so who did it and what it was never read as one row of pills, and a
+ * campaign list that opens that campaign's History. */
+
+import assert from "node:assert/strict";
+import Module, { createRequire } from "node:module";
+import { test } from "node:test";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+// The page's server actions need a request, and these tests render without one.
+const require = createRequire(import.meta.url);
+for (const [path, exports] of Object.entries<Record<string, unknown>>({
+  "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}) },
+  "../app/actions/history.ts": { loadMoreHistoryAction: async () => ({ items: [], nextBefore: null }) },
+  "../components/use-now.ts": { useNow: () => Date.parse("2035-01-02T12:00:00Z") },
+})) {
+  const resolved = require.resolve(path);
+  const stub = new Module(resolved);
+  stub.exports = exports;
+  stub.loaded = true;
+  require.cache[resolved] = stub;
+}
+const { HistoryView } = require("../app/(console)/(workspace)/history/history-view.tsx") as
+  typeof import("../app/(console)/(workspace)/history/history-view");
+
+function render(element: ReactElement) {
+  const noop = () => {};
+  return renderToStaticMarkup(createElement(AppRouterContext.Provider, {
+    value: { back: noop, forward: noop, refresh: noop, push: noop, replace: noop, prefetch: noop, bfcacheId: "test" },
+  }, element));
+}
+
+const page = { items: [], nextBefore: null, unavailable: [], skipped: 0 };
+const viewer = { id: "user-1", email: "owner@example.com" };
+const campaigns = [{ id: "seo-blog-engine", name: "SEO blog engine" }, { id: "social", name: "Social posts" }];
+
+test("each filter is its own labelled box: campaign, who did it, and what it was", () => {
+  const html = render(createElement(HistoryView, { viewer, campaigns, first: page }));
+  const filters = html.match(/<div class="history-filters"[^]*?<\/div><\/div><\/div>/)?.[0] ?? "";
+  assert.match(filters, /<label class="history-filter" for="[^"]+"><span>Campaign<\/span><select id="[^"]+" class="ds-input">/);
+  assert.match(filters, /<option value="" selected="">All campaigns<\/option><option value="seo-blog-engine">SEO blog engine<\/option><option value="social">Social posts<\/option>/);
+  assert.match(filters, /<div class="history-filter" role="group" aria-labelledby="([^"]+)"><span id="\1">Done by<\/span><div class="history-seg"><button type="button" aria-pressed="true">Everyone<\/button><button type="button" aria-pressed="false">You<\/button><button type="button" aria-pressed="false">OMA<\/button><\/div><\/div>/,
+    "who did it: one labelled box, the chosen choice pressed");
+  assert.match(filters, /<span id="[^"]+">Show<\/span><div class="history-seg"><button type="button" aria-pressed="true">Everything<\/button><button type="button" aria-pressed="false">Posts<\/button><button type="button" aria-pressed="false">Tasks<\/button><\/div>/,
+    "what it was: its own labelled box");
+  assert.doesNotMatch(html, /history-campaigns/, "no separate row of campaign pills");
+});
+
+test("the campaign list shows the campaign being read, and is there with one campaign too", () => {
+  const chosen = render(createElement(HistoryView, { viewer, campaigns, campaign: "social", first: page }));
+  assert.match(chosen, /<option value="social" selected="">Social posts<\/option>/);
+  const one = render(createElement(HistoryView, { viewer, campaigns: campaigns.slice(0, 1), first: page }));
+  assert.match(one, /<span>Campaign<\/span><select[^>]*><option value="" selected="">All campaigns<\/option><option value="seo-blog-engine">SEO blog engine<\/option><\/select>/);
+  const none = render(createElement(HistoryView, { viewer, campaigns: [], first: page }));
+  assert.doesNotMatch(none, /<span>Campaign<\/span>/, "no campaigns, nothing to pick");
+});
