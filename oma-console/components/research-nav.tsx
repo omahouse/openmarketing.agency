@@ -5,6 +5,8 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { SearchField } from "./search-field";
+
 export type ResearchNavItem = { id: string; label: string; file: string };
 
 /** Turn a folder path such as `docs/repository/clozva-website` into a readable name like "Clozva website". */
@@ -32,8 +34,8 @@ export function ResearchNav({ items, selectedId, basePath }: { items: ResearchNa
     <nav className="research-index" aria-label="Research documents">
       <div className="research-index-heading">
         <h2>Documents <span>{items.length}</span></h2>
-        {items.length > 12 && <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-          placeholder="Filter documents" aria-label="Filter documents" />}
+        {items.length > 12 && <SearchField label="Filter documents" value={query} onChange={(event) => setQuery(event.target.value)}
+          placeholder="Filter documents" />}
       </div>
       <dl>
         {groups.map(({ folder, documents }) => (

@@ -754,7 +754,7 @@
 .campaign-progress-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .campaign-progress-tools > p { margin: 0; color: var(--muted); font-size: 0.875rem; }
 .campaign-link-button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.campaign-progress-search { width: min(100%, 18rem); min-height: 40px; margin: 0; background: var(--surface); }
+.campaign-progress-search { width: min(100%, 18rem); }
 
 .campaign-progress-tasks { overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .campaign-progress-tasks > li:last-child { border-bottom: 0; }
@@ -898,7 +898,7 @@
 .campaign-tool-picker p { margin: 0; }
 .campaign-tool-picker a { text-decoration: underline; }
 .campaign-tool-picker-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.campaign-tool-picker-controls > input { flex: 1 1 16rem; }
+.campaign-tool-picker-controls > .ds-search { flex: 1 1 16rem; width: auto; }
 .campaign-tool-picker-filter { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; }
 .campaign-tool-picker-results { display: grid; gap: 6px; max-height: 26rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .campaign-tool-picker-results > li {

@@ -11,6 +11,7 @@ import { campaignWord } from "@/app/onboarding/campaign-look";
 import { CrewStack, Cushion } from "@/components/design-system";
 import { OmaIcon } from "@/components/oma-icons";
 import { OnboardingBanner } from "@/components/onboarding-banner";
+import { SearchField } from "@/components/search-field";
 import { campaignTone } from "@/lib/campaign-tone";
 import { platformName, platformTile } from "@/lib/platform-look";
 import type { CampaignKanbanStatus } from "@/lib/server/agent-workspace";
@@ -103,11 +104,8 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
                   </button>
                 ))}
               </div>
-              <label className="camp-search">
-                <OmaIcon name="search18" />
-                <span className="sr-only">Search campaigns</span>
-                <input type="search" placeholder="Search…" value={query} onChange={(event) => setQuery(event.target.value)} />
-              </label>
+              <SearchField label="Search campaigns" className="camp-search" placeholder="Search…" value={query}
+                onChange={(event) => setQuery(event.target.value)} />
             </div>
           )}
           {brands.length === 1 && saved.length > 0 && (

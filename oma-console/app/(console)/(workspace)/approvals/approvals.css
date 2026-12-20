@@ -96,7 +96,6 @@
 .why { margin: 0; padding: 12px 14px; border-radius: 14px; background: #f6f2ec; color: var(--ds-body); font-size: 14px; line-height: 1.5; }
 .askb { display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 16px; background: var(--ds-well);
   box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.1); }
-.askb:focus-within { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
 .askb input { flex: 1; min-width: 0; height: 36px; border: 0; outline: none; background: transparent; color: var(--ds-ink); font: inherit; font-size: 14.5px; }
 .ap-send { height: 36px; padding: 0 12px; }
 .ap-account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; color: var(--ds-body); font-size: 13px; }

@@ -4,7 +4,8 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, RefreshCw, Search } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
+import { SearchField } from "./search-field";
 import { CampaignAgentActivity } from "./campaign-agent-activity";
 import { useCampaignFeed } from "./use-campaign-feed";
 import { CampaignKanban } from "./campaign-kanban";
@@ -186,11 +187,8 @@ export function CampaignProgress({ campaign, agents, kanban, group }: {
             <div className="campaign-progress-tools">
               <p>{filter === "all" ? `All ${totals.all} tasks` : `${filtered.length} of ${totals.all} tasks · ${taskGroups.find(({ id }) => id === filter)?.label}`}
                 {filter !== "all" && <> · <button type="button" className="campaign-link-button" onClick={() => choose("all")}>Show all</button></>}</p>
-              {tasks.length > 8 && <label className="search-box campaign-progress-search">
-                <Search size={15} aria-hidden="true" />
-                <input className="ds-input" type="search" value={query} placeholder="Search tasks or agents" aria-label="Search tasks"
-                  onChange={(event) => { setQuery(event.target.value); setPageSize(20); }} />
-              </label>}
+              {tasks.length > 8 && <SearchField label="Search tasks" className="campaign-progress-search" value={query}
+                placeholder="Search tasks or agents" onChange={(event) => { setQuery(event.target.value); setPageSize(20); }} />}
             </div>
             {filtered.length === 0 && <p className="campaign-progress-empty">{search ? "No tasks match this search." : "No tasks match this status."}</p>}
             <ul className="campaign-progress-tasks">

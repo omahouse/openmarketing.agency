@@ -214,7 +214,6 @@
 }
 
 
-
 .record-detail .record-structured .back-link { margin-bottom: 0; }
 
 .record-asset-grid,
@@ -395,17 +394,7 @@
 .research-index-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .research-index-heading h2 { display: flex; align-items: baseline; gap: 6px; font-size: 14px; font-weight: 650; }
 .research-index-heading h2 span { color: var(--muted); font-size: 12px; font-weight: 500; }
-.research-index-heading input {
-  width: min(100%, 16rem);
-  min-height: 32px;
-  padding: 5px 10px;
-  border: 1px solid var(--control);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-}
+.research-index-heading .ds-search { width: min(100%, 16rem); }
 .research-index dl { display: grid; gap: 8px; margin: 0; }
 .research-index dl > div { display: grid; grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr); align-items: start; gap: 4px 14px; }
 .research-index dt { padding-top: 5px; color: var(--text); font-size: 12.5px; font-weight: 650; overflow-wrap: anywhere; }

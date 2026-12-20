@@ -8,14 +8,8 @@
 .al-head p { margin: 8px 0 0; color: var(--ds-muted); font-size: 15.5px; }
 .al-head p a { color: var(--ds-link); font-weight: 700; text-decoration: none; }
 .al-head p a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.al-search {
-  display: flex; flex: none; align-items: center; gap: 8px; width: 260px; height: 42px; margin-left: auto; padding: 0 14px;
-  box-sizing: border-box; border-radius: 14px; background: var(--ds-well); color: var(--ds-faint);
-  box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.1);
-}
-.al-search:focus-within { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
-.al-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ds-ink); font: inherit; font-size: 14.5px; }
-.al-search input::-webkit-search-cancel-button { cursor: pointer; }
+/* The shared search field (SearchField), at the right of the heading. */
+.al-search { flex: none; width: 260px; margin-left: auto; }
 
 /* Type filters with counts, and the campaign filter. */
 .al-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

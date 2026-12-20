@@ -44,18 +44,8 @@
 .camp-tabs button[data-empty]:not([aria-selected="true"]) { opacity: 0.4; }
 .camp-tabs button:hover { color: #18181b; }
 .camp-tabs button:focus-visible { outline: 2px solid #276392; outline-offset: -2px; border-radius: 6px; }
-.camp-search {
-  position: relative; display: flex; align-items: center; gap: 10px; width: 223px; padding: 11px 14px; border: 1px solid #ffffffe6;
-  border-radius: 999px; background: #f4f2ee; color: #4b5862;
-  box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
-}
-.camp-search svg { flex: none; width: 18px; height: 18px; }
-.camp-search input {
-  flex: 1 0 0; min-width: 0; padding: 0; border: 0; background: none; color: #191919; font: inherit; font-size: 15px; line-height: 1.3;
-  outline: none;
-}
-.camp-search input::placeholder { color: #9aa3aa; }
-.camp-search:focus-within { border-color: #27639266; }
+/* The shared search field (SearchField), at the design's width. */
+.camp-search { flex: none; width: 223px; }
 .camp-scope { margin: 10px 0 0; color: #6e6e74; font-size: 13px; }
 .camp-scope a { color: #276392; font-weight: 600; text-decoration: none; }
 .camp-scope a:hover { text-decoration: underline; }
