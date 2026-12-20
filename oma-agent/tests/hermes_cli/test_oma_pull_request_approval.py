@@ -92,6 +92,18 @@ def test_a_pull_request_waits_for_a_person_before_the_publisher_opens_it(bundle,
         assert merge.id in spawned
 
 
+def test_a_pull_request_approved_hours_after_it_was_written_opens_at_once(bundle, clock, monkeypatch):
+    home = _campaign(bundle, "approve")
+    saved = publications.save_publication(home, "demo", AUTHOR, _pull_request())
+    # The owner reviews it the next day: a pull request has no release time to miss, so Approve is not refused.
+    monkeypatch.setattr(publications, "_now", lambda: datetime(2035, 1, 2, tzinfo=UTC).isoformat())
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    assert approved["status"] == "approved" and approved["task_id"]
+    with connect_closing(board="campaign-demo") as conn:
+        card = kanban_db.get_task(conn, approved["task_id"])
+        assert card is not None and card.status == "ready"
+
+
 def test_a_yolo_campaign_opens_its_pull_request_without_asking(bundle, clock):
     home = _campaign(bundle, "yolo")
     saved = publications.save_publication(home, "demo", AUTHOR, _pull_request())

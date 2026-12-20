@@ -283,16 +283,22 @@ export function wasDueAt(at: Date, now = new Date()) {
   return `on ${monthDay.format(at)} at ${time}`;
 }
 
+/** A pull request, a directory listing or a launch has no release time to miss: approved after its time, it goes out
+ * at once, and oma-agent approves it as it is (`_NO_RELEASE_TIME`). Any other draft's time can pass while it waits. */
+export function hasReleaseTime(item: Parameters<typeof draftShape>[0]) {
+  const shape = draftShape(item);
+  return shape !== "listing" && shape !== "launch" && shape !== "pull-request";
+}
+
 /**
  * When a draft still waiting for approval was due to go out, once that time has passed; otherwise null. Approving it
  * then sends it at once, so the reviewer hears that first and can pick a new time instead.
  */
 export function missedTime(item: CampaignPublication, now: number) {
   const at = validDate(item.scheduledAt)?.getTime() ?? null;
-  const shape = draftShape(item);
   // One the owner posts is never sent by OMA, so it has no time to miss.
   if (item.status !== "pending_approval" || at === null || at > now || personPosts(item)) return null;
-  return shape === "listing" || shape === "launch" || shape === "pull-request" ? null : at;
+  return hasReleaseTime(item) ? at : null;
 }
 
 export type WentOut = {

@@ -6,7 +6,7 @@
  */
 
 import { livePageEdit } from "@/lib/page-edit";
-import { goesOutAt, missedTime, shortWhen, wasDueAt } from "@/lib/campaign-overview";
+import { goesOutAt, hasReleaseTime, missedTime, shortWhen, wasDueAt } from "@/lib/campaign-overview";
 import {
   answersSomeone, draftChannel, draftPlace, draftShape, draftSummary, personName, sendVerb, shapeWord,
 } from "@/lib/draft-identity";
@@ -61,7 +61,8 @@ export const scheduleGraceMs = 15 * 60_000;
 /** Whether approving this draft as it is would be refused because its release time expired. */
 export function scheduleExpired(item: CampaignPublication, now: number) {
   const at = time(item.scheduledAt);
-  return item.status === "pending_approval" && item.delivery !== "person" && at !== null && at < now - scheduleGraceMs;
+  return item.status === "pending_approval" && item.delivery !== "person" && hasReleaseTime(item) && at !== null
+    && at < now - scheduleGraceMs;
 }
 
 /** In "To approve": drafts that wait for a yes, and approved "you post" ones that wait for the owner to post them. */
