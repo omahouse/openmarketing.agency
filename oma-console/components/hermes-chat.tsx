@@ -692,7 +692,7 @@ export function HermesChat({
               <img src={logos[app].src ?? undefined} alt="" />
             </span>)}
           </span>
-          <p>Get notified when drafts are ready</p>
+          <p>Get pinged when something needs your OK</p>
           <Link className="chat-notify-go" href="/settings/channels">Set up Channel →</Link>
         </div>}
         {panel?.suggestions && panel.suggestions.length > 0 && !handle && <div className="chat-suggestions" role="group" aria-label="Suggested requests">
