@@ -167,13 +167,6 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
     return on.every(({ status }) => status === "published" || status === "scheduled") ? "ready" as const : null;
   });
 
-  const earliest = Math.min(9, ...cards.map(({ minutes }) => Math.floor(minutes / 60)));
-  useEffect(() => {
-    if (body.current) body.current.scrollTop = earliest * hourHeight;
-    // Only when the week changes: moving a card mustn't scroll the board away from it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [week]);
-
   const keyOf = (item: CalendarPublication) => `${item.campaignId}/${item.id}`;
   const opened = open && calendar.publications.find((item) => keyOf(item) === open.key);
   const openCard = (item: CalendarPublication, target: HTMLElement) =>
@@ -183,6 +176,18 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
     const [hour, minutes] = formats.hm.format(new Date(minute * 60_000)).split(":").map(Number);
     return { top: boardTop + ((hour * 60 + minutes) / 60) * hourHeight, label: `${hour % 12 || 12}:${String(minutes).padStart(2, "0")}` };
   })() : null;
+
+  // The board opens on now, a third of the way down, when this week holds today; on another week, on its first card or 9 AM.
+  // It waits for the reader's own clock and time zone, which the server can't know, so the cards and the line are where they'll stay.
+  const earliest = Math.min(9, ...cards.map(({ minutes }) => Math.floor(minutes / 60)));
+  const known = minute !== null;
+  useEffect(() => {
+    const box = body.current;
+    if (!box || !known) return;
+    box.scrollTop = nowAt ? Math.max(0, nowAt.top - box.clientHeight / 3) : earliest * hourHeight;
+    // Only when the week changes or the clock is first known: moving a card, or the next minute, mustn't scroll the board.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [week, known, zone]);
   const todayColumn = today ? days.indexOf(today) : -1;
   const weekLabel = `${formats.monthDay.format(new Date(`${days[0]}T12:00:00Z`))}`;
   const monthWeeks = miniMonth(shownMonth);
