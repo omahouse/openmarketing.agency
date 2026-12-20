@@ -10,6 +10,7 @@
   flex-direction: column;
   width: 100%;
   max-width: 1028px;
+  margin-inline: auto;
   padding: 56px 58px 72px;
   color: #191919;
   font-family: var(--font);
