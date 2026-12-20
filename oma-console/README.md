@@ -17,7 +17,7 @@ npm run dev
 
 Optional settings go in `.env.local`, using [`.env.example`](.env.example) as a reference. Native development keeps `oma.sqlite` in `oma-console/data/` by default. The application creates the SQLite schema on first use. Existing schema version 3 installations can keep their database as they upgrade.
 
-If updating from a checkout with native development data under `oma/`, stop the old console and move its local `.env.local` and `data/` into `oma-console/` if those destinations do not already exist. The console-only Compose target now defaults to `.oma/console-only/`; it does not automatically import old `.oma-data/`. See [data and existing installs](../README.md#data-and-existing-installs) before moving a database from an older Compose run.
+If updating from a checkout with native development data under `oma/`, stop the old console and move its local `.env.local` and `data/` into `oma-console/` if those destinations do not already exist. The console-only Compose target now defaults to `.oma/console-only/`; it does not automatically import old `.oma-data/`. See [data and existing installs](../docs/self-hosting.md#data-and-existing-installs) before moving a database from an older Compose run.
 
 Run the check suite with:
 
