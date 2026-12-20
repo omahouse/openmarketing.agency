@@ -46,8 +46,8 @@ test('saves settings host-side, applies defaults, and never returns a password',
   const before = await readConfig(ctx, 'listmonk');
   expect(before.fields.every(field => !field.set)).toBe(true);
   const after = await changeConfig(ctx, 'listmonk', { deployment_id: DEPLOYMENT, values: SMTP });
-  expect(calls[0]).toEqual({ OMA_CONFIG_FROM_EMAIL: SMTP.FROM_EMAIL, OMA_CONFIG_SMTP_HOST: SMTP.SMTP_HOST, OMA_CONFIG_SMTP_PORT: '587',
-    OMA_CONFIG_SMTP_TLS: 'STARTTLS', OMA_CONFIG_SMTP_USERNAME: 'mailer', OMA_CONFIG_SMTP_AUTH: 'LOGIN', OMA_CONFIG_SMTP_PASSWORD: 'p4ss' });
+  expect(calls[0]).toEqual({ OMA_CONFIG_FROM_EMAIL: SMTP.FROM_EMAIL, OMA_CONFIG_SMTP_HOST: SMTP.SMTP_HOST, OMA_CONFIG_SMTP_PORT: '465',
+    OMA_CONFIG_SMTP_TLS: 'TLS', OMA_CONFIG_SMTP_USERNAME: 'mailer', OMA_CONFIG_SMTP_AUTH: 'LOGIN', OMA_CONFIG_SMTP_PASSWORD: 'p4ss' });
   expect(JSON.stringify(after)).not.toContain('p4ss');
   expect(JSON.stringify(await readConfig(ctx, 'listmonk'))).not.toContain('p4ss');
   const password = (await readConfig(ctx, 'listmonk')).fields.find(field => field.name === 'SMTP_PASSWORD')!;

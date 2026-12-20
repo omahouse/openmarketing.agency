@@ -40,9 +40,12 @@ test("required and typed fields are checked before sending", () => {
 
 test("an impossible port and encryption pair is caught before sending", () => {
   const smtp = appConfig.parse({ deployment_id: "d", last_config: null, fields: [
-    { name: "SMTP_PORT", label: "SMTP port", type: "number", required: true, default: "587", set: false },
-    { name: "SMTP_TLS", label: "Encryption", type: "select", options: ["STARTTLS", "TLS", "none"], required: false, default: "STARTTLS", set: false },
+    { name: "SMTP_PORT", label: "SMTP port", type: "number", required: true, default: "465", set: false },
+    { name: "SMTP_TLS", label: "Encryption", type: "select", options: ["TLS", "STARTTLS", "none"], required: false, default: "TLS", set: false },
   ] }).fields;
+  // A blank port means the default, 465, so it needs TLS.
+  assert.deepEqual(configValues(smtp, form({ SMTP_PORT: "", SMTP_TLS: "TLS" })), { values: { SMTP_PORT: null, SMTP_TLS: "TLS" } });
+  assert.match(String((configValues(smtp, form({ SMTP_PORT: "", SMTP_TLS: "STARTTLS" })) as { error: string }).error), /465 needs Encryption set to TLS/);
   assert.match(String((configValues(smtp, form({ SMTP_PORT: "465", SMTP_TLS: "STARTTLS" })) as { error: string }).error), /465 needs Encryption set to TLS/);
   assert.deepEqual(configValues(smtp, form({ SMTP_PORT: "465", SMTP_TLS: "TLS" })), { values: { SMTP_PORT: "465", SMTP_TLS: "TLS" } });
   assert.match(String((configValues(smtp, form({ SMTP_PORT: "587", SMTP_TLS: "TLS" })) as { error: string }).error), /587 needs Encryption set to STARTTLS/);

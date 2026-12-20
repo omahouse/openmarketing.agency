@@ -35,7 +35,7 @@ if (process.env.OMA_HOOK === 'configure') {
   // A refusal prints one OMA_CONFIG_REASON line for the operator; it never contains a setting's value.
   const value = name => process.env['OMA_CONFIG_' + name] ?? '';
   const refuse = reason => { console.error('OMA_CONFIG_REASON: ' + reason); process.exit(1); };
-  const port = Number(value('SMTP_PORT')), tls = value('SMTP_TLS') || 'STARTTLS';
+  const port = Number(value('SMTP_PORT')), tls = value('SMTP_TLS') || 'TLS';
   if (port === 465 && tls !== 'TLS') refuse('Port 465 needs Encryption set to TLS. For STARTTLS, use port 587.');
   if ((port === 587 || port === 2587) && tls === 'TLS') refuse(`Port ${port} needs Encryption set to STARTTLS. For TLS, use port 465.`);
   // Listmonk restarts its app after a settings change; wait for it, then sign in again.
@@ -57,7 +57,7 @@ if (process.env.OMA_HOOK === 'configure') {
     const username = value('SMTP_USERNAME');
     const smtp = {
       ...current, enabled: true, host: value('SMTP_HOST'), port: Number(value('SMTP_PORT')),
-      tls_type: value('SMTP_TLS') || 'STARTTLS', tls_skip_verify: false,
+      tls_type: value('SMTP_TLS') || 'TLS', tls_skip_verify: false,
       auth_protocol: username ? ({ LOGIN: 'login', PLAIN: 'plain', 'CRAM-MD5': 'cram' }[value('SMTP_AUTH')] ?? 'login') : 'none',
       username, password: value('SMTP_PASSWORD'),
       max_conns: current.max_conns || 10, idle_timeout: current.idle_timeout || '15s', wait_timeout: current.wait_timeout || '5s',
