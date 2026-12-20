@@ -48,6 +48,9 @@ const nextSteps: Record<string, string> = {
   wait_for_message: "It can go out once the person sends a new message.",
   revise: "The platform refused the words or the media, so it needs a new version.",
   reconnect: "The account, its permissions or the app’s access need fixing in the campaign’s Tools.",
+  // OMA opens only mail from the directory's own site; mail naming it from anywhere else is the owner's call.
+  sender_mismatch: "OMA opens only mail from the directory’s own site. If you know this sender, open the mail and "
+    + "confirm the account yourself, then press Try again now. If not, drop it.",
 };
 
 /** A picture for an answer, from what it says, as the design gives each choice its own. */
@@ -178,7 +181,8 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
     : needsInput ? `The ${directory} form asks for details about your brand that nobody has given yet.`
       : personStep ? "The publisher is stuck on a check in its browser tab. Do that one step here and it carries on."
         : deliveryIssue ? [deliveryIssue.error, deliveryIssue.nextStep && nextSteps[deliveryIssue.nextStep]].filter(Boolean).join(" ")
-          : blocked?.error ?? "";
+          : blocked?.nextStep === "sender_mismatch" ? `${blocked.error} ${nextSteps.sender_mismatch}`
+            : blocked?.error ?? "";
   return <>
     {head}
     <h2 className="q-h">{issueTitle(publication)}</h2>

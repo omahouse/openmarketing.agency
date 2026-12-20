@@ -155,6 +155,7 @@ export function issueTitle(item: CampaignPublication) {
   if (item.needsPassword) return `${name} needs its password`;
   if (item.needsInput) return `${name} has questions about your brand`;
   if (item.personStep) return `${name} needs you in the publisher’s browser`;
+  if (item.blocked?.nextStep === "sender_mismatch") return `Is this mail really from ${name}?`;
   if (item.blocked) return isSubmission(item) ? `Couldn’t list on ${name} yet` : `The ${draftShape(item) === "post" ? "post" : "draft"} for ${name} is blocked`;
   return isSubmission(item) ? `Couldn’t list on ${name}` : `The ${draftShape(item) === "post" ? "post" : "draft"} for ${name} didn’t go out`;
 }
