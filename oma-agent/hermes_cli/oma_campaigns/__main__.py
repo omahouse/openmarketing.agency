@@ -246,9 +246,28 @@ def _play_numbers_save(_args) -> dict:
     return monitoring.save_play_numbers(home, campaign_id, agent_id, rows)
 
 
+def _workspace_tools(args) -> dict:
+    """Any of a campaign's agents reads the tools connected elsewhere for its own campaign; the default agent names one."""
+    from .workspace_tools import view
+
+    profile = get_hermes_home().resolve()
+    if profile == get_default_hermes_root(home=profile).resolve():
+        if not args.id:
+            raise ValueError("Name the campaign.")
+        home, campaign_id = default_home(), args.id
+    else:
+        from .publications import _agent_campaign
+
+        home, campaign_id, _agent = _agent_campaign()
+        if args.id not in (None, campaign_id):
+            raise ValueError("A campaign's agents read the workspace tools for their own campaign only.")
+    return view(home, campaign_id, args.tool)
+
+
 # Commands whose caller (and campaign) comes from the active profile rather than the default home.
 _CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
                     "play-numbers-save": _play_numbers_save,
+                    "workspace-tools": _workspace_tools,
                     **dict.fromkeys(("analytics-plan-save", "analytics-refresh"), _analytics_lead),
                     **dict.fromkeys(("instructions", "soul-save", "instructions-applied"), _instructions)}
 
@@ -465,6 +484,10 @@ def main(argv=None) -> int:
     breakdown.add_argument("--limit", type=int, default=50)
     commands.add_parser("link-tools", help="Link the tools Composio connects now and bring them to the campaign's "
                         "roles (the chat's Check again)").add_argument("id")
+    elsewhere = commands.add_parser("workspace-tools", help="Campaign agent: the tools another campaign or OMA "
+                                    "connects that your campaign doesn't, with the account and where each is used")
+    elsewhere.add_argument("id", nargs="?")
+    elsewhere.add_argument("--tool", action="append", help="Only this tool id (repeat for more)")
     commands.add_parser("waiting", help="What the campaign waits for from its owner: drafts to approve, "
                         "steps the owner does by hand (late ones marked late) and cards that ask the owner something").add_argument("id")
     commands.add_parser("overview", help="Every campaign at a glance: what it waits for from its owner, what its "

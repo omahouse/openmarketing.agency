@@ -146,7 +146,8 @@ test("a task that waits for tools to be connected sends the person to the campai
   const one = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [waiting([{ id: "youtube", name: "YouTube" }])] },
     focusTask: "campaign-launch/t3" }));
   assert.match(one, />Connect<\/button>/, "the card's button connects");
-  assert.match(one, /<a class="cb pri q-cush" href="\/campaigns\/launch\?view=tools">[^]*?<\/svg>Connect YouTube<\/a>/);
+  // The link names the tools, so Tools can offer one the campaign doesn't have yet.
+  assert.match(one, /<a class="cb pri q-cush" href="\/campaigns\/launch\?view=tools&amp;connect=youtube">[^]*?<\/svg>Connect YouTube<\/a>/);
   assert.match(one, /This closes by itself once YouTube is connected\./);
   assert.match(one, /placeholder="Or tell [^"]+ something else"/, "connecting is the answer; a note is only an extra");
 

@@ -14,7 +14,7 @@ def composio(monkeypatch):
     """Counts Composio lookups; ``reported`` is what Composio says, ``now`` the clock."""
     state = {"probes": [], "reported": {"github": True}, "now": 1000.0, "fail": False}
 
-    def check(_url, _headers, toolkits, *, names):
+    def check(_url, _headers, toolkits, *, names, **_):
         state["probes"].append(toolkits)
         if state["fail"]:
             raise MCPCheckError("Composio is unavailable.")

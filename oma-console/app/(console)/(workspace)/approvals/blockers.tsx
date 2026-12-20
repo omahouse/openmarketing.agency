@@ -19,7 +19,7 @@ import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import { agentDisplayName } from "@/lib/agent-name";
 import { dontPublishFields, dontPublishQuestion } from "@/lib/campaign-overview";
-import { campaignPath, taskPath } from "@/lib/console-links";
+import { campaignToolsPath, taskPath } from "@/lib/console-links";
 import { platformName } from "@/lib/publication-labels";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
 import { maxTaskComment, type TaskActionResult } from "@/lib/tasks";
@@ -123,7 +123,7 @@ export function TaskBlocker({ task, head, onDone, fix }: {
     {details && <MarkdownContent className="q-details" text={details} />}
     {fix}
     {tools.length > 0 && task.campaign && <div className="ap-acts">
-      <Link className="cb pri q-cush" href={campaignPath(task.campaign.id, "tools")} prefetch={false}>
+      <Link className="cb pri q-cush" href={campaignToolsPath(task.campaign.id, tools.map(({ id }) => id))} prefetch={false}>
         <Plug size={16} strokeWidth={2.6} aria-hidden="true" />{tools.length > 2 ? "Connect in Tools" : `Connect ${toolNames}`}</Link>
       <span className="q-closes">This closes by itself once {toolNames} {tools.length === 1 ? "is" : "are"} connected.</span>
     </div>}

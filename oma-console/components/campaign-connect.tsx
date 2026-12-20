@@ -16,7 +16,7 @@ import { AppLoginCard, type UpdateAppLogin } from "@/components/app-login";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, objects, type HarborTone } from "@/components/design-system";
 import { ToolLogo } from "@/components/tool-logo";
-import { localAppPreview, needsAppLogin, runsOnInstant, signInFallback, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
+import { anotherAccount, localAppPreview, needsAppLogin, reuseChoices, runsOnInstant, signInFallback, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
 import { readToolsLaterCookie, toolsLaterCookieValue } from "@/lib/tools-later";
 import { useCampaignTools } from "@/lib/use-campaign-tools";
@@ -203,6 +203,9 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, sign
   }
 
   const step = done ? undefined : toolStep(row, status, campaignId, way);
+  // The same tool connected in another campaign or by OMA: reuse it, or connect another account the card's own way.
+  const choices = done ? [] : reuseChoices(status, row.id, row.binding);
+  const another = anotherAccount(step, choices);
   function act() {
     if (!step) return;
     if (step.check) return void refresh();
@@ -235,11 +238,22 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, sign
           ))}
         </div>
       )}
-      <p className="cnx-caption">{done ? via : step?.note}</p>
-      {way === "connect" && runsOnInstant(row, status) && <ComposioWalletNote name={name} className="cnx-wallet" />}
+      <p className="cnx-caption">{done ? via : choices.length ? choices[0].note : step?.note}</p>
+      {way === "connect" && runsOnInstant(row, status) && !choices.length && <ComposioWalletNote name={name} className="cnx-wallet" />}
       {done ? (
         <span className="cnx-done ds-cushion" data-tone="white"><Check size={14} strokeWidth={3} aria-hidden="true" />Connected</span>
-      ) : step?.href ? (
+      ) : choices.length ? <>
+        {choices.map((choice) => (
+          <Cushion key={choice.label} type="button" tone="navy" className="cnx-go" disabled={saving || busy || !revision}
+            onClick={() => void choose(choice.binding)} title={choice.label}>
+            {saving && !removing ? <span className="ds-ring" style={{ "--ring-size": "16px" } as CSSProperties} aria-hidden="true" /> : choice.label}
+          </Cushion>
+        ))}
+        {another && (another.href
+          ? <Link className="cnx-again" href={another.href} title={another.label}>Connect another account</Link>
+          : <button type="button" className="cnx-again" disabled={saving || busy || !revision} title={another.label}
+            onClick={act}>Connect another account</button>)}
+      </> : step?.href ? (
         <Cushion asChild tone="navy" className="cnx-go"><Link href={step.href}>{step.label}</Link></Cushion>
       ) : (
         <Cushion type="button" tone="navy" className="cnx-go" disabled={saving || busy || !revision} onClick={act}>
