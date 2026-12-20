@@ -180,6 +180,7 @@ SENDING_SERVICES = {
 # Sign-in services that mail a site's confirmation from the site's own project host
 # (noreply@<project>.firebaseapp.com), signed with the service's DKIM key, and link back to that host.
 AUTH_SERVICES = {"firebaseapp.com"}
+_MISMATCH_LIMIT = 3
 _IMAGE_LIMIT = 5
 
 
@@ -368,7 +369,8 @@ def directory_inbox(home: Path, directory_id: str, email: str, since: int, *, gm
 def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, since: int, *,
                     gmail: DirectoryGmail | None = None, imap: ImapMailbox | None = None,
                     resolve=resolve_tracking_link) -> dict:
-    """Read the newest trusted email from a venue (``entry`` names it and its website) for its link or code."""
+    """Read the newest trusted email from a venue (``entry`` names it and its website) for its link or code. With
+    none, it lists in ``mismatch`` who sent mail that names the venue but isn't trusted, so the owner can decide."""
     if type(since) is not int or not time() - _MAX_LOOKBACK <= since <= time() + 60:
         raise ValueError("Pass --since as the Unix time the directory step started, within the last 7 days.")
     email = email.strip().lower()
@@ -379,12 +381,14 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
         imap = imap or ImapMailbox(settings)
         messages = imap.fetch(since)
         gmail = None
+        named = messages
     else:
         gmail = gmail or DirectoryGmail(home)
         account_id = gmail.mailbox(email)
         senders = sorted(domains | SENDING_SERVICES | AUTH_SERVICES)
         query = "{" + " ".join(f"from:{domain}" for domain in senders) + "}"
         messages = gmail.fetch_messages(account_id, email, f'{query} to:"{email}" after:{since}')
+        named = None
     trusted = [message for message in messages if isinstance(message, dict) and _trusted(message, email, entry, domains, since)]
     trusted.sort(key=lambda message: _message_time(message, _headers(message)), reverse=True)
     for message in trusted:
@@ -404,5 +408,31 @@ def read_venue_mail(home: Path, directory_id: str, entry: dict, email: str, sinc
             return {"directory": directory_id, "found": True, "subject": headers.get("subject", "")[:200],
                     "received_at": int(_message_time(message, headers)), "links": [], "code": None, "images": images,
                     "hint": "The email shows its code only as an image. Read it with vision_analyze, then type it."}
+    if named is None:
+        # The sender search above never returns mail from another domain, so look for mail naming the venue.
+        names = " ".join(sorted({f'"{entry["name"].replace(chr(34), "")}"'} | domains))
+        named = gmail.fetch_messages(account_id, email, f'{{{names}}} to:"{email}" after:{since}', limit=_MISMATCH_LIMIT)
+    if mismatch := _mismatches(named, email, entry, domains, since):
+        return {"directory": directory_id, "found": False, "checked": len(messages), "mismatch": mismatch,
+                "hint": f"Mail that names {entry['name']} came from a sender OMA can't trust. Don't open it or use "
+                        "its links or code: follow the task's rule for a sender mismatch."}
     return {"directory": directory_id, "found": False, "checked": len(messages),
             "hint": "Nothing yet. Wait 20–60 seconds and check again, or resend the email from the directory."}
+
+
+def _mismatches(messages: list, email: str, entry: dict, domains: set[str], since: int) -> list[dict]:
+    """Who sent mail that names the venue but isn't trusted (another domain, or a failed sender check), and when.
+    Never its links, code or words: the owner finds the mail by its sender and time, and decides."""
+    found = {}
+    for message in messages:
+        if not isinstance(message, dict) or _trusted(message, email, entry, domains, since):
+            continue
+        headers = _headers(message)
+        at = _message_time(message, headers)
+        sender = re.search(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", headers.get("from", "").lower())
+        text = "\n".join((headers.get("from", ""), headers.get("subject", ""), _message_body(message))).lower()
+        if (sender and email in headers.get("to", "").lower() and at >= since
+                and any(name in text for name in {entry["name"].lower()} | domains)):
+            found.setdefault(sender.group(0), int(at))
+    newest = sorted(found.items(), key=lambda item: item[1], reverse=True)[:_MISMATCH_LIMIT]
+    return [{"from": sender, "received_at": at} for sender, at in newest]

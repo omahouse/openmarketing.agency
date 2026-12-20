@@ -92,7 +92,7 @@ def live_launches(home: Path, campaign_id: str) -> list[dict]:
 
 # A finished listing's next step says whether it waits on a person (parked), will never go (skipped), or must be
 # drafted again (refused). Anything else that failed is a plain failure.
-_PARKED_STEPS = frozenset({"needs_input", "manual", "captcha_only", "account_password"})
+_PARKED_STEPS = frozenset({"needs_input", "manual", "captcha_only", "account_password", "sender_mismatch"})
 _SKIPPED_STEPS = frozenset({"paid_only", "sign_in_only", "site_broken"})
 _CONFIRMING = frozenset({"awaiting-verification", "verifying", "ready-to-publish", "publishing-listing"})
 

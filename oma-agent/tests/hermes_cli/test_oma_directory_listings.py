@@ -1401,3 +1401,15 @@ def test_a_publisher_resets_a_directory_password_through_the_inbox_before_asking
         assert "reset the password yourself" in body and "--mark reset" in body
         # The person is asked only when the reset itself can't be done.
         assert body.index("reset the password yourself") < body.index("`account_password`")
+
+
+def test_a_publisher_leaves_mail_from_an_untrusted_sender_to_the_owner():
+    from hermes_cli.oma_campaigns.launches import _listing_stage
+    from hermes_cli.oma_campaigns.publication_tasks import FINAL_STEPS, NEXT_STEPS, _web_launch_body, _web_listing_body
+
+    for body in (_web_listing_body("p1", 1), _web_launch_body("p1", 1, "peerlist")):
+        assert "answers with `mismatch`" in body and "never open that mail" in body
+        assert "`next_step` `sender_mismatch`" in body
+    # The owner decides on the same approved copy: it waits for them, it is not final.
+    assert "sender_mismatch" in NEXT_STEPS and "sender_mismatch" not in FINAL_STEPS
+    assert _listing_stage("failed", None, {"error": "x", "next_step": "sender_mismatch"}, False) == "parked"
