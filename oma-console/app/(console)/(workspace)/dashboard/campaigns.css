@@ -46,9 +46,6 @@
 .camp-tabs button:focus-visible { outline: 2px solid #276392; outline-offset: -2px; border-radius: 6px; }
 /* The shared search field (SearchField), at the design's width. */
 .camp-search { flex: none; width: 223px; }
-.camp-scope { margin: 10px 0 0; color: #6e6e74; font-size: 13px; }
-.camp-scope a { color: #276392; font-weight: 600; text-decoration: none; }
-.camp-scope a:hover { text-decoration: underline; }
 
 .camp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 16px; margin-top: 24px; }
 .camp-none { grid-column: 1 / -1; margin: 12px 0; color: #6e6e74; font-size: 14px; }
