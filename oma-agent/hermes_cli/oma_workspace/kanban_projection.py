@@ -3,7 +3,7 @@
 import re
 
 from agent.redact import redact_credential_shapes
-from hermes_cli.kanban_db import RATE_LIMITED_REQUEUE_ERROR
+from hermes_cli.kanban_db import RATE_LIMITED_REQUEUE_ERROR, USAGE_LIMIT_REQUEUE_ERROR
 
 # The text cards got before RATE_LIMITED_REQUEUE_ERROR: still stored on cards that waited then.
 _OLD_REQUEUE_ERROR = re.compile(r"pid \d+ exited rate-limited\b")
@@ -34,10 +34,15 @@ def progress_timestamp(value):
 
 
 def _waiting(failure):
-    """True when the failure text only says the card waits for the AI service and retries by itself.
+    """The plain wait text when the failure only says the card waits for the AI service and retries
+    by itself, else ``""``.
 
     A prefix: the dispatcher may add the owner's note on how the attempt ended ("[...]")."""
-    return failure.startswith(RATE_LIMITED_REQUEUE_ERROR) or bool(_OLD_REQUEUE_ERROR.match(failure))
+    if failure.startswith(USAGE_LIMIT_REQUEUE_ERROR):
+        return USAGE_LIMIT_REQUEUE_ERROR
+    if failure.startswith(RATE_LIMITED_REQUEUE_ERROR) or _OLD_REQUEUE_ERROR.match(failure):
+        return RATE_LIMITED_REQUEUE_ERROR
+    return ""
 
 
 def progress_task(task):
@@ -50,6 +55,6 @@ def progress_task(task):
         "completedAt": progress_timestamp(task.get("completed_at")),
         "summary": progress_content(task.get("latest_summary"), 400),
         "userSummary": progress_content(task.get("user_summary"), 400) or None,
-        "failure": RATE_LIMITED_REQUEUE_ERROR if _waiting(failure) else failure,
-        "waiting": _waiting(failure),
+        "failure": _waiting(failure) or failure,
+        "waiting": bool(_waiting(failure)),
     }

@@ -90,6 +90,15 @@ DEFAULT_BILLING_COOLDOWN_MAX_SECONDS = 1800  # 30 minutes
 PROVIDER_BILLING_MARKER = "provider_billing"
 # A claimed run that ends with one of these used the model: the account works.
 ACCOUNT_WORKED_OUTCOMES = ("completed", "review_requested", "changes_requested", "blocked")
+# Run metadata of a rate-limited run whose provider said when its usage limit resets (epoch
+# seconds), such as a ChatGPT plan's usage window. The cards of that profile on the board wait
+# until then (``_usage_window_hold``) instead of starting a worker every few minutes.
+USAGE_RESETS_AT = "usage_resets_at"
+# Never wait longer than this on one refusal: a wrong reset time cannot hold the cards for days.
+# One try after it costs one refused start, which records the new reset time.
+_USAGE_WAIT_MAX_SECONDS = 12 * 3600
+# The provider's reset time is to the minute: start a little after it.
+_USAGE_RESET_MARGIN_SECONDS = 60
 # What the owner changes to fix a spent model account, in a worker's profile and in the root
 # home: the model settings, the keys, the provider sign-ins.
 _MODEL_SETUP_FILES = ("config.yaml", ".env", "auth.json")
@@ -1277,6 +1286,18 @@ class _CrashSweep:
     exited_hook_payloads: list[dict] = field(default_factory=list)
 
 
+def _note_usage_window(dead: _DeadWorker, resets_at) -> None:
+    """Keep the provider's reset time on a rate-limited run, and tell the owner the card waits
+    for it (not "a few minutes"). Before the run closes: ``_end_run`` copies the payload into the
+    run metadata that ``_usage_window_hold`` reads."""
+    if dead.kind != "rate_limited" or isinstance(resets_at, bool) or not isinstance(resets_at, (int, float)):
+        return
+    if resets_at <= time.time():
+        return
+    dead.event_payload[USAGE_RESETS_AT] = int(resets_at)
+    dead.error_text = _kb.USAGE_LIMIT_REQUEUE_ERROR
+
+
 def _reclaim_dead_workers(conn: sqlite3.Connection, board: Optional[str] = None) -> _CrashSweep:
     """Release every host-local ``running`` task whose worker PID is dead."""
     sweep = _CrashSweep()
@@ -1287,7 +1308,7 @@ def _reclaim_dead_workers(conn: sqlite3.Connection, board: Optional[str] = None)
             "WHERE status = 'running' AND worker_pid IS NOT NULL"
         ).fetchall()
         host_prefix = _kb._host_prefix()
-        from hermes_cli.kanban_owner_recovery import apply_attempt_note, managed_run_exit_code, owner_reclaim_blocked
+        from hermes_cli.kanban_owner_recovery import apply_attempt_note, managed_run_result, owner_reclaim_blocked
         for row in rows:
             lock = row["claim_lock"] or ""
             if not lock.startswith(host_prefix):
@@ -1306,8 +1327,9 @@ def _reclaim_dead_workers(conn: sqlite3.Connection, board: Optional[str] = None)
 
             pid = int(row["worker_pid"])
             # A managed run's authority-recorded exit (its bound interpreter's, under this claim).
-            exit_code = managed_run_exit_code(conn, row["id"], pid, row["claim_lock"])
-            dead = _classify_dead_worker(pid, row["claim_lock"], exit_code, task_id=row["id"], board=board)
+            result = managed_run_result(conn, row["id"], pid, row["claim_lock"])
+            dead = _classify_dead_worker(pid, row["claim_lock"], result.get("exit_code"), task_id=row["id"], board=board)
+            _note_usage_window(dead, result.get("resets_at"))
             apply_attempt_note(conn, row["id"], pid, dead)
             if _was_interrupted(dead):
                 # Before the run closes: ``_end_run`` copies the marker into the run metadata
@@ -1820,6 +1842,42 @@ def _billing_wait_over(conn: sqlite3.Connection, task_id: str, refused_at: int, 
     return _longest_billing_wait(conn) == task_id
 
 
+def _usage_window_hold(conn: sqlite3.Connection, task_id: str, now: int) -> bool:
+    """Whether ``task_id`` waits for its profile's usage limit to reset.
+
+    The newest run on this board of a card with the same assignee that was refused with a reset
+    time (``USAGE_RESETS_AT``) holds every card of that assignee until the reset, at most
+    ``_USAGE_WAIT_MAX_SECONDS`` after the refusal. The wait ends sooner when a run on this board
+    that began after the refusal finished its work, or when the owner saved the model settings, a
+    key or a sign-in after it (another model, another plan)."""
+    row = conn.execute("SELECT assignee FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    if row is None:
+        return False
+    assignee = row["assignee"]
+    refused_at = resets_at = None
+    for run in conn.execute(
+        "SELECT r.ended_at, r.metadata FROM task_runs r JOIN tasks t ON t.id = r.task_id "
+        "WHERE r.outcome = 'rate_limited' AND r.ended_at IS NOT NULL AND r.ended_at > ? AND t.assignee IS ? "
+        "ORDER BY r.ended_at DESC, r.id DESC LIMIT ?",
+        (now - _USAGE_WAIT_MAX_SECONDS, assignee, _BILLING_STREAK_SCAN_LIMIT),
+    ):
+        value = _kb._json_dict(run["metadata"]).get(USAGE_RESETS_AT)
+        if isinstance(value, int) and not isinstance(value, bool):
+            refused_at, resets_at = int(run["ended_at"]), value
+            break
+    if refused_at is None:
+        return False
+    if now >= min(resets_at + _USAGE_RESET_MARGIN_SECONDS, refused_at + _USAGE_WAIT_MAX_SECONDS):
+        return False
+    marks = ",".join("?" * len(ACCOUNT_WORKED_OUTCOMES))
+    if conn.execute(
+        f"SELECT 1 FROM task_runs WHERE outcome IN ({marks}) AND claim_lock IS NOT NULL "
+        "AND started_at >= ? LIMIT 1", (*ACCOUNT_WORKED_OUTCOMES, refused_at),
+    ).fetchone():
+        return False
+    return not _model_setup_changed_since(assignee, refused_at)
+
+
 def check_respawn_guard(
     conn: sqlite3.Connection, task_id: str, *, lane: str = "ready",
 ) -> Optional[str]:
@@ -1828,6 +1886,8 @@ def check_respawn_guard(
     Called per ready/review row before any claim attempt. Priority order:
     ``"infrastructure_cooldown"`` (latest run is a ``spawn_failed`` the host
     refused — no restart-safe scope — within the cooldown; never counted),
+    ``"usage_limit_wait"`` (the card's profile hit a usage limit with a known reset time
+    on this board, and it has not reset — ``_usage_window_hold``),
     ``"rate_limit_cooldown"`` (latest run ``rate_limited`` within the cooldown;
     ``"billing_cooldown"`` when that run hit the model provider's spending limit,
     with a cooldown that grows per hit — ``_billing_cooldown_seconds`` — and ends early
@@ -1870,6 +1930,8 @@ def check_respawn_guard(
     ended_at = _kb._to_epoch(latest_run["ended_at"]) if infrastructure else None
     if rl_cooldown > 0 and ended_at is not None and (now - ended_at) < rl_cooldown:
         return "infrastructure_cooldown"
+    if rl_cooldown > 0 and _usage_window_hold(conn, task_id, now):
+        return "usage_limit_wait"
     rate_limited = latest_run is not None and latest_run["outcome"] == "rate_limited"
     if latest_run is not None and rate_limited and rl_cooldown > 0:
         ended_at = _kb._to_epoch(latest_run["ended_at"])
