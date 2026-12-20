@@ -476,9 +476,14 @@ def _run_task_turns(agent, frame, history, context):
                                         turn_author=KANBAN_TURN_AUTHOR)
     # Same in-place retry as the one-shot CLI worker (agent/kanban_turn_recovery.py), but the
     # carrier is this frame's bound claim, never the owner process's environment.
-    from agent.kanban_turn_recovery import recover_failed_kanban_turns
+    from agent.kanban_turn_recovery import nudge_unclosed_kanban_card, recover_failed_kanban_turns
     recover_failed_kanban_turns(recover, lambda: result, task_id=context['task_id'],
                                 claim_check=lambda: _bound_claim_is_live(context))
+    if not context['goal_mode']:
+        # A clean turn that left the card open gets one closing reminder in this session; the
+        # goal loop has its own finalize nudge.
+        nudge_unclosed_kanban_card(recover, lambda: result, task_id=context['task_id'],
+                                   claim_check=lambda: _bound_claim_is_live(context))
     from hermes_cli.turn_exit import turn_exit_code
     # Only a settled turn may continue the goal loop: an exhausted or denied recovery reaches
     # the honest exit path without re-entering the model under an unprovable claim.

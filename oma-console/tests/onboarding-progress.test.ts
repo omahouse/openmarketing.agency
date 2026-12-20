@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
+import { OnboardingStatus } from "../components/onboarding-banner";
 import { mergeActivity, onboardingView, type OnboardingCard, type OnboardingSnapshot } from "../lib/onboarding-progress";
 
 const initial: OnboardingSnapshot = {
@@ -103,4 +106,53 @@ test("worker actions sit between the board's milestones, oldest first", () => {
   assert.equal(merged[1].tone, "activity");
   assert.equal(merged[1].kind, "page");
   assert.equal(mergeActivity(feed, undefined), feed);
+});
+
+/** What the dispatcher records when a worker ended its run without closing its card. */
+const protocolViolation = "worker exited cleanly (rc=0) without kanban_complete, kanban_block or kanban_request_review — "
+  + "protocol violation. If the prior run already did the work, verify it and report it via kanban_complete "
+  + "(or kanban_request_review); a run without a terminal kanban call counts as failed no matter what it did.";
+const workerText = /rc=0|protocol|kanban_|exited|worker|pid \d/i;
+const stopped = "This step stopped before it finished, so OMA paused it until you try it again.";
+
+test("a step stopped by a worker error tells the owner what happened in plain words, never the error", () => {
+  const cards = [...research.slice(0, 4).map((key) => card(key, "done", { startedAt: 10, completedAt: 20 })),
+    card("playbook", "blocked", { startedAt: 30, failure: protocolViolation })];
+  const view = onboardingView({ ...initial, cards }, "example.com");
+  const playbook = view.steps.find(({ id }) => id === "playbook")!;
+  assert.equal(playbook.state, "blocked");
+  assert.equal(playbook.problem, stopped);
+  assert.ok(view.feed.some(({ text, tone }) => tone === "warning" && text === `Playbook needs attention: ${stopped}`));
+  assert.doesNotMatch(JSON.stringify(view), workerText);
+
+  // A worker record saved as the block reason reads the same way.
+  const recorded = onboardingView({ ...initial, cards: [card("brand-core", "blocked", {
+    blockReason: "pid 4242 exited with code 1. Worker's last output: Traceback (most recent call last)", failure: "pid 4242 exited with code 1",
+  })] }, "example.com");
+  assert.equal(recorded.steps[0].problem, stopped);
+
+  // With no reason and no error at all, the step still says something a person can read.
+  assert.equal(onboardingView({ ...initial, cards: [card("market", "blocked")] }, "example.com").steps[1].problem,
+    "This step stopped and needs a look.");
+});
+
+test("an agent's question to the owner shows as written, even when a run also failed", () => {
+  const question = "Which of your two pricing pages is the current one?";
+  const view = onboardingView({ ...initial, cards: [card("market", "blocked", { blockReason: question, failure: protocolViolation })] },
+    "example.com");
+  assert.equal(view.steps.find(({ id }) => id === "market")?.problem, question);
+  assert.ok(view.feed.some(({ text }) => text === `Market needs attention: ${question}`));
+});
+
+test("the setup banner shows a stopped launch step in plain words", () => {
+  const cards = [...research.map((key) => card(key, "done")), card("visuals", "done"),
+    card("design-system", "blocked", { failure: protocolViolation })];
+  const view = onboardingView({ ...initial, cards, confirmed: true }, "example.com");
+  assert.equal(view.launch.problem, stopped);
+  const html = renderToStaticMarkup(createElement(OnboardingStatus, {
+    progress: { ...view, site: "example.com", brandName: null, setupRun: "active" },
+  }));
+  assert.match(html, /This step stopped before it finished/);
+  assert.match(html, /href="\/tasks"/);
+  assert.doesNotMatch(html, workerText);
 });

@@ -9,7 +9,7 @@ import { requireAgentSetup } from "@/lib/server/agent-setup";
 import { WorkspaceRequestError } from "@/lib/server/agent-workspace";
 import { listWorkspaceTasks, readTaskRuns, readWorkspaceTask } from "@/lib/server/workspace-tasks";
 import { approvalsPath, blockedTaskPath, taskRunPath } from "@/lib/console-links";
-import { blockedReason, groupTasks, selectTaskBoard, selectTaskCard, taskHref, taskStatusLabel } from "@/lib/tasks";
+import { groupTasks, ownerBlockText, selectTaskBoard, selectTaskCard, taskHref, taskStatusLabel } from "@/lib/tasks";
 import { TaskActions } from "./task-actions";
 import { LocalTime } from "@/components/local-time";
 import { KanbanBody } from "@/components/kanban-body";
@@ -168,8 +168,8 @@ async function TaskPanel({ board, id, filter, boardName }: { board: string; id: 
     return <header className="task-detail-heading"><div><h2 id="task-detail-title">Task unavailable</h2>
       <p role="alert">{detail.missing ? "Task not found on this board." : "Couldn’t load this task. Refresh and try again."}</p></div>{close}</header>;
   }
-  const { task, body, userSummary, blockReason, comments, commentsOmitted } = detail.value;
-  const blocker = task.status === "blocked" ? blockedReason({ blockReason, failure: task.failure }) : "";
+  const { task, body, userSummary, blockReason, stopSummary, comments, commentsOmitted } = detail.value;
+  const blocker = task.status === "blocked" ? ownerBlockText({ blockReason, failure: task.failure, stopSummary }) : "";
   return (
     <>
       <header className="task-detail-heading">

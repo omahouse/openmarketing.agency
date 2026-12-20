@@ -24,14 +24,17 @@ from pathlib import Path
 import pytest
 
 from agent.kanban_turn_recovery import (
+    CLOSING_NUDGE,
     DEFAULT_MAX_RECOVERY_ATTEMPTS,
     RECOVERY_DELAYS_SECONDS,
     build_recovery_nudge,
     kanban_task_id,
     kanban_turn_recovery_enabled,
     max_recovery_attempts,
+    nudge_unclosed_kanban_card,
     recover_failed_kanban_turns,
     recovery_delay_seconds,
+    should_nudge_unclosed_card,
     should_recover_turn,
     worker_claim_is_live,
 )
@@ -45,6 +48,7 @@ KANBAN_ENV = (
     "HERMES_KANBAN_CLAIM_LOCK",
     "HERMES_KANBAN_DB",
     "HERMES_KANBAN_BOARD",
+    "HERMES_KANBAN_STOP_NUDGE",
 )
 
 #: Any "live" lease for these tests (2100-01-01 UTC).
@@ -65,8 +69,20 @@ def _failed(*, retryable: bool = True, reason: str = "timeout",
             "completed": False, "messages": []}
 
 
+#: A transcript tail in which the worker closed its card.
+_CLOSED = [{"role": "assistant", "content": "", "tool_calls": [
+    {"id": "c1", "type": "function", "function": {"name": "kanban_complete", "arguments": "{}"}}]}]
+
+
 def _success() -> dict:
-    return {"failed": False, "completed": True, "final_response": "done", "messages": []}
+    return {"failed": False, "completed": True, "final_response": "done", "messages": list(_CLOSED)}
+
+
+def _clean_unclosed() -> dict:
+    """A clean turn (would exit 0) whose final reply was empty and made no terminal board call."""
+    return {"failed": False, "completed": True, "final_response": "(empty)",
+            "turn_exit_reason": "empty_response_exhausted", "failure_reason": "empty_response",
+            "failure_retryable": True, "messages": []}
 
 
 def _interrupted() -> dict:
@@ -714,3 +730,142 @@ def test_goal_mode_continues_after_a_successful_authorized_recovery(owner_worker
     assert run() == 0
     assert len(entered) == 2
     assert [call["first_response"] for call in goal_spy] == ["done"]
+
+
+# ── a clean turn that left the card open: one closing nudge ──
+
+
+@pytest.mark.parametrize(
+    ("result", "expected"),
+    [
+        pytest.param(_clean_unclosed(), True, id="empty-final-reply"),
+        pytest.param({"completed": True, "final_response": "All done.", "messages": []}, True, id="text-reply"),
+        pytest.param(_success(), False, id="closed-in-transcript"),
+        pytest.param(_failed(), False, id="failed"),
+        pytest.param(_partial(), False, id="partial"),
+        pytest.param(_interrupted(), False, id="interrupted"),
+        pytest.param(None, False, id="nothing-settled"),
+    ],
+)
+def test_should_nudge_unclosed_card(result, expected, clear_kanban_env):
+    clear_kanban_env.setenv("HERMES_KANBAN_TASK", "t_live")
+    assert should_nudge_unclosed_card(result) is expected
+
+
+def test_closing_nudge_is_off_for_non_workers_and_by_switch(clear_kanban_env):
+    assert should_nudge_unclosed_card(_clean_unclosed()) is False  # no task carried
+    clear_kanban_env.setenv("HERMES_KANBAN_TASK", "t_live")
+    clear_kanban_env.setenv("HERMES_KANBAN_STOP_NUDGE", "0")
+    assert should_nudge_unclosed_card(_clean_unclosed()) is False
+
+
+def test_closing_nudge_runs_once_and_fails_closed(clear_kanban_env):
+    clear_kanban_env.setenv("HERMES_KANBAN_TASK", "t_live")
+    sent: list[str] = []
+
+    # The nudged turn is unclosed too: still exactly one nudge, no loop.
+    assert nudge_unclosed_kanban_card(sent.append, _clean_unclosed, claim_check=lambda: True) is True
+    assert sent == [CLOSING_NUDGE]
+
+    def broken_check():
+        raise RuntimeError("board unreadable")
+
+    sent.clear()
+    assert nudge_unclosed_kanban_card(sent.append, _clean_unclosed, claim_check=broken_check) is False
+    assert nudge_unclosed_kanban_card(sent.append, _clean_unclosed, claim_check=lambda: False) is False
+    assert sent == []
+
+
+def _close_on_board(context, how):
+    """What ``kanban_complete`` / ``kanban_block`` do to the card, on the real board."""
+    from hermes_cli import kanban_db as kb
+    from hermes_cli.kanban_db_connect import connect_closing
+
+    with connect_closing(Path(context["db"])) as conn:
+        if how == "complete":
+            assert kb.complete_task(conn, context["task_id"], summary="playbook written",
+                                    expected_run_id=context["run_id"])
+        else:
+            assert kb.block_task(conn, context["task_id"], reason="no access to the site",
+                                 expected_run_id=context["run_id"])
+
+
+def _card_status(context):
+    from hermes_cli import kanban_db as kb
+    from hermes_cli.kanban_db_connect import connect_closing
+
+    with connect_closing(Path(context["db"])) as conn:
+        return kb.get_task(conn, context["task_id"]).status
+
+
+def _closing_turn(holder, how, tool):
+    def turn():
+        _close_on_board(holder["context"], how)
+        return {"completed": True, "final_response": "closed", "messages": [{
+            "role": "assistant", "content": "", "tool_calls": [
+                {"id": "c2", "type": "function", "function": {"name": tool, "arguments": "{}"}}]}]}
+    return turn
+
+
+@pytest.mark.parametrize(("how", "tool", "status"),
+                         [("complete", "kanban_complete", "done"), ("block", "kanban_block", "blocked")])
+def test_unclosed_turn_gets_one_closing_nudge_then_closes(how, tool, status, owner_worker):
+    """The work is done but the final reply was empty: the same run gets the closing nudge,
+    and the nudged turn closes the card, so the dispatcher books no protocol violation."""
+    holder: dict = {}
+    turns = iter([_clean_unclosed, _closing_turn(holder, how, tool)])
+    run, entered, context = owner_worker(lambda: next(turns)())
+    holder["context"] = context
+
+    assert run() == 0
+    assert entered[1:] == [CLOSING_NUDGE]
+    assert _card_status(context) == status
+
+
+def test_no_closing_nudge_when_the_card_is_already_closed(owner_worker):
+    """The board is the proof: a card the turn completed is never nudged, even when the
+    transcript does not show the call."""
+    holder: dict = {}
+
+    def first():
+        _close_on_board(holder["context"], "complete")
+        return _clean_unclosed()
+
+    run, entered, context = owner_worker(first)
+    holder["context"] = context
+
+    assert run() == 0
+    assert len(entered) == 1
+    assert _card_status(context) == "done"
+
+
+def test_no_closing_nudge_after_a_terminal_call_in_the_transcript(owner_worker):
+    run, entered, _ = owner_worker([_success()])
+
+    assert run() == 0
+    assert len(entered) == 1
+
+
+def test_no_second_closing_nudge(owner_worker):
+    """If the nudged turn also ends without a terminal call, the run ends there and the
+    dispatcher's protocol-violation path books it."""
+    run, entered, context = owner_worker(_clean_unclosed)
+
+    assert run() == 0
+    assert entered[1:] == [CLOSING_NUDGE]
+    assert _card_status(context) == "running"
+
+
+def test_no_closing_nudge_without_a_live_claim(owner_worker):
+    run, entered, _ = owner_worker(_clean_unclosed, expires=1)
+
+    assert run() == 0
+    assert len(entered) == 1
+
+
+def test_goal_mode_keeps_its_own_finalize_nudge(owner_worker, goal_spy):
+    run, entered, _ = owner_worker(_clean_unclosed, goal_mode=True)
+
+    assert run() == 0
+    assert len(entered) == 1
+    assert [call["first_response"] for call in goal_spy] == ["(empty)"]

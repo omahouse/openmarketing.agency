@@ -1,5 +1,7 @@
 /** Turns oma-agent's onboarding board into the setup screens: research steps, an activity feed, and launch progress. */
 
+import { agentBlockReason } from "./tasks";
+
 /** A card on the `oma-onboarding` board, keyed by the onboarding skill's stable card key. Times are epoch seconds. */
 export type OnboardingCard = {
   key: string;
@@ -147,8 +149,15 @@ function cardState(card: OnboardingCard | undefined): StepState {
   return "waiting";
 }
 
+/**
+ * Why a step stopped, in words for the owner. An agent's question shows as it wrote it. `failure` is the last run's
+ * error, worker text the owner can't act on: the step says what happened instead, and the error stays on the task.
+ */
 function problemOf(card: OnboardingCard | undefined) {
-  return card?.status === "blocked" ? card.blockReason || card.failure || "This step stopped and needs a look." : "";
+  if (card?.status !== "blocked") return "";
+  return agentBlockReason(card.blockReason)
+    || (card.failure.trim() ? "This step stopped before it finished, so OMA paused it until you try it again."
+      : "This step stopped and needs a look.");
 }
 
 const ms = (seconds: number | null) => seconds === null ? null : seconds * 1000;

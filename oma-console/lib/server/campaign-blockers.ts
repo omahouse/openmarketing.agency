@@ -1,8 +1,8 @@
 /** The tasks on a campaign's board that stopped and wait for someone, each with the reason its agent gave. */
 
-import { deliveryCardPublication, isPlain, isRunFailure, taskTitle, type CampaignBlocker, type DeliveryCard } from "../campaign-overview";
+import { deliveryCardPublication, isPlain, taskTitle, type CampaignBlocker, type DeliveryCard } from "../campaign-overview";
 import { clip } from "../onboarding-findings";
-import { blockedReason, type TaskBoard, type TaskDetail, type TaskThread } from "../tasks";
+import { blockedReason, isRunFailure, stoppedSummary, type TaskBoard, type TaskDetail, type TaskThread } from "../tasks";
 import { readCampaignPublication } from "./agent-publications";
 import { listWorkspaceTasks, readWorkspaceTask } from "./workspace-tasks";
 
@@ -26,13 +26,6 @@ function firstParagraph(body: string | undefined) {
 }
 
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
-
-/** Why OMA stopped a task that has no stop summary of its own, from its last run's error. */
-function stoppedSummary(reason: string) {
-  return /exited with code 1(?:30|43)\b|interrupted/i.test(reason)
-    ? "Its run was stopped before it finished, for example by a restart, so OMA paused the task."
-    : "Its runs kept failing, so OMA paused the task.";
-}
 
 /**
  * What a blocked task shows the reviewer. The plain words come first: the agent's summary of its question, or why

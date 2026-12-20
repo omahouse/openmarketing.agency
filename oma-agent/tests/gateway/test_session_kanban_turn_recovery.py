@@ -9,6 +9,9 @@ from hermes_cli.kanban_db_connect import connect_closing
 
 FAILED = {"failed": True, "failure_retryable": True, "failure_reason": "timeout",
           "error": "stream died", "messages": [{"role": "user", "content": "first"}]}
+# A settled turn that closed its card (no closing nudge follows it).
+DONE = {"completed": True, "final_response": "done", "messages": [{"role": "assistant", "tool_calls": [
+    {"id": "c1", "type": "function", "function": {"name": "kanban_complete", "arguments": "{}"}}]}]}
 
 
 class _Agent:
@@ -55,7 +58,7 @@ def _claimed_frame(tmp_path, monkeypatch, *, expired=False, goal_mode=False):
 
 def test_failed_turn_retries_in_place_from_frame_carrier(tmp_path, monkeypatch):
     path, context, frame = _claimed_frame(tmp_path, monkeypatch)
-    agent = _Agent([dict(FAILED), {"completed": True, "final_response": "done"}])
+    agent = _Agent([dict(FAILED), dict(DONE)])
 
     result = session_kanban.run_worker_turns(agent, frame, [])
 

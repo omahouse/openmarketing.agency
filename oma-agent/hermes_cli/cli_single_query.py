@@ -251,6 +251,14 @@ def _run_quiet_single_query(cli, effective_query, emitter=None):
             lambda: result,
             emit=lambda msg: print(msg, file=sys.stderr, flush=True),
         )
+        if os.environ.get("HERMES_KANBAN_GOAL_MODE") != "1":
+            # A clean turn that left the card open gets one closing reminder in this session;
+            # the goal loop below has its own finalize nudge.
+            from agent.kanban_turn_recovery import nudge_unclosed_kanban_card
+            nudge_unclosed_kanban_card(
+                _quiet_recover_turn, lambda: result,
+                emit=lambda msg: print(msg, file=sys.stderr, flush=True),
+            )
         # The turn is over and persisted: the one-shot exit linger that follows protects nested
         # notify_on_complete replies and is NOT part of the spawner's delivery (#113608). The
         # report carries what this run will print, so a spawner booking a child still lingering
@@ -585,6 +593,14 @@ def _run_single_query_mode(cli, query, image, quiet, oneshot, stream_json: bool 
             lambda: getattr(cli, "_last_turn_result", None),
             emit=lambda msg: print(msg, file=sys.stderr, flush=True),
         )
+        if os.environ.get("HERMES_KANBAN_GOAL_MODE") != "1":
+            # Same one closing reminder as `-Q` for a clean turn that left the card open.
+            from agent.kanban_turn_recovery import nudge_unclosed_kanban_card
+            nudge_unclosed_kanban_card(
+                _nonquiet_recover_turn,
+                lambda: getattr(cli, "_last_turn_result", None),
+                emit=lambda msg: print(msg, file=sys.stderr, flush=True),
+            )
         # Kanban goal_mode on the `-q` path: same judge loop as `-Q`, but each follow-up turn
         # runs through cli.chat so the worker log keeps its live tool feed (the dispatcher
         # used to force -Q here, which left goal_mode cards with a blank Worker log).

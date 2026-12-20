@@ -22,7 +22,7 @@ def _no_inherited_kanban_env(monkeypatch):
     monkeypatch.delenv("HERMES_KANBAN_GOAL_MODE", raising=False)
 
 
-def _run_non_quiet(monkeypatch, turn_result):
+def _run_non_quiet(monkeypatch, turn_result, chat=None):
     """Drive ``_run_single_query_mode`` down the non-quiet tail; return the exit code (None = fell through)."""
     monkeypatch.setattr(cli, "_should_seed_interactive", lambda *a, **k: False)
     monkeypatch.setattr(cli, "_collect_query_images", lambda q, i: (q, []))
@@ -33,7 +33,7 @@ def _run_non_quiet(monkeypatch, turn_result):
         _claim_active_session=lambda *a, **k: True,
         console=SimpleNamespace(print=lambda *a, **k: None),
         _show_security_advisories=lambda: None,
-        chat=lambda *a, **k: "response",
+        chat=chat or (lambda *a, **k: "response"),
         _print_exit_summary=lambda **k: None,
         _last_turn_result=turn_result,
     )
@@ -118,3 +118,30 @@ def test_quiet_kanban_worker_exits_tempfail_when_credentials_are_rate_limited(mo
     with pytest.raises(SystemExit) as exc:
         cli._run_single_query_mode(stub, "do the thing", None, True, True)
     assert exc.value.code == expected
+
+
+def test_one_shot_workers_send_one_closing_nudge_when_the_card_is_left_open(monkeypatch):
+    """Both one-shot worker paths: a clean turn with no terminal board call, while the board
+    still shows this run holding the card, gets exactly one closing nudge in the same session."""
+    import agent.kanban_turn_recovery as rec
+
+    monkeypatch.setenv("HERMES_KANBAN_TASK", "t_abc123")
+    monkeypatch.delenv("HERMES_KANBAN_STOP_NUDGE", raising=False)
+    monkeypatch.setattr(rec, "worker_claim_is_live", lambda **_: True)
+    unclosed = {"final_response": "(empty)", "completed": True, "messages": []}
+
+    chats = []
+    assert _run_non_quiet(monkeypatch, unclosed, chat=lambda text, **k: chats.append(text) or "") == 0
+    assert chats == ["do the thing", rec.CLOSING_NUDGE]
+
+    turns = []
+
+    def run_conversation(**kwargs):
+        turns.append(kwargs["user_message"])
+        return dict(unclosed)
+
+    agent = SimpleNamespace(run_conversation=run_conversation, session_id="s-1")
+    with pytest.raises(SystemExit) as exc:
+        cli._run_quiet_single_query(SimpleNamespace(agent=agent, conversation_history=[], session_id="s-1"), "hi")
+    assert exc.value.code == 0
+    assert turns == ["hi", rec.CLOSING_NUDGE]  # one nudge, even though that turn left it open too

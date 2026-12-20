@@ -116,6 +116,12 @@ test("says in plain words why OMA stopped a task, from its stop summary or its l
   assert.equal(interrupted.summary, "Its run was stopped before it finished, for example by a restart, so OMA paused the task.",
     "an agent without stop summaries: read from the exit");
   assert.equal(interrupted.stopped, true);
+
+  // A run that ended without reporting its result is a worker record too: plain words lead, the record is the detail.
+  const unreported = "worker exited cleanly (rc=0) without kanban_complete, kanban_block or kanban_request_review — protocol violation.";
+  const [silent] = (await readCampaignBlockers(launch, async () => [blockedAt("t1", unreported)], older)).items;
+  assert.deepEqual({ summary: silent.summary, stopped: silent.stopped, reason: silent.reason },
+    { summary: "Its runs kept failing, so OMA paused the task.", stopped: true, reason: unreported });
 });
 
 test("names a publisher's delivery card for its post, never by its publication ID", async () => {
