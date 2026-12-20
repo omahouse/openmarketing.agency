@@ -249,13 +249,22 @@ KANBAN_BLOCK_SCHEMA = _schema(
                 "required": ["label"],
                 "properties": {
                     "label": {"type": "string", "maxLength": 200, "description": "The question, in plain words."},
-                    "type": {"type": "string", "enum": ["text", "yes_no", "link", "files"],
+                    "type": {"type": "string", "enum": ["text", "yes_no", "link", "files", "app_settings"],
                              "description": "text (default): a few lines; yes_no: two buttons; link: a URL; "
                                             "files: the person uploads photos, videos or documents (several, up to "
                                             "1 GB each) or pastes a link. Use files whenever you ask for pictures, "
-                                            "videos or documents."},
+                                            "videos or documents. app_settings: the settings form of an OMA app "
+                                            "(Workspace -> Apps) inside the card, for a setting only the person may "
+                                            "type, such as an SMTP password or an API key: give app and the values you "
+                                            "know; the person types the rest and saves it on the host. Never ask for a "
+                                            "password or a key in any other way."},
                     "hint": {"type": "string", "maxLength": 200, "description": "One short example or note under it."},
                     "optional": {"type": "boolean", "description": "true when the person may leave it empty."},
+                    "app": {"type": "string", "description": "app_settings only: the OMA app's id, such as 'listmonk'."},
+                    "values": {"type": "object", "additionalProperties": {"type": "string"},
+                               "description": "app_settings only: the settings you know, by the app's setting name, "
+                                              "such as {\"SMTP_HOST\": \"smtp.resend.com\", \"SMTP_PORT\": \"465\"}. "
+                                              "Never a password, a key or a token."},
                 },
             },
             "description": (
@@ -264,7 +273,9 @@ KANBAN_BLOCK_SCHEMA = _schema(
                 "one reply box, and their answers reach you as one comment with a line per question: "
                 "'<label>: <answer>' (empty optional ones say 'skipped'). A files answer names the folder the files "
                 "are saved in, then each one as '<id>/<name>' inside it, then any link; open them with read_file, or "
-                "vision_analyze for images. Keep the questions also in the reason, in short."
+                "vision_analyze for images. An app_settings answer starts 'Saved in <app>.' and lists each setting the "
+                "app now holds; for a password it says only entered, kept or not set. Keep the questions also in the "
+                "reason, in short."
             ),
         },
         "tools": _TOOLS_PROP,
@@ -576,13 +587,22 @@ KANBAN_CREATE_SCHEMA = _schema(
                 "required": ["label"],
                 "properties": {
                     "label": {"type": "string", "maxLength": 200, "description": "The question, in plain words."},
-                    "type": {"type": "string", "enum": ["text", "yes_no", "link", "files"],
+                    "type": {"type": "string", "enum": ["text", "yes_no", "link", "files", "app_settings"],
                              "description": "text (default): a few lines; yes_no: two buttons; link: a URL; "
                                             "files: the person uploads photos, videos or documents (several, up to "
                                             "1 GB each) or pastes a link. Use files whenever you ask for pictures, "
-                                            "videos or documents."},
+                                            "videos or documents. app_settings: the settings form of an OMA app "
+                                            "(Workspace -> Apps) inside the card, for a setting only the person may "
+                                            "type, such as an SMTP password or an API key: give app and the values you "
+                                            "know; the person types the rest and saves it on the host. Never ask for a "
+                                            "password or a key in any other way."},
                     "hint": {"type": "string", "maxLength": 200, "description": "One short example or note under it."},
                     "optional": {"type": "boolean", "description": "true when the person may leave it empty."},
+                    "app": {"type": "string", "description": "app_settings only: the OMA app's id, such as 'listmonk'."},
+                    "values": {"type": "object", "additionalProperties": {"type": "string"},
+                               "description": "app_settings only: the settings you know, by the app's setting name, "
+                                              "such as {\"SMTP_HOST\": \"smtp.resend.com\", \"SMTP_PORT\": \"465\"}. "
+                                              "Never a password, a key or a token."},
                 },
             },
             "description": (
@@ -591,7 +611,9 @@ KANBAN_CREATE_SCHEMA = _schema(
                 "one reply box, and their answers reach you as one comment with a line per question: "
                 "'<label>: <answer>' (empty optional ones say 'skipped'). A files answer names the folder the files "
                 "are saved in, then each one as '<id>/<name>' inside it, then any link; open them with read_file, or "
-                "vision_analyze for images. Keep the questions also in the reason, in short."
+                "vision_analyze for images. An app_settings answer starts 'Saved in <app>.' and lists each setting the "
+                "app now holds; for a password it says only entered, kept or not set. Keep the questions also in the "
+                "reason, in short."
             ),
         },
         "tools": {**_TOOLS_PROP, "description": "Only with initial_status='blocked'. " + _TOOLS_PROP["description"]},

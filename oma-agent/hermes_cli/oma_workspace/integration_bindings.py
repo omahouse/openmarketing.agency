@@ -161,6 +161,29 @@ def _provision_app_credentials(binding: Mapping) -> dict:
     return result
 
 
+def request_install(app_id: str) -> dict:
+    """Ask the host app manager to install an app a campaign needs, with no settings; the operation it queued.
+
+    It installs only an app it lets Workspace install, and only when the host has no copy yet.
+    """
+    result = _bridge_json("POST", f"/apps/{app_id}/install", "OMA_APP_MANAGER_PROVISION_KEY_FILE", limit=4096,
+                          timeout=30, provision=True, accept=(202,), body=b"{}")
+    if not isinstance(result, dict) or not isinstance(result.get("operation_id"), str):
+        raise ValueError
+    return result
+
+
+def install_status(operation_id: str) -> dict:
+    """The state of an install Workspace started: queued, running, succeeded or failed."""
+    if not re.fullmatch(r"[a-f0-9]{32}", operation_id):
+        raise ValueError
+    result = _bridge_json("GET", f"/apps/operations/{operation_id}", "OMA_APP_MANAGER_PROVISION_KEY_FILE",
+                          limit=64 * 1024, timeout=10, provision=True)
+    if not isinstance(result, dict) or result.get("status") not in ("queued", "running", "succeeded", "failed"):
+        raise ValueError
+    return result
+
+
 def app_config(binding: Mapping, agent: str, values: Mapping | None = None) -> dict:
     """Read, or change for a campaign agent, the operator settings of the binding's pinned deployment.
 

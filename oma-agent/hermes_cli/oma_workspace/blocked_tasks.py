@@ -7,6 +7,7 @@ the unblock share one transaction, so a refused unblock leaves no answer behind.
 """
 
 import json
+import re
 
 from hermes_cli import kanban_db
 
@@ -41,14 +42,34 @@ def _tools(value) -> list[dict]:
             for tool in (value if isinstance(value, list) else []) if isinstance(tool, str)][:8]
 
 
+_APP_ID = re.compile(r"[a-z][a-z0-9-]{0,47}")
+_SETTING_NAME = re.compile(r"[A-Z][A-Z0-9_]{0,47}")
+
+
+def _app_settings(item: dict) -> dict | None:
+    """An app_settings question's app and the values its agent filled in, as saved by kanban_block; None when unusable."""
+    app = item.get("app")
+    if not (isinstance(app, str) and _APP_ID.fullmatch(app)):
+        return None
+    values = item.get("values") if isinstance(item.get("values"), dict) else {}
+    return {"app": app, "values": {name: value for name, value in list(values.items())[:32]
+                                   if isinstance(name, str) and _SETTING_NAME.fullmatch(name)
+                                   and isinstance(value, str) and len(value) <= 512}}
+
+
 def _questions(value) -> list[dict]:
-    """The open blocker's form: each question's label, type, hint and whether it may stay empty."""
+    """The open blocker's form: each question's label, type, hint and whether it may stay empty. An app_settings
+    question also gives the app and the values to fill in; without a usable app it shows as a text question."""
     out = []
     for item in value if isinstance(value, list) else []:
         if isinstance(item, dict) and isinstance(item.get("label"), str) and item["label"].strip():
-            kind = item.get("type") if item.get("type") in ("text", "yes_no", "link", "files") else "text"
+            kind = item.get("type") if item.get("type") in ("text", "yes_no", "link", "files", "app_settings") else "text"
+            app = _app_settings(item) if kind == "app_settings" else None
+            if kind == "app_settings" and app is None:
+                kind = "text"
             out.append({"label": progress_content(item["label"], 200), "type": kind,
-                        "hint": progress_content(item.get("hint") or "", 200), "optional": item.get("optional") is True})
+                        "hint": progress_content(item.get("hint") or "", 200), "optional": item.get("optional") is True,
+                        **(app or {})})
     return out[:8]
 
 

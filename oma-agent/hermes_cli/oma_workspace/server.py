@@ -3366,6 +3366,7 @@ def main():
     os.umask(0o077)
     with WorkspaceHTTPServer((host, port), Path(os.environ["HERMES_HOME"]) / "oma", workspace_key) as server:
         from hermes_cli.oma_campaigns.directory_listings import DirectoryRecoveryWorker
+        from .app_installs import AppInstallWorker
         from .publication_recovery import PublicationRecoveryWorker
 
         pending = pending_campaign_pauses(server.root)
@@ -3374,6 +3375,8 @@ def main():
         # Endpoints registered before an upgrade, or while a sync failed, reach the default agent now.
         Thread(target=default_tools.reconcile_external, args=(server.root, server.edit_lock), daemon=True).start()
         recovery = PublicationRecoveryWorker(server.root.parent, edit_lock=server.edit_lock)
+        # A campaign that needs an app this host lacks, such as Listmonk for a newsletter, gets it installed.
+        installs = AppInstallWorker(server.root, edit_lock=server.edit_lock)
         directories = DirectoryRecoveryWorker(server.root.parent)
         # A campaign the default agent started with `lifecycle <id> resumed` never passed through Workspace.
         plans = MonitoringPlanWorker(server.root, monitoring_completion)
@@ -3381,6 +3384,7 @@ def main():
             server.serve_forever()
         finally:
             plans.stop()
+            installs.stop()
             directories.stop()
             recovery.stop()
 

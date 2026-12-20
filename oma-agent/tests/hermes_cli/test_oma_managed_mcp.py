@@ -284,7 +284,7 @@ def test_settings_tool_is_listed_only_for_configurable_apps_and_never_returns_pa
         calls.append((binding["app_id"], agent, values))
         if binding["app_id"] == "wordpress":
             return {"error": "This app has no settings here."}
-        return {"error": "The app did not accept these settings."} if values == {"SMTP_PASSWORD": "bad"} else snapshot
+        return {"error": "The app did not accept these settings."} if values == {"SMTP_HOST": "bad"} else snapshot
 
     monkeypatch.setattr(app_api.integration_bindings, "app_config", app_config)
     listmonk = {**WORDPRESS, "app_id": "listmonk"}
@@ -299,8 +299,14 @@ def test_settings_tool_is_listed_only_for_configurable_apps_and_never_returns_pa
                            {"values": {"SMTP_HOST": "smtp2.example.com", "SMTP_USERNAME": None}})
     assert not changed.get("isError")
     refused = app_api.call(Path("/unused"), "listmonk", listmonk, "demo__publisher", "listmonk_settings",
-                           {"values": {"SMTP_PASSWORD": "bad"}})
+                           {"values": {"SMTP_HOST": "bad"}})
     assert refused["isError"] and "did not accept" in refused["content"][0]["text"]
+    for change in ({"SMTP_PASSWORD": "re_typed_in_chat"}, {"SMTP_HOST": "smtp3.example.com", "SMTP_PASSWORD": None}):
+        before = len(calls)
+        password = app_api.call(Path("/unused"), "listmonk", listmonk, "demo__publisher", "listmonk_settings",
+                                {"values": change})
+        assert password["isError"] and "app_settings" in password["content"][0]["text"]
+        assert all(values is None for _, _, values in calls[before:]), "the password never reaches the host"
     assert app_api.call(Path("/unused"), "listmonk", listmonk, "demo__publisher", "listmonk_settings",
                         {"values": {"X": 1}})["isError"]
     assert ("listmonk", "demo__publisher", {"SMTP_HOST": "smtp2.example.com", "SMTP_USERNAME": None}) in calls

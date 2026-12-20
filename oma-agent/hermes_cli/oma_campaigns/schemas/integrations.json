@@ -961,7 +961,7 @@
   "linq": {"name": "Linq", "composio": "linq"},
   "listclean": {"name": "Listclean", "composio": "listclean"},
   "listennotes": {"name": "Listennotes", "composio": "listennotes", "instant": true},
-  "listmonk": {"name": "Listmonk", "composio": null, "local": true},
+  "listmonk": {"name": "Listmonk", "composio": null, "local": true, "self_install": true},
   "livechat": {"name": "LiveChat", "composio": "livechat"},
   "livesession": {"name": "Livesession", "composio": "livesession"},
   "llm-api": {"name": "LLM API", "composio": "llm_api"},
