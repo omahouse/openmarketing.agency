@@ -270,7 +270,6 @@ fieldset.ds-section:disabled { opacity: 0.85; }
 textarea.ds-input { height: auto; min-height: 96px; padding: 11px 14px; line-height: 1.45; resize: vertical; }
 select.ds-input { padding-right: 10px; cursor: pointer; }
 .ds-input::placeholder { color: #8a969b; }
-.ds-input:focus, .ds-input:focus-visible { box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.1), 0 0 0 2px var(--ds-link); }
 .ds-input:disabled { cursor: not-allowed; opacity: 0.7; }
 .ds-input[aria-invalid="true"] { box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.1), 0 0 0 2px #c2522b; }
 .ds-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -598,3 +597,40 @@ select.ds-input { padding-right: 10px; cursor: pointer; }
   .ds-scrim, .ds-dialog, .ds-status[data-tone="busy"] i { animation: none; }
   .ds-tech > summary > svg { transition: none; }
 }
+
+/* The search field (SearchField): a warm, fully rounded well with the magnifier and the words, 41px tall. */
+.ds-search {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid #ffffffe6;
+  border-radius: 999px;
+  background: #f4f2ee;
+  box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
+  color: #4b5862;
+  cursor: text;
+}
+.ds-search > svg { flex: none; width: 18px; height: 18px; }
+.ds-search input {
+  flex: 1 0 0;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #191919;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.3;
+  outline: none;
+}
+.ds-search input::placeholder { color: #9aa3aa; opacity: 1; }
+.ds-search input::-webkit-search-cancel-button { cursor: pointer; }

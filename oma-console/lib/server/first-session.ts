@@ -23,6 +23,8 @@ const sent = new Set(["approved", "publishing", "published"]);
 /** The mark that keeps the first session over once all five steps were done: `session` set to `done`. */
 const sessionMark = "session";
 const over = (marks: Record<string, string>) => marks[sessionMark] === "done";
+/** The first session was done once, which keeps it over: Home is the chat even when the workspace can't be read. */
+export const firstSessionOver = (userId: string) => over(readUserMarks(userId));
 /** Facts that don't reverse, kept the first time they're seen: a campaign has run, and the first approval. */
 const startedMark = "started";
 const approvalMark = "first-approval";

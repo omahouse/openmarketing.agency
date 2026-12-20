@@ -30,7 +30,7 @@ const sideChat: CampaignChat = {
 
 /** The rail's icons, drawn as in the design: 22px line glyphs, the current page's in ink. */
 const drawn: Partial<Record<RailId, OmaIconName>> = {
-  chat: "railChat", campaigns: "railCampaigns", approvals: "railApprovals", calendar: "railCalendar", brand: "railBrand",
+  home: "railChat", campaigns: "railCampaigns", approvals: "railApprovals", calendar: "railCalendar", brand: "railBrand",
   settings: "railSettings",
 };
 /** Destinations the design has no glyph for keep their own, at the rail's size and weight. */
@@ -122,12 +122,10 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
     setSeenRequest(chatRequest);
     if (chatRequest) setMinimized(false);
   }
-  // A campaign's own page holds its chat in the Overview, as "Ask the agents", a draft's editor holds a chat with the
-  // agent that wrote it, and Home holds the workspace chat under the team lead's thread, so the shell leaves its own
-  // chat out there.
+  // A campaign's own page holds its chat in the Overview, as "Ask the agents", and a draft's editor holds a chat with
+  // the agent that wrote it, so the shell leaves its own chat out there. Home is the chat's own page.
   const campaignPage = /^\/campaigns\/[^/]+(?:\/drafts\/[^/]+)?$/.test(pathname);
-  const hasConversation = Boolean(conversation) && pathname !== "/tasks" && pathname !== "/incidents" && pathname !== "/home"
-    && !campaignPage;
+  const hasConversation = Boolean(conversation) && pathname !== "/tasks" && pathname !== "/incidents" && !campaignPage;
   const chatOpen = hasConversation && (mobilePane?.pathname === pathname ? mobilePane.chat : Boolean(chatLinked) || chatPage);
   // The chat page is the chat, so it can't be folded away there.
   const folded = minimized && !chatPage;

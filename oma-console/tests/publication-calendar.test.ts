@@ -9,10 +9,12 @@ import { test } from "node:test";
 import { calendarGrid, miniMonth, monthParam, shiftMonth, shiftWeek, weekGrid, weekParam } from "../app/(console)/(workspace)/calendar/calendar-range";
 import { changeCampaignPublicationSchedule, loadPublicationCalendar } from "../lib/server/agent-publications";
 
-test("the week view starts on Monday and reads a day either side", () => {
-  // 2035-01-10 is a Wednesday.
-  assert.equal(weekParam("2035-01-10", undefined, "2035-03-04"), "2035-01-08");
-  assert.equal(weekParam(undefined, "2035-02", "2035-03-04"), "2035-01-29");
+test("the week view shows seven days from the picked day and reads a day either side", () => {
+  // 2035-01-10 is a Wednesday: picking it shows Wednesday the 10th to Tuesday the 16th.
+  assert.equal(weekParam("2035-01-10", undefined, "2035-03-04"), "2035-01-10");
+  assert.deepEqual([weekGrid("2035-01-10").days[0], weekGrid("2035-01-10").days[6]], ["2035-01-10", "2035-01-16"]);
+  assert.equal(weekParam(undefined, "2035-02", "2035-03-04"), "2035-02-01");
+  // With nothing picked, it is the week of today, from its Monday.
   // A day that doesn't exist falls back to today's week; 2035-03-04 is a Sunday.
   assert.equal(weekParam("2035-02-31", undefined, "2035-03-04"), "2035-02-26");
   assert.equal(weekParam(undefined, undefined, "2035-03-04"), "2035-02-26");

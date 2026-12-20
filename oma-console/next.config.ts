@@ -16,7 +16,11 @@ const nextConfig: NextConfig = {
   // Emits .next/standalone for a minimal container image (see Dockerfile).
   output: "standalone",
   redirects() {
-    return [{ source: "/playbooks/:id", destination: "/campaigns/:id", permanent: true }];
+    return [
+      { source: "/playbooks/:id", destination: "/campaigns/:id", permanent: true },
+      // The chat's own page is Home now; links to the old one, such as those sent to messaging channels, still open it.
+      { source: "/chat", destination: "/home", permanent: false },
+    ];
   },
   outputFileTracingIncludes: {
     "/docs/**": ["./node_modules/swagger-ui-dist/swagger-ui.css", "./node_modules/swagger-ui-dist/swagger-ui-bundle.js"],

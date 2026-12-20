@@ -47,13 +47,17 @@
 .cal-mini-week a:hover > span { background: #f4f2ee; }
 .cal-mini-week a[data-outside] { color: #c4c2bd; }
 .cal-mini-week a[data-today] { color: #c2741f; font-weight: 700; }
-.cal-mini-week[data-current] {
+.cal-mini-week a { position: relative; z-index: 1; }
+/* The seven days shown, as a warm band under this row's share of them; it is square where it carries on to the next row. */
+.cal-mini-band {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--from) * 100% / 7); width: calc((var(--to) - var(--from) + 1) * 100% / 7);
   border-radius: 40px; background: #f4f2ee;
   box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
 }
-.cal-mini-week[data-current] a { color: #7a4a12; }
-.cal-mini-week[data-current] a:first-child { padding-left: 2px; }
-.cal-mini-week[data-current] a:hover > span { background: #ebe7e0; }
+.cal-mini-band[data-open-start] { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.cal-mini-band[data-open-end] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.cal-mini-week a[data-in] { color: #7a4a12; }
+.cal-mini-week a[data-in]:hover > span { background: #ebe7e0; }
 .cal-mini-week a[data-end] > span { width: 100%; height: 100%; background: #18181b; color: #fff; font-weight: 600; }
 .cal-mini-week a[data-end]:hover > span { background: #18181b; }
 .cal-mini-week a:focus-visible { outline: none; }
@@ -334,7 +338,7 @@
 .cal-field > svg { flex: none; width: 16px; height: 16px; color: #6e6e74; }
 .cal-field > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-field[data-editable] { position: relative; border: 1px solid #d1d9eb; background: #fff; cursor: pointer; }
-.cal-field[data-editable]:focus-within { border-color: #2563eb80; box-shadow: 0 0 0 3px #2563eb1a; }
+.cal-field[data-editable]:focus-within { border-color: #c9c6bf; }
 /* The browser's own picker covers the written time, unseen, so a click or the keyboard reaches it. */
 .cal-field input {
   position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; opacity: 0; cursor: pointer;

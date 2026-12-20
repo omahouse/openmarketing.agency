@@ -209,29 +209,34 @@ test("done once, the session stays over: the list still reads the workspace, but
   assert.ok(!sessionDone({ ...kept, confirmed: false }), "no confirmed plan, no session to be over");
 });
 
-test("Home marks the session over the first time it sees it done, and keeps the day when a step opens again", async (t) => {
+test("Home marks the session over the first time it sees it done, and keeps the campaign column when a step opens again", async (t) => {
   ignoreStyles(t);
   const seen = stubSession(t, { marks: { rules: "saved" }, publications: [approved] });
   stub(t, "../lib/dal.ts", { requireUser: async () => ({ id: "owner" }) });
   stub(t, "../lib/server/agent-setup.ts", { requireAgentSetup: () => {} });
-  stub(t, "../app/(console)/@conversation/conversation.tsx", { Conversation: () => null });
+  stub(t, "../lib/server/project-setup.ts", { readProjectSetup: () => null });
+  stub(t, "../app/(console)/@conversation/conversation.tsx", { Conversation: () => createElement("p", null, "the workspace chat") });
+  stub(t, "../app/(console)/(workspace)/home/campaign-column.tsx", { CampaignColumn: () => createElement("p", null, "the campaign column") });
   stub(t, "../app/actions/home.ts", { saveGroundRules: async () => ({}), closeTip: async () => {} });
   stub(t, "../app/actions/workspace.ts", { changeCampaignRunAction: async () => ({}), updateCampaignPublicationAction: async () => ({}) });
   loadServer(t);
+  fresh(t, "../app/(console)/(workspace)/home/home-read.ts");
   const { default: Home } = fresh<Page>(t, "../app/(console)/(workspace)/home/page.tsx");
+  const { default: Chat } = fresh<Page<{ searchParams: Promise<object> }>>(t, "../app/(console)/@conversation/home/page.tsx");
+  // The page and its chat slot, one after the other, as one request reads the session once.
+  const visit = async () => (await render(createElement(Home))) + (await render(createElement(Chat, { searchParams: Promise.resolve({}) })));
 
-  const first = await render(createElement(Home));
+  const first = await visit();
   assert.deepEqual(seen.over, [["owner", "session", "done"]]);
-  assert.match(first, /<h1>You’re all set<\/h1><p>1 of 1 campaign running<\/p>/);
-  assert.match(first, /Setup complete<small>5 of 5<\/small>/);
+  // The thread from onboarding stays, with the chat under it; the steps' column gives way to the campaigns.
+  assert.match(first, /the campaign column[^]*hm-thread[^]*the workspace chat/);
+  assert.doesNotMatch(first, /Getting started/);
 
-  // Every campaign paused: the list would open "Connect accounts" again, but Home keeps the day.
+  // Every campaign paused: the list would open "Connect accounts" again, but the column stays the campaigns.
   seen.campaign.lifecycleState = "paused";
-  const later = await render(createElement(Home));
-  assert.match(later, /<h1>You’re all set<\/h1><p>0 of 1 campaign running<\/p>/);
-  assert.match(later, /Setup complete<small>5 of 5<\/small>/);
-  assert.match(later, /Going out today/);
-  assert.doesNotMatch(later, /Getting started<span>/);
+  const later = await visit();
+  assert.match(later, /the campaign column[^]*hm-thread[^]*the workspace chat/);
+  assert.doesNotMatch(later, /Getting started/);
   assert.equal(seen.over.length, 1);
 });
 
@@ -325,7 +330,8 @@ test("Calendar names the open step on a week with nothing at all in it, and read
     const { html, readFor } = await calendarPage(t, month([]), null);
     assert.deepEqual(readFor, ["owner"]);
     assert.match(html, /<h1><svg[^]*?<\/svg>Calendar<\/h1>/);
-    assert.doesNotMatch(html, /ds-next-step|href="\/home"/);
+    // Add Event may open the chat on Home; only a next step names one.
+    assert.doesNotMatch(html, /ds-next-step|Next step:/);
   });
   await t.test("a week with a publication", async (t) => {
     const { html, readFor } = await calendarPage(t, month([planned]), rules);

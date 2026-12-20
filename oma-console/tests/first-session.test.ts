@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createParser, type LibrarySpec } from "@openuidev/lang-core";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createElement, type ReactElement } from "react";
+import { createElement, Fragment, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { foldedMessages, homeHeading, HomeView } from "../app/(console)/(workspace)/home/home-view";
+import { foldedMessages, homeHeading, HomeStart, HomeView } from "../app/(console)/(workspace)/home/home-view";
 import type { ChatBlockActions } from "../components/chat-blocks";
 import { chatLibrary } from "../lib/chat-library";
 import {
@@ -77,8 +77,10 @@ function render(element: ReactElement) {
   }, element));
 }
 
-const home = (state: FirstSessionState | null, error?: string) =>
-  render(createElement(HomeView, { session: state, error, actions, chat: createElement("p", null, "the workspace chat") }));
+/** Home during the first session: the thread with the chat under it, then the column with "Getting started". */
+const home = (state: FirstSessionState | null, error?: string) => render(createElement(Fragment, null,
+  createElement(HomeView, { session: state, error, actions, chat: createElement("p", null, "the workspace chat") }),
+  createElement(HomeStart, { session: state })));
 
 test("the list starts where a confirmed plan leaves the person: setup running, accounts to connect", () => {
   const items = checklist(session());
@@ -220,13 +222,12 @@ test("the first draft shows as it will look, with Approve and the tip on approvi
   assert.match(html, new RegExp(`href="/campaigns/buying-intent/drafts/${draftId}"`));
 });
 
-test("once all five are done, the list gives way to today", () => {
+test("once all five are done, the list goes, and Home is the chat", () => {
   const done = finished();
   assert.deepEqual(homeHeading(done, checklist(done)), { title: "You’re all set", line: "1 campaign running, 2 waiting for a connection" });
+  assert.equal(render(createElement(HomeStart, { session: done })), "", "no column of steps once they're done");
   const html = home(done);
-  assert.match(html, /Setup complete<small>5 of 5<\/small>/);
-  assert.match(html, /Going out today/);
-  assert.doesNotMatch(html, /Getting started<span>/);
+  assert.doesNotMatch(html, /Getting started<span>|Going out today/);
   // The first session folds away; what's still open and where things live stay.
   assert.match(html, /Earlier · 6 messages/);
   assert.match(html, /Needs Resend and Google Analytics before it can start/);

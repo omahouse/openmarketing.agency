@@ -7,6 +7,7 @@ import { updateCampaignToolAction } from "@/app/actions/workspace";
 import type { CatalogSearch, CatalogTool } from "@/lib/server/agent-workspace";
 import { Cushion } from "@/components/design-system";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
+import { SearchField } from "@/components/search-field";
 
 type Search = { loading: boolean; data?: CatalogSearch; error?: string };
 
@@ -76,8 +77,7 @@ export function CampaignToolPicker({ campaignId, revision, added, disabled, onAd
   return (
     <div className="campaign-tool-picker">
       <div className="campaign-tool-picker-controls">
-        <label htmlFor={inputId} className="sr-only">Search tools</label>
-        <input className="ds-input" id={inputId} type="search" autoFocus placeholder="Search tools, like Gmail, Firecrawl or Semrush"
+        <SearchField label="Search tools" id={inputId} autoFocus placeholder="Search tools, like Gmail, Firecrawl or Semrush"
           value={query} maxLength={100} onChange={(event) => setQuery(event.currentTarget.value)} />
         <label className="campaign-tool-picker-filter">
           <input type="checkbox" checked={instantOnly} onChange={(event) => setInstantOnly(event.currentTarget.checked)} />

@@ -10,10 +10,10 @@ import { test, type TestContext } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { getURLFromRedirectError } from "next/dist/client/components/redirect";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
-import { createElement, useContext, type ComponentType, type ReactElement } from "react";
+import { createElement, Fragment, useContext, type ComponentType, type ReactElement } from "react";
 import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 
-import { foldedMessages, foldedThisVisit, HomeView, homeWait, newMessagesLine, pollDelay } from "../app/(console)/(workspace)/home/home-view";
+import { foldedMessages, foldedThisVisit, HomeStart, HomeView, homeWait, newMessagesLine, pollDelay } from "../app/(console)/(workspace)/home/home-view";
 import type { ChatBlockActions } from "../components/chat-blocks";
 import { CampaignChatContext } from "../components/campaign-chat-context";
 import { checklist, firstSessionThread, type FirstSessionState, type SessionCampaign } from "../lib/first-session";
@@ -76,8 +76,10 @@ const noop = () => {};
 const router = { back: noop, forward: noop, refresh: noop, push: noop, replace: noop, prefetch: noop, bfcacheId: "test" };
 
 const inRouter = (element: ReactElement) => createElement(AppRouterContext.Provider, { value: router }, element);
-const home = (state: FirstSessionState | null, error?: string) =>
-  renderToStaticMarkup(inRouter(createElement(HomeView, { session: state, error, actions, chat: createElement("p", null, "the workspace chat") })));
+/** Home during the first session: the thread with the chat under it, then the column with "Getting started". */
+const home = (state: FirstSessionState | null, error?: string) => renderToStaticMarkup(inRouter(createElement(Fragment, null,
+  createElement(HomeView, { session: state, error, actions, chat: createElement("p", null, "the workspace chat") }),
+  createElement(HomeStart, { session: state }))));
 /** The page without its "Technical details", where the server's own words may stay. */
 const plainPart = (html: string) => html.replace(/<details class="ds-tech">[^]*?<\/details>/g, "");
 
@@ -143,34 +145,44 @@ function fresh<T>(t: TestContext, path: string): T {
 }
 
 /**
- * Renders the Home page on the server with the person, the chat and the actions stubbed, and the session read as
- * given. Says where it redirected, if anywhere, and for whom the session was offered to be marked done.
+ * Renders Home on the server, its page (the column) and its chat slot, with the person, the chat, the campaign column
+ * and the actions stubbed, and the session read as given. Says where it redirected, if anywhere, and for whom the
+ * session was offered to be marked done.
  */
-async function homePage(t: TestContext, read: FirstSessionState | Error) {
+async function homePage(t: TestContext, read: FirstSessionState | Error, { over = false, skipped = false } = {}) {
   const css = require.extensions[".css"];
   require.extensions[".css"] = () => {};
   t.after(() => { if (css) require.extensions[".css"] = css; else delete require.extensions[".css"]; });
   stub(t, "../lib/dal.ts", { requireUser: async () => ({ id: "owner" }) });
   stub(t, "../lib/server/agent-setup.ts", { requireAgentSetup: () => {} });
-  stub(t, "../app/(console)/@conversation/conversation.tsx", { Conversation: () => null });
+  stub(t, "../lib/server/project-setup.ts", { readProjectSetup: () => skipped ? { setup: { status: "skipped" } } : null });
+  stub(t, "../app/(console)/@conversation/conversation.tsx", { Conversation: () => createElement("p", null, "the workspace chat") });
+  stub(t, "../app/(console)/(workspace)/home/campaign-column.tsx", { CampaignColumn: () => createElement("p", null, "the campaign column") });
   stub(t, "../app/actions/home.ts", { saveGroundRules: async () => ({}), closeTip: async () => {} });
   stub(t, "../app/actions/workspace.ts", { changeCampaignRunAction: async () => ({}), updateCampaignPublicationAction: async () => ({}) });
   const marked: string[] = [];
   stub(t, "../lib/server/first-session.ts", {
     readFirstSession: async () => { if (read instanceof Error) throw read; return read; },
     markSessionDone: (userId: string, state: FirstSessionState) => { marked.push(userId); return state; },
+    firstSessionOver: () => over,
   });
+  fresh(t, "../app/(console)/(workspace)/home/home-read.ts");
   const { default: Home } = fresh<{ default: ComponentType }>(t, "../app/(console)/(workspace)/home/page.tsx");
+  const { default: Chat } = fresh<{ default: ComponentType<{ searchParams: Promise<object> }> }>(t,
+    "../app/(console)/@conversation/home/page.tsx");
   const thrown: unknown[] = [];
-  const stream = await renderToReadableStream(inRouter(createElement(Home)), { onError: (error) => { thrown.push(error); } });
+  const stream = await renderToReadableStream(inRouter(createElement(Fragment, null,
+    createElement("main", null, createElement(Home)), createElement("aside", null, createElement(Chat, { searchParams: Promise.resolve({}) })))),
+  { onError: (error) => { thrown.push(error); } });
   await stream.allReady;
-  const html = (await new Response(stream).text()).replaceAll("<!-- -->", "");
+  // Without React's text separators and Suspense markers, and the images it asks the browser to load first.
+  const html = (await new Response(stream).text()).replace(/<!--(?: |\$|\/\$)-->|<link rel="preload"[^>]*>/g, "");
   const redirects = thrown.filter(isRedirectError).map(getURLFromRedirectError);
   assert.deepEqual(thrown.filter((error) => !isRedirectError(error)), [], "nothing but a redirect stops the page");
   return { html, to: redirects[0] ?? null, marked };
 }
 
-test("someone without a confirmed plan goes back to their step, and a confirmed session never leaves Home", async (t) => {
+test("someone without a confirmed plan goes back to their step, and a confirmed plan keeps the team lead's thread on Home for good", async (t) => {
   const cases: [OnboardingPhase, string][] = [
     ["researching", "/onboarding/progress"], ["review", "/onboarding/progress"],
     // Onboarding skipped or not begun.
@@ -190,9 +202,28 @@ test("someone without a confirmed plan goes back to their step, and a confirmed 
     await t.test(`confirmed, ${phase}`, async (t) => {
       const { to, html } = await homePage(t, session({ phase }));
       assert.equal(to, null);
-      assert.match(html, /<h1>Welcome aboard<\/h1>/);
+      // The column lists the steps; the chat holds the team lead's thread, with the workspace chat going on under it.
+      assert.match(html, /<main><aside class="hm-side" aria-label="Getting started">/);
+      assert.match(html, /<aside><div class="hm">[^]*<h1>Welcome aboard<\/h1>[^]*the workspace chat/);
+      assert.doesNotMatch(html, /the campaign column/);
     });
   }
+  await t.test("all five done: still the thread with the chat under it, and what each campaign is doing beside it", async (t) => {
+    const { to, html } = await homePage(t, finished());
+    assert.equal(to, null);
+    assert.match(html, /^<main><p>the campaign column<\/p><\/main><aside><div class="hm">[^]*<h1>You’re all set<\/h1>[^]*the workspace chat/);
+    assert.doesNotMatch(html, /Getting started/);
+  });
+  await t.test("setup skipped: the chat, without reading a session there isn't", async (t) => {
+    const { to, html, marked } = await homePage(t, session({ confirmed: false, phase: "starting" }), { skipped: true });
+    assert.equal(to, null);
+    assert.deepEqual(marked, []);
+    assert.equal(html, "<main><p>the campaign column</p></main><aside><p>the workspace chat</p></aside>");
+  });
+  await t.test("the workspace can't be read after the session was done once: still the chat", async (t) => {
+    const { html } = await homePage(t, new real.workspace.WorkspaceRequestError(503, "Couldn’t reach the agent workspace."), { over: true });
+    assert.equal(html, "<main><p>the campaign column</p></main><aside><p>the workspace chat</p></aside>");
+  });
   await t.test("the workspace can't be read", async (t) => {
     const { to, html, marked } = await homePage(t,
       new real.workspace.WorkspaceRequestError(503, "Couldn’t reach the agent workspace. Check that oma-agent is running."));

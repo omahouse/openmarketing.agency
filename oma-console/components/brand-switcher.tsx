@@ -38,8 +38,8 @@ export function BrandSwitcher({ name, host, icon, campaigns }: BrandSummary) {
     if (!target || !rail) return;
     const inline = rail.classList.contains("rail-open");
     const top = target.getBoundingClientRect().top;
-    // The rail's closed width is 76px; the menu keeps 8px from it, as in the design, even while the rail is open.
-    setOpen({ pathname, inline, at: inline ? undefined : { top: Math.max(8, top - 4), left: rail.getBoundingClientRect().left + 84 } });
+    // The rail's closed width is 49px; the menu keeps 8px from it, even while the rail is open.
+    setOpen({ pathname, inline, at: inline ? undefined : { top: Math.max(8, top - 4), left: rail.getBoundingClientRect().left + 57 } });
   }
 
   function close(focusButton = false) {

@@ -1,23 +1,21 @@
 "use client";
 
 /**
- * Home: the team lead's thread, and beside it the "Getting started" list. Right after the plan is confirmed the thread
- * is the first session: setup, the campaign to start with, the ground rules, the first draft. Steps finished before
- * this visit fold under "Earlier". Once all five are done the list gives way to today. The workspace chat sits under
- * the thread, docked to the bottom of the screen.
+ * Home during the first session: the team lead's thread in the middle of the screen, where the chat goes, and the
+ * "Getting started" list in the column beside it. Right after the plan is confirmed the thread is the first session:
+ * setup, the campaign to start with, the ground rules, the first draft. Steps finished before this visit fold under
+ * "Earlier". The workspace chat sits under the thread, docked to the bottom of the screen. Once all five steps are
+ * done, Home is the chat.
  */
 
 import { Renderer } from "@openuidev/react-lang";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 
 import { CampaignChatContext, type CampaignChat } from "@/components/campaign-chat-context";
 import { ChatBlockContext, type ChatBlockActions, type ChatBlockData } from "@/components/chat-blocks";
 import { CrewAvatar, Cushion, mascots } from "@/components/design-system";
-import { PlatformMark } from "@/components/native-preview";
-import { useNow } from "@/components/use-now";
 import { chatLibrary } from "@/lib/chat-library";
 import {
   checklist, firstSessionThread, focusCampaign, sessionDone, unconnected,
@@ -26,8 +24,6 @@ import {
 
 const second = 1_000;
 const minute = 60 * second;
-// In the person’s own format, as the rest of the console and the draft cards show times.
-const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** The heading and the line under it, for where the person is. */
 export function homeHeading(session: FirstSessionState | null, items: ChecklistItem[]) {
@@ -220,19 +216,21 @@ export function HomeView({ session: read, error, actions, chat }: {
         <p className="sr-only" role="status">{heard}</p>
         <CampaignChatContext.Provider value={panel}>{chat}</CampaignChatContext.Provider>
       </div>
-      {session?.confirmed && (
-        <aside className="hm-side" aria-label={complete ? "Today" : "Getting started"}>
-          {starting && <GettingStarted items={items} />}
-          {complete && <Today session={session} />}
-          {starting && (
-            <section className="hm-card">
-              <h2 className="ds-eyebrow">How this works</h2>
-              <p>Your agents prepare everything. You approve what goes out, here or on the Approvals page. To change the plan, just say so in the chat.</p>
-            </section>
-          )}
-        </aside>
-      )}
     </div>
+  );
+}
+
+/** Home's column during the first session: "Getting started" and how this works. */
+export function HomeStart({ session }: { session: FirstSessionState | null }) {
+  if (!session?.confirmed || sessionDone(session)) return null;
+  return (
+    <aside className="hm-side" aria-label="Getting started">
+      <GettingStarted items={checklist(session)} />
+      <section className="hm-card">
+        <h2 className="ds-eyebrow">How this works</h2>
+        <p>Your agents prepare everything. You approve what goes out, here or on the Approvals page. To change the plan, just say so in the chat.</p>
+      </section>
+    </aside>
   );
 }
 
@@ -295,35 +293,5 @@ function GettingStarted({ items }: { items: ChecklistItem[] }) {
         ))}
       </ol>
     </section>
-  );
-}
-
-/** After the first session: what goes out today, and what waits for the person. */
-function Today({ session }: { session: FirstSessionState }) {
-  const now = useNow();
-  const today = now === null ? [] : session.today.filter(({ at }) => at && new Date(at).toDateString() === new Date(now).toDateString());
-  return (
-    <>
-      <p className="hm-complete"><Check size={16} strokeWidth={2.8} aria-hidden="true" />Setup complete<small>5 of 5</small></p>
-      <section className="hm-card" aria-labelledby="hm-today">
-        <h2 className="ds-eyebrow" id="hm-today">Going out today<Link href="/calendar">Calendar</Link></h2>
-        {today.length ? (
-          <ul className="hm-today">
-            {today.map((item) => (
-              <li key={item.id}>
-                <time dateTime={item.at ?? undefined}>{item.at ? clock.format(new Date(item.at)) : ""}</time>
-                <PlatformMark platform={item.platform} size={16} />
-                <span>{item.title}</span>
-              </li>
-            ))}
-          </ul>
-        ) : <p>{now === null ? "" : "Nothing goes out today."}</p>}
-      </section>
-      <section className="hm-card" aria-labelledby="hm-waiting">
-        <h2 className="ds-eyebrow" id="hm-waiting">Waiting for you</h2>
-        <p>{session.waiting ? `${session.waiting} ${session.waiting === 1 ? "draft waits" : "drafts wait"} for your OK.` : "Nothing waits for you."}</p>
-        {session.waiting > 0 && <Cushion asChild size="sm" tone="white"><Link href="/approvals">Open Approvals</Link></Cushion>}
-      </section>
-    </>
   );
 }

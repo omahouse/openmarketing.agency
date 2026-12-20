@@ -175,7 +175,6 @@ a.bp-chip:hover { background: #eaeef0; }
   font-size: 14px;
 }
 .bp-askl input::placeholder { color: var(--ds-faint); }
-.bp-askl input:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 1px; }
 .bp-send, .bp-up {
   display: inline-flex;
   flex: none;

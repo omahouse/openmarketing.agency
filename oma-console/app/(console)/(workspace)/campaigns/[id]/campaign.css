@@ -380,7 +380,6 @@
   font-size: 14px;
   outline: none;
 }
-.cmp-dq-input:focus { box-shadow: inset 0 0 0 2px #0a6e7e; }
 .cmp-dq-error {
   display: flex;
   align-items: center;
@@ -589,7 +588,6 @@
   background: #f4f2ee;
   box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.1);
 }
-.cmp-bq-ask:focus-within { outline: 2px solid var(--ds-ink); outline-offset: 2px; }
 .cmp-bq-ask input { flex: 1; min-width: 0; height: 36px; border: 0; outline: none; background: transparent; color: var(--ds-ink); font: inherit; font-size: 14.5px; }
 .cmp-bq-send {
   display: inline-flex;

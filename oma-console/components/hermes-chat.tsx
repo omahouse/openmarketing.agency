@@ -5,7 +5,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type Ref } from "react";
 import Link from "next/link";
-import { FileText, Maximize2, Minimize2, Paperclip, Pencil, Plus, RefreshCw, Search, Send, X } from "lucide-react";
+import { FileText, Maximize2, Minimize2, Paperclip, Pencil, Plus, RefreshCw, Send, X } from "lucide-react";
 
 import {
   answerChatPrompt, readChatTurn, readOlderChatMessages, readReplyBlocks, readReplyPublication, readReplyTask, sendChatMessage, steerChatMessage, syncCompletedCampaignChat,
@@ -28,6 +28,7 @@ import { HermesPrompt } from "./hermes-prompt";
 import { ReplyBlocksProvider } from "./reply-blocks";
 import { ReplyView } from "./reply-view";
 import { OmaIcon } from "./oma-icons";
+import { SearchField } from "./search-field";
 import { useNow } from "./use-now";
 import "./hermes-chat.css";
 import "./workspace-document.css";
@@ -140,19 +141,20 @@ export function chatAge(at: number, now: number) {
   return days === 1 ? "Yesterday" : days < 7 ? `${days}d ago` : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/** The saved chats, newest first, with a search over their titles; the open one is marked "Current". */
-function ChatHistoryList({ chats, current, onOpen, searchRef }: {
-  chats: ChatHistory["chats"]; current?: string; onOpen: (id: string) => void; searchRef?: Ref<HTMLInputElement>;
+/**
+ * The saved chats, newest first, with a search over their titles; the open one is marked "Current". Dropped down on
+ * the chat's own page, the list is headed "Open recent" until something is searched for.
+ */
+function ChatHistoryList({ chats, current, onOpen, searchRef, heading }: {
+  chats: ChatHistory["chats"]; current?: string; onOpen: (id: string) => void; searchRef?: Ref<HTMLInputElement>; heading?: string;
 }) {
   const [query, setQuery] = useState("");
   const now = useNow();
   const shown = chats.filter(({ title }) => title.toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="chat-history">
-    <label className="chat-history-search">
-      <Search size={18} strokeWidth={1.6} aria-hidden="true" />
-      <span className="sr-only">Search chats</span>
-      <input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search chats..." />
-    </label>
+    <SearchField ref={searchRef} label="Search chats" className="chat-history-search" value={query}
+      onChange={(event) => setQuery(event.target.value)} placeholder="Search chats…" />
+    {heading && !query.trim() && shown.length > 0 && <p className="chat-history-heading">{heading}</p>}
     {shown.length ? <ul aria-label="Saved chats">
       {shown.map(({ id, title, lastActive }) => <li key={id}>
         <button type="button" onClick={() => onOpen(id)} aria-current={id === current || undefined}>
@@ -521,7 +523,7 @@ export function HermesChat({
   const selectionListed = history.chats.some(({ id }) => id === history.active?.id);
   const canStartNew = !(navigating || sending || !(history.active || pending));
   const historyList = <ChatHistoryList chats={history.chats} current={selectionListed ? history.active?.id : undefined}
-    onOpen={openChat} searchRef={historySearch} />;
+    onOpen={openChat} searchRef={historySearch} heading={side?.mode === "page" ? "Open recent" : undefined} />;
   return (
     <section className="runtime-chat" aria-labelledby={headingId} aria-busy={navigating || undefined} data-panel={panel ? "" : undefined}
       data-page={panel?.page ? "" : undefined} data-compact={compact || undefined}
@@ -690,8 +692,13 @@ export function HermesChat({
               <img src={logos[app].src ?? undefined} alt="" />
             </span>)}
           </span>
-          <p>Get notified when drafts are ready</p>
+          <p>Get pinged when something needs your OK</p>
           <Link className="chat-notify-go" href="/settings/channels">Set up Channel →</Link>
+          {/* A comet of the channels' colours runs round the edge, Slack's pink at its head. */}
+          <svg className="chat-notify-comet" aria-hidden="true">
+            {["discord", "telegram", "whatsapp", "slack"].map((app) => <rect key={app} data-app={app} width="100%" height="100%" rx="12"
+              pathLength={1} />)}
+          </svg>
         </div>}
         {panel?.suggestions && panel.suggestions.length > 0 && !handle && <div className="chat-suggestions" role="group" aria-label="Suggested requests">
           {panel.suggestions.map((suggestion) => <button key={suggestion} type="button" disabled={navigating || sending}

@@ -9,10 +9,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, LayoutGrid, Search } from "lucide-react";
+import { ArrowLeft, ChevronDown, LayoutGrid } from "lucide-react";
 
 import { LocalDate } from "@/components/local-time";
 import { OpenStepNote } from "@/components/open-step-note";
+import { SearchField } from "@/components/search-field";
 import { assetTypes, seriesNoun, tabLabels, type AssetType, type LibraryAsset } from "@/lib/asset-library";
 import { previewPath } from "@/lib/console-links";
 import type { OpenStep } from "@/lib/first-session";
@@ -113,11 +114,8 @@ export function AssetLibrary({ assets, campaigns, step }: {
 
   const empty = needle ? `No assets match “${query.trim()}”.` : campaign ? "Nothing here for this campaign yet." : "Nothing here yet.";
   return <>
-    <AssetsIntro search={<label className="al-search">
-      <Search size={17} strokeWidth={2.4} aria-hidden="true" />
-      <input type="search" placeholder="Search assets" aria-label="Search assets" value={query}
-        onChange={(event) => setQuery(event.target.value)} />
-    </label>} />
+    <AssetsIntro search={<SearchField label="Search assets" className="al-search" placeholder="Search assets" value={query}
+      onChange={(event) => setQuery(event.target.value)} />} />
     <div className="al-filters">
       <div className="al-tabs" role="group" aria-label="Type">
         <button type="button" aria-pressed={!type} onClick={() => go({ type: undefined, series: undefined })}>

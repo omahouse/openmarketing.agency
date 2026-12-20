@@ -24,8 +24,8 @@ import { miniMonth, shiftMonth } from "./calendar-range";
 /** The board draws an hour as 112px; a card sits 3px under its line. */
 const hourHeight = 112;
 const boardTop = 22;
-const weekdays = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** "Mon" for a `YYYY-MM-DD` day: the board's columns start on whichever day was picked. */
+const dayName = (day: string) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(`${day}T12:00:00Z`).getUTCDay()];
 
 const subscribe = () => () => {};
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -37,7 +37,7 @@ const noMinute = () => null;
 
 type Campaign = { id: string; name: string; description?: string };
 type Props = {
-  /** The week's Monday. */
+  /** The first of the seven days shown. */
   week: string;
   days: string[];
   campaigns: Campaign[];
@@ -97,6 +97,7 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
   // ("Sat – Sun") and brings them in.
   const scroller = useRef<HTMLDivElement>(null);
   const [hidden, setHidden] = useState<{ left?: string; right?: string }>({});
+  const dayNames = useMemo(() => days.map(dayName), [days]);
   const measure = useCallback(() => {
     const box = scroller.current;
     if (!box) return;
@@ -110,7 +111,7 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
     const left = name(centres.flatMap((centre, index) => centre < shownFrom + gutter ? [index] : []));
     const right = name(centres.flatMap((centre, index) => centre > shownTo ? [index] : []));
     setHidden((last) => last.left === left && last.right === right ? last : { left, right });
-  }, []);
+  }, [dayNames]);
   useEffect(() => {
     const box = scroller.current;
     if (!box) return;
@@ -197,13 +198,18 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
         </div>
         <div className="cal-mini-days" aria-hidden="true">{["M", "T", "W", "T", "F", "S", "S"].map((day, index) => <span key={index}>{day}</span>)}</div>
         {monthWeeks.map((row) => {
-          const current = row[0] === week;
-          return <div key={row[0]} className="cal-mini-week" data-current={current || undefined}>
-            {row.map((day, index) => <Link key={day} href={weekHref(day)} aria-current={current && index === 0 ? "date" : undefined}
-              aria-label={`Week of ${row[0]}${day === today ? ", today" : ""}`} data-outside={!day.startsWith(shownMonth) || undefined}
-              data-end={current && (index === 0 || index === 6) || undefined} data-today={day === today || undefined}>
+          // The seven days shown may start mid-row and run into the next: the band covers this row's share of them.
+          const from = row.findIndex((day) => days.includes(day));
+          const to = row.findLastIndex((day) => days.includes(day));
+          return <div key={row[0]} className="cal-mini-week">
+            {row.map((day, index) => <Link key={day} href={weekHref(day)} aria-current={day === days[0] ? "date" : undefined}
+              aria-label={`7 days from ${day}${day === today ? ", today" : ""}`} data-outside={!day.startsWith(shownMonth) || undefined}
+              data-in={(from >= 0 && index >= from && index <= to) || undefined}
+              data-end={day === days[0] || day === days[6] || undefined} data-today={day === today || undefined}>
               <span>{Number(day.slice(8))}</span>
             </Link>)}
+            {from >= 0 && <i className="cal-mini-band" aria-hidden="true" style={{ "--from": from, "--to": to } as CSSProperties}
+              data-open-start={row[from] !== days[0] || undefined} data-open-end={row[to] !== days[6] || undefined} />}
           </div>;
         })}
       </nav>
@@ -258,7 +264,7 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
         {ask ? <button type="button" className="cal-add" onClick={() => ask({ label: `Calendar · week of ${weekLabel}`,
           prefix: `About the calendar, for the week starting ${days[0]} (${zone}): `, text: "Add " })}>
           <OmaIcon name="plus" />Add Event</button>
-          : <Link className="cal-add" href="/chat"><OmaIcon name="plus" />Add Event</Link>}
+          : <Link className="cal-add" href="/home"><OmaIcon name="plus" />Add Event</Link>}
       </header>
       {error && <p role="alert" className="ds-problem">{error}</p>}
       {calendar.truncated && <p className="cal-note">Only the first 500 publications are shown. Untick some campaigns to see the rest.</p>}
@@ -274,7 +280,7 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
         <div className="cal-board-head">
           <span className="cal-zone" title={zone}>{zoneLabel(zone, new Date(`${days[0]}T12:00:00Z`))}</span>
           {days.map((day, column) => <div key={day} className="cal-day" data-today={day === today || undefined}>
-            <span>{weekdays[column]}</span>
+            <span>{dayNames[column].toUpperCase()}</span>
             <strong>{Number(day.slice(8))}</strong>
             {dayTags[column] === "ready" && <span className="cal-day-tag" data-tag="ready"><i aria-hidden="true" />Ready</span>}
             {dayTags[column] === "planning" && <span className="cal-day-tag" data-tag="planning"><StatusDot status="planning" />Planning</span>}

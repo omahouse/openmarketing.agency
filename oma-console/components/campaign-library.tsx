@@ -11,6 +11,7 @@ import { campaignWord } from "@/app/onboarding/campaign-look";
 import { CrewStack, Cushion } from "@/components/design-system";
 import { OmaIcon } from "@/components/oma-icons";
 import { OnboardingBanner } from "@/components/onboarding-banner";
+import { SearchField } from "@/components/search-field";
 import { campaignTone } from "@/lib/campaign-tone";
 import { platformName, platformTile } from "@/lib/platform-look";
 import type { CampaignKanbanStatus } from "@/lib/server/agent-workspace";
@@ -74,8 +75,6 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
     { id: "running", label: "Running", count: running.length },
     { id: "paused", label: "Paused", count: (saved?.length ?? 0) - running.length },
   ];
-  const brands = unique(saved?.map(({ brand }) => brand));
-  const playbooks = unique(saved?.map(({ playbook }) => playbook));
 
   return (
     <div className="camp-page">
@@ -103,18 +102,9 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
                   </button>
                 ))}
               </div>
-              <label className="camp-search">
-                <OmaIcon name="search18" />
-                <span className="sr-only">Search campaigns</span>
-                <input type="search" placeholder="Search…" value={query} onChange={(event) => setQuery(event.target.value)} />
-              </label>
+              <SearchField label="Search campaigns" className="camp-search" placeholder="Search…" value={query}
+                onChange={(event) => setQuery(event.target.value)} />
             </div>
-          )}
-          {brands.length === 1 && saved.length > 0 && (
-            <p className="camp-scope">
-              All for <Link href="/brand">{brands[0].name}</Link>
-              {playbooks.length === 1 && <> · <Link href="/brand/playbook">{playbooks[0].name}</Link></>}
-            </p>
           )}
           <div id="campaign-cards" className="camp-grid" role={saved.length ? "tabpanel" : undefined}>
             {shown.map((campaign) => (
@@ -157,10 +147,6 @@ export function draftCampaigns(progress: OnboardingProgress | undefined) {
     drafts.set(id, state === "running" || progress.launch.installing ? "preparing" : state === "done" ? "briefed" : "waiting");
   }
   return drafts;
-}
-
-function unique<T extends { id: string }>(items: (T | undefined)[] | undefined) {
-  return [...new Map((items ?? []).filter((item): item is T => Boolean(item)).map((item) => [item.id, item])).values()];
 }
 
 function CampaignCard({ campaign, changeRun, draft }: { campaign: SavedCampaignSummary; changeRun?: ChangeRun; draft?: Draft }) {

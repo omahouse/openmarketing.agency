@@ -1,35 +1,25 @@
 /**
- * Home: where the person lands. Right after the plan is confirmed it is the first session with the team lead; after
- * that, the day. Someone without a confirmed plan goes back to their onboarding step. The workspace chat sits on the
- * page itself, so the shell leaves its side chat out here.
+ * Home: where the person lands, and the workspace chat's own page. The console shell draws the chat across the screen
+ * here, and this page is the column beside it. Once the plan is confirmed the chat holds the team lead's thread from
+ * onboarding; this column lists its steps until they're done, then shows what each campaign is doing.
+ * Someone without a confirmed plan goes back to their onboarding step.
  */
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { Conversation } from "@/app/(console)/@conversation/conversation";
-import { closeTip, saveGroundRules } from "@/app/actions/home";
-import { changeCampaignRunAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
-import type { FirstSessionState } from "@/lib/first-session";
+import { sessionDone } from "@/lib/first-session";
 import { phaseHome, type OnboardingPhase } from "@/lib/onboarding-progress";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
-import { WorkspaceRequestError } from "@/lib/server/agent-workspace";
-import { markSessionDone, readFirstSession } from "@/lib/server/first-session";
 
-import { HomeView } from "./home-view";
-import "@/components/chat-blocks.css";
-import "@/components/native-preview.css";
-import "@/components/publication-editor.css";
+import { CampaignColumn } from "./campaign-column";
+import { readHome } from "./home-read";
+import { HomeStart } from "./home-view";
 import "./home.css";
 
 export const metadata: Metadata = { title: "Home" };
-
-const actions = {
-  saveRules: saveGroundRules, closeTip, changeRun: changeCampaignRunAction, updatePublication: updateCampaignPublicationAction,
-};
 
 /**
  * Where someone without a confirmed plan belongs: the research or the plan to review. Before research begins, the
@@ -42,23 +32,16 @@ function unconfirmedHome(phase: OnboardingPhase) {
 }
 
 export default function Page() {
-  return <Suspense fallback={<Loading label="Loading Home…" />}><Home /></Suspense>;
+  return <Suspense fallback={null}><Home /></Suspense>;
 }
 
 async function Home() {
   const user = await requireUser();
   requireAgentSetup(user.id);
-  let session: FirstSessionState | null = null;
-  let error: string | undefined;
-  try {
-    // Done once is done for good: Home keeps the day even if a step opens again later.
-    session = markSessionDone(user.id, await readFirstSession(user.id));
-  } catch (problem) {
-    if (!(problem instanceof WorkspaceRequestError)) throw problem;
-    // Home says it in plain words; the server's own stay under "Technical details".
-    error = problem.message;
-  }
-  // `redirect` throws, so it stays out of the `try`.
-  if (session && !session.confirmed) redirect(unconfirmedHome(session.phase));
-  return <HomeView session={session} error={error} actions={actions} chat={<Conversation />} />;
+  const home = await readHome(user.id);
+  // `redirect` throws, so it stays out of `readHome`'s `try`.
+  if (home.mode === "onboarding") redirect(unconfirmedHome(home.session.phase));
+  // Once the first session is done its steps give way to what each campaign is doing.
+  if (home.mode === "session") return home.session && sessionDone(home.session) ? <CampaignColumn /> : <HomeStart session={home.session} />;
+  return <CampaignColumn />;
 }

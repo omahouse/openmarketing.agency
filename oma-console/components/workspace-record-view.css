@@ -496,14 +496,7 @@
 .rec-page .research-index { gap: 14px; padding: 20px 22px; border: 0; border-radius: 22px; background: #fff; box-shadow: var(--harbor-card-shadow); }
 .rec-page .research-index-heading h2 { font-family: var(--ds-display); font-size: 19px; font-weight: 800; }
 .rec-page .research-index-heading h2 span { color: var(--ds-faint); font-family: Figtree, system-ui, sans-serif; font-size: 13.5px; font-weight: 800; }
-.rec-page .research-index-heading input {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--ds-well);
-  box-shadow: var(--harbor-well-shadow);
-}
+
 .rec-page .research-index dl { gap: 10px; }
 .rec-page .research-index dt { padding-top: 8px; color: var(--ds-muted); font-size: 13px; font-weight: 800; }
 .rec-page .research-index dd { gap: 6px; }
