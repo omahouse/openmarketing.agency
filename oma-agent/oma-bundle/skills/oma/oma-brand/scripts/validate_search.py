@@ -5,10 +5,13 @@ Usage: python3 validate_search.py <path-to-oma/brand>
 
 Checks research/search/foundation.yaml against references/search-foundation.md: the date and maturity,
 every host's role and property coverage, page groups, at least three keyword groups, search competitors,
-measured and unmeasured baselines, every eligibility key, and that research/search.md exists. Exits 1 on
-any error; warnings (such as a host no search property covers) are printed but don't fail the check.
+measured and unmeasured baselines, every eligibility key, and that research/search.md exists. Each host's
+Search Console and Bing values and the keyword source must match the saved search property check
+(research/search/properties.json). Exits 1 on any error; warnings (such as a host no search property covers)
+are printed but don't fail the check.
 """
 import datetime as dt
+import json
 import re
 import sys
 from pathlib import Path
@@ -33,6 +36,11 @@ ELIGIBILITY = ("local", "international", "ecommerce", "video", "apps")
 HOST = re.compile(r"^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$")
 URL = re.compile(r"^https?://\S+$")
 MIN_KEYWORD_GROUPS = 3
+CHECK = "research/search/properties.json"
+RUN_CHECK = "hermes --run-module hermes_cli.oma_campaigns search-properties <host> [<host> ...]"
+ENGINES = {"search_console": "Search Console", "bing": "Bing"}
+WHY = {"verified": "a verified property covers it", "not_covered": "no verified property covers the whole host",
+       "not_connected": "no account is connected", "unknown": "OMA could not check"}
 
 
 class Report:
@@ -173,6 +181,54 @@ def check_eligibility(data, rep):
         rep.err("eligibility", f"unknown keys {', '.join(unknown)}")
 
 
+def load_check(brand, rep):
+    """The saved search property check, or None (with the error) when it is missing or unreadable."""
+    try:
+        saved = json.loads((brand / CHECK).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        rep.err(CHECK, f"missing; run the search property check with every host first: `{RUN_CHECK}`")
+        return None
+    except (OSError, ValueError):
+        rep.err(CHECK, f"cannot be read; run the search property check again: `{RUN_CHECK}`")
+        return None
+    if not isinstance(saved, dict) or not isinstance(saved.get("hosts"), list):
+        rep.err(CHECK, f"is not a search property check; run it again: `{RUN_CHECK}`")
+        return None
+    return saved
+
+
+def check_against_saved(data, saved, rep):
+    """The foundation records what the check saw: the same value per host and engine, and measured queries used."""
+    checked = {row.get("host"): row for row in saved["hosts"] if isinstance(row, dict)}
+    properties = data.get("properties") if isinstance(data.get("properties"), list) else []
+    for i, prop in enumerate(properties):
+        if not isinstance(prop, dict):
+            continue
+        row = checked.get(prop.get("host"))
+        if row is None:
+            rep.err(f"properties[{i}]", f"{prop.get('host')} is not in the search property check; run it again with "
+                                        f"every host: `{RUN_CHECK}`")
+            continue
+        for engine in ENGINES:
+            found = row.get(engine)
+            if found in COVERAGE and prop.get(engine) != found:
+                named = ", ".join(row.get(f"{engine}_properties") or [])
+                rep.err(f"properties[{i}].{engine}", f"the search property check found `{found}` for {row['host']} "
+                        f"({WHY[found]}{': ' + named if named else ''}); record `{found}`")
+    rows = {engine: 0 for engine in ENGINES}
+    for entry in saved.get("queries") or []:
+        if isinstance(entry, dict) and entry.get("engine") in rows and isinstance(entry.get("rows"), int):
+            rows[entry["engine"]] += entry["rows"]
+    keywords = data.get("keywords") if isinstance(data.get("keywords"), dict) else {}
+    source = keywords.get("source")
+    if source == "public_serp" and any(rows.values()):
+        rep.err("keywords.source", f"the search property check saved {sum(rows.values())} query rows in "
+                "research/search/queries.json; build the groups from them and set `search_console` or `bing`")
+    elif source in ENGINES and not rows[source]:
+        rep.err("keywords.source", f"the search property check saved no {ENGINES[source]} query rows; use the "
+                "source the groups really came from")
+
+
 def validate(brand: Path) -> Report:
     rep = Report()
     record = brand / "research" / "search" / "foundation.yaml"
@@ -206,6 +262,9 @@ def validate(brand: Path) -> Report:
     gaps = data.get("gaps")
     if not isinstance(gaps, list) or not all(text(gap) for gap in gaps):
         rep.err("gaps", "must be a list of the gaps a campaign must fix first (empty when there are none)")
+    saved = load_check(brand, rep)
+    if saved is not None:
+        check_against_saved(data, saved, rep)
     return rep
 
 

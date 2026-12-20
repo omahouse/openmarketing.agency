@@ -1,7 +1,7 @@
 ---
 name: oma-onboarding
 description: Set up a brand and paused campaign teams from a URL, a short description or files, with a review step.
-version: 0.6.1
+version: 0.6.2
 author: Open Marketing Agency (OMA)
 license: MIT
 platforms: [linux, macos, windows]
