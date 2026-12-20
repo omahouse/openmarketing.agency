@@ -8,7 +8,7 @@ functions:
   listing-copy: 2       # contract 8, gates_listing.py, claim check; v2: form questions answered from items only
   listing-kit: 1        # contract 8, listing_kit.py
   product-capture: 1    # contract 7, launch_assets.py capture
-  listing-desk: 1       # shortlist.py, linkcheck.py, report.py
+  listing-desk: 2       # shortlist.py, linkcheck.py, report.py; v2: follows the owner's badge choice
 programs:
   gates: functions/listing-copy/scripts/gates_listing.py
   claims: functions/listing-copy/scripts/claimcheck.py

@@ -39,7 +39,9 @@ workflow every listing follows are in [directory listings](../../references/dire
    Microsoft or Discord, which OMA's inbox account can't use; entry rules the product doesn't meet; the same site as
    another directory), it records `directory-existing skip <id> --reason paid|sign_in|not_a_fit|same_site` with a
    one-line detail and archives that directory's listing card, so no writer run is spent and the next review
-   refills the place. A free tier where no free slot can be booked at all (every week it offers is full) counts as
+   refills the place. When the free listing needs the directory's badge on the product's site (whatever the
+   catalog said), it records `directory-existing badge <id> --detail "<the rule>"` and does what its `next` says,
+   which follows the owner's badge choice: go on with the badge code for the draft, or archive the listing card. A free tier where no free slot can be booked at all (every week it offers is full) counts as
    ruled out (`not_a_fit`, "no free slot through <date>"), badge or not: parking it for the badge batch only moves
    the wait. A long queue that still books a date is fine; the draft says the date. Otherwise the
    writer runs `listing-copy` (job `fit`) and saves the
@@ -62,12 +64,12 @@ From the orchestrator's work folder, with `hermes --run-module hermes_cli.oma_ca
 python3 -I <listing-desk>/scripts/shortlist.py --directories DIRS-1.json [--directories DIRS-2.json ...] \
   --directories DIRS-added.json --existing EXISTING.json \
   --listings LISTINGS.json --today <today> --started <first day> --utc-offset <offset> --niche "<niche>" \
-  [--queued <id> ...] [--badges] [--first <n> --daily <n>] > SHORTLIST.json
+  [--queued <id> ...] [--first <n> --daily <n>] > SHORTLIST.json
 ```
 
 `--first` and `--daily` only when the campaign's plan sets another pace than five, then three a day (the owner may
 ask for one, such as a faster pace for a test): pass the plan's numbers on every run, never your own.
-`--badges` only when GitHub and the site's repository are connected. `--queued` names directories whose listing card is
+`shortlist.py` reads the owner's badge choice from `LISTINGS.json`; never pass `--badges`. `--queued` names directories whose listing card is
 open but not saved yet. Follow `SHORTLIST.json`; never pick, reorder or batch directories by hand.
 
 ## Calling a function
@@ -141,11 +143,20 @@ tool another campaign connects, such as GitHub for the badge pull request: one c
 a question: `report.py` lists them with their price each week, and OMA never pays.
 
 ## Badges and images
-- Badge directories go after every free listing without a badge, together: once `shortlist.py`'s `badge_batch` is
-  ready, the publisher signs up on each, confirms the free tier and copies its badge code, stopping before submit;
-  the writer saves ONE pull request titled "Add directory badges" with every badge in the site's footer or "featured
-  on" strip; once it is merged and live, each listing is submitted and verified. A directory whose listing then fails
-  for good gets its badge removed in a later pull request.
+- The owner chooses how badge directories go before the first start (the campaign's `badge_directories`, set in the
+  Console); `shortlist.py`'s `badges` says it. Never ask the owner again.
+- `github`: badge directories go after every free listing without a badge, together: once `shortlist.py`'s
+  `badge_batch` is ready, the publisher signs up on each, confirms the free tier and copies its badge code, stopping
+  before submit; the writer saves ONE pull request titled "Add directory badges" with every badge in the site's
+  footer or "featured on" strip; once it is merged and live, each listing is submitted and verified. A directory
+  whose listing then fails for good gets its badge removed in a later pull request. `wait` is the same choice before
+  GitHub is connected: badge directories wait and the report says so.
+- `owner`: the owner adds each badge themselves. Badge directories come in `picks` after the others. The form read
+  brings back the exact badge code and the page it goes on; the writer puts it in the draft's `content.code`
+  (`{"label": "<where it goes, such as presenton.ai footer>", "code": "<the exact code>"}`), never in
+  `content.text`, so the approval card shows it in a code block with a Copy button. The publisher checks the badge
+  is on the page before it submits.
+- `skip`: badge directories are left out (`set_aside`).
 - A directory that verifies the company through the site itself (a meta tag on the homepage or a file such as
   `/.well-known/<directory>-verify.txt`, because it refuses a Gmail inbox) joins the badge batch: its token goes in
   the same pull request, never as a DNS change, which OMA can't make. The form read records it with
@@ -199,7 +210,7 @@ a question: `report.py` lists them with their price each week, and OMA never pay
   competitors' listings show which) before more general ones.
 
 ## Fallbacks
-- No GitHub: badge directories wait; everything else goes.
+- Badge choice `github` and no GitHub yet: badge directories wait; everything else goes.
 - No analytics: the report counts listings and links only, and says visits and signups are not measured.
 - No demo account: the kit uses captures of the public pages and the onboarding the site shows.
 - A directory refuses a free hosting subdomain: it waits until the brand has its own domain, named in the report.

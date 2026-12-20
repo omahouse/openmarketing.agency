@@ -55,6 +55,10 @@ SKIP_STEPS = {"paid_only": "paid", "sign_in_only": "sign_in", "site_broken": "br
 # A CAPTCHA the publisher can't clear itself opens its live tab in Approvals for a person (ask, the default), or the
 # listing waits until every other one is done and OMA asks about all of them once (skip).
 CAPTCHA_DIRECTORIES = ("ask", "skip")
+# Directories that list the product free only while their badge is on its site: OMA adds the badges with one pull
+# request through GitHub (github), the owner adds each from its listing's approval card (owner), or OMA leaves them
+# out (skip). Not chosen: they wait for GitHub, as before the choice existed.
+BADGE_DIRECTORIES = ("github", "owner", "skip")
 REPLY_APPROVAL = ("approve", "auto")
 # Brand facts a person supplied for listing forms, shared by every directory in the campaign.
 LISTING_FACTS = "listing-facts.json"
@@ -1392,7 +1396,7 @@ def _enqueue(home: Path, directory: Path, config: dict, publication_id: str, rev
                 title=title,
                 body=_task_body(publication_id, revision, directory_listing=directory_listing, web_listing=web_listing,
                                 launch_platform=launch, listing_platform=view["platform"],
-                                captcha=config.get("captcha_directories", "ask"),
+                                captcha=config.get("captcha_directories", "ask"), badges=badge_route(config),
                                 pull_request=view["kind"] == PULL_REQUEST_KIND),
                 user_summary=summary,
                 idempotency_key=f"oma-publication:{publication_id}:{revision}",
@@ -1752,6 +1756,46 @@ def captcha_directories(home: Path, campaign_id: str) -> str:
         return "ask"
     value = config.get("captcha_directories", "ask")
     return value if value in CAPTCHA_DIRECTORIES else "ask"
+
+
+def badge_route(config: dict) -> str:
+    """How badge directories go now: ``github`` (GitHub connected, so one badge pull request), ``wait`` (GitHub
+    chosen or nothing chosen, and GitHub not connected yet), ``owner`` or ``skip``."""
+    value = config.get("badge_directories")
+    if value in ("owner", "skip"):
+        return value
+    return "github" if "github" in _connected_platforms(config) else "wait"
+
+
+def campaign_badge_route(home: Path, campaign_id: str) -> str:
+    try:
+        _directory, config = _campaign(home, campaign_id)
+    except (PublicationError, OSError, ValueError):
+        return "wait"
+    return badge_route(config)
+
+
+def set_badge_directories(home: Path, campaign_id: str, value: str) -> dict:
+    """Save the owner's choice for badge directories. Choosing GitHub adds it to the campaign's tools, so the
+    campaign's Connections ask for it before the badge pull request is needed."""
+    from hermes_cli.config import atomic_config_write
+    from hermes_cli.oma_campaigns.connection_state import selected_ids
+    from hermes_cli.oma_campaigns.install import _install_lock
+
+    if value not in BADGE_DIRECTORIES:
+        raise PublicationError(422, "Choose github, owner or skip.")
+    _campaign(home, campaign_id)
+    path = _campaign_config_path(_campaigns_dir(home), campaign_id)
+    with _install_lock(path):
+        current = read_mapping(path)
+        updated = {**current, "badge_directories": value}
+        selected = selected_ids(current)
+        added = value == "github" and "github" not in selected
+        if added:
+            updated["integrations"] = [*selected, "github"]
+        validate_record("campaign", updated, path)
+        atomic_config_write(path, updated)
+    return {"id": campaign_id, "badge_directories": value, "github_added": added, "route": badge_route(updated)}
 
 
 def set_reply_approval(home: Path, campaign_id: str, value: str) -> dict:

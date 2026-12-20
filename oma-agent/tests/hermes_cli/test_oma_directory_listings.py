@@ -1413,3 +1413,62 @@ def test_a_publisher_leaves_mail_from_an_untrusted_sender_to_the_owner():
     # The owner decides on the same approved copy: it waits for them, it is not final.
     assert "sender_mismatch" in NEXT_STEPS and "sender_mismatch" not in FINAL_STEPS
     assert _listing_stage("failed", None, {"error": "x", "next_step": "sender_mismatch"}, False) == "parked"
+
+
+def test_the_owner_chooses_once_how_badge_directories_go(directory_campaign):
+    from hermes_cli.oma_campaigns import directory_existing
+    from hermes_cli.oma_campaigns.connection_state import selected_ids
+
+    home, _ = directory_campaign
+    # Nothing chosen and GitHub not connected: badge directories wait, as before the choice existed.
+    assert publications.campaign_badge_route(home, "demo") == "wait"
+    # Choosing GitHub puts it in the campaign's tools, so Connections ask for it before the badge pull request.
+    saved = publications.set_badge_directories(home, "demo", "github")
+    assert saved["github_added"] and saved["route"] == "wait"
+    _, config = publications._campaign(home, "demo")
+    assert config["badge_directories"] == "github" and selected_ids(config) == ["toolfound-mcp", "gmail", "github"]
+    assert not publications.set_badge_directories(home, "demo", "github")["github_added"]
+    assert publications.badge_route({**config, "integration_connections": {"composio": {
+        "source": "composio", "integrations": ["toolfound-mcp", "gmail", "github"]}}}) == "github"
+    assert publications.set_badge_directories(home, "demo", "owner")["route"] == "owner"
+    with pytest.raises(publications.PublicationError, match="github, owner or skip"):
+        publications.set_badge_directories(home, "demo", "sometimes")
+
+    # The catalog can be wrong: the form read records the badge rule it found, and says what to do next.
+    found = directory_existing.badge(home, "demo", "launched-tools", rule="Free once its badge is in the site's HTML",
+                                     route="owner")
+    assert found["badge"] and found["route"] == "owner" and "`content.code`" in found["next"]
+    assert directory_existing.badge(home, "demo", "launched-tools", rule="x", route="skip")["next"].startswith("Archive")
+    # A later existing-listing answer keeps the badge rule.
+    directory_existing.record(home, "demo", "launched-tools", listed=False)
+    assert directory_existing.load(home, "demo")["launched-tools"]["badge"] is True
+    with pytest.raises(directory_existing.ExistingListingError, match="one short line"):
+        directory_existing.badge(home, "demo", "launched-tools", rule=" ", route="owner")
+
+
+def test_the_badge_code_the_owner_adds_rides_on_the_listing_not_in_its_text(directory_campaign):
+    from hermes_cli.oma_campaigns.launches import _listing_stage
+    from hermes_cli.oma_campaigns.publication_tasks import FINAL_STEPS, NEXT_STEPS, _web_listing_body
+
+    home, _ = directory_campaign
+    badge = {"label": "presenton.ai footer", "code": '<a href="https://toolhub.example/t/demo">Featured on Toolhub</a>'}
+    saved = publications.save_publication(home, "demo", AUTHOR, {
+        **DRAFT, "platform": "tracxn-com", "content": {**DRAFT["content"], "code": [badge]}})
+    assert saved["content"]["code"] == [badge]
+    # Only a directory listing carries code for the owner's site.
+    post = {"kind": "post", "platform": "linkedin", "account": {"id": "brand"},
+            "content": {"text": "Hello", "code": [badge]}}
+    with pytest.raises(publications.PublicationError):
+        publications.save_publication(home, "demo", AUTHOR, post)
+
+    # Each choice tells the publisher what to do when a badge turns up; a draft with code is checked before submit.
+    owner, github, wait = (_web_listing_body("p1", 1, badges=route) for route in ("owner", "github", "wait"))
+    for body in (owner, github, wait):
+        assert "`next_step` `add_badge`" in body and "served HTML" in body
+    assert "`next_step` `revise`" in owner and "pull-request" not in owner
+    assert "`pull-request` publication" in github and "badge_only" not in github
+    assert "`next_step` `badge_only`" in wait and "directory-existing badge" in wait
+    # The owner adds the badge and tries again; a badge directory OMA can't place yet is skipped for now.
+    assert "add_badge" in NEXT_STEPS and "add_badge" not in FINAL_STEPS and "badge_only" in FINAL_STEPS
+    assert _listing_stage("failed", None, {"error": "x", "next_step": "add_badge"}, False) == "parked"
+    assert _listing_stage("failed", None, {"error": "x", "next_step": "badge_only"}, False) == "skipped"

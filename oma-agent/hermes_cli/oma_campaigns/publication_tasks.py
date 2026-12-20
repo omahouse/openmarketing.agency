@@ -8,12 +8,12 @@ MERGED_ON_GITHUB = "I merged it on GitHub"
 NOT_MERGING = "I will not merge it"
 MAX_DELIVERY_WAITS = 3
 NEXT_STEPS = ("manual", "wait_for_message", "revise", "reconnect", "already_listed", "needs_input", "account_password",
-              "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch")
+              "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch", "add_badge", "badge_only")
 # An error with one of these next steps (or none) is final: OMA does not pursue it (already listed, revise, or a
 # directory it skips). Any other next step means the same approved copy can still go out once the owner acts, so the
 # publisher blocks its own card for them instead: they try again, at a time they choose, or drop it. The publisher's
 # terminal may not write the board, so `finish` only records the error and the publisher's kanban_block tool blocks it.
-FINAL_STEPS = ("already_listed", "revise", "paid_only", "sign_in_only", "site_broken", "captcha_only")
+FINAL_STEPS = ("already_listed", "revise", "paid_only", "sign_in_only", "site_broken", "captcha_only", "badge_only")
 BLOCKED_FINISH = ("When `finish` records an `error` whose `next_step` the owner can act on, it answers `block_card`: "
                   "block this card yourself with `kanban_block`, kind `needs_input`, and that error as `reason`, so the "
                   "owner tries it again or drops it in Approvals. Stop there: don't complete or retry this card, and "
@@ -123,7 +123,33 @@ def _captcha_guidance(command: str, publication_id: str, revision: int, venue: s
                        "submit the form, sign up or confirm an email by hand: they do only the check, in your browser. ")
 
 
-def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask") -> str:
+def _badge_guidance(command: str, tools: str, badges: str) -> str:
+    """What the publisher does when a directory's free tier needs its badge on the product site, by the owner's
+    badge choice (publications.badge_route)."""
+    record = (f"record the rule with `{tools} directory-existing badge <directory-id> --detail \"<the rule in one "
+              "line>\"`, then ")
+    found = ("When the free tier needs a badge or backlink on the product site, sign in first and open the submit "
+             "page, and make sure nothing else blocks the listing (sign-in, free tier, phone or payment step). When "
+             "the draft has `content.code`, the owner adds that badge themselves: read the page each one names as "
+             "served HTML (not the rendered page) and check the badge's link is there. When it isn't, finish with "
+             "`error` \"Add the <directory> badge to <page> first: its code is on this listing's card\" and "
+             "`next_step` `add_badge`, so the owner adds it and presses Try again; when it is, submit. ")
+    if badges == "github":
+        return (found + "Without `content.code`, take the exact badge code, save the change that adds it to the "
+                f"site's repository as a `pull-request` publication with `{command} save` (channels/github.md: it "
+                "goes through approval and the publisher opens it from its own card, never a direct push), record "
+                f"its publication ID on this task, and hold with `{command} retry` until the badge is live on the "
+                "site. Then sign in again with the same account and submit. ")
+    if badges == "owner":
+        return (found + "Without `content.code`, the owner hasn't seen this badge yet: " + record + "finish with "
+                "`error` \"<directory> lists for free only with its badge on the site: <the exact badge code>\" and "
+                "`next_step` `revise`, so the writer saves a new draft that shows the code to the owner. ")
+    return (found + "Without `content.code`, " + record + "finish with `error` \"<directory> lists for free only "
+            "with its badge on the site\" and `next_step` `badge_only`: OMA lists it with the other badge "
+            "directories once GitHub is connected, or never when the owner left them out. ")
+
+
+def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask", badges: str = "wait") -> str:
     command = "hermes --run-module hermes_cli.oma_campaigns.publications"
     tools = "hermes --run-module hermes_cli.oma_campaigns"
     return (f"Publication ID: {publication_id}; revision: {revision}. {PUBLICATION_APPROVAL_GUIDANCE} "
@@ -135,15 +161,7 @@ def _web_listing_body(publication_id: str, revision: int, captcha: str = "ask") 
             f"and codes with `{tools} directory-inbox <directory-id> <email> --since <unix-time>`, submit the approved "
             "copy on the free tier, and record the listing or submission URL with "
             f"`{command} finish {publication_id} {revision}`. {ACCOUNT_RESET_GUIDANCE}{SENDER_MISMATCH_GUIDANCE}"
-            f"{_listing_form_guidance(command, 'the directory')}When the free tier "
-            "needs a badge or backlink on the product site, sign in first and open the submit page, and make sure "
-            "nothing else blocks the listing (sign-in, free tier, phone or payment step); only then take the exact "
-            "badge code, save the change that adds it to the site's repository as a `pull-request` publication "
-            f"with `{command} save` (channels/github.md: it goes through approval and the publisher opens it from "
-            "its own card, never a direct push), record its publication ID on this task, and hold with "
-            f"`{command} retry` until "
-            "the badge is live on the site. Then sign in again with the same account and submit. Without a GitHub "
-            "connection, finish with `error` giving the exact badge code and `next_step` `manual`. "
+            f"{_listing_form_guidance(command, 'the directory')}{_badge_guidance(command, tools, badges)}"
             f"{_captcha_guidance(command, publication_id, revision, 'the directory', captcha)}Never pay and never ask whether to pay: when the directory offers only a paid "
             "listing, finish at once with `error` \"Paid listing only on <directory>: <price>\" and `next_step` "
             "`paid_only`; OMA skips it and asks the person about paid directories once every free listing is done. "
@@ -225,7 +243,7 @@ def _merge_body(number: str, repository: str, url: str) -> str:
 
 def _task_body(publication_id: str, revision: int, *, directory_listing: bool = False, web_listing: bool = False,
                launch_platform: str | None = None, listing_platform: str | None = None, captcha: str = "ask",
-               pull_request: bool = False) -> str:
+               pull_request: bool = False, badges: str = "wait") -> str:
     command = "hermes --run-module hermes_cli.oma_campaigns.publications"
     intro = f"Publication ID: {publication_id}; revision: {revision}. {PUBLICATION_APPROVAL_GUIDANCE} "
     if pull_request:
@@ -233,7 +251,7 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
     if web_listing and launch_platform:
         return f"{_web_launch_body(publication_id, revision, launch_platform, captcha)} {BLOCKED_FINISH}"
     if web_listing:
-        return f"{_web_listing_body(publication_id, revision, captcha)} {BLOCKED_FINISH}"
+        return f"{_web_listing_body(publication_id, revision, captcha, badges)} {BLOCKED_FINISH}"
     if directory_listing and launch_platform:
         tools = "hermes --run-module hermes_cli.oma_campaigns"
         setup = _saas_page_key_setup() if launch_platform == "saas-page" else ""

@@ -4,16 +4,20 @@ Usage:
   python3 -I shortlist.py --directories DIRS.json [--directories MORE.json] --existing EXISTING.json
                           --listings LISTINGS.json --today 2027-01-12 --started 2027-01-11 [--utc-offset +05:45]
                           [--niche "General startups/SaaS" ...] [--exclude ID ...] [--queued ID ...] [--min-dr 0]
-                          [--badges] [--first 5] [--daily 3]
+                          [--badges github|owner|skip|wait] [--first 5] [--daily 3]
 
 Inputs are the commands' own output, saved as they print:
   DIRS.json      `directories --niche "<niche>" --limit 1000` per niche that fits, and `--niche "Added by a campaign"`
                  for the directories refills added ({"directories": [...]}); give each file with --directories
   EXISTING.json  `directory-existing list` (a list of records)
-  LISTINGS.json  `directory-list` ({"listings": [...]})
+  LISTINGS.json  `directory-list` ({"listings": [...], "badges": "<route>"})
 --today and --started are days in the campaign's time zone; --utc-offset is that zone's offset, used to read the
 listings' UTC times. --queued names directories whose listing card is open but not saved yet (they count as today's
-and are not picked again). --badges says GitHub and the site's repository are connected, so badge directories can go.
+and are not picked again). The badge route comes from LISTINGS.json, as the owner chose it: github (one badge pull
+request once the free listings without a badge are done), owner (the owner adds each badge from its approval card,
+so badge directories are picked like the others, after them), skip (left out) or wait (until GitHub is connected).
+--badges overrides it; a bare --badges means github. A form read that found a badge (`directory-existing badge`)
+makes the directory a badge directory whatever the catalog said.
 
 Prints JSON: today's picks, the queue left, what is in flight, parked, stuck, set aside and why, the badge batch,
 whether to refill the shortlist, the existing listings to review, and done. The orchestrator follows it; the
@@ -25,6 +29,9 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 
 GROUPS = {"free": 0, "unknown": 1, "free_with_badge": 2}
+BADGE_ROUTES = ("github", "owner", "skip", "wait")
+# A listing the publisher stopped because its badge could not go on the site yet: it comes back as a badge directory.
+BADGE_ONLY = "badge_only"
 IN_FLIGHT = {"drafting", "waiting_approval", "scheduled", "submitting", "confirming", "in_review"}
 DONE_STAGES = {"live", "submitted", "already_listed"}
 CLOSED = {"skipped", "failed"}
@@ -92,6 +99,8 @@ def brief(entry, reason=None):
         out["submission_url"] = entry["submission_url"]
     if entry.get("free_terms"):
         out["free_terms"] = {k: v for k, v in entry["free_terms"].items() if k != "checked_on"}
+    if entry.get("badge_rule"):
+        out["badge_rule"] = entry["badge_rule"]
     if reason:
         out["reason"] = reason
     return out
@@ -108,7 +117,11 @@ def candidates_from(files):
 
 
 def plan(directories, existing, listings, *, today, started, tz, niches=(), exclude=(), queued=(), min_dr=None,
-         badges=False, first=5, daily=3):
+         badges="wait", first=5, daily=3):
+    if badges is True or badges is False:
+        badges = "github" if badges else "wait"
+    if badges not in BADGE_ROUTES:
+        raise ValueError(f"The badge route is one of {', '.join(BADGE_ROUTES)}.")
     existing = {e["directory"]: e for e in existing if isinstance(e, dict) and e.get("directory")}
     by_dir = {}
     for item in listings:
@@ -118,7 +131,10 @@ def plan(directories, existing, listings, *, today, started, tz, niches=(), excl
     for entry in directories.values():
         did = entry["id"]
         record = existing.get(did) or {}
-        if did in latest or did in queued:
+        if record.get("badge"):
+            entry = {**entry, "cost": "free_with_badge", "badge_rule": record.get("badge_rule")}
+        back = did in latest and latest[did].get("next_step") == BADGE_ONLY and entry.get("cost") == "free_with_badge"
+        if (did in latest and not back) or did in queued:
             continue
         if record.get("listed"):
             if not record.get("reviewed_at"):
@@ -132,11 +148,14 @@ def plan(directories, existing, listings, *, today, started, tz, niches=(), excl
             set_aside.append(brief(entry, f"niche {entry.get('niche')!r} does not fit"))
         elif min_dr is not None and (rating(entry) or -1) < min_dr:
             set_aside.append(brief(entry, f"Domain Rating under {min_dr}"))
+        elif badges == "skip" and entry.get("cost") == "free_with_badge":
+            set_aside.append(brief(entry, "badge: the owner chose to leave badge directories out"))
         else:
             queue.append(entry)
     queue.sort(key=order_key)
-    plain = [e for e in queue if e.get("cost") != "free_with_badge"]
-    badge = [e for e in queue if e.get("cost") == "free_with_badge"]
+    # The owner adds badges themselves: badge directories go one by one after the others, each badge on its card.
+    plain = [e for e in queue if badges == "owner" or e.get("cost") != "free_with_badge"]
+    badge = [e for e in queue if badges != "owner" and e.get("cost") == "free_with_badge"]
 
     new_today = [i for i in listings if local_day(i.get("created_at"), tz) == today and i.get("stage") not in NOT_COUNTED]
     first_day = today <= started or not (listings or queued)
@@ -163,7 +182,7 @@ def plan(directories, existing, listings, *, today, started, tz, niches=(), excl
 
     batch = {"ready": False, "directories": [], "waiting_for": None}
     if badge:
-        if not badges:
+        if badges == "wait":
             batch["waiting_for"] = "GitHub and the site's repository (badge directories go once they are connected)"
         elif plain:
             batch["waiting_for"] = "the free listings without a badge, which go first"
@@ -175,7 +194,7 @@ def plan(directories, existing, listings, *, today, started, tz, niches=(), excl
         "today": today.isoformat(), "quota": quota, "new_today": len(new_today), "picks": picks,
         "queue_left": len(left), "next": [brief(e) for e in left[:daily]],
         "in_flight": in_flight, "parked": parked, "stuck": stuck, "redraft": redraft,
-        "badge_batch": batch, "badge_left": len(badge),
+        "badges": badges, "badge_batch": batch, "badge_left": len(badge),
         "refill": {"needed": refill, "ask": REFILL_ASK if refill else None},
         "review_existing": review if not plain else [],
         "set_aside": set_aside,
@@ -199,16 +218,18 @@ def main():
     ap.add_argument("--exclude", action="append", default=[])
     ap.add_argument("--queued", action="append", default=[])
     ap.add_argument("--min-dr", type=int)
-    ap.add_argument("--badges", action="store_true")
+    ap.add_argument("--badges", nargs="?", const="github", choices=BADGE_ROUTES)
     ap.add_argument("--first", type=int, default=5)
     ap.add_argument("--daily", type=int, default=3)
     a = ap.parse_args()
     listings = load(a.listings)
+    route = a.badges or (listings.get("badges") if isinstance(listings, dict) else None)
+    route = route if route in BADGE_ROUTES else "wait"
     listings = listings.get("listings", []) if isinstance(listings, dict) else listings
     result = plan(candidates_from(a.directories), load(a.existing), listings, today=a.today, started=a.started,
                   tz=offset(a.utc_offset), niches=set(a.niche), exclude=set(a.exclude), queued=set(a.queued),
                   min_dr=a.min_dr,
-                  badges=a.badges, first=a.first, daily=a.daily)
+                  badges=route, first=a.first, daily=a.daily)
     print(json.dumps(result, indent=1, ensure_ascii=False))
     return 0
 

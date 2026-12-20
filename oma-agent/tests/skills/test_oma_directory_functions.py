@@ -386,10 +386,11 @@ DIRECTORIES = {"directories": [
     _directory("juliet", dr=65), _directory("kilo", dr=50), _directory("lima", cost="free_with_badge", dr=30)]}
 
 
-def _shortlist(tmp_path, listings=(), existing=(), *extra, today="2027-01-12", started="2027-01-12"):
+def _shortlist(tmp_path, listings=(), existing=(), *extra, today="2027-01-12", started="2027-01-12", badges=None):
     (tmp_path / "DIRS.json").write_text(json.dumps(DIRECTORIES))
     (tmp_path / "EXISTING.json").write_text(json.dumps(list(existing)))
-    (tmp_path / "LISTINGS.json").write_text(json.dumps({"campaign_id": "directory-listings", "listings": list(listings)}))
+    saved = {"campaign_id": "directory-listings", "listings": list(listings), **({"badges": badges} if badges else {})}
+    (tmp_path / "LISTINGS.json").write_text(json.dumps(saved))
     run = _run(DESK / "shortlist.py", "--directories", tmp_path / "DIRS.json", "--existing", tmp_path / "EXISTING.json",
                "--listings", tmp_path / "LISTINGS.json", "--today", today, "--started", started,
                "--utc-offset", "+05:45", "--niche", "General startups/SaaS", *extra)
@@ -473,6 +474,38 @@ def test_badge_directories_go_together_once_the_free_ones_are_done(tmp_path):
     # Without GitHub the badge directories wait, and the rest of the campaign is done.
     assert not without["badge_batch"]["ready"] and without["badge_batch"]["waiting_for"].startswith("GitHub")
     assert without["done"] and without["badge_left"] == 2
+    # directory-list says GitHub is connected: the same batch, without a flag from the model.
+    assert _shortlist(tmp_path, done, existing, today="2027-01-20", started="2027-01-02",
+                      badges="github")["badge_batch"]["ready"]
+
+
+def test_the_owners_badge_choice_decides_where_badge_directories_go(tmp_path):
+    done = [_listing(d, "live", "2027-01-02T04:00:00+00:00") for d in
+            ("alpha", "bravo", "charlie", "echo", "foxtrot", "golf", "hotel", "juliet")]
+    # The owner adds badges: badge directories are picked one by one after the others, with no pull request.
+    owner = _shortlist(tmp_path, done, (), today="2027-01-20", started="2027-01-02", badges="owner")
+    assert [p["id"] for p in owner["picks"]] == ["kilo", "delta", "lima"]
+    assert not owner["badge_batch"]["ready"] and owner["badge_left"] == 0 and owner["badges"] == "owner"
+    # The owner left them out: they are set aside and the campaign can finish.
+    skip = _shortlist(tmp_path, done, (), today="2027-01-20", started="2027-01-02", badges="skip")
+    assert [p["id"] for p in skip["picks"]] == ["kilo"]
+    reasons = {row["id"]: row["reason"] for row in skip["set_aside"]}
+    assert reasons["delta"] == reasons["lima"] == "badge: the owner chose to leave badge directories out"
+
+
+def test_a_badge_the_form_read_found_makes_a_free_directory_a_badge_directory(tmp_path):
+    existing = [{"directory": "bravo", "name": "Bravo", "listed": False, "badge": True,
+                 "badge_rule": "Free once the Bravo badge is in the site's HTML"}]
+    waiting = _shortlist(tmp_path, (), existing)
+    assert "bravo" not in [p["id"] for p in waiting["picks"]] and waiting["badge_left"] == 3
+    owner = _shortlist(tmp_path, (), existing, "--first", "20", badges="owner")
+    bravo = next(p for p in owner["picks"] if p["id"] == "bravo")
+    assert bravo["cost"] == "free_with_badge" and bravo["badge_rule"].startswith("Free once")
+    # The publisher stopped it for its badge before GitHub was connected: it comes back with the badge batch.
+    stopped = [_listing("bravo", "skipped", next_step="badge_only")]
+    assert "bravo" not in [p["id"] for p in _shortlist(tmp_path, stopped, existing, "--first", "20")["picks"]]
+    again = _shortlist(tmp_path, stopped, existing, "--first", "20", badges="owner")
+    assert "bravo" in [p["id"] for p in again["picks"]]
 
 
 def _page(tmp_path, did, html):

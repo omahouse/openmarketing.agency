@@ -24,7 +24,7 @@ time_to_signal: The existing-listing check and the first five listings in Approv
 requires:
   - {channel: directories, mode: write, fallback: none, note: "The catalog's directories and the ones the web search finds: the publisher submits through a directory's own API route where OMA has one, and fills its submit form in the agent browser everywhere else, with one account OMA keeps for each directory on the brand's inbox."}
   - {channel: inbox, mode: read, fallback: none, note: "The brand's Gmail, connected once in Campaign → Tools (an address on the product's own domain is best), or an IMAP inbox saved once: sign-up confirmations, one-time codes, password resets and editors' mail."}
-  - {channel: github, mode: write, fallback: none, optional: true, note: "The repository that deploys the product site: one pull request with every badge the badge directories ask for, and, only when the site serves no images, one with the listing images; both saved for approval."}
+  - {channel: github, mode: write, fallback: none, optional: true, note: "The repository that deploys the product site: one pull request with every badge the badge directories ask for (when the owner's badge choice is GitHub, which adds it to the campaign's tools), and, only when the site serves no images, one with the listing images; both saved for approval."}
   - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups by referring host, for the weekly report."}
 
 roster:
@@ -118,7 +118,7 @@ slots:
   - {id: niches, required: true, source: research, ask: "The catalog niches that fit the product (General startups/SaaS, AI tools, Dev tools, Open source, Mobile apps, Software reviews, Design, Marketing or Ecommerce), from what the product is."}
   - {id: product_facts, required: true, source: research, ask: "What the product does, for whom, its pricing and free tier, its integrations and platforms, from the site, pricing page, docs and changelog, each as a dated item."}
   - {id: competitors, required: false, source: research, ask: "Up to five products buyers compare it with, for the directories' alternatives fields."}
-  - {id: site_repository, required: false, source: integration, ask: "The repository that deploys the product site, for the badge pull request."}
+  - {id: site_repository, required: false, source: integration, ask: "The repository that deploys the product site, for the badge pull request when the owner's badge choice is GitHub."}
   - {id: pace, required: false, source: user, ask: "Only when the owner asks for another pace than five listings on the first day and three a day after: the two numbers, written into the plan and passed to shortlist.py as --first and --daily."}
   - {id: demo_account, required: false, source: user, ask: "A demo account with sample data, for screenshots of the product behind its sign-in."}
 
@@ -133,7 +133,7 @@ plan:
   - "Day 1: where the product is already listed (a web search for its domain and name), the product facts and captures, the copy deck (listing-copy) and the listing kit (listing-kit); shortlist.py picks the first five directories, and their listings reach Approvals the same day."
   - "Every day after: shortlist.py picks three more, free with no badge first and highest Domain Rating first; each is read from its own form, written with listing-copy in its own words, approved, and submitted by the publisher with OMA's own account on the brand's inbox. Confirmations, codes and CAPTCHAs are OMA's to clear; a parked listing gives its place to the next."
   - "Whenever the shortlist runs low: 10 to 15 more free directories from the catalog and a web search, each with its free tier and Domain Rating."
-  - "After the free listings: the badge directories together behind one pull request, then existing listings corrected to the deck."
+  - "After the free listings: the badge directories, as the owner chose before the first start (together behind one pull request, each with its badge code on its approval card, or left out), then existing listings corrected to the deck."
   - "Every week: linkcheck.py and report.py: listings live and linking, new and lost links, referral visits and signups, and the corrections that follow."
 
 rules: rules.md

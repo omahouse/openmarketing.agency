@@ -192,6 +192,14 @@
       "default": "ask",
       "description": "A CAPTCHA the publisher can't clear itself: show its live tab in Approvals so a person clears it and the publisher continues (ask), or leave the listing until every other one is done and ask about all of them once (skip)."
     },
+    "badge_directories": {
+      "enum": [
+        "github",
+        "owner",
+        "skip"
+      ],
+      "description": "Directories that list the product for free only while their badge is on its site, as the owner chose before the first start: OMA adds every badge with one pull request to the site's repository through GitHub (github), the owner adds each badge from the code on its listing's approval card (owner), or OMA leaves those directories out (skip). Not set: badge directories wait for GitHub."
+    },
     "lifecycle_state": {
       "enum": [
         "paused",

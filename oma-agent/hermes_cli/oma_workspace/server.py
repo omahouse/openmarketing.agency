@@ -1071,12 +1071,18 @@ def campaign_configuration(source):
         "mode": data.get("mode", "approve"),
         "replies": "auto" if data.get("replies") == "auto" else "approve",
         "captchas": "skip" if data.get("captcha_directories") == "skip" else "ask",
+        # Asked once before the first start of a campaign whose play lists on badge directories; null until chosen.
+        "badges": data.get("badge_directories") if data.get("badge_directories") in ("github", "owner", "skip") else None,
+        "asksBadges": bool(_BADGE_PLAYS & {string(data.get("play")), re.sub(r"-\d+$", "", string(data.get("id")))}),
     }
 
 
 # Publishing settings saved with the mode: the campaigns command that saves each, and its values. Replies sent without
 # review apply in approve mode only; a CAPTCHA either opens the live tab in Approvals or waits for one question at the end.
-_PUBLISHING = {"replies": ("replies", ("approve", "auto")), "captchas": ("captcha-directories", ("ask", "skip"))}
+_PUBLISHING = {"replies": ("replies", ("approve", "auto")), "captchas": ("captcha-directories", ("ask", "skip")),
+               "badges": ("badge-directories", ("github", "owner", "skip"))}
+# Plays whose free listings can need a badge on the product's site, so the owner chooses how badges go.
+_BADGE_PLAYS = frozenset({"directory-listings"})
 def update_campaign_mode(root, campaign_id, update):
     if (not isinstance(update, dict) or not {"revision", "mode"} <= update.keys() <= {"revision", "mode", *_PUBLISHING}
             or not MIGRATION_ID.fullmatch(string(update["revision"])) or update["mode"] not in CAMPAIGN_MODES
