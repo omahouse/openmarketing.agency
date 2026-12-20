@@ -11,6 +11,7 @@ import functools
 import json
 import logging
 import os
+import re
 import time
 from contextlib import ExitStack, contextmanager
 from typing import Any, Callable, Optional
@@ -470,12 +471,40 @@ def _block_options(value: Any, kind: Any) -> list[str] | None:
     return labels
 
 
-_QUESTION_TYPES = ("text", "yes_no", "link", "files")
+_QUESTION_TYPES = ("text", "yes_no", "link", "files", "app_settings")
+_APP_ID = re.compile(r"[a-z][a-z0-9-]{0,47}")
+_SETTING_NAME = re.compile(r"[A-Z][A-Z0-9_]{0,47}")
+# A setting the person types in themselves: the agent never proposes it, so it never passes through a card.
+_SECRET_SETTING = re.compile(r"PASS|SECRET|TOKEN|KEY|CREDENTIAL")
+
+
+def _app_settings(item: dict) -> dict:
+    """An ``app_settings`` question: the settings form of an OMA app (Workspace -> Apps) inside the card, with the
+    values the agent knows filled in. The person types what only they may enter (a password, an API key) into that
+    form, which saves it on the host; it never reaches the card, the agent or its context."""
+    app = item.get("app")
+    _check(isinstance(app, str) and bool(_APP_ID.fullmatch(app)),
+           "an app_settings question needs app: an OMA app's id, such as 'listmonk'")
+    values = item.get("values") or {}
+    _check(isinstance(values, dict) and len(values) <= 32, "values must be an object of at most 32 settings")
+    clean = {}
+    for name, val in values.items():
+        _check(isinstance(name, str) and bool(_SETTING_NAME.fullmatch(name)),
+               "each value's name is the app's setting name in capitals, such as SMTP_HOST")
+        _check(not _SECRET_SETTING.search(name),
+               f"{name}: never fill in a password, a key or a token; the person types it into the form themselves")
+        _check(isinstance(val, (str, int)) and not isinstance(val, bool), f"{name}: give the value as text")
+        text = str(val).strip()
+        _check(len(text) <= 512 and not any(ord(c) < 32 or ord(c) == 127 for c in text),
+               f"{name}: one line of at most 512 characters")
+        _check(_redact(text) == text, f"{name}: never fill in a password, a key or a token")
+        clean[name] = text
+    return {"app": app, **({"values": clean} if clean else {})}
 
 
 def _block_questions(value: Any, kind: Any) -> list[dict] | None:
     """The form a ``needs_input`` block shows the human: 1-8 questions, each a label with a type, an optional hint
-    and whether it may be left empty."""
+    and whether it may be left empty. An ``app_settings`` question also names the app and the values to fill in."""
     if value is None:
         return None
     _check(kind == "needs_input", "questions are only for kind='needs_input'; omit them for other blockers")
@@ -483,15 +512,20 @@ def _block_questions(value: Any, kind: Any) -> list[dict] | None:
            "questions must be a list of 1-8 objects")
     questions = []
     for item in value:
-        _check(set(item) <= {"label", "type", "hint", "optional"}, "a question has only label, type, hint and optional")
+        _check(set(item) <= {"label", "type", "hint", "optional", "app", "values"},
+               "a question has only label, type, hint and optional (and app and values for app_settings)")
         label = " ".join(_redact(str(item.get("label") or "")).split())
         kind_ = item.get("type", "text")
         hint = " ".join(_redact(str(item.get("hint") or "")).split())
         _check(0 < len(label) <= 200 and len(hint) <= 200, "each question needs a label of 1-200 characters")
         _check(kind_ in _QUESTION_TYPES, f"question type must be one of {list(_QUESTION_TYPES)}")
+        _check(kind_ == "app_settings" or ("app" not in item and "values" not in item),
+               "app and values are only for an app_settings question")
         questions.append({"label": label, "type": kind_, **({"hint": hint} if hint else {}),
-                          **({"optional": True} if item.get("optional") is True else {})})
+                          **({"optional": True} if item.get("optional") is True else {}),
+                          **(_app_settings(item) if kind_ == "app_settings" else {})})
     _check(len({q["label"].casefold() for q in questions}) == len(questions), "questions must be distinct")
+    _check(sum(q["type"] == "app_settings" for q in questions) <= 1, "a card holds at most one app_settings question")
     return questions
 
 

@@ -162,3 +162,44 @@ def test_a_card_created_blocked_carries_its_form(worker):
     refused = json.loads(registry.dispatch("kanban_create", {
         "title": "No form here", "assignee": "test-worker", "user_summary": "No form.", "questions": INTAKE}))
     assert "error" in refused
+
+
+SMTP = {"label": "Listmonk's email sending", "type": "app_settings", "app": "listmonk",
+        "hint": "Paste your Resend API key as the SMTP password.",
+        "values": {"SMTP_HOST": "smtp.resend.com", "SMTP_PORT": 465, "SMTP_TLS": "TLS", "SMTP_USERNAME": "resend",
+                   "FROM_EMAIL": "Suraj at Presenton <suraj@presenton.ai>"}}
+
+
+def test_a_question_may_show_an_apps_settings_form_with_the_known_values(worker):
+    assert "error" not in _block(kind="needs_input", questions=[SMTP])
+    _, shown = _detail(worker)
+    assert shown["block"]["questions"] == [{
+        "label": "Listmonk's email sending", "type": "app_settings", "hint": "Paste your Resend API key as the SMTP password.",
+        "optional": False, "app": "listmonk",
+        "values": {"SMTP_HOST": "smtp.resend.com", "SMTP_PORT": "465", "SMTP_TLS": "TLS", "SMTP_USERNAME": "resend",
+                   "FROM_EMAIL": "Suraj at Presenton <suraj@presenton.ai>"}}]
+
+
+@pytest.mark.parametrize("change", [
+    {"values": {"SMTP_PASSWORD": "re_123"}},                      # the agent never fills in a password
+    {"values": {"API_KEY": "x"}},
+    {"values": {"OAUTH_TOKEN": "x"}},
+    {"values": {"smtp_host": "smtp.resend.com"}},                 # setting names are the app's, in capitals
+    {"values": {"SMTP_HOST": "a\nb"}},
+    {"values": {"SMTP_HOST": True}},
+    {"app": "Listmonk!"},
+    {"app": None},
+])
+def test_an_app_settings_question_never_carries_a_secret_and_names_a_real_setting(worker, change):
+    assert "error" in _block(kind="needs_input", questions=[{**SMTP, **change}])
+
+
+def test_app_and_values_belong_to_app_settings_only_and_one_form_per_card(worker):
+    assert "error" in _block(kind="needs_input", questions=[{"label": "Host?", "app": "listmonk"}])
+    assert "error" in _block(kind="needs_input", questions=[SMTP, {**SMTP, "label": "Again"}])
+
+
+def test_a_saved_app_settings_question_without_an_app_shows_as_text():
+    from hermes_cli.oma_workspace.blocked_tasks import _questions
+    assert _questions([{"label": "Sending", "type": "app_settings", "app": "../x"}]) == [
+        {"label": "Sending", "type": "text", "hint": "", "optional": False}]

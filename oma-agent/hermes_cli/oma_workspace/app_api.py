@@ -74,7 +74,8 @@ def _settings_tool(app: str) -> dict:
             "value (password fields only say whether they are set). To change, pass `values` mapping field names to "
             "new values, or null to clear one; fields you leave out keep their saved value. OMA applies the change "
             "to the app, tests it (an email setting sends a test email to the sender), and keeps the previous settings "
-            "if the app refuses. Only use a password the user gave you for this purpose."
+            "if the app refuses. You never set a password field: the person types it into the app's settings form. "
+            "Ask for it with a needs_input card whose question has type app_settings and the values you know."
         ),
         "inputSchema": {
             "type": "object",
@@ -173,6 +174,14 @@ def settings(app: str, binding: dict, agent: str, arguments: dict) -> dict:
             not isinstance(key, str) or not (value is None or isinstance(value, str)) for key, value in values.items())):
         return _message("values must map setting names to strings, or null to clear one.")
     try:
+        if values:
+            # A password reaches the app only from the person's own settings form, never through an agent.
+            current = integration_bindings.app_config(binding, agent)
+            secret = sorted(name for name in values for field in current.get("fields", [])
+                            if isinstance(field, dict) and field.get("name") == name and field.get("type") == "password")
+            if secret:
+                return _message(f"{', '.join(secret)}: you never set a password. Ask the person with a needs_input card "
+                                f"whose question has type app_settings and app {app!r}; they type it into the form.")
         result = integration_bindings.app_config(binding, agent, values)
     except (ConnectionError, ValueError, OSError):
         return _message(f"The host could not reach the campaign's {app} settings. Check the app and retry.")
