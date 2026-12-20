@@ -37,6 +37,8 @@ const pictureTypes = /^image\/(?:png|jpeg|gif|webp|avif|svg\+xml)$/;
 /** How well a saved picture serves as the company's icon: lower is better, undefined is not an icon. */
 function iconRank({ category, label, file }: BrandAsset) {
   const name = (label || file.split("/").at(-1) || "").toLowerCase();
+  // A sprite sheet holds an icon set's symbols, which draw nothing on their own: on the tile it shows blank.
+  if (/sprite/.test(`${name} ${file.toLowerCase()}`)) return undefined;
   if (category === "icons") return /app[-_ ]?icon|apple[-_ ]?touch|touch[-_ ]?icon/.test(name) ? 0 : /favicon/.test(name) ? 2 : 1;
   // A white mark is drawn for dark backgrounds; on the white tile it can't be seen.
   if (category === "logos" && /(?:^|[-_ ])(?:mark|icon|symbol|glyph)(?:$|[-_ .])/.test(name) && !/white|wordmark/.test(name)) return 3;
