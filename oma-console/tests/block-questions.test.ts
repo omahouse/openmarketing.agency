@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { formAnswer, formProblem, maxQuestionFiles, skippedForm, type BlockQuestion } from "../lib/block-questions";
+import { appName, formAnswer, formProblem, maxQuestionFiles, settingsAnswer, skippedForm, withProposed, type BlockQuestion } from "../lib/block-questions";
+import type { AppConfig } from "../lib/apps";
 import { taskDetail } from "../lib/tasks";
 
 const intake: BlockQuestion[] = [
@@ -61,4 +62,51 @@ test("an older agent's blocked task has no form", () => {
     body: "", blockReason: "Which logo?", comments: [], block: { event: 3, options: ["Blue"] },
   });
   assert.equal(detail.block?.questions, undefined);
+});
+
+const smtp: AppConfig = {
+  deployment_id: "dep_1",
+  last_config: null,
+  fields: [
+    { name: "FROM_EMAIL", label: "From address", type: "email", required: true, set: false },
+    { name: "SMTP_HOST", label: "SMTP host", type: "text", required: true, set: false },
+    { name: "SMTP_PORT", label: "SMTP port", type: "number", required: true, set: false, default: "465" },
+    { name: "SMTP_TLS", label: "Encryption", type: "select", options: ["TLS", "STARTTLS", "none"], required: false, set: false, default: "TLS" },
+    { name: "SMTP_PASSWORD", label: "SMTP password", type: "password", required: false, set: false },
+  ],
+};
+
+test("an app settings question fills in the agent's values but never a password or a choice the app lacks", () => {
+  const shown = withProposed(smtp, { SMTP_HOST: "smtp.resend.com", SMTP_TLS: "SSL", SMTP_PASSWORD: "re_x", FROM_EMAIL: "news@larchway.example" });
+  assert.deepEqual(shown.fields.map((field) => field.value), ["news@larchway.example", "smtp.resend.com", undefined, undefined, undefined]);
+  assert.equal(appName("listmonk"), "Listmonk");
+});
+
+test("an app settings answer names what the app holds and for a password only whether it was entered", () => {
+  const saved = smtp.fields.map((field) => field.type === "password" ? { ...field, set: true }
+    : { ...field, value: field.name === "SMTP_HOST" ? "smtp.resend.com" : field.name === "FROM_EMAIL" ? "news@larchway.example" : undefined });
+  const answer = settingsAnswer("Listmonk", saved, { SMTP_HOST: "smtp.resend.com", SMTP_PASSWORD: "re_secret_key" });
+  assert.equal(answer, "Saved in Listmonk. From address: news@larchway.example; SMTP host: smtp.resend.com; SMTP port: 465; "
+    + "Encryption: TLS; SMTP password: entered");
+  assert.doesNotMatch(answer, /re_secret_key/);
+  assert.match(settingsAnswer("Listmonk", saved, {}), /SMTP password: kept/);
+  assert.match(settingsAnswer("Listmonk", saved, { SMTP_PASSWORD: null }), /SMTP password: removed/);
+
+  const ask: BlockQuestion[] = [{ label: "Email sending", type: "app_settings", hint: "", optional: false, app: "listmonk" }];
+  assert.match(formProblem(ask, [""]), /Save the settings in “Email sending” first/);
+  assert.equal(formProblem(ask, [answer]), "");
+  assert.equal(formAnswer(ask, [answer]), `Email sending: ${answer}`);
+});
+
+test("a card's app settings question keeps its app and values, and without an app it reads as text", () => {
+  const detail = (question: object) => taskDetail.parse({
+    task: { id: "t1", title: "Email sending", status: "blocked", assignee: "a", createdAt: null, summary: "", failure: "" },
+    body: "", blockReason: "", comments: [],
+    block: { event: 3, options: [], questions: [question] },
+  }).block?.questions?.[0];
+  const base = { label: "Email sending", type: "app_settings", hint: "", optional: false };
+  assert.deepEqual(detail({ ...base, app: "listmonk", values: { SMTP_HOST: "smtp.resend.com" } }),
+    { ...base, app: "listmonk", values: { SMTP_HOST: "smtp.resend.com" } });
+  assert.equal(detail({ ...base, app: "../etc" })?.type, "text");
+  assert.equal(detail(base)?.type, "text");
 });

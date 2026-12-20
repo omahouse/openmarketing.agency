@@ -5,6 +5,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Check, FileText, Paperclip, RotateCcw, X } from "lucide-react";
 
+import { AppSettingsQuestion } from "@/components/app-settings-question";
 import { Cushion } from "@/components/design-system";
 
 import { fileSize, maxKeptFileBytes, uploadKeptFile, type ChatAttachment } from "@/lib/chat-attachments";
@@ -93,7 +94,17 @@ export function BlockQuestionsForm({ questions, busy, onSend }: {
   const saved = picked.map((entries) => entries.flatMap(({ saved: file }) => file ? [file] : []));
   const uploading = picked.flat().some(({ state }) => state === "waiting" || state === "sending");
 
-  return <form className="bqf" onSubmit={(event) => {
+  // An app's settings form is a form of its own, so it sits before this one rather than inside it.
+  const settings = questions.flatMap((question, index) => question.type === "app_settings" && question.app
+    ? [{ question: { ...question, app: question.app }, index }] : []);
+
+  return <>{settings.map(({ question, index }) => <AppSettingsQuestion key={question.label} question={question}
+    busy={busy} saved={values[index]} onSaved={(answer) => {
+      set(index, answer);
+      // A card that asks only for the settings is answered by saving them.
+      if (questions.length === 1) void onSend(formAnswer(questions, [answer]), false);
+    }} />)}
+  <form className="bqf" onSubmit={(event) => {
     event.preventDefault();
     const found = uploading ? "Wait until the files finish uploading."
       : picked.flat().some(({ state }) => state === "failed") ? "Remove the files that didn’t upload, or try them again."
@@ -101,7 +112,7 @@ export function BlockQuestionsForm({ questions, busy, onSend }: {
     setProblem(found);
     if (!found) void onSend(formAnswer(questions, values, saved), false);
   }}>
-    {questions.map((question, index) => <div key={question.label} className="bqf-q">
+    {questions.map((question, index) => question.type === "app_settings" ? null : <div key={question.label} className="bqf-q">
       <label htmlFor={`${id}-${index}`}>{question.label}{question.optional && <span className="bqf-opt"> (optional)</span>}</label>
       {question.hint && <p className="bqf-hint">{question.hint}</p>}
       {question.type === "yes_no"
@@ -174,5 +185,5 @@ export function BlockQuestionsForm({ questions, busy, onSend }: {
       <Cushion type="submit" tone="navy" disabled={busy}>
         <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Sending…" : uploading ? "Uploading…" : "Send answers"}</Cushion>
     </div>
-  </form>;
+  </form></>;
 }
