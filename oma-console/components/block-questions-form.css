@@ -28,3 +28,9 @@
 .bqf-file[data-state="failed"] em { color: #a33a1a; }
 .bqf-file button { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--ds-muted); cursor: pointer; }
 .bqf-file button:hover:not(:disabled) { background: var(--ds-well-deep); color: var(--ds-ink); }
+
+/* An app_settings question: the app's own settings form inside the card, saved on the host. */
+.bqf-app { padding: 14px 16px; border: 1.5px solid var(--ds-edge); border-radius: 14px; background: var(--ds-panel); }
+.bqf-label { margin: 0; font-size: 15px; font-weight: 700; }
+.bqf-private { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0; }
+.bqf-app .ds-saved { display: inline-flex; align-items: center; gap: 4px; margin: 0 auto 0 0; }

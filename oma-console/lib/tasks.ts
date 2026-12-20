@@ -21,8 +21,13 @@ export const taskDetail = z.object({
     /** The form the agent asks the person to fill in; older agents leave it out. */
     questions: z.array(z.object({ label: z.string().min(1).max(200),
       // A kind this Console doesn't know yet shows as a text field.
-      type: z.enum(["text", "yes_no", "link", "files"]).catch("text"),
-      hint: z.string().max(200), optional: z.boolean() })).max(8).optional(),
+      type: z.enum(["text", "yes_no", "link", "files", "app_settings"]).catch("text"),
+      hint: z.string().max(200), optional: z.boolean(),
+      /** app_settings only: the OMA app whose settings form the card shows, and the values its agent filled in. */
+      app: z.string().regex(/^[a-z][a-z0-9-]{0,47}$/).optional().catch(undefined),
+      values: z.record(z.string().regex(/^[A-Z][A-Z0-9_]{0,47}$/), z.string().max(512)).optional().catch(undefined),
+    }).transform((question) => question.type === "app_settings" && !question.app
+      ? { ...question, type: "text" as const } : question)).max(8).optional(),
     /** When the task started waiting, in seconds; older agents leave it out. */
     at: timestamp.optional(),
     /** The campaign tools it waits for the person to connect; OMA resumes it once they are. Older agents leave it out. */

@@ -13,6 +13,7 @@ import "@/components/app-login.css";
 import "@/components/workspace-document.css";
 import "@/components/publication-editor.css";
 import "@/components/native-preview.css";
+import "@/components/apps-manager.css";
 import "@/components/block-questions-form.css";
 import "@/components/task-thread.css";
 import "./approvals.css";
