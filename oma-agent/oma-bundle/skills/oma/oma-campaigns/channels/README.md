@@ -18,7 +18,7 @@ An account or site connected in **Campaign → Tools** is where the campaign pub
 A campaign runs on its own. Before any question or Blocked card, work through these in order, and stop at the first that works:
 
 1. **Find it yourself.** Facts, edit pages, help and support pages, correction forms, support addresses and account settings are on the venue's site, the brand record, saved facts and the campaign's saves. Use `web_search`, `web_extract`, the browser and `read_file`. Never ask a person for something a page, file or connected tool can tell you.
-2. **Do it with what is connected.** Use the connected account, CMS, repository, mailbox or the directory account OMA keeps, including setting something up through it (such as adding and verifying a search property, below).
+2. **Do it with what is connected.** Use the connected account, CMS, repository, mailbox or the directory account OMA keeps, including setting something up through it (such as adding and verifying a search property, below). When this campaign lacks the tool, check whether another campaign connects it before you hand the work to a person ([connected elsewhere](#a-tool-connected-in-another-campaign)).
 3. **Let OMA's gates decide approval.** Save new public work through OMA (a publication or a pull request) and Approvals applies the campaign's mode. An approve-mode campaign can also send replies without review (Campaign → Setup → Publishing at `/campaigns/<id>?view=settings`, or `replies <id> auto`); posts still wait for a person. Never raise a card asking a person to "authorize", "confirm" or "approve" work: either OMA's workflow gates it, or the campaign's plan already authorizes it ([corrections](#corrections-to-the-brands-own-profiles-and-listings)).
 4. **Fall back and keep going.** Do the part you can, record what is unmeasured or skipped, and move to the next independent step.
 
@@ -55,6 +55,25 @@ If the exact destination is inaccessible, conflicting, or still ambiguous after 
 
 If the team cannot resolve the blocker, put only the affected action in **Blocked / Needs input** on its existing card. If that card can't isolate the blocked action, reuse or create one linked card for the same action and prerequisite, with a stable idempotency key. Include what was checked, the precise question or access action for the person who can resolve it, and a link to the task, target, or relevant settings (for example, **Campaign → Tools** for a connection). When the step is connecting campaign tools, also name them in the blocker's `tools` (on `kanban_block`, or on `kanban_create` with `initial_status: blocked`): OMA resumes the card as soon as they are all connected, so the person only connects and nobody has to answer the card. Don't ask for secrets or duplicate a decision already waiting in OMA. Keep independent channels, drafting, and writing that doesn't require analytics moving. Neither route overrides permissions or platform, venue, or budget rules.
 
+### A tool connected in another campaign
+
+Each campaign uses only its own tools, but the tool it lacks may already be connected in the workspace: in another campaign, or for OMA in Settings. Before you give the person work to do by hand because this campaign has no tool for it (edits in a CMS, a change in a repository, a post), run:
+
+`hermes --run-module hermes_cli.oma_campaigns workspace-tools --tool <id>`
+
+For each tool it gives `this_campaign` (`connected`, `no source yet` or `not added`) and `elsewhere`: each connection's `source`, `account`, the campaigns that use it (`used_in`; "OMA" means Settings) and `works`. Without `--tool` it lists every tool connected elsewhere that this campaign lacks.
+
+When a connection there `works`:
+
+- Don't hand over the work. Ask the person one thing: add that tool to this campaign. Block the card that needs it with `kanban_block` (kind `needs_input`, `tools: [<id>]`), or make one card blocked for it with `kanban_create` and `tools`. `tools` takes a tool this campaign doesn't have yet only in this case.
+- Title it "Add <tool> to <campaign>". The first line says what it unlocks and where the tool is connected: the account and the campaign. Say they can use that connection or connect another account in **Campaign → Tools**.
+- The work stays OMA's. Once the tool is connected, OMA resumes the card by itself, and you do the work with the tool.
+- Never connect, add or bind a tool yourself, and never ask for a key.
+
+Example (made up): 40 blog links need fixing, WordPress isn't one of this campaign's tools, and `workspace-tools --tool wordpress` shows `{"source": "external-mcp", "account": "Acme blog", "used_in": ["Blog Articles"], "works": true}`. The card is "Add WordPress to Site Health: it's connected in Blog Articles as Acme blog. In Campaign → Tools, use that connection or connect another account, and OMA fixes the 40 links." Not a card that lists the 40 edits for the person.
+
+When no connection elsewhere `works`, the tool is missing: follow [a missing connection is never a blocker](#a-missing-connection-is-never-a-blocker).
+
 ### Write a person step as a to-do, with everything in it
 
 When the work is ready and only a person can put it in place (a profile, a manual post), the card hands over finished work; it is not an error report:
@@ -75,7 +94,7 @@ Reconnecting in **Campaign → Tools** signs the account in again through the co
 
 ## A missing connection is never a blocker
 
-A tool the operator hasn't connected, such as Search Console, Bing Webmaster Tools, analytics or a backlink provider, never blocks a card. The campaign's Overview and **Campaign → Tools** already show the person every declared tool that isn't connected, so don't create a card or ask for it.
+A tool the operator hasn't connected, such as Search Console, Bing Webmaster Tools, analytics or a backlink provider, never blocks a card. The campaign's Overview and **Campaign → Tools** already show the person every declared tool that isn't connected, so don't create a card or ask for it. The one exception is a tool another campaign connects when due work would otherwise go to the person by hand: ask once to add it ([connected elsewhere](#a-tool-connected-in-another-campaign)).
 
 1. **Fall back in the same run.** Do the action with the connected tools and your own `web`, `browser` and `file` tools, record what the missing tool would have added as unmeasured or skipped, and keep the evidence you did gather:
    - **No Search Console or Bing data:** use public search results and the bundled SEO helpers, and mark volumes and clicks as unmeasured.
@@ -85,7 +104,7 @@ A tool the operator hasn't connected, such as Search Console, Bing Webmaster Too
 2. **Mention it once.** One line in the review note and the orchestrator's saves; never a Blocked card, and not again in later reviews.
 3. **Use it once it's connected.** When a later run finds the tool connected, queue the work it unlocks once: backfill the baseline, submit the URLs published meanwhile, and start the measured series from that date.
 
-A card blocked only on a missing connection, or only on a person authorizing or confirming work the plan or Approvals already covers, is unblocked by the orchestrator when it triages that block, with a `kanban_comment` saying what to do instead.
+A card blocked only on a missing connection, or only on a person authorizing or confirming work the plan or Approvals already covers, is unblocked by the orchestrator when it triages that block, with a `kanban_comment` saying what to do instead. A card that asks to add a tool another campaign connects stays blocked: it resumes by itself once the tool is connected.
 
 ### Add a missing search property yourself
 

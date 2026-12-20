@@ -1,5 +1,5 @@
 import type { AppInventory } from "./apps";
-import type { CampaignToolConnections, IntegrationBinding, ToolIntegration } from "./server/agent-workspace";
+import type { CampaignToolConnections, ElsewhereTool, IntegrationBinding, ToolIntegration } from "./server/agent-workspace";
 
 type Source = IntegrationBinding["source"] | "none";
 export type ToolSourceSelection = { source: "" | Exclude<Source, "external-mcp"> }
@@ -145,12 +145,19 @@ export function unconnectedTools(status: CampaignToolConnections) {
  * unconnected and the person hasn't chosen to continue without it. A started campaign, running or paused, opens
  * straight away; its Overview says what isn't connected and its Setup tab connects it.
  */
-export function needsConnectStep({ started, later, unconnected, appLogin = false }: {
+export function needsConnectStep({ started, later, unconnected, appLogin = false, badges = false }: {
   started: boolean; later: boolean; unconnected: number;
   /** The campaign opens the product and has no test account for it yet. */
   appLogin?: boolean;
+  /** The campaign lists on badge directories and the owner hasn't said how badges go. */
+  badges?: boolean;
 }) {
-  return !started && !later && (unconnected > 0 || appLogin);
+  return !started && !later && (unconnected > 0 || appLogin || badges);
+}
+
+/** Whether the owner still has to say how badge directories go: asked once, before the first start. */
+export function needsBadgeChoice(configuration: { asksBadges?: boolean; badges?: string | null } | undefined) {
+  return Boolean(configuration?.asksBadges && !configuration.badges);
 }
 
 /** Whether the owner still has to say how the campaign signs in to their product. */
@@ -342,4 +349,72 @@ export function signInFallback(result: ComposioSignIn, name: string) {
 /** Whether a tool would run on Composio Instant (paid from the wallet) rather than an account the person signed in. */
 export function runsOnInstant(row: ToolIntegration, status: Pick<CampaignToolConnections, "configured" | "connections">) {
   return Boolean(row.composio_instant && row.composio && status.configured && status.connections[row.composio] !== true);
+}
+
+/** How the tool-connections answer names OMA's own Settings among the places a connection is used. */
+export const usedByOma = "OMA";
+
+/** Where a connection is used, in a few words: "used in Search Content and Technical SEO", "used by OMA". */
+export function usedIn(places: string[]) {
+  const campaigns = places.filter((place) => place !== usedByOma);
+  const parts = [campaigns.length ? `in ${names.format(campaigns)}` : "", places.includes(usedByOma) ? "by OMA" : ""];
+  return `used ${parts.filter(Boolean).join(" and ")}`;
+}
+
+function sameBinding(a: IntegrationBinding | null | undefined, b: IntegrationBinding | null | undefined) {
+  if (!a || !b || a.source !== b.source) return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => (a as Record<string, unknown>)[key] === (b as Record<string, unknown>)[key]);
+}
+
+/**
+ * A connection another campaign or OMA has for this tool that works now, which the person can reuse here: the binding
+ * to save, the button (`Use surajbeston`), the whole choice (`Use surajbeston (used in Technical SEO)`) and the line
+ * that says where it comes from. Nothing is reused until the person picks one.
+ */
+export type ReuseChoice = { binding: IntegrationBinding; button: string; label: string; note: string };
+
+export function reuseChoices(
+  status: Pick<CampaignToolConnections, "elsewhere">, toolId: string, current?: IntegrationBinding | null,
+): ReuseChoice[] {
+  const tool: ElsewhereTool | undefined = status.elsewhere?.find(({ id }) => id === toolId);
+  if (!tool) return [];
+  return tool.connections.filter(({ working, binding }) => working === true && !sameBinding(binding, current))
+    .map(({ binding, account, used_in }) => {
+      const where = usedIn(used_in);
+      const button = `Use ${account ?? `that ${tool.name}`}`;
+      return { binding, button, label: `${button} (${where})`,
+        note: `${tool.name}${account ? ` · ${account}` : ""} is connected and ${where}.` };
+    });
+}
+
+/**
+ * The row's own way to connect, offered beside the reuse choices as "Connect another account". None when that way
+ * only saves one of the reuse choices again (Composio keeps one account per app, so its signed-in account is already
+ * a choice), or when it just checks again.
+ */
+export function anotherAccount(step: ToolStep | undefined, choices: ReuseChoice[]) {
+  if (!step || step.check || !choices.length) return;
+  if (step.binding && !step.composio && choices.some(({ binding }) => sameBinding(binding, step.binding))) return;
+  return step;
+}
+
+/**
+ * Tools an agent asked for that this campaign doesn't have yet (named in the Tools link of its card), each with the
+ * connections elsewhere the person can reuse. A tool the campaign has shows on its own row instead.
+ */
+export function askedTools(status: CampaignToolConnections, asked: string[]) {
+  const have = new Set((status.integrations ?? []).map(({ id }) => id));
+  return [...new Set(asked)].filter((id) => !have.has(id)).flatMap((id) => {
+    const tool = status.elsewhere?.find((item) => item.id === id);
+    return tool ? [{ id, name: tool.name, composio: tool.composio, choices: reuseChoices(status, id),
+      // Adding a tool whose Composio account is signed in uses that account (Composio keeps one per app), so the only
+      // other account is one connected another way after adding it.
+      composioReuse: tool.connections.some(({ binding, working }) => binding.source === "composio" && working === true) }] : [];
+  });
+}
+
+/** The tool ids a card's Tools link names (`?connect=github,wordpress`), at most 8 valid ids. */
+export function connectParam(value: string | null | undefined) {
+  return (value ?? "").split(",").map((id) => id.trim()).filter((id) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)).slice(0, 8);
 }

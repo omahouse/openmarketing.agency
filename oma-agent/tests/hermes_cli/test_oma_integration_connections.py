@@ -846,7 +846,7 @@ def test_composio_is_the_default_source_for_connected_toolkits(campaign, monkeyp
     reported = {"github": True, "google_search_console": True, "google_analytics": True, "gmail": False, "slack": True}
     probes = []
 
-    def check(_url, _headers, toolkits, *, names):
+    def check(_url, _headers, toolkits, *, names, **_):
         assert names["github"] == "GitHub"
         probes.append(toolkits)
         return {slug: reported[slug] for slug in toolkits if slug in reported}

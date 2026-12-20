@@ -137,7 +137,9 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 
 Nothing else reaches the owner: no blocked card asking to connect, confirm, choose or write. A missing connection is
 never a blocker: the campaign runs on what is connected and the Overview shows the rest
-([missing connections](../../channels/README.md#a-missing-connection-is-never-a-blocker)). Paid directories are never
+([missing connections](../../channels/README.md#a-missing-connection-is-never-a-blocker)). The one exception is a
+tool another campaign connects, such as GitHub for the badge pull request: one card asks to add it
+([connected elsewhere](../../channels/README.md#a-tool-connected-in-another-campaign)). Paid directories are never
 a question: `report.py` lists them with their price each week, and OMA never pays.
 
 ## Badges and images
@@ -160,7 +162,9 @@ a question: `report.py` lists them with their price each week, and OMA never pay
   the same pull request, never as a DNS change, which OMA can't make. The form read records it with
   `directory-existing skip <id> --reason not_a_fit --detail "site verification: <how>"` only when the site has no
   repository OMA can reach.
-- Badge directories never hold up the others, whatever the choice.
+- Without GitHub, check `workspace-tools --tool github`: when another campaign connects it, the badge batch's card
+  asks the owner to add GitHub to this campaign ([connected elsewhere](../../channels/README.md#a-tool-connected-in-another-campaign)),
+  never to edit the site by hand. Otherwise badge directories wait and the report says so; nothing else waits for them.
 - The brand-images pull request only when the site serves no logo or screenshots at public links.
 
 ## Approvals

@@ -16,10 +16,10 @@ import { InstallConfirm } from "@/components/install-confirm";
 import { ToolLogo } from "@/components/tool-logo";
 import type { LocalApp } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
-import { campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, runsOnInstant, signInFallback, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
+import { anotherAccount, campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, reuseChoices, runsOnInstant, signInFallback, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
 import { appProgressTitle, useAppOperation } from "@/lib/use-app-operation";
-import type { CampaignToolConnections, ToolIntegration } from "@/lib/server/agent-workspace";
+import type { CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
 
 const labels = toolSourceLabels;
 
@@ -79,10 +79,14 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
   const sources = toolSourceOptions(row).filter(({ source: option }) => option !== "external-mcp" || !externalChoices.length);
   const state = toolState(row, status);
   const step = state === "attention" || state === "missing" ? toolStep(row, status, campaignId, toolWay(row)) : undefined;
+  // The same tool connected in another campaign or by OMA: the person can reuse it here, or connect another account.
+  const choices = step ? reuseChoices(status, row.id, current) : [];
+  const another = anotherAccount(step, choices);
   const [signedOut, setSignedOut] = useState(false);
   const detail = state === "off" ? "Set to no connection."
-    : step ? (current?.source === "external-mcp" && externalState ? `${externalState}.` : step.note)
-      : toolVia(row, status);
+    : choices.length ? choices[0].note
+      : step ? (current?.source === "external-mcp" && externalState ? `${externalState}.` : step.note)
+        : toolVia(row, status);
 
   /** Takes the row's own next step: save the source it names, open Composio to sign in, or check again. */
   async function act() {
@@ -97,12 +101,17 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
       expectSignIn?.();
       setSignedOut(true);
     }
-    if (!step.binding || !canEdit || !revision || saving.current) return;
+    if (step.binding) await save(step.binding);
+  }
+
+  /** Saves a source the person chose with one click: the step's own, or a connection reused from elsewhere. */
+  async function save(binding: IntegrationBinding) {
+    if (!canEdit || !revision || saving.current) return;
     saving.current = true;
     setPending(true);
     setError(undefined);
     try {
-      const result = await saveCampaignIntegrationConnectionAction(campaignId, row.id, step.binding, revision);
+      const result = await saveCampaignIntegrationConnectionAction(campaignId, row.id, binding, revision);
       if (result.staged) refresh();
       else setError(result.error ?? "Couldn’t save the connection. Try again.");
     } catch {
@@ -196,7 +205,11 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
         <span className="set-logo"><ToolLogo row={row} letterClass="set-letter" /></span>
         <span className="set-text">
           <strong>{row.name}</strong>
-          <span>{detail}{step && <> <button type="button" className="set-quiet set-other" disabled={!canEdit} aria-expanded={editing}
+          <span>{detail}{another && <> {another.href
+            ? <Link className="set-quiet set-other" href={another.href} prefetch={false} title={another.label}>Connect another account</Link>
+            : <button type="button" className="set-quiet set-other" disabled={!canEdit} title={another.label}
+              onClick={() => void act()}>Connect another account</button>}</>}
+          {step && <> <button type="button" className="set-quiet set-other" disabled={!canEdit} aria-expanded={editing}
             onClick={() => { setSelection({ source: "" }); setError(undefined); setEditing(!editing); }}>
             {editing ? "Close" : "Other ways to connect"}
           </button></>}</span>
@@ -207,7 +220,14 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
             onClick={() => { setSelection({ source: "" }); setError(undefined); setEditing(!editing); }}>
             {editing ? "Close" : "Manage"}
           </button>}
-          {step && (step.href ? (
+          {choices.map((choice) => (
+            <Cushion key={choice.label} type="button" tone="navy" className="set-go" disabled={!canEdit}
+              onClick={() => void save(choice.binding)} title={choice.label} aria-label={choice.label}>
+              {pending ? <span className="ds-ring" style={{ "--ring-size": "16px" } as CSSProperties} aria-hidden="true" />
+                : choice.button}
+            </Cushion>
+          ))}
+          {step && !choices.length && (step.href ? (
             <Cushion asChild tone="navy" className="set-go"><Link href={step.href} prefetch={false}>{state === "attention" ? "Reconnect" : "Connect"}</Link></Cushion>
           ) : (
             <Cushion type="button" tone="navy" className="set-go" disabled={!canEdit} onClick={() => void act()} title={step.label}>

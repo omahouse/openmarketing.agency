@@ -184,7 +184,9 @@ _TOOLS_PROP = {
     "description": (
         "Only with a needs_input blocker whose step is the person connecting campaign tools in Campaign -> Tools: "
         "those tools' ids from the campaign's tools (e.g. ['youtube', 'github']), and only ones the campaign has "
-        "no connection for yet. OMA resumes the card by itself as soon as all of them are connected, with a "
+        "no connection for yet. A tool the campaign doesn't have yet is allowed only when another campaign or OMA "
+        "connects it (`workspace-tools` lists them): the person adds it there, reusing that connection or "
+        "connecting another account. OMA resumes the card by itself as soon as all of them are connected, with a "
         "comment that names them, so nobody has to answer it. A tool the work can do without is no blocker: "
         "use the fallback instead."
     ),

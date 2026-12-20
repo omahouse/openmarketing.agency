@@ -787,3 +787,18 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 .np-pe-note { margin: 0; color: #57606a; font-size: 13.5px; line-height: 1.55; }
 .np-pe-why .np-pe-note { padding: 10px 12px; border-radius: 8px; background: #f6f8fa; }
 @media (max-width: 560px) { .np-pe-row { grid-template-columns: 1fr; gap: 4px; } }
+
+/* Code the owner adds to their own site before a listing goes out (components/code-block.tsx): where it goes, the
+   code exactly as given, and Copy at the top right. It sits beside the preview, not inside the directory's look. */
+.site-code { display: grid; gap: 10px; margin-top: 14px; }
+.site-code > p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.code-block { margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--raised); }
+.code-block figcaption { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px;
+  padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.code-block figcaption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code-block button { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.code-block button:hover { background: var(--raised); }
+.code-block button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.code-block pre { margin: 0; padding: 12px 14px; overflow-x: auto; color: var(--text); white-space: pre; }
+.code-block code { font: 12.5px/1.6 "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }

@@ -11,8 +11,8 @@ import type { ToolSyncNotice } from "../lib/campaign-tools-view";
 import { CampaignToolsContext, type CampaignToolsState } from "../lib/use-campaign-tools-state";
 import type { CampaignKanbanStatus } from "../lib/server/agent-workspace";
 import {
-  activityDays, comingUp, draftLabels, goesOutAt, justStarted, listingAsk, publicationIssues, shortWhen, teamStateDetails, waitedFor,
-  waitingForYou, wentOutToday,
+  activityDays, comingUp, draftLabels, goesOutAt, justStarted, listingAsk, publicationIssues, shortWhen, teamStateDetails, unseenBlockers,
+  waitedFor, waitingForYou, wentOutToday,
   type CampaignBlocker,
 } from "../lib/campaign-overview";
 import type { CampaignPublication } from "../lib/server/agent-publications";
@@ -337,17 +337,24 @@ test("lists the publications held on the reviewer, newest first, and leaves out 
       skipped: { reason: "paid", message: "Paid only" }, deliveryIssue: { error: "Paid", nextStep: null } }),
     publication({ id: "l-mail", platform: "toolhub", kind: "directory-listing", status: "approved",
       blocked: { error: "Toolhub: the confirmation mail came from hello@mailbrand.io.", nextStep: "sender_mismatch", digest: "d1" } }),
+    publication({ id: "l-badge", platform: "listhive", kind: "directory-listing", status: "approved",
+      blocked: { error: "Add the Listhive badge to the site first.", nextStep: "add_badge", digest: "d2" } }),
     xReply, published,
   ]);
   assert.deepEqual(issues.map(({ id, title, action }) => [id, title, action]), [
+    ["l-badge", "Add the Listhive badge to your site", "Get the code"],
     ["l-mail", "Is this mail really from Toolhub?", "Check the mail"],
     ["p-fail", "Reply to @dana_ships didn’t go out", "See why"],
     ["l-cap", "Tracxn needs you in the publisher’s browser", "Open browser"],
     ["l-pw", "IndieLineup needs its password", "Add password"],
     ["l-g2", "The G2 listing is ready for approval", "Review"],
   ]);
-  assert.equal(issues[1].detail, "The X sign-in expired.");
-  assert.deepEqual(issues.map(({ stuck }) => stuck), [true, true, true, true, false], "a listing to check waits its turn; the rest hold things up");
+  assert.equal(issues[2].detail, "The X sign-in expired.");
+  assert.deepEqual(issues.map(({ stuck }) => stuck), [true, true, true, true, true, false], "a listing to check waits its turn; the rest hold things up");
+  // The blocked card that delivers the badge listing is that one problem: the Overview keeps only the publication.
+  const delivery = { id: "t1", publicationId: "l-badge" }, other = { id: "t2" }, review = { id: "t3", publicationId: "l-g2" };
+  assert.deepEqual(unseenBlockers([delivery, other, review], issues).map(({ id }) => id), ["t2", "t3"],
+    "a listing that only waits its turn doesn't hide its card");
 });
 
 test("says how long something has waited", () => {

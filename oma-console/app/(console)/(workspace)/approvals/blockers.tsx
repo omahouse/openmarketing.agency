@@ -14,12 +14,13 @@ import { ArrowRight, ArrowUpRight, CalendarClock, Check, ChevronDown, Coins, Key
 import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
+import { SiteCode } from "@/components/code-block";
 import { NativePreview } from "@/components/native-preview";
 import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import { agentDisplayName } from "@/lib/agent-name";
 import { dontPublishFields, dontPublishQuestion } from "@/lib/campaign-overview";
-import { campaignPath, taskPath } from "@/lib/console-links";
+import { campaignToolsPath, taskPath } from "@/lib/console-links";
 import { platformName } from "@/lib/publication-labels";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
 import { maxTaskComment, type TaskActionResult } from "@/lib/tasks";
@@ -51,6 +52,8 @@ const nextSteps: Record<string, string> = {
   // OMA opens only mail from the directory's own site; mail naming it from anywhere else is the owner's call.
   sender_mismatch: "OMA opens only mail from the directory’s own site. If you know this sender, open the mail and "
     + "confirm the account yourself, then press Try again now. If not, drop it.",
+  // The owner chose to add directory badges themselves; the code is on the card.
+  add_badge: "Add the code below to your site, then press Try again now. OMA checks it is there before it submits.",
 };
 
 /** A picture for an answer, from what it says, as the design gives each choice its own. */
@@ -123,7 +126,7 @@ export function TaskBlocker({ task, head, onDone, fix }: {
     {details && <MarkdownContent className="q-details" text={details} />}
     {fix}
     {tools.length > 0 && task.campaign && <div className="ap-acts">
-      <Link className="cb pri q-cush" href={campaignPath(task.campaign.id, "tools")} prefetch={false}>
+      <Link className="cb pri q-cush" href={campaignToolsPath(task.campaign.id, tools.map(({ id }) => id))} prefetch={false}>
         <Plug size={16} strokeWidth={2.6} aria-hidden="true" />{tools.length > 2 ? "Connect in Tools" : `Connect ${toolNames}`}</Link>
       <span className="q-closes">This closes by itself once {toolNames} {tools.length === 1 ? "is" : "are"} connected.</span>
     </div>}
@@ -182,6 +185,7 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
       : personStep ? "The publisher is stuck on a check in its browser tab. Do that one step here and it carries on."
         : deliveryIssue ? [deliveryIssue.error, deliveryIssue.nextStep && nextSteps[deliveryIssue.nextStep]].filter(Boolean).join(" ")
           : blocked?.nextStep === "sender_mismatch" ? `${blocked.error} ${nextSteps.sender_mismatch}`
+            : blocked?.nextStep === "add_badge" ? nextSteps.add_badge
             : blocked?.error ?? "";
   return <>
     {head}
@@ -195,6 +199,7 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
       message={needsInput.message} questions={needsInput.questions} />}
     {isSubmission(publication) && !needsPassword && !keylessRoutes.has(platform)
       && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />}
+    {blocked?.nextStep === "add_badge" && publication.content.code && <SiteCode code={publication.content.code} />}
     {blocked && <BlockedDelivery key={revision} campaignId={campaignId} id={id} revision={revision} blocked={blocked} onDone={onDone} />}
     {deliveryIssue && !isSubmission(publication) && !blocked && <>
       <NativePreview item={publication} />

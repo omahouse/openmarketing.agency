@@ -1,5 +1,5 @@
 id: technical-seo-sweep
-version: 8
+version: 9
 name: Technical SEO
 summary: Read every host of the site the way search engines and AI crawlers do, every day; keep one list of the faults that take pages out of search or confuse it; fix each cause in the source (a pull request, a setting in a connected tool, or exact steps for the owner); and count a fix only when the live page is right and Google agrees.
 ideas: [21]

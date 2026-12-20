@@ -10,7 +10,7 @@ import { answerCampaignPublication, answerListingAccount, approveCampaignPublica
 import { skippedLine } from "@/lib/skip-reasons";
 import type { ComposioSignIn } from "@/lib/campaign-tools-view";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
-import { applyCampaignInstructions, readInstructionsVersion, requestComposioSignIn, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
+import { addCampaignToolWithConnection, applyCampaignInstructions, readInstructionsVersion, requestComposioSignIn, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import { prepareCampaignDashboard } from "@/lib/server/analytics";
 import { changeCampaignRunState, saveCampaignPlan, syncCampaignAgents, syncCampaignTools, workspaceId, approveWorkspacePublication, listWorkspacePublications, publicationRevision, brandUpdate, knowledgeUpdate, playbookUpdate, saveCampaignConfiguration, saveCampaignMode, saveStandaloneModel, saveWorkspaceRecord, WorkspaceRequestError, type CampaignConfigurationResult, type StandaloneModelResult, type WorkspaceEdit } from "@/lib/server/agent-workspace";
@@ -83,6 +83,15 @@ export async function saveCampaignIntegrationConnectionAction(
   id: string, integrationId: string, binding: IntegrationBinding | null, revision: string,
 ) {
   return runCampaignAction(id, () => saveCampaignIntegrationConnection(id, {
+    revision, integration_id: integrationId, binding,
+  }));
+}
+
+/** Add a tool the agents asked for and reuse a connection another campaign or OMA has for it. */
+export async function reuseCampaignToolAction(
+  id: string, integrationId: string, binding: IntegrationBinding, revision: string,
+) {
+  return runCampaignAction(id, () => addCampaignToolWithConnection(id, {
     revision, integration_id: integrationId, binding,
   }));
 }
@@ -209,13 +218,31 @@ export async function saveCampaignModeAction(
   try {
     const mode = form.get("mode");
     const captchas = form.get("captchas") === "ask" ? "ask" : "skip";
+    const badges = form.get("badges");
     await saveCampaignMode(id, { revision: form.get("revision"), mode,
       ...(mode === "approve" && { replies: form.get("replies") === "auto" ? "auto" : "approve" }),
       // Saved only when switched: turning the live tab on also queues listings that stopped at a CAPTCHA again.
-      ...(captchas !== form.get("savedCaptchas") && { captchas }) });
+      ...(captchas !== form.get("savedCaptchas") && { captchas }),
+      ...(badges && badges !== form.get("savedBadges") && { badges }) });
     return { saved: true };
   } catch (error) {
     return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t save the campaign mode." };
+  } finally {
+    refreshCampaign(id);
+  }
+}
+
+/** The owner's badge choice on the connect step: saved with the campaign's current mode, which it doesn't change. */
+export async function saveBadgeChoiceAction(
+  id: string, _previous: { error?: string; saved?: boolean }, form: FormData,
+): Promise<{ error?: string; saved?: boolean }> {
+  const user = await requireUser();
+  requireAgentSetup(user.id);
+  try {
+    await saveCampaignMode(id, { revision: form.get("revision"), mode: form.get("mode"), badges: form.get("badges") });
+    return { saved: true };
+  } catch (error) {
+    return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t save your choice. Try again." };
   } finally {
     refreshCampaign(id);
   }

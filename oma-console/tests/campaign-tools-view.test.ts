@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TriangleAlert } from "lucide-react";
 import { ToolsChip } from "../components/campaign-tool-sync";
-import { autoSyncDue, composioConnectUrl, composioSignInLink, connectionForSource, customAuthGuide, toolkitAuthGuide, externalMcpChoices, localAppPreview, maxAutoSyncs, needsConnectStep, runsOnInstant, toolSourceOptions, toolState, toolStep, toolSyncNotice, toolsSummary, toolVia, toolWay, signInFallback } from "../lib/campaign-tools-view";
+import { autoSyncDue, composioConnectUrl, composioSignInLink, connectionForSource, customAuthGuide, toolkitAuthGuide, externalMcpChoices, localAppPreview, maxAutoSyncs, needsBadgeChoice, needsConnectStep, runsOnInstant, toolSourceOptions, toolState, toolStep, toolSyncNotice, toolsSummary, toolVia, toolWay, signInFallback } from "../lib/campaign-tools-view";
 import { openComposioSignIn } from "../lib/open-composio-sign-in";
 import type { CampaignToolConnections, SavedCampaign, ToolIntegration } from "../lib/server/agent-workspace";
 
@@ -367,6 +367,12 @@ test("a started campaign, running or paused, opens without the connect step, wha
   assert.equal(needsConnectStep({ started: false, later: false, unconnected: 0 }), false, "everything is connected");
   assert.equal(needsConnectStep({ started: false, later: false, unconnected: 0, appLogin: true }), true, "the product needs a test account");
   assert.equal(needsConnectStep({ started: true, later: false, unconnected: 0, appLogin: true }), false, "a started campaign always opens");
+  // A campaign that lists on badge directories asks once how badges go, before its first start.
+  assert.equal(needsConnectStep({ started: false, later: false, unconnected: 0, badges: true }), true, "the badge choice is still open");
+  assert.equal(needsBadgeChoice({ asksBadges: true, badges: null }), true);
+  assert.equal(needsBadgeChoice({ asksBadges: true, badges: "owner" }), false, "asked once");
+  assert.equal(needsBadgeChoice({ asksBadges: false }), false, "other campaigns never ask");
+  assert.equal(needsBadgeChoice(undefined), false);
 });
 
 test("a sign-in link opens only on Composio's own https pages", () => {

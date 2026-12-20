@@ -18,6 +18,10 @@ export const campaignMode = z.enum(["approve", "control", "yolo"]);
 export const replyApproval = z.enum(["approve", "auto"]);
 /** A CAPTCHA the publisher can't clear: show its live tab in Approvals (ask), or wait until the other listings are done (skip). */
 export const captchaHandling = z.enum(["ask", "skip"]);
+/** Directories that list for free only with their badge on the site: OMA adds them through GitHub, the owner adds
+ * them, or OMA leaves those directories out. */
+export const badgeHandling = z.enum(["github", "owner", "skip"]);
+export type BadgeHandling = z.infer<typeof badgeHandling>;
 const publicationCampaignId = z.string().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 export const publicationId = z.string().regex(/^[a-f0-9]{32}$/);
 export const publicationRevision = z.number().int().positive();
@@ -71,7 +75,9 @@ export const nativeCampaignPublication = z.object({
     preview: z.object({ name: z.string(), version: z.number().int().positive(), file: z.string() }).optional(),
   })).optional(),
   // In a profile update: each field's new value, and the current one when the agent read it.
-  fields: z.array(z.object({ label: z.string(), value: z.string(), current: z.string().optional() })).max(20).optional() }),
+  fields: z.array(z.object({ label: z.string(), value: z.string(), current: z.string().optional() })).max(20).optional(),
+  // In a directory listing: code the owner adds to their own site first, such as the directory's badge. Never sent.
+  code: z.array(z.object({ label: z.string(), code: z.string() })).max(3).optional() }),
   target: z.object({ id: z.string(), url: z.string().optional(), name: z.string().optional(), author_name: z.string().optional(),
     author_handle: z.string().optional(), author_avatar_url: z.string().optional(), text: z.string().optional(),
     // What the reply answers, and where: kept as plain strings, so a type a newer oma-agent adds never hides the draft.
@@ -91,7 +97,8 @@ export const nativeCampaignPublication = z.object({
     // The owner posted it themselves; the link comes from them or, later, from the publisher.
     .or(z.object({ posted_by: z.literal("person"), by: z.string(), url: z.string().optional(), published_at: z.string() }))
     .or(z.object({ error: z.string(), next_step: z.enum(["manual", "wait_for_message", "revise", "reconnect", "already_listed",
-      "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch"]).optional(), questions: z.array(z.string()).optional(),
+      "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch",
+      "add_badge", "badge_only"]).optional(), questions: z.array(z.string()).optional(),
       // The owner dropped this delivery after its card was blocked: it is final.
       dropped_by: z.string().optional() }))
     .nullable(),
@@ -148,6 +155,8 @@ const campaignConfiguration = z.object({
   revision, provider: z.string(), modelId: z.string(), baseUrl: z.string(),
   hasModelKey: z.boolean(), mode: campaignMode.optional(), replies: replyApproval.optional(),
   captchas: captchaHandling.optional(),
+  // The owner's badge choice, asked once before the first start of a campaign that lists on badge directories.
+  badges: badgeHandling.nullish(), asksBadges: z.boolean().optional(),
 });
 // Composio prefixes some digit-led toolkit slugs, such as _1password, with an underscore.
 const toolkitSlug = z.string().regex(/^(?=[a-z0-9]|_[0-9])[a-z0-9_-]{1,128}$/);
@@ -718,10 +727,24 @@ const toolIntegration = z.object({
   connectable: z.boolean().optional(),
 }).transform((row) => row.id === "wordpress" && row.name.toLowerCase() === "wordpress" ? { ...row, name: "WordPress" } : row);
 export type ToolIntegration = z.infer<typeof toolIntegration>;
+/**
+ * A connection another campaign or OMA itself has for a tool: what the person can reuse for this campaign. `used_in`
+ * names the campaigns ("OMA" for its own Settings); `working` is null when OMA couldn't check it.
+ */
+const elsewhereTool = z.object({
+  id: workspaceId, name: z.string(), composio: toolkitSlug.nullish().transform((slug) => slug ?? null),
+  connections: z.array(z.object({
+    binding: integrationBinding, account: z.string().max(200).nullable(),
+    used_in: z.array(z.string().max(200)).max(64), working: z.boolean().nullable(),
+  })).max(16),
+});
+export type ElsewhereTool = z.infer<typeof elsewhereTool>;
 const toolConnections = z.object({
   configured: z.boolean(), connections: z.record(toolkitSlug, z.boolean().nullable()),
   instant: z.record(toolkitSlug, z.boolean()).optional(),
   revision: revision.optional(),
+  // Older agents send none; a shape this Console doesn't know leaves the reuse choices out, never the tools.
+  elsewhere: z.array(elsewhereTool).max(256).optional().catch(undefined),
   // Old Agents included undeclared recommendations; do not render them or treat them as required for start.
   integrations: z.preprocess(
     (rows) => Array.isArray(rows)
@@ -1003,6 +1026,30 @@ export async function updateCampaignIntegrations(id: string, input: unknown): Pr
 const integrationConnectionUpdate = z.strictObject({
   revision, integration_id: workspaceId, binding: integrationBinding.nullable(),
 });
+type IntegrationConnectionUpdate = z.infer<typeof integrationConnectionUpdate>;
+
+/** Save one tool's source and return the campaign's new revision; errors carry approved guidance, not upstream text. */
+async function postIntegrationConnection(id: string, update: IntegrationConnectionUpdate) {
+  try {
+    const binding = update.binding;
+    const admin = binding?.source === "external-mcp" && /^workspace_[a-f0-9]{32}$/.test(binding.endpoint_id)
+      ? externalMcpAdminHeaders() : undefined;
+    return z.object({ revision }).parse(await workspaceRequest(`/workspace/campaigns/${id}/integration-connection`, update, "POST", admin)).revision;
+  } catch (error) {
+    // Show approved operator guidance, not raw upstream error bodies.
+    const status = error instanceof WorkspaceRequestError ? error.status : 502;
+    if (status === 422 && error instanceof WorkspaceRequestError && update.binding?.source === "oma-managed"
+      && update.binding.app_id === "ghost" && error.message === "Open Ghost Admin and complete owner setup before retrying Connect.") {
+      throw new WorkspaceRequestError(status, error.message);
+    }
+    const message = status === 409 ? "This campaign changed. Reload it and try again."
+      : status === 429 ? "Another connection check is running. Try again in a moment."
+      : [404, 405, 501].includes(status) ? "This connection couldn’t be found or is no longer supported. Refresh the list and retry."
+      : [400, 401, 403, 412, 422].includes(status) ? "Couldn’t verify the selected connection. Check its setup and status, then retry."
+      : "Couldn’t confirm the connection change. Refresh before retrying.";
+    throw new WorkspaceRequestError(status, message);
+  }
+}
 
 /** Stage the desired connection only. The agent verifies the target and the expected revision. */
 export async function saveCampaignIntegrationConnection(id: string, input: unknown): Promise<CampaignConfigurationResult> {
@@ -1011,26 +1058,41 @@ export async function saveCampaignIntegrationConnection(id: string, input: unkno
     throw new WorkspaceRequestError(422, "Choose a valid source and check the connection fields.");
   }
   return withCampaignEdit(id, async () => {
+    await postIntegrationConnection(id, parsed.data);
+    return { staged: true };
+  });
+}
+
+const reuseUpdate = z.strictObject({ revision, integration_id: workspaceId, binding: integrationBinding });
+
+/**
+ * Add a tool the campaign doesn't have yet and save the connection the person chose to reuse for it, in one step. If
+ * the connection is refused, the tool stays added without a source, so the person can choose another way.
+ */
+export async function addCampaignToolWithConnection(id: string, input: unknown): Promise<CampaignConfigurationResult> {
+  const parsed = reuseUpdate.safeParse(input);
+  if (!workspaceId.safeParse(id).success || !parsed.success) {
+    throw new WorkspaceRequestError(422, "Reload the campaign and choose a connection to use.");
+  }
+  const { revision: expected, integration_id, binding } = parsed.data;
+  return withCampaignEdit(id, async () => {
+    let added: string;
     try {
-      const binding = parsed.data.binding;
-      const admin = binding?.source === "external-mcp" && /^workspace_[a-f0-9]{32}$/.test(binding.endpoint_id)
-        ? externalMcpAdminHeaders() : undefined;
-      z.object({ revision }).parse(await workspaceRequest(`/workspace/campaigns/${id}/integration-connection`, parsed.data, "POST", admin));
-      return { staged: true };
+      added = z.object({ revision }).parse(await workspaceRequest(`/workspace/campaigns/${id}/integrations`,
+        { revision: expected, integration_id, action: "add" }, "POST")).revision;
     } catch (error) {
-      // Show approved operator guidance, not raw upstream error bodies.
       const status = error instanceof WorkspaceRequestError ? error.status : 502;
-      if (status === 422 && error instanceof WorkspaceRequestError && parsed.data.binding?.source === "oma-managed"
-        && parsed.data.binding.app_id === "ghost" && error.message === "Open Ghost Admin and complete owner setup before retrying Connect.") {
-        throw new WorkspaceRequestError(status, error.message);
-      }
-      const message = status === 409 ? "This campaign changed. Reload it and try again."
-        : status === 429 ? "Another connection check is running. Try again in a moment."
-        : [404, 405, 501].includes(status) ? "This connection couldn’t be found or is no longer supported. Refresh the list and retry."
-        : [400, 401, 403, 412, 422].includes(status) ? "Couldn’t verify the selected connection. Check its setup and status, then retry."
-        : "Couldn’t confirm the connection change. Refresh before retrying.";
-      throw new WorkspaceRequestError(status, message);
+      throw new WorkspaceRequestError(status, status === 409 || status === 422 ? (error as WorkspaceRequestError).message
+        : "Couldn’t add the tool. Refresh before retrying.");
     }
+    try {
+      await postIntegrationConnection(id, { revision: added, integration_id, binding });
+    } catch (error) {
+      const message = error instanceof WorkspaceRequestError ? error.message : "Couldn’t confirm the connection change.";
+      throw new WorkspaceRequestError(error instanceof WorkspaceRequestError ? error.status : 502,
+        `The tool was added, but this connection wasn’t saved: ${message}`);
+    }
+    return { staged: true };
   });
 }
 
@@ -1069,6 +1131,7 @@ async function syncCampaignRecord(
 export async function saveCampaignMode(id: string, input: unknown) {
   const parsed = z.object({
     revision, mode: campaignMode, replies: replyApproval.optional(), captchas: captchaHandling.optional(),
+    badges: badgeHandling.optional(),
   }).safeParse(input);
   if (!workspaceId.safeParse(id).success || !parsed.success) {
     throw new WorkspaceRequestError(422, "Choose an available campaign mode.");
@@ -1078,9 +1141,11 @@ export async function saveCampaignMode(id: string, input: unknown) {
       const saved = campaignConfiguration.parse(await workspaceRequest("/workspace/campaigns/" + id + "/mode", {
         mode: parsed.data.mode, revision: currentRevision, ...(parsed.data.replies && { replies: parsed.data.replies }),
         ...(parsed.data.captchas && { captchas: parsed.data.captchas }),
+        ...(parsed.data.badges && { badges: parsed.data.badges }),
       }));
       if (saved.mode !== parsed.data.mode || (parsed.data.replies && saved.replies !== parsed.data.replies)
-        || (parsed.data.captchas && saved.captchas !== parsed.data.captchas)) {
+        || (parsed.data.captchas && saved.captchas !== parsed.data.captchas)
+        || (parsed.data.badges && saved.badges !== parsed.data.badges)) {
         throw new Error("Unexpected saved mode");
       }
       return saved.revision;
