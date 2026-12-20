@@ -1875,6 +1875,24 @@ def test_product_hunt_launch_has_no_social_tools():
     assert "**Send from the daily review.**" in rules and "<saves>/outbox/" in rules
 
 
+def test_tutorials_record_the_live_web_app_and_run_a_copy_only_when_the_owner_says_so():
+    """An open-source product is still recorded from its live web app. A copy of the app on OMA's machine runs only on
+    the owner's yes, one per campaign, and no role starts one only to check something."""
+    import hermes_yaml as yaml
+
+    skill = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns"
+    play = yaml.safe_load((skill / "plays/tutorials/play.yaml").read_text(encoding="utf-8"))
+    slots = {slot["id"]: slot for slot in play["slots"]}
+    assert slots["local_copy"]["required"] is False and slots["local_copy"]["source"] == "user"
+    assert "copy" not in slots["test_account"]["ask"]
+    rules = (skill / "plays/tutorials/rules.md").read_text(encoding="utf-8")
+    assert "Record the live web app at the `product_url`" in rules and "open-source product too" in rules
+    assert "only when the owner said so: the `local_copy` slot says yes" in rules
+    assert "named `<campaign id>-app`" in rules and "Never start a second one." in rules
+    assert "No role starts a server, a container or a copy of the app only to check something." in rules
+    assert "Never go around it with a copy of the app." in rules
+
+
 def test_sync_campaign_script_accepts_explicit_env_but_never_imports_ambient_values(bundle, capsys, run_campaign_script):
     from agent.runtime_scope import bind_profile_scope
     from agent.secret_scope import load_env_file
