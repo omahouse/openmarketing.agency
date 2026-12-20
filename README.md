@@ -14,6 +14,7 @@
   <a href="#-quick-start"><b>Quick start</b></a> ·
   <a href="#-what-gets-done">What gets done</a> ·
   <a href="#-autopilot-your-way">Autopilot</a> ·
+  <a href="#-apps-it-hosts-for-you">Apps</a> ·
   <a href="docs/self-hosting.md">Self-hosting guide</a> ·
   <a href="docs/architecture.md">Architecture</a>
 </p>
@@ -158,25 +159,78 @@ Prefer your phone? Connect **WhatsApp**, **Telegram**, **Discord** or **Slack**.
 
 <br>
 
+## 📦 Apps it hosts for you
+
+No blog? No newsletter? No analytics? Open Marketing Agency sets up the missing piece on your own server, connects it to your campaigns, and uses it. Free, open-source apps, with no extra subscription.
+
+<table>
+  <tr>
+    <td width="33%" valign="top" align="center">
+      <img src="docs/assets/readme/apps/wordpress.png" width="72" alt="WordPress logo"><br>
+      <b>WordPress</b><br>
+      <sub>Website and blog</sub>
+      <p align="left">Starts with a landing page in your brand's colors, fonts and logo. OMA publishes your articles here.</p>
+    </td>
+    <td width="33%" valign="top" align="center">
+      <img src="docs/assets/readme/apps/ghost.png" width="72" alt="Ghost logo"><br>
+      <b>Ghost</b><br>
+      <sub>Blog with members and newsletter</sub>
+      <p align="left">A clean alternative to WordPress. OMA publishes through its own Ghost connection.</p>
+    </td>
+    <td width="33%" valign="top" align="center">
+      <img src="docs/assets/readme/apps/listmonk.png" width="72" alt="Listmonk logo"><br>
+      <b>Listmonk</b><br>
+      <sub>Newsletters and mailing lists</sub>
+      <p align="left">OMA writes and sends your newsletters and counts your subscribers. You only add your mail provider.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top" align="center">
+      <img src="docs/assets/readme/apps/umami.png" width="72" alt="Umami logo"><br>
+      <b>Umami</b><br>
+      <sub>Website analytics</sub>
+      <p align="left">Privacy-friendly analytics for a site that has none yet: visits, pages and where people come from.</p>
+    </td>
+    <td width="33%" valign="top" align="center">
+      <img src="docs/assets/readme/apps/shlink.png" width="72" alt="Shlink logo"><br>
+      <b>Shlink</b><br>
+      <sub>Short links with click counts</sub>
+      <p align="left">Every link OMA shares can be a short link, so you see how many clicks each post brings.</p>
+    </td>
+    <td width="33%" valign="top" align="center">
+      <img src="docs/assets/readme/apps/openscreen.png" width="72" alt="OpenScreen logo"><br>
+      <b>OpenScreen</b><br>
+      <sub>Product demo videos</sub>
+      <p align="left">OMA records your web app with cursor moves, zooms and callouts, for product demos and launch films.</p>
+    </td>
+  </tr>
+</table>
+
+Every app comes with:
+
+- **One-click install** from the Console's **Apps** page, or `oma apps install wordpress`.
+- **A suggestion when you need it.** When a plan needs a channel you do not have, OMA suggests the app and says why. Listmonk even installs itself when a campaign needs a mailing list.
+- **Your own domain**, such as `blog.example.com`.
+- **Backups** of its data, with `oma apps backup`.
+- **No babysitting.** Apps start again with OMA after a reboot. If one stops by accident, OMA starts it again.
+
+Already have a blog or a newsletter? OMA uses yours. Connect it in **Campaign → Tools**.
+
+<br>
+
 ## 🔌 Works with your stack
 
 <table>
   <tr>
-    <td width="50%" valign="top">
+    <td width="33%" valign="top">
       <h3>🧠 Any model</h3>
       Use your own key: OpenRouter, any OpenAI-compatible endpoint, or another provider OMA supports. One model for everything, or a different one per campaign.
     </td>
-    <td width="50%" valign="top">
+    <td width="33%" valign="top">
       <h3>🔗 1,000+ apps</h3>
       Connect Gmail, Search Console, LinkedIn, X, Reddit, YouTube and more through Composio. Add your own MCP servers too.
     </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>📦 One-click apps</h3>
-      Run them next to OMA on your server: <b>WordPress</b> with a landing page in your brand's design, <b>Ghost</b>, <b>Listmonk</b> newsletters, <b>Umami</b> analytics, <b>Shlink</b> short links and <b>OpenScreen</b> demo recordings.
-    </td>
-    <td width="50%" valign="top">
+    <td width="33%" valign="top">
       <h3>🌐 A real browser</h3>
       For sites with no API, OMA can use a full browser (optional Camofox). It signs in, fills forms and reads pages the way a person does.
     </td>
