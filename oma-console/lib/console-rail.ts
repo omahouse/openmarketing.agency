@@ -6,8 +6,8 @@ export type RailDestination = { id: RailId; href: string; label: string };
 /** The rail's groups, separated by a rule. */
 export const railGroups: RailDestination[][] = [
   [
-    // Home is the workspace chat's own page, so the rail names it Chat.
-    { id: "home", href: "/home", label: "Chat" },
+    // Home is the workspace chat's own page.
+    { id: "home", href: "/home", label: "Home" },
     { id: "campaigns", href: "/dashboard", label: "Campaigns" },
     { id: "approvals", href: "/approvals", label: "Approvals" },
     { id: "calendar", href: "/calendar", label: "Calendar" },

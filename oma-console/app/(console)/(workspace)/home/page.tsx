@@ -18,7 +18,7 @@ import { readHome } from "./home-read";
 import { HomeStart } from "./home-view";
 import "./home.css";
 
-export const metadata: Metadata = { title: "Chat" };
+export const metadata: Metadata = { title: "Home" };
 
 /**
  * Where someone without a confirmed plan belongs: the research or the plan to review. Before research begins, the
