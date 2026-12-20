@@ -45,6 +45,8 @@
 .brt img { object-fit: contain; opacity: 0; transition: opacity 0.15s ease; }
 .brt[data-icon] { background: #fff; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.08), 0 6px 12px -8px rgba(10, 37, 48, 0.45); }
 .brt[data-icon] img { opacity: 1; }
+/* The icon keeps clear of the tile's edge: a mark drawn edge to edge would touch it. */
+.brt img { box-sizing: border-box; padding: 18%; }
 .brt.big { width: 48px; height: 48px; font-size: 23px; }
 .brt.hero { width: 84px; height: 84px; border-radius: 24px; font-size: 42px; }
 
