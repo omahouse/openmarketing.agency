@@ -10,6 +10,9 @@ Directories OMA does not list on are recorded too: paid-only listings, kept for 
 is done; directories that sign in only with an outside account (Google, GitHub, Microsoft, Discord...), which OMA's
 own inbox account cannot use; and directories whose own read ruled them out (entry rules the product doesn't meet,
 or the same site as another directory).
+
+A directory whose free listing needs its badge on the product's site is recorded as a badge directory when its form
+read finds the rule, so the shortlist follows the owner's badge choice for it even when the catalog said plain free.
 """
 
 from __future__ import annotations
@@ -117,8 +120,8 @@ def record(home: Path, campaign_id: str, directory_id: str, *, listed: bool, url
     entry = {"directory": directory_id, "name": name, "listed": listed, "checked_at": _now(), "how": how}
     if url:
         entry["url"] = url
-    if not listed and previous.get("skipped"):
-        entry.update({key: previous[key] for key in ("skipped", "detail") if key in previous})
+    if not listed:
+        entry.update({key: previous[key] for key in ("skipped", "detail", "badge", "badge_rule") if key in previous})
     if previous.get("reviewed_at") and listed:
         entry["reviewed_at"] = previous["reviewed_at"]
     records[directory_id] = entry
@@ -147,6 +150,37 @@ def skip(home: Path, campaign_id: str, directory_id: str, reason: str, *, detail
     records[directory_id] = entry
     _save(home, campaign_id, records)
     return entry
+
+
+# What the read does next, by the campaign's badge route (publications.badge_route).
+BADGE_NEXT = {
+    "owner": "The owner adds badges themselves: go on, and bring back the exact badge code and the page it goes on, "
+             "so the writer puts it in the draft's `content.code` and the approval card shows it.",
+    "github": "Archive this directory's listing card: it goes with the other badge directories in one pull request "
+              "once shortlist.py's badge_batch is ready.",
+    "wait": "Archive this directory's listing card: badge directories wait until GitHub is connected, and the weekly "
+            "report says so.",
+    "skip": "Archive this directory's listing card: the owner chose to leave badge directories out.",
+}
+
+
+def badge(home: Path, campaign_id: str, directory_id: str, *, rule: str, route: str) -> dict:
+    """Record that this directory lists the product free only while its badge is on the product's site."""
+    name = _known(directory_id)
+    if not isinstance(rule, str) or not rule.strip() or len(rule) > 500 or not rule.isprintable():
+        raise ExistingListingError("Say the badge rule in one short line.")
+    records = load(home, campaign_id)
+    previous = records.get(directory_id) or {}
+    if previous.get("listed"):
+        return previous
+    if directory_id not in records and len(records) >= _MAX_RECORDS:
+        raise ExistingListingError("Too many listing checks saved.")
+    entry = {"directory": directory_id, "name": name, "listed": False, "checked_at": _now(), "how": "form read",
+             **{key: previous[key] for key in ("skipped", "detail") if key in previous},
+             "badge": True, "badge_rule": rule.strip()}
+    records[directory_id] = entry
+    _save(home, campaign_id, records)
+    return {**entry, "route": route, "next": BADGE_NEXT[route]}
 
 
 def unskip(home: Path, campaign_id: str, reason: str) -> list[str]:

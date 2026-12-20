@@ -5406,7 +5406,7 @@
       "niche": "AI tools",
       "accepts": "AI tools, SaaS",
       "access_tier": "manual",
-      "cost": "free",
+      "cost": "free_with_badge",
       "domain_rating": 53,
       "sign_in": [
         "Google",
@@ -5418,14 +5418,15 @@
         "Sign in",
         "Solve captcha",
         "Email verification",
-        "solve turnstile"
+        "solve turnstile",
+        "Add backlink badge to site"
       ],
       "form": "After sign-in",
       "fields": "name, email",
       "agent_api": null,
-      "paid_upgrades": false,
+      "paid_upgrades": true,
       "review": null,
-      "notes": "Free to list, no fee stated; email code signup with Turnstile; marketed as instant but also human-reviewed.",
+      "notes": "Free Bootstrap plan publishes only once their badge is in the site's server-rendered HTML, and unpublishes after 7 days without it; Launched++ ($9.99 one-time) skips the badge. Email code signup with Turnstile; one submission a day.",
       "evidence": {
         "checked_on": "2026-12-03",
         "url": "https://launched.tools/submit",

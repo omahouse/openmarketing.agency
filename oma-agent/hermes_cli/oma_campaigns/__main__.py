@@ -331,6 +331,12 @@ def _captcha_directories(home, args):
     return set_captcha_directories(home, args.id, args.value)
 
 
+def _badge_directories(home, args):
+    from .publications import set_badge_directories
+
+    return set_badge_directories(home, args.id, args.value)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -384,7 +390,7 @@ def main(argv=None) -> int:
                              help="Record that the account was registered, its email confirmed, or its password reset")
     existing = commands.add_parser("directory-existing",
                                    help="Check where the product is already listed, before drafting any directory")
-    existing.add_argument("action", choices=("check", "record", "skip", "reviewed", "list"))
+    existing.add_argument("action", choices=("check", "record", "skip", "badge", "reviewed", "list"))
     existing.add_argument("directory_ids", nargs="*", help="Catalog directory IDs")
     existing.add_argument("--listed", choices=("yes", "no"), help="record: whether the directory lists the product")
     existing.add_argument("--url", help="record: the existing listing's public link")
@@ -394,7 +400,8 @@ def main(argv=None) -> int:
     existing.add_argument("--reason", choices=("paid", "sign_in", "broken", "captcha", "not_a_fit", "same_site"),
                           help="skip: paid-only listing, sign-in only with an outside account, a broken form, entry "
                                "rules the product doesn't meet, or the same site as another directory; list: only these skips")
-    existing.add_argument("--detail", help="skip: what the directory showed, such as its price")
+    existing.add_argument("--detail", help="skip: what the directory showed, such as its price; badge: the badge "
+                                           "rule its free listing has, in one line")
     imap = commands.add_parser("directory-imap",
                                help="Save IMAP access for a listing inbox that is not on Gmail (JSON on stdin)")
     imap.add_argument("email")
@@ -501,6 +508,11 @@ def main(argv=None) -> int:
                                   help="Skip directories with a CAPTCHA (default), or ask a person to clear each one")
     captcha.add_argument("id")
     captcha.add_argument("value", choices=("skip", "ask"))
+    badges = commands.add_parser("badge-directories",
+                                 help="Directories that list for free only with their badge on the site: OMA adds the "
+                                      "badges through GitHub, the owner adds them, or OMA leaves them out")
+    badges.add_argument("id")
+    badges.add_argument("value", choices=("github", "owner", "skip"))
     commands.add_parser("refresh-skills", help="Default agent: bring each role's copies of OMA skills up to the "
                         "bundle after a skill there changed").add_argument("id", nargs="?",
                                                                          help="One campaign; all when left out")
@@ -567,6 +579,7 @@ def main(argv=None) -> int:
         "mode": lambda home, args: set_mode(home, args.id, args.mode),
         "replies": _replies,
         "captcha-directories": _captcha_directories,
+        "badge-directories": _badge_directories,
         "directory-browser": _directory_browser,
     }
     args = parser.parse_args(argv)
@@ -610,9 +623,15 @@ def main(argv=None) -> int:
                 home, campaign_id, _agent = _agent_campaign()
             else:
                 home, campaign_id = default_home(), args.id
-            key, read = (("launches", campaign_launches) if args.command == "launch-list"
-                         else ("listings", campaign_listings))
-            print(json.dumps({"campaign_id": campaign_id, key: read(home, campaign_id)}, indent=2))
+            if args.command == "launch-list":
+                output = {"campaign_id": campaign_id, "launches": campaign_launches(home, campaign_id)}
+            else:
+                from .publications import campaign_badge_route
+
+                # shortlist.py reads the badge route from here, so the program, not the model, follows the choice.
+                output = {"campaign_id": campaign_id, "listings": campaign_listings(home, campaign_id),
+                          "badges": campaign_badge_route(home, campaign_id)}
+            print(json.dumps(output, indent=2))
             return 0
         if args.command == "directory-saas-page-key":
             from .directory_provider import DirectoryGmail
@@ -679,6 +698,13 @@ def main(argv=None) -> int:
                     raise ValueError("Add --reason paid or --reason sign_in.")
                 result = directory_existing.skip(home, campaign_id, args.directory_ids[0], args.reason,
                                                  detail=args.detail)
+            elif args.action == "badge":
+                from .publications import campaign_badge_route
+
+                if not args.detail:
+                    raise ValueError("Add --detail with the badge rule in one line.")
+                result = directory_existing.badge(home, campaign_id, args.directory_ids[0], rule=args.detail,
+                                                  route=campaign_badge_route(home, campaign_id))
             else:
                 if args.outcome is None:
                     raise ValueError("Add --outcome accurate, updated or needs_person.")

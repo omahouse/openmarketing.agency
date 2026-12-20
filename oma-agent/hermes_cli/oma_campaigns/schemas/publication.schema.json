@@ -62,6 +62,17 @@
               "current": {"type": "string", "maxLength": 2000}
             }
           }
+        },
+        "code": {
+          "type": "array", "maxItems": 3,
+          "description": "In a directory-listing draft: code the owner adds to their own site before OMA delivers it, such as a directory's badge for the footer, each labelled with where it goes. The approval card shows each in a code block with a Copy button; it is never sent to the platform.",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["label", "code"],
+            "properties": {
+              "label": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S"},
+              "code": {"type": "string", "minLength": 1, "maxLength": 4000, "pattern": "\\S"}
+            }
+          }
         }
       },
       "anyOf": [
@@ -119,6 +130,10 @@
     {
       "if": {"properties": {"kind": {"const": "post"}}},
       "then": {"not": {"required": ["target"]}}
+    },
+    {
+      "if": {"properties": {"content": {"required": ["code"]}}, "required": ["content"]},
+      "then": {"properties": {"kind": {"const": "directory-listing"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "profile-update"}}},
