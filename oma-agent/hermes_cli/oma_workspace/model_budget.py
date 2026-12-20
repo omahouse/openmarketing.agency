@@ -22,12 +22,12 @@ import time
 
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
-from hermes_cli.kanban_db_dispatch import PROVIDER_BILLING_MARKER
+from hermes_cli.kanban_db_dispatch import ACCOUNT_WORKED_OUTCOMES, PROVIDER_BILLING_MARKER
 from hermes_cli.sqlite_safe_read import connect_tracked
 
 # A claimed run (a worker ran it) that ends with one of these outcomes used the model: the account
 # works. Runs Kanban writes for a card nobody claimed (an owner's block or done) carry no claim.
-_WORKED_OUTCOMES = ("completed", "review_requested", "changes_requested", "blocked")
+_WORKED_OUTCOMES = ACCOUNT_WORKED_OUTCOMES
 # A hit older than this no longer opens a notice: no card has tried since.
 EPISODE_WINDOW_SECONDS = 3 * 24 * 3600
 

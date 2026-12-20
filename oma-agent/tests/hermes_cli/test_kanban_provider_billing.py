@@ -121,6 +121,9 @@ def test_each_further_hit_waits_longer_up_to_the_cap(kanban_home):
 def test_the_guard_holds_a_card_for_the_longer_wait_then_lets_it_try(kanban_home, monkeypatch):
     with kbc.connect() as conn:
         tid = kb.create_task(conn, title="Write the first post", assignee="writer")
+        # Another card has waited longer, so it is the board's scout, not this one.
+        scout = kb.create_task(conn, title="Reply to comments", assignee="writer")
+        _run(conn, scout, "rate_limited", started=NOW - 10, ended=NOW - 10, billing=True)
         for hit in range(3):  # third hit in a row: 300 * 2**2 = 1200 s
             _run(conn, tid, "rate_limited", started=NOW + hit, ended=NOW + hit, billing=True)
         conn.execute("UPDATE tasks SET last_failure_error=? WHERE id=?",
@@ -131,6 +134,73 @@ def test_the_guard_holds_a_card_for_the_longer_wait_then_lets_it_try(kanban_home
         monkeypatch.setattr(kb.time, "time", lambda: NOW + 2 + 1300)
         # Past the wait the card tries again; the stamped "billing" text does not park it for good.
         assert kbd.check_respawn_guard(conn, tid) is None
+
+
+def _waiting_cards(conn, *ended_at: int) -> list[str]:
+    """Ready cards whose last four runs the provider refused for money (a 30-minute wait each)."""
+    cards = []
+    for n, ended in enumerate(ended_at):
+        tid = kb.create_task(conn, title=f"Card {n}", assignee="writer")
+        for hit in range(4):
+            _run(conn, tid, "rate_limited", started=ended - 3 + hit, ended=ended - 3 + hit, billing=True)
+        cards.append(tid)
+    return cards
+
+
+def _guards(conn, cards, monkeypatch, at: int) -> list:
+    monkeypatch.setattr(kb.time, "time", lambda: at)
+    return [kbd.check_respawn_guard(conn, tid) for tid in cards]
+
+
+def test_one_card_per_board_tries_every_five_minutes_while_the_rest_wait(kanban_home, monkeypatch):
+    with kbc.connect() as conn:
+        a, b, c = _waiting_cards(conn, NOW, NOW + 1, NOW + 2)
+        # A refused run started 2 s ago (300 s apart at most): nobody goes yet.
+        assert _guards(conn, [a, b, c], monkeypatch, NOW + 100) == ["billing_cooldown"] * 3
+        # Five minutes after the newest start, the card that waited longest tries; the rest wait.
+        assert _guards(conn, [a, b, c], monkeypatch, NOW + 400) == [None, "billing_cooldown", "billing_cooldown"]
+        # The scout is claimed: its run counts as a start, so no second scout goes for 5 minutes.
+        conn.execute("UPDATE tasks SET status='running' WHERE id=?", (a,))
+        conn.execute("INSERT INTO task_runs(task_id, status, claim_lock, started_at) VALUES (?, 'running', 'host:w1', ?)",
+                     (a, NOW + 400))
+        conn.commit()
+        assert _guards(conn, [b, c], monkeypatch, NOW + 500) == ["billing_cooldown"] * 2
+        # Refused again: the next scout is the card that now waited longest.
+        conn.execute("UPDATE task_runs SET status='rate_limited', outcome='rate_limited', ended_at=?, metadata=? "
+                     "WHERE task_id=? AND ended_at IS NULL", (NOW + 405, json.dumps({kbd.PROVIDER_BILLING_MARKER: True}), a))
+        conn.execute("UPDATE tasks SET status='ready' WHERE id=?", (a,))
+        conn.commit()
+        assert _guards(conn, [a, b, c], monkeypatch, NOW + 600) == ["billing_cooldown"] * 3
+        assert _guards(conn, [a, b, c], monkeypatch, NOW + 700) == ["billing_cooldown", None, "billing_cooldown"]
+
+
+def test_a_run_that_works_after_the_refusal_frees_every_waiting_card(kanban_home, monkeypatch):
+    with kbc.connect() as conn:
+        a, b = _waiting_cards(conn, NOW, NOW + 1)
+        other = kb.create_task(conn, title="Read the brand's pages", assignee="writer")
+        # Started before the refusals: it proves nothing about the account now.
+        _run(conn, other, "completed", started=NOW - 50, ended=NOW + 40)
+        assert _guards(conn, [a, b], monkeypatch, NOW + 60) == ["billing_cooldown"] * 2
+        # Began after both refusals and did its work: the account works, nobody waits.
+        _run(conn, other, "completed", started=NOW + 50, ended=NOW + 90)
+        assert _guards(conn, [a, b], monkeypatch, NOW + 100) == [None, None]
+
+
+def test_a_saved_model_key_or_sign_in_frees_the_cards_that_read_it(kanban_home, monkeypatch):
+    import os
+
+    with kbc.connect() as conn:
+        a, b = _waiting_cards(conn, NOW, NOW + 1)
+        conn.execute("UPDATE tasks SET assignee='default'")
+        conn.commit()
+        for name in ("config.yaml", ".env", "auth.json"):
+            path = kanban_home / name
+            path.write_text("saved before the refusals\n", encoding="utf-8")
+            os.utime(path, (NOW - 100, NOW - 100))
+        assert _guards(conn, [a, b], monkeypatch, NOW + 60) == ["billing_cooldown"] * 2
+        # The owner signs in to another provider: both cards try at the next tick.
+        os.utime(kanban_home / "auth.json", (NOW + 30, NOW + 30))
+        assert _guards(conn, [a, b], monkeypatch, NOW + 60) == [None, None]
 
 
 def test_the_cap_is_configurable_and_never_below_the_rate_limit_cooldown(kanban_home, monkeypatch):

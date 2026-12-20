@@ -34,8 +34,10 @@ def progress_timestamp(value):
 
 
 def _waiting(failure):
-    """True when the failure text only says the card waits for the AI service and retries by itself."""
-    return failure == RATE_LIMITED_REQUEUE_ERROR or bool(_OLD_REQUEUE_ERROR.match(failure))
+    """True when the failure text only says the card waits for the AI service and retries by itself.
+
+    A prefix: the dispatcher may add the owner's note on how the attempt ended ("[...]")."""
+    return failure.startswith(RATE_LIMITED_REQUEUE_ERROR) or bool(_OLD_REQUEUE_ERROR.match(failure))
 
 
 def progress_task(task):
