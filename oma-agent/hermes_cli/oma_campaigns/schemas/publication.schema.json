@@ -7,6 +7,7 @@
   "properties": {
     "platform": {"type": "string", "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*(?![\\s\\S])", "maxLength": 64},
     "kind": {"enum": ["post", "reply", "directory-listing", "product-launch", "pull-request", "profile-update"]},
+    "deliverable": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(?![\\s\\S])", "maxLength": 64, "description": "Which of the play's deliverables this draft is, by its id in the campaign's play (such as article or refresh). OMA counts drafts and approvals against the play's pace by it (quota), and refuses a draft without it when the play paces its deliverables."},
     "delivery": {"enum": ["oma", "person"], "description": "Who posts it. oma (the default): OMA's publisher posts it after approval. person: the owner posts it from their own account and taps \"I posted it\"; OMA never posts it, and it needs no connected account (account, when given, names the owner's own account there)."},
     "post_by": {"$ref": "#/$defs/instant", "description": "For delivery person: the time after which it is no longer worth posting, such as when a thread goes cold."},
     "scheduled_at": {

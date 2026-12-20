@@ -1,7 +1,7 @@
 # Function versions this play calls. A pin moves only after the new version passes all its gates and the
 # claim check, and wins or ties its blind duels against the pinned version or a control.
 play: seo-blog-engine
-play_version: 15
+play_version: 16
 claim_check: 1
 functions:
   topic-pick: 6        # contract 5, gates_topic.py
