@@ -35,6 +35,9 @@ test("a draft can't be approved as it is once its time is more than 15 minutes p
   assert.equal(scheduleExpired(draft, now + 16 * 60_000), true);
   assert.equal(scheduleExpired({ ...draft, scheduledAt: null }, now + 86_400_000), false, "no time: it goes when approved");
   assert.equal(scheduleExpired({ ...draft, delivery: "person" }, now + 86_400_000), false, "the owner posts it");
+  for (const kind of ["pull-request", "directory-listing", "product-launch"] as const) {
+    assert.equal(scheduleExpired({ ...draft, kind }, now + 86_400_000), false, `a ${kind} has no time to miss`);
+  }
 });
 
 test("lists a blocked delivery as held on its owner, retries it at a time and drops another", async (t) => {

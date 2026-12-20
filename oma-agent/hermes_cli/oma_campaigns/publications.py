@@ -119,6 +119,9 @@ def _waiting(scheduled_at: str | None) -> bool:
 
 
 SCHEDULE_EXPIRED = "schedule_expired"
+# A pull request, a directory listing or a launch has no release time to miss: approved after its time, it goes out
+# at once. The Console's missedTime and scheduleExpired say the same, so its Approve is never refused for the time.
+_NO_RELEASE_TIME = SUBMISSION_KINDS | {PULL_REQUEST_KIND}
 
 
 def _check_not_expired(scheduled_at: str | None) -> None:
@@ -940,8 +943,10 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
         if (post_now or require_pending) and row["status"] != "pending_approval":
             raise PublicationError(409, "This publication is no longer awaiting approval.")
         # One the owner makes or posts themselves (a profile change, a "you post" reply) is never sent by OMA, so it
-        # has no release time to miss: the owner's "I'll do it" is the whole approval.
-        if row["status"] == "pending_approval" and not post_now and not person_sends(config, json.loads(row["draft"])):
+        # has no release time to miss: the owner's "I'll do it" is the whole approval. Nor has one of _NO_RELEASE_TIME.
+        draft = json.loads(row["draft"])
+        if (row["status"] == "pending_approval" and not post_now and draft.get("kind") not in _NO_RELEASE_TIME
+                and not person_sends(config, draft)):
             _check_not_expired(_schedule(row))
         if row["status"] == "pending_approval" or (row["status"] == "approved" and row["approved_by"] is None):
             _publisher(home, config)
