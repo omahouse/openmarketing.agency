@@ -313,7 +313,7 @@ def read_attention(home: Path, kind: WorkspaceAlertKind, *, for_notification: bo
 
             budget, partial = read_model_budget(home)
             # Keyed by the episode's first hit: one alert per episode, not one per refused run.
-            return ([AttentionItem(("model", "provider-billing", budget.since), budget.text, "/settings")]
+            return ([AttentionItem(("model", budget.kind, budget.since), budget.text, "/settings")]
                     if budget else []), partial
         if kind in ("approval", "launch"):
             campaigns = _campaigns_dir(home)

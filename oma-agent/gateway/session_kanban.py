@@ -319,7 +319,7 @@ def _run_worker_turns(agent, frame, history):
                                           **({'task_id': task_id} if task_id else {}),
                                           **({'turn_author': author} if author is not None else {}))
     from hermes_cli.turn_exit import turn_exit_code, worker_failure_flags
-    code, last_output = 1, ''
+    code, last_output, resets_at = 1, '', None
     try:
         result = _run_task_turns(agent, frame, history, context)
         code = turn_exit_code(result, kanban_worker=True)
@@ -328,12 +328,25 @@ def _run_worker_turns(agent, frame, history):
             # leaves a body the redactor no longer recognises.
             from hermes_cli import kanban_db as kb
             last_output = kb.redact_review_value(str(result.get('final_response') or ''))[-500:]
+            resets_at = _usage_resets_at(result, code)
         return result
     except Exception as exc:
         code = turn_exit_code(None, kanban_worker=True, **worker_failure_flags(exc))
         raise
     finally:
-        _record_worker_result(context, code, last_output)
+        _record_worker_result(context, code, last_output, resets_at=resets_at)
+
+
+def _usage_resets_at(result, code):
+    """When the provider said a rate-limited turn's usage limit resets (epoch seconds), else None.
+
+    The dispatcher holds the card until then instead of trying again every few minutes."""
+    import time
+    from hermes_cli.kanban_db import KANBAN_RATE_LIMIT_EXIT_CODE
+    resets_at = result.get('failure_resets_at')
+    if code != KANBAN_RATE_LIMIT_EXIT_CODE or isinstance(resets_at, bool) or not isinstance(resets_at, (int, float)):
+        return None
+    return int(resets_at) if resets_at > time.time() else None
 
 
 def record_start_failure(frame, exc):
@@ -346,7 +359,7 @@ def record_start_failure(frame, exc):
     _record_worker_result(context, turn_exit_code(None, kanban_worker=True, **worker_failure_flags(exc)), '')
 
 
-def _record_worker_result(context, code, last_output):
+def _record_worker_result(context, code, last_output, *, resets_at=None):
     _TURNS_DONE.set()
     import os
     from hermes_cli.kanban_db_connect import connect_closing
@@ -357,7 +370,8 @@ def _record_worker_result(context, code, last_output):
             # result in the immutable attempt event stream instead.
             kb._append_event(conn, context['task_id'], 'worker_result',
                 {'pid': os.getpid(), 'claim_lock': context['claim_lock'], 'exit_code': code,
-                 'last_output': last_output}, run_id=context['run_id'])
+                 'last_output': last_output, **({'resets_at': resets_at} if resets_at else {})},
+                run_id=context['run_id'])
 
 
 def record_worker_loss(policy, reason, *, pid=None, bound=False):

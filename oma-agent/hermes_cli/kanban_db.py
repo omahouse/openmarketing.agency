@@ -298,6 +298,12 @@ RATE_LIMITED_REQUEUE_ERROR = (
     "Waiting: the AI service was busy, unreachable or out of credits. OMA tries this card "
     "again by itself in a few minutes; this does not count as a failure."
 )
+# The same wait when the provider said when its usage limit resets (a plan's usage window): the
+# card waits until then, so "a few minutes" would be wrong. Same rules as above.
+USAGE_LIMIT_REQUEUE_ERROR = (
+    "Waiting: the AI model plan reached its usage limit. OMA tries this card again by itself "
+    "when the limit resets; this does not count as a failure."
+)
 
 # Worker exit "the model provider account may not spend more": an OpenRouter key limit, a 402
 # "insufficient credits", any verified ``billing`` verdict. Booked like a rate-limited exit (requeued
