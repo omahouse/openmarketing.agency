@@ -6,7 +6,7 @@ import {
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
-import { maxSkipNote, skipReasonKeys } from "../skip-reasons";
+import { knownReasons, maxSkipNote, skipReasonKeys } from "../skip-reasons";
 import { publicationNoteField, publishedNote } from "../publication-note";
 import { previewToken } from "./previews";
 
@@ -447,6 +447,7 @@ const calendarItem = z.object({
   delivery_state: z.enum(deliveryStates).nullish(), next_step: z.string().nullish(), wait_reason: z.string().nullish(),
   delivery_waits: z.number().int().positive().nullish(), person_step: z.string().nullish(),
   blocked_reason: z.string().nullish(), result_digest: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
+  remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).nullish(),
   note: publicationNoteField,
 }).transform((item) => ({
   campaignId: item.campaign_id, campaignName: item.campaign_name, id: item.id, revision: item.revision,

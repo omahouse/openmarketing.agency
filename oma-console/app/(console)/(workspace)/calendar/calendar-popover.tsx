@@ -232,7 +232,7 @@ export function CalendarPopover({ item, look, zone, formats, anchor, onClose }: 
     </div>}
 
     <PublicationNote note={item.note} className="cal-pop-note" />
-    {item.remadeAfter && <p className="cal-pop-note">{remadeLine(item.remadeAfter)}</p>}
+    {item.status === "pending_approval" && item.remadeAfter && <p className="cal-pop-note">{remadeLine(item.remadeAfter)}</p>}
     {delivery?.detail && status !== "blocker" && <p className="cal-pop-note">{delivery.detail}</p>}
     {item.error && status !== "blocker" && <p className="ds-problem">{item.error}</p>}
     {person && item.status === "pending_approval" && <p className="cal-pop-note">{youPostNote}</p>}
