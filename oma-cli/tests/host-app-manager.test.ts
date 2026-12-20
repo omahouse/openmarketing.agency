@@ -443,3 +443,49 @@ test('the WordPress brand route is missing on a backend without brand support', 
     expect((await request('/apps/wordpress/brand', provisioner, { brand: {} })).status).toBe(404);
   }, backend(), undefined, provisioner);
 });
+
+test('Workspace installs only a self-install app the host lacks, with no settings, and reads only its own installs', async () => {
+  const listmonk = { app_id: 'listmonk', name: 'Listmonk', description: '', version: '1', installable: true, settings: [] };
+  let deployment: { deployment_id: string; version: string; state: string; url: string | null } | null = null;
+  const executed: unknown[] = [];
+  const hold = Promise.withResolvers<void>();
+  const adapter = backend({
+    inventory: async () => ({ instance_id: 'inst_fixture', initialized: true, apps: [
+      { ...listmonk, deployment },
+      { ...listmonk, app_id: 'wordpress', name: 'WordPress', deployment: null },
+    ] }),
+    preview: async () => ({ steps: ['Install Listmonk'], revision: 'r1' }),
+    execute: async (request) => {
+      executed.push(request);
+      await hold.promise;
+      deployment = { deployment_id: 'dep_1', version: '1', state: 'running', url: 'http://listmonk.localhost' };
+    },
+  });
+  try {
+    await withBridge(async request => {
+      for (const key of [operator, reader]) expect((await request('/apps/listmonk/install', key, {})).status).not.toBe(202);
+      expect((await request('/apps/wordpress/install', provisioner, {})).status).toBe(403);
+      expect((await request('/apps/listmonk/install', provisioner, { settings: { SMTP_PASSWORD: 'x' } })).status).toBe(400);
+      expect((await request('/apps/listmonk/install', provisioner)).status).toBe(404);
+      const started = await request('/apps/listmonk/install', provisioner, {});
+      expect(started.status).toBe(202);
+      const { operation_id, status } = await started.json();
+      expect(status).toBe('queued');
+      expect((await request('/apps/listmonk/install', provisioner, {})).status).toBe(429);
+      const poll = async () => (await request(`/apps/operations/${operation_id}`, provisioner)).json();
+      await until(poll, 'running');
+      hold.resolve();
+      expect((await until(poll, 'succeeded')).status).toBe('succeeded');
+      expect(executed).toEqual([{ action: 'install', app_id: 'listmonk' }]);
+      // Now installed: another campaign gets it only by the owner's choice.
+      expect((await request('/apps/listmonk/install', provisioner, {})).status).toBe(409);
+
+      // An operator's own install stays the operator's to follow.
+      deployment = null;
+      const { plan_id } = await (await request('/apps/plan', operator, { action: 'install', app_id: 'listmonk' })).json();
+      const theirs = await (await request('/apps/operations', operator, { plan_id })).json();
+      expect((await request(`/apps/operations/${theirs.operation_id}`, provisioner)).status).toBe(403);
+      expect((await request(`/apps/operations/${operation_id}`, operator)).status).toBe(200);
+    }, adapter, undefined, provisioner);
+  } finally { hold.resolve(); }
+});

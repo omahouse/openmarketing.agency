@@ -88,6 +88,7 @@ const errors = {
   provisionForbidden: [403, 'This credential cannot access that app-manager capability.'],
   appSetup: [422, 'Open the app and complete owner setup before connecting.'],
   stale: [409, 'The app plan is stale. Review a new plan.'], bound: [409, 'Disconnect this deployment from campaigns before removing it.'],
+  installed: [409, 'This app is installed already, so the owner chooses it in Campaign → Tools.'],
   settings: [422, 'Check the app and its required settings.'], tooLarge: [413, 'App-manager request is too large.'],
   busy: [429, 'App manager is busy. Try again shortly.'], unavailable: [503, 'App manager is unavailable.'],
   workspace: [503, 'Could not verify campaign bindings. The deployment was not removed.'],
@@ -116,6 +117,11 @@ const errorReply = (error: AppBridgeError) => reply({ error: error.message }, er
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 const tokenPattern = /^[a-f0-9]{64}$/;
 const idPattern = /^[a-f0-9]{32}$/;
+/**
+ * Apps Workspace may install for a campaign that needs one, when the host has none yet. Each runs without owner
+ * settings at install: its secrets are generated, and the owner enters the rest in its settings form later.
+ */
+export const SELF_INSTALL_APPS: ReadonlySet<string> = new Set(['listmonk']);
 const appPattern = /^[a-z][a-z0-9-]{1,30}$/;
 const deploymentPattern = /^[A-Za-z0-9_-]{1,128}$/;
 const bodyLimit = 16 * 1024;
@@ -211,6 +217,8 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
   const incidentKey = incidentReader ? Buffer.from(incidentReader.key) : undefined;
   const recoveryKey = incidentRecovery ? Buffer.from(incidentRecovery.key) : undefined;
   const plans = new Map<string, Plan>(), operations = new Map<string, Operation>();
+  // Operations Workspace started with the provision key; it may read only these.
+  const selfInstalls = new Set<string>();
   const queue: Plan[] = [];
   let active: Promise<void> | undefined, scheduled = false, closing = false, reads = 0;
   const provisioning = new Set<Promise<Response>>();
@@ -237,7 +245,7 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
     for (const [id, plan] of plans) {
       if (plan.expires > now() || plan.operation?.status === 'queued' || plan.operation?.status === 'running') continue;
       plans.delete(id);
-      if (plan.operation) operations.delete(plan.operation.operation_id);
+      if (plan.operation) { operations.delete(plan.operation.operation_id); selfInstalls.delete(plan.operation.operation_id); }
     }
   }
   function schedule() {
@@ -346,8 +354,12 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
     const wordpressAlias = pathname === '/apps/wordpress/credentials';
     const brandPath = pathname === '/apps/wordpress/brand';
     const configApp = /^\/apps\/([a-z][a-z0-9-]{1,30})\/config$/.exec(pathname)?.[1];
-    // Workspace may also read and change app settings for a campaign agent, through the same configurator.
-    const provisioningPath = wordpressAlias || brandPath || pathname === '/apps/credentials' || (canProvision && !!configApp);
+    const installApp = /^\/apps\/([a-z][a-z0-9-]{1,30})\/install$/.exec(pathname)?.[1];
+    const operationId = /^\/apps\/operations\/([a-f0-9]{32})$/.exec(pathname)?.[1];
+    // Workspace may also read and change app settings for a campaign agent, through the same configurator, install an
+    // app a campaign needs when the host has none, and follow only the installs it started.
+    const provisioningPath = wordpressAlias || brandPath || pathname === '/apps/credentials' || (canProvision &&
+      (!!configApp || !!installApp || (!!operationId && selfInstalls.has(operationId))));
     if (provisioningPath !== canProvision) return errorReply(new AppBridgeError('provisionForbidden'));
     const isInventory = request.method === 'GET' && pathname === '/apps' && !search;
     if (!canWrite && !canProvision && !isInventory) return errorReply(new AppBridgeError('forbidden'));
@@ -371,6 +383,40 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
           configWrites.add(work);
           try { return await work; } finally { configWrites.delete(work); }
         }
+        throw new AppBridgeError('missing');
+      }
+      if (installApp && canProvision) {
+        if (request.method === 'GET' || request.method === 'HEAD') throw new AppBridgeError('missing');
+        const body = await parseJson(request, 64);
+        if (Object.keys(body).length) throw new AppBridgeError('invalid');
+        if (!SELF_INSTALL_APPS.has(installApp)) throw new AppBridgeError('provisionForbidden');
+        return await bounded(async () => {
+          const inventory = await adapter.inventory();
+          const app = inventory.apps.find(item => item.app_id === installApp);
+          if (!inventory.initialized || !app?.installable) throw new AppBridgeError('missing');
+          // An installed app may serve other campaigns: connecting it is the owner's choice, never Workspace's.
+          if (app.deployment) throw new AppBridgeError('installed');
+          const pending = [...queue, ...plans.values()].some(plan => plan.request?.action === 'install' &&
+            plan.request.app_id === installApp && plan.operation && ['queued', 'running'].includes(plan.operation.status));
+          if (pending) throw new AppBridgeError('busy');
+          prune();
+          if (closing) throw new AppBridgeError('unavailable');
+          if (plans.size >= MAX_PLANS || queue.length >= MAX_QUEUE) throw new AppBridgeError('busy');
+          const install: BridgeRequest = { action: 'install', app_id: installApp };
+          const planned = await preview(install);
+          const operation: Operation = { operation_id: opaqueId(), status: 'queued' };
+          const plan: Plan = { request: install, preview: planned, expires: now() + PLAN_TTL, operation };
+          plans.set(opaqueId(), plan);
+          operations.set(operation.operation_id, operation);
+          selfInstalls.add(operation.operation_id);
+          queue.push(plan);
+          schedule();
+          return reply(operation, 202);
+        });
+      }
+      if (operationId && canProvision) {
+        const op = request.method === 'GET' ? operations.get(operationId) : undefined;
+        if (op) return reply(op);
         throw new AppBridgeError('missing');
       }
       if (brandPath) {

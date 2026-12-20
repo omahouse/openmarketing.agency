@@ -20,7 +20,9 @@ The startup command performs an idempotent database installation and applies mig
 
 ## Mail and media settings
 
-Set your SMTP provider and sender address in OMA's **Workspace → Apps → Listmonk → Settings** before sending campaigns. Saving sends a test email to the sender address and keeps the previous settings if the server refuses it. Sending limits and other mail options stay in Listmonk's own **Settings**. Installation does not configure a mail provider or send mail. OMA campaigns send approved newsletters through their **Campaign → Tools** Listmonk connection. Connect issues a separate API user for that, with every Listmonk permission. In Media settings, the filesystem upload path should remain `uploads` (resolved to `/listmonk/uploads`) to use the persistent volume. Review the root URL in Settings if the public address changes later.
+When a campaign lists Listmonk as a tool and this host has no Listmonk yet, OMA installs it by itself, with no settings, and connects it to that campaign. A Listmonk the host has already may serve other campaigns, so the owner chooses it in **Campaign → Tools**.
+
+Set your SMTP provider and sender address in OMA's **Workspace → Apps → Listmonk → Settings** before sending campaigns, or in the same form when a campaign agent asks for it in a card in **Approvals**. Only you type the SMTP password: agents never set it. Saving sends a test email to the sender address and keeps the previous settings if the server refuses it. Sending limits and other mail options stay in Listmonk's own **Settings**. Installation does not configure a mail provider or send mail. OMA campaigns send approved newsletters through their **Campaign → Tools** Listmonk connection. Connect issues a separate API user for that, with every Listmonk permission. In Media settings, the filesystem upload path should remain `uploads` (resolved to `/listmonk/uploads`) to use the persistent volume. Review the root URL in Settings if the public address changes later.
 
 ## Verify
 
