@@ -5,18 +5,17 @@
 <h1 align="center">Open Marketing Agency</h1>
 
 <p align="center">
-  <b>Marketing on autopilot. Paste your website, and the marketing gets done.</b><br>
-  Articles, posts, launches, listings and videos, made and published for you.<br>
-  No marketing know-how needed. Open source, on your own server.
+  An open-source marketing agency that runs on your own server.<br>
+  Give it your website. It plans and runs your marketing campaigns, and shows you the results.
 </p>
 
 <p align="center">
   <a href="#-quick-start"><b>Quick start</b></a> ·
-  <a href="#-what-gets-done">What gets done</a> ·
+  <a href="#-what-it-can-run">Campaigns</a> ·
   <a href="#-autopilot-your-way">Autopilot</a> ·
   <a href="#-apps-it-hosts-for-you">Apps</a> ·
-  <a href="docs/self-hosting.md">Self-hosting guide</a> ·
-  <a href="docs/architecture.md">Architecture</a>
+  <a href="#-how-it-is-built">How it is built</a> ·
+  <a href="docs/self-hosting.md">Self-hosting guide</a>
 </p>
 
 <p align="center">
@@ -31,20 +30,29 @@
 
 <br>
 
-## 👋 What is Open Marketing Agency?
+## 💡 Why we built Open Marketing Agency
 
-**Open Marketing Agency (OMA) does your marketing for you.**
+Building a product and marketing it are two full-time jobs. Most small teams only have people for the first one.
 
-Paste your website or GitHub repo. OMA learns your product, your market and where your buyers spend their time. Then it does the work a marketing agency would do:
+The usual options did not fit us. An agency is expensive, and you cannot see how it does the work. Marketing tools help you write a post when you ask, but you still decide what to write, where to post it, when to post it, and whether it worked.
 
-- writes the articles that bring you search traffic
-- posts on LinkedIn and X in your voice
-- answers people who are looking for a product like yours
-- launches you on Product Hunt and lists you on directories
-- records tutorials of your product
-- checks what brings in customers, and does more of it
+We wanted software that does the whole job: study the market, make a plan, make the content, publish it, answer the replies and measure the result. A person should only make the decisions that need a person, such as an approval, a login or a payment.
 
-You do not need to know marketing. You do not need to manage anything. OMA only comes to you for a login, a payment or a yes.
+We also wanted it to be open. Each campaign type is a written play that you can read and change. It runs on your own server, with your own model key, and your data stays there.
+
+<br>
+
+## 🤝 How it helps
+
+You give OMA your website or your GitHub repo. It studies your product, your market and the places where your buyers talk. Then it proposes a plan, and after you confirm it, it runs the work as campaigns:
+
+- articles that bring search traffic, and fixes for the pages search engines cannot read
+- posts on LinkedIn and X from your own weekly material
+- answers to people who ask for a product like yours
+- a Product Hunt launch and listings on free directories
+- narrated tutorials of your product
+
+You do not need marketing experience to use it. OMA explains its plan in plain words, asks you only what it cannot do itself, and reports what each campaign did and what changed.
 
 <br>
 
@@ -53,74 +61,74 @@ You do not need to know marketing. You do not need to manage anything. OMA only 
 <table>
   <tr>
     <td align="center" width="20%"><img src="oma-console/public/design-system/objects/bottle.webp" height="88" alt=""><br><b>1. Paste a link</b><br><sub>Your website or GitHub repo</sub></td>
-    <td align="center" width="20%"><img src="oma-console/public/design-system/objects/spyglass.webp" height="88" alt=""><br><b>2. OMA learns your business</b><br><sub>Product, market, buyers, channels</sub></td>
-    <td align="center" width="20%"><img src="oma-console/public/design-system/objects/playbook.webp" height="88" alt=""><br><b>3. Confirm the plan</b><br><sub>Accept it, or ask for changes</sub></td>
-    <td align="center" width="20%"><img src="oma-console/public/design-system/objects/campaigns.webp" height="88" alt=""><br><b>4. The work gets done</b><br><sub>Made and published, every week</sub></td>
-    <td align="center" width="20%"><img src="oma-console/public/design-system/objects/posts.webp" height="88" alt=""><br><b>5. Customers find you</b><br><sub>OMA measures and does more of what works</sub></td>
+    <td align="center" width="20%"><img src="oma-console/public/design-system/objects/spyglass.webp" height="88" alt=""><br><b>2. Research</b><br><sub>Brand, market, buyers and channels</sub></td>
+    <td align="center" width="20%"><img src="oma-console/public/design-system/objects/playbook.webp" height="88" alt=""><br><b>3. Plan</b><br><sub>A playbook and draft campaigns for you to confirm</sub></td>
+    <td align="center" width="20%"><img src="oma-console/public/design-system/objects/campaigns.webp" height="88" alt=""><br><b>4. Work</b><br><sub>Content made and published on a schedule</sub></td>
+    <td align="center" width="20%"><img src="oma-console/public/design-system/objects/posts.webp" height="88" alt=""><br><b>5. Measure</b><br><sub>Results read, and the plan adjusted</sub></td>
   </tr>
 </table>
 
 <br>
 
-## 🎯 What gets done
+## 🎯 What it can run
 
-Each of these runs by itself, week after week. OMA picks the ones that fit your business, and you can ask for any of them.
+Each campaign type is a **play**: a tested routine with its own roles, schedule, limits and measures. OMA chooses the plays that fit your business, and you can ask for any of them.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>📝 Get found on Google</h3>
-      <sub>SEO Blog Engine</sub><br><br>
-      New articles, fair comparisons with your competitors, and refreshes of old posts, chosen from what your buyers search for. Every fact stays true after it goes live.<br><br>
-      <sub><b>You get</b> articles on WordPress, Ghost or Webflow · <b>Measured by</b> non-brand clicks and signups</sub>
+      <h3>📝 Blog articles for search</h3>
+      <sub><code>seo-blog-engine</code></sub><br><br>
+      OMA picks the next article from search data and the questions buyers ask: a new article, a fair comparison, or a refresh of an old post. It checks the facts in published articles and updates them when they change.<br><br>
+      <sub><b>Publishes to</b> WordPress, Ghost or Webflow · <b>Measures</b> non-brand clicks and signups</sub>
     </td>
     <td width="50%" valign="top">
-      <h3>🛠️ Fix what hides you from search</h3>
-      <sub>Technical SEO</sub><br><br>
-      Your site is checked every day, the way Google and AI crawlers read it. Each problem is fixed at its source: a pull request, a setting, or exact steps for you.<br><br>
-      <sub><b>You get</b> pull requests that you merge · <b>Done when</b> Google confirms the fix</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>🎙️ Stay visible on LinkedIn and X</h3>
-      <sub>Founder Posts</sub><br><br>
-      Your week becomes posts in your own voice: what shipped, a number, a story, an opinion. Comments get answers in the first hours, and leads come to you.<br><br>
-      <sub><b>You get</b> posts and replies on LinkedIn and X · <b>Measured by</b> signups every week</sub>
-    </td>
-    <td width="50%" valign="top">
-      <h3>👂 Reach people ready to buy</h3>
-      <sub>Buying-Intent Listening</sub><br><br>
-      When someone asks for a product like yours, they get a helpful answer while the thread is still fresh. Your product comes up only where the community allows it.<br><br>
-      <sub><b>Where</b> Reddit, Hacker News, X, Threads, Stack Exchange, Facebook groups</sub>
+      <h3>🛠️ Technical SEO fixes</h3>
+      <sub><code>technical-seo-sweep</code></sub><br><br>
+      OMA reads your site every day, the way search engines and AI crawlers do, and keeps one list of problems. It fixes each cause at its source: a pull request, a setting in a connected tool, or exact steps for you. A fix counts only when the live page is right and Google agrees.<br><br>
+      <sub><b>Pull requests</b> are yours to merge</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🚀 Launch on Product Hunt</h3>
-      <sub>Product Hunt Launch</sub><br><br>
-      A launch plan aimed at being featured. The page, gallery and launch film come from real captures of your product. Every comment gets a reply, ready for you to post.<br><br>
-      <sub><b>Also launches on</b> TinyLaunch, DevHunt, Peerlist, Fazier, Toolfound and more</sub>
+      <h3>🎙️ Founder posts on LinkedIn and X</h3>
+      <sub><code>founder-posts</code></sub><br><br>
+      Your weekly material, such as a release, a number, a story or an opinion, becomes posts in your own voice. OMA answers comments in the first hours and passes leads to you.<br><br>
+      <sub><b>Measures</b> signups every week</sub>
     </td>
     <td width="50%" valign="top">
-      <h3>📇 Get listed everywhere</h3>
-      <sub>Directory Listings</sub><br><br>
-      Your product on every free directory that fits, highest Domain Rating first. Sign-ups, email confirmations and CAPTCHAs are handled for you. Each listing is checked every week.<br><br>
+      <h3>👂 Answers where buyers ask</h3>
+      <sub><code>buying-intent-listening</code></sub><br><br>
+      OMA finds new threads where people ask for a product like yours, and writes an answer that helps first. It names your product only where the community allows it. Where there is no posting API, you post the finished answer from your own account.<br><br>
+      <sub><b>Sites</b> Reddit, Hacker News, X, Threads, Stack Exchange, public Facebook groups</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🚀 Product Hunt launch</h3>
+      <sub><code>product-hunt-launch</code></sub><br><br>
+      A launch plan sized to your account and reach. OMA makes the page, gallery and launch film from real captures of your product, drafts your first comment, emails your list, and prepares a reply for each comment for you to post.<br><br>
+      <sub><b>Other free launch boards</b> TinyLaunch, DevHunt, Peerlist, Fazier, Toolfound and more</sub>
+    </td>
+    <td width="50%" valign="top">
+      <h3>📇 Directory listings</h3>
+      <sub><code>directory-listings</code></sub><br><br>
+      OMA lists your product on the free directories that fit it, highest Domain Rating first. It writes each form in new words, handles sign-ups, email confirmations and CAPTCHAs, and checks every week that each listing is live and links back.<br><br>
       <sub><b>Pace</b> five listings on day one, then three a day</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🎬 Show how your product works</h3>
-      <sub>Product Tutorials</sub><br><br>
-      A narrated video of your real app for each task your users ask about. When your screens change, the video is recorded again.<br><br>
-      <sub><b>You get</b> a YouTube video, a vertical Short, slides and a written guide</sub>
+      <h3>🎬 Product tutorials</h3>
+      <sub><code>tutorials</code></sub><br><br>
+      OMA finds the tasks people ask how to do, and records a narrated tutorial of your real app for each one. When your screens change, it records the tutorial again.<br><br>
+      <sub><b>Formats</b> a YouTube video, a vertical Short, slides and a written guide</sub>
     </td>
     <td width="50%" valign="top">
-      <h3>🧪 Anything else</h3>
-      <sub>Custom campaign</sub><br><br>
-      Need something different? Say it in plain words. OMA builds a campaign for your business from a library of marketing ideas.<br><br>
-      <sub><b>On the way</b> social posts for every network, newsletters, AI-answer visibility, short video series</sub>
+      <h3>🧪 Custom campaigns</h3>
+      <sub>designed for your business</sub><br><br>
+      Describe what you need in the chat. OMA designs a campaign from its catalog of marketing ideas, and uses the plays above as references.<br><br>
+      <sub><b>In development</b> social posts for every network, newsletters, AI-answer visibility, short video series</sub>
     </td>
   </tr>
 </table>
@@ -131,37 +139,37 @@ Each of these runs by itself, week after week. OMA picks the ones that fit your 
 
 <img src="oma-console/public/design-system/objects/wheel.webp" height="96" align="right" alt="">
 
-Let everything go out by itself, or look first. You choose, for each campaign, and you can change it any time.
+Each campaign has one setting: what needs your OK. Set it to **Nothing**, and the campaign runs on full autopilot. You can change the setting at any time.
 
-| Mode | What needs your OK | What happens |
-|---|---|---|
-| **Full autopilot** | Nothing | Everything goes out by itself. You can see it all in the Calendar. |
-| **Co-pilot** | Only the bigger things | Replies go out by themselves. Posts, emails and pages wait for you. |
-| **Review all** | Everything | Nothing goes out until you approve it. |
+| What needs your OK | What happens |
+|---|---|
+| **Nothing** | The campaign posts by itself. You can see everything in the Calendar. |
+| **Only the bigger things** | Replies go out by themselves. Posts, emails and pages wait for you. |
+| **Everything** | Nothing goes out until you approve it. |
 
-When you want to look, everything is in one place:
+The Console shows what each campaign does:
 
-- **Approvals** shows each draft exactly as it will look when it is posted. Skip one with a short why, and the next one gets better.
-- **Calendar** shows your week: every post, on the day it goes live.
-- **History** keeps everything that went out, and what people answered.
-- **Results** shows what got done and what changed, up to 90 days back.
-- **Your code stays yours.** OMA opens pull requests on your site. Only you merge them.
+- **Approvals** shows each draft as it will look on the network. If you skip a draft, you can say why, and OMA uses the reason for the next drafts.
+- **Calendar** shows every post on the day it goes live.
+- **History** keeps everything that went out, and the answers people gave.
+- **Results** shows what OMA did and what changed, up to 90 days back.
+- **Pull requests** on your site are never merged by OMA. Only you merge them.
 
 <br>
 
-## 💬 Ask for anything in plain words
+## 💬 Talk to OMA
 
 <img src="oma-console/public/design-system/objects/ask-oma.webp" height="80" align="right" alt="">
 
-Home is a chat with OMA. Say what you want: *"Post less on X"*, *"Write about our new pricing"*, *"Why did this article drop?"*. OMA changes the plan and tells you what it did.
+Home is a chat with OMA. You can ask for changes in plain words, for example *"Post less on X"* or *"Write about our new pricing"*. OMA updates the campaign and tells you what it changed.
 
-Prefer your phone? Connect **WhatsApp**, **Telegram**, **Discord** or **Slack**. OMA pings you there when something needs your OK.
+You can also talk to OMA from **WhatsApp**, **Telegram**, **Discord** or **Slack**. OMA asks for your OK there when something needs it.
 
 <br>
 
 ## 📦 Apps it hosts for you
 
-No blog? No newsletter? No analytics? Open Marketing Agency sets up the missing piece on your own server, connects it to your campaigns, and uses it. Free, open-source apps, with no extra subscription.
+OMA can install these open-source apps on your server, connect them to your campaigns and use them. When a plan needs a channel that you do not have yet, such as a blog or a newsletter, OMA suggests the matching app and says why.
 
 <table>
   <tr>
@@ -175,13 +183,13 @@ No blog? No newsletter? No analytics? Open Marketing Agency sets up the missing 
       <img src="docs/assets/readme/apps/ghost.png" width="72" alt="Ghost logo"><br>
       <b>Ghost</b><br>
       <sub>Blog with members and newsletter</sub>
-      <p align="left">A clean alternative to WordPress. OMA publishes through its own Ghost connection.</p>
+      <p align="left">An alternative to WordPress. OMA publishes through its own Ghost integration.</p>
     </td>
     <td width="33%" valign="top" align="center">
       <img src="docs/assets/readme/apps/listmonk.png" width="72" alt="Listmonk logo"><br>
       <b>Listmonk</b><br>
       <sub>Newsletters and mailing lists</sub>
-      <p align="left">OMA writes and sends your newsletters and counts your subscribers. You only add your mail provider.</p>
+      <p align="left">OMA sends approved newsletters and counts subscribers. You add your mail provider once.</p>
     </td>
   </tr>
   <tr>
@@ -195,7 +203,7 @@ No blog? No newsletter? No analytics? Open Marketing Agency sets up the missing 
       <img src="docs/assets/readme/apps/shlink.png" width="72" alt="Shlink logo"><br>
       <b>Shlink</b><br>
       <sub>Short links with click counts</sub>
-      <p align="left">Every link OMA shares can be a short link, so you see how many clicks each post brings.</p>
+      <p align="left">OMA can use short links in the posts it shares, to count the clicks that each post brings.</p>
     </td>
     <td width="33%" valign="top" align="center">
       <img src="docs/assets/readme/apps/openscreen.png" width="72" alt="OpenScreen logo"><br>
@@ -206,44 +214,42 @@ No blog? No newsletter? No analytics? Open Marketing Agency sets up the missing 
   </tr>
 </table>
 
-Every app comes with:
+- **Install** from the Console's **Apps** page, or with `oma apps install wordpress`. Listmonk can also install itself when a campaign needs a mailing list.
+- **Pinned versions.** Each app version is fixed in the catalog, and a check runs after each install.
+- **Your own domain**, for example `blog.example.com`.
+- **Backups** of app data with `oma apps backup`.
+- **Restarts.** Apps start again with OMA after a reboot. If an app stops, OMA starts it again.
 
-- **One-click install** from the Console's **Apps** page, or `oma apps install wordpress`.
-- **A suggestion when you need it.** When a plan needs a channel you do not have, OMA suggests the app and says why. Listmonk even installs itself when a campaign needs a mailing list.
-- **Your own domain**, such as `blog.example.com`.
-- **Backups** of its data, with `oma apps backup`.
-- **No babysitting.** Apps start again with OMA after a reboot. If one stops by accident, OMA starts it again.
-
-Already have a blog or a newsletter? OMA uses yours. Connect it in **Campaign → Tools**.
+If you already have a blog or a newsletter, connect it in **Campaign → Tools**, and OMA uses it.
 
 <br>
 
-## 🔌 Works with your stack
+## 🔌 Models and tools
 
 <table>
   <tr>
     <td width="33%" valign="top">
       <h3>🧠 Any model</h3>
-      Use your own key: OpenRouter, any OpenAI-compatible endpoint, or another provider OMA supports. One model for everything, or a different one per campaign.
+      Use your own key: OpenRouter, any OpenAI-compatible endpoint, or another provider that OMA supports. Use one model for all campaigns, or a different one per campaign.
     </td>
     <td width="33%" valign="top">
       <h3>🔗 1,000+ apps</h3>
-      Connect Gmail, Search Console, LinkedIn, X, Reddit, YouTube and more through Composio. Add your own MCP servers too.
+      Connect Gmail, Search Console, LinkedIn, X, Reddit, YouTube and more through Composio. You can also add your own MCP servers.
     </td>
     <td width="33%" valign="top">
       <h3>🌐 A real browser</h3>
-      For sites with no API, OMA can use a full browser (optional Camofox). It signs in, fills forms and reads pages the way a person does.
+      For sites with no API, OMA can use a full browser (optional Camofox) to sign in, fill in forms and read pages.
     </td>
   </tr>
 </table>
 
-OMA never connects a tool on its own. If an account is already connected in another campaign, OMA offers to reuse it, and you click.
+OMA does not connect a tool by itself. If an account is already connected in another campaign, OMA offers to reuse it, and you confirm.
 
 <br>
 
-## ⚙️ Under the hood
+## 🔧 How it is built
 
-Behind each campaign is a small team of AI agents, with the roles a real agency has. A team lead splits the work into tasks, and specialists do them. An analyst reads your numbers every six hours.
+Each campaign runs as a small team of AI agents. Each agent has a role, its own model settings, tools and skills. The team lead splits the work into cards on the campaign's task board, and the specialists do the cards. An analyst reads the campaign's numbers every six hours.
 
 <table align="center">
   <tr>
@@ -258,12 +264,53 @@ Behind each campaign is a small team of AI agents, with the roles a real agency 
   </tr>
 </table>
 
-The quality comes from craft that is built in, not from a clever prompt:
+```mermaid
+flowchart TB
+    You(["You · Console, WhatsApp, Telegram, Discord or Slack"])
+    Console["Console · Next.js in Docker"]
+    subgraph Agent["OMA Agent · native process"]
+        direction LR
+        Board["Task board<br/>one per campaign"] --> Roles["Agent profiles<br/>team lead and specialists"]
+    end
+    Tools["Tools<br/>Composio · MCP · hosted apps · browser"]
+    Model["Your model provider"]
+    Pubs["Publications<br/>one revision per draft"]
+    Channels(["Your channels"])
 
-- **30+ content skills.** Each makes one kind of asset: an article, a LinkedIn carousel, an X thread, a launch film, a screen tutorial, a short video, a social visual. Each comes with worked samples, and every draft must pass its checks.
+    You --> Console
+    Console -->|Workspace API| Agent
+    Roles --> Tools
+    Roles --> Model
+    Roles --> Pubs
+    Pubs -->|approved revision| Channels
+
+    classDef person fill:#276392,stroke:#276392,color:#ffffff
+    classDef part fill:#eaf5f9,stroke:#59b7d0,color:#0f2a40
+    classDef out fill:#e6f5ec,stroke:#009c3e,color:#0f2a40
+    class You,Channels person
+    class Console,Board,Roles,Tools,Model part
+    class Pubs out
+    style Agent fill:#ffffff,stroke:#276392,stroke-dasharray:4 3,color:#0f2a40
+```
+
+| Part | What it does |
+|---|---|
+| **Console** | A Next.js app in Docker, on port 3000: chat, approvals, calendar, results. It keeps only account data in SQLite. It has no Docker socket and no model keys. |
+| **OMA Agent** | Builds on [Hermes Agent](https://github.com/NousResearch/hermes-agent). It runs as a native process under the `oma` CLI's supervisor, with one profile per role. |
+| **Workspace API** | A private API on loopback. It holds the brand, the playbook, campaigns, tool connections and approvals. |
+| **Plays** | YAML and Markdown files: the roles, deliverables, schedule and limits of each campaign type. Each play pins the versions of the content skills it uses. |
+| **Publications** | Each post, email or page is a record with a revision. An approval applies to the exact revision you saw. After publishing, the publisher reads the item back and saves its URL. |
+| **Apps** | `oma apps` installs pinned apps behind a Traefik ingress. Only the host touches Docker. |
+| **Data** | Everything is in the `.oma/` folder of your install: agent state, campaigns as YAML, the Console database and app data. |
+
+The quality of the work comes from written methods in the agent:
+
+- **30+ content skills.** Each skill makes one kind of asset, such as an article, a LinkedIn carousel, an X thread, a launch film, a screen tutorial, a short video or a social visual. Each skill has worked samples and checks that every draft must pass.
 - **Platform rules for 25 channels.** Limits, formats and community rules, from LinkedIn and Reddit to Product Hunt and YouTube.
-- **Your brand in every asset.** Your brand facts, voice, palette, logos, screenshots and fonts are kept in one place and used everywhere.
-- **Marketing know-how.** Reference libraries for SEO, ads, cold email, app store optimization, churn, social media and more.
+- **Your brand in every asset.** OMA keeps your brand facts, voice, palette, logos, screenshots and fonts in one place, and uses them for every asset.
+- **Marketing references.** Libraries for SEO, ads, cold email, app store optimization, churn, social media and more.
+
+For the full flows, see the [architecture guide](docs/architecture.md).
 
 <br>
 
@@ -271,9 +318,9 @@ The quality comes from craft that is built in, not from a clever prompt:
 
 <img src="oma-console/public/design-system/objects/lighthouse.webp" height="96" align="right" alt="">
 
-- **Self-hosted.** OMA runs on your own server. Your brand, campaigns and drafts stay there.
-- **Your keys.** Model and tool keys stay in OMA's private profiles, not in the web app.
-- **Open source.** Apache 2.0. Read every line, change anything, run it as you like.
+- **Self-hosted.** OMA runs on your server. Your brand, campaigns and drafts stay in your install folder.
+- **Your keys.** Model and tool keys are stored in the agent's profile credential files. The web app does not hold them.
+- **Open source.** OMA is licensed under Apache 2.0.
 
 <br>
 
@@ -296,7 +343,7 @@ Then open **http://localhost:3000**:
 
 1. Create your account.
 2. Add your model key.
-3. Paste your website or GitHub repo. The marketing starts from there.
+3. Paste your website or GitHub repo. OMA starts its research.
 
 > [!IMPORTANT]
 > Docker access is root access on the host. Run OMA under a [dedicated account](oma-cli/README.md#run-oma-under-a-dedicated-account), not your everyday login.
@@ -312,7 +359,7 @@ Downloads, checksums, macOS, upgrades, a public address and build-from-source st
 | [Self-hosting guide](docs/self-hosting.md) | Install, upgrade, data, auto-start, build from source |
 | [OMA CLI](oma-cli/README.md) | Every `oma` command, releases, offline bundles |
 | [Hosting modes](docs/hosting-modes.md) | Put the Console on a public address |
-| [Ingress](docs/ingress.md) | Domains for the one-click apps |
+| [Ingress](docs/ingress.md) | Domains for the hosted apps |
 | [Architecture](docs/architecture.md) | How the Console, the agents and the task board fit together |
 | [Environment variables](docs/environment-variables.md) | Every setting, in one place |
 | [Plays](oma-agent/oma-bundle/skills/oma/oma-campaigns/plays/README.md) | Each campaign type, with a worked example |
@@ -321,7 +368,7 @@ Downloads, checksums, macOS, upgrades, a public address and build-from-source st
 
 ## 🙌 Built on
 
-Open Marketing Agency builds on [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research. Thank you to its authors, and to the open-source apps OMA installs for you.
+Open Marketing Agency builds on [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research. Thank you to its authors, and to the authors of the open-source apps that OMA installs.
 
 ## 📄 License
 
