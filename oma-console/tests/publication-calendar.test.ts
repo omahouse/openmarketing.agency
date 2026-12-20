@@ -68,6 +68,9 @@ test("loads calendar publications and reschedules a draft", async (t) => {
           calendar_at: null, calendar_basis: "unscheduled" },
         { ...base, id: "c".repeat(32), status: "published", url: "https://x.com/demo/1", approval_source: "human",
           scheduled_at: null, calendar_at: "2035-01-02T10:00:00.123456+00:00", calendar_basis: "published" },
+        { ...base, id: "d".repeat(32), status: "published", kind: "directory-listing", platform: "verifiedtools-info",
+          url: "https://www.verifiedtools.info/preview/244c", scheduled_at: null, calendar_at: "2035-01-02T09:10:00+00:00",
+          calendar_basis: "published", listing_state: "sent" },
         { ...base, id: "not-an-id" },
       ] }));
       return;
@@ -93,6 +96,9 @@ test("loads calendar publications and reschedules a draft", async (t) => {
   assert.equal(draft.basis, "unscheduled");
   assert.equal(draft.platform, "");
   assert.equal(published.url, "https://x.com/demo/1");
+  // A directory listing that went out says it is only sent until a check finds it live; a post says nothing of it.
+  assert.equal(calendar.publications[3].listingState, "sent");
+  assert.equal("listingState" in published, false);
   assert.equal(calls[0].path, "/workspace/calendar?start=2034-12-29T00%3A00%3A00.000Z&end=2035-02-11T00%3A00%3A00.000Z&campaign=demo");
   await assert.rejects(loadPublicationCalendar({ start: "yesterday", end: "today" }), /valid calendar range/);
 

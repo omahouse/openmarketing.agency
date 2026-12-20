@@ -717,6 +717,47 @@ def test_a_browser_listing_cut_off_mid_delivery_is_taken_over_by_its_cards_next_
     assert finished["status"] == "published"
 
 
+def test_a_listing_is_only_sent_until_a_check_finds_it_live(directory_campaign):
+    """A browser listing is recorded as soon as its form went out, here to the directory's preview page while it reviews
+    the listing, so every view says it was sent. A route records a listing only once the directory shows it: live."""
+    from hermes_cli.oma_campaigns import history
+
+    home, _ = directory_campaign
+    sent, token = _claimed_browser_listing(home, "verifiedtools-info")
+    publications.finish_publication(home, "demo", PUBLISHER, sent, 1, token, {
+        "provider_id": "verifiedtools-info:demo", "url": "https://www.verifiedtools.info/preview/demo"})
+    routed = _prepare(home)
+    provider = FixtureProvider()
+    directory_listings.start_submission(home, "demo", PUBLISHER, routed, 1, provider=provider, now=100)
+    _tick(home, provider, 100)
+    provider.mail_received = True
+    _tick(home, provider, 120)
+    _tick(home, provider, 165)
+    assert directory_listings.submission_status(home, "demo", routed)["state"] == "queued"
+
+    def views():
+        return {item["id"]: item for item in publications.list_publications(home, "demo")["publications"]}
+
+    # Queued in the directory's review: not out yet, so it has no listing state.
+    assert views()[routed]["status"] == "publishing" and "listing_state" not in views()[routed]
+    provider.receipt = {"status": "live", "submission_id": "submission-1", "listing_url": "https://toolfound.com/tool/demo"}
+    _tick(home, provider, 165 + 3600)
+
+    listed = views()
+    assert (listed[sent]["status"], listed[sent]["listing_state"]) == ("published", "sent")
+    assert listed[sent]["result"]["url"] == "https://www.verifiedtools.info/preview/demo"
+    assert (listed[routed]["status"], listed[routed]["listing_state"]) == ("published", "live")
+    assert listed[routed]["result"]["url"] == "https://toolfound.com/tool/demo"
+    now = datetime.now(UTC)
+    calendar = {item["id"]: item for item in publications.calendar_publications(
+        home, (now - timedelta(days=1)).isoformat(), (now + timedelta(days=1)).isoformat())["publications"]}
+    assert (calendar[sent]["listing_state"], calendar[routed]["listing_state"]) == ("sent", "live")
+    posted = {row["publication"]["id"]: row["publication"] for row in history.campaign_history(home)["items"]
+              if row["event"] == "posted"}
+    assert (posted[sent]["listing_state"], posted[routed]["listing_state"]) == ("sent", "live")
+    assert posted[sent]["url"] == "https://www.verifiedtools.info/preview/demo"
+
+
 def test_a_browser_listings_claim_is_released_when_its_run_is_gone_and_its_card_is_open(directory_campaign):
     from hermes_cli.oma_campaigns import publication_retry
 

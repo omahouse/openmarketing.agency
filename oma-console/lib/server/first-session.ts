@@ -9,6 +9,7 @@ import {
   focusCampaign, openStep, reachApps, sessionDone, type FirstApproval, type FirstSessionState, type OpenStep, type ReachApp,
   type SessionCampaign, type ShortPublication,
 } from "@/lib/first-session";
+import { sentListing } from "@/lib/publication-labels";
 import { listCampaignPublications, loadPublicationCalendar, type CampaignPublication } from "@/lib/server/agent-publications";
 import {
   loadAgentWorkspace, readCampaignToolConnections, refreshCampaignToolConnections, WorkspaceRequestError,
@@ -49,6 +50,7 @@ function shortPublication(campaignId: string, item: CampaignPublication): ShortP
     id: item.id, campaignId, title: draftLabels(item).title, platform: item.platform, at: item.scheduledAt ?? null,
     status: item.status, sentAt: item.result?.publishedAt ?? null,
     ...(item.delivery === "person" && { person: true as const }), ...(item.result?.url && { url: item.result.url }),
+    ...(sentListing(item) && { inReview: true as const }),
   };
 }
 

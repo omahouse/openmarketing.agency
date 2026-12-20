@@ -241,6 +241,22 @@ test("lists what went out today in the order it went out, with the link to each"
   assert.doesNotMatch(html, /Went out today|cmp-glance-when/);
 });
 
+test("a listing sent to a directory's form waits for its review; a live one is listed with its link", () => {
+  const listing = (id: string, platform: string, listingState: string, url: string) => publication({ id, platform,
+    kind: "directory-listing", status: "published", listingState, result: { providerId: id, url, publishedAt: iso(10, 9) } });
+  const sent = listing("vt", "verifiedtools-info", "sent", "https://www.verifiedtools.info/preview/244c");
+  const live = listing("tf", "toolfound-mcp", "live", "https://toolfound.com/tool/presenton");
+  const out = wentOutToday([sent, live, reply("early", "selfhosted", "published", iso(10, 10, 42))], now);
+  assert.deepEqual(out.map(({ id, title, url }) => [id, title, url]), [
+    ["vt", "Sent to Verifiedtools Info · waiting for its review", "https://www.verifiedtools.info/preview/244c"],
+    ["tf", "Listed on Toolfound", "https://toolfound.com/tool/presenton"],
+    ["early", "Reply in r/selfhosted", "https://www.reddit.com/r/selfhosted/comments/early/c/"],
+  ]);
+  const ask = listingAsk([sent, live, asking("d-g2", "g2", ["Year founded"])])!;
+  assert.deepEqual(ask.directories.map(({ name, state }) => `${name}:${state}`),
+    ["Verifiedtools Info:sent", "Toolfound:done", "G2:you"]);
+});
+
 test("lists what comes next soonest first: approved posts waiting for their time, then the agents' scheduled runs", () => {
   const next = comingUp([
     publication({ id: "launch", platform: "x", kind: "post", status: "approved", scheduledAt: iso(10, 13),

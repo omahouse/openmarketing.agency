@@ -22,7 +22,7 @@ import { useNow } from "@/components/use-now";
 import { approvalPath, approvalsPath, campaignPath } from "@/lib/console-links";
 import { draftAboutPrefix } from "@/lib/draft-chat";
 import { draftHeadline, draftShape, shapeLabel, shapeWord, type DraftShape } from "@/lib/draft-identity";
-import { platformName } from "@/lib/publication-labels";
+import { platformName, sentListing } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { approveWord, personPosts, readyToPost, youPostApproved, youPostStatus, youPostWhy, youPosted } from "@/lib/you-post";
 
@@ -31,9 +31,11 @@ const statusLabels: Partial<Record<string, string>> = {
   pending_approval: "Waiting for you", approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out",
 };
 
-/** The pill beside the headline. One the owner posts is never "Approved" to go out on its own. */
-export const statusLabel = (item: Pick<CampaignPublication, "status" | "delivery">) =>
-  (personPosts(item) && youPostStatus(item.status)) || (statusLabels[item.status] ?? item.status);
+/** The pill beside the headline. One the owner posts is never "Approved" to go out on its own. A directory listing OMA
+ * sent is only sent until a check finds it live. */
+export const statusLabel = (item: Pick<CampaignPublication, "status" | "delivery" | "listingState">) =>
+  (personPosts(item) && youPostStatus(item.status)) || (sentListing(item) && "Sent · in review")
+  || (statusLabels[item.status] ?? item.status);
 
 /** Requests that suit what the draft is, to start the chat from. */
 const suggestionsFor: Partial<Record<DraftShape, string[]>> = {

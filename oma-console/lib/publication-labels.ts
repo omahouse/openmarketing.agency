@@ -18,3 +18,13 @@ export const platformLabels: Record<string, string> = {
 /** A platform's name, such as "Product Hunt" for `product-hunt`; an unknown one is title-cased, "indie-hackers" → "Indie Hackers". */
 export const platformName = (platform: string) => platformLabels[platform]
   ?? platform.split(/[-_]+/).filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+
+/**
+ * A directory listing OMA sent that no check has found live yet. Most directories review a new listing before it shows,
+ * so it was sent, not published.
+ */
+export const sentListing = (item: { status: string; listingState?: "sent" | "live" }) =>
+  item.status === "published" && item.listingState === "sent";
+
+/** What a sent listing says while its directory reviews it, such as "Sent to Verified Tools · waiting for its review". */
+export const sentListingLine = (directory: string) => `Sent to ${directory} · waiting for its review`;

@@ -21,6 +21,8 @@ export type ReplyPublication = {
   note?: string;
   /** The owner posts it from their own account; OMA never sends it. */
   person?: true;
+  /** A directory listing OMA sent that waits for the directory's review: no check has found it live yet. */
+  inReview?: true;
 };
 
 /** A task an agent stopped on that waits for the person: a question, a review, or a step only they can take. */

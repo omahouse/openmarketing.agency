@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import {
-  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, deliveryStates, restoreWorkspacePublication, editWorkspacePublication, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
+  answerWorkspacePublication, approveWorkspacePublication, campaignMode, deleteWorkspacePublication, deliveryStates, restoreWorkspacePublication, editWorkspacePublication, listingState, mutateWorkspacePublication, nativeCampaignPublication, publicationId, publicationRevision,
   publicationScheduleTimestamp, publicationScheduleVersion,
   workspaceId, workspaceRequest, WorkspaceRequestError,
 } from "./agent-workspace";
@@ -82,6 +82,8 @@ const publication = nativeCampaignPublication
     ...(value.directory_detail && { directoryDetail: value.directory_detail }),
     ...(value.directory_sent_at && { directorySentAt: value.directory_sent_at }),
     ...(value.directory_next_check_at && { directoryNextCheckAt: value.directory_next_check_at }),
+    /** A directory listing that went out: "sent" until a check finds it live on the directory. */
+    ...(value.listing_state && { listingState: value.listing_state }),
     ...(value.directory_terms_url && { directoryTermsUrl: value.directory_terms_url }),
     ...(value.kind === "product-launch" && httpsLink(value.launch_url ?? (result && "url" in result ? result.url : undefined))
       && { launchUrl: httpsLink(value.launch_url ?? (result && "url" in result ? result.url : undefined)) }),
@@ -449,6 +451,7 @@ const calendarItem = z.object({
   blocked_reason: z.string().nullish(), result_digest: z.string().regex(/^[a-f0-9]{64}$/).nullish(),
   remade_after: z.object({ why: z.array(z.string()), note: z.string().optional() }).nullish(),
   note: publicationNoteField,
+  listing_state: listingState.nullish(),
 }).transform((item) => ({
   campaignId: item.campaign_id, campaignName: item.campaign_name, id: item.id, revision: item.revision,
   status: item.status, kind: item.kind, platform: item.platform ?? "",
@@ -468,6 +471,8 @@ const calendarItem = z.object({
   ...(item.delivery === "person" && { delivery: "person" as const, postBy: instant(item.post_by ?? undefined) ?? null }),
   /** Made again after the owner skipped an earlier draft, and why they skipped it. */
   ...(item.remade_after && { remadeAfter: { why: knownReasons(item.remade_after.why), note: item.remade_after.note?.trim() ?? "" } }),
+  /** A directory listing that went out: "sent" until a check finds it live on the directory. */
+  ...(item.listing_state && { listingState: item.listing_state }),
 }));
 const calendarPage = z.object({
   start: z.string(), end: z.string(), publications: z.array(z.unknown()), truncated: z.boolean(),

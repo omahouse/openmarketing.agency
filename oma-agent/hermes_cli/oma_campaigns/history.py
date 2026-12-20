@@ -25,7 +25,7 @@ from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.oma_campaigns import connect_waits
 from hermes_cli.oma_campaigns.install import _campaigns_dir
-from hermes_cli.oma_campaigns.publications import _SELECT, PublicationError, _campaign, _view
+from hermes_cli.oma_campaigns.publications import _SELECT, PublicationError, _campaign, _view, with_listing_states
 from hermes_cli.oma_campaigns.skips import stop_kind, stored_skip
 from hermes_cli.oma_campaigns.source import campaign_role_id
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
@@ -234,6 +234,8 @@ def _campaign_events(home: Path, campaign_id: str, before: _Cursor | None, limit
     with connect_campaign_data(directory) as conn:
         if conn is not None:
             events += _publication_events(conn) + _stopped_events(conn)
+    # A directory listing that went out is only sent until a check finds it live on the directory.
+    with_listing_states(home, campaign_id, [event["publication"] for event in events if event.get("publication")])
     board_read = True
     if board := config.get("kanban_board"):
         found = _board_events(home, campaign_id, board, before, limit)

@@ -30,6 +30,7 @@ import { useNow } from "@/components/use-now";
 import { draftLabels, goesOutAt, missedTime, wasDueAt } from "@/lib/campaign-overview";
 import { approvalPath, askAboutDraftPath, campaignPath, draftEditorPath } from "@/lib/console-links";
 import { draftShape, sendVerb } from "@/lib/draft-identity";
+import { platformName } from "@/lib/publication-labels";
 import {
   approvalLevel, approvalOptions, connected, focusCampaign, reachApps, reachNames, rulesLine, sharedApprovalLevel, unconnected,
   type ApprovalLevel, type FirstApproval, type FirstSessionState, type SessionCampaign, type TipName,
@@ -392,8 +393,8 @@ function wentOutAt(at: Date, now: number) {
  * and the browser's first render leave it out and agree. Approved by the person, it says so; let through by the ground
  * rules, it says it went out on its own and why.
  */
-function outLine({ status, at, sentAt, by, person }: Pick<FirstApproval, "status" | "at" | "sentAt" | "by" | "person">,
-  now: number | null) {
+function outLine({ status, at, sentAt, by, person, platform, inReview }: Pick<FirstApproval, "status" | "at" | "sentAt" | "by"
+  | "person" | "platform" | "inReview">, now: number | null) {
   // The owner posts this one from their own account: OMA never sends it, so it never "goes out".
   if (person) {
     if (status === "published") {
@@ -403,7 +404,10 @@ function outLine({ status, at, sentAt, by, person }: Pick<FirstApproval, "status
       : youPostApproved;
   }
   const own = by === "auto" ? " on its own" : "";
-  const sentence = status === "published" ? `It went out${own}${sentAt && now !== null ? " " + wentOutAt(new Date(sentAt), now) : ""}`
+  const sent = sentAt && now !== null ? " " + wentOutAt(new Date(sentAt), now) : "";
+  // A directory listing OMA sent waits for the directory's review until a check finds it live.
+  const sentence = status === "published" && inReview ? `OMA sent it${own}${sent}. It waits for ${platformName(platform)}’s review`
+    : status === "published" ? `It went out${own}${sent}`
     : status === "publishing" ? `It’s going out${own} now`
     : !at ? `It goes out${own} in a few minutes`
     : now === null ? ""

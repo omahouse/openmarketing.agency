@@ -12,6 +12,7 @@ import { campaignBoard } from "@/lib/server/campaign-blockers";
 import { campaignState } from "@/lib/server/first-session";
 import { listWorkspaceTasks } from "@/lib/server/workspace-tasks";
 import { maintenanceBoard } from "@/lib/incidents";
+import { sentListing } from "@/lib/publication-labels";
 
 const day = 86_400_000;
 
@@ -44,6 +45,7 @@ export async function readReplyData(now = Date.now()): Promise<ReplyData> {
       title: item.title || item.excerpt.slice(0, 120), at: item.at, url: item.url || null,
       ...(item.note && { note: item.note }),
       ...(item.delivery === "person" && { person: true as const }),
+      ...(sentListing(item) && { inReview: true as const }),
     })),
     tasks,
     unreadCampaigns: calendar.unavailableCampaigns,

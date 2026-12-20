@@ -6,7 +6,7 @@
 import type { BlockQuestion } from "./block-questions";
 import { answersSomeone, draftHeadline, draftPlace, draftShape } from "./draft-identity";
 import { agentRole } from "./onboarding-progress";
-import { platformName } from "./publication-labels";
+import { platformName, sentListing, sentListingLine } from "./publication-labels";
 import type { CampaignPublication } from "./server/agent-publications";
 import type { TeamStateItem } from "./server/agent-workspace";
 import type { CampaignActivityEntry } from "./server/campaign-activity";
@@ -57,8 +57,8 @@ export type ListingAsk = {
   questions: string[];
   /** Each listing waiting on answers, with its directory and the questions it asked. */
   listings: { id: string; revision: number; platform: string; questions: string[] }[];
-  /** Every directory the campaign is listing on, with where it stands. */
-  directories: { id: string; name: string; state: "done" | "you" | "queued" | "failed" }[];
+  /** Every directory the campaign is listing on, with where it stands; sent: it waits for the directory's review. */
+  directories: { id: string; name: string; state: "done" | "sent" | "you" | "queued" | "failed" }[];
   message: string;
 };
 
@@ -70,7 +70,7 @@ export function listingAsk(publications: CampaignPublication[]): ListingAsk | un
   const directories = publications.filter(({ kind }) => submissions.has(kind)).map((item) => ({
     id: item.id,
     name: platformName(item.platform),
-    state: item.status === "published" || item.alreadyListed ? "done" as const
+    state: sentListing(item) ? "sent" as const : item.status === "published" || item.alreadyListed ? "done" as const
       : item.needsInput || item.needsPassword || item.personStep || item.blocked || item.status === "pending_approval" ? "you" as const
         : item.status === "failed" && !item.skipped ? "failed" as const : "queued" as const,
   }));
@@ -313,7 +313,8 @@ export function wentOutToday(publications: CampaignPublication[], now = new Date
     const at = item.status === "published" ? validDate(item.result?.publishedAt) : null;
     if (!at || daysFrom(at, now) !== 0) return [];
     const name = platformName(item.platform);
-    const title = item.kind === "directory-listing" ? `Listed on ${name}`
+    // A listing sent through the directory's form waits for its review until a check finds it live.
+    const title = item.kind === "directory-listing" ? (sentListing(item) ? sentListingLine(name) : `Listed on ${name}`)
       : item.kind === "product-launch" ? `Launched on ${name}` : draftLabels(item).title;
     return [{ at, item: { id: item.id, platform: item.platform, title, time: clock.format(at), url: item.result?.url ?? "",
       ...(item.result?.note && { note: item.result.note }) } }];

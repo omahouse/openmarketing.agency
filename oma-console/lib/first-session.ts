@@ -44,6 +44,8 @@ export type ShortPublication = {
   person?: true;
   /** The live post, once there is one. */
   url?: string;
+  /** A directory listing OMA sent that waits for the directory's review: no check has found it live yet. */
+  inReview?: true;
 };
 
 /** The first publication approved: by the person, or on its own because the ground rules let it go out unasked. */
@@ -266,6 +268,8 @@ export function firstSessionThread(state: FirstSessionState): ThreadMessage[] {
       paragraphs: [!state.approved
         ? "Here’s your first draft. Every draft reaches you like this: shown the way it will look, before anything goes out."
         : state.approved.by === "person" ? "Your first draft:"
+        : state.approved.status === "published" && state.approved.inReview
+          ? "Your first draft was sent on its own, as your ground rules allow:"
         : state.approved.status === "published" ? "Your first draft went out on its own, as your ground rules allow:"
         : "Your first draft goes out on its own, as your ground rules allow:"],
       program: blocks(`DraftPreview(${quote(shown.campaignId)}, ${quote(shown.id)})`,

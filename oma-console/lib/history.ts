@@ -6,7 +6,7 @@
 import { z } from "zod";
 
 import { deliveryCardPublication, taskTitle } from "./campaign-overview";
-import { platformName } from "./publication-labels";
+import { platformName, sentListing } from "./publication-labels";
 import { publicationNoteField, publishedNote } from "./publication-note";
 
 export const historyEvents = ["approved", "posted", "opened_pull_request", "failed", "dropped", "rejected", "cancelled",
@@ -20,11 +20,14 @@ const publication = z.object({
   account: z.object({ id: z.string().optional(), name: z.string().optional(), handle: z.string().optional() }).nullish(),
   title: z.string().nullish(), excerpt: z.string().nullish(), url: z.string().nullish(),
   schedule_version: z.number().int().nonnegative().optional(),
+  // A directory listing that went out: only sent until a check finds it live on the directory.
+  listing_state: z.enum(["sent", "live"]).nullish(),
 }).transform((value) => ({
   id: value.id, revision: value.revision, status: value.status, kind: value.kind ?? "post", platform: value.platform ?? "",
   account: value.account?.name || value.account?.handle || value.account?.id || "", title: value.title ?? "",
   excerpt: value.excerpt ?? "", url: /^https:\/\//.test(value.url ?? "") ? value.url! : "",
   scheduleVersion: value.schedule_version ?? 0,
+  ...(value.listing_state && { listingState: value.listing_state }),
 }));
 
 const task = z.object({
@@ -103,16 +106,20 @@ export function historyWhat(item: HistoryItem, posts?: HistoryPosts): string {
   return short ? `the ${where} “${short}”` : `the ${where}`;
 }
 
+/** A directory listing OMA sent that its directory may still review: no check has found it live yet. */
+const sentOnly = (item: HistoryItem) => item.event === "posted" && Boolean(item.publication && sentListing(item.publication));
+
 /** The row as one sentence, with the detail under it (a reason, an answer, a summary) kept apart. */
 export function historySentence(item: HistoryItem, viewer: Viewer, posts?: HistoryPosts) {
   const who = historyWho(item, viewer);
   const automatic = item.event === "approved" && item.actor === "oma";
-  const verb = automatic ? "approved" : verbs[item.event];
+  const verb = automatic ? "approved" : sentOnly(item) ? "sent" : verbs[item.event];
   const tail = automatic ? " by itself, as the campaign’s settings say" : item.event === "resolved" ? " by itself" : "";
   return `${who} ${verb} ${historyWhat(item, posts)}${tail}`.trim();
 }
 
 export function historyDetail(item: HistoryItem) {
+  if (sentOnly(item)) return `Waiting for ${platformName(item.publication!.platform)}’s review.`;
   if (item.event === "finished") return item.task?.askedByPerson ? "You asked for this." : item.task?.summary ?? "";
   if (item.event === "answered") return item.reason.replace(/^Chose: /, "");
   if (["rejected", "cancelled", "skipped", "failed", "dropped", "resolved"].includes(item.event)) return item.reason;
@@ -138,7 +145,9 @@ export function historyAction(item: HistoryItem, links: { approval: (campaign: s
     if (post.status === "stopped") return { kind: "restore", label: "Put back" };
     if (post.status === "approved") return { kind: "cancel", label: "Cancel" };
     if (post.status === "pending_approval") return { kind: "review", label: "Review" };
-    if (post.status === "published" && post.url) return { kind: "view", label: "View live", href: post.url };
+    if (post.status === "published" && post.url) {
+      return { kind: "view", label: sentListing(post) ? "See what OMA sent" : "View live", href: post.url };
+    }
     if (post.status === "failed") return { kind: "open", label: "Open", href: links.approval(item.campaignId, post.id) };
     return null;
   }

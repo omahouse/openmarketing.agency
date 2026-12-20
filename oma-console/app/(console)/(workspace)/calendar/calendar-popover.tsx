@@ -17,6 +17,7 @@ import { OmaIcon } from "@/components/oma-icons";
 import { PublicationNote } from "@/components/publication-note";
 import { SkipDraft } from "@/components/skip-draft";
 import { approvalPath } from "@/lib/console-links";
+import { sentListing } from "@/lib/publication-labels";
 import { deliveryLabels, deliveryStatus, type DeliveryState } from "@/lib/delivery-state";
 import type { CalendarPublication } from "@/lib/server/agent-publications";
 import { remadeLine } from "@/lib/skip-reasons";
@@ -43,8 +44,10 @@ const statusWords: Record<CalendarPublication["status"], string> = {
   published: "Published", failed: "Blocked",
 };
 /** Its status in a word or two. One the owner posts is never "Approved" to go out on its own: "You post it". An
- * approved one says where its delivery stands: Queued, Held, Going out or Blocked. */
+ * approved one says where its delivery stands: Queued, Held, Going out or Blocked. A directory listing OMA sent is only
+ * sent until a check finds it live. */
 export const statusLabel = (item: CalendarPublication) => (personPosts(item) && youPostStatus(item.status))
+  || (sentListing(item) && "Sent · in review")
   || (item.deliveryState ? deliveryLabels[item.deliveryState as DeliveryState] : statusWords[item.status]);
 
 /** "Mar 7, Mon · 9:45 AM", the field's way. */
@@ -255,7 +258,8 @@ export function CalendarPopover({ item, look, zone, formats, anchor, onClose }: 
       {item.status === "pending_approval" && <Link className="cal-btn" data-tone="ink" href={approvalPath(item.campaignId, item.id)}>
         <OmaIcon name="check14" />Review and approve</Link>}
       {person && item.status === "approved" && <Link className="cal-btn" data-tone="ink" href={approvalPath(item.campaignId, item.id)}>Post it yourself</Link>}
-      {status === "published" && item.url && <a className="cal-btn" data-tone="ink" href={item.url} target="_blank" rel="noreferrer">View post ↗</a>}
+      {status === "published" && item.url && <a className="cal-btn" data-tone="ink" href={item.url} target="_blank" rel="noreferrer">
+        {sentListing(item) ? "See what OMA sent" : "View post"} ↗</a>}
     </div>}
     {problem && <p role="alert" className="ds-problem">{problem}</p>}
   </div>;
