@@ -1,5 +1,5 @@
-"""History shows who did what, newest first: a stopped post is kept and can be put back, and only the team's work
-and people's answers come from the board, not OMA's own upkeep."""
+"""History shows who did what, newest first: a stopped post is kept and can be put back, and from the board only
+people's answers come, never OMA's own cards."""
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -136,28 +136,20 @@ def _card(conn, title: str, *, assignee: str, created_by: str, summary: str | No
     return task
 
 
-def test_the_board_gives_team_work_and_answers_but_not_omas_upkeep(home, clock):
+def test_the_board_gives_only_peoples_answers_not_omas_own_cards(home, clock):
     with connect_closing(board="campaign-demo") as conn:
-        made = _card(conn, "Write the launch guide", assignee="demo__writer", created_by="demo__orchestrator",
-                     summary="A guide for the launch.")
-        asked = _card(conn, "Post the three waiting videos", assignee="demo__orchestrator", created_by="default")
-        _card(conn, "Follow up on completed task t_1", assignee="demo__orchestrator", created_by="oma-completion-follow-up")
-        _card(conn, "Plan the week", assignee="demo__orchestrator", created_by="demo__orchestrator")
+        _card(conn, "Write the launch guide", assignee="demo__writer", created_by="demo__orchestrator",
+              summary="A guide for the launch.")
+        _card(conn, "Post the three waiting videos", assignee="demo__orchestrator", created_by="default")
         _card(conn, "Publish publication abc", assignee="demo__publisher", created_by="oma-publications")
         waiting = kanban_db.create_task(conn, title="Connect YouTube", assignee="demo__analyst",
                                         created_by="demo__orchestrator")
         kanban_db.add_comment(conn, waiting, "owner@example.com", 'Chose: "Done"')
         kanban_db.add_comment(conn, waiting, connect_waits.AUTHOR, "YouTube is connected to the campaign now.")
         kanban_db.add_comment(conn, waiting, "demo__analyst", "Checked the channel.")
-    rows = history.campaign_history(home)["items"]
-    found = {(row["event"], row["actor"], row["task"]["title"]) for row in rows}
-    assert found == {("finished", "oma", "Write the launch guide"), ("finished", "oma", "Post the three waiting videos"),
-                     ("answered", "person", "Connect YouTube"), ("resolved", "oma", "Connect YouTube")}
-    by_id = {row["task"]["id"]: row for row in rows if row["event"] == "finished"}
-    assert (by_id[made]["task"]["role"], by_id[made]["task"]["summary"], by_id[made]["task"]["asked_by_person"]) \
-        == ("writer", "A guide for the launch.", False)
-    assert by_id[asked]["task"]["asked_by_person"] is True
-    answer = next(row for row in rows if row["event"] == "answered")
+    [answer] = history.campaign_history(home)["items"]
+    assert (answer["event"], answer["actor"], answer["task"]["id"], answer["task"]["title"]) \
+        == ("answered", "person", waiting, "Connect YouTube")
     assert (answer["by"], answer["reason"]) == ("owner@example.com", 'Chose: "Done"')
 
 
