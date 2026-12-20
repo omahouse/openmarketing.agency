@@ -82,6 +82,36 @@ def test_inbox_returns_link_and_code_only_from_the_authenticated_directory(tmp_p
         web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, 0, gmail=gmail)
 
 
+def test_mail_naming_the_directory_from_another_domain_is_reported_not_opened(tmp_path):
+    since = int(time()) - 60
+    at = int(time())
+    # The directory mails from its parent brand: it names the directory, but its domain isn't the directory's.
+    parent = _message('Confirm your account at SaaS AI Tools: <a href="https://saasgems.com/confirm?k=1">Confirm</a> '
+                      "Your code is 551122", sender="SaaS AI Tools <hello@saasgems.com>", dmarc="saasgems.com",
+                      received=at)
+    gmail = Gmail([parent])
+    result = web.directory_inbox(tmp_path, "saasaitools-com", EMAIL, since, gmail=gmail)
+    assert result["found"] is False and result["mismatch"] == [{"from": "hello@saasgems.com", "received_at": at}]
+    assert "saasgems.com/confirm" not in str(result) and "551122" not in str(result), "never its link or code"
+    assert "from:saasaitools.com" in gmail.queries[0]
+    assert gmail.queries[1] == f'{{"SaaS AI Tools" saasaitools.com}} to:"{EMAIL}" after:{since}'
+    # Mail that doesn't name the directory, or that came before the step, is not about it.
+    unrelated = _message("Your code is 551122", sender="Shop <hi@shop.example>", dmarc="shop.example")
+    early = _message("SaaS AI Tools: your code is 551122", sender="SaaS AI Tools <hello@saasgems.com>",
+                     dmarc="saasgems.com", received=since - 10)
+    result = web.directory_inbox(tmp_path, "saasaitools-com", EMAIL, since, gmail=Gmail([unrelated, early]))
+    assert result["found"] is False and "mismatch" not in result
+    # Trusted mail still wins, and a sender failing its check on the directory's own domain is reported too.
+    own = _message('SaaS AI Tools <a href="https://saasaitools.com/confirm?k=2">Confirm</a>',
+                   sender="SaaS AI Tools <hi@saasaitools.com>", dmarc="saasaitools.com")
+    assert web.directory_inbox(tmp_path, "saasaitools-com", EMAIL, since, gmail=Gmail([parent, own]))["links"] \
+        == ["https://saasaitools.com/confirm?k=2"]
+    spoofed = _message('SaaS AI Tools <a href="https://saasaitools.com/confirm?k=3">Confirm</a>',
+                       sender="SaaS AI Tools <hi@saasaitools.com>", dmarc="saasaitools.com", auth=False, received=at)
+    assert web.directory_inbox(tmp_path, "saasaitools-com", EMAIL, since, gmail=Gmail([spoofed]))["mismatch"] \
+        == [{"from": "hi@saasaitools.com", "received_at": at}]
+
+
 def test_code_extraction_ignores_words_and_ambiguity():
     assert web._code("Enter 123456 is your verification code") == "123456"
     assert web._code("Please CONFIRM your account") is None
