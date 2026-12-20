@@ -26,3 +26,46 @@ export function calendarGrid(month: string) {
   const days = Array.from({ length: 42 }, (_, offset) => new Date(start + offset * DAY).toISOString().slice(0, 10));
   return { days, start: new Date(start - DAY).toISOString(), end: new Date(start + 43 * DAY).toISOString() };
 }
+
+const dayPattern = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
+/** The Monday on or before a `YYYY-MM-DD` day. */
+function mondayOf(day: string) {
+  const time = Date.parse(`${day}T00:00:00Z`);
+  return isoDay(time - ((new Date(time).getUTCDay() + 6) % 7) * DAY);
+}
+
+/**
+ * The week a calendar shows, as its Monday: `?week=` (any day of it), else the first week of `?month=`, else the week
+ * of `today` (the reader's own day when the browser said it, else UTC's).
+ */
+export function weekParam(week: string | undefined, month: string | undefined, today: string) {
+  // A day the calendar doesn't have, such as Feb 31, would roll over into March: it falls back to today's week.
+  if (week && dayPattern.test(week) && isoDay(Date.parse(`${week}T00:00:00Z`)) === week) return mondayOf(week);
+  if (month && monthPattern.test(month)) return mondayOf(`${month}-01`);
+  return mondayOf(today);
+}
+
+/** The week before or after, as its Monday. */
+export function shiftWeek(week: string, by: number) {
+  return isoDay(Date.parse(`${week}T00:00:00Z`) + by * 7 * DAY);
+}
+
+/** A week's seven days, Monday first, and the range to read: one extra day either side for every time zone. */
+export function weekGrid(week: string) {
+  const start = Date.parse(`${week}T00:00:00Z`);
+  const days = Array.from({ length: 7 }, (_, offset) => isoDay(start + offset * DAY));
+  return { days, start: new Date(start - DAY).toISOString(), end: new Date(start + 8 * DAY).toISOString() };
+}
+
+/** The mini month's Monday-first weeks for a `YYYY-MM` month: whole weeks, from the one holding the 1st. */
+export function miniMonth(month: string) {
+  const first = mondayOf(`${month}-01`);
+  const [year, index] = month.split("-").map(Number);
+  const last = Date.UTC(year, index, 0);
+  const weeks: string[][] = [];
+  for (let start = Date.parse(`${first}T00:00:00Z`); start <= last; start += 7 * DAY) {
+    weeks.push(Array.from({ length: 7 }, (_, offset) => isoDay(start + offset * DAY)));
+  }
+  return weeks;
+}

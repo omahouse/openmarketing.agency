@@ -14,6 +14,8 @@ export type ChatAbout = {
   prefix: string;
   /** Changes each time it's asked for, so asking again about the same draft brings the chip back. */
   key: number;
+  /** Words put in the box with it, such as what the owner typed in the calendar's "How should OMA unblock this?". */
+  text?: string;
 };
 
 export type CampaignChat = {
@@ -49,6 +51,14 @@ export type CampaignChat = {
   face?: string;
   /** The saved chats to pick from and "New chat" under the title, as the workspace chat beside each page has them. */
   history?: boolean;
+  /**
+   * The workspace chat beside a page, as the console's shell holds it: OMA's mark and name in a one-row header with
+   * New chat, Chat history, Expand and Close, a greeting with requests to start from while it is empty, and the saved
+   * chats in the panel itself. `page` names the page it sits beside ("Campaigns"), `name` whom it greets. On the chat's
+   * own page (`mode: "page"`) the same chat takes the screen: a centred column, the greeting in the middle, the history
+   * as a dropdown under its button.
+   */
+  side?: { mode: "panel" | "page"; page?: string; name?: string; expandHref?: string; close?: () => void };
 };
 
 export const CampaignChatContext = createContext<CampaignChat | null>(null);

@@ -1,0 +1,71 @@
+/* The chat page's left column (see chat-campaigns.tsx), as the full-page chat draws it at 280 wide. */
+
+.chat-camps { display: flex; flex-direction: column; padding: 28px 24px 28px 20px; background: transparent; font-family: Figtree, system-ui, sans-serif; }
+
+.chat-camp-top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-left: 4px;
+  padding: 16px 16px 29px 8px;
+  border-bottom: 1px solid #ececec;
+}
+.chat-camp-eyebrow {
+  display: flex; align-items: center; gap: 6px; margin: 0;
+  color: #9aa3aa; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; line-height: normal; text-transform: uppercase;
+}
+.chat-camp-eyebrow svg { color: #7a848c; }
+.chat-camp-top h2 { margin: 0 0 18px; color: #14232e; font-size: 14px; font-weight: 600; line-height: normal; }
+.chat-camp-top h2 a { color: inherit; text-decoration: none; }
+.chat-camp-top h2 a:hover { text-decoration: underline; }
+.chat-camp-meta { display: flex; align-items: center; gap: 12px; }
+.chat-camp-word {
+  padding: 4px 10px; border: 1px solid #c7d9ff; border-radius: 999px; background: #e0ebff;
+  color: #2659d9; font-size: 11px; font-weight: 700; line-height: normal;
+}
+/* A campaign's word in its own colour: the soft fill, a line a little stronger, the word in its deep shade. */
+.chat-camp-word[data-tint] {
+  border-color: color-mix(in srgb, var(--harbor-dot) 45%, #fff); background: var(--harbor-row); color: var(--harbor-ink);
+}
+.chat-camp-faces { display: flex; align-items: center; }
+.chat-camp-faces > * {
+  box-sizing: border-box; width: 22px; height: 22px; margin-right: -7px; border: 1.5px solid #fff; border-radius: 11px; background: #fff;
+}
+.chat-camp-more {
+  display: flex; align-items: center; justify-content: center; margin-right: 0; border: 1px solid #e6e6e6;
+  color: #14232e; font-size: 10px; font-weight: 700;
+}
+.chat-camp-stats { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.chat-camp-stats li { display: flex; align-items: center; gap: 4px; color: #6b7680; font-size: 13px; font-weight: 600; line-height: normal; }
+.chat-camp-stats svg { color: #7a848c; }
+
+.chat-camp-list { display: flex; flex-direction: column; gap: 4px; padding: 26px 0 16px; }
+.chat-camp-list header { display: flex; align-items: center; gap: 8px; }
+.chat-camp-list h2 { flex: 1; margin: 0; color: #14232e; font-size: 14px; font-weight: 600; line-height: normal; }
+.chat-camp-live { display: flex; align-items: center; gap: 5px; color: #21a873; font-size: 12px; font-weight: 600; }
+.chat-camp-live span { width: 7px; height: 7px; border-radius: 50%; background: #21a873; animation: chat-camp-live 2s ease-in-out infinite; }
+@keyframes chat-camp-live { 50% { opacity: 0.35; } }
+.chat-camp-list ul { margin: 0; padding: 0; list-style: none; }
+.chat-camp-list li + li { border-top: 1px solid #f0ede8; }
+.chat-camp-list li a { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; color: inherit; text-decoration: none; }
+.chat-camp-list li:last-child a { padding-bottom: 0; }
+.chat-camp-list li a:hover strong { text-decoration: underline; }
+.chat-camp-row { display: flex; align-items: center; gap: 8px; }
+.chat-camp-row strong {
+  flex: 1; min-width: 0; overflow: hidden; color: #14232e; font-size: 13px; font-weight: 600; line-height: normal;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.chat-camp-state {
+  display: flex; flex: none; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px;
+  color: #14232e; font-size: 11px; font-weight: 500; line-height: normal;
+}
+.chat-camp-state span { width: 6px; height: 6px; border-radius: 50%; }
+.chat-camp-state[data-state="needs"] { background: #fcefc4; }
+.chat-camp-state[data-state="needs"] span { background: #e3a92b; }
+.chat-camp-state[data-state="working"] { background: #dce9f6; }
+.chat-camp-state[data-state="working"] span { background: #3366f0; }
+.chat-camp-state[data-state="scheduled"] { background: #d7eedc; }
+.chat-camp-state[data-state="scheduled"] span { background: #3f9a5c; }
+.chat-camp-doing { color: #6b7680; font-size: 12px; font-weight: 400; line-height: 17px; }
+
+@media (prefers-reduced-motion: reduce) { .chat-camp-live span { animation: none; } }

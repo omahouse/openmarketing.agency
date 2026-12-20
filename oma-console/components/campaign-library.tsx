@@ -1,4 +1,4 @@
-/** The campaigns page: every saved campaign as a card, filtered by whether it's running. */
+/** The campaigns page: every saved campaign as a card, filtered by whether it's running and found by search. */
 
 "use client";
 
@@ -7,9 +7,12 @@ import Link from "next/link";
 import { ArrowRight, Bot, ClipboardList, Info, Link2 } from "lucide-react";
 
 import type { changeCampaignRunAction } from "@/app/actions/workspace";
-import { campaignTone, campaignWord } from "@/app/onboarding/campaign-look";
-import { HarborWord, CrewStack, Cushion } from "@/components/design-system";
+import { campaignWord } from "@/app/onboarding/campaign-look";
+import { CrewStack, Cushion } from "@/components/design-system";
+import { OmaIcon } from "@/components/oma-icons";
 import { OnboardingBanner } from "@/components/onboarding-banner";
+import { campaignTone } from "@/lib/campaign-tone";
+import { platformName, platformTile } from "@/lib/platform-look";
 import type { CampaignKanbanStatus } from "@/lib/server/agent-workspace";
 import type { OnboardingProgress } from "@/lib/server/onboarding-progress";
 
@@ -22,6 +25,8 @@ export type SavedCampaignSummary = {
   agentCount: number;
   /** Its agents' roles with the lead first, such as ["Team lead", "Outreach researcher"], as onboarding's plan shows them. */
   team?: string[];
+  /** Where it posts, sends or publishes, such as ["instagram", "tiktok"], from its saved publications. */
+  channels?: string[];
   /** The lifecycle label: Running, Paused, Pausing…, Draft or Setup incomplete. */
   status: string;
   installed: boolean;
@@ -37,13 +42,12 @@ export type SavedCampaignSummary = {
 type Filter = "all" | "running" | "paused";
 type Draft = "preparing" | "briefed" | "waiting";
 const draftText: Record<Draft, string> = {
-  preparing: "Your agents are preparing this campaign.",
-  briefed: "Its agents are briefed. It installs with the other campaigns.",
-  waiting: "Waiting its turn in onboarding.",
+  preparing: "OMA is setting this campaign up.",
+  briefed: "It's set up and starts with the other campaigns.",
+  waiting: "Waiting its turn in setup.",
 };
 /** Pauses or resumes a campaign: the server action, passed down by the page. */
 type ChangeRun = typeof changeCampaignRunAction;
-
 
 const newCampaign = "/dashboard?chat=new";
 
@@ -56,14 +60,17 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
   changeRun?: ChangeRun;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [progress, setProgress] = useState<OnboardingProgress>();
   const drafts = draftCampaigns(progress);
   const running = saved?.filter(({ status }) => status === "Running") ?? [];
+  const words = query.trim().toLowerCase();
   // Running campaigns come first. The sort is stable, so each group keeps the agent's saved order.
   const shown = (saved ?? []).filter(({ status }) => filter === "all" || (filter === "running") === (status === "Running"))
+    .filter(({ name, description }) => !words || `${name} ${description}`.toLowerCase().includes(words))
     .sort((a, b) => Number(b.status === "Running") - Number(a.status === "Running"));
   const tabs: { id: Filter; label: string; count: number }[] = [
-    { id: "all", label: "All", count: saved?.length ?? 0 },
+    { id: "all", label: "My campaign", count: saved?.length ?? 0 },
     { id: "running", label: "Running", count: running.length },
     { id: "paused", label: "Paused", count: (saved?.length ?? 0) - running.length },
   ];
@@ -74,14 +81,10 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
     <div className="camp-page">
       <header className="camp-head">
         <div className="camp-title">
-          <h1>Campaigns</h1>
-          <p>Plan work, configure your agents, and review what’s ready to deploy.</p>
+          <h1><OmaIcon name="railCampaigns" />Campaigns</h1>
+          <p>See what’s running, explore campaign ideas, or start your own with OMA.</p>
         </div>
-        <div className="camp-head-actions">
-          <Cushion asChild tone="peach">
-            <Link href={newCampaign} scroll={false}><Plus size={18} />New campaign</Link>
-          </Cushion>
-        </div>
+        <Link className="camp-new-button" href={newCampaign} scroll={false}><OmaIcon name="plus" />New campaign</Link>
       </header>
 
       {onboarding && <OnboardingBanner campaignNames={Object.fromEntries((saved ?? []).map(({ id, name }) => [id, name]))}
@@ -95,29 +98,35 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
               <div role="tablist" aria-label="Filter campaigns" className="camp-tabs">
                 {tabs.map(({ id, label, count }) => (
                   <button key={id} type="button" role="tab" aria-selected={filter === id} aria-controls="campaign-cards"
-                    className={filter === id ? "ds-cushion" : undefined} onClick={() => setFilter(id)}>
+                    data-empty={count === 0 || undefined} onClick={() => setFilter(id)}>
                     {label} {count}
                   </button>
                 ))}
               </div>
-              {brands.length === 1 && (
-                <span className="camp-scope">
-                  All for <Link href="/brand">{brands[0].name}</Link>
-                  {playbooks.length === 1 && <> · <Link href="/brand/playbook">{playbooks[0].name}</Link></>}
-                </span>
-              )}
+              <label className="camp-search">
+                <OmaIcon name="search18" />
+                <span className="sr-only">Search campaigns</span>
+                <input type="search" placeholder="Search…" value={query} onChange={(event) => setQuery(event.target.value)} />
+              </label>
             </div>
+          )}
+          {brands.length === 1 && saved.length > 0 && (
+            <p className="camp-scope">
+              All for <Link href="/brand">{brands[0].name}</Link>
+              {playbooks.length === 1 && <> · <Link href="/brand/playbook">{playbooks[0].name}</Link></>}
+            </p>
           )}
           <div id="campaign-cards" className="camp-grid" role={saved.length ? "tabpanel" : undefined}>
             {shown.map((campaign) => (
-              <CampaignCard key={campaign.id} campaign={campaign} index={saved.indexOf(campaign)} changeRun={changeRun}
-                draft={drafts?.get(campaign.id)} />
+              <CampaignCard key={campaign.id} campaign={campaign} changeRun={changeRun} draft={drafts?.get(campaign.id)} />
             ))}
-            <Link href={newCampaign} scroll={false} className="camp-new">
-              <span className="camp-new-icon"><Plus size={28} /></span>
+            {saved.length === 0 && <Link href={newCampaign} scroll={false} className="camp-new">
+              <span className="camp-new-icon"><OmaIcon name="plus" /></span>
               <span className="camp-new-label">New campaign</span>
               <span className="camp-new-hint">Tell Orca the goal. The agents plan the rest.</span>
-            </Link>
+            </Link>}
+            {saved.length > 0 && shown.length === 0 && <p className="camp-none">
+              {words ? `No campaign matches “${query.trim()}”.` : "No campaigns here yet."}</p>}
           </div>
         </>
       ) : (
@@ -154,48 +163,64 @@ function unique<T extends { id: string }>(items: (T | undefined)[] | undefined) 
   return [...new Map((items ?? []).filter((item): item is T => Boolean(item)).map((item) => [item.id, item])).values()];
 }
 
-function Plus({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"
-      strokeLinejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-  );
-}
-
-function CampaignCard({ campaign, index, changeRun, draft }: {
-  campaign: SavedCampaignSummary; index: number; changeRun?: ChangeRun; draft?: Draft;
-}) {
-  const { name, description, notice, agentCount, team, status, kanban } = campaign;
-  const tone = campaignTone(index);
+function CampaignCard({ campaign, changeRun, draft }: { campaign: SavedCampaignSummary; changeRun?: ChangeRun; draft?: Draft }) {
+  const { id, name, description, notice, agentCount, team, channels = [], status, kanban } = campaign;
+  const tone = campaignTone(campaign);
   const running = status === "Running";
   return (
-    <article className="camp-card" data-draft={draft}>
-      <div className="camp-band" data-tint={tone}>
-        <span className="camp-status">
-          {draft
-            ? <span className="camp-pill" data-state="draft">
-              {draft === "preparing" && <span className="ds-ring" style={{ "--ring-size": "11px" } as CSSProperties} aria-hidden="true" />}Draft
-            </span>
-            : running
-              ? <span className="camp-pill" data-state="running"><span className="camp-live" />Running</span>
-              : <span className="camp-pill">{status}</span>}
-        </span>
-        <span className="camp-hop"><span className="ds-wake"><HarborWord word={campaignWord(name, description)} tone={tone} /></span></span>
+    <article className="camp-card" data-tint={tone} data-draft={draft} data-status={running ? "running" : status.toLowerCase()}>
+      <div className="camp-band">
+        <span className="camp-word" aria-hidden="true">{campaignWord(name, description)}</span>
+        {/* A campaign OMA is still setting up has a light passing over it. */}
+        {draft && <span className="camp-shimmer" aria-hidden="true" />}
+        <span className="sr-only">{draft ? "Being set up" : status}</span>
       </div>
       <div className="camp-body">
-        <h3>{name}</h3>
-        {description && <p className="camp-description">{description}</p>}
-        {notice && <p className="camp-notice"><Info size={15} strokeWidth={2.4} aria-hidden="true" />{notice}</p>}
-        {team?.length ? <CampaignTeam team={team} />
-          : <span className="camp-crew">{agentCount === 0 ? "No agents yet" : `${agentCount} ${agentCount === 1 ? "agent" : "agents"}`}</span>}
-        <TaskBar kanban={kanban} />
+        <div className="camp-copy">
+          <h3><Link href={"/campaigns/" + id}>{name}</Link></h3>
+          {description && <p className="camp-description">{description}</p>}
+          {notice && <p className="camp-notice"><Info size={15} strokeWidth={2.4} aria-hidden="true" />{notice}</p>}
+          <div className="camp-groups">
+            <div className="camp-group">
+              <span className="camp-label">{draft ? "TOOLS" : "CHANNELS"}</span>
+              <span className="camp-channels">
+                {draft || !channels.length
+                  ? [0, 1, 2].map((slot) => <span key={slot} className="camp-slot" aria-hidden="true" />)
+                  : channels.slice(0, 6).map((platform) => (
+                    // eslint-disable-next-line @next/next/no-img-element -- a platform tile from public/
+                    <img key={platform} src={platformTile({ platform, kind: "post" })} alt={platformName(platform)} title={platformName(platform)}
+                      width={24} height={24} />
+                  ))}
+                {!draft && !channels.length && <span className="sr-only">No channels yet</span>}
+              </span>
+            </div>
+            <div className="camp-group">
+              <span className="camp-label">AGENTS</span>
+              {team?.length ? <span className="camp-team"><CrewStack roles={team.slice(0, 3)} label={team.join(", ")} />
+                <span className="sr-only">{team.length} {team.length === 1 ? "agent" : "agents"}</span></span>
+                : <span className="camp-crew">{agentCount === 0 ? "No agents yet" : `${agentCount} ${agentCount === 1 ? "agent" : "agents"}`}</span>}
+            </div>
+          </div>
+        </div>
         {draft ? (
-          <p className="camp-draft" role="status">
-            {draftText[draft]} You can open it once it’s set up.
+          <p className="camp-foot camp-drafting" role="status" title={draftText[draft]}>
+            <OmaIcon name="planning" className="camp-spin" />Drafting starts after setup
+            <span className="sr-only">. {draftText[draft]} You can open it once it’s set up.</span>
           </p>
+        ) : running ? (
+          <div className="camp-foot">
+            <TaskBar kanban={kanban} tone={tone} />
+            <div className="camp-foot-line">
+              <span>{managing(team)}</span>
+              {changeRun && campaign.revision ? <RunControl campaign={campaign} changeRun={changeRun} /> : null}
+            </div>
+          </div>
         ) : (
-          <div className="camp-actions">
-            {changeRun && campaign.revision ? <RunControl campaign={campaign} changeRun={changeRun} /> : null}
-            <Cushion asChild tone="navy" size="sm" className="camp-open"><Link href={"/campaigns/" + campaign.id}>Open campaign</Link></Cushion>
+          <div className="camp-foot camp-foot-line">
+            {changeRun && campaign.revision ? <RunControl campaign={campaign} changeRun={changeRun} />
+              : <Link className="camp-go" href={"/campaigns/" + id}>Open campaign<OmaIcon name="arrowRight" /></Link>}
+            {kanban && kanban.state !== "ready" || (kanban?.state === "ready" && !Object.values(kanban.counts).some(Boolean))
+              ? <TaskBar kanban={kanban} tone={tone} /> : null}
           </div>
         )}
       </div>
@@ -203,23 +228,23 @@ function CampaignCard({ campaign, index, changeRun, draft }: {
   );
 }
 
+/** "Team lead is managing Social writer, Scout and 1 more". */
+function managing(team?: string[]) {
+  if (!team?.length) return "OMA is running it";
+  const [lead, ...rest] = team;
+  if (!rest.length) return `${lead} is running it`;
+  const named = rest.slice(0, 2);
+  const more = rest.length - named.length;
+  return `${lead} is managing ${more ? `${named.join(", ")} and ${more} more` : named.join(" and ")}`;
+}
+
 const kanbanMessages = {
   unconfigured: "No board configured", missing: "Board not found", ambiguous: "Board name matches multiple boards",
   unavailable: "Status unavailable",
 };
 
-/** The campaign's agents as up to three faces and a count, such as "5 agents". */
-function CampaignTeam({ team }: { team: string[] }) {
-  return (
-    <span className="camp-team">
-      <CrewStack roles={team.slice(0, 3)} label={team.join(", ")} />
-      <span>{team.length} {team.length === 1 ? "agent" : "agents"}</span>
-    </span>
-  );
-}
-
-/** The campaign's Kanban as one bar: done, blocked, in progress, and still to do. */
-function TaskBar({ kanban }: { kanban?: CampaignKanbanStatus }) {
+/** How far the campaign's board is: done against everything on it, in the campaign's colour. */
+function TaskBar({ kanban, tone }: { kanban?: CampaignKanbanStatus; tone: string }) {
   if (!kanban) return null;
   if (kanban.state !== "ready") return <span className="camp-note">{kanbanMessages[kanban.state]}</span>;
   const counts = kanban.counts;
@@ -227,20 +252,16 @@ function TaskBar({ kanban }: { kanban?: CampaignKanbanStatus }) {
   const named = ["done", "blocked", "running", "review"];
   const other = Object.keys(counts).filter((stage) => !named.includes(stage));
   const parts = [
-    { label: "done", tone: "mint", value: count("done") },
-    { label: "waiting on you", tone: "peach", value: count("blocked") },
-    { label: "in progress", tone: "lemon", value: count("running", "review") },
-    { label: "to do", tone: "sky", value: count(...other) },
+    { label: "done", value: count("done") },
+    { label: "waiting on you", value: count("blocked") },
+    { label: "in progress", value: count("running", "review") },
+    { label: "to do", value: count(...other) },
   ].filter(({ value }) => value > 0);
   if (!parts.length) return <span className="camp-note">No tasks yet</span>;
+  const total = parts.reduce((sum, { value }) => sum + value, 0);
   return (
-    <div className="camp-tasks">
-      <div className="camp-bar" role="img" aria-label={parts.map(({ value, label }) => `${value} ${label}`).join(", ")}>
-        {parts.map(({ label, tone, value }) => <span key={label} data-tint={tone} style={{ flex: value }} />)}
-      </div>
-      <div className="camp-legend" aria-hidden="true">
-        {parts.map(({ label, tone, value }) => <span key={label}><span data-tint={tone} />{value} {label}</span>)}
-      </div>
+    <div className="camp-bar" data-tint={tone} role="img" aria-label={parts.map(({ value, label }) => `${value} ${label}`).join(", ")}>
+      <span style={{ "--done": `${(count("done") / total) * 100}%` } as CSSProperties} />
     </div>
   );
 }
@@ -252,16 +273,17 @@ function RunControl({ campaign, changeRun }: { campaign: SavedCampaignSummary; c
   const running = status === "Running";
   const pausing = status === "Pausing…";
   if (!running && blocked && !pausing) {
-    return <Cushion asChild tone="mint" size="sm"><Link href={`/campaigns/${id}?view=tools`}>Set up tools</Link></Cushion>;
+    return <Link className="camp-go" href={`/campaigns/${id}?view=tools`}>Set up tools<OmaIcon name="arrowRight" /></Link>;
   }
   return (
-    <form action={action}>
+    <form action={action} className="camp-run">
       <input type="hidden" name="revision" value={revision} />
       <input type="hidden" name="state" value={running ? "paused" : "resumed"} />
-      <Cushion type="submit" tone={running || pausing ? "white" : "mint"} size="sm" disabled={pending || pausing}>
-        {!running && !pausing && <svg width="11" height="13" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1.5v11l10-5.5z" fill="currentColor" /></svg>}
-        {pending ? (running ? "Pausing…" : "Starting…") : pausing ? "Pausing…" : running ? "Pause" : installed ? "Resume" : "Start"}
-      </Cushion>
+      <button type="submit" className={running || pausing ? "camp-pause" : "camp-go"} disabled={pending || pausing}>
+        {pending ? (running ? "Pausing…" : "Starting…") : pausing ? "Pausing…" : running ? "Pause"
+          : installed ? "Resume" : "Start your campaign"}
+        {!running && !pausing && !pending && <OmaIcon name="arrowRight" />}
+      </button>
       {result.error && !pending && <p className="camp-error" role="alert">{result.error}</p>}
     </form>
   );

@@ -3,8 +3,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties } from "react";
-import { FileText, Maximize2, Minimize2, Paperclip, Pencil, Plus, RefreshCw, Send, X } from "lucide-react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type Ref } from "react";
+import Link from "next/link";
+import { FileText, Maximize2, Minimize2, Paperclip, Pencil, Plus, RefreshCw, Search, Send, X } from "lucide-react";
 
 import {
   answerChatPrompt, readChatTurn, readOlderChatMessages, readReplyBlocks, readReplyPublication, readReplyTask, sendChatMessage, steerChatMessage, syncCompletedCampaignChat,
@@ -26,6 +27,8 @@ import { ChatErrorToastContext } from "./console-shell";
 import { HermesPrompt } from "./hermes-prompt";
 import { ReplyBlocksProvider } from "./reply-blocks";
 import { ReplyView } from "./reply-view";
+import { OmaIcon } from "./oma-icons";
+import { useNow } from "./use-now";
 import "./hermes-chat.css";
 import "./workspace-document.css";
 import "./native-preview.css";
@@ -34,7 +37,7 @@ import "./task-thread.css";
 import "@/app/(console)/(workspace)/approvals/approvals.css";
 import "./publication-editor.css";
 import "./reply-blocks.css";
-import { CrewAvatar, CrewStack, Cushion, objects } from "@/components/design-system";
+import { CrewAvatar, CrewStack, Cushion, logos, objects } from "@/components/design-system";
 
 function runKey(threadId: string, campaignId?: string) {
   return "oma:run:" + (campaignId ?? "workspace") + ":" + threadId;
@@ -120,19 +123,62 @@ function MessageBody({ text, user }: { text: string; user: boolean }) {
   </>;
 }
 
+/** Requests an empty workspace chat offers to start from, each with its mark; one press sends it. */
+export const startingRequests = [
+  { text: "Which campaign should I start first?", icon: "play" }, { text: "Summarise this week’s results", icon: "chart" },
+  { text: "Draft the next post", icon: "pencil" }, { text: "What needs my approval?", icon: "alert" },
+] as const;
+
+/** How long ago a chat last moved, as the history lists it: "Just now", "20m ago", "1h ago", "Yesterday", "2d ago". */
+export function chatAge(at: number, now: number) {
+  const minutes = Math.floor(Math.max(0, now - at) / 60_000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "Yesterday" : days < 7 ? `${days}d ago` : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** The saved chats, newest first, with a search over their titles; the open one is marked "Current". */
+function ChatHistoryList({ chats, current, onOpen, searchRef }: {
+  chats: ChatHistory["chats"]; current?: string; onOpen: (id: string) => void; searchRef?: Ref<HTMLInputElement>;
+}) {
+  const [query, setQuery] = useState("");
+  const now = useNow();
+  const shown = chats.filter(({ title }) => title.toLowerCase().includes(query.trim().toLowerCase()));
+  return <div className="chat-history">
+    <label className="chat-history-search">
+      <Search size={18} strokeWidth={1.6} aria-hidden="true" />
+      <span className="sr-only">Search chats</span>
+      <input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search chats..." />
+    </label>
+    {shown.length ? <ul aria-label="Saved chats">
+      {shown.map(({ id, title, lastActive }) => <li key={id}>
+        <button type="button" onClick={() => onOpen(id)} aria-current={id === current || undefined}>
+          <span className="chat-history-title"><span>{title}</span>{id === current && <em>Current</em>}</span>
+          {lastActive !== undefined && now !== null && <time dateTime={new Date(lastActive).toISOString()}>{chatAge(lastActive, now)}</time>}
+        </button>
+      </li>)}
+    </ul> : <p className="chat-history-empty">{chats.length ? "No chat matches that." : "No saved chats yet."}</p>}
+  </div>;
+}
+
 const subscribeToTab = (notify: () => void) => {
   window.addEventListener("storage", notify);
   return () => window.removeEventListener("storage", notify);
 };
 
 export function HermesChat({
-  status, history, campaignId, asset,
+  status, history, campaignId, asset, notifyChannels,
 }: {
   status: AgentStatus;
   history: ChatHistory;
   campaignId?: string;
   /** The generated asset a new chat edits: shown as a tag, and sent ahead of the owner's first message. */
   asset?: { label: string; prefix: string };
+  /** No messaging channel is connected yet, so the workspace chat offers to set one up for pings. */
+  notifyChannels?: boolean;
 }) {
   const router = useRouter();
   const showChatError = useContext(ChatErrorToastContext);
@@ -142,11 +188,18 @@ export function HermesChat({
   // On a campaign's Overview the chat is "Ask the agents"; "Ask for changes" there names the draft to talk about. A
   // draft named as the chat opens, as the draft editor does, shows at once.
   const panel = useContext(CampaignChatContext);
+  const side = panel?.side;
+  // The saved chats: in the panel they take its place, on the chat page they drop down under their button.
+  const [listing, setListing] = useState(false);
+  const historySearch = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (listing) historySearch.current?.focus(); }, [listing]);
   const [editing, setEditing] = useState(() => asset ?? (panel?.about && { label: panel.about.label, prefix: panel.about.prefix }));
   const [seenAbout, setSeenAbout] = useState(panel?.about?.key);
   if (panel?.about && panel.about.key !== seenAbout) {
     setSeenAbout(panel.about.key);
     setEditing({ label: panel.about.label, prefix: panel.about.prefix });
+    // Words a page handed over with it, such as the calendar's "How should OMA unblock this?", wait in the box.
+    if (panel.about.text) setDraft(panel.about.text);
   }
   const compact = Boolean(panel && !panel.expanded);
   const latestDraft = useRef<string | undefined>(undefined);
@@ -321,6 +374,7 @@ export function HermesChat({
   }, [campaignId, handle, router, setMessage, showChatError, status.ready, storageKey]);
 
   function openChat(id: string) {
+    setListing(false);
     const url = new URL(window.location.href);
     url.searchParams.set("chat", id);
     startTransition(() => router.push(url.pathname + url.search + url.hash, { scroll: false }));
@@ -465,11 +519,37 @@ export function HermesChat({
   }
 
   const selectionListed = history.chats.some(({ id }) => id === history.active?.id);
+  const canStartNew = !(navigating || sending || !(history.active || pending));
+  const historyList = <ChatHistoryList chats={history.chats} current={selectionListed ? history.active?.id : undefined}
+    onOpen={openChat} searchRef={historySearch} />;
   return (
     <section className="runtime-chat" aria-labelledby={headingId} aria-busy={navigating || undefined} data-panel={panel ? "" : undefined}
       data-page={panel?.page ? "" : undefined} data-compact={compact || undefined}
+      data-side={side?.mode} data-listing={side?.mode === "panel" && listing || undefined}
       data-setup={history.active?.isProjectSetup ? "" : undefined}>
-      {panel ? <header className="chat-page-heading chat-ask-heading">
+      {side ? <header className="chat-side-heading">
+        {/* OMA's mark and name, then New chat, Chat history, and beside a page Expand and Close, as one row. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- a decorative object from public/ */}
+        <img src={objects.askOma.src ?? undefined} alt="" aria-hidden="true" className="chat-side-art" />
+        <h2 id={headingId}>{side.mode === "panel" && listing ? "Chat history" : panel.heading ?? "Ask OMA"}</h2>
+        <span className="sr-only" role="status">{status.ready ? "Connected" : "Offline"}</span>
+        <span className="chat-side-actions">
+          {!(side.mode === "panel" && listing) && <>
+            <button type="button" className="chat-side-button" aria-label="New chat" title="New chat" disabled={!canStartNew}
+              onClick={() => openChat("new")}><OmaIcon name="newChat" /></button>
+            <button type="button" className="chat-side-button" aria-label="Chat history" title="Chat history"
+              aria-expanded={listing} aria-controls={headingId + "-history"} onClick={() => setListing((open) => !open)}>
+              <OmaIcon name="history" /></button>
+          </>}
+          {side.expandHref && <Link className="chat-side-button" href={side.expandHref} aria-label="Expand chat" title="Open the chat on its own page">
+            <OmaIcon name="expand" /></Link>}
+          {side.close && <button type="button" className="chat-side-button" aria-label={listing ? "Close chat history" : "Close chat"}
+            title={listing ? "Close chat history" : "Close chat"} onClick={() => listing ? setListing(false) : side.close?.()}>
+            <OmaIcon name="close" /></button>}
+        </span>
+        {side.mode === "page" && listing && <div id={headingId + "-history"} className="chat-history-dropdown" role="dialog" aria-label="Chat history"
+          onKeyDown={(event) => { if (event.key === "Escape") setListing(false); }}>{historyList}</div>}
+      </header> : panel ? <header className="chat-page-heading chat-ask-heading">
         {/* Beside the page: the megaphone, the title, four faces and a button to take the page. Taking the page: a big
             title, the whole crew and "Back to overview", as the full-page design draws it. */}
         {panel.face ? <CrewAvatar role={panel.face} size={32} title="" className="chat-ask-face" /> : compact && (
@@ -500,7 +580,8 @@ export function HermesChat({
           </div>
         </div>
       </header>}
-      {(!panel || panel.history) && <div className="runtime-chat-history">
+      {side?.mode === "panel" && listing && <div id={headingId + "-history"} className="chat-history-panel">{historyList}</div>}
+      {(!panel || panel.history) && !side && <div className="runtime-chat-history">
         <select className="ds-input" aria-label="Chat history" value={selectionListed ? history.active?.id : ""}
           disabled={navigating || sending || !history.chats.length} onChange={(event) => openChat(event.target.value)}>
           {!selectionListed && <option value="" disabled>{history.chats.length ? "New conversation" : "No saved chats"}</option>}
@@ -520,7 +601,22 @@ export function HermesChat({
             <CrewAvatar role={panel.intro.from.role} size={28} title="" className="runtime-message-face" />
             <strong>{panel.intro.from.name}</strong><MessageBody text={panel.intro.text} user={false} />
           </div>}
-          {!panel?.intro?.from && !messages.length && !pending && !handle && !history.error && !history.active?.isProjectSetup && (
+          {side && !messages.length && !pending && !handle && !history.error && !history.active?.isProjectSetup && (
+            <div className="chat-greeting">
+              <div className="chat-greeting-words">
+                <h3>{side.mode === "page" ? `What should we work on${side.name ? `, ${side.name}` : ""}?` : side.name ? `Hi ${side.name}` : "Hi there"}</h3>
+                {side.mode === "panel" && <p>What can I help with{side.page ? ` on ${side.page}` : ""}?</p>}
+              </div>
+              <ul className="chat-greeting-requests" aria-label="Start with">
+                {startingRequests.map(({ text, icon }) => <li key={text}>
+                  <button type="button" disabled={!ask} onClick={() => ask?.(text)}>
+                    <OmaIcon name={icon} /><span>{text}</span><OmaIcon name="chevron" className="chat-greeting-go" />
+                  </button>
+                </li>)}
+              </ul>
+            </div>
+          )}
+          {!side && !panel?.intro?.from && !messages.length && !pending && !handle && !history.error && !history.active?.isProjectSetup && (
             <div className="runtime-conversation-empty">
               <span className="ds-wake"><CrewAvatar role="lead" size={72} title={agentName} /></span>
               <h3>{panel?.intro?.title ?? (campaignId ? "What would you like to do with this campaign?" : "What would you like to work on?")}</h3>
@@ -530,7 +626,7 @@ export function HermesChat({
           )}
           {messages.map(({ id, role, text }) => (
             <div key={id} className={"runtime-message" + (role === "user" ? " from-user" : role === "notification" ? " from-notification" : "")}>
-              {panel && role === "assistant" && <CrewAvatar role="lead" size={faceSize} title={agentName} className="runtime-message-face" />}
+              {panel && !side && role === "assistant" && <CrewAvatar role="lead" size={faceSize} title={agentName} className="runtime-message-face" />}
               <strong>{role === "user" ? "You" : role === "notification" ? "Update" : agentName}</strong><MessageBody text={text} user={role === "user"} />
             </div>
           ))}
@@ -540,7 +636,7 @@ export function HermesChat({
             ? <div key={item.id} className="runtime-message from-user"><strong>You</strong><MessageBody text={item.text} user /></div>
             : item.message && !messages.some(({ text }) => text === item.message) &&
               <div key={item.key} className="runtime-message">
-                {panel && <CrewAvatar role="lead" size={faceSize} title={agentName} className="runtime-message-face" />}
+                {panel && !side && <CrewAvatar role="lead" size={faceSize} title={agentName} className="runtime-message-face" />}
                 <strong>{agentName}</strong><ReplyBody text={item.message} /></div>)}
           {live?.children.map(({ id, status, label }) => <div key={id} className="runtime-message from-notification">
             <strong>Subagent {status}</strong>{label && <p>{label}</p>}
@@ -587,6 +683,16 @@ export function HermesChat({
           </p>)}
         {/* The suggestions and the box, together: a page that is the conversation keeps them at the bottom of the screen. */}
         <div className="chat-dock">
+        {side?.mode === "page" && notifyChannels && !handle && <div className="chat-notify">
+          <span className="chat-notify-apps" aria-hidden="true">
+            {(["discord", "whatsapp", "telegram", "slack"] as const).map((app) => <span key={app} data-app={app}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- a channel's mark from public/ */}
+              <img src={logos[app].src ?? undefined} alt="" />
+            </span>)}
+          </span>
+          <p>Get notified when drafts are ready</p>
+          <Link className="chat-notify-go" href="/settings/channels">Set up Channel →</Link>
+        </div>}
         {panel?.suggestions && panel.suggestions.length > 0 && !handle && <div className="chat-suggestions" role="group" aria-label="Suggested requests">
           {panel.suggestions.map((suggestion) => <button key={suggestion} type="button" disabled={navigating || sending}
             onClick={() => setMessage(suggestion)}>{suggestion}</button>)}
@@ -620,7 +726,8 @@ export function HermesChat({
             }} />
             <button type="button" className="chat-compose-attach" aria-label="Attach files" title="Attach files"
               disabled={navigating || sending || files.length >= maxAttachments} onClick={() => fileInput.current?.click()}>
-              <Paperclip size={17} strokeWidth={2.2} aria-hidden="true" />
+              {side ? <OmaIcon name={side.mode === "page" ? "clipDiagonal" : "clip"} />
+                : <Paperclip size={17} strokeWidth={2.2} aria-hidden="true" />}
             </button>
             <textarea id={headingId + "-message"} value={message} onChange={(event) => setMessage(event.target.value)}
               onKeyDown={(event) => {
@@ -634,18 +741,19 @@ export function HermesChat({
                 event.preventDefault();
                 attach(event.clipboardData.files);
               }}
-              placeholder={handle ? "Steer this turn…"
+              placeholder={handle ? "Steer this turn…" : side?.mode === "page" ? "Ask anything, or tell me what to change"
                 : panel?.placeholder ?? (editing ? "What should change?" : `Ask ${panel?.agentName ?? (panel ? "the agents" : agentName)} anything`)}
-              maxLength={maxChatMessageLength} rows={compact ? 2 : panel?.page ? 1 : panel ? 3 : 1} required={!attached.length} disabled={navigating} autoFocus={Boolean(editing)} />
+              maxLength={maxChatMessageLength} rows={side ? (side.mode === "page" ? 2 : 1) : compact ? 2 : panel?.page ? 1 : panel ? 3 : 1}
+              required={!attached.length} disabled={navigating} autoFocus={Boolean(editing)} />
             <Cushion className="chat-compose-send" tone={canSend && !uploading && (message.trim() || attached.length) ? "navy" : "idle"}
               disabled={!canSend || uploading || !(message.trim() || attached.length)}
               aria-label={steering ? "Steering…" : handle ? "Steer" : campaignId ? "Send" : "Send message"}
               title={handle ? "Steer this turn" : "Send"}>
               {steering || sending ? <span className="ds-ring" style={{ "--ring-size": "16px" } as CSSProperties} aria-hidden="true" />
-                : <Send size={17} strokeWidth={2.2} aria-hidden="true" />}
+                : side ? <OmaIcon name="send" width={16} height={16} /> : <Send size={17} strokeWidth={2.2} aria-hidden="true" />}
             </Cushion>
           </div>
-          <p className="chat-compose-hint"><kbd className="ds-kbd">Enter</kbd> to send · <kbd className="ds-kbd">Shift</kbd> + <kbd className="ds-kbd">Enter</kbd> for a new line · drop or paste files to attach them</p>
+          {!side && <p className="chat-compose-hint"><kbd className="ds-kbd">Enter</kbd> to send · <kbd className="ds-kbd">Shift</kbd> + <kbd className="ds-kbd">Enter</kbd> for a new line · drop or paste files to attach them</p>}
         </form>
         </div>
       </>}

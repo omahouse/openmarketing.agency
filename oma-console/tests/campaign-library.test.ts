@@ -59,8 +59,8 @@ test("lists an agent-saved campaign without a bundled fallback", () => {
   assert.match(html, /Retail search/);
   assert.match(html, /href="\/campaigns\/seo"/);
   assert.doesNotMatch(html, /href="\/campaigns\/social-media"|Mission owner/);
-  // Each card is marked by its campaign's word on a tile, as on the onboarding plan, not a picture.
-  assert.match(html, /class="camp-band" data-tint="lilac">.*<span class="ds-harbor-word-face">SEO<\/span>/);
+  // Each card is marked by its campaign's word in its campaign's colour, the same everywhere: SEO is green.
+  assert.match(html, /class="camp-card" data-tint="mint"[^>]*><div class="camp-band"><span class="camp-word" aria-hidden="true">SEO<\/span>/);
   assert.doesNotMatch(html, /<img/);
 });
 
@@ -68,7 +68,7 @@ test("a campaign name no pattern knows takes its word from the description", () 
   const html = renderLibrary({
     saved: [{ ...summary, id: "pulse", name: "Presentation Pulse", description: "A daily newsletter on the presentation industry." }],
   });
-  assert.match(html, /<span class="ds-harbor-word-face">Email<\/span>/);
+  assert.match(html, /<span class="camp-word" aria-hidden="true">Email<\/span>/);
 });
 
 test("shows a campaign's crew as its agents' faces and a count", () => {
@@ -77,14 +77,14 @@ test("shows a campaign's crew as its agents' faces and a count", () => {
   });
   assert.match(html, /<span class="camp-team"><span class="ds-crew"[^>]*role="img" aria-label="Team lead, Outreach researcher, Publisher"/);
   assert.equal(html.match(/class="ds-avatar"/g)?.length, 3);
-  assert.match(html, /<span>3 agents<\/span><\/span>/);
+  assert.match(html, /<span class="sr-only">3 agents<\/span><\/span>/);
   assert.doesNotMatch(html, /<details|Team lead, Outreach researcher \+1/);
 
   const bigger = renderLibrary({
     saved: [{ ...summary, id: "content", name: "Content", agentCount: 5, team: ["Team lead", "Researcher", "Writer", "GEO analyst", "Publisher"] }],
   });
   assert.equal(bigger.match(/class="ds-avatar"/g)?.length, 3);
-  assert.match(bigger, /<span>5 agents<\/span>/);
+  assert.match(bigger, /<span class="sr-only">5 agents<\/span>/);
 });
 
 test("shows board task counts with the campaign lifecycle on its card", () => {
@@ -95,7 +95,7 @@ test("shows board task counts with the campaign lifecycle on its card", () => {
       kanban: { state: "ready", counts: { done: 3, blocked: 1, ready: 0, running: 2 } },
     }],
   });
-  assert.match(html, /data-state="running"><span class="camp-live"><\/span>Running</);
+  assert.match(html, /class="camp-card" data-tint="[a-z]+" data-status="running"/);
   assert.match(html, /role="img" aria-label="3 done, 1 waiting on you, 2 in progress"/);
   assert.doesNotMatch(html, /0 ready|to do/);
   // A running campaign offers Pause, sent with its revision.
@@ -111,8 +111,8 @@ test("filters by running and paused, and resumes a paused campaign", () => {
       { ...summary, id: "c", name: "C", status: "Draft", installed: false },
     ],
   });
-  assert.match(html, /aria-selected="true"[^>]*>All 3<\/button>.*>Running 1<\/button>.*>Paused 2<\/button>/);
-  assert.match(html, /name="revision" value="r2".*name="state" value="resumed".*Resume<\/button>/);
+  assert.match(html, /aria-selected="true"[^>]*>My campaign 3<\/button>.*>Running 1<\/button>.*>Paused 2<\/button>/);
+  assert.match(html, /name="revision" value="r2".*name="state" value="resumed".*Resume<svg[^]*?<\/svg><\/button>/);
   assert.match(html, />No tasks yet</);
   // Without a configuration revision the card can't change the run state; it only opens.
   assert.equal(html.match(/name="state"/g)?.length, 2);
@@ -127,7 +127,8 @@ test("shows running campaigns first and keeps the saved order within each group"
       { ...summary, id: "running-d", name: "Running D", status: "Running" },
     ],
   });
-  const order = [...html.matchAll(/href="\/campaigns\/([a-z-]+)"/g)].map(([, id]) => id);
+  // A card links to its campaign from its title, and again from its foot when it can't be started there.
+  const order = [...new Set([...html.matchAll(/href="\/campaigns\/([a-z-]+)"/g)].map(([, id]) => id))];
   assert.deepEqual(order, ["running-b", "running-d", "paused-a", "draft-c"]);
 });
 

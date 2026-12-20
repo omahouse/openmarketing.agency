@@ -6,8 +6,30 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { calendarGrid, monthParam, shiftMonth } from "../app/(console)/(workspace)/calendar/calendar-range";
+import { calendarGrid, miniMonth, monthParam, shiftMonth, shiftWeek, weekGrid, weekParam } from "../app/(console)/(workspace)/calendar/calendar-range";
 import { changeCampaignPublicationSchedule, loadPublicationCalendar } from "../lib/server/agent-publications";
+
+test("the week view starts on Monday and reads a day either side", () => {
+  // 2035-01-10 is a Wednesday.
+  assert.equal(weekParam("2035-01-10", undefined, "2035-03-04"), "2035-01-08");
+  assert.equal(weekParam(undefined, "2035-02", "2035-03-04"), "2035-01-29");
+  // A day that doesn't exist falls back to today's week; 2035-03-04 is a Sunday.
+  assert.equal(weekParam("2035-02-31", undefined, "2035-03-04"), "2035-02-26");
+  assert.equal(weekParam(undefined, undefined, "2035-03-04"), "2035-02-26");
+  assert.equal(shiftWeek("2035-01-08", 1), "2035-01-15");
+  assert.equal(shiftWeek("2035-01-01", -1), "2034-12-25");
+  const grid = weekGrid("2035-01-08");
+  assert.deepEqual([grid.days[0], grid.days[6]], ["2035-01-08", "2035-01-14"]);
+  assert.equal(grid.start, "2035-01-07T00:00:00.000Z");
+  assert.equal(grid.end, "2035-01-16T00:00:00.000Z");
+});
+
+test("the mini month runs whole Monday-first weeks from the one holding the 1st", () => {
+  const weeks = miniMonth("2035-02");
+  assert.equal(weeks[0][0], "2035-01-29");
+  assert.equal(weeks.at(-1)?.at(-1), "2035-03-04");
+  assert.ok(weeks.every((week) => week.length === 7));
+});
 
 test("calendar grid covers six weeks of the month plus a day either side", () => {
   const grid = calendarGrid("2035-01");

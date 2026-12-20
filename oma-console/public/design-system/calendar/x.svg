@@ -1,0 +1,11 @@
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="logo/x" clip-path="url(#clip0_0_40)">
+<path id="Vector" d="M12 0H4C1.79086 0 0 1.79086 0 4V12C0 14.2091 1.79086 16 4 16H12C14.2091 16 16 14.2091 16 12V4C16 1.79086 14.2091 0 12 0Z" fill="black"/>
+<path id="Vector_2" d="M3.77143 3.65714H6.4L8.57143 6.62857L11.0857 3.65714H12.2286L9.02857 7.42857L12.5714 12.3429H9.94286L7.54286 9.14286L4.8 12.3429H3.65714L7.08571 8.22857L3.77143 3.65714Z" fill="white"/>
+</g>
+<defs>
+<clipPath id="clip0_0_40">
+<rect width="16" height="16" fill="white"/>
+</clipPath>
+</defs>
+</svg>
