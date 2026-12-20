@@ -6,9 +6,10 @@ It reads, and never writes:
   a pull request opened), what didn't go out, and a blocked delivery the owner dropped;
 - stopped publications: what a person rejected, cancelled or skipped (with why, when they said it, and the draft the
   team made again when the owner asked for a better one), and when one was put back;
-- the campaign board: a person's answers to a card that waited for them, a card that closed by itself once its tool
-  was connected, and the work the team finished. The steps OMA runs to keep a campaign going (follow-ups, watchers,
-  plan checks, the publisher's own delivery cards) stay out: History is for what a person decides or can see.
+- the campaign board: a person's answers to a card that waited for them.
+
+OMA's own cards stay out: the work its agents finished, a card that closed by itself once its tool was connected, and
+the steps that keep a campaign going. They are on the campaign board; History lists only posts and people's answers.
 """
 
 from __future__ import annotations
@@ -23,11 +24,9 @@ import sqlite3
 
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
-from hermes_cli.oma_campaigns import connect_waits
 from hermes_cli.oma_campaigns.install import _campaigns_dir
 from hermes_cli.oma_campaigns.publications import _SELECT, PublicationError, _campaign, _view, with_listing_states
 from hermes_cli.oma_campaigns.skips import stop_kind, stored_skip
-from hermes_cli.oma_campaigns.source import campaign_role_id
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
 from hermes_cli.sqlite_safe_read import connect_tracked
 
@@ -35,8 +34,6 @@ DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
 _EXCERPT = 280
 _REASON = 300
-# Cards a person asked for: the owner's own chat agent, or the owner on the board.
-_ASKED_BY_PERSON = frozenset({"default", "owner"})
 CURSOR = re.compile(r"(\d{4}-\d\d-\d\dT[0-9:.]+\+00:00)\|([a-z]:[A-Za-z0-9_:.-]{1,200})")
 
 
@@ -175,10 +172,8 @@ def _remakes(conn: sqlite3.Connection, stopped: list[sqlite3.Row], live: dict[st
     return remakes
 
 
-def _board_events(home: Path, campaign_id: str, board: str, before: _Cursor | None, limit: int) -> list[dict] | None:
-    """Finished team work and people's answers from the campaign board; None if the board can't be read."""
-    orchestrator = campaign_role_id(campaign_id, "orchestrator")
-    roles = f"{campaign_id}__"
+def _board_events(home: Path, board: str, before: _Cursor | None, limit: int) -> list[dict] | None:
+    """People's answers to the cards that waited for them; None if the board can't be read."""
     since = before.at.timestamp() + 1 if before else None
     try:
         with bind_profile_scope(home, hydrate_secrets=False):
@@ -187,44 +182,21 @@ def _board_events(home: Path, campaign_id: str, board: str, before: _Cursor | No
             return []
         with closing(connect_tracked(path.as_uri() + "?mode=ro", uri=True, timeout=0.25, tracking_path=path)) as conn:
             conn.row_factory = sqlite3.Row
-            columns = {row[1] for row in conn.execute("PRAGMA table_info(tasks)")}
-            summary = "t.user_summary" if "user_summary" in columns else "NULL"
-            window = " AND t.completed_at < ?" if since is not None else ""
-            # Team work: a card an agent of this campaign gave another, or anything a person asked for. Not the
-            # orchestrator's own coordinating, nor cards OMA's own services opened.
-            tasks = conn.execute(
-                f"SELECT t.id, t.title, t.assignee, t.created_by, t.completed_at, {summary} AS summary FROM tasks t "
-                f"WHERE t.status = 'done' AND t.completed_at IS NOT NULL{window} "
-                "AND (t.created_by IN (?, ?) OR (substr(t.created_by, 1, ?) = ? AND t.assignee IS NOT ?)) "
-                "ORDER BY t.completed_at DESC LIMIT ?",
-                (*([since] if since is not None else []), *sorted(_ASKED_BY_PERSON), len(roles), roles, orchestrator,
-                 limit + 1),
-            ).fetchall()
             window = " AND c.created_at < ?" if since is not None else ""
-            # A person's answer is written under their email; a card that closed by itself, under connect_waits.
+            # A person's answer is written under their email.
             comments = conn.execute(
                 "SELECT c.id, c.task_id, c.author, c.body, c.created_at, t.title FROM task_comments c "
-                f"JOIN tasks t ON t.id = c.task_id WHERE (c.author LIKE '%@%' OR c.author = ?){window} "
+                f"JOIN tasks t ON t.id = c.task_id WHERE c.author LIKE '%@%'{window} "
                 "ORDER BY c.created_at DESC LIMIT ?",
-                (connect_waits.AUTHOR, *([since] if since is not None else []), limit + 1),
+                (*([since] if since is not None else []), limit + 1),
             ).fetchall()
     except (OSError, sqlite3.Error):
         return None
-    events = []
-    for row in tasks:
-        role = row["assignee"][len(roles):] if (row["assignee"] or "").startswith(roles) else None
-        events.append({"key": f"t:{row['id']}:done", "at": row["completed_at"], "event": "finished", "actor": "oma",
-                       "by": role, "task": {"board": board, "id": row["id"], "title": row["title"],
-                                            "summary": row["summary"] or None, "role": role,
-                                            "asked_by_person": row["created_by"] in _ASKED_BY_PERSON}})
-    for row in comments:
-        person = row["author"] != connect_waits.AUTHOR
-        events.append({"key": f"c:{row['id']}", "at": row["created_at"], "event": "answered" if person else "resolved",
-                       "actor": "person" if person else "oma", "by": row["author"] if person else None,
-                       "task": {"board": board, "id": row["task_id"], "title": row["title"], "summary": None,
-                                "role": None, "asked_by_person": False},
-                       "reason": row["body"][:_REASON]})
-    return events
+    # summary, role and asked_by_person stay for a Console that still reads them.
+    return [{"key": f"c:{row['id']}", "at": row["created_at"], "event": "answered", "actor": "person",
+             "by": row["author"], "task": {"board": board, "id": row["task_id"], "title": row["title"], "summary": None,
+                                          "role": None, "asked_by_person": False},
+             "reason": row["body"][:_REASON]} for row in comments]
 
 
 def _campaign_events(home: Path, campaign_id: str, before: _Cursor | None, limit: int) -> tuple[list[dict], bool]:
@@ -238,7 +210,7 @@ def _campaign_events(home: Path, campaign_id: str, before: _Cursor | None, limit
     with_listing_states(home, campaign_id, [event["publication"] for event in events if event.get("publication")])
     board_read = True
     if board := config.get("kanban_board"):
-        found = _board_events(home, campaign_id, board, before, limit)
+        found = _board_events(home, board, before, limit)
         board_read = found is not None
         events += found or []
     for event in events:
