@@ -9,7 +9,7 @@ import pytest
 
 from hermes_cli.oma_campaigns import workspace_tools
 from hermes_cli.oma_campaigns.workspace_tools import connected_elsewhere, view
-from hermes_cli.oma_workspace import integration_bindings, server
+from hermes_cli.oma_workspace import external_mcp, integration_bindings, server
 
 ENDPOINT = "workspace_" + "a" * 32
 INSTANCE, DEPLOYMENT = "inst_" + "b" * 12, "c" * 8 + "-" + "-".join(["d" * 4] * 3) + "-" + "e" * 12
@@ -96,6 +96,8 @@ def test_a_named_tool_is_listed_even_when_nothing_connects_it(workspace):
 
 def test_a_connection_that_stopped_working_says_so(workspace, monkeypatch):
     monkeypatch.setattr(server, "query_campaign_composio", lambda _root, slugs, **_: (True, {"github": False}, None))
+    # The registry is readable and no longer has the endpoint: the owner revoked it.
+    monkeypatch.setattr(external_mcp, "available", lambda _home: True)
     monkeypatch.setattr(server, "_external_endpoint_choices", lambda _home: {})
     tools = {tool["id"]: tool for tool in view(workspace.home, "listings")["tools"]}
     assert [item["works"] for item in tools["github"]["elsewhere"]] == [False]
@@ -105,6 +107,15 @@ def test_a_connection_that_stopped_working_says_so(workspace, monkeypatch):
     result = view(workspace.home, "listings")
     assert result["composio"] == "Couldn’t check Composio."
     assert {tool["id"]: tool for tool in result["tools"]}["github"]["elsewhere"][0]["works"] is None
+
+
+def test_an_agent_that_cannot_read_the_external_mcp_registry_does_not_call_it_broken(workspace, monkeypatch):
+    # Only the workspace server reads the owner's registered External MCPs; a campaign agent's process can't.
+    monkeypatch.setattr(external_mcp, "available", lambda _home: False)
+    monkeypatch.setattr(server, "_external_endpoint_choices", lambda _home: {})
+    wordpress = {tool["id"]: tool for tool in view(workspace.home, "listings")["tools"]}["wordpress"]["elsewhere"]
+    external = next(item for item in wordpress if item["source"] == "external-mcp")
+    assert external["works"] is None and external["used_in"] == ["Search Content"] and external["account"] is None
 
 
 def test_tools_tab_offers_the_connections_elsewhere_with_the_binding_to_save(workspace):
