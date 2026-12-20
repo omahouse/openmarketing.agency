@@ -63,7 +63,7 @@ Each campaign uses only its own tools, but the tool it lacks may already be conn
 
 For each tool it gives `this_campaign` (`connected`, `no source yet` or `not added`) and `elsewhere`: each connection's `source`, `account`, the campaigns that use it (`used_in`; "OMA" means Settings) and `works`. Without `--tool` it lists every tool connected elsewhere that this campaign lacks.
 
-When a connection there `works`:
+When a connection there has `works: true`, or `works: null` (OMA can't check that connection from a campaign; **Campaign → Tools** checks it when the person opens it):
 
 - Don't hand over the work. Ask the person one thing: add that tool to this campaign. Block the card that needs it with `kanban_block` (kind `needs_input`, `tools: [<id>]`), or make one card blocked for it with `kanban_create` and `tools`. `tools` takes a tool this campaign doesn't have yet only in this case.
 - Title it "Add <tool> to <campaign>". The first line says what it unlocks and where the tool is connected: the account and the campaign. Say they can use that connection or connect another account in **Campaign → Tools**.
@@ -72,7 +72,7 @@ When a connection there `works`:
 
 Example (made up): 40 blog links need fixing, WordPress isn't one of this campaign's tools, and `workspace-tools --tool wordpress` shows `{"source": "external-mcp", "account": "Acme blog", "used_in": ["Blog Articles"], "works": true}`. The card is "Add WordPress to Site Health: it's connected in Blog Articles as Acme blog. In Campaign → Tools, use that connection or connect another account, and OMA fixes the 40 links." Not a card that lists the 40 edits for the person.
 
-When no connection elsewhere `works`, the tool is missing: follow [a missing connection is never a blocker](#a-missing-connection-is-never-a-blocker).
+When every connection elsewhere has `works: false`, the tool is missing: follow [a missing connection is never a blocker](#a-missing-connection-is-never-a-blocker).
 
 ### Write a person step as a to-do, with everything in it
 

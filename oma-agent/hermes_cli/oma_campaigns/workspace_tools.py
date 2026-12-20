@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 from hermes_cli.oma_campaigns.connection_state import (
-    COMPOSIO, default_tool_bindings, inline_endpoint_id, saved_bindings, selected_ids,
+    COMPOSIO, WORKSPACE_ENDPOINT, default_tool_bindings, inline_endpoint_id, saved_bindings, selected_ids,
 )
 from hermes_cli.oma_campaigns.integrations import canonical_integration_id, integration_catalog
 from hermes_cli.oma_campaigns.source import read_mapping
@@ -99,8 +99,13 @@ def composio_slugs(entries: list[dict]) -> list[str]:
                    if entry["binding"]["source"] == COMPOSIO and catalog.get(entry["tool"], {}).get("composio")})
 
 
-def _working(entry: dict, composio: tuple[bool, dict, str | None], endpoints: dict, inventory: dict | None):
-    """Whether the connection works now: True, False, or None when OMA couldn't check."""
+def _working(entry: dict, composio: tuple[bool, dict, str | None], endpoints: dict, inventory: dict | None,
+             registry: bool = True):
+    """Whether the connection works now: True, False, or None when OMA couldn't check.
+
+    *registry* says whether this process can read the private registry of the External MCPs the owner registered in
+    the Console. Only the workspace server can; a campaign agent can't, so for such an endpoint it can't tell.
+    """
     binding = entry["binding"]
     if binding["source"] == COMPOSIO:
         configured, connections, error = composio
@@ -109,7 +114,10 @@ def _working(entry: dict, composio: tuple[bool, dict, str | None], endpoints: di
             return False
         return True if connections.get(slug) is True else None if error else False
     if binding["source"] == "external-mcp":
-        return binding.get("endpoint_id") in endpoints
+        ident = binding.get("endpoint_id")
+        if ident in endpoints:
+            return True
+        return None if not registry and WORKSPACE_ENDPOINT.fullmatch(str(ident or "")) else False
     if inventory is None:
         return None
     from hermes_cli.oma_workspace.integration_bindings import deployment_row
@@ -121,7 +129,7 @@ def _working(entry: dict, composio: tuple[bool, dict, str | None], endpoints: di
 
 
 def describe(entries: list[dict], own: dict, *, composio: tuple[bool, dict, str | None], labels: dict,
-             endpoints: dict, inventory: dict | None) -> list[dict]:
+             endpoints: dict, inventory: dict | None, registry: bool = True) -> list[dict]:
     """The connections elsewhere, by tool, each with the account's name and whether it works now.
 
     *own* is this campaign's saved bindings: a connection it already uses the same way is left out. *labels* names
@@ -141,7 +149,7 @@ def describe(entries: list[dict], own: dict, *, composio: tuple[bool, dict, str 
                                       "connections": []})
         row["connections"].append({"source": binding["source"], "binding": binding, "account": account,
                                    "used_in": entry["used_in"],
-                                   "working": _working(entry, composio, endpoints, inventory)})
+                                   "working": _working(entry, composio, endpoints, inventory, registry)})
     return list(tools.values())
 
 
@@ -176,7 +184,7 @@ def view(home: Path, campaign_id: str, tools: list[str] | None = None) -> dict:
     used and the account's name, and says how to ask the owner for it. Asks Composio whether its accounts work.
     """
     from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir
-    from hermes_cli.oma_workspace import server
+    from hermes_cli.oma_workspace import external_mcp, server
 
     record = read_mapping(_campaign_config_path(_campaigns_dir(home), campaign_id))
     selected, own = selected_ids(record), saved_bindings(record)
@@ -188,7 +196,7 @@ def view(home: Path, campaign_id: str, tools: list[str] | None = None) -> dict:
     endpoints = server._external_endpoint_choices(home)
     described = {row["id"]: row for row in describe(
         entries, own, composio=composio, labels=server.composio_labels(home / "oma", slugs) if slugs else {},
-        endpoints=endpoints, inventory=_inventory(entries))}
+        endpoints=endpoints, inventory=_inventory(entries), registry=external_mcp.available(home))}
     catalog = integration_catalog()
     listed = requested or [tool for tool in described if not own.get(tool)]
     result = []
@@ -202,7 +210,8 @@ def view(home: Path, campaign_id: str, tools: list[str] | None = None) -> dict:
         "campaign_id": campaign_id,
         "tools": result,
         **({"composio": composio[2]} if composio[2] else {}),
-        "next": ("A tool with a working connection elsewhere is one the owner can add here: don't hand them the work. "
+        "next": ("A tool with a connection elsewhere whose works is true, or null (OMA can't check it from here), is "
+                 "one the owner can add here: don't hand them the work. "
                  "Block the card that needs it with kanban_block, kind needs_input and tools: [<id>]; in the reason, "
                  "name the tool, the account and the campaign that uses it, and say they can use that connection or "
                  "connect another account in Campaign → Tools. The card resumes by itself once the tool is connected. "
