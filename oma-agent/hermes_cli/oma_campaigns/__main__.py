@@ -230,22 +230,6 @@ def _add_plan_commands(commands) -> None:
     applied.add_argument("--summary", required=True, help="What you changed, per teammate, in a sentence or two")
 
 
-def _play_numbers_save(_args) -> dict:
-    """A campaign agent saves the numbers its play made (a weekly check) for the campaign's dashboard."""
-    from . import monitoring
-    from .publications import _agent_campaign
-
-    home, campaign_id, agent_id = _agent_campaign()
-    payload = sys.stdin.read(256 * 1024 + 1)
-    if len(payload.encode("utf-8")) > 256 * 1024:
-        raise ValueError("The rows exceed 256 KiB.")
-    try:
-        rows = json.loads(payload)
-    except (ValueError, RecursionError):
-        raise ValueError("Supply the rows as a JSON array on stdin.") from None
-    return monitoring.save_play_numbers(home, campaign_id, agent_id, rows)
-
-
 def _quota(args) -> dict:
     """The default agent names the campaign; a campaign agent reads its own campaign's quota."""
     from .quota import campaign_quota
@@ -263,11 +247,28 @@ def _quota(args) -> dict:
     return campaign_quota(home, own, deliverable=args.deliverable)
 
 
+def _play_numbers_save(_args) -> dict:
+    """A campaign agent saves the numbers its play made (a weekly check) for the campaign's dashboard."""
+    from . import monitoring
+    from .publications import _agent_campaign
+
+    home, campaign_id, agent_id = _agent_campaign()
+    payload = sys.stdin.read(256 * 1024 + 1)
+    if len(payload.encode("utf-8")) > 256 * 1024:
+        raise ValueError("The rows exceed 256 KiB.")
+    try:
+        rows = json.loads(payload)
+    except (ValueError, RecursionError):
+        raise ValueError("Supply the rows as a JSON array on stdin.") from None
+    return monitoring.save_play_numbers(home, campaign_id, agent_id, rows)
+
+
 # Commands whose caller (and campaign) comes from the active profile rather than the default home.
 _CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
-                    "play-numbers-save": _play_numbers_save, "quota": _quota,
+                    "play-numbers-save": _play_numbers_save,
                     **dict.fromkeys(("analytics-plan-save", "analytics-refresh"), _analytics_lead),
-                    **dict.fromkeys(("instructions", "soul-save", "instructions-applied"), _instructions)}
+                    **dict.fromkeys(("instructions", "soul-save", "instructions-applied"), _instructions),
+                    "quota": _quota}
 
 
 def _save_analytics(home: Path, campaign_id: str) -> dict:
