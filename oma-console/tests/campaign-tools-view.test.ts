@@ -5,7 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TriangleAlert } from "lucide-react";
 import { ToolsChip } from "../components/campaign-tool-sync";
-import { autoSyncDue, composioConnectUrl, composioSignInLink, connectionForSource, customAuthGuide, toolkitAuthGuide, externalMcpChoices, localAppPreview, maxAutoSyncs, needsConnectStep, runsOnInstant, toolSourceOptions, toolState, toolStep, toolSyncNotice, toolsSummary, toolVia, toolWay, openComposioSignIn, signInFallback } from "../lib/campaign-tools-view";
+import { autoSyncDue, composioConnectUrl, composioSignInLink, connectionForSource, customAuthGuide, toolkitAuthGuide, externalMcpChoices, localAppPreview, maxAutoSyncs, needsConnectStep, runsOnInstant, toolSourceOptions, toolState, toolStep, toolSyncNotice, toolsSummary, toolVia, toolWay, signInFallback } from "../lib/campaign-tools-view";
+import { openComposioSignIn } from "../lib/open-composio-sign-in";
 import type { CampaignToolConnections, SavedCampaign, ToolIntegration } from "../lib/server/agent-workspace";
 
 const deployment = { instance_id: "host-1", app_id: "wordpress", deployment_id: "site-1", state: "running", url: "https://blog.test/" };

@@ -16,7 +16,8 @@ import { InstallConfirm } from "@/components/install-confirm";
 import { ToolLogo } from "@/components/tool-logo";
 import type { LocalApp } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
-import { campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, openComposioSignIn, runsOnInstant, signInFallback, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
+import { campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, runsOnInstant, signInFallback, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
+import { openComposioSignIn } from "@/lib/open-composio-sign-in";
 import { appProgressTitle, useAppOperation } from "@/lib/use-app-operation";
 import type { CampaignToolConnections, ToolIntegration } from "@/lib/server/agent-workspace";
 

@@ -9,7 +9,7 @@
     "start": "node scripts/start.mjs",
     "lint": "eslint",
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --project tsconfig.owner-bootstrap.json --noEmit",
     "pretypecheck": "next typegen"
   },
   "dependencies": {
