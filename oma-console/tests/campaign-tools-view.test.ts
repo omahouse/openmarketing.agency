@@ -328,7 +328,7 @@ test("says whether saved tool changes are syncing, failed, or wait for a tool to
   assert.equal(notice({ started: false }), undefined, "before the first start, Start applies them");
   assert.equal(notice({ waiting: false }), undefined, "the agents have them");
   assert.deepEqual(notice({ due: true }), { kind: "applying", title: "Syncing tool changes", sync: false,
-    text: "Applying your tool changes to the agents… The campaign pauses for a moment while they update." });
+    text: "Applying your tool changes to the agents… Work that is running now continues. New tasks use the new tools." });
   assert.equal(notice({ apply: { applying: true, revision: "r1", syncs: 1 }, running: false })?.text,
     "Applying your tool changes to the agents…");
   assert.deepEqual(notice({ connected: false, missing: ["GitHub"] }), { kind: "waiting", title: "Tool changes are waiting to sync",

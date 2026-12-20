@@ -273,7 +273,7 @@ export function toolSyncNotice({ started, waiting, connected, due, apply, runnin
   if (!started || !waiting) return;
   if (apply.applying || due) {
     return { kind: "applying", title: "Syncing tool changes", sync: false,
-      text: `Applying your tool changes to the agents…${running ? " The campaign pauses for a moment while they update." : ""}` };
+      text: `Applying your tool changes to the agents…${running ? " Work that is running now continues. New tasks use the new tools." : ""}` };
   }
   if (apply.error || apply.syncs >= maxAutoSyncs) {
     return { kind: "failed", title: "Tool changes didn’t reach the agents", sync: true,

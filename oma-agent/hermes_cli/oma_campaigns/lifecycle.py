@@ -194,6 +194,28 @@ def _activate_new_jobs(profiles: list[Path]) -> None:
                         resume_job(job["id"])
 
 
+def after_live_sync(home: Path, campaign_id: str) -> None:
+    """Finish a sync that a running campaign took without a stop, as the resume after a stop would: jobs the sync
+    added start with the campaign, and changed tools queue the team lead's plan review. Running cards and jobs are
+    left alone. The caller holds the install lock."""
+    from hermes_cli.oma_campaigns.analytics_cron import ensure_job
+
+    path = _campaign_config_path(_campaigns_dir(home), campaign_id)
+    config = read_mapping(path)
+    status = _status(home, campaign_id, config)
+    profiles = [home / "profiles" / name for name in status["present_profiles"]]
+    mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
+    _control_cron(profiles, park=mode == "control")
+    analyst = home / "profiles" / campaign_role_id(campaign_id, "analyst")
+    if analyst in profiles:
+        ensure_job(analyst)
+    if mode in ("yolo", "approve"):
+        _activate_new_jobs(profiles)
+    reviewed = review_plan_on_resume(home, config, status["kanban_board"])
+    if reviewed != config:
+        atomic_config_write(path, reviewed)
+
+
 def set_lifecycle(home: Path, campaign_id: str, target: str) -> dict:
     from hermes_cli.oma_campaigns.analytics_cron import ensure_job
 
