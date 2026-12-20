@@ -1,7 +1,7 @@
 /**
- * Home's chat, across the screen beside the page's column. During the first session it is the team lead's thread
- * with the chat going on under it; after that, and for someone who skipped setup, the workspace chat on the chat its
- * link names.
+ * Home's chat, across the screen beside the page's column: the team lead's thread from onboarding, with the chat
+ * going on under it (on the chat a link names, as those OMA sends to messaging channels do). Someone who skipped
+ * setup has no thread, only the chat.
  */
 
 import { Suspense } from "react";
@@ -29,7 +29,7 @@ async function HomeChat({ searchParams }: { searchParams: ConversationParams }) 
   // Someone without a confirmed plan is sent to onboarding by the page itself.
   if (home.mode === "onboarding") return null;
   if (home.mode === "session") {
-    return <HomeView session={home.session} error={home.error} actions={actions} chat={<Conversation />} />;
+    return <HomeView session={home.session} error={home.error} actions={actions} chat={<Conversation searchParams={searchParams} />} />;
   }
   return <Conversation searchParams={searchParams} />;
 }

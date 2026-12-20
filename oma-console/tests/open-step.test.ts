@@ -209,7 +209,7 @@ test("done once, the session stays over: the list still reads the workspace, but
   assert.ok(!sessionDone({ ...kept, confirmed: false }), "no confirmed plan, no session to be over");
 });
 
-test("Home marks the session over the first time it sees it done, and stays the chat when a step opens again", async (t) => {
+test("Home marks the session over the first time it sees it done, and keeps the campaign column when a step opens again", async (t) => {
   ignoreStyles(t);
   const seen = stubSession(t, { marks: { rules: "saved" }, publications: [approved] });
   stub(t, "../lib/dal.ts", { requireUser: async () => ({ id: "owner" }) });
@@ -228,14 +228,15 @@ test("Home marks the session over the first time it sees it done, and stays the 
 
   const first = await visit();
   assert.deepEqual(seen.over, [["owner", "session", "done"]]);
-  assert.match(first, /the campaign column[^]*the workspace chat/);
-  assert.doesNotMatch(first, /hm-thread|Getting started/);
+  // The thread from onboarding stays, with the chat under it; the steps' column gives way to the campaigns.
+  assert.match(first, /the campaign column[^]*hm-thread[^]*the workspace chat/);
+  assert.doesNotMatch(first, /Getting started/);
 
-  // Every campaign paused: the list would open "Connect accounts" again, but Home stays the chat.
+  // Every campaign paused: the list would open "Connect accounts" again, but the column stays the campaigns.
   seen.campaign.lifecycleState = "paused";
   const later = await visit();
-  assert.match(later, /the campaign column[^]*the workspace chat/);
-  assert.doesNotMatch(later, /hm-thread|Getting started/);
+  assert.match(later, /the campaign column[^]*hm-thread[^]*the workspace chat/);
+  assert.doesNotMatch(later, /Getting started/);
   assert.equal(seen.over.length, 1);
 });
 

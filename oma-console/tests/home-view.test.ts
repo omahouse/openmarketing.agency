@@ -182,7 +182,7 @@ async function homePage(t: TestContext, read: FirstSessionState | Error, { over 
   return { html, to: redirects[0] ?? null, marked };
 }
 
-test("someone without a confirmed plan goes back to their step, a confirmed session never leaves Home, and once it's done Home is the chat", async (t) => {
+test("someone without a confirmed plan goes back to their step, and a confirmed plan keeps the team lead's thread on Home for good", async (t) => {
   const cases: [OnboardingPhase, string][] = [
     ["researching", "/onboarding/progress"], ["review", "/onboarding/progress"],
     // Onboarding skipped or not begun.
@@ -208,10 +208,11 @@ test("someone without a confirmed plan goes back to their step, a confirmed sess
       assert.doesNotMatch(html, /the campaign column/);
     });
   }
-  await t.test("all five done: the chat, with what each campaign is doing beside it", async (t) => {
+  await t.test("all five done: still the thread with the chat under it, and what each campaign is doing beside it", async (t) => {
     const { to, html } = await homePage(t, finished());
     assert.equal(to, null);
-    assert.equal(html, "<main><p>the campaign column</p></main><aside><p>the workspace chat</p></aside>");
+    assert.match(html, /^<main><p>the campaign column<\/p><\/main><aside><div class="hm">[^]*<h1>You’re all set<\/h1>[^]*the workspace chat/);
+    assert.doesNotMatch(html, /Getting started/);
   });
   await t.test("setup skipped: the chat, without reading a session there isn't", async (t) => {
     const { to, html, marked } = await homePage(t, session({ confirmed: false, phase: "starting" }), { skipped: true });

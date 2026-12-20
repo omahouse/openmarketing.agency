@@ -1,7 +1,7 @@
 /**
  * Home: where the person lands, and the workspace chat's own page. The console shell draws the chat across the screen
- * here, and this page is the column beside it. Right after the plan is confirmed the chat holds the first session
- * with the team lead and this column lists its steps; after that, the column shows what each campaign is doing.
+ * here, and this page is the column beside it. Once the plan is confirmed the chat holds the team lead's thread from
+ * onboarding; this column lists its steps until they're done, then shows what each campaign is doing.
  * Someone without a confirmed plan goes back to their onboarding step.
  */
 
@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { requireUser } from "@/lib/dal";
+import { sessionDone } from "@/lib/first-session";
 import { phaseHome, type OnboardingPhase } from "@/lib/onboarding-progress";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
 
@@ -40,6 +41,7 @@ async function Home() {
   const home = await readHome(user.id);
   // `redirect` throws, so it stays out of `readHome`'s `try`.
   if (home.mode === "onboarding") redirect(unconfirmedHome(home.session.phase));
-  if (home.mode === "session") return <HomeStart session={home.session} />;
+  // Once the first session is done its steps give way to what each campaign is doing.
+  if (home.mode === "session") return home.session && sessionDone(home.session) ? <CampaignColumn /> : <HomeStart session={home.session} />;
   return <CampaignColumn />;
 }
