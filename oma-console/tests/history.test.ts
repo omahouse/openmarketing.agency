@@ -22,7 +22,7 @@ function row(fields: Record<string, unknown>): HistoryItem {
 const post = (status: string, extra: Record<string, unknown> = {}) => ({ id, revision: 1, status, kind: "post",
   platform: "x", account: { handle: "acme" }, title: null, excerpt: "New colours.\nIn stores Friday.", url: null, ...extra });
 
-test("each row is one sentence: who, what they did, and to which post or task", () => {
+test("each row is one sentence: who, what they did, and to which post or card", () => {
   assert.equal(historySentence(row({ event: "approved", publication: post("approved") }), viewer),
     "You approved the X post “New colours.”");
   assert.equal(historySentence(row({ event: "approved", actor: "oma", by: null, publication: post("approved") }), viewer),
@@ -34,11 +34,6 @@ test("each row is one sentence: who, what they did, and to which post or task", 
   "OMA opened the GitHub pull request “Add the guide”");
   assert.equal(historySentence(row({ event: "rejected", by: "someone@example.com", publication: post("stopped") }), viewer),
     "someone@example.com rejected the X post “New colours.”");
-  const finished = row({ event: "finished", actor: "oma", by: "writer", publication: null,
-    task: { board: "campaign-social", id: "t_1", title: "Write the launch guide", summary: "A guide.", role: "writer",
-      asked_by_person: false } });
-  assert.equal(historySentence(finished, viewer), "Writer finished Write the launch guide");
-  assert.equal(historyDetail(finished), "A guide.");
   const answered = row({ event: "answered", by: "OWNER@example.com", publication: null, reason: "Chose: \"Done\"",
     task: { board: "campaign-social", id: "t_2", title: "Connect YouTube", summary: null, role: null, asked_by_person: false } });
   assert.equal(historySentence(answered, viewer), "You answered Connect YouTube");
@@ -73,8 +68,8 @@ test("a row offers one action for where its post stands now", () => {
     { kind: "view", label: "View live", href: "https://x.com/acme/status/1" });
   assert.equal(action("published", { url: "javascript:alert(1)" }), null);
   assert.equal(action("publishing"), null);
-  assert.deepEqual(historyAction(row({ event: "finished", actor: "oma", publication: null, task: { board: "campaign-social",
-    id: "t_1", title: "Write", summary: null, role: "writer", asked_by_person: true } }), links),
+  assert.deepEqual(historyAction(row({ event: "answered", publication: null, task: { board: "campaign-social",
+    id: "t_1", title: "Connect YouTube" } }), links),
   { kind: "open", label: "Open", href: "/tasks?task=campaign-social/t_1" });
 });
 
@@ -93,14 +88,21 @@ test("rows group by day in the reader's zone, and a post acts only on its newest
   assert.equal(historyDays([cancelled], evening, "Asia/Kathmandu")[0].label, "Yesterday");
 });
 
-test("filters keep your rows or OMA's, posts or tasks", () => {
-  const mine = row({ event: "approved", publication: post("approved") });
-  const oma = row({ key: "t", event: "finished", actor: "oma", by: "writer", publication: null,
-    task: { board: "b", id: "t_1", title: "Write", summary: null, role: "writer", asked_by_person: false } });
-  assert.deepEqual(filterHistory([mine, oma], { who: "you", type: "all" }, viewer), [mine]);
-  assert.deepEqual(filterHistory([mine, oma], { who: "oma", type: "all" }, viewer), [oma]);
-  assert.deepEqual(filterHistory([mine, oma], { who: "all", type: "tasks" }, viewer), [oma]);
-  assert.deepEqual(filterHistory([mine, oma], { who: "all", type: "posts" }, viewer), [mine]);
+test("filters keep your rows or OMA's, posts or answers", () => {
+  const answer = row({ key: "c", event: "answered", publication: null, task: { board: "b", id: "t_1", title: "Connect YouTube" } });
+  const oma = row({ key: "p", event: "posted", actor: "oma", by: null, publication: post("published") });
+  assert.deepEqual(filterHistory([answer, oma], { who: "you", type: "all" }, viewer), [answer]);
+  assert.deepEqual(filterHistory([answer, oma], { who: "oma", type: "all" }, viewer), [oma]);
+  assert.deepEqual(filterHistory([answer, oma], { who: "all", type: "answers" }, viewer), [answer]);
+  assert.deepEqual(filterHistory([answer, oma], { who: "all", type: "posts" }, viewer), [oma]);
+});
+
+test("OMA's own cards stay out of History: an older OMA's rows about them don't parse", () => {
+  const card = { board: "b", id: "t_1", title: "Write the launch guide", summary: "A guide.", role: "writer", asked_by_person: false };
+  for (const event of ["finished", "resolved"]) {
+    assert.equal(historyItem.safeParse({ key: "t:t_1", at: "2035-01-02T09:12:00+00:00", event, actor: "oma", by: "writer",
+      campaign_id: "social", campaign_name: "Social", task: card }).success, false, event);
+  }
 });
 
 test("History has its place on the rail", () => {

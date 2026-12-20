@@ -6,8 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import {
-  ArrowUpRight, Ban, CircleAlert, CircleCheck, CircleX, GitPullRequest, MessageSquareReply, Send, SkipForward, Sparkles,
-  Undo2,
+  ArrowUpRight, Ban, CircleAlert, CircleCheck, CircleX, GitPullRequest, MessageSquareReply, Send, SkipForward, Undo2,
 } from "lucide-react";
 
 import { loadMoreHistoryAction } from "@/app/actions/history";
@@ -25,10 +24,10 @@ import { DeletePublication } from "../approvals/delete-publication";
 const icons: Record<HistoryEvent, ReactNode> = {
   approved: <CircleCheck />, posted: <Send />, opened_pull_request: <GitPullRequest />, failed: <CircleAlert />,
   dropped: <Ban />, rejected: <CircleX />, cancelled: <Ban />, skipped: <SkipForward />, restored: <Undo2 />,
-  answered: <MessageSquareReply />, resolved: <CircleCheck />, finished: <Sparkles />,
+  answered: <MessageSquareReply />,
 };
 const tones: Partial<Record<HistoryEvent, string>> = {
-  approved: "good", posted: "good", opened_pull_request: "good", resolved: "good", failed: "bad", rejected: "bad",
+  approved: "good", posted: "good", opened_pull_request: "good", failed: "bad", rejected: "bad",
   cancelled: "bad", dropped: "bad",
 };
 const links = { approval: approvalPath, task: taskPath };
@@ -103,14 +102,14 @@ export function HistoryView({ viewer, campaigns, campaign, first, error }: Props
         </select>
       </label>}
       {choices("who", "Done by", [["all", "Everyone"], ["you", "You"], ["oma", "OMA"]])}
-      {choices("type", "Show", [["all", "Everything"], ["posts", "Posts"], ["tasks", "Tasks"]])}
+      {choices("type", "Show", [["all", "Everything"], ["posts", "Posts"], ["answers", "Answers"]])}
     </div>
     {error && <p role="alert" className="ds-problem">{error}</p>}
     {problem && <p role="alert" className="ds-problem">{problem}</p>}
     {notice && <p role="status" className="history-notice">{notice}</p>}
     {first.unavailable.length > 0 && <p className="history-note">Couldn’t read {first.unavailable.join(", ")}. Its rows are missing.</p>}
     {!error && now !== null && !days.length && <p className="history-empty">{items.length
-      ? "Nothing here with these filters." : "Nothing yet. When you approve a post or OMA finishes work, it shows here."}</p>}
+      ? "Nothing here with these filters." : "Nothing yet. Your posts and answers show here."}</p>}
     {days.map((day) => <section key={day.key} className="history-day" aria-label={day.label}>
       <h2>{day.label}</h2>
       <ol>
