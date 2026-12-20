@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clock, Copy, Monitor, Smartphone, Sparkles, Star } from "lucide-react";
 
+import { SiteCode } from "@/components/code-block";
 import { HtmlArticle } from "@/components/html-article";
 import { MarkdownImages, type FindImage } from "@/components/markdown-image";
 import { useNow } from "@/components/use-now";
@@ -206,7 +207,7 @@ export function GenericLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
 export function ListingLook({ item }: { item: Item }) {
   const directory = platformName(item.platform);
   const name = item.content.title || host(item.target?.url) || "Your product";
-  return (
+  return (<>
     <article className="np np-listing" aria-label={`Preview on ${directory}`}>
       <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{directory}</span></div>
       <div className="np-listing-card">
@@ -220,7 +221,8 @@ export function ListingLook({ item }: { item: Item }) {
       <Folded lines={6} label="Show everything sent" className="np-listing-text"><pre>{item.content.text}</pre></Folded>
       <Media item={item} />
     </article>
-  );
+    {item.content.code && <SiteCode code={item.content.code} />}
+  </>);
 }
 
 /** A profile change: why, then the profile as it will look, with each field's new value beside the current one. */

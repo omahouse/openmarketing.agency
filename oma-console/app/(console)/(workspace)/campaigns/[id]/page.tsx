@@ -19,8 +19,8 @@ import { agentDisplayName } from "@/lib/agent-name";
 import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { agentRole } from "@/lib/onboarding-progress";
-import { listingAsk, publicationIssues, waitingForYou } from "@/lib/campaign-overview";
-import { appLoginProblem, needsAppLogin, needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
+import { listingAsk, publicationIssues, unseenBlockers, waitingForYou } from "@/lib/campaign-overview";
+import { appLoginProblem, needsAppLogin, needsBadgeChoice, needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
 import { campaignPath } from "@/lib/console-links";
 import { listCampaignPublications, type CampaignPublication } from "@/lib/server/agent-publications";
 import { readDocumentLayout } from "@/lib/server/document-layout";
@@ -33,6 +33,7 @@ import {
   WorkspaceRequestError, type CampaignInstructions as CampaignInstructionsRecord,
 } from "@/lib/server/agent-workspace";
 import "@/components/app-login.css";
+import "@/components/badge-choice.css";
 import "@/components/campaign-pages.css";
 import "@/components/composio-wallet-note.css";
 import "@/components/publication-editor.css";
@@ -84,12 +85,15 @@ async function Detail({ params, searchParams }: Props) {
   if (started) after(() => startMissingDashboards(user.id, [id]));
   if (tools && needsConnectStep({
     started, later, unconnected: unconnectedTools(tools).length, appLogin: needsAppLogin(saved.appLogin),
+    badges: needsBadgeChoice(saved.configuration),
   })) redirect(`/campaigns/${id}/connect`);
 
-  const [kanban, published, blockers, instructions] = await Promise.all([
+  const [kanban, published, found, instructions] = await Promise.all([
     readCampaignKanbanStatus(saved), readPublications(saved.id), readCampaignBlockers(saved),
     // Read only while its tab is open: the other tabs don't show the text.
     view === "instructions" ? readInstructions(saved.id) : undefined]);
+  // A blocked delivery card whose publication the Overview lists already is that one problem, shown once.
+  const blockers = { ...found, items: unseenBlockers(found.items, publicationIssues(published.items)) };
   const agents = campaignAgentIds(records, saved);
   const waiting = waitingForYou(published.items).length;
   // The Overview tab counts everything there that waits on the reviewer: the listings' details are one card in its deck.

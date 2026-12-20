@@ -145,12 +145,19 @@ export function unconnectedTools(status: CampaignToolConnections) {
  * unconnected and the person hasn't chosen to continue without it. A started campaign, running or paused, opens
  * straight away; its Overview says what isn't connected and its Setup tab connects it.
  */
-export function needsConnectStep({ started, later, unconnected, appLogin = false }: {
+export function needsConnectStep({ started, later, unconnected, appLogin = false, badges = false }: {
   started: boolean; later: boolean; unconnected: number;
   /** The campaign opens the product and has no test account for it yet. */
   appLogin?: boolean;
+  /** The campaign lists on badge directories and the owner hasn't said how badges go. */
+  badges?: boolean;
 }) {
-  return !started && !later && (unconnected > 0 || appLogin);
+  return !started && !later && (unconnected > 0 || appLogin || badges);
+}
+
+/** Whether the owner still has to say how badge directories go: asked once, before the first start. */
+export function needsBadgeChoice(configuration: { asksBadges?: boolean; badges?: string | null } | undefined) {
+  return Boolean(configuration?.asksBadges && !configuration.badges);
 }
 
 /** Whether the owner still has to say how the campaign signs in to their product. */

@@ -97,15 +97,20 @@ export function waitingSince(row: Row) {
 /** Every row of both tabs, across all campaigns. */
 export function queueRows(groups: CampaignPublicationGroup[], tasks: BlockedTask[], linked?: { campaignId: string; publicationId: string }) {
   const entries: Entry[] = groups.flatMap((group) => group.items.map((publication) => ({ campaignId: group.id, campaignName: group.name, publication })));
-  // A blocked delivery's card is blocked too; the publication row is the one the reviewer acts on.
+  // A blocked delivery's card is blocked too; the publication row is the one the reviewer acts on. The card is found by
+  // the publication's own task, or by the publication its title names when another card delivers it.
   const blockedCards = new Set(entries.filter(({ publication }) => publication.blocked && publication.taskId)
     .map(({ campaignId, publication }) => `campaign-${campaignId}/${publication.taskId}`));
+  const heldPublications = new Set(entries.filter(({ publication }) => heldOnReviewer(publication))
+    .map(({ campaignId, publication }) => entryKey(campaignId, publication.id)));
+  const shownElsewhere = (task: BlockedTask) => blockedCards.has(`${task.board}/${task.id}`)
+    || Boolean(task.publicationId && task.campaign && heldPublications.has(entryKey(task.campaign.id, task.publicationId)));
   const drafts: Row[] = entries.filter(({ publication }) => toApprove(publication)).sort(byGoingOut)
     .map((entry) => ({ type: "draft", key: entryKey(entry.campaignId, entry.publication.id), campaignId: entry.campaignId, entry }));
   const blockers: Row[] = [
     ...entries.filter(({ publication }) => heldOnReviewer(publication))
       .map((entry): Row => ({ type: "issue", key: entryKey(entry.campaignId, entry.publication.id), campaignId: entry.campaignId, entry })),
-    ...tasks.filter((task) => !blockedCards.has(`${task.board}/${task.id}`))
+    ...tasks.filter((task) => !shownElsewhere(task))
       .map((task): Row => ({ type: "task", key: taskKey(task), campaignId: task.campaign?.id, task })),
   ].sort((a, b) => waitingSince(a) - waitingSince(b));
   // A link to a draft that waits on nobody (it went out, or is scheduled) still opens it, at the top of "To approve".
@@ -156,6 +161,7 @@ export function issueTitle(item: CampaignPublication) {
   if (item.needsInput) return `${name} has questions about your brand`;
   if (item.personStep) return `${name} needs you in the publisher’s browser`;
   if (item.blocked?.nextStep === "sender_mismatch") return `Is this mail really from ${name}?`;
+  if (item.blocked?.nextStep === "add_badge") return `Add the ${name} badge to your site`;
   if (item.blocked) return isSubmission(item) ? `Couldn’t list on ${name} yet` : `The ${draftShape(item) === "post" ? "post" : "draft"} for ${name} is blocked`;
   return isSubmission(item) ? `Couldn’t list on ${name}` : `The ${draftShape(item) === "post" ? "post" : "draft"} for ${name} didn’t go out`;
 }

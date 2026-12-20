@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   approveLabel, approvedLine, approvesOnCard, boardTabs, cardWhen, headLine, heldOnReviewer, missedTimeLine, plainWords, queueRows,
-  replyItems, rowSummary, rowTimes, sameTimeAhead, type Row,
+  replyItems, rowSummary, rowTimes, sameTimeAhead, taskKey, type Row,
 } from "../app/(console)/(workspace)/approvals/queue";
 import { CampaignChatContext } from "../components/campaign-chat-context";
 import { missedTime } from "../lib/campaign-overview";
@@ -282,6 +282,14 @@ test("asks for what a held publication needs: answers, a browser step, a passwor
   assert.match(mismatch, /Is this mail really from Toolhub\?<\/h2>/);
   assert.match(mismatch, /came from hello@mailbrand\.io at 14:05[^<]*OMA opens only mail from the directory’s own site\. If you know this sender/);
   assert.match(mismatch, />Try again now<\/button>[^]*?Drop it<\/button>/, "the owner decides: try again or drop it");
+
+  // The owner chose to add directory badges themselves: the card shows the code, ready to copy, and asks for a retry.
+  const code = [{ label: "presenton.ai footer", code: '<a href="https://toolhub.example/t/demo">Featured on Toolhub</a>' }];
+  const badge = open({ ...listing, status: "approved", platform: "toolhub", content: { ...listing.content, code },
+    blocked: { digest: "d2", nextStep: "add_badge", error: "Add the Toolhub badge to presenton.ai first: its code is on this listing's card" } });
+  assert.match(badge, /Add the Toolhub badge to your site<\/h2>/);
+  assert.match(badge, /Add the code below to your site, then press Try again now\./);
+  assert.match(badge, /<figcaption><span>presenton\.ai footer<\/span><button type="button" aria-label="Copy the code for presenton\.ai footer">[^]*?Copy<\/button><\/figcaption><pre><code>&lt;a href=&quot;https:\/\/toolhub\.example\/t\/demo&quot;&gt;Featured on Toolhub&lt;\/a&gt;<\/code><\/pre>/);
 
   const choosing = open(publication("ig", "pending_approval", "New colours are here", { platform: "instagram",
     account: { id: "", displayName: "", handle: "", avatar: "" }, accountChoice: "choose", accountOptions: [
@@ -608,6 +616,16 @@ test("the board splits posts into their tabs, keeps replies apart and folds a bu
   const items = replyItems(board.replies);
   assert.deepEqual(items.map((item) => item.type === "row" ? item.row.key : `${item.title}: ${keys(item.rows).join(" ")}`),
     ["Post a: c/a1 c/a2 c/a3", "c/b1", "c/x1"], "three replies on one post fold into it, where the first was");
+});
+
+test("a blocked delivery card is not listed again beside the publication it delivers", () => {
+  const stuck = publication("pub1", "approved", "Listing copy", { platform: "toolhub", kind: "directory-listing",
+    blocked: { digest: "d1", nextStep: "add_badge", error: "Add the Toolhub badge first" } });
+  const delivery: BlockedTask = { ...blockedTask("t7", "2035-01-01T06:00:00+00:00", []), board: "campaign-c",
+    title: "Listing on Toolhub", publicationId: "pub1", campaign: { id: "c", name: "C" } };
+  const other: BlockedTask = { ...blockedTask("t8", "2035-01-01T06:00:00+00:00", []), board: "campaign-c", campaign: { id: "c", name: "C" } };
+  const { blockers } = queueRows([{ id: "c", name: "C", skipped: 0, items: [stuck] }], [delivery, other]);
+  assert.deepEqual(blockers.map(({ key }) => key).sort(), ["c/pub1", taskKey(other)].sort(), "one row for the problem; other tasks stay");
 });
 
 test("a card says when it goes out, and Approve on it only sends a draft that has no question left", () => {

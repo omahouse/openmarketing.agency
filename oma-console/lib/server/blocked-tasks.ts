@@ -39,6 +39,8 @@ export type BlockedTask = {
   browserStep?: BrowserStep;
   /** A publisher's delivery card that holds its claim: the owner can always choose not to publish it. */
   delivery?: DeliveryCard;
+  /** A delivery card: the publication it delivers, so Approvals lists a problem the publication shows only once. */
+  publicationId?: string;
   createdAt: number | null;
 } & TaskThread;
 
