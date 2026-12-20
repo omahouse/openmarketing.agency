@@ -161,6 +161,27 @@ def test_brand_core_validates_with_bundled_launcher_interface(board):
     assert json.loads(result.stdout) == {"kind": "brand", "valid": True}
 
 
+@pytest.mark.platforms("posix")
+def test_search_foundation_card_checks_properties_with_the_bundled_helper(board):
+    """The card's property check runs through the campaign helper; without Composio it says it could not check."""
+    _start(board.run, board.home)
+    body = board.tasks()["Brand: search foundation"]["body"]
+    helper = board.script.parents[2] / "oma-campaigns" / "scripts" / "campaign.py"
+    assert f"{helper} search-properties <host>" in body and "research/search/queries.json" in body
+    result = subprocess.run(
+        [sys.executable, str(helper), "search-properties", "https://www.brand.example/", "docs.brand.example"],
+        cwd=board.home, env={**board.env, "HERMES_HOME": str(board.home)},
+        capture_output=True, text=True, timeout=60, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    check = json.loads(result.stdout)
+    assert check["composio"] == "not_configured"
+    assert [(row["host"], row["search_console"], row["bing"]) for row in check["hosts"]] == [
+        ("www.brand.example", "unknown", "unknown"), ("docs.brand.example", "unknown", "unknown")]
+    saved = board.home / "oma" / "brand" / "research" / "search" / "properties.json"
+    assert json.loads(saved.read_text()) == check
+
+
 def _parents(cards):
     ids = {t["id"]: t["title"] for t in cards.values()}
     return lambda title: {ids[p] for p in cards[title]["parents"]}

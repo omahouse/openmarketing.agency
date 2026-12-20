@@ -356,6 +356,12 @@ def _directory_browser(home, args):
     return set_real_browser(home, args.id, args.state == "on")
 
 
+def _search_properties(home, args):
+    from .search_properties import check
+
+    return check(home, args.hosts)
+
+
 def _replies(home, args):
     from .publications import set_reply_approval
 
@@ -385,6 +391,11 @@ def main(argv=None) -> int:
     commands.add_parser("delete", help="Delete a paused campaign: its role profiles, records, saves, previews and "
                                        "draft; its board is archived").add_argument("id")
     commands.add_parser("integrations", help="List brand-derived candidate integrations")
+    search = commands.add_parser("search-properties", help="Default agent: which connected Search Console and Bing "
+                                 "Webmaster properties cover the brand's hosts, read-only through Composio; saves the "
+                                 "check and each covering property's top queries under research/search/")
+    search.add_argument("hosts", nargs="+", help="Every host the brand publishes on, such as www.example.com "
+                        "docs.example.com")
     added = commands.add_parser("directory-add",
                                 help="Add a directory that is not in the catalog, or one it left out, so OMA can list there")
     added.add_argument("url", help="The directory's https:// address")
@@ -601,6 +612,7 @@ def main(argv=None) -> int:
         "install": lambda home, args: install(home, args.id),
         "delete": lambda home, args: delete_campaign(home, args.id),
         "integrations": lambda home, args: brand_candidates(home),
+        "search-properties": _search_properties,
         "analytics-status": lambda home, args: analytics_status(home, args.id),
         "analytics-save": lambda home, args: _save_analytics(home, args.id),
         "analytics-read": lambda home, args: list_analytics(
