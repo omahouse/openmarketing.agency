@@ -36,22 +36,22 @@ function mondayOf(day: string) {
 }
 
 /**
- * The week a calendar shows, as its Monday: `?week=` (any day of it), else the first week of `?month=`, else the week
- * of `today` (the reader's own day when the browser said it, else UTC's).
+ * The first of the seven days a calendar shows: `?week=` itself, so picking the 15th shows the 15th to the 21st, else
+ * the 1st of `?month=`, else the Monday of `today`'s week (the reader's own day when the browser said it, else UTC's).
  */
 export function weekParam(week: string | undefined, month: string | undefined, today: string) {
   // A day the calendar doesn't have, such as Feb 31, would roll over into March: it falls back to today's week.
-  if (week && dayPattern.test(week) && isoDay(Date.parse(`${week}T00:00:00Z`)) === week) return mondayOf(week);
-  if (month && monthPattern.test(month)) return mondayOf(`${month}-01`);
+  if (week && dayPattern.test(week) && isoDay(Date.parse(`${week}T00:00:00Z`)) === week) return week;
+  if (month && monthPattern.test(month)) return `${month}-01`;
   return mondayOf(today);
 }
 
-/** The week before or after, as its Monday. */
+/** The seven days before or after, as their first day. */
 export function shiftWeek(week: string, by: number) {
   return isoDay(Date.parse(`${week}T00:00:00Z`) + by * 7 * DAY);
 }
 
-/** A week's seven days, Monday first, and the range to read: one extra day either side for every time zone. */
+/** The seven days from a first day, and the range to read: one extra day either side for every time zone. */
 export function weekGrid(week: string) {
   const start = Date.parse(`${week}T00:00:00Z`);
   const days = Array.from({ length: 7 }, (_, offset) => isoDay(start + offset * DAY));
