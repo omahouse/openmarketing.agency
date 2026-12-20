@@ -69,6 +69,11 @@ test("projects native drafts and submits the displayed revision with the operato
         ...draft, id: "6".repeat(32), kind: "directory-listing", platform: "peerpush-com", status: "failed",
         content: { title: "Demo", text: "Listing copy" }, target: { id: "demo.example", url: "https://demo.example/" },
         result: { error: "PeerPush needs a person for its CAPTCHA: Cloudflare Turnstile", next_step: "captcha_only" },
+      }, {
+        ...draft, id: "5".repeat(32), kind: "directory-listing", platform: "listhive", status: "failed",
+        content: { title: "Demo", text: "Listing copy", code: [{ label: "demo.example footer", code: "<a href=\"https://listhive.example/demo\">Listed</a>" }] },
+        target: { id: "demo.example", url: "https://demo.example/" },
+        result: { error: "Listhive lists for free only with its badge on the site", next_step: "badge_only" },
       }], next_cursor: 1 }));
       return;
     }
@@ -152,6 +157,11 @@ test("projects native drafts and submits the displayed revision with the operato
   const later = page.publications[9];
   assert.equal(later.directoryIssue, undefined);
   assert.deepEqual(later.skipped, { reason: "captcha", message: "PeerPush needs a person for its CAPTCHA: Cloudflare Turnstile" });
+  // A badge directory OMA can't place a badge for yet is skipped for now; the badge code rides on the draft.
+  const badge = page.publications[10];
+  assert.equal(badge.directoryIssue, undefined);
+  assert.deepEqual(badge.skipped, { reason: "badge", message: "Listhive lists for free only with its badge on the site" });
+  assert.deepEqual(badge.content.code, [{ label: "demo.example footer", code: "<a href=\"https://listhive.example/demo\">Listed</a>" }]);
   const captcha = page.publications[5];
   assert.equal(captcha.directoryCaptcha, "reCAPTCHA");
   assert.deepEqual(captcha.personStep, { url: "https://aidirectori.es/submit", reason: "Solve the CAPTCHA, then press Done",

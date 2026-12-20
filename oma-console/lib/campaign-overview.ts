@@ -111,7 +111,17 @@ export type CampaignBlocker = {
   block?: { event: number; options: string[]; questions?: BlockQuestion[]; at?: number | null };
   /** A publisher's delivery card that holds its claim: the owner can always choose not to publish it. */
   delivery?: DeliveryCard;
+  /** A delivery card: the publication it delivers, so a problem the publication's own row shows is listed once. */
+  publicationId?: string;
 } & TaskThread;
+
+/** A blocked delivery card whose publication is already listed as stuck is one problem, not two: the publication's
+ * row, where the owner tries it again or drops it, stands for both. */
+export function unseenBlockers<T extends { publicationId?: string }>(blockers: readonly T[],
+  issues: readonly Pick<PublicationIssue, "id" | "stuck">[]): T[] {
+  const shown = new Set(issues.filter(({ stuck }) => stuck).map(({ id }) => id));
+  return blockers.filter(({ publicationId }) => !publicationId || !shown.has(publicationId));
+}
 
 /** A publication that can't go further without the reviewer, other than a post or reply to approve. */
 export type PublicationIssue = {
@@ -150,6 +160,11 @@ export function publicationIssues(publications: CampaignPublication[]): Publicat
     // Mail that names the directory came from another sender: OMA didn't open it, and the owner decides.
     if (item.blocked?.nextStep === "sender_mismatch") {
       return [{ ...base, title: `Is this mail really from ${name}?`, detail: item.blocked.error, action: "Check the mail" }];
+    }
+    // The owner adds this directory's badge to their site; the code is on the card.
+    if (item.blocked?.nextStep === "add_badge") {
+      return [{ ...base, title: `Add the ${name} badge to your site`, detail: "OMA lists it once the badge is on your site.",
+        action: "Get the code" }];
     }
     // The publisher couldn't finish it: the owner tries it again, now or later, or drops it.
     if (item.blocked) {

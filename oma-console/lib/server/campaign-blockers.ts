@@ -87,10 +87,10 @@ export function taskThread(detail: TaskDetail | undefined): TaskThread {
  * holds the claim it carries the publication, so the owner can choose not to publish it. Other titles stay.
  */
 export async function namedCard(campaignId: string | undefined, title: string, publication = readCampaignPublication):
-  Promise<{ title: string; delivery?: DeliveryCard }> {
+  Promise<{ title: string; delivery?: DeliveryCard; publicationId?: string }> {
   const id = deliveryCardPublication(title);
   const item = id && campaignId ? await publication(campaignId, id).catch(() => null) : null;
-  return { title: taskTitle(title || "Untitled task", item),
+  return { title: taskTitle(title || "Untitled task", item), ...(id && { publicationId: id }),
     ...(item && campaignId && item.status === "publishing" && { delivery: { campaignId, id: item.id, revision: item.revision } }) };
 }
 

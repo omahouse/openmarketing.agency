@@ -18,6 +18,10 @@ export const campaignMode = z.enum(["approve", "control", "yolo"]);
 export const replyApproval = z.enum(["approve", "auto"]);
 /** A CAPTCHA the publisher can't clear: show its live tab in Approvals (ask), or wait until the other listings are done (skip). */
 export const captchaHandling = z.enum(["ask", "skip"]);
+/** Directories that list for free only with their badge on the site: OMA adds them through GitHub, the owner adds
+ * them, or OMA leaves those directories out. */
+export const badgeHandling = z.enum(["github", "owner", "skip"]);
+export type BadgeHandling = z.infer<typeof badgeHandling>;
 const publicationCampaignId = z.string().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 export const publicationId = z.string().regex(/^[a-f0-9]{32}$/);
 export const publicationRevision = z.number().int().positive();
@@ -71,7 +75,9 @@ export const nativeCampaignPublication = z.object({
     preview: z.object({ name: z.string(), version: z.number().int().positive(), file: z.string() }).optional(),
   })).optional(),
   // In a profile update: each field's new value, and the current one when the agent read it.
-  fields: z.array(z.object({ label: z.string(), value: z.string(), current: z.string().optional() })).max(20).optional() }),
+  fields: z.array(z.object({ label: z.string(), value: z.string(), current: z.string().optional() })).max(20).optional(),
+  // In a directory listing: code the owner adds to their own site first, such as the directory's badge. Never sent.
+  code: z.array(z.object({ label: z.string(), code: z.string() })).max(3).optional() }),
   target: z.object({ id: z.string(), url: z.string().optional(), name: z.string().optional(), author_name: z.string().optional(),
     author_handle: z.string().optional(), author_avatar_url: z.string().optional(), text: z.string().optional(),
     // What the reply answers, and where: kept as plain strings, so a type a newer oma-agent adds never hides the draft.
@@ -91,7 +97,8 @@ export const nativeCampaignPublication = z.object({
     // The owner posted it themselves; the link comes from them or, later, from the publisher.
     .or(z.object({ posted_by: z.literal("person"), by: z.string(), url: z.string().optional(), published_at: z.string() }))
     .or(z.object({ error: z.string(), next_step: z.enum(["manual", "wait_for_message", "revise", "reconnect", "already_listed",
-      "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch"]).optional(), questions: z.array(z.string()).optional(),
+      "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch",
+      "add_badge", "badge_only"]).optional(), questions: z.array(z.string()).optional(),
       // The owner dropped this delivery after its card was blocked: it is final.
       dropped_by: z.string().optional() }))
     .nullable(),
@@ -148,6 +155,8 @@ const campaignConfiguration = z.object({
   revision, provider: z.string(), modelId: z.string(), baseUrl: z.string(),
   hasModelKey: z.boolean(), mode: campaignMode.optional(), replies: replyApproval.optional(),
   captchas: captchaHandling.optional(),
+  // The owner's badge choice, asked once before the first start of a campaign that lists on badge directories.
+  badges: badgeHandling.nullish(), asksBadges: z.boolean().optional(),
 });
 // Composio prefixes some digit-led toolkit slugs, such as _1password, with an underscore.
 const toolkitSlug = z.string().regex(/^(?=[a-z0-9]|_[0-9])[a-z0-9_-]{1,128}$/);
@@ -1069,6 +1078,7 @@ async function syncCampaignRecord(
 export async function saveCampaignMode(id: string, input: unknown) {
   const parsed = z.object({
     revision, mode: campaignMode, replies: replyApproval.optional(), captchas: captchaHandling.optional(),
+    badges: badgeHandling.optional(),
   }).safeParse(input);
   if (!workspaceId.safeParse(id).success || !parsed.success) {
     throw new WorkspaceRequestError(422, "Choose an available campaign mode.");
@@ -1078,9 +1088,11 @@ export async function saveCampaignMode(id: string, input: unknown) {
       const saved = campaignConfiguration.parse(await workspaceRequest("/workspace/campaigns/" + id + "/mode", {
         mode: parsed.data.mode, revision: currentRevision, ...(parsed.data.replies && { replies: parsed.data.replies }),
         ...(parsed.data.captchas && { captchas: parsed.data.captchas }),
+        ...(parsed.data.badges && { badges: parsed.data.badges }),
       }));
       if (saved.mode !== parsed.data.mode || (parsed.data.replies && saved.replies !== parsed.data.replies)
-        || (parsed.data.captchas && saved.captchas !== parsed.data.captchas)) {
+        || (parsed.data.captchas && saved.captchas !== parsed.data.captchas)
+        || (parsed.data.badges && saved.badges !== parsed.data.badges)) {
         throw new Error("Unexpected saved mode");
       }
       return saved.revision;

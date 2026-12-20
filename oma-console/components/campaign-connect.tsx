@@ -1,18 +1,20 @@
 /**
  * Connect a campaign's tools before it starts. Each tool is a card: connect it through Composio, run it on your own
  * server, or keep the External MCP it already uses. A tool the campaign shouldn't use is removed from it; every tool
- * that stays is needed, and Start opens once they are all connected.
+ * that stays is needed, and Start opens once they are all connected. A campaign that lists on badge directories also
+ * asks once how badges go; choosing GitHub adds it to the tools.
  */
 
 "use client";
 
-import { useActionState, useEffect, useState, type CSSProperties } from "react";
+import { useActionState, useCallback, useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 
-import type { changeCampaignRunAction, composioSignInAction, saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
+import type { changeCampaignRunAction, composioSignInAction, saveBadgeChoiceAction, saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
 import { AppLoginCard, type UpdateAppLogin } from "@/components/app-login";
+import { BadgeChoiceCard } from "@/components/badge-choice";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, objects, type HarborTone } from "@/components/design-system";
 import { ToolLogo } from "@/components/tool-logo";
@@ -20,7 +22,7 @@ import { localAppPreview, needsAppLogin, runsOnInstant, signInFallback, toolConn
 import { openComposioSignIn } from "@/lib/open-composio-sign-in";
 import { readToolsLaterCookie, toolsLaterCookieValue } from "@/lib/tools-later";
 import { useCampaignTools } from "@/lib/use-campaign-tools";
-import type { CampaignAppLogin, CampaignConfigurationResult, CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
+import type { BadgeHandling, CampaignAppLogin, CampaignConfigurationResult, CampaignMode, CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
 
 type Save = typeof saveCampaignIntegrationConnectionAction;
 type SignIn = typeof composioSignInAction;
@@ -31,11 +33,14 @@ export type ConnectCampaign = { id: string; name: string; revision?: string; ins
 /** Each card's ring, in turn. */
 const tones: HarborTone[] = ["peach", "lilac", "sky", "mint", "lemon"];
 
-export function CampaignConnect({ campaign, initial, appLogin, save, signIn, remove, startRun, updateAppLogin }: {
+export function CampaignConnect({ campaign, initial, appLogin, badges, saveBadges, save, signIn, remove, startRun, updateAppLogin }: {
   campaign: ConnectCampaign;
   initial?: CampaignToolConnections;
   /** The product the campaign signs in to, when it opens one. */
   appLogin?: CampaignAppLogin;
+  /** A campaign that lists on badge directories: its mode, and the owner's badge choice once made. */
+  badges?: { mode: CampaignMode; chosen: BadgeHandling | null };
+  saveBadges?: typeof saveBadgeChoiceAction;
   save: Save;
   /** Asks OMA for a tool's Composio sign-in link. */
   signIn: SignIn;
@@ -52,8 +57,10 @@ export function CampaignConnect({ campaign, initial, appLogin, save, signIn, rem
   const rows = data?.integrations ?? [];
   const connected = data ? rows.filter((row) => toolConnected(row, data)) : [];
   const signsIn = appLogin && !needsAppLogin(appLogin);
-  const total = rows.length + (appLogin ? 1 : 0);
-  const done = connected.length + (signsIn ? 1 : 0);
+  const total = rows.length + (appLogin ? 1 : 0) + (badges ? 1 : 0);
+  const done = connected.length + (signsIn ? 1 : 0) + (badges?.chosen ? 1 : 0);
+  // A choice adds GitHub to the tools (OMA adds the badges), so the list is read again once it is saved.
+  const badgesSaved = useCallback(() => { void refresh(true); router.refresh(); }, [refresh, router]);
   const ready = Boolean(data) && done === total;
 
   // Remember the choice, so opening this campaign goes straight to it. It can't start until its tools are connected or
@@ -95,6 +102,8 @@ export function CampaignConnect({ campaign, initial, appLogin, save, signIn, rem
                   expectSignIn={expectSignIn} />
               ))}
               {appLogin && <AppLoginCard campaignId={campaign.id} login={appLogin} update={updateAppLogin} />}
+              {badges && saveBadges && <BadgeChoiceCard campaignId={campaign.id} revision={revision} mode={badges.mode}
+                chosen={badges.chosen} save={saveBadges} onSaved={badgesSaved} />}
             </div>
           </section>
         )}
@@ -104,7 +113,8 @@ export function CampaignConnect({ campaign, initial, appLogin, save, signIn, rem
             <div className="cnx-pebbles" role="status">
               {rows.map((row) => <span key={row.id} className="cnx-pebble" data-on={toolConnected(row, data) || undefined} aria-hidden="true" />)}
               {appLogin && <span className="cnx-pebble" data-on={signsIn || undefined} aria-hidden="true" />}
-              <span>{ready ? "All set" : appLogin ? `${done} of ${total} ready` : `${done} of ${total} connected`}</span>
+              {badges && <span className="cnx-pebble" data-on={badges.chosen ? true : undefined} aria-hidden="true" />}
+              <span>{ready ? "All set" : appLogin || badges ? `${done} of ${total} ready` : `${done} of ${total} connected`}</span>
             </div>
             {ready ? <StartControl campaign={campaign} revision={revision} startRun={startRun}
               onStarted={() => router.push(`/campaigns/${campaign.id}`)} />

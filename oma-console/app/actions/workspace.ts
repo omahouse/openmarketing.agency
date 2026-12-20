@@ -209,13 +209,31 @@ export async function saveCampaignModeAction(
   try {
     const mode = form.get("mode");
     const captchas = form.get("captchas") === "ask" ? "ask" : "skip";
+    const badges = form.get("badges");
     await saveCampaignMode(id, { revision: form.get("revision"), mode,
       ...(mode === "approve" && { replies: form.get("replies") === "auto" ? "auto" : "approve" }),
       // Saved only when switched: turning the live tab on also queues listings that stopped at a CAPTCHA again.
-      ...(captchas !== form.get("savedCaptchas") && { captchas }) });
+      ...(captchas !== form.get("savedCaptchas") && { captchas }),
+      ...(badges && badges !== form.get("savedBadges") && { badges }) });
     return { saved: true };
   } catch (error) {
     return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t save the campaign mode." };
+  } finally {
+    refreshCampaign(id);
+  }
+}
+
+/** The owner's badge choice on the connect step: saved with the campaign's current mode, which it doesn't change. */
+export async function saveBadgeChoiceAction(
+  id: string, _previous: { error?: string; saved?: boolean }, form: FormData,
+): Promise<{ error?: string; saved?: boolean }> {
+  const user = await requireUser();
+  requireAgentSetup(user.id);
+  try {
+    await saveCampaignMode(id, { revision: form.get("revision"), mode: form.get("mode"), badges: form.get("badges") });
+    return { saved: true };
+  } catch (error) {
+    return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t save your choice. Try again." };
   } finally {
     refreshCampaign(id);
   }

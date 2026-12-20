@@ -10,7 +10,8 @@ import { knownReasons, maxSkipNote, skipReasonKeys } from "../skip-reasons";
 import { publicationNoteField, publishedNote } from "../publication-note";
 import { previewToken } from "./previews";
 
-const skipReasons = { paid_only: "paid", sign_in_only: "sign_in", site_broken: "broken", captcha_only: "captcha" } as const;
+const skipReasons = { paid_only: "paid", sign_in_only: "sign_in", site_broken: "broken", captcha_only: "captcha",
+  badge_only: "badge" } as const;
 
 function httpsLink(value: string | undefined) {
   const url = URL.parse(value ?? "");
@@ -89,10 +90,11 @@ const publication = nativeCampaignPublication
       && { launchUrl: httpsLink(value.launch_url ?? (result && "url" in result ? result.url : undefined)) }),
     ...(value.kind === "product-launch" && value.launch_date && { launchDate: value.launch_date }),
     ...(submissionKinds.has(value.kind) && result && "error" in result
-      && !["already_listed", "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only"].includes(result.next_step ?? "")
+      && !["already_listed", "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only",
+        "badge_only"].includes(result.next_step ?? "")
       && { directoryIssue: result.error }),
     // OMA does not list here: a paid-only listing (asked about once the free ones are done), Google/GitHub sign-in only,
-    // or a directory whose own form fails.
+    // a directory whose own form fails, or a badge directory OMA can't place a badge for yet.
     ...(submissionKinds.has(value.kind) && result && "error" in result
       && result.next_step && result.next_step in skipReasons && {
       skipped: { reason: skipReasons[result.next_step as keyof typeof skipReasons], message: result.error } }),
@@ -134,7 +136,8 @@ const publication = nativeCampaignPublication
     content: { text: content.text, ...(content.title && { title: content.title }), media: (content.media ?? []).map(({ asset_id, kind, url, alt_text, role, title, preview }) => ({
       assetId: asset_id, kind, url: httpsLink(url), alt: alt_text ?? "", ...(role && { role }), ...(title?.trim() && { title: title.trim() }),
       ...(preview && { preview }),
-    })), ...(content.fields?.length && { fields: content.fields.map(({ label, value, current }) => ({ label, value, current: current ?? null })) }) },
+    })), ...(content.fields?.length && { fields: content.fields.map(({ label, value, current }) => ({ label, value, current: current ?? null })) }),
+    ...(content.code?.length && { code: content.code.map(({ label, code }) => ({ label, code })) }) },
     target: target ? { providerId: target.id, url: value.platform === "wordpress" ? cmsLink(target.url) : httpsLink(target.url),
       text: target.text ?? "", author: target.name || target.author_name || target.author_handle || "",
       authorName: target.author_name?.trim() ?? "", handle: handleOf(target.author_handle), avatar: httpsLink(target.author_avatar_url),
