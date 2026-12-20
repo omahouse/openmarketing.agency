@@ -230,6 +230,23 @@ def _add_plan_commands(commands) -> None:
     applied.add_argument("--summary", required=True, help="What you changed, per teammate, in a sentence or two")
 
 
+def _quota(args) -> dict:
+    """The default agent names the campaign; a campaign agent reads its own campaign's quota."""
+    from .quota import campaign_quota
+
+    profile = get_hermes_home().resolve()
+    if profile == get_default_hermes_root(home=profile).resolve():
+        if not args.id:
+            raise ValueError("Name the campaign.")
+        return campaign_quota(default_home(), args.id, deliverable=args.deliverable)
+    from .publications import _agent_campaign
+
+    home, own, _agent_id = _agent_campaign()
+    if args.id not in (None, own):
+        raise ValueError("A campaign agent reads only its own campaign's quota.")
+    return campaign_quota(home, own, deliverable=args.deliverable)
+
+
 def _play_numbers_save(_args) -> dict:
     """A campaign agent saves the numbers its play made (a weekly check) for the campaign's dashboard."""
     from . import monitoring
@@ -269,7 +286,8 @@ _CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
                     "play-numbers-save": _play_numbers_save,
                     "workspace-tools": _workspace_tools,
                     **dict.fromkeys(("analytics-plan-save", "analytics-refresh"), _analytics_lead),
-                    **dict.fromkeys(("instructions", "soul-save", "instructions-applied"), _instructions)}
+                    **dict.fromkeys(("instructions", "soul-save", "instructions-applied"), _instructions),
+                    "quota": _quota}
 
 
 def _save_analytics(home: Path, campaign_id: str) -> dict:
@@ -552,6 +570,10 @@ def main(argv=None) -> int:
                                     "\"text\"}}, each part optional")
     work_save.add_argument("id", help="Your campaign's ID")
     work_save.add_argument("section", help="The section's id from the play's results.work")
+    quota = commands.add_parser("quota", help="The play's pace for each kind of work: drafts waiting for the owner, "
+                                "the ones approved in the pace window, free slots, and when the next slot frees")
+    quota.add_argument("id", nargs="?", help="Campaign ID; from a campaign profile, its own campaign")
+    quota.add_argument("--deliverable", help="Only the pace of this play deliverable, such as article")
     spend = commands.add_parser("spend", help="Paid tool calls today, this month (UTC) and since the campaign began")
     spend.add_argument("id", nargs="?", help="Campaign ID; from a campaign profile, its own campaign")
     spend.add_argument("--tool", action="append", help="Count only this tool; repeat for more")

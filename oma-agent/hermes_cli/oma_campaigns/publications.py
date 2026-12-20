@@ -31,6 +31,7 @@ from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_d
 from hermes_cli.oma_campaigns.publication_tasks import (
     FINAL_STEPS, MAX_DELIVERY_WAITS, MERGED_ON_GITHUB, NEXT_STEPS, NOT_MERGING, _merge_body, _task_body,
 )
+from hermes_cli.oma_campaigns.quota import unnamed_deliverable
 from hermes_cli.oma_campaigns.schema import validate_record
 from hermes_cli.oma_campaigns.skips import (
     log_skip, parse_skip, remake_wanted, skip_from, stop_kind, stored_skip, tell_team_lead,
@@ -863,6 +864,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
     draft = _known_picture(directory, draft)
     payload, ready, warnings = _prepare_draft(draft)
+    # The play's quota counts drafts by their deliverable, so a paced play's draft must name it.
+    if problem := unnamed_deliverable(home, config, draft):
+        raise PublicationError(422, problem)
     _check_opening(directory, config, scheduled_at, publication_id)
     if isinstance(draft, dict):
         _check_repeat(directory, draft, publication_id)

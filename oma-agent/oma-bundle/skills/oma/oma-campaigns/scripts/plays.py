@@ -56,7 +56,10 @@ NOTICE_LENGTH = 160
 FITS_KEYS = {"product_types", "stages", "best_when", "avoid_when"}
 REQUIRE_KEYS = {"channel", "mode", "fallback", "optional", "note"}
 ROLE_KEYS = {"role", "does", "per_run", "toolsets", "reads", "writes", "untrusted_input", "skills"}
-DELIVERABLE_KEYS = {"id", "what", "cadence", "owner", "approval", "standing_ok"}
+DELIVERABLE_KEYS = {"id", "what", "cadence", "owner", "approval", "standing_ok", "pace"}
+# A deliverable's `pace` names the limit its drafts count against, over the last day, 7 days or 30 days.
+# hermes_cli/oma_campaigns/quota.py counts it by the same rules and leaves out a pace that breaks one.
+PACE_LIMIT = re.compile(r"[a-z][a-z0-9_]*_per_(day|week|month)")
 JOB_KEYS = {"id", "owner", "cadence", "checks", "max_items", "schedule_note"}
 # Roles OMA adds to every campaign itself; a play role with the same name would be merged into it.
 RESERVED_ROLES = {"analyst": "'analyst' is OMA's own analytics collector on every campaign; give the play's role "
@@ -560,6 +563,21 @@ def _check_deliverables(data, vocab, where, rep, roles, cadence_re):
                 rep.err(w, "standing_ok must be true or false")
             elif item["standing_ok"] and item.get("approval") == "none":
                 rep.err(w, "standing_ok only applies to approved deliverables")
+        if "pace" in item:
+            _check_pace(item, data.get("limits"), w, rep)
+
+
+def _check_pace(item, limits, where, rep):
+    """`pace` names a whole-number limit per day, week or month; it counts drafts the owner approves."""
+    key = item["pace"]
+    if not (isinstance(key, str) and PACE_LIMIT.fullmatch(key)):
+        rep.err(where, "pace must name a limit that ends in _per_day, _per_week or _per_month")
+    elif not isinstance(limits, dict) or key not in limits:
+        rep.err(where, f"pace names '{key}', which is not in limits")
+    elif not (is_int(limits[key]) and limits[key] >= 0):
+        rep.err(where, f"pace limit '{key}' must be a whole number >= 0")
+    if item.get("approval") == "none":
+        rep.err(where, "pace only applies to deliverables the owner approves")
 
 
 def _check_jobs(data, where, rep, roles, cadence_re):

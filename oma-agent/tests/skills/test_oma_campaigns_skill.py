@@ -1835,6 +1835,83 @@ def test_kickoff_card_titles_are_plain_words(bundle, run_campaign_script):
         assert (result.returncode == 0) is valid, (task, result.stdout + result.stderr)
 
 
+def test_a_deliverable_pace_names_a_whole_number_limit_per_day_week_or_month(bundle, run_campaign_script):
+    import importlib.util
+
+    import hermes_yaml as yaml
+    from hermes_cli.oma_campaigns import quota
+
+    home, _, _ = bundle
+    root = Path(__file__).resolve().parents[2]
+    script = root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py"
+    spec = importlib.util.spec_from_file_location("oma_plays_pace", script)
+    plays = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(plays)
+    assert plays.PACE_LIMIT.pattern == quota.PACE_LIMIT.pattern  # validation and the count agree on a pace
+
+    def run(*args):
+        return run_campaign_script(script, *args, "--home", str(home), "--json", PYTHONPATH=str(root))
+
+    created = run("new", "paced", "--from", "seo-blog-engine")
+    assert created.returncode == 0, created.stdout + created.stderr
+    path = Path(json.loads(created.stdout)["play_yaml"])
+    play = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for pace, limits, approval, problem in (
+            ("max_new_pages_per_week", {}, "per_item", None),
+            ("max_refreshes_per_month", {}, "per_item", None),
+            ("max_minutes", {"max_minutes": 5}, "per_item", "ends in _per_day, _per_week or _per_month"),
+            ("max_posts_per_week", {}, "per_item", "not in limits"),
+            ("max_new_pages_per_week", {"max_new_pages_per_week": 1.5}, "per_item", "whole number"),
+            ("max_new_pages_per_week", {}, "none", "deliverables the owner approves")):
+        article = {**play["deliverables"][2], "pace": pace, "approval": approval}
+        assert article["id"] == "article"
+        if approval == "none":
+            article.pop("standing_ok")
+        changed = {**play, "limits": {**play["limits"], **limits},
+                   "deliverables": [*play["deliverables"][:2], article, *play["deliverables"][3:]]}
+        path.write_text(yaml.safe_dump(changed, sort_keys=False), encoding="utf-8")
+        result = run("validate", "paced")
+        assert (result.returncode == 0) is (problem is None), (pace, result.stdout + result.stderr)
+        assert problem is None or problem in result.stdout
+
+
+def test_blog_play_starts_a_job_only_when_its_page_type_has_a_free_slot():
+    """The blog play's pace counts the owner's approvals, not release dates: every page type it drafts has a pace that
+    OMA counts (``quota``), a saved draft never starts the next job, and each draft names its page type."""
+    import hermes_yaml as yaml
+    from hermes_cli.oma_campaigns.quota import drafted_deliverables, play_paces
+
+    skill = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns"
+    play = yaml.safe_load((skill / "plays/seo-blog-engine/play.yaml").read_text(encoding="utf-8"))
+    paces = {pace.deliverables: (pace.limit_key, pace.limit, pace.window.days) for pace in play_paces(play)}
+    assert paces == {
+        ("article",): ("max_new_pages_per_week", play["limits"]["max_new_pages_per_week"], 7),
+        ("comparison-page",): ("max_comparison_pages_per_month", play["limits"]["max_comparison_pages_per_month"], 30),
+        ("refresh",): ("max_refreshes_per_month", play["limits"]["max_refreshes_per_month"], 30),
+        ("title-fix",): ("max_title_fixes_per_month", play["limits"]["max_title_fixes_per_month"], 30),
+        ("thumbnail",): ("max_thumbnail_jobs_per_week", play["limits"]["max_thumbnail_jobs_per_week"], 7),
+    }
+    # Every draft the owner approves counts against a pace, and the play still caps the drafts waiting at once.
+    assert {name for (name,) in paces} == set(drafted_deliverables(play))
+    assert play["limits"]["max_jobs_waiting_for_approval"] == 3 and play["limits"]["jobs_in_progress"] == 1
+    review = next(job for job in play["jobs"] if job["id"] == "campaign-review")
+    assert any("read the pace with quota" in check for check in review["checks"])
+
+    rules = (skill / "plays/seo-blog-engine/rules.md").read_text(encoding="utf-8")
+    assert "the next job starts as soon as the job before it is saved" not in rules
+    assert "A saved draft never starts the next job." in rules
+    assert "`hermes --run-module hermes_cli.oma_campaigns quota`" in rules
+    pace = rules.split("## Pace\n", 1)[1].split("\n## ", 1)[0]
+    for (deliverable,), (limit, _number, _days) in paces.items():
+        assert f"| `{deliverable}` | `{limit}` |" in pace
+    assert "When no pace has `can_start: true`, start no job and call no topic-pick." in pace
+    assert "Queue the pick only when its type's pace has `can_start: true`." in pace
+    assert "the owner's words (`why`)" in pace  # the next job reads why the owner turned a draft down
+    assert "- `plan`: from `quota`" in rules
+    saving = rules.split("## Saving the publication\n", 1)[1].split("\n## ", 1)[0]
+    assert "- `deliverable`: the job's page type" in saving
+
+
 def test_bundled_plays_show_valid_existing_campaign_records():
     import hermes_yaml as yaml
     from hermes_cli.oma_campaigns.integrations import canonical_integration_id, integration_catalog

@@ -60,12 +60,13 @@ Unknown fields fail validation, so typos are caught. `TODO` anywhere in `play.ya
 
 ## `deliverables`
 
-`{id, what, cadence, owner, approval, standing_ok}`
+`{id, what, cadence, owner, approval, standing_ok, pace}`
 
 - `cadence`: `N/day`, `N/week`, `N/month`, `N/quarter`, `daily`, `weekly`, `monthly`, `per_event` or `once`. Cadences are drafting defaults, not campaign keys. Replies and answers (to comments, mentions, reviews, community threads or help-channel questions) are always `per_event`: never give them a count or a schedule such as `1/week`, and never cap them. Each one that deserves an answer gets it.
 - `owner`: the role that makes the item. The publisher ships it.
 - `approval`: `none`, `per_item`, or `batch` (a set reviewed together). These are planning labels, not runtime approval settings. Follow the [channel rules](../channels/README.md) for publication handoff.
 - `standing_ok`: legacy planning metadata. It does not grant permission to publish or override OMA's workflow.
+- `pace` (optional, approved deliverables only): the name of a whole-number limit in `limits` that ends in `_per_day`, `_per_week` or `_per_month`, such as `pace: max_new_pages_per_week`. Deliverables may share one. OMA then counts, over the last 1, 7 or 30 days, the deliverable's drafts that wait for the owner plus the ones approved in that window, and `hermes --run-module hermes_cli.oma_campaigns quota` reports `limit`, `used`, `pending`, `approved_in_window`, `free`, `next_free_at` and `can_start` for each pace (with `max_jobs_waiting_for_approval`, when the play has it, as the cap on drafts waiting at once). A rejected, skipped, cancelled, dropped or expired draft frees its slot; a new revision is the same draft. In a play with a `pace`, every draft names its deliverable in the publication's `deliverable` field, and OMA refuses a save without it. rules.md says that a job starts only when its pace has `can_start: true`.
 
 ## `jobs`
 

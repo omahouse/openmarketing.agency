@@ -7,7 +7,7 @@ Each article answers one buying question better than the pages that rank for it 
 1. **Site record (orchestrator):** one entry for each live article: URL, the title, description and H1 that the live page shows, the CMS's own post title, query, page type, published, updated, `changed` (see "When a page last changed"), and the items it uses with their dates. It also lists the site's other pages that answer the same kinds of query (landing, comparison and alternatives pages from the site's sitemaps), each with its URL, live title and query, marked `editable: false`: this campaign never changes them, and no new page competes with them. Update it after each publish and each refresh.
 2. **Item watch, weekly (researcher):** read again the source page of every item that a live article uses. Save a new item when a fact changed, and a "same facts" item when it did not. A changed price or plan is a refresh job for every live page that uses it.
 3. **Find first, then ask (researcher, orchestrator):** OMA looks for each missing fact itself. Only a fact it cannot find becomes a founder question, at most 3 a week. See "Finding first-hand facts".
-4. **Pick (orchestrator, in the daily campaign review, when no job is in progress):** call topic-pick. Queue its pick as one card. Never before the site record is saved: until then the review starts no job.
+4. **Pick (orchestrator, in the daily campaign review, when no job is in progress):** read the pace, call topic-pick, and queue its pick as one card when its page type has a free slot (see "Pace"). Never before the site record is saved: until then the review starts no job.
 5. **Items (researcher):** read the competitor pages that the pick needs and save the items.
 6. **Make (writer):** call the pinned function. See "Calling a function".
 7. **Approve:** under the campaign's OMA approval mode. See "Approvals".
@@ -15,10 +15,36 @@ Each article answers one buying question better than the pages that rank for it 
 9. **Results (analyst):** OMA's collectors save the measures in "Measuring". The team lead only reads them.
 10. **Review, weekly (orchestrator):** see "Measuring".
 
-- An article has real lead time, so the next job starts as soon as the job before it is saved for approval. Only one job is in progress: a new article, a comparison page, a refresh or a title fix.
+- Only one job is in progress: a new article, a comparison page, a refresh or a title fix. A job ends when its draft is saved for approval, or when it is dropped or needs input.
+- A saved draft never starts the next job. The next job starts in the next daily campaign review, and only when its page type has a free slot (see "Pace").
+- One exception: a draft the owner skipped and asked to have made again is made at once from the skip card, when no other job is in progress. It takes the skipped draft's slot.
 - Nothing beyond the next job is drafted. The plan keeps topic-pick's `next` list (3 jobs at most, one line each) as the rolling outline.
-- At most 3 jobs wait for approval. When 3 wait, the review starts no new job.
 - These four jobs (campaign review daily, item watch, founder questions, weekly review) are the campaign's schedule. Do not add faster model checks.
+
+## Pace
+Jobs start at the pace the owner can approve them, not at the pace pages go live: a page approved today for a date three weeks ahead takes its slot today. OMA counts the pace for each page type: `hermes --run-module hermes_cli.oma_campaigns quota`.
+
+| Page type | `deliverable` | Limit in play.yaml |
+|---|---|---|
+| New how-to page | `article` | `max_new_pages_per_week` |
+| New vs, alternatives or best-for page | `comparison-page` | `max_comparison_pages_per_month` |
+| Refresh of a live page, or rewrite of a page from before the play | `refresh` | `max_refreshes_per_month` |
+| Title fix | `title-fix` | `max_title_fixes_per_month` |
+| Thumbnail for a live post that has none | `thumbnail` | `max_thumbnail_jobs_per_week` |
+
+Each entry in `paces` is one page type, with its `limit` and its window in days (`window_days`: 7 for a weekly limit, 30 for a monthly one):
+- `used` = `pending` (the type's drafts that wait for the owner) + `approved_in_window` (the type's drafts approved in the window, by the owner or by the campaign's approval mode). `free` = `limit` minus `used`.
+- A draft the owner rejects, skips or cancels, a delivery they drop, and a draft whose release time passes while it waits stop counting: the slot is free again. A new revision, an edit, or a platform wait that sends a draft back to the owner is the same draft: it never takes a second slot.
+- `next_free_at`: now while a slot is free; when all are used, the time the oldest approval leaves the window; `null` while drafts that wait for the owner hold the slots.
+- `can_start`: a slot is free, and fewer drafts of all types wait for the owner (`waiting.pending`) than `max_jobs_waiting_for_approval`.
+- `stopped`: the type's drafts that the owner rejected, skipped, cancelled or dropped in the window, and the ones that expired, each with `how` and the owner's words in `why`.
+
+In the daily campaign review, when no job is in progress:
+1. Run `quota`. When no pace has `can_start: true`, start no job and call no topic-pick. Write in the plan when the next slot frees (the earliest `next_free_at`), or that the slots wait for the owner's answers.
+2. For each `stopped` entry with `how` rejected, skipped or cancelled that the site record does not have yet: save the owner's words (`why`) on the page's site record entry (a refresh, a title fix, a thumbnail), or with the topic in the site record's skipped list (a new page). topic-pick gets a topic the owner turned down again only with new evidence. When the owner asked for a better one, the skip card has it made again once; do not pick it again. An expired draft is no rejection: its topic may be picked again.
+3. Call topic-pick with `plan` from the quota: `comparisons_per_month`, `refreshes_per_month` and `titles_per_month` are the `limit` of the comparison-page, refresh and title-fix paces; `this_month` has their `used` as `comparisons`, `refreshes` and `titles`, and the article pace's `used` as `articles`. For a pace with `can_start: false`, give its `limit` as its `used`, so topic-pick picks no job of that type.
+4. Queue the pick only when its type's pace has `can_start: true`. A new how-to page while the article pace has no free slot is not queued: it stays the first line of `next` with its `next_free_at`, and the review starts no job. The card names the page type, and quotes the owner's words from step 2 when they turned down a draft of that type in the window.
+5. `unlabelled` lists drafts saved before OMA counted page types; no pace counts them. Count each one for the page type its card names before you start a job.
 
 ## What this campaign changes
 This campaign owns the words of the blog and which pages exist: articles, comparison pages, refreshes, and each page's title, description, H1, byline, thumbnail, links inside the article, and the JSON-LD types of its own articles, set through the SEO plugin's fields.
@@ -70,7 +96,7 @@ Read each page as search shows it: the HTML `<title>`, the meta description and 
 ## Picking the next job
 Call the pinned `topic-pick` with the contract 5 input:
 - `site.pages` from the site record, with each page's live `title` and `meta_description`, and the pages marked `editable: false`. A query that one of those pages already answers gets no new page; its title or content problem goes to the weekly review as a note for the owner's team.
-- `plan`: the pace (`titles_per_month` from `max_title_fixes_per_month`) and this month's counts of new pages, comparison pages, refreshes and title fixes.
+- `plan`: from `quota`, as "Pace" says (step 3).
 - `search`: the saved `query_rows` and `question_rows` of the last 28 days against the 28 days before. Question rows carry `pull: "questions"`. When Search Console is not connected, `search.source` is `null`.
 - Leave out of `search` the rows of every page whose `changed` is fewer than 42 days before today (one 28-day window, Search Console's delay, and a margin). Their numbers mix the old page and the new one. Save in the site record that these pages wait, and until which date. A wrong fact on such a page is still a refresh: that pick needs no rows. The weekly review and the analyst keep all rows.
 - `ideas`: questions from buyer material, Search Console rows that no live page claims, and keyword-tool ideas only when the brand already pays for the tool. Tool volumes are rough guides,; never pick from volume alone.
@@ -105,6 +131,7 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
 The card shows the page as it will look, so the publication holds the page and nothing else in its text.
 
 - `kind: post`, `platform`: the blog's tool (`wordpress`, `ghost` or `webflow`), `account`: the blog.
+- `deliverable`: the job's page type (see "Pace"): `article` (a new how-to page), `comparison-page` (a new vs, alternatives or best-for page), `refresh` (a refresh or a rewrite), `title-fix` or `thumbnail` (a thumbnail job). OMA refuses a save without it. A new revision keeps the same one.
 - `content.title`: the page's `title`.
 - `content.fields`: the page fields the publisher sets, each as `{label, value}`, and for a live page with `current`, its value now: `URL` and `Title` (a live page; `Title` repeats `content.title` so the card shows the old title beside the new one), `Slug`, `Description`, `H1`, `Byline`, `Schema` (the JSON-LD types), and for a rewrite or refresh `Updated` and `Changelog`.
 - `content.text`: only what a reader sees on the page, in Markdown: `answer`, `disclosure`, `body_md`, the FAQ once, and `sources`. When `body_md` already ends with an FAQ section, that is the FAQ; else add `faq` as one `## FAQ` section. No line about the function, the gates, the items or the edit.
@@ -118,7 +145,7 @@ The card shows the page as it will look, so the publication holds the page and n
 Each post has one thumbnail: the image the blog shows on the post and in its lists, and that search and social previews take.
 
 - Every new article goes out with a thumbnail. A rewrite, a refresh and a title fix keep the post's own thumbnail; a rewrite of a post that has none gets one.
-- A live post with no thumbnail gets one as a thumbnail job that changes nothing else: at most 3 a week, the post with the most clicks first. It goes through approval like any other job.
+- A live post with no thumbnail gets one as a thumbnail job that changes nothing else, the post with the most clicks first. It starts only when the `thumbnail` pace has `can_start: true` (see "Pace"), and goes through approval like any other job. A new article's own thumbnail is part of its draft and takes no thumbnail slot.
 - **Style:** the blog's own. The site record keeps up to 3 of its thumbnails and one line on what they have in common, for example "paper-craft scene on a wooden table, brand colours, no text". A blog with no thumbnails gets a plain scene in the brand's colours from the brand record.
 - **Make:** the designer writes a prompt for a scene about the post's subject and calls `GEMINI_GENERATE_IMAGE` through Composio at `image_size: 2K` (about $0.07 an image). The Composio instant account makes square images only: ask for a wide scene in the middle of the frame, then crop to the blog's thumbnail shape (the shape of its existing thumbnails, else 1200 x 630). The crop is at least as wide as the blog's thumbnails. With the owner's own Gemini connection, ask for that shape directly. One image per job; a second try only when the check fails.
 - **Never in a thumbnail:** text or letter shapes, a logo or brand mark of any company, a product screen that is not real, the face of a real person.
@@ -239,4 +266,6 @@ The analyst's collectors save the numbers. No agent writes a figure of its own; 
 - A comparison that never says where the competitor is better.
 - Sets of near-identical pages.
 - Several drafts in progress, so their facts are old before they go live.
+- A new job started because a draft was saved, or while `quota` shows no free slot for its page type: the owner gets approvals faster than they can read them.
+- A new job after the owner turned a draft down that repeats what they named.
 - A review that reports traffic and no signups.

@@ -1,5 +1,5 @@
 id: seo-blog-engine
-version: 15
+version: 16
 name: SEO Blog Engine
 summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
 ideas: [8, 11, 15, 18]
@@ -61,11 +61,11 @@ roster:
 deliverables:
   - {id: job, what: "The next blog job from topic-pick: a new page with its brief, or a refresh with its reasons", cadence: per_event, owner: orchestrator, approval: none}
   - {id: items, what: "Dated competitor and product facts with their URLs, for the job in progress and for the weekly re-read", cadence: per_event, owner: researcher, approval: none}
-  - {id: article, what: "New how-to or best-for article from the founder's material and dated items", cadence: 2/week, owner: writer, approval: per_item, standing_ok: true}
-  - {id: comparison-page, what: "Fair vs or alternatives page for a competitor that buyers name", cadence: 2/month, owner: writer, approval: per_item, standing_ok: true}
-  - {id: refresh, what: "Update of a live article: a changed fact in every place it appears, new first-hand material for a page that lost clicks, or the answer to a question that searchers ask on the page, near the top", cadence: per_event, owner: writer, approval: per_item, standing_ok: true}
-  - {id: title-fix, what: "A new title and description for a live article that is seen in search but rarely clicked", cadence: per_event, owner: writer, approval: per_item, standing_ok: true}
-  - {id: thumbnail, what: "A thumbnail for a live post that has none", cadence: per_event, owner: designer, approval: per_item, standing_ok: true}
+  - {id: article, what: "New how-to article from the founder's material and dated items", cadence: 2/week, owner: writer, approval: per_item, standing_ok: true, pace: max_new_pages_per_week}
+  - {id: comparison-page, what: "Fair vs, alternatives or best-for page for products that buyers name", cadence: 2/month, owner: writer, approval: per_item, standing_ok: true, pace: max_comparison_pages_per_month}
+  - {id: refresh, what: "Update of a live article: a changed fact in every place it appears, new first-hand material for a page that lost clicks, or the answer to a question that searchers ask on the page, near the top; also a rewrite of a page from before the play", cadence: per_event, owner: writer, approval: per_item, standing_ok: true, pace: max_refreshes_per_month}
+  - {id: title-fix, what: "A new title and description for a live article that is seen in search but rarely clicked", cadence: per_event, owner: writer, approval: per_item, standing_ok: true, pace: max_title_fixes_per_month}
+  - {id: thumbnail, what: "A thumbnail for a live post that has none", cadence: per_event, owner: designer, approval: per_item, standing_ok: true, pace: max_thumbnail_jobs_per_week}
   - {id: founder-questions, what: "Up to 3 optional questions a week for the founder, only for facts that OMA looked for and did not find", cadence: weekly, owner: orchestrator, approval: none}
   - {id: weekly-review, what: "The 28-day review: clicks, signups and index status by page type, with verdicts", cadence: weekly, owner: orchestrator, approval: none}
 
@@ -75,7 +75,8 @@ jobs:
     cadence: daily
     checks:
       - The blog job in progress, its card and its age; publications refused, waiting or failed since the last review, and the next step each needs
-      - When no blog job is in progress, run topic-pick on the site record, the saved Search Console rows, the ideas and the material, and queue its pick
+      - "When no blog job is in progress, read the pace with quota; when a page type has a free slot, run topic-pick on the site record, the saved Search Console rows, the ideas and the material, and queue its pick when its type has a free slot"
+      - Drafts the owner rejected or skipped since the last review, with their words, saved where the next pick and the next card read them
       - Blocked cards whose blocker its tools can verify now, such as a founder answer that arrived or a page the researcher could not read
       - Messages from the technical campaign, and technical faults the team noticed since the last review, sent to it as one message
     max_items: 30
@@ -142,7 +143,7 @@ kickoff:
 plan:
   - Build the site record, the baseline and the first items.
   - "One blog job in progress at a time: topic-pick picks it, the researcher fills the missing items, the writer makes it with the pinned function, the publisher publishes it when the campaign's approval mode allows."
-  - "Pace: up to 2 new pages a week, up to 2 comparison pages a month, and a refresh whenever a fact on a live page changes or a page loses clicks."
+  - "Pace, counted by OMA from the drafts waiting for the owner and the ones approved lately: up to 2 new pages a week, 2 comparison pages, 4 refreshes and 4 title fixes in 30 days. A job starts only in the daily review, when its page type has a free slot; a saved draft never starts the next job."
   - "Daily campaign review; weekly item re-read, and founder questions only for facts OMA could not find; weekly 28-day review whose verdicts change the mix of page types."
 
 rules: rules.md
