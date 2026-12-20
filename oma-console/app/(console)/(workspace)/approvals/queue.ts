@@ -264,3 +264,124 @@ export function approvedLine(item: CampaignPublication, now: number) {
   if (shape === "pull-request") return "Approved. The publisher opens the pull request in a few minutes.";
   return `Approved. The publisher ${shape === "newsletter" ? "sends" : "posts"} it in a few minutes.`;
 }
+
+/*
+ * The board: Approvals as cards. Posts are drawn the way their platform shows them, under "All", "Needs approval" and
+ * "Blocked"; replies are rows of the comment and OMA's answer, on their own tab.
+ */
+
+/** Whether a row is a reply to someone (a comment, a reply, a message), which the Replies tab lists. */
+export const isReplyRow = (row: Row) => row.type === "draft" && answersSomeone(draftShape(row.entry.publication));
+
+/** Whether a reply opens in the reply drawer: one OMA sends, waiting for a yes it can take as it is. One the owner posts
+ * themselves, or one with a question left, opens its full review. */
+export const opensAsReply = (row: Row, now: number) => row.type === "draft" && isReplyRow(row) && !row.linked
+  && row.entry.publication.delivery !== "person" && approvesOnCard(row.entry.publication, now);
+
+/** A card's state: waits for a yes, can't go further until the reviewer acts, or is approved and waits for them to post it. */
+export type CardState = "approval" | "blocked" | "ready" | "linked";
+
+export function cardState(row: Row): CardState {
+  if (row.type !== "draft") return "blocked";
+  if (row.linked) return "linked";
+  const item = row.entry.publication;
+  if (readyToPost(item)) return "ready";
+  // A draft whose platform isn't connected can't be approved until it is.
+  return item.needsConnection ? "blocked" : "approval";
+}
+
+/** The posts of each tab, in the queue's own order: the drafts first, by when they go out, then what is blocked. */
+export function boardTabs(drafts: Row[], blockers: Row[]) {
+  const posts = drafts.filter((row) => !isReplyRow(row));
+  const approval = posts.filter((row) => cardState(row) !== "blocked");
+  const blocked = [...posts.filter((row) => cardState(row) === "blocked"), ...blockers];
+  return { all: [...approval, ...blocked], approval, blocked, replies: drafts.filter(isReplyRow) };
+}
+
+/** Whether Approve on the card (and "Approve all") can send it as it is. Anything with a question left, such as a
+ * passed time, an account to choose or a platform to connect, opens its review instead. */
+export function approvesOnCard(item: CampaignPublication, now: number) {
+  return item.status === "pending_approval" && !heldOnReviewer(item) && !item.needsConnection && item.accountChoice !== "choose"
+    && Boolean(item.content.text.trim() || item.content.media.length) && missedTime(item, now) === null && !scheduleExpired(item, now);
+}
+
+const dayTime = new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** A card's footer: "Goes live Tue 10:00", "Was due Mon 13:00", "Post it by Wed 09:00", or how long a task has waited. */
+export function cardWhen(row: Row, now: number, format: (at: Date) => string = (at) => dayTime.format(at).replace(",", "")) {
+  if (row.type === "task") {
+    const since = waitingSince(row);
+    return since ? `Waiting ${spelledWait(since, now)}` : "";
+  }
+  const item = row.entry.publication;
+  const by = item.delivery === "person" ? time(item.postBy) : null;
+  if (by !== null && row.type === "draft") return by > now ? `Post it by ${format(new Date(by))}` : "Its thread may have gone cold";
+  const at = item.delivery === "person" ? null : time(item.scheduledAt);
+  if (at === null) return item.status === "pending_approval" ? "Goes out when you approve it" : "";
+  if (at <= now && (row.type === "issue" || item.status === "pending_approval")) return `Was due ${format(new Date(at))}`;
+  return `${livePageEdit(item) ? "Changes the page" : "Goes live"} ${format(new Date(at))}`;
+}
+
+/** Markdown as plain words, for a card's one line: links keep their words, and marks go. */
+export const plainWords = (text: string) => text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|\*|_|`)(.+?)\1/g, "$2")
+  .replace(/^#+\s*/gm, "").replace(/\s+/g, " ").trim();
+
+/** What a blocked card says in red: why it can't go out, as OMA or the platform put it. */
+export function blockedLine(row: Row) {
+  if (row.type === "task") return plainWords(row.task.summary || row.task.reason || row.task.title);
+  const item = row.entry.publication;
+  if (row.type === "draft" && item.needsConnection) {
+    return `OMA can’t publish this yet. Connect ${platformName(item.needsConnection.platform)} so it can go out.`;
+  }
+  return item.blockedReason || item.deliveryIssue?.error || issueTitle(item);
+}
+
+/** The blocked card's button, named for what fixes it. */
+export function fixLabel(row: Row) {
+  if (row.type === "task") return row.task.block?.tools?.length ? "Connect" : "Answer";
+  const item = row.entry.publication;
+  if (item.needsConnection) return "Connect";
+  if (item.needsPassword) return "Add password";
+  if (item.needsInput) return "Answer";
+  if (item.personStep) return "Open browser";
+  return item.blocked ? "See why" : "See what happened";
+}
+
+/** Replies to the same post, kept together once a post draws this many. */
+export const busyPost = 3;
+
+export type ReplyItem = { type: "row"; row: Row } | { type: "post"; key: string; title: string; platform: string; rows: Row[] };
+
+/** The post a reply answers under, when it answers a comment there: its link, or its title. */
+function postOf(row: Row) {
+  if (row.type !== "draft") return null;
+  const parent = row.entry.publication.target?.parent;
+  const key = parent?.url || parent?.providerId || "";
+  return parent && key ? { key: `${row.entry.campaignId}:${key}`, title: parent.title || parent.text.split("\n")[0] || "A post" } : null;
+}
+
+/** Replies in order, with a busy post's replies folded into one row that names it, where the first of them was. */
+export function replyItems(rows: Row[]): ReplyItem[] {
+  const counts = new Map<string, number>();
+  for (const row of rows) { const post = postOf(row); if (post) counts.set(post.key, (counts.get(post.key) ?? 0) + 1); }
+  const items: ReplyItem[] = [];
+  const posts = new Map<string, Extract<ReplyItem, { type: "post" }>>();
+  for (const row of rows) {
+    const post = postOf(row);
+    if (!post || (counts.get(post.key) ?? 0) < busyPost) { items.push({ type: "row", row }); continue; }
+    const known = posts.get(post.key);
+    if (known) { known.rows.push(row); continue; }
+    const item = { type: "post" as const, key: post.key, title: post.title, platform: row.type === "draft" ? row.entry.publication.platform : "", rows: [row] };
+    posts.set(post.key, item);
+    items.push(item);
+  }
+  return items;
+}
+
+/** What a card or row is searched by: its words, where it goes, its campaign, who it answers. */
+export function rowText(row: Row) {
+  if (row.type === "task") return [row.task.title, row.task.summary, row.task.campaign?.name ?? row.task.boardName].join(" ").toLowerCase();
+  const item = row.entry.publication;
+  return [item.content.title, item.content.text, row.entry.campaignName, platformName(item.platform), draftPlace(item),
+    item.target?.text, item.target ? personName(item.platform, item.target) : "", item.target?.parent?.title].join(" ").toLowerCase();
+}

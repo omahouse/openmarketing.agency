@@ -73,7 +73,7 @@ test("an approved \"you post\" draft waits in To approve with the steps to post 
 
   const html = render(createElement(ApprovalQueue, { groups: groups(ready, { ...answer("pending_approval"), id: "p2" }),
     initial: { campaignId: "demo", publicationId: "p1" } }));
-  assert.match(html, /<p>1 draft to approve and 1 to post yourself\. Nothing goes out without you\.<\/p>/);
+  assert.match(html, /<article class="apx-reply" data-selected="true">[^]*?>Open<\/button>/, "approved, it waits for the owner, not a yes");
   assert.match(html, /href="https:\/\/www\.reddit\.com\/r\/consulting\/comments\/1abc\/decks\/" target="_blank" rel="noreferrer">Open the thread/);
   assert.match(html, />Copy the text<\/button>/);
   assert.match(html, />I posted it<\/button>/);

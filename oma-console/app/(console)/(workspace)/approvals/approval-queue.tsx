@@ -1,31 +1,34 @@
 /**
- * Approvals: everything that waits on the reviewer, in two tabs. "To approve" lists the drafts by when they go out,
- * each drawn the way its platform will show it; "Needs you" lists what the agents can't finish without the reviewer,
- * oldest first, each with the answers that unblock it. With nothing waiting, it shows what went out today and what
- * comes next.
+ * Approvals: everything that waits on the reviewer, as the design draws it. Posts are cards, each drawn the way its
+ * platform will show it, under "All", "Needs approval" and "Blocked"; replies are rows of the comment and OMA's answer,
+ * on their own tab, with a busy post's replies folded together. A card opens in the chat beside the page; Edit, or
+ * what unblocks it, opens its full review in a drawer at the right. With nothing waiting, it shows what went out today
+ * and what comes next.
  */
 
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, CircleAlert, CircleCheck, ClipboardCheck, Globe, Hand } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, CircleAlert, CircleCheck, Globe, SlidersHorizontal } from "lucide-react";
 
-import { updateAppLoginAction } from "@/app/actions/workspace";
+import { updateAppLoginAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { useAskOma } from "@/components/ask-oma";
 import { AppLoginFix } from "@/components/app-login";
-import { objects } from "@/components/design-system";
-import { PlatformMark } from "@/components/native-preview";
+import { PlatformMark, characterBudget } from "@/components/native-preview";
+import { OmaIcon } from "@/components/oma-icons";
+import { SearchField } from "@/components/search-field";
 import { useNow } from "@/components/use-now";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
+import { appLoginCheckTitle } from "@/lib/campaign-tools-view";
 import { approvalPath, approvalsPath, blockedTaskPath } from "@/lib/console-links";
-import { draftPlace, shapeLabel } from "@/lib/draft-identity";
+import { draftPlace, shapeLabel, shapeWord } from "@/lib/draft-identity";
 import type { OpenStep } from "@/lib/first-session";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublicationGroup } from "@/lib/server/agent-publications";
 import type { BlockedTasks } from "@/lib/server/blocked-tasks";
 import type { CampaignAppLogin } from "@/lib/server/agent-workspace";
-import { appLoginCheckTitle } from "@/lib/campaign-tools-view";
-import { personPosts, youPostStatus } from "@/lib/you-post";
 
 import { useAsked } from "./asked";
 import { PublicationBlocker, TaskBlocker } from "./blockers";
@@ -33,15 +36,17 @@ import { CaughtUp } from "./caught-up";
 import { ByLine, DetailHead, type Pager } from "./detail-parts";
 import { DraftReview } from "./draft-review";
 import { LiveBrowser } from "./live-browser";
+import { PostCard } from "./post-card";
 import {
-  channelName, entryKey, headLine, isSubmission, queueRows, readyToPost, rowChannel, rowSummary, rowTimes, type Row, type Tab,
+  approvesOnCard, boardTabs, channelName, entryKey, isReplyRow, isSubmission, opensAsReply, queueRows, replyItems, rowChannel, rowSummary,
+  rowText, rowTimes, type Row,
 } from "./queue";
+import { ReplyPost, ReplyReview, ReplyRow } from "./replies";
 
-const statusWords: Partial<Record<string, string>> = {
-  approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out",
-};
+type Section = "posts" | "replies";
+type PostTab = "all" | "approval" | "blocked";
 
-/** The mark at the start of a row: the platform's, or a red alert for a task that stopped. */
+/** The mark at the start of a drawer: the platform's, or a red alert for a task that stopped. */
 function RowMark({ row, size }: { row: Row; size: number }) {
   if (row.type === "task") return <CircleAlert size={size - 4} strokeWidth={2.4} aria-hidden="true" className="ap-alert" />;
   return <PlatformMark platform={row.entry.publication.platform} size={size} />;
@@ -63,18 +68,16 @@ function rowWhere(row: Row) {
   return where.toLowerCase() === rowPlace(row).toLowerCase() ? "" : where;
 }
 
-/** The tag beside a row's campaign, when there is something to flag. */
-function rowTag(row: Row, asked: Record<string, number>) {
-  if (row.type === "task") return row.task.stopped ? "Paused" : "";
-  const { publication } = row.entry;
-  if (row.type === "draft" && row.linked) return (personPosts(publication) && youPostStatus(publication.status)) || (statusWords[publication.status] ?? "");
-  if (asked[row.key] === publication.revision) return row.type === "draft" ? "Changes asked" : "Sent";
-  return "";
+function ChannelMark({ channel, platform }: { channel: string; platform: string }) {
+  if (channel === "directories") return <Globe size={14} aria-hidden="true" />;
+  return <PlatformMark platform={channel === "web" || channel === "email" ? platform : channel} size={14} />;
 }
 
-function ChannelMark({ channel, platform }: { channel: string; platform: string }) {
-  if (channel === "directories") return <Globe size={16} aria-hidden="true" />;
-  return <PlatformMark platform={channel === "web" || channel === "email" ? platform : channel} size={18} />;
+/** The chip the chat shows for a card: "Instagram · One look, two venues". */
+function chatLabel(row: Row) {
+  const summary = rowSummary(row).replace(/\s+/g, " ").trim();
+  const short = summary.length > 36 ? summary.slice(0, 35).trimEnd() + "…" : summary;
+  return row.type === "task" ? short : `${platformName(row.entry.publication.platform)} · ${short}`;
 }
 
 export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLogins = {}, focusTask, step }: {
@@ -95,70 +98,109 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 }) {
   const now = useNow();
   const asked = useAsked();
+  const ask = useAskOma();
+  const router = useRouter();
   const tasks = blocked?.items;
   const { drafts, blockers } = useMemo(() => queueRows(groups, tasks ?? [], initial), [groups, tasks, initial]);
-  const waitingDrafts = drafts.filter((row) => !(row.type === "draft" && row.linked)).length;
-  const toPost = drafts.filter((row) => row.type === "draft" && !row.linked && readyToPost(row.entry.publication)).length;
+  const board = useMemo(() => boardTabs(drafts, blockers), [drafts, blockers]);
   const moreTasks = blocked?.more ?? 0;
   const campaigns = groups.map(({ id, name }) => ({ id, name }));
 
   const linkedKey = initial && entryKey(initial.campaignId, initial.publicationId);
   const focusKey = focusTask ? "task:" + focusTask : undefined;
   const opened = linkedKey ?? focusKey;
-  const [tab, setTab] = useState<Tab>(() => opened && drafts.some(({ key }) => key === opened) ? "approve"
-    : opened && blockers.some(({ key }) => key === opened) ? "blockers" : blockers.length ? "blockers" : "approve");
-  const named = initial?.campaignId ?? campaign;
-  const [chosen, setChosen] = useState(named && campaigns.some(({ id }) => id === named) ? named : "all");
+  const openedRow = opened ? [...drafts, ...blockers].find(({ key }) => key === opened) : undefined;
+  // The page opens on the posts, or on the replies when only replies wait in the campaign it shows.
+  const [section, setSection] = useState<Section>(() => {
+    if (openedRow) return isReplyRow(openedRow) ? "replies" : "posts";
+    const inCampaign = (row: Row) => !campaign || row.campaignId === campaign;
+    return !board.all.some(inCampaign) && board.replies.some(inCampaign) ? "replies" : "posts";
+  });
+  const [tab, setTab] = useState<PostTab>(() => openedRow && board.blocked.includes(openedRow) ? "blocked" : "all");
+  // A link to one item opens it over the whole board; only an address that names a campaign narrows the board to it.
+  const [chosen, setChosen] = useState(campaign && campaigns.some(({ id }) => id === campaign) ? campaign : "all");
   const [channel, setChannel] = useState("all");
-  const [selected, setSelected] = useState(opened);
-  const [lastIndex, setLastIndex] = useState(0);
+  const [query, setQuery] = useState("");
+  // The drawer: the row whose full review is open. The chat: the card open beside the page.
+  const [drawer, setDrawer] = useState(openedRow ? opened : undefined);
+  // A reply switched from its reply drawer to its full review.
+  const [full, setFull] = useState<string>();
+  const [selected, setSelected] = useState<string>();
+  const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const [flash, setFlash] = useState("");
+  const [bulk, setBulk] = useState<{ busy: boolean; error?: string }>({ busy: false });
 
-  const inTab = tab === "approve" ? drafts : blockers;
-  const inCampaign = inTab.filter((row) => chosen === "all" || row.campaignId === chosen);
-  const visible = inCampaign.filter((row) => channel === "all" || rowChannel(row) === channel);
-  const found = visible.findIndex(({ key }) => key === selected);
-  // When the open item leaves the list (it was approved or answered), the one that took its place opens.
-  const index = found >= 0 ? found : Math.min(lastIndex, visible.length - 1);
-  const current = index >= 0 ? visible[index] : undefined;
-  if (found >= 0 && found !== lastIndex) setLastIndex(found);
-
-  const channels = [...inCampaign.reduce((counts, row) => {
+  const words = query.trim().toLowerCase();
+  const filter = useCallback((rows: Row[]) => rows.filter((row) => (chosen === "all" || row.campaignId === chosen)
+    && (!words || rowText(row).includes(words))), [chosen, words]);
+  const postRows = { all: filter(board.all), approval: filter(board.approval), blocked: filter(board.blocked) };
+  const replyRows = filter(board.replies);
+  const channels = [...replyRows.reduce((counts, row) => {
     const id = rowChannel(row);
-    if (id === "none") return counts;
     const known = counts.get(id);
     counts.set(id, { count: (known?.count ?? 0) + 1, platform: known?.platform ?? (row.type === "task" ? "" : row.entry.publication.platform) });
     return counts;
   }, new Map<string, { count: number; platform: string }>())];
-  if (channel !== "all" && !channels.some(([id]) => id === channel)) channels.push([channel, { count: 0, platform: channel }]);
+  const shownReplies = replyRows.filter((row) => channel === "all" || rowChannel(row) === channel);
+  const visible = section === "posts" ? postRows[tab] : shownReplies;
   const listPath = approvalsPath(chosen === "all" ? undefined : chosen);
+  const approvable = now === null ? [] : postRows.approval.filter((row) => row.type === "draft" && !row.linked
+    && approvesOnCard(row.entry.publication, now) && !characterBudget(row.entry.publication)?.over);
 
   // The address bar names what the reviewer opened, so it can be copied and sent to someone.
-  const open = useCallback((row: Row) => {
-    setSelected(row.key);
+  const openDrawer = useCallback((row: Row) => {
+    setDrawer(row.key);
     window.history.replaceState(null, "", row.type === "task" ? blockedTaskPath(row.task.board, row.task.id)
       : approvalPath(row.campaignId, row.entry.publication.id));
   }, []);
+  const closeDrawer = useCallback(() => {
+    setDrawer(undefined);
+    window.history.replaceState(null, "", listPath);
+  }, [listPath]);
 
-  function pickTab(next: Tab) {
-    setTab(next);
-    setChannel("all");
-    setSelected(undefined);
-    setLastIndex(0);
-    setFlash("");
+  function openInChat(row: Row) {
+    if (!ask) return null;
+    return () => {
+      setSelected(row.key);
+      const where = row.type === "task" ? `the task “${row.task.title}”` : `the ${shapeWord(row.entry.publication)} for ${rowPlace(row)}`;
+      ask({ label: chatLabel(row), prefix: `About ${where} waiting in Approvals (${rowCampaign(row)}, ${row.key}): ` });
+    };
   }
 
   function pickCampaign(next: string) {
     setChosen(next);
     setChannel("all");
-    setSelected(undefined);
-    setLastIndex(0);
     window.history.replaceState(null, "", approvalsPath(next === "all" ? undefined : next));
   }
 
   function done(message: string) {
     setFlash(message);
+    setDrawer(undefined);
     window.history.replaceState(null, "", listPath);
+  }
+
+  async function approveAll() {
+    if (!approvable.length || !window.confirm(`Approve all ${approvable.length}? Each goes out at its own time.`)) return;
+    setBulk({ busy: true });
+    let sent = 0;
+    for (const row of approvable) {
+      if (row.type !== "draft") continue;
+      const { campaignId, publication } = row.entry;
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ operation: "approve", revision: String(publication.revision),
+        schedule_version: String(publication.scheduleVersion), status: publication.status })) form.set(key, value);
+      const outcome = await updateCampaignPublicationAction(campaignId, publication.id, {}, form)
+        .catch(() => ({ error: "Couldn’t reach OMA. Try again." }));
+      if (outcome.error) {
+        setBulk({ busy: false, error: `${sent ? `Approved ${sent}. ` : ""}${platformName(publication.platform)}: ${outcome.error}` });
+        router.refresh();
+        return;
+      }
+      sent += 1;
+    }
+    setBulk({ busy: false });
+    setFlash(`Approved ${sent}. Each goes out at its own time.`);
+    router.refresh();
   }
 
   // Links from before approvals had their own address point at "/approvals#publication-<campaign>-<id>".
@@ -171,28 +213,34 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // J and K step through the list while nothing is being typed; the arrow keys keep scrolling the page.
+  const current = drawer ? [...drafts, ...blockers].find(({ key }) => key === drawer) : undefined;
+  const index = current ? visible.indexOf(current) : -1;
+  const panel = useRef<HTMLElement>(null);
+
+  // J and K step through the list while the drawer is open and nothing is being typed; Escape closes it.
   useEffect(() => {
+    if (!current) return;
     function onKey(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
       const target = event.target instanceof Element ? event.target : null;
+      if (event.key === "Escape" && !target?.closest("dialog")) return closeDrawer();
       if (target?.closest("input, textarea, select, [contenteditable], dialog")) return;
       const step = event.key === "j" ? 1 : event.key === "k" ? -1 : 0;
-      const next = step ? visible[index + step] : undefined;
+      const next = step && index >= 0 ? visible[index + step] : undefined;
       if (!next) return;
       event.preventDefault();
-      open(next);
+      openDrawer(next);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [visible, index, open]);
+  }, [current, visible, index, openDrawer, closeDrawer]);
+  useEffect(() => { if (drawer) panel.current?.focus(); }, [drawer]);
 
   const hasAny = drafts.length + blockers.length > 0;
-  const pager: Pager = { index, total: visible.length, move: (step) => { const next = visible[index + step]; if (next) open(next); } };
-  const several = chosen === "all" && new Set(inTab.map(rowCampaign)).size > 1;
-  const older = chosen !== "all" && tab === "approve" ? groups.find(({ id }) => id === chosen)?.nextCursor : undefined;
-  // With nothing listed, the empty card takes the whole row rather than leaving a blank column beside it.
-  const side = visible.length > 0 || (tab === "blockers" && moreTasks > 0) || Boolean(older);
+  const pager: Pager = { index: Math.max(index, 0), total: Math.max(visible.length, 1),
+    move: (step) => { const next = visible[index + step]; if (next) openDrawer(next); } };
+  const several = chosen === "all" && new Set([...drafts, ...blockers].map(rowCampaign)).size > 1;
+  const older = chosen !== "all" ? groups.find(({ id }) => id === chosen)?.nextCursor : undefined;
 
   function detail(row: Row) {
     const times = now === null ? { short: "", long: "" } : rowTimes(row, now);
@@ -225,93 +273,112 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
         asked={asked[row.key] === publication.revision} others={groups.find(({ id }) => id === row.campaignId)?.items} onDone={done} />;
   }
 
+  const tabs: { id: PostTab; label: string; count: number }[] = [
+    { id: "all", label: "All", count: postRows.all.length + (chosen === "all" && !words ? moreTasks : 0) },
+    { id: "approval", label: "Needs approval", count: postRows.approval.length },
+    { id: "blocked", label: "Blocked", count: postRows.blocked.length + (chosen === "all" && !words ? moreTasks : 0) },
+  ];
+  const twoSections = board.replies.length > 0;
+  const lead = twoSections ? "Posts and replies OMA drafted. Nothing goes out until you say so."
+    : "See each post the way it will look on its platform, then approve it.";
+
   return (
-    <div className="page-content ap">
-      <header className="ap-h">
-        {/* A decorative object from public/; next/image would add nothing here. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="ds-bob" src={objects.boat.src ?? undefined} alt="" aria-hidden="true" />
-        <div><h1>Approvals</h1><p>{headLine(waitingDrafts - toPost, blockers.length + moreTasks, toPost)}</p></div>
+    <div className="apx-page">
+      <header className="apx-head">
+        <div className="apx-title">
+          <h1><OmaIcon name="railApprovals" />Approvals</h1>
+          <p>{lead}</p>
+        </div>
+        {hasAny && section === "posts" && approvable.length > 1 && <button type="button" className="apx-all" disabled={bulk.busy} onClick={approveAll}>
+          <Check size={16} strokeWidth={2.4} aria-hidden="true" />{bulk.busy ? "Approving…" : `Approve all ${approvable.length}`}</button>}
       </header>
       {error && <p role="alert" className="ds-problem">{error}</p>}
       {blocked?.error && <p role="alert" className="ds-problem">{blocked.error}</p>}
+      {bulk.error && <p role="alert" className="ds-problem">{bulk.error}</p>}
       {groups.filter((group) => group.error || group.skipped > 0).map((group) => <p key={group.id} role="alert" className="ds-problem">
         {group.name}: {group.error ?? `${group.skipped} ${group.skipped === 1 ? "draft has" : "drafts have"} data OMA couldn’t read.`}</p>)}
 
       {hasAny ? <>
-        <div className="ap-tabs" role="tablist" aria-label="Approvals">
-          <button type="button" role="tab" aria-selected={tab === "approve"} className={tab === "approve" ? "on" : undefined} onClick={() => pickTab("approve")}>
-            <ClipboardCheck size={18} strokeWidth={2.2} aria-hidden="true" />To approve{waitingDrafts > 0 && <span className="tb">{waitingDrafts}</span>}</button>
-          <button type="button" role="tab" aria-selected={tab === "blockers"} className={tab === "blockers" ? "on" : undefined} onClick={() => pickTab("blockers")}>
-            <Hand size={18} strokeWidth={2.2} aria-hidden="true" />Needs you{blockers.length + moreTasks > 0 && <span className="tb" data-tone="red">{blockers.length + moreTasks}</span>}</button>
+        {twoSections && <div className="apx-switch" role="tablist" aria-label="Posts or replies">
+          {([["posts", "Posts", board.all.length + moreTasks], ["replies", "Replies", board.replies.length]] as const).map(([id, label, count]) =>
+            <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => { setSection(id); setChannel("all"); }}>
+              {label}<em>{count}</em></button>)}
+        </div>}
+
+        <div className="apx-toolbar">
+          <div className="apx-tabs" role="tablist" aria-label={section === "posts" ? "Filter posts" : "Filter replies"}>
+            {section === "posts" ? tabs.map(({ id, label, count }) => <button key={id} type="button" role="tab" aria-selected={tab === id}
+              data-empty={count === 0 || undefined} onClick={() => setTab(id)}>{label} {count}</button>)
+              : <button type="button" role="tab" aria-selected="true">All {replyRows.length}</button>}
+          </div>
+          <div className="apx-tools">
+            {campaigns.length > 1 && <span className="apx-campaign">
+              <SlidersHorizontal size={14} strokeWidth={2} aria-hidden="true" />
+              <span aria-hidden="true">{chosen === "all" ? "All campaigns" : campaigns.find(({ id }) => id === chosen)?.name}</span>
+              <label htmlFor="ap-campaign" className="sr-only">Campaign</label>
+              <select id="ap-campaign" value={chosen} onChange={(event) => pickCampaign(event.target.value)}>
+                <option value="all">All campaigns</option>
+                {campaigns.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+              <ChevronDown size={14} strokeWidth={2.4} aria-hidden="true" />
+            </span>}
+            <SearchField label={section === "posts" ? "Search posts" : "Search replies"} className="apx-search" placeholder="Search…"
+              value={query} onChange={(event) => setQuery(event.target.value)} />
+          </div>
         </div>
 
-        <div className="ap-f">
-          {campaigns.length > 1 && <span className="ap-sel">
-            <label htmlFor="ap-campaign" className="sr-only">Campaign</label>
-            <select id="ap-campaign" value={chosen} onChange={(event) => pickCampaign(event.target.value)}>
-              <option value="all">All campaigns</option>
-              {campaigns.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-            </select>
-            <ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" />
-          </span>}
-          {channels.length > 1 && <span className="ap-chs" role="group" aria-label="Channel">
-            <button type="button" className={"ap-ch" + (channel === "all" ? " on" : "")} aria-pressed={channel === "all"}
-              onClick={() => { setChannel("all"); setSelected(undefined); }}>All<em>{inCampaign.length}</em></button>
-            {channels.map(([id, { count, platform }]) => <button key={id} type="button" className={"ap-ch" + (channel === id ? " on" : "")}
-              aria-pressed={channel === id} onClick={() => { setChannel(id); setSelected(undefined); }}>
-              <ChannelMark channel={id} platform={platform} />{channelName(id)}<em>{count}</em></button>)}
-          </span>}
-        </div>
+        {section === "replies" && channels.length > 1 && <div className="apx-chips" role="group" aria-label="Platform">
+          <button type="button" aria-pressed={channel === "all"} onClick={() => setChannel("all")}>All</button>
+          {channels.map(([id, { count, platform }]) => <button key={id} type="button" aria-pressed={channel === id} onClick={() => setChannel(id)}>
+            <ChannelMark channel={id} platform={platform} />{channelName(id)}<em>{count}</em></button>)}
+        </div>}
 
         {flash && <div className="flash" role="status"><CircleCheck size={18} strokeWidth={2.4} aria-hidden="true" /><span>{flash}</span></div>}
 
-        <div className="ap-g" data-empty={!side || undefined}>
-          {side && <div className="ap-side">
-            {visible.length > 0 && <nav aria-label={tab === "approve" ? "Drafts to approve" : "Needs you"}>
-              <ul className="ap-l">{visible.map((row) => {
-                const on = row === current;
-                const times = now === null ? null : rowTimes(row, now);
-                const tag = rowTag(row, asked);
-                return <li key={row.key}>
-                  <button type="button" className={"ap-i" + (on ? " on" : "")} aria-current={on || undefined} onClick={() => open(row)}
-                    data-blocked={row.type !== "draft" || undefined}>
-                    <span className="lg"><RowMark row={row} size={20} /></span>
-                    <span className="tx">
-                      <span className="r1"><strong>{rowPlace(row)}</strong>{times?.short && <span>{times.short}</span>}</span>
-                      <span className="r2">{rowSummary(row)}</span>
-                      <span className="r3">{rowWhere(row)}{tag && <span className="qtag">{tag}</span>}</span>
-                    </span>
-                  </button>
-                </li>;
-              })}</ul>
-            </nav>}
-            {visible.length > 0 && <p className="ap-hint">
-              {tab === "blockers" ? "Things the agents can’t finish without you. Oldest first." : "Drafts by when they go out."}
-              {visible.length > 1 && <span className="ap-keys" aria-hidden="true"> <kbd>J</kbd> <kbd>K</kbd> to move</span>}</p>}
-            {tab === "blockers" && moreTasks > 0 && <p className="ap-hint">
-              {moreTasks} more {moreTasks === 1 ? "task needs" : "tasks need"} you. Answer these first and the rest show up here.</p>}
-            {older && <Link className="cb wh sm q-cush ap-older" href={`/approvals?campaign=${encodeURIComponent(chosen)}&before=${older}`}>Older drafts</Link>}
+        {section === "posts" ? (postRows[tab].length > 0
+          ? <div className="apx-grid" role="tabpanel">
+            {postRows[tab].map((row) => <PostCard key={row.key} row={row} now={now} selected={selected === row.key}
+              asked={row.type === "draft" && asked[row.key] === row.entry.publication.revision}
+              onOpen={() => openDrawer(row)} onAsk={openInChat(row)} onDone={done} />)}
+          </div>
+          : <p className="apx-none">{words || chosen !== "all" ? "Nothing here matches your search or campaign."
+            : tab === "blocked" ? "Nothing is blocked. When OMA can’t finish something without you, it shows up here."
+            : "No posts waiting. New drafts show up here as soon as the agents write them."}</p>)
+          : <div className="apx-replies" role="tabpanel">
+            {shownReplies.length ? replyItems(shownReplies).map((item) => item.type === "row"
+              ? item.row.type === "draft" && <ReplyRow key={item.row.key} row={item.row} now={now} selected={drawer === item.row.key}
+                onOpen={() => openDrawer(item.row)} onDone={done} />
+              : <div key={item.key} className="apx-busy-group">
+                <ReplyPost title={item.title} platform={item.platform} rows={item.rows.filter((row) => row.type === "draft")}
+                  open={unfolded.has(item.key)} onToggle={() => setUnfolded((keys) => {
+                    const next = new Set(keys);
+                    if (!next.delete(item.key)) next.add(item.key);
+                    return next;
+                  })} />
+                {unfolded.has(item.key) && item.rows.map((row) => row.type === "draft" && <ReplyRow key={row.key} row={row} now={now}
+                  selected={drawer === row.key} onOpen={() => openDrawer(row)} onDone={done} />)}
+              </div>)
+              : <p className="apx-none">{words || chosen !== "all" || channel !== "all" ? "No replies match your search or filters."
+                : "No replies waiting."}</p>}
           </div>}
 
-          {current ? <section className="ap-d" data-type={current.type} aria-live="polite" aria-label={rowSummary(current)}>{detail(current)}</section>
-            : <div className="ap-d ap-te">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="ds-bob" src={objects.boat.src ?? undefined} alt="" aria-hidden="true" />
-              {inTab.length > 0 ? <>
-                <strong>Nothing here</strong>
-                <span>Nothing in this tab matches the campaign and channel you picked.</span>
-                <button type="button" className="cb wh q-cush" onClick={() => pickCampaign("all")}>Show everything</button>
-              </> : tab === "blockers" ? <>
-                <strong>Nothing needs you</strong>
-                <span>When an agent needs something only you can give, it shows up here with what to do.</span>
-              </> : <>
-                <strong>No drafts waiting</strong>
-                <span>New drafts show up here as soon as the agents write them.</span>
-              </>}
-            </div>}
-        </div>
+        {section === "posts" && tab !== "approval" && moreTasks > 0 && <p className="apx-hint">
+          {moreTasks} more {moreTasks === 1 ? "task needs" : "tasks need"} you. Answer these first and the rest show up here.</p>}
+        {older && <Link className="apx-soft apx-older" href={`/approvals?campaign=${encodeURIComponent(chosen)}&before=${older}`}>Older drafts</Link>}
       </> : !error && <CaughtUp groups={groups} step={step} />}
+
+      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" role="dialog" aria-modal="false" aria-label={rowSummary(current)}>
+        {current.type === "draft" && full !== current.key && now !== null && opensAsReply(current, now)
+          ? <ReplyReview key={`${current.key}:${current.entry.publication.revision}`} row={current} onDone={done} onClose={closeDrawer}
+            onFull={() => setFull(current.key)} />
+          : <>
+            <header className="apx-drawer-head">
+              <h2>{current.type === "task" ? "Needs you" : current.type === "issue" ? "Blocked" : "Review"}</h2>
+              <button type="button" className="apx-close" aria-label="Close" onClick={closeDrawer}>×</button>
+            </header>
+            <section className="ap-d apx-drawer-body" data-type={current.type} aria-live="polite">{detail(current)}</section>
+          </>}
+      </aside>}
     </div>
   );
 }
