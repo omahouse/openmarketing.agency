@@ -2,10 +2,13 @@
 
 from threading import Lock
 
+import pytest
 from hermes_yaml import safe_dump, safe_load
 
 from hermes_cli.oma_campaigns import lifecycle, sync, tool_links
 from hermes_cli.oma_workspace import server
+from hermes_cli.oma_workspace.custom_mcp import MCPCheckError
+from hermes_cli.oma_workspace.errors import WorkspaceError
 
 
 def _campaign(tmp_path, integrations, **extra):
@@ -102,3 +105,73 @@ def test_link_tools_brings_a_tool_connected_after_the_start_to_a_running_campaig
     state["lifecycle_state"] = "paused"
     assert tool_links.link(home, "test")["applied"] is True
     assert calls == [("sync", "test")]
+
+
+def _router(monkeypatch, signed_in, *, key="key"):
+    monkeypatch.setattr(server, "composio_credentials", lambda _root: (
+        ({"url": "https://backend.composio.dev/tool_router/x", "header": "x-api-key"}, key) if key else (None, "")))
+    monkeypatch.setattr(server.composio_status, "lookup",
+                        lambda _url, _headers, slugs, **_: ({slug: slug in signed_in for slug in slugs}, None))
+
+
+def _refused(root, tool, request=None):
+    with pytest.raises(WorkspaceError) as refused:
+        server.campaign_tool_sign_in(root, "test", request or {"integration_id": tool})
+    return refused.value.status, refused.value.code
+
+
+def test_a_sign_in_link_comes_from_omas_own_composio_key_and_only_for_a_tool_not_signed_in(tmp_path, monkeypatch):
+    home, _ = _campaign(tmp_path, ["gmail", "slack", "1password", "ghost"])
+    root = home / "oma"
+    _router(monkeypatch, {"slack"})
+    asked = []
+    monkeypatch.setattr(server, "toolkit_sign_in_link",
+                        lambda url, headers, slug: asked.append((url, headers, slug)) or "https://connect.composio.dev/link/lk_fixture")
+
+    assert server.campaign_tool_sign_in(root, "test", {"integration_id": "gmail"}) == {
+        "url": "https://connect.composio.dev/link/lk_fixture"}
+    assert asked == [("https://backend.composio.dev/tool_router/x", {"x-api-key": "key"}, "gmail")]
+    # Slack is signed in: another link would add a second account, and the campaign would keep using the first.
+    assert _refused(root, "slack") == (409, "signed_in")
+    # Own credentials, not a Composio tool, not in this campaign, or not a tool at all: no link.
+    assert _refused(root, "1password") == (409, None)
+    assert _refused(root, "ghost") == (409, None)
+    assert _refused(root, "notion") == (404, None)
+    assert _refused(root, "gmail", {"integration_id": "gmail", "url": "https://example.test"}) == (422, None)
+    assert len(asked) == 1
+
+    # Without OMA's Composio key there is no account to sign in to; a failed request says so without Composio's words.
+    _router(monkeypatch, set(), key="")
+    assert _refused(root, "gmail") == (409, None)
+    _router(monkeypatch, set())
+
+    def fail(*_):
+        raise MCPCheckError("Couldn’t get a sign-in link from Composio.")
+
+    monkeypatch.setattr(server, "toolkit_sign_in_link", fail)
+    assert _refused(root, "gmail") == (502, None)
+
+
+def test_the_console_asks_for_a_sign_in_link_with_a_json_post(tmp_path, monkeypatch):
+    import json
+    from threading import Thread
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+
+    home, _ = _campaign(tmp_path, ["gmail"])
+    _router(monkeypatch, set())
+    monkeypatch.setattr(server, "toolkit_sign_in_link", lambda *_: "https://connect.composio.dev/link/lk_fixture")
+    token = "c" * 64
+    with server.WorkspaceHTTPServer(("127.0.0.1", 0), home / "oma", token) as http:
+        Thread(target=http.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{http.server_port}/workspace/campaigns/test/tool-sign-in"
+        headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+        try:
+            with urlopen(Request(url, headers=headers, data=b'{"integration_id":"gmail"}'), timeout=5) as response:
+                assert json.load(response) == {"url": "https://connect.composio.dev/link/lk_fixture"}
+            with pytest.raises(HTTPError) as plain:
+                urlopen(Request(url, headers={**headers, "Content-Type": "text/plain"}, data=b'{"integration_id":"gmail"}'),
+                        timeout=5)
+            assert plain.value.code == 415
+        finally:
+            http.shutdown()

@@ -11,17 +11,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 
-import type { changeCampaignRunAction, saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
+import type { changeCampaignRunAction, composioSignInAction, saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
 import { AppLoginCard, type UpdateAppLogin } from "@/components/app-login";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion, objects, type HarborTone } from "@/components/design-system";
 import { ToolLogo } from "@/components/tool-logo";
-import { composioConnectUrl, localAppPreview, needsAppLogin, runsOnInstant, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
+import { localAppPreview, needsAppLogin, openComposioSignIn, runsOnInstant, signInFallback, toolConnected, toolStep, toolVia, toolWay, type ToolWay } from "@/lib/campaign-tools-view";
 import { readToolsLaterCookie, toolsLaterCookieValue } from "@/lib/tools-later";
 import { useCampaignTools } from "@/lib/use-campaign-tools";
 import type { CampaignAppLogin, CampaignConfigurationResult, CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
 
 type Save = typeof saveCampaignIntegrationConnectionAction;
+type SignIn = typeof composioSignInAction;
 type Remove = typeof updateCampaignToolAction;
 type StartRun = typeof changeCampaignRunAction;
 export type ConnectCampaign = { id: string; name: string; revision?: string; installed: boolean; running: boolean };
@@ -29,12 +30,14 @@ export type ConnectCampaign = { id: string; name: string; revision?: string; ins
 /** Each card's ring, in turn. */
 const tones: HarborTone[] = ["peach", "lilac", "sky", "mint", "lemon"];
 
-export function CampaignConnect({ campaign, initial, appLogin, save, remove, startRun, updateAppLogin }: {
+export function CampaignConnect({ campaign, initial, appLogin, save, signIn, remove, startRun, updateAppLogin }: {
   campaign: ConnectCampaign;
   initial?: CampaignToolConnections;
   /** The product the campaign signs in to, when it opens one. */
   appLogin?: CampaignAppLogin;
   save: Save;
+  /** Asks OMA for a tool's Composio sign-in link. */
+  signIn: SignIn;
   remove: Remove;
   startRun: StartRun;
   updateAppLogin: UpdateAppLogin;
@@ -87,7 +90,7 @@ export function CampaignConnect({ campaign, initial, appLogin, save, remove, sta
             <div className="cnx-cards">
               {rows.map((row, index) => (
                 <ConnectCard key={row.id} row={row} status={data} tone={tones[index % tones.length]} campaignId={campaign.id}
-                  revision={revision} busy={status.loading} save={save} remove={remove} refresh={refresh}
+                  revision={revision} busy={status.loading} save={save} signIn={signIn} remove={remove} refresh={refresh}
                   expectSignIn={expectSignIn} />
               ))}
               {appLogin && <AppLoginCard campaignId={campaign.id} login={appLogin} update={updateAppLogin} />}
@@ -144,9 +147,9 @@ function StartControl({ campaign, revision, startRun, onStarted }: {
   );
 }
 
-function ConnectCard({ row, status, tone, campaignId, revision, busy, save, remove, refresh, expectSignIn }: {
+function ConnectCard({ row, status, tone, campaignId, revision, busy, save, signIn, remove, refresh, expectSignIn }: {
   row: ToolIntegration; status: CampaignToolConnections; tone: HarborTone; campaignId: string; revision?: string;
-  busy: boolean; save: Save; remove: Remove; refresh: (fresh?: boolean) => Promise<void>; expectSignIn: () => void;
+  busy: boolean; save: Save; signIn: SignIn; remove: Remove; refresh: (fresh?: boolean) => Promise<void>; expectSignIn: () => void;
 }) {
   const local = localAppPreview(row);
   const canSelf = row.local && local.state !== "unsupported";
@@ -205,7 +208,11 @@ function ConnectCard({ row, status, tone, campaignId, revision, busy, save, remo
     // Choosing Composio first means it's used as soon as the account is signed in.
     if (step.binding) void choose(step.binding);
     if (step.composio) {
-      window.open(composioConnectUrl(), "_blank", "noopener,noreferrer");
+      // Opens its tab inside this click, before any wait, so no pop-up blocker stops it.
+      void openComposioSignIn(() => signIn(campaignId, row.id)).then((result) => {
+        if (result.signedIn) void refresh(true);
+        else if (!result.url) setError(signInFallback(result, name));
+      });
       expectSignIn();
       setSignedOut(true);
     }

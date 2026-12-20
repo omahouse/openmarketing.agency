@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
-import { saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
+import { composioSignInAction, saveCampaignIntegrationConnectionAction, updateCampaignToolAction } from "@/app/actions/workspace";
 import { OperationProgress } from "@/components/apps-runtime";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion } from "@/components/design-system";
@@ -16,7 +16,7 @@ import { InstallConfirm } from "@/components/install-confirm";
 import { ToolLogo } from "@/components/tool-logo";
 import type { LocalApp } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
-import { campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, runsOnInstant, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
+import { campaignAppMissing, campaignInstallCandidate, composioConnectUrl, connectionForSource, externalMcpChoices, localAppPreview, localReadiness, openComposioSignIn, runsOnInstant, signInFallback, toolSourceLabels, toolSourceOptions, toolState, toolStep, toolVia, toolWay, type ToolSourceSelection } from "@/lib/campaign-tools-view";
 import { appProgressTitle, useAppOperation } from "@/lib/use-app-operation";
 import type { CampaignToolConnections, ToolIntegration } from "@/lib/server/agent-workspace";
 
@@ -88,7 +88,11 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
     if (!step) return;
     if (step.check) return refresh(true);
     if (step.composio) {
-      window.open(composioConnectUrl(), "_blank", "noopener,noreferrer");
+      // Opens its tab inside this click, before any wait, so no pop-up blocker stops it.
+      void openComposioSignIn(() => composioSignInAction(campaignId, row.id)).then((result) => {
+        if (result.signedIn) refresh(true);
+        else if (!result.url) setError(signInFallback(result, row.name));
+      });
       expectSignIn?.();
       setSignedOut(true);
     }

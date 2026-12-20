@@ -8,7 +8,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { changeCampaignRunAction, saveCampaignIntegrationConnectionAction, updateAppLoginAction, updateCampaignToolAction } from "@/app/actions/workspace";
+import { changeCampaignRunAction, composioSignInAction, saveCampaignIntegrationConnectionAction, updateAppLoginAction, updateCampaignToolAction } from "@/app/actions/workspace";
 import { CampaignConnect } from "@/components/campaign-connect";
 import { Loading } from "@/components/ui";
 import { needsAppLogin, unconnectedTools } from "@/lib/campaign-tools-view";
@@ -57,6 +57,6 @@ async function Connect({ params }: Props) {
         // A started campaign went on to its page above.
         installed: false, running: false,
       }}
-      save={saveCampaignIntegrationConnectionAction} remove={updateCampaignToolAction} startRun={changeCampaignRunAction} />
+      save={saveCampaignIntegrationConnectionAction} signIn={composioSignInAction} remove={updateCampaignToolAction} startRun={changeCampaignRunAction} />
   );
 }

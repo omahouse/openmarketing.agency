@@ -8,8 +8,9 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/dal";
 import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, restoreCampaignPublication, retryCampaignPublication, skipCampaignPublication, unapproveCampaignPublication } from "@/lib/server/agent-publications";
 import { skippedLine } from "@/lib/skip-reasons";
+import type { ComposioSignIn } from "@/lib/campaign-tools-view";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
-import { applyCampaignInstructions, readInstructionsVersion, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
+import { applyCampaignInstructions, readInstructionsVersion, requestComposioSignIn, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import { prepareCampaignDashboard } from "@/lib/server/analytics";
 import { changeCampaignRunState, saveCampaignPlan, syncCampaignAgents, workspaceId, approveWorkspacePublication, listWorkspacePublications, publicationRevision, brandUpdate, knowledgeUpdate, playbookUpdate, saveCampaignConfiguration, saveCampaignMode, saveStandaloneModel, saveWorkspaceRecord, WorkspaceRequestError, type CampaignConfigurationResult, type StandaloneModelResult, type WorkspaceEdit } from "@/lib/server/agent-workspace";
@@ -84,6 +85,18 @@ export async function saveCampaignIntegrationConnectionAction(
   return runCampaignAction(id, () => saveCampaignIntegrationConnection(id, {
     revision, integration_id: integrationId, binding,
   }));
+}
+
+/** A link where the person signs in to one of the campaign's tools, made with OMA's own Composio key. */
+export async function composioSignInAction(id: string, integrationId: string): Promise<ComposioSignIn> {
+  const user = await requireUser();
+  requireAgentSetup(user.id);
+  try {
+    return { url: await requestComposioSignIn(id, integrationId) };
+  } catch (error) {
+    if (error instanceof WorkspaceRequestError) return { error: error.message, signedIn: error.code === "signed_in" };
+    return { error: "OMA couldn’t get a sign-in link from Composio." };
+  }
 }
 
 export async function updateCampaignToolAction(

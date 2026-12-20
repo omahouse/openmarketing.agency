@@ -48,7 +48,8 @@ function renderConnect(props: Partial<ComponentProps<typeof CampaignConnect>> & 
     value: { back: noop, forward: noop, refresh: noop, push: noop, replace: noop, prefetch: noop, bfcacheId: "test" },
   }, createElement(CampaignConnect, {
     campaign: { id: "launch", name: "Feature Tutorials", revision: "a".repeat(64), installed: false, running: false },
-    save: async () => ({ staged: true }), remove: async () => ({ staged: true }), startRun: async () => ({}),
+    save: async () => ({ staged: true }), signIn: async () => ({ url: "https://connect.composio.dev/link/lk_fixture" }),
+    remove: async () => ({ staged: true }), startRun: async () => ({}),
     updateAppLogin: async () => ({ done: true }), ...props,
   })));
 }
@@ -59,7 +60,7 @@ test("shows each needed tool with one way to connect it, and keeps Start shut un
   assert.match(html, /<h2 id="cnx-needed">Needed to start<\/h2>/);
   assert.equal(html.match(/<article class="cnx-card"/g)?.length, 3);
   // YouTube signs in through Composio; WordPress is already running on the user's server; Ghost installs there.
-  assert.match(html, /YouTube<\/strong><p class="cnx-caption">Composio’s Apps page opens: choose YouTube and sign in to the account OMA should use\. Then come back here\.<\/p><button[^>]*>Sign in with YouTube</);
+  assert.match(html, /YouTube<\/strong><p class="cnx-caption">Composio opens the YouTube sign-in\. Sign in to the account OMA should use, then come back here\.<\/p><button[^>]*>Sign in with YouTube</);
   assert.doesNotMatch(html, /composio-wallet/, "no Instant tool, no wallet note");
   assert.match(html, /data-on="true"[^]*?WordPress<\/strong><p class="cnx-caption">Runs on your server · blog\.local<\/p><span class="cnx-done ds-cushion" data-tone="white">/);
   assert.match(html, /Ghost<\/strong><p class="cnx-caption">We set up Ghost on your own server\.<\/p><a [^>]*href="\/apps\?app=ghost&amp;intent=install&amp;campaign=launch"[^>]*>Install Ghost</);
