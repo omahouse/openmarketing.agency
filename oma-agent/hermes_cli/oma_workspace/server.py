@@ -35,7 +35,7 @@ from hermes_yaml import YAMLError, roundtrip_yaml, safe_load
 from ruamel.yaml.comments import CommentedMap
 from ruamel.yaml.scalarstring import LiteralScalarString
 
-from hermes_cli.oma_campaigns import connection_state
+from hermes_cli.oma_campaigns import connection_state, workspace_tools
 from hermes_cli.oma_campaigns.integrations import canonical_integration_id, composio_integration_ids, connectable, integration_catalog
 from hermes_cli.oma_campaigns.kickoff import play_notice
 from tools.mcp_approved_http import DIRECT_MCP_ENV_PREFIX, POLICY_KEY, load_endpoints
@@ -2020,18 +2020,22 @@ def _campaign_tool_connections(root, campaign_id, *, probe=None, fresh=False):
         applied = connection_state.routing_applied(data)
     except ValueError as error:
         raise WorkspaceError(422, str(error)) from None
-    endpoints = _external_endpoint_choices(root.parent) if effective else {}
+    # Connections other campaigns and OMA itself have, so Tools can offer to reuse one; nothing is bound from here.
+    elsewhere = workspace_tools.saved_elsewhere(root.parent, campaign_id)
+    endpoints = _external_endpoint_choices(root.parent) if effective or elsewhere else {}
     external_endpoints = [{"id": name, "name": endpoint.name} for name, endpoint in sorted(endpoints.items())]
     inventory = None
     catalog = integration_catalog()
-    if any(catalog.get(key, {}).get("local") for key in effective):
+    if any(catalog.get(key, {}).get("local") for key in effective) or any(
+            entry["binding"]["source"] == "oma-managed" for entry in elsewhere):
         try:
             inventory = bindings.load_inventory()
         except ConnectionError:
             pass
     # Check every mapped toolkit, not only the rows already routed through Composio, so the
     # console can show which tools are connected in Composio before a source is chosen.
-    slugs = sorted({catalog[key]["composio"] for key in effective if catalog.get(key, {}).get("composio")})
+    slugs = sorted({catalog[key]["composio"] for key in effective if catalog.get(key, {}).get("composio")}
+                   | set(workspace_tools.composio_slugs(elsewhere)))
     configured, connections, error = query_campaign_composio(root, slugs, fresh=fresh) if probe is None else probe
     instant = composio_instant(slugs) if configured else {}
     rows = []
@@ -2052,8 +2056,11 @@ def _campaign_tool_connections(root, campaign_id, *, probe=None, fresh=False):
                      "connectable": connectable(item),
                      "deployments": deployments, "local_status": local_status,
                      "applied": applied, "external_endpoints": external_endpoints})
+    shared = workspace_tools.describe(elsewhere, saved, composio=(configured, connections, error),
+                                      labels=composio_labels(root, slugs) if configured else {},
+                                      endpoints=endpoints, inventory=inventory)
     return {"revision": sha256(source).hexdigest(), "configured": configured, "connections": connections,
-            "instant": instant, "integrations": rows}
+            "instant": instant, "integrations": rows, "elsewhere": shared}
 
 
 def _external_endpoint_choices(home):
@@ -2154,6 +2161,12 @@ def query_campaign_composio(root, slugs, *, fresh=False):
         # A no-sign-in toolkit (auth none) runs without a connected account, so it is ready as soon as Composio is.
         connections = {**connections, **composio_no_auth(slugs)}
     return True, connections, error
+
+
+def composio_labels(root, slugs):
+    """The account name of each toolkit a Composio check found connected, from the kept answers; never asks Composio."""
+    composio, key = composio_credentials(root)
+    return composio_status.account_labels(composio["url"], {composio["header"]: key}, slugs) if key else {}
 
 
 def campaign_tool_sign_in(root, campaign_id, request):

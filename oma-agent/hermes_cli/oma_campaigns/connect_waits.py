@@ -1,7 +1,9 @@
 """Blocked cards that wait for a person to connect campaign tools, and OMA resuming them once those are connected.
 
 A ``needs_input`` block on a campaign board may name the campaign tools it waits for: ``tools`` on ``kanban_block``,
-or on a card ``kanban_create`` makes blocked. The block keeps each named tool's connection as it was then. A campaign
+or on a card ``kanban_create`` makes blocked. A tool the campaign doesn't have yet may be named only when another
+campaign or OMA itself connects it: the owner adds it in Campaign → Tools, reusing that connection or connecting
+another account. The block keeps each named tool's connection as it was then. A campaign
 sync is what gives the roles a new connection, so after every sync OMA resumes each card whose named tools are all
 connected and whose connections changed since its block. It comments which tools are connected now, so the card
 leaves Approvals without a person's answer and its worker reads why it carries on.
@@ -12,6 +14,7 @@ from pathlib import Path
 import sqlite3
 
 from agent.runtime_scope import bind_profile_scope
+from hermes_constants import get_default_hermes_root
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.board_team import board_team
@@ -38,8 +41,8 @@ def _names(tools) -> str:
 def block_tools(conn: sqlite3.Connection, value: object) -> dict[str, str | None] | None:
     """The tools a block on *conn*'s board waits for, each with its connection now (None when it has none).
 
-    Raises ``ValueError`` for the worker when a tool isn't one of the campaign's, or when every named tool is
-    connected already: a card can't wait for a connection the campaign has.
+    Raises ``ValueError`` for the worker when a tool is neither one of the campaign's nor connected elsewhere in the
+    workspace, or when every named tool is connected already: a card can't wait for a connection the campaign has.
     """
     if value is None:
         return None
@@ -53,7 +56,13 @@ def block_tools(conn: sqlite3.Connection, value: object) -> dict[str, str | None
     named = list(dict.fromkeys(canonical_integration_id(item.strip().lower()) for item in value))
     unknown = [tool for tool in named if tool not in selected]
     if unknown:
-        raise ValueError(f"{', '.join(unknown)}: not among this campaign's tools ({', '.join(selected) or 'none'})")
+        from hermes_cli.oma_campaigns.workspace_tools import connected_elsewhere
+
+        unknown = [tool for tool in unknown if tool not in connected_elsewhere(
+            get_default_hermes_root().resolve(), team.record["id"])]
+    if unknown:
+        raise ValueError(f"{', '.join(unknown)}: not among this campaign's tools ({', '.join(selected) or 'none'}) "
+                         "and not connected in another campaign; a missing connection is never a blocker")
     connected = _connected(team.record)
     if all(tool in connected for tool in named):
         raise ValueError(

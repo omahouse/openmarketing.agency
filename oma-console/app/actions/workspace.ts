@@ -10,7 +10,7 @@ import { answerCampaignPublication, answerListingAccount, approveCampaignPublica
 import { skippedLine } from "@/lib/skip-reasons";
 import type { ComposioSignIn } from "@/lib/campaign-tools-view";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
-import { applyCampaignInstructions, readInstructionsVersion, requestComposioSignIn, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
+import { addCampaignToolWithConnection, applyCampaignInstructions, readInstructionsVersion, requestComposioSignIn, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import { prepareCampaignDashboard } from "@/lib/server/analytics";
 import { changeCampaignRunState, saveCampaignPlan, syncCampaignAgents, syncCampaignTools, workspaceId, approveWorkspacePublication, listWorkspacePublications, publicationRevision, brandUpdate, knowledgeUpdate, playbookUpdate, saveCampaignConfiguration, saveCampaignMode, saveStandaloneModel, saveWorkspaceRecord, WorkspaceRequestError, type CampaignConfigurationResult, type StandaloneModelResult, type WorkspaceEdit } from "@/lib/server/agent-workspace";
@@ -83,6 +83,15 @@ export async function saveCampaignIntegrationConnectionAction(
   id: string, integrationId: string, binding: IntegrationBinding | null, revision: string,
 ) {
   return runCampaignAction(id, () => saveCampaignIntegrationConnection(id, {
+    revision, integration_id: integrationId, binding,
+  }));
+}
+
+/** Add a tool the agents asked for and reuse a connection another campaign or OMA has for it. */
+export async function reuseCampaignToolAction(
+  id: string, integrationId: string, binding: IntegrationBinding, revision: string,
+) {
+  return runCampaignAction(id, () => addCampaignToolWithConnection(id, {
     revision, integration_id: integrationId, binding,
   }));
 }

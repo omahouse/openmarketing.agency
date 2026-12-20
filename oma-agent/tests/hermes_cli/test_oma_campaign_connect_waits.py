@@ -151,3 +151,53 @@ def test_tools_need_a_campaign_board_and_a_blocked_create(campaign, monkeypatch)
         "title": "Connect YouTube", "assignee": PUBLISHER, "user_summary": "Connect YouTube.", "initial_status": "blocked",
         "block_reason": REASON, "tools": ["youtube"], "board": "default"}))
     assert "only a card on a campaign board" in elsewhere["error"]
+
+
+def _other_campaign(source, tools, connections):
+    other = source / "campaigns/content"
+    other.mkdir()
+    (other / "config.yaml").write_text(json.dumps({
+        "id": "content", "name": "Search Content", "description": "Test.", "orchestrator": "content__orchestrator",
+        "agents": ["content__orchestrator"], "goals": ["Grow"], "plans": ["Write"], "integrations": tools,
+        "integration_connections": connections}), encoding="utf-8")
+
+
+def test_a_card_can_wait_for_a_tool_another_campaign_connects_until_the_owner_adds_it(bundle, campaign, monkeypatch):
+    _home, source, _main = bundle
+    _other_campaign(source, ["notion"], {"composio": {"source": "composio", "integrations": ["notion"]}})
+    task_id = _claimed(monkeypatch)
+    assert _block(tools=["notion"])["waits_for_tools"] == ["notion"]
+    assert _card(task_id)[1]["tools"] == [{"id": "notion", "name": "Notion"}]
+
+    # The owner adds Notion in Campaign -> Tools and reuses the same connection; the sync resumes the card.
+    path = source / "campaigns/demo/config.yaml"
+    server.update_campaign_integrations(source, "demo", {
+        "revision": sha256(path.read_bytes()).hexdigest(), "integration_id": "notion", "action": "add"}, Lock())
+    campaign("notion")
+    task, _, comments = _card(task_id)
+    assert task.status == "ready"
+    assert comments[-1].body.startswith("Notion is connected to the campaign now.")
+
+
+def test_a_tool_nothing_connects_is_still_no_blocker(bundle, campaign, monkeypatch):
+    _home, source, _main = bundle
+    # Declared but without a source elsewhere: nothing to reuse.
+    _other_campaign(source, ["notion"], {})
+    task_id = _claimed(monkeypatch)
+    error = _block(tools=["notion"])["error"]
+    assert "not among this campaign's tools" in error and "a missing connection is never a blocker" in error
+    assert _card(task_id)[0].status == "running"
+
+
+def test_a_campaign_agent_reads_the_workspace_tools_of_its_own_campaign_only(bundle, campaign, capsys, monkeypatch):
+    home, source, main = bundle
+    _other_campaign(source, ["notion"], {"composio": {"source": "composio", "integrations": ["notion"]}})
+    monkeypatch.setattr(server, "composio_labels", lambda _root, slugs: {"notion": "Acme workspace"})
+    monkeypatch.setenv("HERMES_HOME", str(home / "profiles" / PUBLISHER))
+    assert main(["workspace-tools"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["campaign_id"] == "demo"
+    assert result["tools"] == [{"id": "notion", "name": "Notion", "this_campaign": "not added", "elsewhere": [
+        {"source": "composio", "account": "Acme workspace", "used_in": ["Search Content"], "works": True}]}]
+    assert main(["workspace-tools", "content"]) == 1
+    assert "their own campaign only" in capsys.readouterr().err

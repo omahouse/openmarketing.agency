@@ -2561,3 +2561,25 @@ def test_list_ignores_legacy_installation_state(bundle, capsys):
 def test_helper_rejects_old_discovery_and_version_commands(bundle, argv):
     with pytest.raises(SystemExit, match="2"):
         bundle[2](argv)
+
+
+def test_a_tool_connected_in_another_campaign_is_asked_for_instead_of_handed_over_as_work(capsys):
+    from hermes_cli.oma_campaigns.__main__ import main
+    from tools.kanban_tools_schemas import KANBAN_BLOCK_SCHEMA
+
+    skill = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns"
+    rules = (skill / "channels/README.md").read_text(encoding="utf-8")
+    section = rules.split("### A tool connected in another campaign", 1)[1].split("\n### ", 1)[0]
+    assert "`hermes --run-module hermes_cli.oma_campaigns workspace-tools --tool <id>`" in section
+    assert "`tools: [<id>]`" in section and "use that connection or connect another account" in section
+    assert "Never connect, add or bind a tool yourself" in section and "Example (made up)" in section
+    # The rule is reached from the steps before asking a person and from the missing-connection rule.
+    link = "(#a-tool-connected-in-another-campaign)"
+    assert link in rules.split("## Solve it before asking a person", 1)[1].split("\n## ", 1)[0]
+    assert link in rules.split("## A missing connection is never a blocker", 1)[1]
+    for play in ("directory-listings", "technical-seo-sweep"):
+        assert "README.md#a-tool-connected-in-another-campaign" in (skill / "plays" / play / "rules.md").read_text(encoding="utf-8")
+    assert "workspace-tools" in json.dumps(KANBAN_BLOCK_SCHEMA)
+    with pytest.raises(SystemExit) as exit_info:
+        main(["workspace-tools", "--help"])
+    assert exit_info.value.code == 0 and "--tool" in capsys.readouterr().out

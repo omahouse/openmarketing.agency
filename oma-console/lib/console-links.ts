@@ -21,6 +21,9 @@ export const assetEditHref = (campaign: string, name: string, version: number) =
 export const taskRunPath = (board: string, taskId: string, runId: number) => `/tasks/${part(board)}/${part(taskId)}/runs/${runId}`;
 /** A campaign, on one of its tabs. */
 export const campaignPath = (campaignId: string, view?: string) => `/campaigns/${part(campaignId)}` + (view ? "?" + new URLSearchParams({ view }) : "");
+/** A campaign's Tools, offering the tools a card waits for that the campaign doesn't have yet (`connect`). */
+export const campaignToolsPath = (campaignId: string, tools: string[] = []) =>
+  `/campaigns/${part(campaignId)}?` + new URLSearchParams(tools.length ? { view: "tools", connect: tools.join(",") } : { view: "tools" });
 /** A campaign's task list, opened on one group (such as done) when given. */
 export const campaignTasksPath = (campaignId: string, status?: string) =>
   `/campaigns/${part(campaignId)}?` + new URLSearchParams(status ? { view: "tasks", status } : { view: "tasks" });

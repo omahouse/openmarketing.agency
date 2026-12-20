@@ -2,7 +2,7 @@
 # claim check. The listing functions (contract 8, listing-desk) are standard, not duel-tested: they ship with
 # their gates, claim check and program tests; their pins move after their first blind duels.
 play: directory-listings
-play_version: 1
+play_version: 2
 claim_check: 1
 functions:
   listing-copy: 2       # contract 8, gates_listing.py, claim check; v2: form questions answered from items only

@@ -56,11 +56,28 @@ def _connections_payload(result):
     return results
 
 
-def _active(row):
+def _active_accounts(row):
     accounts = row.get("accounts") if isinstance(row, dict) else None
-    return isinstance(accounts, list) and any(
-        isinstance(account, dict) and str(account.get("status", "")).lower() == "active" for account in accounts
-    )
+    return [account for account in accounts if isinstance(account, dict)
+            and str(account.get("status", "")).lower() == "active"] if isinstance(accounts, list) else []
+
+
+def _active(row):
+    return bool(_active_accounts(row))
+
+
+def account_label(row):
+    """The name of the account Composio uses for a toolkit (its default active one), so the owner can tell accounts
+    apart: the alias they gave it, else the login, user name, email or name the sign-in reported. None if unknown."""
+    accounts = _active_accounts(row)
+    if not accounts:
+        return None
+    account = next((item for item in accounts if item.get("is_default") is True), accounts[0])
+    info = account.get("user_info") if isinstance(account.get("user_info"), dict) else {}
+    for value in (account.get("alias"), info.get("login"), info.get("username"), info.get("email"), info.get("name")):
+        if isinstance(value, str) and value.strip():
+            return value.strip()[:80]
+    return None
 
 
 COMPOSIO_SEARCH = "COMPOSIO_SEARCH_TOOLS"
@@ -152,14 +169,15 @@ def toolkit_sign_in_link(url, headers, toolkit, *, transport=None):
         raise MCPCheckError("Couldn’t get a sign-in link from Composio. Check the Composio MCP URL and API key in Settings.") from None
 
 
-def toolkit_connections(url, headers, toolkits, *, names=None, transport=None):
+def toolkit_connections(url, headers, toolkits, *, names=None, labels=None, transport=None):
     """Return {toolkit: True/False} for toolkits whose status Composio reported.
 
     Uses the read-only "list" action of COMPOSIO_MANAGE_CONNECTIONS, which looks toolkits up by
     exact slug. A toolkit that needs no sign-in has no accounts there, so the toolkits it reports
     without an active account are also looked up with COMPOSIO_SEARCH_TOOLS, which says when a
     toolkit is ready to use. That search is semantic and can omit a toolkit, so it only ever adds a
-    connection; ``names`` gives it each toolkit's display name to search for.
+    connection; ``names`` gives it each toolkit's display name to search for. A ``labels`` dict gets the
+    ``account_label`` of each connected toolkit that has one.
     """
     import anyio
 
@@ -181,6 +199,8 @@ def toolkit_connections(url, headers, toolkits, *, names=None, transport=None):
                     toolkit = row.get("toolkit", name) if isinstance(row, dict) else None
                     if isinstance(toolkit, str) and toolkit.lower() in wanted:
                         statuses[toolkit.lower()] = _active(row)
+                        if labels is not None and (label := account_label(row)):
+                            labels[toolkit.lower()] = label
                 unresolved = [toolkit for toolkit in wanted if not statuses.get(toolkit)]
                 if unresolved:
                     # Its own deadline, so a slow search can't cost the list's answer.
