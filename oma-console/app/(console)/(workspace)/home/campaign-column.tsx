@@ -1,11 +1,7 @@
 /**
- * The workspace chat on its own page. The console shell draws the chat across the page here, with the conversation
- * from `?chat=`; the page itself is the column beside it: the campaign that did the most this week, and what each
- * campaign is doing right now.
+ * Home's column beside the chat: the campaign that did the most this week, and what each campaign is doing right now.
+ * The console shell draws the chat across the rest of the screen, with the conversation from `?chat=`.
  */
-
-import type { Metadata } from "next";
-import { Suspense } from "react";
 
 import { ChatCampaigns } from "@/components/chat-campaigns";
 import { agentRole } from "@/lib/onboarding-progress";
@@ -15,8 +11,6 @@ import { requireUser } from "@/lib/dal";
 import { loadPublicationCalendar } from "@/lib/server/agent-publications";
 import { loadAgentWorkspace } from "@/lib/server/agent-workspace";
 import { readCampaignProgress } from "@/lib/server/campaign-progress";
-
-export const metadata: Metadata = { title: "Chat" };
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -51,12 +45,8 @@ async function loadCampaignLines() {
   return campaignLines(campaigns, publications, now);
 }
 
-async function Campaigns() {
+export async function CampaignColumn() {
   await requireUser();
   const lines = await loadCampaignLines();
   return <ChatCampaigns lines={lines} top={mostActive(lines)} />;
-}
-
-export default function Page() {
-  return <Suspense fallback={null}><Campaigns /></Suspense>;
 }

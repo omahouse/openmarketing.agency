@@ -258,7 +258,7 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
         {ask ? <button type="button" className="cal-add" onClick={() => ask({ label: `Calendar · week of ${weekLabel}`,
           prefix: `About the calendar, for the week starting ${days[0]} (${zone}): `, text: "Add " })}>
           <OmaIcon name="plus" />Add Event</button>
-          : <Link className="cal-add" href="/chat"><OmaIcon name="plus" />Add Event</Link>}
+          : <Link className="cal-add" href="/home"><OmaIcon name="plus" />Add Event</Link>}
       </header>
       {error && <p role="alert" className="ds-problem">{error}</p>}
       {calendar.truncated && <p className="cal-note">Only the first 500 publications are shown. Untick some campaigns to see the rest.</p>}

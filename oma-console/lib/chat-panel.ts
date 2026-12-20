@@ -7,8 +7,8 @@ export function chatMinimizedCookieValue(minimized: boolean) {
   return `${chatMinimizedCookie}=${minimized ? "1" : ""}; Path=/; Max-Age=${minimized ? 31_536_000 : 0}; SameSite=Lax`;
 }
 
-/** The workspace chat on its own page. */
-export const chatPagePath = "/chat";
+/** The workspace chat on its own page: Home, where the person lands. */
+export const chatPagePath = "/home";
 const origin = "http://console.invalid";
 
 /**

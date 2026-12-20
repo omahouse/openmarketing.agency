@@ -1,8 +1,39 @@
-/** Home holds the workspace chat on the page itself, so the side panel has nothing to load here. */
+/**
+ * Home's chat, across the screen beside the page's column. During the first session it is the team lead's thread
+ * with the chat going on under it; after that, and for someone who skipped setup, the workspace chat on the chat its
+ * link names.
+ */
 
-// The shell leaves this slot out on Home, so there is nothing here to check for instant navigation.
-export const instant = false;
+import { Suspense } from "react";
 
-export default function HomeConversation() {
-  return null;
+import { closeTip, saveGroundRules } from "@/app/actions/home";
+import { changeCampaignRunAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { readHome } from "@/app/(console)/(workspace)/home/home-read";
+import { HomeView } from "@/app/(console)/(workspace)/home/home-view";
+import { Loading } from "@/components/ui";
+import { requireUser } from "@/lib/dal";
+
+import { Conversation, type ConversationParams } from "../conversation";
+import "@/components/chat-blocks.css";
+import "@/components/native-preview.css";
+import "@/components/publication-editor.css";
+import "@/app/(console)/(workspace)/home/home.css";
+
+const actions = {
+  saveRules: saveGroundRules, closeTip, changeRun: changeCampaignRunAction, updatePublication: updateCampaignPublicationAction,
+};
+
+async function HomeChat({ searchParams }: { searchParams: ConversationParams }) {
+  const user = await requireUser();
+  const home = await readHome(user.id);
+  // Someone without a confirmed plan is sent to onboarding by the page itself.
+  if (home.mode === "onboarding") return null;
+  if (home.mode === "session") {
+    return <HomeView session={home.session} error={home.error} actions={actions} chat={<Conversation />} />;
+  }
+  return <Conversation searchParams={searchParams} />;
+}
+
+export default function HomeConversation({ searchParams }: { searchParams: ConversationParams }) {
+  return <Suspense fallback={<Loading label="Loading chat…" />}><HomeChat searchParams={searchParams} /></Suspense>;
 }

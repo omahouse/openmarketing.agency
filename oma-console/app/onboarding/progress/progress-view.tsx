@@ -186,7 +186,7 @@ function Alerts({ progress, offline, site }: { progress?: OnboardingProgress; of
   const lines: ReactNode[] = [];
   if (offline) lines.push(<p key="offline">Can’t reach oma-agent right now. Checking again in a few seconds.</p>);
   if (progress?.phase === "starting" && progress.setupRun === "question") {
-    lines.push(<p key="question">oma-agent has a question before it starts reading {site}. <Link href="/chat">Answer in Chat</Link></p>);
+    lines.push(<p key="question">oma-agent has a question before it starts reading {site}. <Link href="/dashboard?setup=1">Answer in Chat</Link></p>);
   }
   if (progress?.phase === "starting" && (progress.setupRun === "stopped" || progress.setupRun === "finished")) {
     lines.push(
