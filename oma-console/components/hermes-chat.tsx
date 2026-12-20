@@ -694,6 +694,11 @@ export function HermesChat({
           </span>
           <p>Get pinged when something needs your OK</p>
           <Link className="chat-notify-go" href="/settings/channels">Set up Channel →</Link>
+          {/* A comet of the channels' colours runs round the edge, Slack's pink at its head. */}
+          <svg className="chat-notify-comet" aria-hidden="true">
+            {["discord", "telegram", "whatsapp", "slack"].map((app) => <rect key={app} data-app={app} width="100%" height="100%" rx="12"
+              pathLength={1} />)}
+          </svg>
         </div>}
         {panel?.suggestions && panel.suggestions.length > 0 && !handle && <div className="chat-suggestions" role="group" aria-label="Suggested requests">
           {panel.suggestions.map((suggestion) => <button key={suggestion} type="button" disabled={navigating || sending}

@@ -906,23 +906,16 @@
   background: #fff;
   isolation: isolate;
 }
-.chat-notify::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -1px;
-  padding: 2px;
-  border-radius: 13px;
-  background: conic-gradient(from var(--chat-notify-turn, 0deg), #5865f2, #26a5e4, #25d366, #e01e5a, #5865f2);
-  opacity: 0.5;
-  filter: blur(1.5px);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: chat-notify-comet 6s linear infinite;
+/* The comet on the edge: four 2px strokes, each 3.27% of the way round, one after another, going round once in 4s. */
+.chat-notify-comet { position: absolute; inset: -0.5px; width: calc(100% + 1px); height: calc(100% + 1px); overflow: visible; opacity: 0.5; pointer-events: none; }
+.chat-notify-comet rect {
+  fill: none; stroke-width: 2; stroke-dasharray: 0.0327 0.9673; animation: chat-notify-comet 4s linear infinite;
 }
-@property --chat-notify-turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes chat-notify-comet { to { --chat-notify-turn: 360deg; } }
+.chat-notify-comet [data-app="discord"] { stroke: #5865f2; opacity: 0.3; filter: drop-shadow(0 0 2.5px #5865f299); }
+.chat-notify-comet [data-app="telegram"] { stroke: #26a5e4; opacity: 0.55; filter: drop-shadow(0 0 2.5px #26a5e499); animation-delay: -0.1308s; }
+.chat-notify-comet [data-app="whatsapp"] { stroke: #25d366; opacity: 0.8; filter: drop-shadow(0 0 2.5px #25d36699); animation-delay: -0.2616s; }
+.chat-notify-comet [data-app="slack"] { stroke: #e01e5a; filter: drop-shadow(0 0 2.5px #e01e5a99); animation-delay: -0.3924s; }
+@keyframes chat-notify-comet { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
 .chat-notify-apps { display: flex; flex: none; align-items: center; }
 .chat-notify-apps > span {
   display: grid;
@@ -959,6 +952,6 @@
 .chat-notify-go:focus-visible { outline: 2px solid #14232e; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-notify::before { animation: none; }
+  .chat-notify-comet rect { animation: none; }
   .chat-greeting-requests .chat-greeting-go { transition: none; }
 }
