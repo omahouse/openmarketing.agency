@@ -45,6 +45,25 @@ test("each row is one sentence: who, what they did, and to which post or task", 
   assert.equal(historyDetail(answered), "\"Done\"");
 });
 
+test("a directory listing is sent until a check finds it live, and only then offers its live link", () => {
+  const listing = (state: string, url: string) => row({ event: "posted", actor: "oma", by: null, publication: post("published",
+    { kind: "directory-listing", platform: "verifiedtools-info", title: "Demo", url, listing_state: state }) });
+  const sent = listing("sent", "https://www.verifiedtools.info/preview/244c");
+  assert.equal(historySentence(sent, viewer), "OMA sent the Verifiedtools Info directory listing “Demo”");
+  assert.equal(historyDetail(sent), "Waiting for Verifiedtools Info’s review.");
+  assert.deepEqual(historyAction(sent, links),
+    { kind: "view", label: "See what OMA sent", href: "https://www.verifiedtools.info/preview/244c" });
+  const live = listing("live", "https://www.verifiedtools.info/tool/demo");
+  assert.equal(historySentence(live, viewer), "OMA posted the Verifiedtools Info directory listing “Demo”");
+  assert.equal(historyDetail(live), "");
+  assert.deepEqual(historyAction(live, links), { kind: "view", label: "View live", href: "https://www.verifiedtools.info/tool/demo" });
+  // A post has no listing state: it reads as before.
+  const posted = row({ event: "posted", actor: "oma", by: null, publication: post("published", { url: "https://x.com/acme/status/1" }) });
+  assert.equal(historySentence(posted, viewer), "OMA posted the X post “New colours.”");
+  assert.equal(historyDetail(posted), "");
+  assert.deepEqual(historyAction(posted, links), { kind: "view", label: "View live", href: "https://x.com/acme/status/1" });
+});
+
 test("a row offers one action for where its post stands now", () => {
   const action = (status: string, extra = {}) => historyAction(row({ event: "approved", publication: post(status, extra) }), links);
   assert.deepEqual(action("approved"), { kind: "cancel", label: "Cancel" });

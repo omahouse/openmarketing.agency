@@ -27,6 +27,7 @@ import { useNow } from "@/components/use-now";
 import { MarkdownContent } from "@/components/workspace-document";
 import type { Item } from "@/components/native/parts";
 import { approvalPath, approvalsPath, campaignPath } from "@/lib/console-links";
+import { platformName, sentListingLine } from "@/lib/publication-labels";
 import {
   campaignWeek, comingUp, mayMiss, needsYou, waitingForOk, wentOut, youtubeId, youtubeStill,
   type NextPeriod, type PastPeriod, type ReplyCampaign, type ReplyData, type ReplyPublication,
@@ -320,8 +321,11 @@ export function WentOutBlock({ period, campaign }: { period: PastPeriod; campaig
   const now = useNow();
   return <OmaBlock label={`Went out ${pastWords[period]}`} blocks={blocks} mayMiss={(data) => mayMiss(data, campaign)}
     ready={now !== null} rows={(data) => wentOut(data, period, new Date(now ?? 0), campaign).map((item) =>
-      <PublicationRow key={item.id} item={item} line={`${item.campaignName} · ${when(item.at, now)}`}
-        action={item.url ? { href: item.url, label: "See it live", external: true } : { href: approvalPath(item.campaignId, item.id), label: "Open" }} />)}
+      // A directory listing OMA sent waits for the directory's review until a check finds it live.
+      <PublicationRow key={item.id} item={item}
+        line={`${item.campaignName} · ${item.inReview ? sentListingLine(platformName(item.platform)) + " · " : ""}${when(item.at, now)}`}
+        action={item.url ? { href: item.url, label: item.inReview ? "See what OMA sent" : "See it live", external: true }
+          : { href: approvalPath(item.campaignId, item.id), label: "Open" }} />)}
     empty={(data) => `Nothing went out ${pastWords[period]}${campaignName(data, campaign) ? " for " + campaignName(data, campaign) : ""}.`}
     more={{ href: "/calendar", label: "See them in Calendar" }} />;
 }

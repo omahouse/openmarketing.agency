@@ -123,6 +123,8 @@ def test_approvals_and_what_went_out_are_listed_with_who_did_them(home, clock):
     # What went out carries the publisher's note to the owner; the approval has none.
     assert rows[0]["note"] == "X refused the video, so it went out as a picture." and "note" not in rows[1]
     assert rows[0]["publication"]["status"] == "published" and approved["approval"]["by"] == "user-1"
+    # Only a directory listing that went out says whether it is live yet.
+    assert "listing_state" not in rows[0]["publication"]
     # A delete is refused once it went out, so nothing moves to the stopped posts.
     with pytest.raises(publications.PublicationError):
         publications.delete_publication(home, "demo", draft["id"], 1, "user-1")

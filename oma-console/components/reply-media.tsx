@@ -16,6 +16,7 @@ import { NativePreview } from "@/components/native-preview";
 import { PublicationNote } from "@/components/publication-note";
 import { imageFile, videoFile } from "@/lib/asset-library";
 import { approvalPath } from "@/lib/console-links";
+import { sentListing } from "@/lib/publication-labels";
 import { reviewKind, youtubeId, youtubeStill } from "@/lib/reply-blocks";
 
 /** Approvals' card for a publication that waits for the person, loaded when one shows. */
@@ -122,14 +123,17 @@ export function PublicationBlock({ campaign, id }: { campaign: string; id: strin
       </Suspense>
     </div>;
   }
-  const status = statusLabels[item.status] ?? { text: item.status, tone: "plain" };
+  // A directory listing OMA sent is only sent until a check finds it live: its link is the page OMA sent.
+  const sent = sentListing(item);
+  const status = sent ? { text: "Sent · in review", tone: "busy" } : statusLabels[item.status] ?? { text: item.status, tone: "plain" };
   const live = item.status === "published" ? safeLink(item.result?.url || undefined) : null;
   return <div className="rb-post">
     {flash}
     <div className="rb-post-bar">
       <span className="ds-status" data-tone={status.tone}><i aria-hidden="true" />{status.text}</span>
       {live
-        ? <a className="rb-row-go" href={live} target="_blank" rel="noopener noreferrer">See it live<ExternalLink size={13} strokeWidth={2.6} aria-hidden="true" /></a>
+        ? <a className="rb-row-go" href={live} target="_blank" rel="noopener noreferrer">{sent ? "See what OMA sent" : "See it live"}
+          <ExternalLink size={13} strokeWidth={2.6} aria-hidden="true" /></a>
         : <Link className="rb-row-go" href={approvalPath(campaign, id)}>{item.status === "pending_approval" ? "Review" : "Open"}</Link>}
     </div>
     <PublicationNote note={item.result?.note} />

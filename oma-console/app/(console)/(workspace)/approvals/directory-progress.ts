@@ -1,5 +1,6 @@
 /** Says, for one directory listing or product launch on its way out, who the wait is on: OMA, the site, or the reviewer. */
 
+import { sentListing, sentListingLine } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 
 export type DirectoryOwner = "oma" | "oma-problem" | "directory" | "you" | "done";
@@ -43,6 +44,12 @@ function launchProgress(publication: CampaignPublication, board: string, now: nu
 
 export function directoryProgress(publication: CampaignPublication, directory: string, now = Date.now()): DirectoryProgress | null {
   const { directoryState: state, directoryDetail: detail, directorySentAt, directoryNextCheckAt, platform } = publication;
+  // Sent through the directory's own form: it waits for the directory's review until a check finds it live.
+  if (publication.kind === "directory-listing" && sentListing(publication)) {
+    const at = when(publication.result?.publishedAt, now);
+    return { owner: "directory", label: sentListingLine(directory), explanation: sentence(
+      `OMA sent the listing${at && ` at ${at}`}.`, `${directory} reviews new listings before they go live.`) };
+  }
   if (!["directory-listing", "product-launch"].includes(publication.kind) || !state) return null;
   const sent = when(directorySentAt, now);
   const next = directoryNextCheckAt ? `OMA checks again at ${when(directoryNextCheckAt, now)}.` : "";

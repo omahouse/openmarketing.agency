@@ -18,7 +18,7 @@ import { agentDisplayName } from "@/lib/agent-name";
 import { campaignTone } from "@/lib/campaign-tone";
 import { connectToApprove } from "@/lib/connect-to-approve";
 import { draftPlace, threadBreak } from "@/lib/draft-identity";
-import { platformName } from "@/lib/publication-labels";
+import { platformName, sentListing } from "@/lib/publication-labels";
 
 import { approvedLine, approvesOnCard, blockedLine, cardState, cardWhen, fixLabel, isSubmission, type Row } from "./queue";
 
@@ -70,7 +70,9 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
   // A task's board says nothing new when it has its agent's name, as "Maintenance" does.
   const where = row.type === "task" ? (row.task.campaign?.name ?? (row.task.boardName.toLowerCase() === agent.toLowerCase() ? "" : row.task.boardName))
     : item && (isSubmission(item) ? platformName(item.platform) : draftPlace(item));
-  const status = row.type === "task" && row.task.stopped ? "Paused" : state === "linked" ? (item && statusWords[item.status]) ?? ""
+  // A directory listing that went out is only sent until a check finds it live.
+  const status = row.type === "task" && row.task.stopped ? "Paused"
+    : state === "linked" ? (item && (sentListing(item) ? "Sent" : statusWords[item.status])) ?? ""
     : asked && state === "approval" ? "Changes asked" : stateWords[state];
   const when = now === null ? "" : cardWhen(row, now);
   const budget = item ? characterBudget(item) : undefined;

@@ -24,7 +24,7 @@ import { useNow } from "@/components/use-now";
 import { goesOutAt, missedTime } from "@/lib/campaign-overview";
 import { draftEditorPath } from "@/lib/console-links";
 import { deliveryStatus } from "@/lib/delivery-state";
-import { platformName } from "@/lib/publication-labels";
+import { platformName, sentListing } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
 import { youPostConnectHref, youPostWhy, youPosted } from "@/lib/you-post";
 
@@ -211,7 +211,8 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     {head}
     {linked && <p className="ap-standing" role="status">{now !== null && standing(publication, now)}
       {publication.result?.url && <> <a href={publication.result.url} target="_blank" rel="noreferrer">
-        View it on {platformName(publication.platform)} <ArrowUpRight size={13} aria-hidden="true" /></a></>}</p>}
+        {sentListing(publication) ? "See what OMA sent" : `View it on ${platformName(publication.platform)}`}{" "}
+        <ArrowUpRight size={13} aria-hidden="true" /></a></>}</p>}
     {linked && <PublicationNote note={publication.result?.note} />}
     {pending && publication.directoryTermsUrl && <p className="ap-note">Approving this submission accepts the{" "}
       <a href={publication.directoryTermsUrl} target="_blank" rel="noreferrer">directory’s terms</a>.</p>}

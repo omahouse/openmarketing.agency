@@ -32,6 +32,8 @@ const targetStats = z.object({ score: targetCount, comments: targetCount, shares
 /** Where an approved delivery stands, as oma-agent reads it from the publisher's card: held until its time, queued for
  * the publisher, going out, or blocked on the owner. */
 export const deliveryStates = ["queued", "held", "going_out", "blocked"] as const;
+/** Where a directory listing that went out stands: sent (the directory may still review it) or live. */
+export const listingState = z.enum(["sent", "live"]);
 export const nativeCampaignPublication = z.object({
   id: publicationId, revision: publicationRevision,
   status: z.enum(["pending_approval", "approved", "publishing", "published", "failed"]),
@@ -48,6 +50,8 @@ export const nativeCampaignPublication = z.object({
   directory_detail: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/).optional(),
   directory_sent_at: z.iso.datetime({ offset: true }).optional(),
   directory_next_check_at: z.iso.datetime({ offset: true }).optional(),
+  // A directory listing that went out: only sent until a check finds it live on the directory.
+  listing_state: listingState.optional(),
   // A product launch's page and day, kept once the launch board scheduled it.
   launch_url: z.string().optional(), launch_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   account: publicationAccount.optional(),

@@ -71,6 +71,8 @@ def test_calendar_places_scheduled_published_and_legacy_unscheduled_publications
     # The publisher's note to the owner travels with what went out; nothing else has one.
     assert items[sent["id"]]["note"] == "X refused the video, so it went out as a picture."
     assert "note" not in items[scheduled["id"]]
+    # Only a directory listing that went out says whether it is live yet.
+    assert "listing_state" not in items[sent["id"]]
     assert items[draft]["status"] == "draft" and items[draft]["calendar_at"] == UNROUTED_AT
     assert items[legacy["id"]]["calendar_basis"] == "unscheduled" and items[legacy["id"]]["calendar_at"] is None
     assert items[legacy["id"]]["account"] == {"id": "fixture", "name": "Demo"}

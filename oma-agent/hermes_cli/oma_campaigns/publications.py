@@ -24,7 +24,9 @@ from hermes_cli.kanban_db_connect import connect_closing, write_txn
 from hermes_cli.oma_campaigns import account_choice, directory_ledger, platform_rules, reply_targets
 from hermes_cli.oma_campaigns.directory_catalog import get_directory, has_captcha
 from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
-from hermes_cli.oma_campaigns.launch_catalog import LAUNCH_KIND, SUBMISSION_KINDS, browser_launch, get_launch
+from hermes_cli.oma_campaigns.launch_catalog import (
+    LAUNCH_KIND, LISTING_KIND, SUBMISSION_KINDS, browser_launch, get_launch,
+)
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status
 from hermes_cli.oma_campaigns.publication_tasks import (
     FINAL_STEPS, MAX_DELIVERY_WAITS, MERGED_ON_GITHUB, NEXT_STEPS, NOT_MERGING, _merge_body, _task_body,
@@ -394,6 +396,8 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
                 for key, column in (("directory_sent_at", "submission_started_at"), ("directory_next_check_at", "next_check_at")):
                     if attempt.get(column):
                         item[key] = datetime.fromtimestamp(attempt[column], UTC).isoformat()
+            if listing := listing_state(item, attempt):
+                item["listing_state"] = listing
         state, hold, _reason = (states or {}).get(item["task_id"], (None, False, None))
         held = item["status"] == "approved" and bool(item["scheduled_at"] and hold and state == "scheduled")
         future_hold = held and _waiting(item["scheduled_at"])
@@ -412,6 +416,32 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
     return {"campaign_id": campaign_id, "mode": mode,
             "publications": publications,
             "next_cursor": rows[limit - 1]["seq"] if len(rows) > limit else None}
+
+
+def listing_state(item: dict, attempt: dict | None) -> str | None:
+    """Where a directory listing that went out stands: ``live`` once its ledger attempt is live, else ``sent``.
+
+    A route records a listing only once the directory shows it, so its attempt is live. A browser listing is recorded
+    as soon as its form went out, often to a preview page, and most directories review it first: nothing says it is
+    live until a check finds it there. Any other publication has no listing state."""
+    if item.get("kind") != LISTING_KIND or item.get("status") != "published":
+        return None
+    return "live" if (attempt or {}).get("state") == "live" else "sent"
+
+
+def with_listing_states(home: Path, campaign_id: str, items: list[dict]) -> None:
+    """Add ``listing_state`` to each directory listing among ``items`` that went out, reading the ledger once."""
+    sent = [item for item in items if listing_state(item, None)]
+    ids = list(dict.fromkeys(item["id"] for item in sent))
+    attempts = {}
+    try:
+        # The ledger reads at most 500 attempts at a time.
+        for start in range(0, len(ids), 500):
+            attempts.update(directory_ledger.for_publications(home, ids[start:start + 500], campaign_id=campaign_id))
+    except (OSError, sqlite3.Error):
+        attempts = {}  # an unreadable ledger never makes a listing look live
+    for item in sent:
+        item["listing_state"] = listing_state(item, attempts.get(item["id"]))
 
 
 def _publication_task_states(home: Path, board: str, task_ids: list[str]) -> dict | None:
@@ -513,6 +543,8 @@ def _calendar_item(campaign_id: str, config: dict, view: dict) -> dict:
                                       "result_digest") if view.get(key)},
         **({"person_step": view["person_step"].get("reason")} if view.get("person_step") else {}),
         **({"remade_after": view["remade_after"]} if view.get("remade_after") else {}),
+        # A directory listing that went out: only sent until a check finds it live.
+        **({"listing_state": view["listing_state"]} if view.get("listing_state") else {}),
         "schedule_editable": bool(view.get("schedule_editable")),
         "calendar_at": at, "calendar_basis": basis,
         # The owner posts this one from their own account: the calendar must not show it as a post OMA sends.
@@ -527,6 +559,7 @@ def _calendar_campaign(home: Path, campaign_id: str, start: str, end: str,
         rows = _calendar_rows(conn, start, end, include_drafts) if conn else []
     views = [_view(row) for row in rows[:_CALENDAR_LIMIT]]
     states = with_delivery_states(home, config, views)
+    with_listing_states(home, campaign_id, views)
     items = [_calendar_item(campaign_id, config, view) for view in views]
     for item in items:
         state, hold, _reason = (states or {}).get(item["task_id"], (None, False, None))

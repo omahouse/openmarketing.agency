@@ -328,7 +328,7 @@ function ListingCard({ campaignId, ask, update, pager, onLater }: {
   );
 }
 
-const directoryStates = { done: "Listed", you: "Needs you", queued: "Queued", failed: "Failed" } as const;
+const directoryStates = { done: "Listed", sent: "In review", you: "Needs you", queued: "Queued", failed: "Failed" } as const;
 
 /**
  * The deck's cards, in the order they hold someone up: blocked tasks and stuck publications first, on red tabs; then
