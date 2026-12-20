@@ -11,7 +11,9 @@ def _task(error):
 def test_a_waiting_card_reads_in_plain_words():
     # Cards that waited before this text existed still carry the old worker line.
     old = "pid 4242 exited rate-limited or on an unreachable service — requeued without counting a failure"
-    for stored in (RATE_LIMITED_REQUEUE_ERROR, old):
+    # The dispatcher may add the owner's note on how the attempt ended.
+    noted = RATE_LIMITED_REQUEUE_ERROR + " [owner admission settled failed]"
+    for stored in (RATE_LIMITED_REQUEUE_ERROR, old, noted):
         row = progress_task(_task(stored))
         assert row["waiting"] is True
         assert row["failure"] == RATE_LIMITED_REQUEUE_ERROR

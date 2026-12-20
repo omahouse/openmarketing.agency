@@ -81,12 +81,18 @@ DEFAULT_RATE_LIMIT_COOLDOWN_SECONDS = 300  # 5 minutes
 
 # A card whose runs keep hitting the model provider's spending limit waits longer each time:
 # the rate-limit cooldown, doubled per further hit, up to this cap. A spent limit does not
-# reset by itself, so a 5-minute retry only burns runs; the cap keeps the wait short enough
-# that work starts again soon after the owner adds credits. Overridable via
+# reset by itself, so a 5-minute retry of every card only burns runs. Work still starts again
+# soon after the owner adds credits: one card per board tries every 5 minutes and the first run
+# that works frees the rest (``_billing_wait_over``). Overridable via
 # ``HERMES_KANBAN_BILLING_COOLDOWN_MAX_SECONDS``.
 DEFAULT_BILLING_COOLDOWN_MAX_SECONDS = 1800  # 30 minutes
 # Run metadata marker for a requeue on the model provider's money or key limit.
 PROVIDER_BILLING_MARKER = "provider_billing"
+# A claimed run that ends with one of these used the model: the account works.
+ACCOUNT_WORKED_OUTCOMES = ("completed", "review_requested", "changes_requested", "blocked")
+# What the owner changes to fix a spent model account, in a worker's profile and in the root
+# home: the model settings, the keys, the provider sign-ins.
+_MODEL_SETUP_FILES = ("config.yaml", ".env", "auth.json")
 
 # Within this window a GitHub PR URL in a comment blocks re-spawn.
 _RESPAWN_GUARD_PR_WINDOW = 86400  # 24 hours
@@ -1746,6 +1752,74 @@ def _billing_cooldown_seconds(conn: sqlite3.Connection, task_id: str, base: int)
     return min(base * 2 ** max(0, streak - 1), cap)
 
 
+def _model_setup_changed_since(assignee: Optional[str], since: int) -> bool:
+    """True when the model settings, a key or a provider sign-in that ``assignee``'s worker reads
+    was saved after ``since``: the owner may have fixed the account, so the card need not wait.
+
+    Best effort: a file saved for another reason only costs one early try, which a still-spent
+    account refuses at once and without charge."""
+    from hermes_cli.profiles import normalize_profile_name, resolve_profile_env
+
+    homes = set()
+    for name in ("default", assignee):
+        if not name:
+            continue
+        try:
+            homes.add(resolve_profile_env(normalize_profile_name(name)))
+        except (FileNotFoundError, ValueError, OSError):
+            continue
+    for home in homes:
+        for name in _MODEL_SETUP_FILES:
+            try:
+                if int(os.stat(os.path.join(home, name)).st_mtime) > since:
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def _longest_billing_wait(conn: sqlite3.Connection) -> Optional[str]:
+    """The ready card on this board whose latest run the provider refused for money the longest
+    time ago (ties: the smaller id), or ``None``."""
+    oldest = None
+    for row in conn.execute(
+        "SELECT t.id AS task_id, r.ended_at, r.metadata FROM tasks t JOIN task_runs r ON r.id = ("
+        "SELECT id FROM task_runs WHERE task_id = t.id AND ended_at IS NOT NULL "
+        "ORDER BY ended_at DESC, id DESC LIMIT 1) "
+        "WHERE t.status = 'ready' AND r.outcome = 'rate_limited'"
+    ):
+        if not _kb._json_dict(row["metadata"]).get(PROVIDER_BILLING_MARKER):
+            continue
+        key = (_kb._to_epoch(row["ended_at"]) or 0, row["task_id"])
+        if oldest is None or key < oldest:
+            oldest = key
+    return oldest[1] if oldest else None
+
+
+def _billing_wait_over(conn: sqlite3.Connection, task_id: str, refused_at: int, now: int, base: int) -> bool:
+    """Whether a card still inside its billing wait may try now. Three ways out:
+
+    - a run on this board that began after the refusal finished its work: the account works again;
+    - the owner saved the model settings, a key or a sign-in after the refusal;
+    - this card is the board's scout: the one that has waited longest, when no run started on
+      this board for ``base`` seconds. One try per board every ``base`` seconds finds out when
+      credits come back, and the first run that works frees every other card.
+    """
+    marks = ",".join("?" * len(ACCOUNT_WORKED_OUTCOMES))
+    if conn.execute(
+        f"SELECT 1 FROM task_runs WHERE outcome IN ({marks}) AND claim_lock IS NOT NULL "
+        "AND started_at >= ? LIMIT 1", (*ACCOUNT_WORKED_OUTCOMES, refused_at),
+    ).fetchone():
+        return True
+    assignee = conn.execute("SELECT assignee FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    if _model_setup_changed_since(assignee["assignee"] if assignee else None, refused_at):
+        return True
+    newest = conn.execute("SELECT MAX(started_at) FROM task_runs WHERE claim_lock IS NOT NULL").fetchone()[0]
+    if newest is not None and now - int(newest) < base:
+        return False
+    return _longest_billing_wait(conn) == task_id
+
+
 def check_respawn_guard(
     conn: sqlite3.Connection, task_id: str, *, lane: str = "ready",
 ) -> Optional[str]:
@@ -1756,7 +1830,8 @@ def check_respawn_guard(
     refused — no restart-safe scope — within the cooldown; never counted),
     ``"rate_limit_cooldown"`` (latest run ``rate_limited`` within the cooldown;
     ``"billing_cooldown"`` when that run hit the model provider's spending limit,
-    with a cooldown that grows per hit — ``_billing_cooldown_seconds``;
+    with a cooldown that grows per hit — ``_billing_cooldown_seconds`` — and ends early
+    by ``_billing_wait_over``;
     checked BEFORE ``blocker_auth`` because the requeue stamps a quota-flavored
     ``last_failure_error`` that would otherwise park the task forever — that
     path never increments ``consecutive_failures``), ``"blocker_auth"``
@@ -1801,7 +1876,10 @@ def check_respawn_guard(
         billing = bool(_kb._json_dict(latest_run["metadata"]).get(PROVIDER_BILLING_MARKER))
         cooldown = _billing_cooldown_seconds(conn, task_id, rl_cooldown) if billing else rl_cooldown
         if ended_at is not None and (now - ended_at) < cooldown:
-            return "billing_cooldown" if billing else "rate_limit_cooldown"
+            if not billing:
+                return "rate_limit_cooldown"
+            if not _billing_wait_over(conn, task_id, ended_at, now, rl_cooldown):
+                return "billing_cooldown"
     # Cooldown elapsed (or disabled): skip blocker_auth so the stamped rate-limit text doesn't
     # re-trap the task — this path retries forever, spaced by the cooldown, until quota or the
     # backend returns. The ready-lane guards below still apply: a worker that opened a PR before
