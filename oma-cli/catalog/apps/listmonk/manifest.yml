@@ -47,14 +47,14 @@ config:
   - name: SMTP_PORT
     label: SMTP port
     type: number
-    default: "587"
+    default: "465"
     required: true
     group: Email sending
   - name: SMTP_TLS
     label: Encryption
     type: select
-    options: [STARTTLS, TLS, none]
-    default: STARTTLS
+    options: [TLS, STARTTLS, none]
+    default: TLS
     help: Port 465 uses TLS. Ports 587 and 2587 use STARTTLS.
     group: Email sending
   - name: SMTP_USERNAME

@@ -531,14 +531,16 @@ select.ds-input { padding-right: 10px; cursor: pointer; }
 .ds-dialog {
   position: fixed;
   z-index: 61;
-  top: clamp(24px, 13.6vh, 150px);
+  --ds-dialog-top: clamp(24px, 13.6vh, 150px);
+  top: var(--ds-dialog-top);
   left: 50%;
   display: flex;
   flex-direction: column;
   gap: 14px;
   box-sizing: border-box;
   width: min(560px, calc(100% - 32px));
-  max-height: calc(100dvh - 48px);
+  /* A tall dialog stops 24px above the screen's bottom and scrolls inside; its foot stays in view. */
+  max-height: calc(100dvh - var(--ds-dialog-top) - 24px);
   overflow: auto;
   padding: 22px 24px;
   border-radius: 26px;
@@ -554,7 +556,19 @@ select.ds-input { padding-right: 10px; cursor: pointer; }
 .ds-dialog-head { display: flex; align-items: center; gap: 12px; }
 .ds-dialog-head h2 { flex: 1; margin: 0; font-family: var(--ds-display); font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
 .ds-dialog-sub { margin: -6px 0 0; color: var(--ds-muted); font-size: 14px; line-height: 1.45; }
-.ds-dialog-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.ds-dialog-foot {
+  position: sticky;
+  z-index: 1;
+  bottom: -22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 -24px -22px;
+  padding: 4px 24px 22px;
+  background: #fff;
+}
 .ds-dialog-foot > .ds-note, .ds-dialog-foot > [role="status"] { margin-right: auto; }
 :is(ol, ul).ds-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 20px; color: var(--ds-body); font-size: 14px; line-height: 1.45; }
 .ds-dialog a:not(.ds-cushion) { color: var(--ds-link); font-weight: 700; }
