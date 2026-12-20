@@ -1,5 +1,5 @@
 id: tutorials
-version: 1
+version: 2
 name: Product Tutorials
 summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
 ideas: [26, 86, 87, 92]
@@ -125,11 +125,12 @@ limits:
 slots:
   - {id: brand, required: true, source: brand, ask: "The product name, what it does in one line, and its site URL."}
   - {id: product_url, required: true, source: research, ask: "The URL where the product's app opens in a browser (a staging URL is best)."}
-  - {id: test_account, required: false, source: user, ask: "A test account for the app with sample data. Set the campaign's app_login to the product URL, and OMA asks the owner for it before the first start. Not needed when the app works without a login, or when it is open source and the team can record its own copy."}
+  - {id: test_account, required: false, source: user, ask: "A test account for the app with sample data. Set the campaign's app_login to the product URL, and OMA asks the owner for it before the first start. Not needed when the app works without a login."}
   - {id: audience, required: true, source: playbook, ask: "Who the tutorials are for, in one line."}
   - {id: conversion, required: true, source: playbook, ask: "What a viewer should do next, such as start a trial."}
   - {id: task_examples, required: false, source: research, ask: "Three tasks people ask how to do, in their words."}
   - {id: look, required: true, source: brand, ask: "The brand's colours, fonts and logo (brand-look reads them from the brand folder)."}
+  - {id: local_copy, required: false, source: user, ask: "Record a copy of the app that OMA runs on its own machine, instead of the live web app? Only for an open-source app, and only when you say yes."}
   - {id: host_tier, required: false, source: user, ask: "Use a generated host (Higgsfield) for demos and launches? If yes: the credit cap per video."}
   - {id: sample_data, required: false, source: user, ask: "Names and numbers that are safe to show on screen, if the test account has none."}
 
