@@ -8,7 +8,7 @@ import { z } from "zod";
 // Relative: the owner bootstrap compiles this file for plain Node, without the `@/` alias.
 import { catalogError, modelCatalog, speeds, speedsFor, takesApiKey, type ModelCatalog } from "../model-catalog";
 
-import { unconnectedTools } from "../campaign-tools-view";
+import { composioSignInLink, unconnectedTools } from "../campaign-tools-view";
 import { publicationNoteField } from "../publication-note";
 
 export const workspaceId = z.string().max(64).regex(/^[a-z0-9]+(?:[-_][a-z0-9]+|__[a-z0-9]+)*$/);
@@ -394,7 +394,7 @@ export async function workspaceRequest(
   const timeout = path === "/workspace/apps/wordpress/brand" && method === "POST" ? 320_000
     : path.endsWith("/deploy") ? 130_000 : method === "POST" || path.endsWith("/lifecycle") ? 70_000
     : path === "/workspace/agents/model-catalog?refresh=1" ? 60_000
-    : path.endsWith("/tool-connections") || path === "/workspace/agents/model-catalog" ? 25_000 : 6_000;
+    : path.endsWith("/tool-connections") || path.endsWith("/tool-sign-in") || path === "/workspace/agents/model-catalog" ? 25_000 : 6_000;
   return exchange(path, method, timeout, body && { type: "application/json", content: JSON.stringify(body) }, headers);
 }
 
@@ -732,6 +732,20 @@ export type CampaignToolConnections = z.infer<typeof toolConnections>;
 export async function readCampaignToolConnections(id: string): Promise<CampaignToolConnections> {
   if (!workspaceId.safeParse(id).success) throw new WorkspaceRequestError(404, "Campaign not found.");
   return parseCampaignToolConnections(await workspaceRequest(`/workspace/campaigns/${id}/tool-connections`));
+}
+
+/**
+ * A link where the person signs in to one of the campaign's tools, made with OMA's own Composio key (it expires in about
+ * 10 minutes). The agent refuses one for a tool already signed in, with the code `signed_in`.
+ */
+export async function requestComposioSignIn(id: string, integrationId: string): Promise<string> {
+  if (!workspaceId.safeParse(id).success || !workspaceId.safeParse(integrationId).success) {
+    throw new WorkspaceRequestError(422, "Choose one of the campaign's tools to sign in to.");
+  }
+  const answer = z.object({ url: z.string().max(2048) }).safeParse(
+    await workspaceRequest(`/workspace/campaigns/${id}/tool-sign-in`, { integration_id: integrationId }, "POST"));
+  if (!answer.success || !composioSignInLink(answer.data.url)) throw new WorkspaceRequestError(502, "OMA got no sign-in link from Composio.");
+  return answer.data.url;
 }
 
 /**

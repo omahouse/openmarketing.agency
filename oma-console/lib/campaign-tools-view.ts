@@ -204,7 +204,7 @@ export function toolStep(row: ToolIntegration, status: CampaignToolConnections, 
       return { note: `Composio has no one-click sign-in for ${name}. Add your own ${name} credentials as a custom auth config in Composio, or remove ${name} from this campaign.`,
         label: "Add your own credentials", href: toolkitAuthGuide(row.composio) };
     }
-    return { note: `Composio’s Apps page opens: choose ${name} and sign in to the account OMA should use. Then come back here.`, label: `Sign in with ${name}`, binding, composio: true };
+    return { note: `Composio opens the ${name} sign-in. Sign in to the account OMA should use, then come back here.`, label: `Sign in with ${name}`, binding, composio: true };
   }
   const local = localAppPreview(row);
   const apps = (intent: string) => `/apps?${new URLSearchParams({ app: row.id, intent, campaign: campaignId })}`;
@@ -318,9 +318,45 @@ export const composioInstantSettingsUrl = `${composioDashboard}/~/project/settin
 /** Billing: the organization's prepaid Composio wallet that every Instant call is charged to. */
 export const composioWalletUrl = `${composioDashboard}/~/org/settings/billing`;
 
-/** Where the person connects a tool in Composio: straight to its Apps page. */
+/** Where the person connects a tool in Composio when OMA has no sign-in link for it: Composio's Apps page. */
 export function composioConnectUrl() {
   return composioAppsUrl;
+}
+
+/** OMA's answer when asked for a tool's sign-in link: the link, or why there is none (`signedIn`: already signed in). */
+export type ComposioSignIn = { url?: string; error?: string; signedIn?: boolean };
+
+/** Whether a link is an https page on Composio's own domain: all a sign-in link may open. */
+export function composioSignInLink(value: string) {
+  const url = URL.parse(value);
+  return Boolean(url && url.protocol === "https:" && !url.username && !url.password && !url.port
+    && (url.hostname === "composio.dev" || url.hostname.endsWith(".composio.dev")));
+}
+
+/**
+ * Opens a tool's sign-in in a new tab: the link OMA made with its own Composio key, so the account lands where OMA
+ * checks, whichever Composio account the browser has open. The tab opens during the click, so no pop-up blocker stops
+ * it, and goes to Composio's Apps page when there is no link. Already signed in, it closes again.
+ */
+export async function openComposioSignIn(signIn: () => Promise<ComposioSignIn>): Promise<ComposioSignIn> {
+  const tab = window.open("about:blank", "_blank");
+  const result: ComposioSignIn = await signIn().catch(() => ({ error: "Couldn’t reach OMA." }));
+  if (result.signedIn) {
+    tab?.close();
+    return result;
+  }
+  const url = result.url && composioSignInLink(result.url) ? result.url : composioConnectUrl();
+  if (tab) {
+    tab.opener = null;
+    tab.location.href = url;
+  } else window.open(url, "_blank", "noopener,noreferrer");
+  return result;
+}
+
+/** What to say when there was no sign-in link and Composio's Apps page opened instead. */
+export function signInFallback(result: ComposioSignIn, name: string) {
+  return result.url || result.signedIn ? undefined
+    : `${result.error ?? "OMA couldn’t get a sign-in link."} Composio’s Apps page opened: choose ${name} there.`;
 }
 
 /** Whether a tool would run on Composio Instant (paid from the wallet) rather than an account the person signed in. */

@@ -984,6 +984,60 @@ def test_local_and_external_choices_require_a_declared_integration(campaign, man
     assert len(managed_wordpress["posts"]) == len(managed_wordpress["probes"]) == 1
 
 
+def _fake_router(monkeypatch, body):
+    """Composio's router as a fake MCP session that answers every tool call with ``body``; returns the calls."""
+    import contextlib
+
+    import mcp
+    import mcp.client.streamable_http as streamable_http
+
+    calls = []
+
+    class Session:
+        def __init__(self, *_):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+        async def initialize(self):
+            pass
+
+        async def call_tool(self, name, arguments):
+            calls.append((name, arguments))
+            return SimpleNamespace(is_error=False, structured_content=None, content=[SimpleNamespace(text=json.dumps(body))])
+
+    @contextlib.asynccontextmanager
+    async def streams(*_, **__):
+        yield (None, None, None)
+
+    monkeypatch.setattr(mcp, "ClientSession", Session)
+    monkeypatch.setattr(streamable_http, "streamable_http_client", streams)
+    return calls
+
+
+def test_a_sign_in_link_is_composios_own_link_for_the_one_toolkit(monkeypatch):
+    from hermes_cli.oma_workspace import custom_mcp
+
+    link = "https://connect.composio.dev/link/lk_fixture"
+    row = {"toolkit": "gmail", "status": "initiated", "redirect_url": link,
+           "instruction": f"Share this link with the user: {link}", "accounts": [{"id": "gmail_a", "status": "initiated"}]}
+    calls = _fake_router(monkeypatch, {"successful": True, "data": {"results": {"gmail": row}}})
+    assert custom_mcp.toolkit_sign_in_link("https://router.example.test/mcp", {"x-consumer-api-key": "ck_fixture"}, "gmail") == link
+    assert calls == [(custom_mcp.COMPOSIO_CONNECTIONS, {"toolkits": [{"name": "gmail", "action": "add"}]})]
+
+    # A link that leaves Composio's own https pages is never passed on, nor is a missing one.
+    for other in ("http://connect.composio.dev/link/lk_x", "https://composio.dev.example.test/link/lk_x",
+                  "https://example.test/?next=connect.composio.dev", "https://user@connect.composio.dev/link/lk_x",
+                  "https://connect.composio.dev:8443/link/lk_x", None):
+        row["redirect_url"] = other
+        with pytest.raises(custom_mcp.MCPCheckError, match="sign-in link"):
+            custom_mcp.toolkit_sign_in_link("https://router.example.test/mcp", {}, "gmail")
+
+
 def test_toolkit_connections_counts_a_toolkit_that_needs_no_sign_in(monkeypatch):
     """Composio lists no accounts for a no-sign-in toolkit; its search says it's ready, and only that adds a connection."""
     import contextlib

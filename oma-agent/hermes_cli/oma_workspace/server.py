@@ -45,7 +45,7 @@ from .calendar import publication_calendar
 from .history import history_page
 from .blocked_tasks import answer_blocked_task, blocker, task_block_reason
 from .channels import ChannelSettingsError, read_channel_settings, update_channel_settings
-from .custom_mcp import MCPCheckError, check_tools
+from .custom_mcp import MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
 from . import composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
 from . import campaign_instructions, default_tools, owner_time, plan_flow, previews, task_trace, team_state, uploads, wordpress_brand
@@ -2152,6 +2152,34 @@ def query_campaign_composio(root, slugs, *, fresh=False):
     return True, connections, error
 
 
+def campaign_tool_sign_in(root, campaign_id, request):
+    """A link where the person signs in to one of the campaign's tools, made with OMA's own Composio key: the account
+    lands where OMA checks, whichever Composio account their browser has open. Only while the tool isn't signed in:
+    every link adds an account, and the campaign would keep using the first one."""
+    if (not isinstance(request, dict) or request.keys() != {"integration_id"}
+            or not connection_state.matches(INTEGRATION_ID, request["integration_id"])):
+        raise WorkspaceError(422, "Choose one of the campaign's tools to sign in to.")
+    key = canonical_integration_id(request["integration_id"])
+    status = _campaign_tool_connections(root, campaign_id, fresh=True)
+    row = next((item for item in status["integrations"] if item["id"] == key), None)
+    if row is None:
+        raise WorkspaceError(404, "This tool isn’t part of the campaign. Reload its tools.")
+    name, slug = row["name"], row["composio"]
+    if not slug:
+        raise WorkspaceError(409, f"{name} doesn’t connect through Composio.")
+    composio, secret = composio_credentials(root)
+    if not status["configured"] or not secret:
+        raise WorkspaceError(409, f"Add your Composio key in Settings to connect {name}.")
+    if status["connections"].get(slug):
+        raise WorkspaceError(409, f"Your {name} account is already signed in. Use it for this campaign.", code="signed_in")
+    if not row["connectable"]:
+        raise WorkspaceError(409, f"Composio has no one-click sign-in for {name}. Add your own credentials in Composio.")
+    try:
+        return {"url": toolkit_sign_in_link(composio["url"], {composio["header"]: secret}, slug)}
+    except MCPCheckError as error:
+        raise WorkspaceError(502, str(error)) from None
+
+
 def composio_no_auth(slugs):
     """Return {slug: True} for each toolkit that needs no sign-in (``auth: none``)."""
     none = {item["composio"].lower() for item in integration_catalog().values()
@@ -2992,6 +3020,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         listing_account = re.fullmatch(r"/workspace/campaigns/([^/]+)/publications/([^/]+)/account", self.path)
         directory_browser = re.fullmatch(r"/workspace/campaigns/([^/]+)/directory-browser", self.path)
         connection = re.fullmatch(r"/workspace/campaigns/([^/]+)/integration-connection", self.path)
+        sign_in = re.fullmatch(r"/workspace/campaigns/([^/]+)/tool-sign-in", self.path)
         integrations = re.fullmatch(r"/workspace/campaigns/([^/]+)/integrations", self.path)
         activity = re.fullmatch(r"/workspace/campaigns/([^/]+)/activity", self.path)
         app_login = re.fullmatch(r"/workspace/campaigns/([^/]+)/app-login", self.path)
@@ -2999,7 +3028,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         shared_model = self.path == "/workspace/agents/model"
         selection_import = self.path == "/workspace/tool-selections/import"
         task = self.task_path.fullmatch(self.path)
-        if not (shared_model or selection_import or approval or connection or integrations
+        if not (shared_model or selection_import or approval or connection or sign_in or integrations
                 or task or activity or preview_asset or live_browser or listing_account or directory_browser or app_login) and (
             not path or (path[1] == "agents" and path[3] != "sync")
         ):
@@ -3007,7 +3036,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             return
         try:
             connection_refresh = path and path[3] == "tool-connections"
-            if (approval or connection or integrations or connection_refresh or live_browser
+            if (approval or connection or sign_in or integrations or connection_refresh or live_browser
                     or listing_account or directory_browser or app_login) and self.headers.get_content_type() != "application/json":
                 raise WorkspaceError(415, "This update requires a JSON request.")
             if (task or preview_asset) and self.headers.get_content_type() != "application/json":
@@ -3015,13 +3044,15 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             request = self.read_update(128 * 1024 if approval and approval[3] == "edit"
                                        else 16 * 1024 if approval and approval[3] == "answer"
                                        else 2048 if live_browser or listing_account or directory_browser
-                                       else 1024 if approval or connection_refresh
+                                       else 1024 if approval or connection_refresh or sign_in
                                        else 4096 if connection or integrations or app_login else 32 * 1024 if task else MAX_FILE_SIZE)
             if integrations:
                 result = update_campaign_integrations(self.server.root, integrations[1], request, self.server.edit_lock)
             elif connection:
                 result = update_campaign_integration_connection(self.server.root, connection[1], request, self.server.edit_lock,
                                                                   admin_proof=self.headers.get_all(external_mcp.ADMIN_HEADER, []))
+            elif sign_in:
+                result = campaign_tool_sign_in(self.server.root, sign_in[1], request)
             elif connection_refresh:
                 if request not in ({}, {"fresh": True}):
                     raise WorkspaceError(422, "Refresh campaign tools without supplying connection settings.")

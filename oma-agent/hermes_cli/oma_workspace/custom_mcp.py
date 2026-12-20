@@ -64,6 +64,8 @@ def _active(row):
 
 
 COMPOSIO_SEARCH = "COMPOSIO_SEARCH_TOOLS"
+# Composio's own domain: a sign-in link may open nothing else (``connect.composio.dev/link/…``).
+COMPOSIO_DOMAIN = "composio.dev"
 
 
 def _ready_without_account(result, wanted):
@@ -79,6 +81,77 @@ def _ready_without_account(result, wanted):
             and row["toolkit"].lower() in wanted and row.get("has_active_connection") is True}
 
 
+def _router_session(url, headers, transport=None):
+    """An MCP session with the Composio router: no redirects, no compressed bodies, at most 4 MiB a response."""
+    import contextlib
+
+    import httpx2
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+    from tools.mcp_tool_errors import _make_mcp_body_cap_transport
+
+    async def check_response(response):
+        if response.has_redirect_location or response.headers.get("content-encoding", "identity").lower() != "identity":
+            raise httpx2.RequestError("Redirects and compressed responses are not supported.")
+
+    @contextlib.asynccontextmanager
+    async def session():
+        async with httpx2.AsyncClient(
+            timeout=15, follow_redirects=False, trust_env=False,
+            headers={**headers, "Accept-Encoding": "identity"}, event_hooks={"response": [check_response]},
+            transport=_make_mcp_body_cap_transport(httpx2, transport or httpx2.AsyncHTTPTransport(), 4 * 1024 * 1024),
+        ) as client:
+            async with streamable_http_client(url, http_client=client, max_sse_event_size=4 * 1024 * 1024) as streams:
+                async with ClientSession(*streams[:2]) as opened:
+                    await opened.initialize()
+                    yield opened
+
+    return session()
+
+
+def composio_link(value):
+    """``value`` when it is an https page on Composio's own domain, else None: all a sign-in link may open."""
+    from urllib.parse import urlsplit
+
+    if not isinstance(value, str) or len(value) > 2048:
+        return None
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    own = host == COMPOSIO_DOMAIN or host.endswith("." + COMPOSIO_DOMAIN)
+    return value if parts.scheme == "https" and own and port is None and not parts.username and not parts.password else None
+
+
+def toolkit_sign_in_link(url, headers, toolkit, *, transport=None):
+    """Return a link where the person signs in to ``toolkit`` for the Composio account of these router credentials.
+
+    COMPOSIO_MANAGE_CONNECTIONS "add" starts a new connection on every call and answers with its link, which expires
+    in about 10 minutes. The account then lands where OMA checks, whichever Composio account the browser has open.
+    """
+    import anyio
+
+    async def add():
+        with anyio.fail_after(20):
+            async with _router_session(url, headers, transport) as session:
+                result = await session.call_tool(COMPOSIO_CONNECTIONS, {"toolkits": [{"name": toolkit, "action": "add"}]})
+                if getattr(result, "is_error", getattr(result, "isError", False)):
+                    raise ValueError("Composio couldn't start the sign-in.")
+                for name, row in _connections_payload(result).items():
+                    if isinstance(row, dict) and str(row.get("toolkit", name)).lower() == toolkit.lower():
+                        if link := composio_link(row.get("redirect_url")):
+                            return link
+                raise ValueError("Composio gave no sign-in link.")
+
+    try:
+        return anyio.run(add)
+    except Exception:
+        # Do not reflect the remote response, URL, or credentials to the console.
+        raise MCPCheckError("Couldn’t get a sign-in link from Composio. Check the Composio MCP URL and API key in Settings.") from None
+
+
 def toolkit_connections(url, headers, toolkits, *, names=None, transport=None):
     """Return {toolkit: True/False} for toolkits whose status Composio reported.
 
@@ -89,54 +162,39 @@ def toolkit_connections(url, headers, toolkits, *, names=None, transport=None):
     connection; ``names`` gives it each toolkit's display name to search for.
     """
     import anyio
-    import httpx2
-    from mcp import ClientSession
-    from mcp.client.streamable_http import streamable_http_client
-    from tools.mcp_tool_errors import _make_mcp_body_cap_transport
 
     wanted = sorted(set(toolkits))
     if not wanted:
         return {}
 
     async def list_connections():
-        async def check_response(response):
-            if response.has_redirect_location or response.headers.get("content-encoding", "identity").lower() != "identity":
-                raise httpx2.RequestError("Redirects and compressed responses are not supported.")
-
         with anyio.fail_after(20):
-            async with httpx2.AsyncClient(
-                timeout=15, follow_redirects=False, trust_env=False,
-                headers={**headers, "Accept-Encoding": "identity"}, event_hooks={"response": [check_response]},
-                transport=_make_mcp_body_cap_transport(httpx2, transport or httpx2.AsyncHTTPTransport(), 4 * 1024 * 1024),
-            ) as client:
-                async with streamable_http_client(url, http_client=client, max_sse_event_size=4 * 1024 * 1024) as streams:
-                    async with ClientSession(*streams[:2]) as session:
-                        await session.initialize()
-                        # Only ever "list": the other actions create or remove connections.
-                        result = await session.call_tool(COMPOSIO_CONNECTIONS, {
-                            "toolkits": [{"name": toolkit, "action": "list"} for toolkit in wanted],
-                        })
-                        if getattr(result, "is_error", getattr(result, "isError", False)):
-                            raise ValueError("Composio connection list failed.")
-                        statuses = {}
-                        for name, row in _connections_payload(result).items():
-                            toolkit = row.get("toolkit", name) if isinstance(row, dict) else None
-                            if isinstance(toolkit, str) and toolkit.lower() in wanted:
-                                statuses[toolkit.lower()] = _active(row)
-                        unresolved = [toolkit for toolkit in wanted if not statuses.get(toolkit)]
-                        if unresolved:
-                            # Its own deadline, so a slow search can't cost the list's answer.
-                            with anyio.move_on_after(8):
-                                try:
-                                    found = await session.call_tool(COMPOSIO_SEARCH, {"queries": [
-                                        {"use_case": f"use the {(names or {}).get(toolkit) or toolkit} toolkit"} for toolkit in unresolved
-                                    ]})
-                                    if not getattr(found, "is_error", getattr(found, "isError", False)):
-                                        statuses.update(dict.fromkeys(_ready_without_account(found, set(unresolved)), True))
-                                except Exception:
-                                    # The list already answered; the search only adds toolkits that need no sign-in.
-                                    pass
-                        return statuses
+            async with _router_session(url, headers, transport) as session:
+                # Only ever "list": the other actions create or remove connections.
+                result = await session.call_tool(COMPOSIO_CONNECTIONS, {
+                    "toolkits": [{"name": toolkit, "action": "list"} for toolkit in wanted],
+                })
+                if getattr(result, "is_error", getattr(result, "isError", False)):
+                    raise ValueError("Composio connection list failed.")
+                statuses = {}
+                for name, row in _connections_payload(result).items():
+                    toolkit = row.get("toolkit", name) if isinstance(row, dict) else None
+                    if isinstance(toolkit, str) and toolkit.lower() in wanted:
+                        statuses[toolkit.lower()] = _active(row)
+                unresolved = [toolkit for toolkit in wanted if not statuses.get(toolkit)]
+                if unresolved:
+                    # Its own deadline, so a slow search can't cost the list's answer.
+                    with anyio.move_on_after(8):
+                        try:
+                            found = await session.call_tool(COMPOSIO_SEARCH, {"queries": [
+                                {"use_case": f"use the {(names or {}).get(toolkit) or toolkit} toolkit"} for toolkit in unresolved
+                            ]})
+                            if not getattr(found, "is_error", getattr(found, "isError", False)):
+                                statuses.update(dict.fromkeys(_ready_without_account(found, set(unresolved)), True))
+                        except Exception:
+                            # The list already answered; the search only adds toolkits that need no sign-in.
+                            pass
+                return statuses
 
     try:
         return anyio.run(list_connections)

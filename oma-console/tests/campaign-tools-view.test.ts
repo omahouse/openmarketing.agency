@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TriangleAlert } from "lucide-react";
 import { ToolsChip } from "../components/campaign-tool-sync";
-import { autoSyncDue, composioConnectUrl, connectionForSource, customAuthGuide, toolkitAuthGuide, externalMcpChoices, localAppPreview, maxAutoSyncs, needsConnectStep, runsOnInstant, toolSourceOptions, toolState, toolStep, toolSyncNotice, toolsSummary, toolVia, toolWay } from "../lib/campaign-tools-view";
+import { autoSyncDue, composioConnectUrl, composioSignInLink, connectionForSource, customAuthGuide, toolkitAuthGuide, externalMcpChoices, localAppPreview, maxAutoSyncs, needsConnectStep, runsOnInstant, toolSourceOptions, toolState, toolStep, toolSyncNotice, toolsSummary, toolVia, toolWay, openComposioSignIn, signInFallback } from "../lib/campaign-tools-view";
 import type { CampaignToolConnections, SavedCampaign, ToolIntegration } from "../lib/server/agent-workspace";
 
 const deployment = { instance_id: "host-1", app_id: "wordpress", deployment_id: "site-1", state: "running", url: "https://blog.test/" };
@@ -26,6 +26,7 @@ test("lists campaign integrations together and opens Composio Connect for missin
   const actions = new Module(actionsPath);
   actions.exports = {
     saveCampaignIntegrationConnectionAction: () => { assert.fail("Rendering must not save a connection"); },
+    composioSignInAction: () => { assert.fail("Rendering must not ask for a sign-in link"); },
     syncCampaignAgentsAction: () => { assert.fail("Rendering must not sync"); },
   };
   actions.loaded = true;
@@ -74,13 +75,13 @@ test("lists campaign integrations together and opens Composio Connect for missin
     ...props, row: { ...row, explicit: true }, status: missing,
   }));
   assert.doesNotMatch(optedOutWithoutAuth, /Sign in|>Not connected</);
-  // A saved Composio source whose account isn't signed in needs attention, and signing in opens the Composio dashboard.
+  // A saved Composio source whose account isn't signed in needs attention, and signing in opens Composio's sign-in.
   const bound: ToolIntegration = { ...row, binding: { source: "composio" } };
   const reconnect = renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row: bound, status: missing }));
-  assert.match(reconnect, /<span>Composio’s Apps page opens: choose WordPress and sign in to the account OMA should use\. Then come back here\. <button/);
+  assert.match(reconnect, /<span>Composio opens the WordPress sign-in\. Sign in to the account OMA should use, then come back here\. <button/);
   assert.match(reconnect, />Needs attention</);
   assert.match(reconnect, /title="Sign in with WordPress">Reconnect<\/button>/);
-  // Connect goes straight to Composio's Apps page; `~` opens it in the person's own organization.
+  // Without a sign-in link, Connect opens Composio's Apps page; `~` opens it in the person's own organization.
   assert.equal(composioConnectUrl(), "https://dashboard.composio.dev/~/org/connect/apps");
   assert.doesNotMatch(reconnect, /composio-wallet/, "a tool on the person's own account spends no wallet");
 
@@ -365,4 +366,64 @@ test("a started campaign, running or paused, opens without the connect step, wha
   assert.equal(needsConnectStep({ started: false, later: false, unconnected: 0 }), false, "everything is connected");
   assert.equal(needsConnectStep({ started: false, later: false, unconnected: 0, appLogin: true }), true, "the product needs a test account");
   assert.equal(needsConnectStep({ started: true, later: false, unconnected: 0, appLogin: true }), false, "a started campaign always opens");
+});
+
+test("a sign-in link opens only on Composio's own https pages", () => {
+  assert.equal(composioSignInLink("https://connect.composio.dev/link/lk_fixture"), true);
+  for (const other of ["http://connect.composio.dev/link/lk_x", "https://composio.dev.example.test/link/lk_x",
+    "https://example.test/?next=connect.composio.dev", "https://user@connect.composio.dev/link/lk_x",
+    "https://connect.composio.dev:8443/link/lk_x", "javascript:alert(1)", "not a link"]) {
+    assert.equal(composioSignInLink(other), false, other);
+  }
+});
+
+test("Connect opens its tab in the click, then OMA's sign-in link, the Apps page without one, or nothing when signed in", async (t) => {
+  type Tab = { opener: unknown; location: { href: string }; closed: boolean; close(): void };
+  const opened: { url: string; features?: string; tab: Tab | null }[] = [];
+  let blocked = false;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {
+    open(url: string, _target: string, features?: string) {
+      const tab: Tab | null = blocked ? null : { opener: "console", location: { href: url }, closed: false, close() { this.closed = true; } };
+      opened.push({ url, features, tab });
+      return tab;
+    },
+  } });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else delete (globalThis as { window?: unknown }).window;
+  });
+  const link = "https://connect.composio.dev/link/lk_fixture";
+
+  // The tab exists before OMA answers, so no pop-up blocker stops it; it goes to the link and can't reach back.
+  let asked = 0;
+  const result = await openComposioSignIn(async () => {
+    asked += 1;
+    assert.equal(opened.length, 1, "opened before the wait");
+    return { url: link };
+  });
+  assert.deepEqual(result, { url: link });
+  assert.equal(asked, 1);
+  assert.equal(opened[0].url, "about:blank");
+  assert.deepEqual([opened[0].tab?.location.href, opened[0].tab?.opener], [link, null]);
+  assert.equal(signInFallback(result, "Gmail"), undefined);
+
+  // No link: Composio's Apps page, and the person hears why.
+  const failed = await openComposioSignIn(async () => ({ error: "OMA couldn’t get a sign-in link from Composio." }));
+  assert.equal(opened[1].tab?.location.href, composioConnectUrl());
+  assert.equal(signInFallback(failed, "Gmail"),
+    "OMA couldn’t get a sign-in link from Composio. Composio’s Apps page opened: choose Gmail there.");
+  // A link off Composio's domain is never opened.
+  await openComposioSignIn(async () => ({ url: "https://example.test/link" }));
+  assert.equal(opened[2].tab?.location.href, composioConnectUrl());
+
+  // Already signed in: a second sign-in would add an account, so the tab closes and nothing is said.
+  const signedIn = await openComposioSignIn(async () => ({ error: "Your Gmail account is already signed in.", signedIn: true }));
+  assert.equal(opened[3].tab?.closed, true);
+  assert.equal(signInFallback(signedIn, "Gmail"), undefined);
+
+  // A blocked tab: the link opens in its own new tab, without a way back.
+  blocked = true;
+  await openComposioSignIn(async () => ({ url: link }));
+  assert.deepEqual(opened.slice(4).map(({ url, features }) => [url, features]), [["about:blank", undefined], [link, "noopener,noreferrer"]]);
 });
