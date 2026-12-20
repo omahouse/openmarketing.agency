@@ -42,7 +42,7 @@ test("each filter is its own labelled box: campaign, who did it, and what it was
   assert.match(filters, /<option value="" selected="">All campaigns<\/option><option value="seo-blog-engine">SEO blog engine<\/option><option value="social">Social posts<\/option>/);
   assert.match(filters, /<div class="history-filter" role="group" aria-labelledby="([^"]+)"><span id="\1">Done by<\/span><div class="history-seg"><button type="button" aria-pressed="true">Everyone<\/button><button type="button" aria-pressed="false">You<\/button><button type="button" aria-pressed="false">OMA<\/button><\/div><\/div>/,
     "who did it: one labelled box, the chosen choice pressed");
-  assert.match(filters, /<span id="[^"]+">Show<\/span><div class="history-seg"><button type="button" aria-pressed="true">Everything<\/button><button type="button" aria-pressed="false">Posts<\/button><button type="button" aria-pressed="false">Tasks<\/button><\/div>/,
+  assert.match(filters, /<span id="[^"]+">Show<\/span><div class="history-seg"><button type="button" aria-pressed="true">Everything<\/button><button type="button" aria-pressed="false">Posts<\/button><button type="button" aria-pressed="false">Answers<\/button><\/div>/,
     "what it was: its own labelled box");
   assert.doesNotMatch(html, /history-campaigns/, "no separate row of campaign pills");
 });

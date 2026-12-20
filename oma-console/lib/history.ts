@@ -1,6 +1,7 @@
 /**
  * History: who did what in the campaigns, newest first. The agent lists the events; this turns each into one plain
- * sentence ("You approved the X post …"), groups them by day and picks the one thing a row offers.
+ * sentence ("You approved the X post …"), groups them by day and picks the one thing a row offers. Only posts and
+ * people's answers are listed: OMA's own cards are on the Tasks page.
  */
 
 import { z } from "zod";
@@ -9,8 +10,9 @@ import { deliveryCardPublication, taskTitle } from "./campaign-overview";
 import { platformName, sentListing } from "./publication-labels";
 import { publicationNoteField, publishedNote } from "./publication-note";
 
+// An older OMA also lists its own cards ("finished", "resolved"): those rows don't parse, so they stay out.
 export const historyEvents = ["approved", "posted", "opened_pull_request", "failed", "dropped", "rejected", "cancelled",
-  "skipped", "restored", "answered", "resolved", "finished"] as const;
+  "skipped", "restored", "answered"] as const;
 export type HistoryEvent = typeof historyEvents[number];
 
 const publication = z.object({
@@ -30,11 +32,8 @@ const publication = z.object({
   ...(value.listing_state && { listingState: value.listing_state }),
 }));
 
-const task = z.object({
-  board: z.string().min(1).max(64), id: z.string().min(1).max(64), title: z.string().max(500),
-  summary: z.string().max(2000).nullish(), role: z.string().max(64).nullish(), asked_by_person: z.boolean(),
-}).transform((value) => ({ board: value.board, id: value.id, title: value.title, summary: value.summary ?? "",
-  role: value.role ?? "", askedByPerson: value.asked_by_person }));
+/** The card a person answered. */
+const task = z.object({ board: z.string().min(1).max(64), id: z.string().min(1).max(64), title: z.string().max(500) });
 
 /** The draft the team made again after the owner skipped one and asked for a better one, and where it stands now
  * (`stopped` when the owner skipped it too). */
@@ -65,11 +64,10 @@ const kindWords: Record<string, string> = {
   post: "post", reply: "reply", "directory-listing": "directory listing", "product-launch": "launch",
   "pull-request": "pull request", "profile-update": "profile update",
 };
-const roleWords = (role: string) => role ? role.charAt(0).toUpperCase() + role.slice(1).replaceAll(/[-_]/g, " ") : "";
 
-/** Who did it, as the row starts: "You", a teammate's email, "OMA" or OMA's agent ("Writer"). */
+/** Who did it, as the row starts: "You", a teammate's email or "OMA". */
 export function historyWho(item: HistoryItem, viewer: Viewer) {
-  if (item.actor === "oma") return item.task?.role && item.event === "finished" ? roleWords(item.task.role) : "OMA";
+  if (item.actor === "oma") return "OMA";
   if (item.by && (item.by === viewer.id || item.by.toLowerCase() === viewer.email.toLowerCase())) return "You";
   return item.by.includes("@") ? item.by : "Someone on your team";
 }
@@ -77,7 +75,7 @@ export function historyWho(item: HistoryItem, viewer: Viewer) {
 const verbs: Record<HistoryEvent, string> = {
   approved: "approved", posted: "posted", opened_pull_request: "opened", failed: "couldn’t post",
   dropped: "chose not to publish", rejected: "rejected", cancelled: "cancelled", skipped: "skipped",
-  restored: "put back", answered: "answered", resolved: "closed", finished: "finished",
+  restored: "put back", answered: "answered",
 };
 
 /** The posts the loaded rows are about, by campaign and ID, so a publisher's card can be named for its post. */
@@ -114,15 +112,14 @@ export function historySentence(item: HistoryItem, viewer: Viewer, posts?: Histo
   const who = historyWho(item, viewer);
   const automatic = item.event === "approved" && item.actor === "oma";
   const verb = automatic ? "approved" : sentOnly(item) ? "sent" : verbs[item.event];
-  const tail = automatic ? " by itself, as the campaign’s settings say" : item.event === "resolved" ? " by itself" : "";
+  const tail = automatic ? " by itself, as the campaign’s settings say" : "";
   return `${who} ${verb} ${historyWhat(item, posts)}${tail}`.trim();
 }
 
 export function historyDetail(item: HistoryItem) {
   if (sentOnly(item)) return `Waiting for ${platformName(item.publication!.platform)}’s review.`;
-  if (item.event === "finished") return item.task?.askedByPerson ? "You asked for this." : item.task?.summary ?? "";
   if (item.event === "answered") return item.reason.replace(/^Chose: /, "");
-  if (["rejected", "cancelled", "skipped", "failed", "dropped", "resolved"].includes(item.event)) return item.reason;
+  if (["rejected", "cancelled", "skipped", "failed", "dropped"].includes(item.event)) return item.reason;
   return "";
 }
 
@@ -154,7 +151,7 @@ export function historyAction(item: HistoryItem, links: { approval: (campaign: s
   return item.task ? { kind: "open", label: "Open", href: links.task(item.task.board, item.task.id) } : null;
 }
 
-export type HistoryFilter = { who: "all" | "you" | "oma"; type: "all" | "posts" | "tasks" };
+export type HistoryFilter = { who: "all" | "you" | "oma"; type: "all" | "posts" | "answers" };
 
 export function filterHistory(items: HistoryItem[], filter: HistoryFilter, viewer: Viewer) {
   return items.filter((item) => (filter.who === "all" || (filter.who === "you") === (historyWho(item, viewer) === "You"))
