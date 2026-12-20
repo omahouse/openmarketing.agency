@@ -376,11 +376,6 @@ export function justStarted(running: boolean, publications: CampaignPublication[
   return activity.nextOffset === null && activity.entries.filter(isWork).every(({ at }) => at !== null && at >= dayAgo);
 }
 
-/** A worker's exit or crash record, such as "pid 32586 exited with code 130 …", rather than words for a person. */
-export function isRunFailure(text: string) {
-  return /^(?:pid \d+ (?:killed|not alive)|stale_lock=)|\bexited with code -?\d+|Worker's last output:|Traceback \(most recent call last\)/i.test(text.trim());
-}
-
 /** oma-agent's record of a run the model provider refused for the account's spending or credit limit. */
 const modelBudgetRun = /^pid \d+ stopped: the model provider account reached its spending or credit limit\b/i;
 

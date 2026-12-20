@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blockedReason, groupTasks, selectTaskBoard, selectTaskCard, type TaskBoard } from "../lib/tasks";
+import { blockedReason, groupTasks, isRunFailure, ownerBlockText, selectTaskBoard, selectTaskCard, type TaskBoard } from "../lib/tasks";
 import { maintenanceTasks } from "../lib/server/workspace-tasks";
 
 function board(slug: string, ...tasks: { id: string; status: string }[]): TaskBoard {
@@ -40,4 +40,21 @@ test("a block recorded as a code reads as no reason, so people never see initial
   assert.equal(blockedReason({ blockReason: "initial_status", failure: "" }), "");
   assert.equal(blockedReason({ blockReason: "initial_status", failure: "Worker exited with code 1" }), "Worker exited with code 1");
   assert.equal(blockedReason({ blockReason: "Which pricing page should I compare?", failure: "" }), "Which pricing page should I compare?");
+});
+
+test("a blocked task tells its owner the agent's words or why OMA stopped it, never the worker's error", () => {
+  const violation = "worker exited cleanly (rc=0) without kanban_complete, kanban_block or kanban_request_review — protocol violation.";
+  assert.equal(isRunFailure(violation), true);
+  assert.equal(isRunFailure("pid 32586 exited with code 130"), true);
+  assert.equal(isRunFailure("Which pricing page should I compare?"), false);
+
+  const question = "Which pricing page should I compare?";
+  assert.equal(ownerBlockText({ blockReason: question, failure: violation }), question);
+  assert.equal(ownerBlockText({ blockReason: "", failure: violation }), "Its runs kept failing, so OMA paused the task.");
+  assert.equal(ownerBlockText({ blockReason: "", failure: "pid 9 exited with code 130" }),
+    "Its run was stopped before it finished, for example by a restart, so OMA paused the task.");
+  const summary = "The agent ended its run without reporting a result twice in a row, so OMA paused the task.";
+  assert.equal(ownerBlockText({ blockReason: "", failure: violation, stopSummary: summary }), summary);
+  assert.equal(ownerBlockText({ blockReason: violation, failure: "" }), "Its runs kept failing, so OMA paused the task.");
+  assert.equal(ownerBlockText({ blockReason: "initial_status", failure: "" }), "");
 });

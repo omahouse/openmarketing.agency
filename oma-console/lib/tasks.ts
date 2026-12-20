@@ -63,6 +63,40 @@ export function blockedReason({ blockReason, failure }: { blockReason: string; f
   return [blockReason, failure].map((value) => value.trim()).find((value) => value && !/^[a-z][a-z0-9_]*$/.test(value)) ?? "";
 }
 
+/**
+ * A worker's exit or crash record, such as "pid 32586 exited with code 130 …" or a run that ended without reporting its
+ * result, rather than words for a person. Such text goes under "Technical details", never into a card's text.
+ */
+export function isRunFailure(text: string) {
+  return /^(?:pid \d+ (?:killed|not alive)|stale_lock=)|\bexited (?:with code -?\d+|cleanly \(rc=0\))|\bprotocol violation\b|Worker's last output:|Traceback \(most recent call last\)/i
+    .test(text.trim());
+}
+
+/**
+ * The agent's own words for why a blocked task waits, such as a question for the owner; "" when it left none. A code
+ * or a worker's error is no reason a person can act on.
+ */
+export function agentBlockReason(blockReason: string) {
+  const reason = blockedReason({ blockReason, failure: "" });
+  return isRunFailure(reason) ? "" : reason;
+}
+
+/** Why OMA stopped a task that has no stop summary of its own, from its last run's error. */
+export function stoppedSummary(reason: string) {
+  return /exited with code 1(?:30|43)\b|interrupted/i.test(reason)
+    ? "Its run was stopped before it finished, for example by a restart, so OMA paused the task."
+    : "Its runs kept failing, so OMA paused the task.";
+}
+
+/**
+ * What a blocked task tells its owner: the agent's own words for why it waits, else why OMA stopped it, in plain
+ * words. The last run's error never shows here; the task's runs keep it.
+ */
+export function ownerBlockText({ blockReason, failure, stopSummary }: { blockReason: string; failure: string; stopSummary?: string | null }) {
+  const error = blockedReason({ blockReason, failure });
+  return agentBlockReason(blockReason) || stopSummary?.trim() || (error && stoppedSummary(error));
+}
+
 export function selectTaskBoard(boards: TaskBoard[], slug: unknown) {
   return taskKey.safeParse(slug).success ? boards.find((board) => board.slug === slug) : undefined;
 }

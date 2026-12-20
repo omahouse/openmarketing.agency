@@ -390,15 +390,83 @@ def recover_failed_kanban_turns(
                                      task_id=task_id))
 
 
+#: The one follow-up a worker gets when its turn ended cleanly with the card still open.
+CLOSING_NUDGE = (
+    "[System: You did not close this card. If the work is done, call kanban_complete with what "
+    "you did (or kanban_request_review if the card asks for a review). If it can't be done, "
+    "call kanban_block with why. Don't redo work that is already done.]"
+)
+
+
+def should_nudge_unclosed_card(result: Any, *, task_id: Optional[str] = None) -> bool:
+    """True when a settled worker turn would exit cleanly with no terminal board call.
+
+    The in-loop stop gate (``agent/turn_stop_gates.py``) only sees a non-empty text answer;
+    an empty final reply goes through the empty-response ladder and ends the turn without it,
+    so the run would end ``rc=0`` with the card still open. Failed, partial and interrupted
+    turns are not this case: they exit non-zero and keep their own paths.
+    """
+    if _resolve_task_id(task_id) is None or not isinstance(result, dict):
+        return False
+    if (os.environ.get("HERMES_KANBAN_STOP_NUDGE") or "").strip().lower() in _OFF_VALUES:
+        return False
+    from hermes_cli.turn_exit import turn_exit_code
+    if turn_exit_code(result, kanban_worker=True) != 0:
+        return False
+    from agent.kanban_stop import session_called_kanban_terminal
+    return not session_called_kanban_terminal(result.get("messages"))
+
+
+def nudge_unclosed_kanban_card(
+    turn_fn: Callable[[str], Any],
+    get_result: Callable[[], Any],
+    *,
+    emit: Optional[Callable[[str], None]] = None,
+    claim_check: Optional[Callable[[], bool]] = None,
+    task_id: Optional[str] = None,
+) -> bool:
+    """Give a worker whose turn left its card open ONE closing turn; True when it ran.
+
+    The work is often done and only the closing call is missing, so one short reminder in the
+    same session is cheaper than a failed run and a cold retry. It runs at most once and never
+    loops: if the nudged turn also ends without a terminal call, the dispatcher's existing
+    protocol-violation path books the run. The board must still show this run holding the
+    card (``claim_check``, default :func:`worker_claim_is_live`): a card that was completed,
+    blocked, sent to review or reclaimed is never nudged, so a card is never closed twice.
+    """
+    if not should_nudge_unclosed_card(get_result(), task_id=task_id):
+        return False
+    try:
+        live = (claim_check or worker_claim_is_live)()
+    except Exception:
+        logger.debug("kanban closing-nudge claim check failed", exc_info=True)
+        live = False
+    if not live:
+        return False
+    message = (f"[kanban] {_resolve_task_id(task_id)} ended its turn without closing the card "
+               "— sending one closing nudge")
+    logger.warning("%s", message)
+    if emit is not None:
+        try:
+            emit(message)
+        except Exception:
+            logger.debug("kanban closing-nudge emit failed", exc_info=True)
+    turn_fn(CLOSING_NUDGE)
+    return True
+
+
 __all__ = [
+    "CLOSING_NUDGE",
     "DEFAULT_MAX_RECOVERY_ATTEMPTS",
     "RECOVERY_DELAYS_SECONDS",
     "build_recovery_nudge",
     "kanban_task_id",
     "kanban_turn_recovery_enabled",
     "max_recovery_attempts",
+    "nudge_unclosed_kanban_card",
     "recover_failed_kanban_turns",
     "recovery_delay_seconds",
+    "should_nudge_unclosed_card",
     "should_recover_turn",
     "worker_claim_is_live",
 ]
