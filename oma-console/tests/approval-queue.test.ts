@@ -276,6 +276,12 @@ test("asks for what a held publication needs: answers, a browser step, a passwor
   assert.match(locked, /AZN8 needs its password<\/h2>/);
   assert.match(locked, /AZN8 password/);
 
+  const mismatch = open({ ...listing, status: "approved", platform: "toolhub", blocked: { digest: "d1", nextStep: "sender_mismatch",
+    error: "Toolhub: the confirmation mail came from hello@mailbrand.io at 14:05, not from toolhub.com, so OMA didn’t open it." } });
+  assert.match(mismatch, /Is this mail really from Toolhub\?<\/h2>/);
+  assert.match(mismatch, /came from hello@mailbrand\.io at 14:05[^<]*OMA opens only mail from the directory’s own site\. If you know this sender/);
+  assert.match(mismatch, />Try again now<\/button>[^]*?Drop it<\/button>/, "the owner decides: try again or drop it");
+
   const choosing = open(publication("ig", "pending_approval", "New colours are here", { platform: "instagram",
     account: { id: "", displayName: "", handle: "", avatar: "" }, accountChoice: "choose", accountOptions: [
       { id: "17841", displayName: "Shiva", handle: "shiva.r", avatar: "" },

@@ -147,6 +147,10 @@ export function publicationIssues(publications: CampaignPublication[]): Publicat
       return [{ ...base, title: `The ${name} ${what} is ready for approval`,
         detail: `Check it before Publisher submits it.`, action: "Review", stuck: false }];
     }
+    // Mail that names the directory came from another sender: OMA didn't open it, and the owner decides.
+    if (item.blocked?.nextStep === "sender_mismatch") {
+      return [{ ...base, title: `Is this mail really from ${name}?`, detail: item.blocked.error, action: "Check the mail" }];
+    }
     // The publisher couldn't finish it: the owner tries it again, now or later, or drops it.
     if (item.blocked) {
       return [{ ...base, title: listing ? `Couldn’t list on ${name} yet` : `${name} is blocked`,

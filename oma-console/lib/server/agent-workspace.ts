@@ -91,7 +91,7 @@ export const nativeCampaignPublication = z.object({
     // The owner posted it themselves; the link comes from them or, later, from the publisher.
     .or(z.object({ posted_by: z.literal("person"), by: z.string(), url: z.string().optional(), published_at: z.string() }))
     .or(z.object({ error: z.string(), next_step: z.enum(["manual", "wait_for_message", "revise", "reconnect", "already_listed",
-      "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only"]).optional(), questions: z.array(z.string()).optional(),
+      "needs_input", "account_password", "paid_only", "sign_in_only", "site_broken", "captcha_only", "sender_mismatch"]).optional(), questions: z.array(z.string()).optional(),
       // The owner dropped this delivery after its card was blocked: it is final.
       dropped_by: z.string().optional() }))
     .nullable(),

@@ -335,16 +335,19 @@ test("lists the publications held on the reviewer, newest first, and leaves out 
     asking("l-ask", "saashub", ["Year founded"]),
     publication({ id: "l-skip", platform: "capterra", kind: "directory-listing", status: "failed",
       skipped: { reason: "paid", message: "Paid only" }, deliveryIssue: { error: "Paid", nextStep: null } }),
+    publication({ id: "l-mail", platform: "toolhub", kind: "directory-listing", status: "approved",
+      blocked: { error: "Toolhub: the confirmation mail came from hello@mailbrand.io.", nextStep: "sender_mismatch", digest: "d1" } }),
     xReply, published,
   ]);
   assert.deepEqual(issues.map(({ id, title, action }) => [id, title, action]), [
+    ["l-mail", "Is this mail really from Toolhub?", "Check the mail"],
     ["p-fail", "Reply to @dana_ships didn’t go out", "See why"],
     ["l-cap", "Tracxn needs you in the publisher’s browser", "Open browser"],
     ["l-pw", "IndieLineup needs its password", "Add password"],
     ["l-g2", "The G2 listing is ready for approval", "Review"],
   ]);
-  assert.equal(issues[0].detail, "The X sign-in expired.");
-  assert.deepEqual(issues.map(({ stuck }) => stuck), [true, true, true, false], "a listing to check waits its turn; the rest hold things up");
+  assert.equal(issues[1].detail, "The X sign-in expired.");
+  assert.deepEqual(issues.map(({ stuck }) => stuck), [true, true, true, true, false], "a listing to check waits its turn; the rest hold things up");
 });
 
 test("says how long something has waited", () => {
