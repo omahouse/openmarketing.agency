@@ -11,7 +11,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-import type { syncCampaignAgentsAction } from "@/app/actions/workspace";
+import type { syncCampaignToolsAction } from "@/app/actions/workspace";
 import { autoSyncDue, toolSyncNotice, unconnectedTools, type ToolSyncNotice, type ToolsApply } from "@/lib/campaign-tools-view";
 import { useCampaignTools, type CampaignToolsStatus } from "@/lib/use-campaign-tools";
 import type { CampaignToolConnections, SavedCampaign, ToolIntegration } from "@/lib/server/agent-workspace";
@@ -47,7 +47,7 @@ export function useCampaignToolsState({ campaign, initial, busy, sync }: {
   initial?: CampaignToolConnections;
   /** Something else is changing the campaign, such as Start or Pause; the sync waits for it. */
   busy: boolean;
-  sync: typeof syncCampaignAgentsAction;
+  sync: typeof syncCampaignToolsAction;
 }): CampaignToolsState {
   const { status, refresh, expectSignIn } = useCampaignTools(campaign.id, initial, "Couldn’t check tool connections. Try again.");
   const { data } = status;

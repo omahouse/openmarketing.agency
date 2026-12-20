@@ -1341,6 +1341,31 @@ export async function syncCampaignAgents(id: string, expectedRevision: unknown) 
   return withCampaignEdit(id, () => syncCampaignRecord(id, parsed.data));
 }
 
+/**
+ * Give the agents the campaign's saved tool changes. A running campaign keeps running: a pause would end the cards
+ * its roles are working on and lose that work. Those cards finish with the tools they started with; the next cards
+ * get the new ones. A stopped campaign syncs and stays stopped.
+ */
+export async function syncCampaignTools(id: string, expectedRevision: unknown): Promise<CampaignConfigurationResult> {
+  const parsed = revision.safeParse(expectedRevision);
+  if (!workspaceId.safeParse(id).success || !parsed.success) throw new WorkspaceRequestError(422, "Reload the campaign to sync its latest revision.");
+  return withCampaignEdit(id, async () => {
+    const { campaign, configuration } = await editableCampaign(id, parsed.data);
+    const state = campaign.lifecycleState || (campaign.installationState === "installed" ? "resumed" : "paused");
+    if (state !== "resumed") return syncCampaignRecord(id, parsed.data);
+    let synced: CampaignConfiguration;
+    try {
+      synced = campaignConfiguration.parse(await workspaceRequest(
+        `/workspace/campaigns/${id}/sync`, { revision: configuration.revision, live: true }, "POST",
+      ));
+    } catch (error) {
+      if (error instanceof WorkspaceRequestError && error.status === 409) throw error;
+      throw new WorkspaceRequestError(502, "Couldn’t confirm the tool changes. Review them and retry syncing.");
+    }
+    return { configuration: synced, synced: true, state: "resumed" };
+  });
+}
+
 const campaignChanges = z.object({ revision, integrations: revision });
 export type CampaignChanges = z.infer<typeof campaignChanges>;
 

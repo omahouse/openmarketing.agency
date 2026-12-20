@@ -1599,10 +1599,13 @@ def sync_agent_configuration(root, agent_id, request):
 
 
 def sync_campaign_configuration(root, campaign_id, request, *, deploy=False):
-    if (not isinstance(request, dict) or request.keys() - {"env", "prepareDeployment"} != {"revision"}
+    if (not isinstance(request, dict) or request.keys() - {"env", "prepareDeployment", "live"} != {"revision"}
             or not isinstance(request.get("env", {}), dict)
-            or ("prepareDeployment" in request and (deploy or request["prepareDeployment"] is not True))):
+            or ("prepareDeployment" in request and (deploy or request["prepareDeployment"] is not True))
+            or ("live" in request and (deploy or "prepareDeployment" in request or request["live"] is not True))):
         raise WorkspaceError(422, "Invalid campaign sync request.")
+    # A live sync applies to a running campaign without stopping it, so the cards it runs keep their work.
+    live = request.get("live") is True
     env = checked_sync_env(request.get("env", {}))
     if "OMA_HERMES_API_KEY" in env:
         raise WorkspaceError(422, "Use the API key entered in campaign settings.")
@@ -1611,7 +1614,7 @@ def sync_campaign_configuration(root, campaign_id, request, *, deploy=False):
             raise WorkspaceError(409, "This campaign changed before sync. Reload its settings and try again.")
         data = parse_record(source, campaign_id)
         state = data.get("lifecycle_state", "resumed" if data.get("installation_state") == "installed" else "paused")
-        if state in ("resumed", "pausing"):
+        if state == "pausing" or (state == "resumed" and not live):
             raise WorkspaceError(409, "Stop the campaign before syncing its settings.")
         try:
             connection_state.validate_routing(data)
@@ -1656,7 +1659,8 @@ def sync_campaign_configuration(root, campaign_id, request, *, deploy=False):
                 )
             except (OSError, subprocess.SubprocessError):
                 raise WorkspaceError(412, "oma-agent couldn’t provision this campaign. Check its saved agent records and board, then reopen deployment.") from None
-        command = [sys.executable, "-m", "hermes_cli.oma_campaigns.sync", campaign_id, "--env-stdin"]
+        command = [sys.executable, "-m", "hermes_cli.oma_campaigns.sync", campaign_id, "--env-stdin",
+                   *(["--live"] if live else [])]
         payload = json.dumps(env).encode()
         command_env = {"HERMES_HOME": str(root.parent), **managed_mcp.sync_env(root.parent)}
         try:

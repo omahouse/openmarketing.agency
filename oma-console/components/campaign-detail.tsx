@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bot, ChartNoAxesColumn, LayoutGrid, Map as MapIcon, Pause, Play, ScrollText, Settings } from "lucide-react";
 
-import { changeCampaignRunAction, syncCampaignAgentsAction, updateAppLoginAction } from "@/app/actions/workspace";
+import { changeCampaignRunAction, syncCampaignToolsAction, updateAppLoginAction } from "@/app/actions/workspace";
 import { campaignWord } from "@/app/onboarding/campaign-look";
 import { AppLoginSettings } from "@/components/app-login";
 import { CampaignAgentSync, CampaignPlanEditor } from "@/components/campaign-editors";
@@ -116,7 +116,7 @@ export function CampaignDetail({
   // The server checks the selected sources at start; a legacy MCP record may no longer be active.
   const blocked = Boolean(campaign.integrationConfigInvalid);
   // One check of the campaign's tools for every tab, which also syncs saved tool changes while the campaign is open.
-  const toolsState = useCampaignToolsState({ campaign, initial: tools, busy: runPending || pausing || blocked, sync: syncCampaignAgentsAction });
+  const toolsState = useCampaignToolsState({ campaign, initial: tools, busy: runPending || pausing || blocked, sync: syncCampaignToolsAction });
   // Starting or resuming needs every tool connected; the server checks too, this says so before the click.
   const toolsMissing = !running && toolsState.missing.length > 0;
   const runBlocked = blocked || toolsMissing;

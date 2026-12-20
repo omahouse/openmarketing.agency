@@ -4,6 +4,8 @@ import argparse
 import json
 import sqlite3
 import sys
+import time
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
@@ -393,33 +395,65 @@ def _apply_campaign_plans(campaign: _Campaign, plans: list[_AgentUpdate]) -> lis
     return updates
 
 
-def sync_campaign(home: Path, campaign_id: str, *, env: dict[str, str] | None = None) -> dict:
+# How long a live sync waits for a dispatcher tick to end; the sync request itself times out after 60 seconds.
+_NO_NEW_RUNS_WAIT = 15.0
+
+
+@contextmanager
+def _no_new_runs(board: str):
+    """Hold the board's dispatch lock while a running campaign's profiles are written, so no card starts on a
+    half-written profile. Cards that already run are not touched: they keep the tools they started with."""
+    from hermes_cli import kanban_db
+    from hermes_cli.kanban_db_connect import _dispatch_tick_lock
+
+    path = kanban_db.kanban_db_path(board=board)
+    deadline = time.monotonic() + _NO_NEW_RUNS_WAIT
+    while True:
+        # A dispatcher tick holds the lock only while it claims and starts cards, so wait for it to end.
+        with _dispatch_tick_lock(path) as held:
+            if held:
+                yield
+                return
+        if time.monotonic() > deadline:
+            raise ValueError("The campaign's board stayed busy starting work; no settings were synced. Try again.")
+        time.sleep(0.2)
+
+
+def sync_campaign(home: Path, campaign_id: str, *, env: dict[str, str] | None = None, live: bool = False) -> dict:
+    """Apply the saved settings to the campaign's roles.
+
+    With *live*, a running campaign keeps running: no card starts while the profiles are written, the cards that
+    run keep their tools, and the next cards get the new ones. A stop for a sync would end the running cards and
+    lose their work.
+    """
     require_file_tooling("OMA campaign settings sync")
     supplied = validate_sync_env(env) if env is not None else {}
     campaign_path = _campaign_config_path(_campaigns_dir(home), campaign_id)
     with _install_lock(campaign_path):
         print(f"OMA sync: validating {campaign_id}", file=sys.stderr)
         campaign = _load_installed(home, campaign_path, campaign_id)
+        running = live and campaign.status["lifecycle_state"] == "resumed"
         agents = campaign.status["agents"]
         managed_apps = managed_mcp.active_bindings(home, campaign.saved) if managed_mcp.configured(home) else None
         plans = [_plan_agent(home, agent_id, supplied, campaign=campaign, managed_apps=managed_apps) for agent_id in agents]
-        updates = _apply_campaign_plans(campaign, plans)
-        config = ensure_analyst(home, campaign_path, read_mapping(campaign_path))
-        if managed_apps is not None:
-            if managed_apps and set(config["agents"]) != set(agents):
-                campaign = _load_installed(home, campaign_path, campaign_id)
-                plans = [_plan_agent(home, agent_id, supplied, campaign=campaign, managed_apps=managed_apps)
-                         for agent_id in config["agents"]]
-                updates = sorted(set(updates) | set(_apply_campaign_plans(campaign, plans)))
-                config = read_mapping(campaign_path)
-            keys = {agent: load_env_file(_member(profile_dir(home, agent), ".env"))[managed_mcp.KEY_NAME]
-                    for agent in config["agents"]} if managed_apps else {}
-            managed_mcp.save_access(home, campaign_id, managed_apps, keys)
-        if CONNECTIONS in config:
-            packed = pack_bindings(saved_bindings(config))
-            if packed != config[CONNECTIONS] or not routing_applied(config):
-                applied = {**config, CONNECTIONS: packed}
-                atomic_config_replace(campaign_path, {**applied, APPLIED: route_digest(applied)})
+        with _no_new_runs(campaign.status["kanban_board"]) if running else nullcontext():
+            updates = _apply_campaign_plans(campaign, plans)
+            config = ensure_analyst(home, campaign_path, read_mapping(campaign_path))
+            if managed_apps is not None:
+                if managed_apps and set(config["agents"]) != set(agents):
+                    campaign = _load_installed(home, campaign_path, campaign_id)
+                    plans = [_plan_agent(home, agent_id, supplied, campaign=campaign, managed_apps=managed_apps)
+                             for agent_id in config["agents"]]
+                    updates = sorted(set(updates) | set(_apply_campaign_plans(campaign, plans)))
+                    config = read_mapping(campaign_path)
+                keys = {agent: load_env_file(_member(profile_dir(home, agent), ".env"))[managed_mcp.KEY_NAME]
+                        for agent in config["agents"]} if managed_apps else {}
+                managed_mcp.save_access(home, campaign_id, managed_apps, keys)
+            if CONNECTIONS in config:
+                packed = pack_bindings(saved_bindings(config))
+                if packed != config[CONNECTIONS] or not routing_applied(config):
+                    applied = {**config, CONNECTIONS: packed}
+                    atomic_config_replace(campaign_path, {**applied, APPLIED: route_digest(applied)})
         # A connected, changed or removed tool changes which activity watchers the orchestrator needs.
         from hermes_cli.oma_campaigns.watchers_cron import start_watchers
 
@@ -436,9 +470,18 @@ def sync_campaign(home: Path, campaign_id: str, *, env: dict[str, str] | None = 
         else:
             if resumed:
                 print(f"OMA sync: resumed {len(resumed)} card(s) that waited for a connection", file=sys.stderr)
+        if running:
+            from hermes_cli.oma_campaigns.lifecycle import after_live_sync
+
+            after_live_sync(home, campaign_id)
         agents = config["agents"]
         message = f"updated {len(updates)} profile(s)" if updates else "no agent changes"
         print(f"OMA sync: {message}", file=sys.stderr)
+    if running:
+        # Like a resume: the gateway serves the changed profiles now, not at its next periodic scan.
+        from gateway.control_socket import rescan_gateway_profiles
+
+        rescan_gateway_profiles(home)
     return {"id": campaign_id, "agents": agents, "updated_agents": updates}
 
 
@@ -571,10 +614,11 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="sync-campaign", description=__doc__)
     parser.add_argument("campaign_id", metavar="CAMPAIGN_ID")
     parser.add_argument("--env-stdin", action="store_true", help="Read a JSON map of profile environment values from stdin")
+    parser.add_argument("--live", action="store_true", help="Apply to a running campaign without stopping its work")
     args = parser.parse_args(argv)
     try:
         print(json.dumps(sync_campaign(default_home(), args.campaign_id,
-                                       env=read_sync_env() if args.env_stdin else None), indent=2))
+                                       env=read_sync_env() if args.env_stdin else None, live=args.live), indent=2))
         return 0
     except (ValueError, OSError, RuntimeError) as exc:
         print(f"OMA sync: {exc}", file=sys.stderr)

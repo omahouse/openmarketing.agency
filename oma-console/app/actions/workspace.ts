@@ -13,7 +13,7 @@ import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/se
 import { applyCampaignInstructions, readInstructionsVersion, requestComposioSignIn, saveCampaignInstructions, saveCampaignIntegrationConnection, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations, type CampaignInstructions, type InstructionsVersionDetail, type IntegrationBinding } from "@/lib/server/agent-workspace";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import { prepareCampaignDashboard } from "@/lib/server/analytics";
-import { changeCampaignRunState, saveCampaignPlan, syncCampaignAgents, workspaceId, approveWorkspacePublication, listWorkspacePublications, publicationRevision, brandUpdate, knowledgeUpdate, playbookUpdate, saveCampaignConfiguration, saveCampaignMode, saveStandaloneModel, saveWorkspaceRecord, WorkspaceRequestError, type CampaignConfigurationResult, type StandaloneModelResult, type WorkspaceEdit } from "@/lib/server/agent-workspace";
+import { changeCampaignRunState, saveCampaignPlan, syncCampaignAgents, syncCampaignTools, workspaceId, approveWorkspacePublication, listWorkspacePublications, publicationRevision, brandUpdate, knowledgeUpdate, playbookUpdate, saveCampaignConfiguration, saveCampaignMode, saveStandaloneModel, saveWorkspaceRecord, WorkspaceRequestError, type CampaignConfigurationResult, type StandaloneModelResult, type WorkspaceEdit } from "@/lib/server/agent-workspace";
 
 export async function saveWorkspaceEdit(
   collection: WorkspaceEdit,
@@ -187,6 +187,10 @@ export async function loadInstructionsVersionAction(id: string, version: number)
 
 export async function syncCampaignAgentsAction(id: string, _previous: CampaignConfigurationResult, form: FormData) {
   return runCampaignAction(id, () => syncCampaignAgents(id, form.get("revision")));
+}
+
+export async function syncCampaignToolsAction(id: string, _previous: CampaignConfigurationResult, form: FormData) {
+  return runCampaignAction(id, () => syncCampaignTools(id, form.get("revision")));
 }
 
 export async function saveCampaignSettingsAction(
