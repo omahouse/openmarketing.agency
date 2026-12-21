@@ -5,12 +5,12 @@
  */
 
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { logoutAction } from "@/app/actions/auth";
+import { OmaLogo } from "@/components/oma-logo";
 import { StandaloneModelSettings } from "@/components/standalone-model-settings";
 import { requireUser } from "@/lib/dal";
 import { needsAgentSetup } from "@/lib/server/agent-setup";
@@ -43,7 +43,7 @@ export default function AgentSetupPage() {
       <CalmSea />
       <header className="flow-bar">
         <Link href="/campaigns" className="flow-bar-brand" aria-label="OMA home">
-          <Image src="/oma-wordmark.svg" width={88} height={26} alt="" loading="eager" unoptimized />
+          <OmaLogo />
         </Link>
         <span aria-hidden="true" />
         <form action={logoutAction} className="flow-bar-out">

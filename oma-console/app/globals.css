@@ -121,7 +121,12 @@ p {
 .brand {
   display: inline-flex;
   align-items: center;
+  text-decoration: none;
 }
+/* OMA's logo tile and its name. */
+.oma-logo { display: inline-flex; align-items: center; gap: 10px; color: #0a2530; }
+.oma-logo img { display: block; flex: none; border-radius: 22.5%; }
+.oma-logo-name { font-size: 17px; font-weight: 800; letter-spacing: 0.02em; line-height: 1; }
 .skip-link {
   position: fixed;
   top: -100px;

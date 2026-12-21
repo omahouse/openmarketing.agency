@@ -185,7 +185,7 @@ function ChannelMap({ settings, onOpen }: { settings: ChannelSettings; onOpen: (
         </svg>
         <span className="chn-oma" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element -- a small picture from the design system */}
-          <img src={objects.omaMark.src ?? ""} alt="" width={51} height={57} />
+          <img src={objects.omaLogo.src ?? ""} alt="" width={80} height={80} />
         </span>
         {apps.map((platform) => <ChannelTile key={platform} platform={platform} settings={settings} onOpen={onOpen} />)}
       </div>

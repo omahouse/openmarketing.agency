@@ -337,7 +337,7 @@ function HostingRoute({ status }: { status: HostingStatus }) {
     </span>)}
     <span className="hst-stop" data-at={2}>
       {/* eslint-disable-next-line @next/next/no-img-element -- OMA's face from the design system */}
-      <span className="hst-stop-tile hst-oma">{objects.omaMark.src && <img src={objects.omaMark.src} alt="" width={51} height={57} />}</span>
+      <span className="hst-stop-tile hst-oma">{objects.omaLogo.src && <img src={objects.omaLogo.src} alt="" width={80} height={80} />}</span>
       <b>Your OMA</b><small>{host}</small>
     </span>
   </div>;

@@ -138,7 +138,7 @@ function ServiceMap({ endpoints, busy, onAdd, onManage, onTest, onAuthorize }: {
           {used.map(([left, top], index) => <line key={`${left}-${top}`} x1={mapMiddle[0]} y1={mapMiddle[1]} x2={left + 32} y2={top + 32}
             data-on={shown[index] ? state(shown[index]).tone === "good" : false} />)}
         </svg>
-        <span className="chn-oma" aria-hidden="true"><img src={objects.omaMark.src ?? ""} alt="" width={51} height={57} /></span>
+        <span className="chn-oma" aria-hidden="true"><img src={objects.omaLogo.src ?? ""} alt="" width={80} height={80} /></span>
         {used.map((at, index) => shown[index]
           ? <ServiceTile key={shown[index].id} entry={shown[index]} at={at} busy={busy} onManage={() => onManage(shown[index])}
             onTest={() => onTest(shown[index])} onAuthorize={() => onAuthorize(shown[index])} />

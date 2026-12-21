@@ -25,7 +25,8 @@ const html = `<!doctype html>
     .reference-bar { background: var(--surface); border-bottom: 1px solid var(--border); }
     .reference-bar > div, .reference-heading { box-sizing: border-box; max-width: 1460px; margin: auto; padding: 14px 20px; }
     .reference-bar > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-    .reference-bar img { display: block; }
+    .reference-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+    .reference-brand img { display: block; border-radius: 7px; }
     .reference-bar a, .reference-heading a, .swagger-ui .info a { color: var(--accent); text-underline-offset: 3px; }
     .reference-heading { padding-top: 26px; }
     .reference-heading h1 { margin: 0 0 8px; font-size: clamp(26px, 4vw, 38px); line-height: 1.12; letter-spacing: -.03em; }
@@ -79,7 +80,7 @@ const html = `<!doctype html>
 <body>
   <a class="reference-skip" href="#main-content">Skip to API reference</a>
   <header class="reference-bar"><div>
-    <img src="/oma-wordmark.svg" alt="Open Marketing Agency" width="88" height="26">
+    <span class="reference-brand"><img src="/design-system/objects/oma-logo.webp" alt="" width="28" height="28">Open Marketing Agency</span>
     <a href="/">Open workspace</a>
   </div></header>
   <main id="main-content" tabindex="-1">

@@ -131,11 +131,11 @@ try {
   await assertRedirect("/external-mcps", "/login?next=%2Fexternal-mcps");
   assert.equal((await request("/api/external-mcps")).status, 401);
   const loginPage = await assertPage("/login?next=%2Fcampaigns", "Sign in");
-  assert.match(loginPage, /src="\/oma-wordmark\.svg"/);
+  assert.match(loginPage, /src="\/design-system\/objects\/oma-logo\.webp"/);
   await assertConsoleStyles(loginPage);
   await assertPage("/register", "Create account");
   await assertPage("/docs", 'href="/oma-brand.css"');
-  for (const path of ["/oma-wordmark.svg", "/favicon.ico", "/oma-brand.css"]) {
+  for (const path of ["/design-system/objects/oma-logo.webp", "/favicon.ico", "/oma-brand.css"]) {
     assert.equal((await request(path)).status, 200, path);
   }
   const fonts = [
@@ -214,7 +214,7 @@ try {
   assert.equal((await updateSlack("https://other.example.test")).status, 403);
   assert.equal((await updateSlack(origin)).status, 503);
   const dashboardPage = await assertPage("/campaigns", 'href="/calendar"', headers);
-  assert.match(dashboardPage, /src="\/oma-wordmark\.svg"/);
+  assert.match(dashboardPage, /src="\/design-system\/objects\/oma-logo\.webp"/);
   assert.match(dashboardPage, /<nav class="rail" aria-label="Main">/);
   await assertPage("/campaigns", 'aria-label="Open navigation"', headers);
   await assertPage("/campaigns", 'aria-controls="workspace-conversation" aria-expanded="false"', headers);

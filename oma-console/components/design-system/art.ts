@@ -69,8 +69,9 @@ export const objects = {
   pufferfish: art("/design-system/objects/pufferfish.webp", "005519d7762696b22be51e215cfdc05d", true),
   /** Two speech bubbles, OMA's mark beside "Ask OMA" in the chat's header and its launcher. */
   askOma: art("/design-system/objects/ask-oma.webp", "figma:369:8043", true),
-  /** OMA's face: its name written as a loop over two eyes and a mouth, at the middle of the Channels map. */
-  omaMark: art("/design-system/objects/oma-mark.webp", "figma:1369:661", true),
+  /** OMA's logo: a white A with a sail in it, on a sea of waves, as a rounded app tile. The app's icon, the rail's mark
+   * and the middle of the Channels, External MCP and Hosting maps. */
+  omaLogo: art("/design-system/objects/oma-logo.webp", "figma:1515:1456", true),
 } satisfies Record<string, Art>;
 export type ObjectName = keyof typeof objects;
 

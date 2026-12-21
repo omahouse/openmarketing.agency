@@ -62,8 +62,8 @@
   display: flex; align-items: center; justify-content: center; width: 80px; height: 80px; margin-bottom: 9px; border-radius: 24px;
   background: #fff; box-shadow: var(--stg-card-shadow), var(--stg-card-glow); color: var(--stg-ink);
 }
-.hst-stop-tile.hst-oma { border: 1px solid var(--stg-edge); box-shadow: 0 10px 24px #141a1f1f; }
-.hst-oma img { width: 51.3px; height: 57.2px; object-fit: contain; }
+.hst-stop-tile.hst-oma { overflow: hidden; padding: 0; border: 0; box-shadow: 0 10px 24px #141a1f1f; }
+.hst-oma img { display: block; width: 100%; height: 100%; }
 .hst-stop b { color: var(--stg-ink); font-size: 13.5px; font-weight: 600; }
 .hst-stop small { max-width: 100%; overflow: hidden; color: #46606a; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 .hst-line {

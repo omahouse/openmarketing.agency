@@ -13,7 +13,8 @@
 .workbench-sea { z-index: 0; }
 
 /* The rail: a 48px white strip of 22px line icons down the left edge, opening to show their names while the pointer is
-   over it. The current page's icon is drawn in ink, the rest in grey. */
+   over it. OMA's logo sits at the top; the current page's icon sits on a soft pill, in ink, the rest in grey. Channels,
+   Settings and the account sit at the bottom, under a hairline. */
 .rail {
   position: fixed;
   z-index: 30;
@@ -24,19 +25,19 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 2px;
   width: calc(var(--workbench-rail) + 1px);
-  padding: 10px 6px 6px;
+  padding: 12px 6px 10px;
   overflow: hidden;
   border-right: 1px solid #ededed;
   background: #fff;
-  color: #666;
+  color: #5f6b73;
   font-family: Figtree, system-ui, sans-serif;
   font-size: 14px;
   line-height: normal;
   transition: width 0.22s ease, box-shadow 0.22s ease;
 }
-.rail:hover, .rail:focus-within, .rail.rail-open { width: 220px; box-shadow: 0 8px 32px rgba(20, 36, 46, 0.08); }
+.rail:hover, .rail:focus-within, .rail.rail-open { width: 232px; box-shadow: 0 12px 40px rgba(20, 36, 46, 0.1); }
 .rail-label { opacity: 0; white-space: nowrap; transition: opacity 0.15s ease; }
 .rail:hover .rail-label, .rail:focus-within .rail-label, .rail.rail-open .rail-label { opacity: 1; }
 
@@ -44,80 +45,99 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   height: 36px;
-  border-radius: 6px;
-  color: #666;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  color: #0a2530;
   text-decoration: none;
 }
-.rail-mark { flex: none; box-sizing: content-box; padding: 6px; }
-.rail-wordmark { color: #191919; font-size: 15px; font-weight: 700; letter-spacing: 0.04em; }
-.rail-brand-rule, .rail-rule {
+.rail-brand:focus-visible { outline: 2px solid #191919; outline-offset: 2px; }
+/* The logo is 32px, centred in the 36px column the icons use. */
+.rail-mark { flex: none; padding: 2px; }
+.rail-mark img { box-shadow: 0 2px 6px rgba(13, 89, 120, 0.22); }
+.rail-wordmark { color: #0a2530; font-size: 17px; font-weight: 800; letter-spacing: 0.02em; }
+
+.rail-rule {
   display: block;
   flex: none;
-  width: 13px;
-  height: 2px;
-  margin: 4px 0 4px 11.5px;
-  background: #ececef;
+  height: 1px;
+  margin: 6px 4px;
+  background: #efede9;
 }
 
-.rail-group { display: flex; flex-direction: column; gap: 4px; }
-/* Settings and the account sit at the bottom of the strip. */
-.rail-group[data-group="end"] { margin-top: auto; padding-top: 12px; }
-.rail-group[data-group="end"] > .rail-rule { display: none; }
+.rail-group { display: flex; flex-direction: column; gap: 2px; }
+/* Channels, Settings and the account sit at the bottom of the strip, under a hairline. */
+.rail-group[data-group="end"] { margin-top: auto; padding-top: 10px; }
+.rail-group[data-group="end"] > .rail-rule { display: block; margin-top: 0; }
 
 .rail-item {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
-  height: 36px;
-  border-radius: 8px;
-  color: #666;
+  gap: 6px;
+  height: 38px;
+  border-radius: 10px;
+  color: #5f6b73;
   font-size: 14px;
   font-weight: 500;
   line-height: 21px;
   text-decoration: none;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.rail-item:hover { background: #f4f2ee; color: #191919; }
+.rail-item:hover { background: #f6f4f0; color: #14232e; }
 .rail-item:focus-visible { outline: 2px solid #191919; outline-offset: -2px; }
-.rail-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; }
-.rail-item[aria-current] { color: #191919; }
+.rail-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 38px; }
+.rail-item[aria-current] { background: #eef4f7; color: #0a2530; }
+.rail-item[aria-current]:hover { background: #e6eff3; }
 .rail-item[aria-current] .rail-label { font-weight: 600; }
 
-.rail-account { display: flex; flex: none; align-items: center; gap: 4px; height: 36px; margin-top: 4px; padding-right: 4px; }
+.rail-account {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  margin-top: 6px;
+  padding-right: 2px;
+  border-top: 1px solid #efede9;
+  padding-top: 8px;
+}
 .rail-avatar {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  margin: 6px;
-  border-radius: 12px;
-  background: #d1d1e2;
-  color: #191970;
-  font-size: 14.4px;
-  font-weight: 600;
-  line-height: 21.6px;
+  width: 28px;
+  height: 28px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--harbor-sky-top) 0%, var(--harbor-sky) 100%);
+  color: var(--harbor-sky-ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
 }
-.rail-email { min-width: 0; overflow: hidden; color: #666; font-size: 13px; font-weight: 500; text-overflow: ellipsis; }
-.rail-signout { margin-left: auto; }
+.rail-who { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.rail-email { min-width: 0; overflow: hidden; color: #14232e; font-size: 13px; font-weight: 600; text-overflow: ellipsis; }
+.rail-who small { color: #8a949b; font-size: 11.5px; font-weight: 500; }
+.rail-signout { flex: none; }
 .rail-signout button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: 8px;
   background: none;
-  color: #666;
+  color: #5f6b73;
   cursor: pointer;
 }
-.rail-signout button:hover { background: #f4f2ee; color: #191919; }
+.rail-signout button:hover { background: #f6f4f0; color: #14232e; }
+.rail-signout button:focus-visible { outline: 2px solid #191919; outline-offset: -2px; }
 
 /* Pages sit to the right of the closed rail; the open rail floats over them. */
 .workbench-stage { position: relative; z-index: 1; min-width: 0; padding-left: calc(var(--workbench-rail) + 1px); }
@@ -292,6 +312,7 @@
   transition: none;
 }
 .workbench-drawer .rail-brand { padding-right: 48px; }
+.workbench-drawer .rail { padding-top: 16px; }
 
 /* Give the transcript and composer room to scroll when the keyboard or a short window reduces space. */
 @media (max-height: 34rem) {

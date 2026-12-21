@@ -14,6 +14,7 @@ import { AskOmaContext, ChatEditingContext, ChatScopeContext, type AskOma, type 
 import { CampaignChatContext, type CampaignChat, type ChatAbout } from "@/components/campaign-chat-context";
 import { Cushion, objects, Sea } from "@/components/design-system";
 import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
+import { OmaLogo } from "@/components/oma-logo";
 import { useApprovalsWaiting } from "@/components/use-approvals-waiting";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
 import { greetingName } from "@/lib/greeting-name";
@@ -163,10 +164,9 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, pathname, 
     return (
       <>
         <Link href="/home" className="rail-brand" aria-label="OMA home" onNavigate={close && (() => close("/home"))}>
-          <OmaIcon name="railLogo" className="rail-mark" />
+          <OmaLogo size={32} name={false} className="rail-mark" />
           <span className="rail-label rail-wordmark">OMA</span>
         </Link>
-        <span className="rail-brand-rule" aria-hidden="true" />
         {railGroups.map((group, index) => (
           <div key={group[0].href} className="rail-group" data-group={group.at(-1)?.id === "settings" ? "end" : undefined}>
             {index > 0 && <span className="rail-rule" aria-hidden="true" />}
@@ -186,7 +186,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, pathname, 
         ))}
         {email && <div className="rail-account">
           <span className="rail-avatar" aria-hidden="true">{email[0].toUpperCase()}</span>
-          <span className="rail-label rail-email" title={email}>{email}</span>
+          <span className="rail-label rail-who"><span className="rail-email" title={email}>{email}</span><small>Signed in</small></span>
           <form action={logoutAction} className="rail-label rail-signout">
             <button type="submit" aria-label="Sign out" title="Sign out"><LogOut size={16} aria-hidden="true" /></button>
           </form>
