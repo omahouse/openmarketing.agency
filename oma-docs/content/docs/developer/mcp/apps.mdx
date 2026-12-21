@@ -1,0 +1,152 @@
+---
+title: MCP Apps
+description: The widgets OMA's MCP server gives its tools, what each one looks like, and how the Console chat hosts apps from other MCP servers.
+---
+
+[MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (the `io.modelcontextprotocol/ui` extension) lets a tool come with an interactive view of its result. OMA uses it in two directions:
+
+- OMA's own MCP server gives 12 tools a **widget**, which MCP Apps hosts such as Claude and ChatGPT render beside the tool's answer.
+- The Console chat is itself an MCP Apps host for apps that the agent's other MCP servers provide. See [MCP Apps in the Console chat](#mcp-apps-in-the-console-chat).
+
+A client without MCP Apps gets the same text answer as before. The server sends the widget link and a `structuredContent` copy of the result to every client, and such a client ignores them.
+
+## Widgets
+
+The screenshots below are the real widgets with sample data, shown the way the Console chat shows an MCP App: in its app frame, with the Console's light theme and style variables (`hostStyleVariables` in `lib/mcp-app-host.ts`). Like the Console, the frame stops growing at 640 pixels and the widget scrolls inside it. Other MCP Apps hosts draw the same widget with their own theme and frame.
+
+A button in a widget calls an OMA tool with the client's key, so the call passes the same checks as one from the model, including scopes and revision checks. With a read-only key, widgets hide every button that changes something. The host may ask the user to confirm before a widget calls a tool or opens a link.
+
+| Widget | Tools that show it | Buttons that need a full-access key |
+| --- | --- | --- |
+| [Publication](#publication) | `read_publication`, `read_reply_publication`, `list_approvals` | All except **View the live post** and **Open in Console** |
+| [Campaigns](#campaigns) | `list_campaigns` | None |
+| [Analytics](#analytics) | `read_campaign_analytics`, `read_campaign_progress` | None |
+| [Calendar](#calendar) | `read_publication_calendar` | **Reschedule**, **Set a time** |
+| [Tasks](#tasks) | `list_kanban_tasks`, `read_kanban_task` | **Comment** and the answers |
+| [Assets](#assets) | `list_asset_library` | None |
+| [Campaign tools](#tool-connections) | `read_campaign_tools`, `refresh_campaign_tools` | **Sign in**, **Check again** |
+
+### Publication
+
+`widgets/publication.ts`. One publication as it will go out: network, status, account, release time, the post it replies to, text, media and why the agent wrote it.
+
+<Screenshot src="/images/mcp-apps/publication.webp" alt="Publication widget: a LinkedIn draft waiting for approval, with Approve, Edit and approve, Skip and Change time buttons" width={752} height={387} />
+
+**Skip** opens the reasons, an optional note and **Make a better one**. **Edit and approve** opens the text, and **Change time** a date picker. When the campaign lets the owner pick the account, a **Post from** list appears.
+
+<Screenshot src="/images/mcp-apps/publication-skip.webp" alt="Publication widget with the skip form open: reason checkboxes, a note field and Make a better one" width={752} height={596} />
+
+`list_approvals` shows the queue: drafts **To approve**, and tasks that **Need you**, answered with one of their options.
+
+<Screenshot src="/images/mcp-apps/approvals.webp" alt="Approvals widget: two drafts to approve and a blocked task with two answer buttons" width={752} height={715} />
+
+| Button | Tool it calls |
+| --- | --- |
+| **Approve** | `approve_publication` |
+| **Edit and approve** → **Save and approve** | `edit_and_approve_publication` (reads the whole post first with `read_publication` when the queue shortened it) |
+| **Skip** → **Skip it** | `skip_publication` |
+| **Change time** / **Set a time** → **Save time** | `schedule_publication` |
+| A blocked task's option | `answer_blocked_task` |
+| **View the live post**, **Open in Console** | Asks the host to open the link (`ui/open-link`) |
+
+### Campaigns
+
+`widgets/campaigns.ts`. Each campaign with its status, brand, mode, task counts, tools and drafts waiting for approval. **Open** reads the campaign with `read_campaign` and shows its goals, plan, team, blocked tasks and tools still to connect in place. **Ask OMA about it** sends the host's chat a message (`ui/message`) asking how the campaign is doing.
+
+<Screenshot src="/images/mcp-apps/campaigns.webp" alt="Campaigns widget: Spring launch opened with its goals, plan and team, and a paused Evergreen SEO campaign" width={752} height={715} />
+
+### Analytics
+
+`widgets/analytics.ts`. For `read_campaign_analytics`, the campaign's measurements as line charts with the change since the last value, saved records by source and the newest records. **Last 7 days**, **Last 28 days**, **Last 90 days** and **All time** call the tool again with `dateRange`.
+
+<Screenshot src="/images/mcp-apps/analytics.webp" alt="Analytics widget: trial sign-ups and LinkedIn impressions with line charts, and a bar chart of records by source" width={752} height={620} />
+
+For `read_campaign_progress`, the campaign's tasks by status, its scheduled jobs, recent publications and budget warnings. With a task id, it shows that task's activity instead.
+
+<Screenshot src="/images/mcp-apps/progress.webp" alt="Campaign progress widget: a bar chart of tasks by status, the task list, scheduled jobs and recent publications" width={752} height={715} />
+
+### Calendar
+
+`widgets/calendar.ts`. Every campaign's publications by day, then those with no time yet or waiting on the owner. **Previous week**, **This week** and **Next week** call `read_publication_calendar` again. **Reschedule** or **Set a time** saves with `schedule_publication`, for a draft, a publication waiting for approval or an approved one.
+
+<Screenshot src="/images/mcp-apps/calendar.webp" alt="Calendar widget: a week with a published blog post and two scheduled posts, each with a Reschedule button" width={752} height={636} />
+
+### Tasks
+
+`widgets/tasks.ts`. `list_kanban_tasks` shows the tasks grouped by status. **Open** reads one with `read_kanban_task` in place.
+
+<Screenshot src="/images/mcp-apps/tasks.webp" alt="Tasks widget: blocked, running and done tasks, each with an Open button" width={752} height={591} />
+
+`read_kanban_task` shows one task with its thread. **Comment** calls `comment_on_task`. A blocked task can be answered with one of its options or in the owner's own words (**Send as answer**), both with `answer_blocked_task`.
+
+<Screenshot src="/images/mcp-apps/task-detail.webp" alt="Task widget: a blocked task with two answer options, its thread and a comment box" width={752} height={509} />
+
+### Assets
+
+`widgets/assets.ts`. A gallery of what the agents made, with version and status, filtered by campaign. **Open** gets a fresh signed link with `get_asset_preview_link` (valid 12 hours) and asks the host to open it.
+
+<Screenshot src="/images/mcp-apps/assets.webp" alt="Assets widget: a grid of an image, a page, a video and a document with a campaign filter" width={752} height={715} />
+
+Pictures load only when OMA knows the Console's address (`OMA_APP_URL`). The resource's Content Security Policy then names that origin and nothing else. Without it, assets show their type instead of a picture, as above.
+
+### Tool connections
+
+`widgets/tool-connections.ts`, titled **Campaign tools**. Each of the campaign's tools as **Connected**, **Instant** or **Not connected**, and where it connects from: OMA-managed, Composio or an external MCP server. **Sign in** gets a Composio sign-in link with `request_composio_sign_in` and asks the host to open it (the link works for about 10 minutes). **Check again** calls `refresh_campaign_tools` with `fresh: true`.
+
+<Screenshot src="/images/mcp-apps/tool-connections.webp" alt="Campaign tools widget: LinkedIn and WordPress connected, X not connected with a Sign in button, and Google Analytics as Instant" width={752} height={538} />
+
+With a read-only key, `refresh_campaign_tools` isn't registered, so only `read_campaign_tools` shows this widget.
+
+## How a widget works
+
+Each widget is one HTML page that the server serves as the resource `ui://oma/<widget>` with the MIME type `text/html;profile=mcp-app`. Everything is inlined: the shared runtime from `runtime.ts`, then the widget's own script and styles. A widget loads nothing from the internet.
+
+| Path (under `oma-console/lib/server/mcp/apps/`) | What it holds |
+| --- | --- |
+| `index.ts` | The widget list, `widgetUri`, `widgetHtml` (the page, built per request) and `widgetResourceMeta` (`prefersBorder`, and the Console origin as the one resource domain for widgets that load pictures) |
+| `runtime.ts` | The runtime every widget inlines, exposed as `window.OMA`: the JSON-RPC bridge to the host, rendering helpers (`h`, badges, dates), and SVG bar and line charts |
+| `widgets/*.ts` | One widget per file, each a `WidgetSource` with a `title`, `description` and `script` |
+
+The runtime talks JSON-RPC 2.0 over `postMessage` with the host:
+
+1. It sends `ui/initialize` and applies the host context it gets back, including the `light` or `dark` theme and the host's theme variables. Then it sends `ui/notifications/initialized`.
+2. The host sends the tool's arguments (`ui/notifications/tool-input`) and result (`ui/notifications/tool-result`). The widget reads `structuredContent`, or parses the text content when there is none.
+3. Buttons call `tools/call`, `ui/open-link` or `ui/message`. A `ResizeObserver` reports the page height with `ui/notifications/size-changed`.
+
+The page is built for each request with the key's `canWrite`. For a read-only key it marks the page so every element with the `oma-write` class is hidden. The write calls a widget makes still go through the key's scopes, so hiding buttons is a convenience, not the check.
+
+## Show a widget for a tool
+
+Set `app` on the tool to a widget name: `publication`, `campaigns`, `analytics`, `calendar`, `tasks`, `assets` or `tool-connections`. The server then:
+
+- links the tool to `ui://oma/<widget>` in `_meta.ui.resourceUri`
+- returns the result as `structuredContent` too (an array becomes `{ items }`), with the text content unchanged
+
+`appVisibility` sets `_meta.ui.visibility`. `["app"]` hides a helper tool from the model while widgets can still call it.
+
+To add a widget, add a file under `widgets/`, list it in `index.ts`, and name it in the tools' `app`. `tests/mcp-apps.test.ts` checks the tool-to-widget map and that every tool a widget calls exists.
+
+## MCP Apps in the Console chat
+
+The Console chat is also an MCP Apps host, for tools the agent calls on its own MCP servers. The agent keeps an app record for each tool call and serves it on `/v1/mcp-apps/`. `oma-agent/website/docs/user-guide/features/api-server.md` describes that API under "MCP Apps".
+
+On the Console side:
+
+| Path (under `oma-console/`) | What it holds |
+| --- | --- |
+| `app/api/chat/mcp-apps/` | Routes for the signed-in user that proxy the agent's record, lookup, `tools/call` and `resources/read`. POSTs must be same-origin JSON. |
+| `lib/server/mcp-apps.ts` | The client for the agent's `/v1/mcp-apps/` routes |
+| `lib/mcp-app-host.ts` | The view's Content Security Policy, host context and theme, and the JSON-RPC bridge that answers the view |
+| `components/mcp-app-frame.tsx` | The sandboxed iframe, the owner's confirmations, sizing and full screen |
+| `lib/mcp-app-context.ts` | Model context a view adds with `ui/update-model-context`, attached to the owner's next message |
+| `components/hermes-chat.tsx` | Places each view under its tool step, live and in history |
+
+The user-facing behaviour is in [Apps in the chat](/docs/user/console#apps-in-the-chat).
+
+## Test it
+
+From `oma-console/`:
+
+```sh
+node --import tsx --test tests/mcp-apps.test.ts tests/chat-mcp-app-host.test.ts tests/chat-mcp-app-server.test.ts
+```

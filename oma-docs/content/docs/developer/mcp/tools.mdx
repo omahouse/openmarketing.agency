@@ -1,0 +1,232 @@
+---
+title: MCP tool reference
+description: Every tool OMA's MCP server offers, grouped by Console area, with its access level, inputs and widget.
+---
+
+OMA's MCP server offers 175 tools: 76 read tools that every key can call, and 99 write tools that need a full-access key (`oma:write`). A read-only key never sees the write tools, because the server registers only the tools a key's scopes allow.
+
+The descriptions below are the first sentence of each tool's `description` in `oma-console/lib/server/mcp/tools/`. The full description is what MCP clients see, and it also says which ids the tool needs and where to find them. `tests/mcp-docs.test.ts` fails when a tool is added, renamed or removed without updating this page.
+
+- **Access**: **Read** or **Write**. **Destructive** marks a tool that publishes, deletes or changes something that isn't easily undone. **Open world** marks one that reaches beyond OMA, such as a social network, a vendor sign-in or the public web.
+- **Inputs**: the input fields. A field ending in `?` is optional.
+- **Widget**: the [MCP Apps widget](/docs/developer/mcp/apps) an MCP Apps host shows for the result, when the tool has one.
+
+No tool takes or returns a secret. See [Secrets stay out of MCP](/docs/developer/mcp#secrets-stay-out-of-mcp).
+
+
+## Chat
+
+The workspace and campaign chats, Home, history and agent activity, chat file uploads, incidents, and the maintenance agent and its chat. 27 tools, in `tools/chat.ts`.
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `list_chats` | Read | List the saved conversations with OMA's agent, newest first, as Console's chat list shows them: the workspace chat with the team lead, or one campaign's chat when campaign_id is given. Inputs: `campaign_id?`. |
+| `read_chat_messages` | Read | Read a conversation's messages (oldest first within the page). Inputs: `thread_id?`, `campaign_id?`, `offset?`. |
+| `send_chat_message` | Write | Send a message to OMA's agent and, by default, wait for its reply, exactly as typing in Console's chat. Inputs: `message`, `thread_id?`, `campaign_id?`, `turn_id?`, `attachments?`, `wait_seconds?`. |
+| `wait_for_chat_reply` | Read | Read a chat turn by its handle and wait (up to wait_seconds) until the agent replies, asks something, or fails. Inputs: `handle`, `campaign_id?`, `wait_seconds?`. |
+| `steer_chat_message` | Write | Add guidance to a chat turn that is still running (status running); the agent reads it at its next step, as typing while Console's chat is working does. Inputs: `handle`, `message`, `campaign_id?`. |
+| `answer_chat_prompt` | Write | Answer the question or approval request a running chat turn waits on (status needs_input). Inputs: `handle`, `prompt_id`, `generation`, `kind`, `answer`, `campaign_id?`, `wait_seconds?`. |
+| `sync_campaign_chat_changes` | Write | After a campaign chat turn completed, apply the campaign records the agent changed in it (Console does this when the reply lands). send_chat_message already does it when it waits for the reply; call this only when its result had campaign_snapshot and the turn completed later. Inputs: `campaign_id`, `handle`, `campaign_snapshot`. |
+| `read_reply_blocks` | Read | What the team lead's OMA blocks in chat replies show: the campaigns with their state, publications from a week before to a week after now, and the tasks waiting for the owner (board and id for read_reply_task). No inputs. |
+| `read_reply_task` | Read | One task that waits for the owner, as a chat reply's task card and Approvals show it, with the answers its agent offered. board and id come from read_reply_blocks `tasks`. Inputs: `board`, `id`. |
+| `read_reply_publication` | Read | One publication as a chat reply's Publication block shows it, with what Approvals shows of it. campaign and id come from read_reply_blocks `publications` (campaignId and id). Inputs: `campaign`, `id`. Widget: [publication](/docs/developer/mcp/apps#publication). |
+| `read_home` | Read | What Console's Home shows beside the workspace chat: while the first session runs, its state (plan, checklist, ground rules, closed tips); afterwards what each campaign is doing and the most active one. mode is "session", "chat" (setup was skipped or is over) or "onboarding" (no confirmed plan yet: use the onboarding tools). No inputs. |
+| `save_ground_rules` | Write | Save Home's ground rules: what needs the owner's OK on every campaign of the plan. approvals: "all" (nothing goes out until approved), "big" (replies go out on their own; posts, emails and pages wait) or "none" (agents post on their own). Inputs: `approvals?`. |
+| `close_tip` | Write | Close one of the tips Home's chat shows, so it doesn't show again. Inputs: `tip`. |
+| `read_history` | Read | History: who did what in the campaigns (publications and tasks), newest first, one page at a time. Inputs: `campaign?`, `before?`. |
+| `read_agent_activity` | Read | How busy OMA's agent is right now (active runs and agents on the gateway) and the progress of the project setup run the owner started at onboarding, as Console's activity indicator shows. No inputs. |
+| `attach_chat_file` | Write | Save one file (up to 8 MB) in the agent workspace for a chat message, as attaching in Console's chat composer does. Inputs: `name`, `type?`, `content_base64`. |
+| `start_chat_file_upload` | Write | Start a chat file too big for attach_chat_file (videos up to 1 GB, other files up to 100 MB). Inputs: `name`, `type?`, `size`. |
+| `upload_chat_file_part` | Write | Send the next part of a file started with start_chat_file_upload. offset is the `received` byte count the previous answer gave (0 first). Inputs: `upload_id`, `offset`, `content_base64`. |
+| `list_incidents` | Read | List the host's incidents (apps or services that went unhealthy), newest first, as Console's Incidents page shows them, with whether the Maintenance agent receives incidents. Inputs: `state?`, `cursor?`, `limit?`. |
+| `read_incident` | Read | One host incident with its evidence (what failed, where, when, how often), as Incidents' detail panel shows it. Inputs: `id`. |
+| `read_maintenance_board` | Read | The Maintenance agent's task board on the Incidents page: what it is investigating or fixing. state is ready (with board), missing (no board yet) or unavailable. No inputs. |
+| `read_maintenance` | Read | Whether the host sends incidents to the Maintenance agent (Incidents page switch). No inputs. |
+| `set_maintenance` | Write | Turn the Maintenance agent on or off: whether the host assigns incidents to it (the Incidents page switch). Inputs: `enabled`. |
+| `read_maintenance_chat` | Read | Read the Maintenance chat on the Incidents page: the general one, or the discussion of one incident. Inputs: `incident_id?`, `offset?`. |
+| `send_maintenance_message` | Write | Send a message to the Maintenance agent (the Incidents page chat) and wait for its reply. Inputs: `message`, `incident_id?`, `turn_id?`, `wait_seconds?`. |
+| `wait_for_maintenance_reply` | Read | Read a Maintenance chat turn by handle and wait (up to wait_seconds) for the reply. Inputs: `handle`, `incident_id?`, `wait_seconds?`. |
+| `stop_maintenance_turn` | Write | Stop a running Maintenance chat turn (the chat's Stop button). Inputs: `handle`, `incident_id?`. |
+
+## Campaigns
+
+Create, read, plan, configure, deploy and run campaigns, their tools, their test account and their analytics. 35 tools, in `tools/campaigns.ts`.
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `list_campaigns` | Read | List every saved campaign as the Console's Campaigns page shows it: id, name, status (Draft, Running, Paused, Pausing…, Setup incomplete), revision, its team, tools, channels, task counts, playbook and brand. No inputs. Widget: [campaigns](/docs/developer/mcp/apps#campaigns). |
+| `read_campaign` | Read | Read one campaign as its Console page shows it: plan (goals, steps, revisions, learnings), status, mode and model settings (with `configuration.revision`, the revision every campaign write needs), team and their scheduled jobs, Done/Doing/Next, task counts, tasks blocked on the owner, drafts waiting for approval, tools still to connect, the product sign-in and the badge choice. Inputs: `id`. |
+| `read_campaign_agent` | Read | Read one campaign agent's record (role, model, toolsets, skills, scheduled jobs and revision) and its saved profile document, as Console's agent profile page shows it. Inputs: `agentId`. |
+| `set_campaign_run_state` | Write, open world | Start (`resumed`) or pause (`paused`) a campaign, as the Console's Start/Pause button does. Inputs: `id`, `revision`, `state`. |
+| `save_campaign_plan` | Write | Replace a campaign's name, description, goals and plan steps, then sync the agents (a running campaign is paused, synced and resumed). Inputs: `id`, `revision`, `name`, `description`, `goals`, `plans`. |
+| `save_campaign_settings` | Write | Save the model a campaign's agents use (provider, model, base URL) and sync the campaign; a running one is paused, synced and resumed. Inputs: `id`, `revision`, `provider?`, `modelId?`, `baseUrl?`. |
+| `deploy_campaign` | Write, open world | First start of a draft campaign, as its Settings tab's Start button: save the model settings, check its tools are connected, install the campaign and start it, then design its Results dashboard in the background. Inputs: `id`, `revision`, `provider?`, `modelId?`, `baseUrl?`. |
+| `save_campaign_mode` | Write | Set how a campaign publishes: `approve` (the owner approves each post), `control` (nothing goes out, scheduled work on hold) or `yolo` (posts go out without approval). Inputs: `id`, `revision`, `mode`, `replies?`, `captchas?`, `badges?`. |
+| `sync_campaign_agents` | Write | Give a campaign's agents its saved records (plan, roles, schedules) after they changed, as the Agents tab's Sync button: a running campaign is paused, synced and resumed. Inputs: `id`, `revision`. |
+| `sync_campaign_tools` | Write | Give the agents the campaign's saved tool changes (after update_campaign_tool or a connection change). Inputs: `id`, `revision`. |
+| `read_campaign_instructions` | Read | Read the owner's standing instructions for a campaign (the Instructions tab): the text, its `revision` (needed to save), the version in effect and every version's state, summary and per-agent edits. Inputs: `id`. |
+| `save_campaign_instructions` | Write | Save the owner's instructions for a campaign (up to 4,000 characters). Inputs: `id`, `revision`, `text`. |
+| `read_campaign_instructions_version` | Read | What one instructions version changed: the instructions before and after, and each affected agent's instructions before and after, with diff hunks. Inputs: `id`, `version`. |
+| `undo_campaign_instructions` | Write | Undo the instructions version in effect: the text and the agents' instructions go back to the version before it. Inputs: `id`, `version`. |
+| `apply_campaign_instructions_version` | Write | Apply an earlier or undone instructions version again: replayed exactly when possible (`applyMode: redo`), otherwise its text is saved again as a new version for the team lead (`restore`). Inputs: `id`, `version`. |
+| `read_campaign_tools` | Read | Read a campaign's tools and how each connects: saved source (`binding`), Composio connection state, local app deployments, approved external MCP endpoints and connections other campaigns or OMA have that can be reused (`elsewhere`). Inputs: `id`. Widget: [tool-connections](/docs/developer/mcp/apps#tool-connections). |
+| `refresh_campaign_tools` | Write, open world | Check a campaign's tool connections again (Check again in Console) and let the agent save the eligible defaults, such as a Composio toolkit that already works. Inputs: `id`, `fresh?`. Widget: [tool-connections](/docs/developer/mcp/apps#tool-connections). |
+| `search_campaign_integrations` | Read | Search the catalog of tools a campaign can add (Composio toolkits and OMA's local apps). Inputs: `query`, `instantOnly?`. |
+| `update_campaign_tool` | Write, destructive | Add a tool to a campaign (an id from search_campaign_integrations) or remove one and its saved source. Inputs: `id`, `revision`, `integrationId`, `action`. |
+| `save_campaign_tool_connection` | Write | Choose how one of a campaign's tools connects: a local app deployment, its Composio connection, or an approved external MCP endpoint (`binding`), or `null` to clear the choice. Inputs: `id`, `revision`, `integrationId`, `binding`. |
+| `reuse_campaign_tool_connection` | Write | Add a tool the campaign doesn't have yet and reuse a connection another campaign or OMA already has for it, in one step. Inputs: `id`, `revision`, `integrationId`, `binding`. |
+| `request_composio_sign_in` | Write, open world | Get a Composio link where the owner signs in to one of the campaign's tools (it expires in about 10 minutes). Inputs: `id`, `integrationId`. |
+| `update_campaign_app_login` | Write | Manage the test account a campaign uses to sign in to the owner's product (read_campaign `appLogin`): `remove` the saved account, or `open` to note the product needs no sign-in. Inputs: `id`, `operation`, `login?`. |
+| `update_campaign_job_schedule` | Write | Change when one of a campaign agent's scheduled jobs runs. Inputs: `id`, `agentId`, `jobId`, `revision`, `schedule`, `timezone`, `repeat`. |
+| `read_campaign_activity` | Read | Read what a campaign's agents did. Inputs: `id`, `category?`, `agent?`, `sessions?`, `kind?`, `profile?`, `ref?`, `view?`, `message?`, `raw?`, `offset?`. |
+| `read_campaign_lifecycle` | Read | Read whether a campaign is `resumed` (running), `pausing` or `paused`, straight from the workspace. Inputs: `id`. |
+| `read_campaign_progress` | Read | Read a campaign's live progress: its Kanban tasks by status, model budget and recent publications. Inputs: `id`, `task?`. Widget: [analytics](/docs/developer/mcp/apps#analytics). |
+| `read_campaign_work` | Read | Read the Results tab's "What OMA did" summary for a campaign: sections of work with stages, counts, facts and records. Inputs: `id`. |
+| `read_campaign_monitoring_plan` | Read | Read a campaign's monitoring plan: what its analyst measures (each measure's question, source, metric and window), the gaps it can't measure yet, and whether a new plan is being written. Inputs: `id`. |
+| `plan_campaign_monitoring` | Write | Ask oma-agent to write the campaign's monitoring plan again and queue the analyst's task; the Results dashboard is redesigned from the new plan by itself. Inputs: `id`. |
+| `read_campaign_observations` | Read | Read the raw measurements a campaign's collector saved (source, account, metric, period, value), newest first, 100 per page; page back with `before` = `next_cursor`. Inputs: `id`, `start?`, `end?`, `limit?`, `before?`. |
+| `read_campaign_collector_status` | Read | Read the state of a campaign's measurement collector: queued, running, idle or unavailable, the last run's outcome and the last successful refresh. Inputs: `id`. |
+| `refresh_campaign_measurements` | Write, open world | Ask a campaign's collector to gather its measurements now (Refresh on the Results tab). Inputs: `id`. |
+| `read_campaign_analytics` | Read | Read a campaign's Results dashboard. Inputs: `id`, `dateRange?`, `legacy?`. Widget: [analytics](/docs/developer/mcp/apps#analytics). |
+| `generate_campaign_analytics` | Write | Design (or with `regenerate`, redesign) a campaign's Results dashboard from its monitoring plan and saved measurements. Inputs: `id`, `regenerate?`. |
+
+## Approvals, publications and tasks
+
+The approval queue, publications and their schedule, Kanban tasks, the asset library and directory listing accounts. 36 tools, in `tools/approvals.ts`.
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `list_approvals` | Read | What waits on the owner, as Console's Approvals page shows it, across every campaign. Inputs: `campaign?`, `before?`, `publication_id?`. Widget: [publication](/docs/developer/mcp/apps#publication). |
+| `read_publication` | Read | One publication in full, as its approval link and its draft editor show it: the exact words, media, target, account options, schedule, delivery state and what it waits on, plus the agent that wrote it. Inputs: `campaign_id`, `publication_id`. Widget: [publication](/docs/developer/mcp/apps#publication). |
+| `read_blocked_task` | Read | One Kanban task that is blocked on the owner, as its Approvals card shows it: the question in plain words, the options and form questions it offers, the open `block.event` an answer must match, its thread and linked previews. Inputs: `board`, `task_id`. |
+| `list_saved_publications` | Read | A campaign's saved publications as oma-agent stores them (every status, newest first), one page at a time. Inputs: `campaign_id`, `before?`. |
+| `read_publication_calendar` | Read | Every campaign's saved publications by when each goes (or went) live, as Console's Calendar shows them, plus open ones with no time yet (`basis`: scheduled, published, unscheduled or blocked). Inputs: `start?`, `end?`, `week?`, `campaign?`. Widget: [calendar](/docs/developer/mcp/apps#calendar). |
+| `approve_publication` | Write, destructive, open world | Approve a draft waiting for approval at the exact revision you reviewed; OMA's publisher then sends it to the network at its release time (or at once when it has none). Inputs: `campaign_id`, `publication_id`, `revision`, `schedule_version?`, `account_id?`. |
+| `post_publication_now` | Write, destructive, open world | Approve (if pending) and send a publication to its network right away instead of at its release time. Inputs: `campaign_id`, `publication_id`, `revision`, `schedule_version`, `status`. |
+| `edit_publication` | Write | Change a draft's words (and title, where the platform has one) without approving it. Inputs: `campaign_id`, `publication_id`, `revision`, `text`, `title?`. |
+| `edit_and_approve_publication` | Write, destructive, open world | Save new words for a draft and approve exactly that edit in one step, as Console's "Save and approve" does; the publisher then sends it to the network. Inputs: `campaign_id`, `publication_id`, `revision`, `text`, `title?`, `account_id?`. |
+| `schedule_publication` | Write | Move a publication's release time (a draft, one waiting for approval, or an approved one not yet going out; only where `scheduleEditable` is true). Inputs: `campaign_id`, `publication_id`, `revision`, `schedule_version`, `status`, `scheduled_at`. |
+| `skip_publication` | Write, destructive | Turn down a draft waiting for approval so it never goes out, optionally saying why so OMA's team learns, and optionally asking the team to make a better one (`remake`, only with a reason). Inputs: `campaign_id`, `publication_id`, `revision`, `why?`, `note?`, `remake?`. |
+| `delete_publication` | Write, destructive | The reviewer's no: delete a publication so it never goes out (only before the publisher claims it). Inputs: `campaign_id`, `publication_id`, `revision`, `reason?`. |
+| `restore_publication` | Write | Put back a publication the owner skipped, deleted or cancelled (from History); it waits for approval again. Inputs: `campaign_id`, `publication_id`. |
+| `mark_publication_posted` | Write | For a "you post" publication (`delivery: "person"`): tell OMA the owner posted it themselves, with the post's link when known so OMA tracks replies to it. Inputs: `campaign_id`, `publication_id`, `revision`, `url?`. |
+| `read_listing_account` | Read | The sign-in OMA keeps for a directory listing (its email, who made it, whether it is signed in), and whether the directory needs the owner's password (see answer_listing_account). Inputs: `campaign_id`, `publication_id`. |
+| `answer_listing_account` | Write | For a directory listing held on `needsPassword`: let OMA reset the password of the owner's existing account there through the inbox. Inputs: `campaign_id`, `publication_id`, `revision`, `reset`. |
+| `answer_publication_questions` | Write | For a listing held on `needsInput`: answer every question its form asks (keys are the exact questions from `needsInput.questions`). Inputs: `campaign_id`, `publication_id`, `revision`, `answers`. |
+| `finish_publication_person_step` | Write | Tell the publisher the step it asked a person to do in its browser (`personStep`, such as a CAPTCHA) is done, so it carries on. Inputs: `campaign_id`, `publication_id`, `revision`. |
+| `retry_publication` | Write, open world | Send a blocked delivery's same approved copy again, now or at `scheduled_at`. Inputs: `campaign_id`, `publication_id`, `revision`, `result_digest`, `scheduled_at?`. |
+| `drop_publication` | Write, destructive | Give up on a blocked delivery so it never goes out and the campaign can fill its place. Inputs: `campaign_id`, `publication_id`, `revision`, `result_digest?`, `block_event?`. |
+| `unapprove_publication` | Write | Undo a person's approval while nothing has gone out yet; the publication waits for approval again. Inputs: `campaign_id`, `publication_id`, `revision`, `schedule_version`. |
+| `read_publisher_browser` | Read, open world | The publisher's open browser tab while it waits on a person's step (a CAPTCHA or sign-in): its page URL, the reason, the picture size and, with include_image, a screenshot as a data: URL. Inputs: `campaign_id`, `target_id`, `include_image?`. |
+| `act_in_publisher_browser` | Write, open world | Click, drag, type, press a key or scroll in the publisher's open tab during a person's step, then get the new picture back. Inputs: `campaign_id`, `target_id`, `action`, `include_image?`. |
+| `list_kanban_tasks` | Read | Kanban tasks across every workspace board (or one board), grouped by status. Inputs: `board?`. Widget: [tasks](/docs/developer/mcp/apps#tasks). |
+| `read_kanban_task` | Read | One Kanban task: description, latest update, why it is blocked, its comments and its runs (newest first; read one with read_task_run). Inputs: `board`, `task_id`. Widget: [tasks](/docs/developer/mcp/apps#tasks). |
+| `read_task_run` | Read | One run of a Kanban task with its thinking trace: what the agent thought, said, and which tools it called, step by step. Inputs: `board`, `task_id`, `run`, `full_steps?`. |
+| `comment_on_task` | Write | Post a comment on a Kanban task as the owner (1–4,000 characters); the task's agent reads it. Inputs: `board`, `task_id`, `comment`. |
+| `answer_blocked_task` | Write | Answer a Kanban task that is blocked on the owner, with one of its offered options (index into `block.options`) or the owner's own instructions; the task then continues. Inputs: `board`, `task_id`, `block_event`, `option?`, `instructions?`. |
+| `stop_kanban_task` | Write | Stop a running or queued Kanban task; it then waits in Approvals until the owner says how to continue. Inputs: `board`, `task_id`. |
+| `complete_kanban_task` | Write | Mark a Kanban task done. Inputs: `board`, `task_id`. |
+| `archive_kanban_task` | Write, destructive | Archive a Kanban task so it leaves the boards. Inputs: `board`, `task_id`. |
+| `list_asset_library` | Read | Everything agents made for the owner to review (pages, images, videos, documents), by campaign, newest first, as each campaign's Assets tab in Console lists them, with signed links to view each (valid 12 hours, relative to Console). Inputs: `campaign?`. Widget: [assets](/docs/developer/mcp/apps#assets). |
+| `read_library_asset` | Read | One asset at its newest version (or `version`): its type, files with signed links, the publications that use it and their status, and its versions. Inputs: `campaign`, `name`, `version?`. |
+| `get_asset_preview_link` | Read | A fresh signed link to view one asset version in a browser (valid 12 hours, no sign-in needed), as Console's preview modal uses, with the asset's versions. Inputs: `campaign`, `name`, `version?`. |
+| `read_preview_file` | Read | The contents of one file of an asset version (its page's HTML, a script, an image…), as the signed preview link serves it. Inputs: `campaign`, `name`, `version?`, `path?`, `include_binary?`. |
+| `read_upload` | Read | One file the owner gave at onboarding (shown on the Assets page): its name, type, size, and its contents (text as text; other files as base64 only with include_binary). Inputs: `upload_id`, `include_binary?`. |
+
+## Workspace
+
+The brand, its knowledge and assets, the playbook, generated assets and page design. 11 tools, in `tools/workspace.ts`.
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `read_brand` | Read | Read the brand every campaign shares (or one brand by id): name, description, the full brand knowledge in Markdown, who it is for, what sets it apart, links, channels, competitors, research documents, its playbooks and the campaigns that follow them. Inputs: `brand_id?`. |
+| `read_playbook` | Read | Read the playbook (marketing strategy in Markdown) every campaign follows, or one playbook by id, with its revision for update_playbook, its brand, and each campaign's approval setting (what waits for the owner's OK). Inputs: `playbook_id?`. |
+| `read_brand_document` | Read | Read one of the brand's research documents (Markdown), such as a competitor report. Inputs: `brand_id`, `document_id`. |
+| `read_brand_assets` | Read | List the brand's colours, logos, icons, images, screenshots and fonts, the files the owner gave at onboarding, and the assets OMA's agents generated (newsletters, landing pages…). Inputs: `brand_id?`. |
+| `read_brand_file` | Read | Read one saved brand file: a brand asset by assetId or a legacy logo preview by logo name, both from read_brand_assets. Inputs: `brand_id`, `asset_id?`, `logo?`, `include_content?`. |
+| `update_brand` | Write | Change the brand's name and description (what you sell). Inputs: `brand_id`, `revision`, `name`, `description`, `knowledge_base?`. |
+| `update_brand_knowledge` | Write | Replace the brand knowledge (Markdown: audience, positioning, voice, proof points…) that every campaign's agents read. Inputs: `brand_id`, `revision`, `knowledge_base`. |
+| `update_playbook` | Write | Replace the playbook's strategy (Markdown) every campaign follows. Inputs: `playbook_id`, `revision`, `strategy`. |
+| `delete_generated_asset` | Write, destructive | Delete one version of an asset OMA's agents generated (a newsletter, landing page…), or the whole asset when no version is given. Inputs: `campaign`, `name`, `version?`. |
+| `read_page_design` | Read | Read the agent-designed visual page (an OpenUI program) saved for a brand overview, playbook, research document or campaign plan, and whether a design is being generated now. Inputs: `kind`, `id`, `document_id?`, `content_hash?`. |
+| `design_page` | Write | Have OMA's agent design (or redesign) the visual page for a brand overview, playbook, research document or campaign plan from its saved Markdown. Inputs: `kind`, `id`, `document_id?`, `content_hash?`, `reuse_existing?`, `retry_hint?`, `wait_seconds?`. |
+
+## Settings
+
+Agents and their model, providers, channels, external MCP servers, apps, hosting, the Console address and MCP integrations. 46 tools, in `tools/settings.ts`.
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `read_time_zone` | Read | Read the owner's time zone, which OMA and every campaign use for dates, schedules and post times. No inputs. |
+| `set_time_zone` | Write | Change the owner's time zone (an IANA name such as Asia/Kathmandu) for OMA and every campaign role at once. Inputs: `timezone`. |
+| `read_agent_model` | Read | Read the model OMA's two built-in agents (default and maintenance) use: provider, model id, base URL, reasoning effort and speed, the Composio MCP URL, and whether a Composio key is saved (keys are never returned). No inputs. |
+| `read_model_catalog` | Read | List the model providers and models this installation's agents can use, how each provider signs in (api_key, keyless or account), whether it is signed in, and the speeds each model supports. Inputs: `refresh?`. |
+| `save_agent_model` | Write | Set the provider and model both built-in agents use, and optionally the Composio MCP URL, then sync both agents. Inputs: `revision`, `provider`, `model_id`, `base_url?`, `reasoning_effort?`, `speed?`, `composio_url?`. |
+| `start_provider_sign_in` | Write, open world | Start signing the agents in to a model provider account (providers whose auth is "account" and canSignIn in read_model_catalog). Inputs: `provider`. |
+| `check_provider_sign_in` | Write, open world | Poll a provider account sign-in started with start_provider_sign_in: pending, approved, denied, expired, cancelled or error. Inputs: `provider`, `session_id`. |
+| `cancel_provider_sign_in` | Write | Cancel a provider account sign-in started with start_provider_sign_in. Inputs: `session_id`. |
+| `disconnect_provider` | Write, destructive | Sign the agents out of a model provider account. Inputs: `provider`. |
+| `read_channels` | Read | Read the messaging channels the owner chats with OMA on (Telegram, Slack, WhatsApp, Discord, Signal, Google Chat): whether each is configured, enabled and connected, allowed users, which fields are saved (secrets are never returned), known chats, and which agent profile answers each chat. No inputs. |
+| `set_channel_enabled` | Write | Turn a configured messaging channel on or off. Inputs: `platform`, `enabled`. |
+| `save_channel_connection` | Write | Update a messaging channel: who may message OMA, and its non-secret fields (whatsapp_cloud phoneNumberId; signal httpUrl, account; google_chat subscriptionName). Inputs: `platform`, `allowed_users`, `values?`. |
+| `set_chat_route` | Write | Choose which agent profile answers one known chat (read_channels chats and profiles), or clear it with profile null. Inputs: `platform`, `chat_id`, `expected_profile`, `profile`. |
+| `start_whatsapp_link` | Write, open world | Start linking a personal WhatsApp account to OMA. Inputs: `reset?`. |
+| `read_whatsapp_link` | Read | Check a WhatsApp link started with start_whatsapp_link: its state (starting, waiting, connected, error, expired, cancelled) and the current QR code. Inputs: `pairing_id`. |
+| `finish_whatsapp_link` | Write | Apply a connected WhatsApp link so OMA starts answering on it, or cancel a pending link. Inputs: `pairing_id`, `action`. |
+| `read_console_url` | Read | Read the public URL this Console is reached at, and whether the host has applied it. No inputs. |
+| `set_console_url` | Write, destructive | Change the public URL this Console is reached at (scheme and host only, such as https://oma.example.com). Inputs: `url`. |
+| `read_hosting` | Read | Read how this OMA installation is reached: hosting mode (local, direct, external, tunnel, managed-tunnel, public-http), Console URL, whether it is applied, connector state, public-access confirmation, and any change in progress. No inputs. |
+| `change_hosting` | Write, destructive, open world | Preview (plan), apply or resume a hosting change, or confirm public access, as Settings → Hosting does. Inputs: `action`, `mode`, `console_url?`, `acme_email?`, `bind_address?`, `http_port?`, `trusted_proxy_ips?`, `provisioning_url?`, `installation_id?`. |
+| `read_default_agent_tools` | Read | List the local apps the default agent (the one you chat with) can use, whether each is connected, and the revision for set_default_agent_tool. No inputs. |
+| `set_default_agent_tool` | Write | Connect or disconnect one local app for the default agent. Inputs: `revision`, `id`, `connect`. |
+| `list_external_mcps` | Read | List the external MCP servers registered for OMA's agents: name, URL, status, tool count, auth kind and whether OAuth is authorized. No inputs. |
+| `register_external_mcp` | Write | Register a public HTTPS MCP server (port 443) for OMA's agents, with no credentials or with OAuth (then call start_external_mcp_oauth). Inputs: `name`, `url`, `auth?`. |
+| `test_external_mcp` | Write, open world | Connect to a registered external MCP server and list its tools, updating its status and tool count. Inputs: `id`. |
+| `revoke_external_mcp` | Write, destructive | Remove a registered external MCP server and its saved credentials; agents stop using it. Inputs: `id`. |
+| `start_external_mcp_oauth` | Write, open world | Start OAuth for an external MCP registered with auth oauth. Inputs: `id`. |
+| `check_external_mcp_oauth` | Read | Check an OAuth flow started with start_external_mcp_oauth: starting, authorization_required (with the URL), approved or error. Inputs: `id`, `flow_id`. |
+| `list_apps` | Read | List the self-hosted apps OMA can run on this host (WordPress, newsletters, analytics…): what each does, whether it is installed and running, its URL, the install settings it takes, and which campaigns use it. No inputs. |
+| `read_app_settings` | Read | Read an installed app's operator settings (passwords show only whether they are set) and its last configuration result. Inputs: `app_id`. |
+| `save_app_settings` | Write | Change an installed app's settings, by field name from read_app_settings; null clears a value. Inputs: `app_id`, `deployment_id`, `values`. |
+| `read_app_domains` | Read | Read an app's public routes and the custom domains on each, with public-access confirmation and the revision change_app_domain needs. Inputs: `app_id`. |
+| `change_app_domain` | Write, destructive, open world | Add or remove a custom domain on an app's public route, or confirm a domain's public access works. Inputs: `app_id`, `action`, `route`, `host`, `revision?`. |
+| `plan_app_change` | Write | Preview an app change: initialize the app host (init), install an app, start/stop/restart/remove a deployment, or turn the Camofox browser on or off (camofox). Inputs: `action`, `app_id?`, `deployment_id?`, `settings?`, `enabled?`. |
+| `confirm_app_change` | Write, destructive | Run a change planned with plan_app_change. Inputs: `plan_id`. |
+| `read_app_operation` | Read | Read the status and progress of an app change started with confirm_app_change. Inputs: `operation_id`. |
+| `read_camofox` | Read | Read whether the Camofox browser the agents use for sign-ins and forms is enabled, running and healthy. No inputs. |
+| `read_wordpress_brand` | Read | Preview what applying the brand would set on the OMA-managed WordPress site: name, tagline, colours, fonts, logo, warnings and the deployment. No inputs. |
+| `apply_wordpress_brand` | Write | Apply the brand (colours, fonts, logo, name) to the OMA-managed WordPress site by rebuilding its theme. Inputs: `deployment_id`. |
+| `read_profile` | Read | Read the installation owner's account: id and email. No inputs. |
+| `list_mcp_integrations` | Read | List the MCP integrations saved on the owner's account (the /api/v1 mcp-integrations resource): name, URL, transport, enabled, auth type and whether credentials are saved. Inputs: `limit?`, `offset?`. |
+| `read_mcp_integration` | Read | Read one MCP integration saved on the owner's account. Inputs: `integration_id`. |
+| `add_mcp_integration` | Write | Save an MCP integration on the owner's account (the /api/v1 mcp-integrations resource). Inputs: `name`, `url`, `transport?`, `is_enabled?`, `auth?`. |
+| `update_mcp_integration` | Write | Change an MCP integration's name, URL, transport or enabled state, or clear its credentials with auth none. Inputs: `integration_id`, `name?`, `url?`, `transport?`, `is_enabled?`, `auth?`. |
+| `remove_mcp_integration` | Write, destructive | Delete an MCP integration and its saved credentials from the owner's account. Inputs: `integration_id`. |
+| `read_health` | Read | Check that Console is up and its database is ready (the /health and /health/ready checks), and whether OMA's agent workspace answers. No inputs. |
+
+## Onboarding
+
+Project setup, the first session and its plan, onboarding file uploads, and the older onboarding flow. 20 tools, in `tools/onboarding.ts`.
+
+| Tool | Access | What it does |
+| --- | --- | --- |
+| `read_onboarding_status` | Read | Read where the owner is in setup: whether the agents' model still needs choosing (agent setup), the saved project link, description and files, whether delivery to oma-agent needs a retry, any question the setup run is waiting on (answer it with answer_project_setup_question), and `next`, the Console screen setup continues on. No inputs. |
+| `read_onboarding_progress` | Read | Read onboarding research and plan progress, as the progress and plan screens show it: the phase (starting, researching, review, launching, saved), each research step, the feed, launch progress, the plan's campaign ids, whether a revision is running, and the findings each finished step saved. Inputs: `detail?`. |
+| `read_onboarding_report` | Read | Read the full Markdown report a finished onboarding research step saved (findings with `report: true` in read_onboarding_progress): brand profile, market report, search foundation, own posts, or the playbook. Inputs: `step`. |
+| `read_onboarding_post_image` | Read | Read one image of the brand's own posts collected during onboarding research (named in a posts finding's previews in read_onboarding_progress). Inputs: `platform`, `post`, `file`, `includeContent?`. |
+| `start_project_setup` | Write, open world | Start onboarding from the owner's website or GitHub repository link, a few words describing the business (when there is no link), or files alone. oma-agent then researches the brand, its market and its public posts, and drafts campaigns. Inputs: `projectLink?`, `files?`. |
+| `retry_project_setup` | Write, open world | Send the saved project link, description and files to oma-agent again, when read_onboarding_status shows needsRetry (the agent didn't take it) or start_project_setup returned started: false. No inputs. |
+| `answer_project_setup_question` | Write | Answer the question (or approval) the project setup run is waiting on. Inputs: `kind`, `id`, `generation`, `answer`. |
+| `skip_project_setup` | Write | Skip onboarding and go straight to Campaigns without a project link. No inputs. |
+| `confirm_onboarding_plan` | Write, destructive | Confirm the drafted onboarding plan (phase review, not revising, in read_onboarding_progress). oma-agent then sets up the plan's campaigns paused, ready to resume once their tools are connected. Inputs: `leaveOut?`. |
+| `request_onboarding_plan_changes` | Write | Ask oma-agent to revise the onboarding plan before it is confirmed, such as dropping a channel or "Add a campaign: …". Inputs: `changes?`, `files?`. |
+| `steer_onboarding_plan_revision` | Write | Give the plan revision that is running (read_onboarding_progress shows revising: true) more guidance, so it changes course without waiting for it to finish. Inputs: `text?`, `files?`. |
+| `upload_onboarding_file` | Write | Save one file about the business (up to 6 MB, as base64) with the onboarding files, where brand research reads it and Brand · Assets lists it. Inputs: `name`, `type?`, `contentBase64`. |
+| `start_onboarding_file_upload` | Write | Start saving an onboarding file too big for upload_onboarding_file (up to 1 GB), sent in parts. Inputs: `name`, `type?`, `size`. |
+| `upload_onboarding_file_part` | Write | Send one part (up to 6 MB, as base64) of a file started with start_onboarding_file_upload, at the offset oma-agent last reported as `received`. Inputs: `id`, `offset`, `contentBase64`. |
+| `read_legacy_onboarding` | Read | Read the agent onboarding backup (the earlier conversation-led setup at /onboarding-backup): the questions and answers so far and its step (intro, running with a question, failed, ready, or closed). No inputs. |
+| `start_legacy_onboarding` | Write | Start (or resume after a failure) the agent onboarding backup's conversation, where oma-agent asks setup questions one at a time. No inputs. |
+| `refresh_legacy_onboarding` | Write | Check the agent onboarding backup's run for its next question or result, as the backup screen polls. No inputs. |
+| `answer_legacy_onboarding_question` | Write | Answer the agent onboarding backup's current question (step.question in read_legacy_onboarding). Inputs: `id`, `generation`, `answer`. |
+| `finish_legacy_onboarding` | Write | Close the agent onboarding backup once its step is ready, and open Campaigns. No inputs. |
+| `skip_legacy_onboarding` | Write | Skip the agent onboarding backup's conversation (its Skip setup button) and open Campaigns. No inputs. |

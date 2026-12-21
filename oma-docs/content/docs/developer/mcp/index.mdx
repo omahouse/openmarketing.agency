@@ -1,0 +1,116 @@
+---
+title: MCP server
+description: How OMA's MCP server works, how keys and scopes gate it, and how to add a tool.
+---
+
+The Console serves an MCP server at `/mcp`, so an AI client can do everything a signed-in owner can do in the Console. This section is for people who change it. To connect a client, see [Connect OMA to AI clients](/docs/user/mcp-clients).
+
+- [MCP tool reference](/docs/developer/mcp/tools) lists every tool.
+- [MCP Apps](/docs/developer/mcp/apps) shows the widgets MCP Apps hosts render for tool results, and how the Console chat hosts apps from other servers.
+
+## The endpoint
+
+`/mcp` (`app/mcp/route.ts`) is a stateless [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#streamable-http) endpoint. It doesn't use MCP sessions: every `POST` builds a fresh server for that request's key, and `GET` and `DELETE` answer `405 Method Not Allowed`.
+
+| Check | Answer when it fails |
+| --- | --- |
+| A browser request's `Origin` is the Console's own address or `localhost` | `403 Forbidden` |
+| `Authorization: Bearer <key>` names a key that exists, isn't revoked and hasn't expired | `401 Unauthorized`, with `WWW-Authenticate` |
+| The method is `POST` | `405 Method Not Allowed` |
+| The key made fewer than 300 calls in the last minute | `429 Too Many Requests` |
+
+The server is off until the owner turns it on in **Settings → AI clients** or with `oma mcp enable`.
+
+## Keys and scopes
+
+A key is `sk-oma-<16-character id>-<43-character secret>`. Keys made before the `sk-oma-` prefix read `oma_mcp_<id>_<secret>` and keep working. Only a SHA-256 digest of the secret is stored.
+
+| Key | Scopes | Tools it gets |
+| --- | --- | --- |
+| Full access | `oma:read`, `oma:write` | Every tool |
+| Read only | `oma:read` | Read tools only; write tools aren't registered, so the client never sees them |
+
+Keys can expire after 7, 30, 90 or 365 days, or never (`expires_at`, schema version 14). An owner may have 50 active keys; revoked and expired keys don't count.
+
+Only the signed-in owner manages keys: in the Console through `/api/settings/mcp-keys`, or on the host with `oma mcp key create|list|revoke`, which runs `scripts/owner-bootstrap.ts` with `docker exec`. No MCP tool creates or revokes keys, so a leaked key can't make more keys or lock the owner out.
+
+## Secrets stay out of MCP
+
+No tool takes or returns an API key, token or password. A secret in a tool argument reaches the client's model provider, its transcripts and every other tool in that chat. So:
+
+- Inputs have no secret fields: no provider or Composio keys, campaign model keys, product passwords, channel tokens, header credentials, MCP integration credentials, app passwords or listing passwords.
+- A call that would set one fails with `secret_in_console` (`422`), and its message names the Console page where the owner enters it.
+- Results never include a stored secret. `read_listing_account`, for example, replaces the password with a note.
+- Sign-ins that open a link still work: Composio, provider accounts and external MCP OAuth. The secret goes to the browser, not the chat.
+
+Keep this rule when you add a tool. The user side is in [Secrets stay out of chat](/docs/user/mcp-clients#secrets-stay-out-of-chat).
+
+## Where the code lives
+
+All paths are under `oma-console/`.
+
+| Path | What it holds |
+| --- | --- |
+| `app/mcp/route.ts` | The `/mcp` route. |
+| `lib/server/mcp/server.ts` | Request handling: the checks above, then a server per request with only the tools the key's scopes allow. It declares the MCP Apps extension (`io.modelcontextprotocol/ui`) and registers the widgets those tools use. |
+| `lib/server/mcp/keys.ts`, `keys-http.ts` | Key creation, verification, expiry and revocation, and the Console's key routes. |
+| `lib/server/mcp/registry.ts` | `defineTool`, the `ToolArea` type, `McpToolError` and helpers that call Console code as the owner. |
+| `lib/server/mcp/tools/*.ts` | One file per Console area: `chat`, `campaigns`, `approvals`, `workspace`, `settings`, `onboarding`. `tools/index.ts` joins them and rejects duplicate names. |
+| `lib/server/mcp/apps/` | The MCP Apps widgets. See [MCP Apps](/docs/developer/mcp/apps). |
+| `scripts/owner-bootstrap.ts` | Host-only key commands for `oma mcp key`. |
+
+## Add a tool
+
+Each area file exports `area: ToolArea`, with a `tools` list and an optional `excluded` map. Define a tool with `defineTool`:
+
+```ts
+const setTimeZone = defineTool({
+  name: "set_time_zone",                // snake_case, unique across all areas
+  title: "Set time zone",
+  description: "Change the owner's time zone (an IANA name such as Asia/Kathmandu) for OMA and every campaign role at once.",
+  access: "write",                      // "read" for every key, "write" needs oma:write
+  idempotent: true,                     // also: destructive, openWorld
+  input: { timezone: z.string().min(1).max(64) },
+  covers: ["route:app/api/settings/time-zone/route.ts#POST"],
+  run: (input, context) => callConsoleHandler(ownerTimeZoneResponse, context, { path: "/api/settings/time-zone", body: input }),
+});
+```
+
+- Call the same `lib/server` functions the server action, route handler or page uses. Don't copy their logic, so checks such as revisions and validation stay the same.
+- Write the `description` for the model that calls the tool: what it does, when to use it, and which ids it needs and where to find them.
+- Throw `McpToolError` with the same message the Console shows the owner. `unwrapResult` turns an `{ error }` or `{ ok: false }` result into that error. Call `refreshConsole(...)` after a write so open Console pages update.
+- Mark anything that publishes, deletes or can't easily be undone as `destructive: true`, and anything that reaches outside OMA as `openWorld: true`.
+- Set `app` to show a widget for the result. See [MCP Apps](/docs/developer/mcp/apps#show-a-widget-for-a-tool).
+- Add the tool to the [tool reference](/docs/developer/mcp/tools).
+
+### Covers and the parity test
+
+`covers` lists the Console entry points a tool stands for, as ids:
+
+- `action:app/actions/<file>.ts#<export>` for a server action
+- `route:app/api/<path>/route.ts#<METHOD>` for a route handler method
+- `page:app/<path>/page.tsx` for a page
+
+A pattern ending in `**` matches every id that starts with it.
+
+`tests/mcp-parity.test.ts` lists every server action, route handler method and page under `app/`. It fails when one of them is neither in a tool's `covers` nor in an area's `excluded` map. An exclusion needs a reason of at least ten characters, for example the key-management routes and the `/mcp` endpoint itself. The test also fails when a `covers` or `excluded` entry points at something that no longer exists, and checks that tool names are unique and every tool has a description and at least one cover.
+
+So when you add a Console feature, add a tool for it in the same change, or exclude it with a reason.
+
+## Test it
+
+From `oma-console/`:
+
+```sh
+node --import tsx --test --test-concurrency=1 tests/mcp-*.test.ts
+```
+
+| Test | What it covers |
+| --- | --- |
+| `tests/mcp-server.test.ts` | The endpoint's checks, keys, scopes and rate limit |
+| `tests/mcp-parity.test.ts` | Every Console entry point has a tool or a reason |
+| `tests/mcp-docs.test.ts` | The [tool reference](/docs/developer/mcp/tools) lists exactly the registered tools |
+| `tests/mcp-apps.test.ts` | Widgets, their resources and the tools they call |
+| `tests/mcp-<area>.test.ts` | Each area's tools against a fake Workspace |
+| `tests/mcp-settings-ui.test.ts` | The **Settings → AI clients** page |
+| `tests/mcp-keys-migration.test.ts`, `tests/mcp-key-expiry-migration.test.ts` | Key table upgrades |

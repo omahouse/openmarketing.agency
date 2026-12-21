@@ -160,28 +160,6 @@ Any client that supports MCP's Streamable HTTP transport can connect. Configure:
 
 The server is stateless and doesn't use MCP sessions. `GET` and `DELETE` on `/mcp` answer `405 Method Not Allowed`.
 
-## Widgets
-
-Some OMA tools come with a widget: an interactive view of the result that a client supporting [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (the `io.modelcontextprotocol/ui` extension) shows next to the tool's answer. Whether your client shows widgets depends on the client; check its documentation. Claude and ChatGPT are MCP Apps hosts, but their web apps can't connect to OMA yet (see [Web connectors](#web-connectors)).
-
-A client without MCP Apps shows the same text answer as before. The server sends the widget link and a `structuredContent` copy of the result to every client, and such a client ignores them.
-
-| Widget | Tools that show it | What you see | What you can do | Buttons that need a full-access key |
-| --- | --- | --- | --- | --- |
-| Publication | `read_publication`, `read_reply_publication`, `list_approvals` | One publication as it will go out: network, status, account, release time, the post it replies to, text, media and why the agent wrote it. `list_approvals` shows the queue in **To approve** and **Needs you**. | Approve, edit and approve, skip with reasons (and ask for a better one), set or change the release time, choose the account to post from. In the queue, answer a blocked task with one of its options. | All of them. **View the live post** and **Open in Console** work with any key. |
-| Campaigns | `list_campaigns` | Each campaign with its status, brand, mode, task counts, tools and drafts waiting for approval. | **Open** a campaign in place to see its goals, plan, team, blocked tasks and tools to connect. **Ask OMA about it** sends your client's chat a message asking how the campaign is doing and what needs you. | None. |
-| Analytics | `read_campaign_analytics`, `read_campaign_progress` | Charts of the campaign's measurements, or its progress: tasks by status, scheduled jobs, recent publications and budget warnings. | Pick **Last 7 days**, **Last 28 days**, **Last 90 days** or **All time** (analytics only), and **Refresh**. | None. |
-| Calendar | `read_publication_calendar` | Publications by day, and those with no time yet or waiting on you. | Move to the **Previous week**, **This week** or **Next week**. **Reschedule** or **Set a time** for a draft, a publication waiting for approval or an approved one. | **Reschedule** and **Set a time**. |
-| Tasks | `list_kanban_tasks`, `read_kanban_task` | Kanban tasks grouped by status, or one task with its thread. | **Open** a task in place, **Comment** to its agent, and answer a blocked task with one of its options or your own words (**Send as answer**). | **Comment** and the answers. |
-| Assets | `list_asset_library` | A gallery of what the agents made, with version and status. | Filter by campaign. **Open** an asset: OMA makes a fresh preview link (valid 12 hours) and your client opens it. | None. |
-| Campaign tools | `read_campaign_tools`, `refresh_campaign_tools` | Each of the campaign's tools as **Connected**, **Instant** or **Not connected**, and where it connects from. | **Sign in** to a Composio app: your client opens the sign-in page (the link works for about 10 minutes). Then select **Check again**. | **Sign in** and **Check again**. With a read-only key, `refresh_campaign_tools` isn't available, so only `read_campaign_tools` shows the widget. |
-
-A button in a widget calls an OMA tool with your client's key, so it passes the same checks as a call from the AI, including scopes and revision checks. With a read-only key, widgets hide the buttons that change something. Your client may ask you to confirm before a widget calls a tool or opens a link.
-
-Widgets load nothing from the internet: their code is built into OMA. Asset pictures and the **Open in Console** buttons need your Console's address, which OMA reads from `OMA_APP_URL` (set from `console.url`, see [environment variables](/docs/user/environment-variables#console-container)). Without it, assets show without pictures, **Open in Console** is hidden, and opening an asset may tell you to open it in the Console instead.
-
-The Console's own chat can also show widgets, from the MCP servers your agents use. See [Apps in the chat](/docs/user/console#apps-in-the-chat).
-
 ## Reach OMA from another computer
 
 `http://localhost:3000/mcp` works only on the computer that runs OMA. A client on another computer, or a hosted service, needs your Console's public address. Set one up with a [hosting mode](/docs/user/hosting-modes), then run `oma mcp` again to get the new endpoint.
