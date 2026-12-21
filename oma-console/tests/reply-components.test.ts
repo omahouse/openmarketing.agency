@@ -225,6 +225,16 @@ test("A draft that waits for the person gets Approvals' card in the chat, and th
   assert.match(inChat, /aria-label="Waiting for your OK" aria-busy="true"/, "the rows wait for the workspace's read");
 });
 
+test("a platform to connect shows as a card with Connect to the campaign's Tools, in the platform's colour", () => {
+  const source = 'root = Card([c, s])\nc = ConnectChannel("instagram", "social-community")\ns = TextContent("Your post is saved as a draft, so nothing is lost.", "small")';
+  const html = renderToStaticMarkup(createElement(ReplyView, { source, streaming: false }));
+  assert.match(html, /<section class="rb-connect" style="--rb-accent:#f00276" aria-label="Connect Instagram">/);
+  assert.match(html, /<p><strong>Connect Instagram<\/strong> — so OMA can post for you\.<\/p>/);
+  assert.match(html, /aria-label="Not now: hide Connect Instagram"/);
+  assert.match(html, /<a class="rb-connect-go" href="\/campaigns\/social-community\?view=tools">Connect<\/a>/);
+  assert.match(html, /Your post is saved as a draft, so nothing is lost\./);
+});
+
 test("a source opens its Console page or its web page, and one with no link is plain text", () => {
   assert.deepEqual(sourceLink("/brand/playbook"), { href: "/brand/playbook", inside: true });
   assert.deepEqual(sourceLink("https://example.com/a"), { href: "https://example.com/a", inside: false });

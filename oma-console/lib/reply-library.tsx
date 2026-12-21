@@ -14,7 +14,7 @@ import type { ComponentType, ReactNode } from "react";
 import { z } from "zod/v4";
 
 import {
-  CampaignBlock, CampaignsBlock, ComingUpBlock, listIcons, NeedsYouBlock, ReplyCallout, ReplyCard, ReplyFollowUps, ReplyHeader,
+  CampaignBlock, CampaignsBlock, ComingUpBlock, ConnectChannelBlock, listIcons, NeedsYouBlock, ReplyCallout, ReplyCard, ReplyFollowUps, ReplyHeader,
   ReplyList, ReplySections, ReplySteps, ReplyTags, ReplyText, WaitingBlock, WentOutBlock,
 } from "@/components/reply-blocks";
 import { AssetBlock, PublicationBlock, ReplyCode, ReplyGallery, ReplyQuote, ReplyTabs, ReplyVideo } from "@/components/reply-media";
@@ -352,6 +352,15 @@ const Campaigns = defineComponent({
   component: () => <CampaignsBlock />,
 });
 
+const ConnectChannel = defineComponent({
+  name: "ConnectChannel",
+  description: "A platform OMA can't post to until the person connects it, as a card with Connect that opens the campaign's "
+    + "Tools. Use it when posting or approving waits on that connection, such as \"publish it\" while Instagram isn't "
+    + "connected; say why in a sentence above it. platform is the platform's ID, such as \"instagram\" or \"linkedin\".",
+  props: z.object({ platform: slug.describe("The platform's ID, such as \"instagram\"."), campaign: campaignId }),
+  component: ({ props }) => <ConnectChannelBlock platform={props.platform} campaign={props.campaign} />,
+});
+
 /* Structure */
 
 /** The small parts a slide, a stack or an accordion row holds. */
@@ -364,7 +373,7 @@ const innerContent = [
 const partContent = [
   CardHeader, InlineHeader, TextContent, MarkDownRenderer, Callout, TextCallout, ListBlock, Steps, TagBlock, Tag, EntityList, Text,
   IconText, Metric, Separator, Buttons, IconButton, Quote, CodeBlock, d.Kpis, Chart, Video, Gallery, Asset, Publication,
-  WentOut, ComingUp, Waiting, NeedsYou, Campaign, Campaigns,
+  WentOut, ComingUp, Waiting, NeedsYou, Campaign, Campaigns, ConnectChannel,
 ];
 
 const SectionItem = defineComponent({
@@ -482,7 +491,7 @@ export const replyLibrary = createLibrary({
     { name: "Buttons", components: ["Button", "Buttons", "IconButton"] },
     { name: "Numbers", components: ["Kpis", "Kpi", "Trend", "Progress", "Split", "States", "Chart", "TimeSeries", "Bars", "Series", "Reference", "Marker", "Donut", "Funnel", "Leaderboard", "Goal", "Table", "Column"] },
     { name: "Media", components: ["Video", "Gallery", "Asset", "Publication"] },
-    { name: "Workspace facts", components: ["WentOut", "ComingUp", "Waiting", "NeedsYou", "Campaign", "Campaigns"] },
+    { name: "Workspace facts", components: ["WentOut", "ComingUp", "Waiting", "NeedsYou", "Campaign", "Campaigns", "ConnectChannel"] },
     { name: "Structure", components: ["Card", "SectionBlock", "SectionItem", "Tabs", "TabItem", "Accordion", "AccordionItem", "Carousel", "Stack", "FollowUpBlock", "FollowUpItem"] },
   ],
   components: [
@@ -491,7 +500,7 @@ export const replyLibrary = createLibrary({
     d.Kpis, d.Kpi, d.Trend, d.Progress, d.Split, d.States, Chart, d.TimeSeries, d.Bars, d.Series, d.Reference, d.Marker, d.Donut,
     d.Funnel, d.Leaderboard, d.Goal, d.Table, d.Column,
     Video, Gallery, Asset, Publication,
-    WentOut, ComingUp, Waiting, NeedsYou, Campaign, Campaigns,
+    WentOut, ComingUp, Waiting, NeedsYou, Campaign, Campaigns, ConnectChannel,
     SectionBlock, SectionItem, Tabs, TabItem, Accordion, AccordionItem, Carousel, Stack, FollowUpBlock, FollowUpItem,
   ],
 });

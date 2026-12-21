@@ -452,6 +452,23 @@
   .rb-oma > ul > li:has(> .rb-mark) > .rb-row-go { grid-area: go; justify-self: start; }
 }
 
+/* A platform to connect before OMA can post there: a faint wash of the platform's colour, OMA and the platform's mark on
+   a white tile, the ask, × to put it away, and Connect in the platform's colour. */
+.rb-connect { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 18px; align-items: start; box-sizing: border-box;
+  max-width: 314px; min-height: 106px; padding: 18px 40px 14px 18px; border-radius: 16px; background: color-mix(in srgb, var(--rb-accent) 2.5%, #fff); }
+.rb-connect-tile { position: relative; display: grid; grid-row: span 2; place-items: center; width: 56px; height: 44px; border-radius: 12px; background: #fff;
+  box-shadow: 0 0 0 1px rgba(20, 35, 46, 0.06), 0 4px 10px -6px rgba(20, 35, 46, 0.35); }
+.rb-connect-oma { position: absolute; top: 12px; left: 6px; width: 22px; height: auto; }
+.rb-connect-mark { position: absolute; top: 8px; right: 7px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #fff;
+  box-shadow: 0 0 0 1px rgba(20, 35, 46, 0.08); }
+.rb-connect p { margin: 0; color: #7b8088; font-size: 14px; line-height: 22px; }
+.rb-connect p strong { color: #14232e; font-weight: 600; }
+.rb-connect-close { position: absolute; top: 14px; right: 12px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0;
+  border-radius: 6px; background: none; color: #3e4a54; cursor: pointer; }
+.rb-connect-close:hover { background: color-mix(in srgb, var(--rb-accent) 8%, #fff); }
+.rb-connect a.rb-connect-go { grid-column: 2; justify-self: end; margin: 10px -26px 0 0; color: var(--rb-accent); font-size: 14px; font-weight: 600; text-decoration: none; }
+.rb-connect a.rb-connect-go:hover { text-decoration: underline; }
+
 @media (prefers-reduced-motion: reduce) {
   .rb-followups button, .rb-section > summary > svg, .rb-accordion-item h4 button > svg, .rb-button, .rb-list li > button { transition: none; }
 }

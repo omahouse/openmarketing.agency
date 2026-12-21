@@ -17,9 +17,10 @@ import {
 import { useIsStreaming, useTriggerAction } from "@openuidev/react-lang";
 import Link from "next/link";
 import {
-  createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
+  createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode,
 } from "react";
 
+import { objects } from "@/components/design-system";
 import { PlatformMark } from "@/components/native-preview";
 import { PublicationNote } from "@/components/publication-note";
 import { ChatCallout } from "@/components/reply-openui";
@@ -436,4 +437,32 @@ export function CampaignBlock({ campaign }: { campaign: string }) {
     }}
     empty={() => "This campaign isn’t in your workspace."}
     more={found ? { href: campaignPath(campaign), label: `Open ${found.name}` } : undefined} />;
+}
+
+/** Each platform's own colour, for the Connect card's wash and its link; OMA's blue for the rest. */
+const platformAccents: Record<string, string> = {
+  instagram: "#f00276", facebook: "#1877f2", linkedin: "#0a66c2", x: "#14171a", twitter: "#14171a", threads: "#101010",
+  tiktok: "#fe2c55", youtube: "#ff0033", pinterest: "#e60023", reddit: "#ff4500", bluesky: "#1185fe", mastodon: "#6364ff",
+};
+
+/**
+ * A platform OMA can't post to until the person connects it: OMA beside the platform's mark, "Connect Instagram — so
+ * OMA can post for you", and Connect, which opens the campaign's Tools, where accounts are connected. × puts it away.
+ */
+export function ConnectChannelBlock({ platform, campaign }: { platform: string; campaign: string }) {
+  const [closed, setClosed] = useState(false);
+  if (closed) return null;
+  const name = platformName(platform);
+  const accent = platformAccents[platform] ?? "#276392";
+  return <section className="rb-connect" style={{ "--rb-accent": accent } as CSSProperties} aria-label={`Connect ${name}`}>
+    <span className="rb-connect-tile" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={objects.askOma.src ?? undefined} alt="" className="rb-connect-oma" />
+      <span className="rb-connect-mark"><PlatformMark platform={platform} size={14} /></span>
+    </span>
+    <p><strong>Connect {name}</strong> — so OMA can post for you.</p>
+    <button type="button" className="rb-connect-close" aria-label={`Not now: hide Connect ${name}`} onClick={() => setClosed(true)}>
+      <X size={16} strokeWidth={2} aria-hidden="true" /></button>
+    <Link className="rb-connect-go" href={campaignPath(campaign, "tools")}>Connect</Link>
+  </section>;
 }
