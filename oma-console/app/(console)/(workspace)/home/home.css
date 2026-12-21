@@ -54,7 +54,7 @@
 .hm .runtime-chat[data-page] .runtime-messages:not(:has(> :not(.runtime-conversation-empty))) { display: none; }
 /* A new message scrolls into view above the box, not under it. */
 .hm .runtime-chat[data-page] .runtime-messages > * { scroll-margin-bottom: 200px; }
-/* The team lead's answers read like the messages above them; yours sit on the right, in navy. */
+/* The team lead's answers read like the messages above them; yours sit on the right, on pale sea-blue. */
 .hm .runtime-chat[data-page] .runtime-message:not(.from-notification):not(.from-user) { grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; }
 .hm .runtime-chat[data-page] .runtime-message:not(.from-notification):not(.from-user) > strong { color: var(--ds-ink); font-size: 14px; }
 .hm .runtime-chat[data-page] .runtime-message:not(.from-notification):not(.from-user) > :is(p, .doc-chat) {
@@ -72,13 +72,13 @@
 .hm .runtime-chat[data-page] .runtime-message.from-user > strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hm .runtime-chat[data-page] .runtime-message.from-user > :is(p, .doc-chat) {
   max-width: 78%;
-  padding: 11px 16px;
-  border-radius: 20px 20px 6px 20px;
-  background: linear-gradient(180deg, var(--harbor-navy-top) 0%, var(--harbor-navy) 100%);
-  box-shadow: 0 8px 16px -10px var(--harbor-navy-shade);
-  color: var(--ds-paper);
-  font-size: 15.5px;
-  line-height: 1.5;
+  padding: 12px 18px;
+  border-radius: 20px;
+  background: rgba(55, 211, 233, 0.1);
+  box-shadow: none;
+  color: #14232e;
+  font-size: 15px;
+  line-height: 1.45;
 }
 .hm .runtime-chat[data-page] .runtime-message.from-user :is(a, strong, code) { color: inherit; }
 .hm .runtime-chat[data-page] .chat-dock {
