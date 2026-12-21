@@ -326,13 +326,13 @@ For the full flows, see the [architecture guide](docs/architecture.md).
 
 ## ⚡ Quick start
 
-You need a Linux or macOS machine (amd64 or arm64) with **Docker Engine** and **Compose v2**, and an API key for a model.
+You need a Linux or macOS machine (amd64 or arm64) with **Docker Engine** and **Compose v2**, at least 10 GB of free disk space, and an API key for a model.
 
 ### 1. Get the OMA CLI
 
 Use any one of these. They all install the same `oma` binary.
 
-**From npm.** These need Node.js 18 or later on `PATH`, except Deno.
+**From npm.** The `oma` command these install is a small Node.js launcher, so npm, pnpm, Yarn and Bun all need Node.js 18 or later on `PATH`. Deno doesn't need Node.js.
 
 npm
 
@@ -384,11 +384,25 @@ pip, inside a virtual environment
 pip install openmarketing.agency
 ```
 
-**As a standalone download.** Pick a version from the [release index](oma-cli/README.md#install-and-manage), download the archive for your OS and its `SHA256SUMS`, check the checksum, extract it, then run:
+**As a standalone download.** Pick the newest version for your platform from the [release index](oma-cli/README.md#install-and-manage), download the archive for your OS and its `SHA256SUMS`, check the checksum, extract it, then run:
 
 ```sh
 ./oma cli install
 ```
+
+<details>
+<summary>If the install fails or <code>oma</code> is not found</summary>
+
+- **npm as a non-admin user** fails with `EACCES`, because it writes to `/usr/local`. Don't use `sudo`. Set a user prefix with `npm config set prefix ~/.npm-global` and add `~/.npm-global/bin` to `PATH`. On Debian and Ubuntu, the `nodejs` package doesn't include npm; install the `npm` package too.
+- **Yarn 1:** add the folder that `yarn global bin` prints to `PATH`.
+- **pnpm and Bun** add their folder to `PATH` in `~/.bashrc` only. Open a new shell. For login shells and scripts, add the same line to `~/.profile`.
+- **A release less than a day old:** pnpm 11 and later, and recent Deno, skip npm versions published in the last 24 hours. pnpm then installs the previous release; to get the new one, name it: `pnpm add -g openmarketing.agency@X.Y.Z`. Deno stops with an error; add `--minimum-dependency-age=0` to the `deno install` command.
+- **Deno:** keep `deno` on `PATH`. The `oma` command runs it each time.
+- **pip:** `oma` is on `PATH` only while the virtual environment is active. Add the environment's `bin` folder to `PATH`, or use pipx or uv. On Debian and Ubuntu, `python3 -m venv` needs the `python3-venv` package.
+- **pipx and the standalone download:** after `pipx ensurepath` or `./oma cli install`, open a new login shell so `~/.local/bin` is on `PATH`.
+- **The release index:** `versions` lists releases for every platform, and `versionsByPlatform` lists releases published for only some. Take the newest version from either list that covers your platform. Once you have a CLI, `oma cli versions` shows the combined list.
+
+</details>
 
 ### 2. Install and start OMA
 
@@ -400,17 +414,21 @@ oma install
 oma start
 ```
 
+`oma install` downloads a stack bundle of about 2 GiB, unpacks the Agent into this folder and loads the Console image into Docker. Keep at least 10 GB free for it.
+
 ### 3. Open the Console
 
 Open **http://localhost:3000**:
 
-1. Create your account.
+1. Create your account. The password needs at least 10 characters and at most 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol. You can also create the account from the host with `oma register --email you@example.com` ([hosting modes](docs/hosting-modes.md)).
 2. Set up the agents: your model provider, model and API key.
 3. Paste your website or GitHub repo. OMA starts its research.
 4. Review the plan and confirm it.
 
 > [!IMPORTANT]
 > Docker access is root access on the host. Run OMA under a [dedicated account](oma-cli/README.md#run-oma-under-a-dedicated-account), not your everyday login.
+
+To upgrade the `oma` command, use the package manager you installed it with, for example `npm install -g openmarketing.agency@latest` or `pipx upgrade openmarketing.agency`. `oma cli upgrade` upgrades only the standalone download. To upgrade OMA itself, run `oma upgrade` from your OMA folder.
 
 macOS settings, upgrades, a public address and build-from-source steps are in the **[self-hosting guide](docs/self-hosting.md)**.
 

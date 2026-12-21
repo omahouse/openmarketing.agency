@@ -23,6 +23,7 @@ The CLI and the stack have separate versions and separate upgrade commands. See 
   docker compose version
   ```
 
+- At least 10 GB of free disk space. `oma install` downloads a stack bundle of about 2 GiB, stages the Agent in the project folder and loads the Console image into Docker. On a smaller disk it fails with `No space left on device`.
 - An API key for a model provider. You enter it in the Console after the install, not on the command line.
 
 ### Linux
@@ -88,6 +89,14 @@ deno install -g -A -n oma npm:openmarketing.agency
 
 Yarn 2 and later have no global installs; use one of the others. pnpm needs its global bin folder on `PATH` first: run `pnpm setup` once if `pnpm add -g` says it is not.
 
+If the install fails or `oma` is not found:
+
+- **npm as a non-admin user** fails with `EACCES`, because it writes to `/usr/local`. Don't use `sudo`. Set a user prefix with `npm config set prefix ~/.npm-global` and add `~/.npm-global/bin` to `PATH`. On Debian and Ubuntu, the `nodejs` package doesn't include npm; install the `npm` package too.
+- **Yarn 1:** add the folder that `yarn global bin` prints to `PATH`.
+- **pnpm and Bun** add their folder to `PATH` in `~/.bashrc` only. Open a new shell. For login shells and scripts, add the same line to `~/.profile`.
+- **A release less than a day old:** pnpm 11 and later, and recent Deno, skip npm versions published in the last 24 hours. pnpm then installs the previous release; to get the new one, name it: `pnpm add -g openmarketing.agency@X.Y.Z`. Deno stops with an error; add `--minimum-dependency-age=0` to the `deno install` command.
+- **Deno:** keep `deno` on `PATH`. The `oma` command runs it each time.
+
 **From PyPI.** These install the binary directly, with no Python wrapper:
 
 ```sh title="pipx"
@@ -102,7 +111,7 @@ uv tool install openmarketing.agency
 pip install openmarketing.agency
 ```
 
-Prefer pipx or uv: they keep `oma` in its own environment and put it on your `PATH`. Many systems refuse a plain `pip install` into the system Python; with pip, use a virtual environment.
+Prefer pipx or uv: they keep `oma` in its own environment and put it on your `PATH`. After `pipx ensurepath`, open a new login shell. Many systems refuse a plain `pip install` into the system Python; with pip, use a virtual environment. Then `oma` is on `PATH` only while that environment is active, so add its `bin` folder to `PATH`. On Debian and Ubuntu, `python3 -m venv` needs the `python3-venv` package.
 
 **As a standalone download.** See [Download a standalone release](#download-a-standalone-release) below. This is the only install that `oma cli upgrade` and `oma cli uninstall` manage.
 
@@ -116,7 +125,7 @@ oma --version
 
 ### Download a standalone release
 
-1. Find a version in the [CLI release index](https://release.openmarketing.agency/oma-cli/versions/releases.json).
+1. Find the newest version for your platform in the [CLI release index](https://release.openmarketing.agency/oma-cli/versions/releases.json). `versions` lists releases for every platform; `versionsByPlatform` lists releases published for only some. Take the newest version from either list that covers your platform. Once you have a CLI, `oma cli versions` shows the combined list.
 2. From `https://release.openmarketing.agency/oma-cli/versions/X.Y.Z/`, download `SHA256SUMS` and the archive for your platform: `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz`, where `<os>` is `linux` or `darwin` and `<arch>` is `amd64` or `arm64`.
 3. Check the archive against `SHA256SUMS`, then extract it. For example, on Linux amd64:
 
@@ -135,7 +144,7 @@ oma --version
 
    This puts `oma` at `~/.local/bin/oma`. Installing the CLI does not need Docker.
 
-5. If `~/.local/bin` is not on your `PATH`, the installer says so. It does not edit your shell files. Add this line to your Bash or Zsh startup file, or run `~/.local/bin/oma` directly:
+5. If `~/.local/bin` is not on your `PATH`, the installer says so. It does not edit your shell files. On Debian and Ubuntu, `~/.profile` adds `~/.local/bin` only if it exists when you log in, so a new login shell may be enough. Otherwise, add this line to your Bash or Zsh startup file, or run `~/.local/bin/oma` directly:
 
    ```sh
    export PATH="$HOME/.local/bin:$PATH"
@@ -188,7 +197,7 @@ oma status
 
 ### Open the Console
 
-Open `http://localhost:3000` and create your account. The [quickstart](/docs/user/quickstart#set-up-in-the-console) covers the first-run steps.
+Open `http://localhost:3000` and create your account. The password needs at least 10 characters and at most 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol. You can also create the account from the host with [`oma register`](/docs/user/cli-reference#oma-register). The [quickstart](/docs/user/quickstart#set-up-in-the-console) covers the first-run steps.
 
 </Step>
 </Steps>

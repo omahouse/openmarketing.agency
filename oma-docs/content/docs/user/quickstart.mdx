@@ -12,6 +12,7 @@ You need:
 - A Linux or macOS machine on amd64 or arm64.
 - Docker Engine with Compose v2, which your account can use without `sudo`. Check with `docker info` and `docker compose version`. OMA does not install Docker for you.
 - On Linux, Python 3.12 or later on `PATH`. On macOS, `python3` from the Xcode Command Line Tools, Docker Engine 28 or later, and a few more settings: see [macOS](/docs/user/macos).
+- At least 10 GB of free disk space. `oma install` downloads a stack bundle of about 2 GiB.
 - An API key for a model provider, such as OpenRouter or any OpenAI-compatible endpoint.
 
 <Callout type="warn">
@@ -27,7 +28,7 @@ You need:
 
 Install it with any one of these.
 
-**From npm.** These need Node.js 18 or later on `PATH`, except Deno:
+**From npm.** npm, pnpm, Yarn and Bun need Node.js 18 or later on `PATH`. Deno doesn't:
 
 ```sh title="npm"
 npm install -g openmarketing.agency
@@ -65,7 +66,7 @@ pip install openmarketing.agency
 
 **As a standalone download:** [download a release](/docs/user/install#download-a-standalone-release), check it, then run `./oma cli install`.
 
-[Get the CLI](/docs/user/install#get-the-cli) has the details of each.
+[Get the CLI](/docs/user/install#get-the-cli) has the details of each, and fixes for `PATH` and permission errors.
 
 Check that it works:
 
@@ -106,7 +107,7 @@ oma status
 
 Open `http://localhost:3000` in a browser on the same machine.
 
-1. Create your account. An installation has a single account.
+1. Create your account. An installation has a single account. The password needs at least 10 characters and at most 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol.
 2. Set up the agents: choose your model provider and model, enter the HTTPS base URL and your API key, and choose a reasoning effort.
 3. Paste your website or GitHub repo link. OMA starts its research, and you can follow it on the progress page.
 4. Review the playbook and the draft campaigns, then select **Confirm plan**.

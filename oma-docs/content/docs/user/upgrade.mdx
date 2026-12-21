@@ -115,7 +115,7 @@ bun update -g openmarketing.agency
 ```
 
 ```sh title="Deno"
-deno install -g -A -f -n oma npm:openmarketing.agency@X.Y.Z
+deno install -g -A -f -n oma --minimum-dependency-age=0 npm:openmarketing.agency@X.Y.Z
 ```
 
 ```sh title="pipx"
@@ -130,9 +130,9 @@ uv tool upgrade openmarketing.agency
 pip install -U openmarketing.agency
 ```
 
-For Deno, give the new version: Deno keeps the version it resolved when you first installed, even with `@latest`. Find the current version on the [CLI release index](https://release.openmarketing.agency/oma-cli/versions/releases.json).
+For Deno, give the new version: Deno keeps the version it resolved when you first installed, even with `@latest`. Find the current version on the [CLI release index](https://release.openmarketing.agency/oma-cli/versions/releases.json). `--minimum-dependency-age=0` lets Deno install a release published in the last 24 hours, which it refuses by default.
 
-pnpm may not install a version published very recently, because of its minimum release age setting. Run the command again later.
+pnpm 11 and later skip versions published in the last 24 hours (its `minimumReleaseAge` setting) and keep the previous release. To get a new release at once, name it: `pnpm add -g openmarketing.agency@X.Y.Z`.
 
 ### Old Linux CLI binaries
 
