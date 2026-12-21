@@ -1,6 +1,7 @@
 import { exists, fs, path } from '../core/fs';
 import { Context } from '../core/context';
 import { OmaError } from '../core/errors';
+import type { InstalledApp } from '../schemas';
 export const MINIMUM = { engine: '24.0.0', compose: '2.24.0' };
 import { operationLockDescriptors } from '../../file-lock';
 
@@ -141,12 +142,44 @@ export async function pull(ctx: Context, app: string) {
 }
 export async function up(ctx: Context, app: string, services: string[] = []) {
   const installed = await ctx.app(app);
-  return compose(
+  const start = () => compose(
     ctx,
     app,
     ['up', '-d', '--wait', '--wait-timeout', String(installed.manifest.ready_timeout), ...services],
     { timeout: Math.max(ctx.timeout, (installed.manifest.ready_timeout + 15) * 1000) },
   );
+  try {
+    return await start();
+  } catch (error) {
+    if (!(await restoreRegistrations(ctx, installed).catch(() => false))) throw error;
+    return start();
+  }
+}
+/**
+ * Recreate the edge network and the bind-backed volumes an installed app's Compose file names as
+ * external, when Docker reports them missing. A Docker reset (`make clean-docker`) removes these
+ * registrations but keeps the host directories, so the app comes back on its saved data. A volume
+ * whose directory is gone stays missing, and any other inspect failure (such as an unreachable
+ * daemon) changes nothing. Returns whether anything was recreated.
+ */
+export async function restoreRegistrations(ctx: Context, app: InstalledApp) {
+  const missing = async (kind: 'network' | 'volume', name: string) => {
+    const result = await docker(ctx, [kind, 'inspect', name], { allowFailure: true });
+    return result.exitCode !== 0 && /\bnot found\b|\bno such (network|volume)\b/i.test(result.stderr);
+  };
+  let restored = false;
+  if (await missing('network', ctx.edgeNetwork)) {
+    await docker(ctx, ['network', 'create', '--label', 'oma.managed=true', ctx.edgeNetwork]);
+    restored = true;
+  }
+  if (!ctx.namespace) return restored;
+  for (const { key } of app.manifest.volumes) {
+    const name = ctx.volume(app.id, key);
+    if (!(await missing('volume', name)) || !(await exists(ctx.volumeDirectory(name)!))) continue;
+    await ensureVolume(ctx, name);
+    restored = true;
+  }
+  return restored;
 }
 export function parseDockerJson(text: string): any[] {
   const trimmed = text.trim();
