@@ -7,15 +7,23 @@ so the agents get its tools without the owner. A copy the host has already may s
 picks it in Campaign → Tools: the host app manager refuses to install a second one, and Workspace connects only the
 copy it installed for that campaign. What only the owner may enter, such as an SMTP password, they type in the app's
 settings form; an agent shows that form in a card (an ``app_settings`` question).
+
+Readers open the app's pages (Listmonk's subscribe and unsubscribe links), so the app OMA installed also needs a
+public address, and nobody asks the owner for it. With ``oma tunnel setup`` and a kept token, the host names and
+publishes the app when it installs it. Otherwise Workspace asks the host for a temporary Cloudflare Quick Tunnel,
+checks it every ten minutes and asks again when a restart has ended it; the host sets the app's own root URL.
 """
 
 import json
 import logging
 import os
 import time
+import urllib.error
+import urllib.request
 from hashlib import sha256
 from pathlib import Path
 from threading import Event, Thread
+from urllib.parse import urlsplit
 
 from hermes_cli.oma_campaigns import connection_state
 from hermes_cli.oma_campaigns.integrations import integration_catalog
@@ -30,6 +38,9 @@ _POLL_SECONDS = 5
 _INSTALL_SECONDS = 20 * 60
 # After a failed install, wait before trying again, so a broken install never loops.
 _RETRY_SECONDS = 30 * 60
+# A Quick Tunnel starts in seconds; it ends when cloudflared stops, so check that it still answers now and then.
+_TUNNEL_SECONDS = 3 * 60
+_ADDRESS_CHECK_SECONDS = 10 * 60
 STATE = "app-installs.json"
 
 
@@ -99,6 +110,92 @@ def _install(app_id: str, stop: Event) -> bool:
         if time.monotonic() > deadline:
             return False
     return False
+
+
+def _temporary(url: str) -> bool:
+    return (urlsplit(url).hostname or "").endswith(".trycloudflare.com")
+
+
+def _lasting(url: str) -> bool:
+    return urlsplit(url).scheme == "https" and not _temporary(url)
+
+
+def _answers(url: str) -> bool:
+    """True while the address still reaches the app: an ended Quick Tunnel no longer resolves or returns a 5xx."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, method="GET"), timeout=10) as response:
+            return response.status < 500
+    except urllib.error.HTTPError as error:
+        return error.code < 500
+    except (urllib.error.URLError, OSError, ValueError):
+        return False
+
+
+def _tunnel(app_id: str, stop: Event) -> bool | None:
+    """Ask the host for a Quick Tunnel and wait for it; None when the app has a lasting address after all."""
+    operation = bindings.request_tunnel(app_id)
+    if operation is None:
+        return None
+    deadline = time.monotonic() + _TUNNEL_SECONDS
+    while not stop.wait(_POLL_SECONDS):
+        status = bindings.install_status(operation["operation_id"])["status"]
+        if status in ("succeeded", "failed"):
+            return status == "succeeded"
+        if time.monotonic() > deadline:
+            return False
+    return False
+
+
+def ensure_address(root: Path, app_id: str, row: dict, stop: Event) -> str | None:
+    """Keep a public address on an app OMA installed: a lasting one as it is, else a live Quick Tunnel."""
+    url = row.get("url") or ""
+    state = _read_state(root)
+    mine = state.get(app_id) if isinstance(state.get(app_id), dict) else {}
+    now = int(time.time())
+    if _lasting(url):
+        if mine.get("address") != url:
+            state[app_id] = {**mine, "address": url}
+            _write_state(root, state)
+        return url
+    if _temporary(url) and (now - mine.get("address_checked", 0) < _ADDRESS_CHECK_SECONDS or _answers(url)):
+        if mine.get("address") != url or now - mine.get("address_checked", 0) >= _ADDRESS_CHECK_SECONDS:
+            state[app_id] = {**mine, "address": url, "address_checked": now}
+            _write_state(root, state)
+        return url
+    if mine.get("tunnel_failed_at") and now - mine["tunnel_failed_at"] < _RETRY_SECONDS:
+        return None
+    _LOG.info("Giving %s a temporary public address", app_id)
+    started = _tunnel(app_id, stop)
+    if stop.is_set():
+        return None
+    if started is False:
+        state = _read_state(root)
+        state[app_id] = {**(state.get(app_id) or {}), "tunnel_failed_at": int(time.time())}
+        _write_state(root, state)
+        _LOG.warning("Could not give %s a temporary public address; OMA tries again later.", app_id)
+        return None
+    _, fresh = _deployment(app_id)
+    url = (fresh or {}).get("url") or ""
+    state = _read_state(root)
+    entry = {key: value for key, value in (state.get(app_id) or {}).items() if key != "tunnel_failed_at"}
+    state[app_id] = {**entry, "address": url, "address_checked": int(time.time())}
+    _write_state(root, state)
+    return url or None
+
+
+def addresses(root: Path, stop: Event) -> None:
+    """Keep the address of each running app OMA installed for a campaign."""
+    for app_id, mine in _read_state(root).items():
+        if stop.is_set() or not isinstance(mine, dict) or not mine.get("campaign") or mine.get("failed_at"):
+            continue
+        try:
+            _, row = _deployment(app_id)
+            if row is not None and row["state"] == "running":
+                ensure_address(root, app_id, row, stop)
+        except ConnectionError:
+            _LOG.debug("No host app manager to give %s an address.", app_id)
+        except (ValueError, OSError, KeyError, TypeError):
+            _LOG.warning("Could not check the public address of %s yet.", app_id)
 
 
 def connect(root: Path, campaign_id: str, row: dict, edit_lock) -> None:
@@ -171,6 +268,7 @@ class AppInstallWorker:
         while not self._stop.is_set():
             try:
                 sweep(root, edit_lock, self._stop)
+                addresses(root, self._stop)
             except Exception:  # A sweep must never take Workspace down.
                 _LOG.exception("App install sweep failed")
             self._stop.wait(_SWEEP_SECONDS)
