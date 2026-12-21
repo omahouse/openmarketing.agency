@@ -723,8 +723,8 @@ export function HermesChat({
           </p>)}
         {/* The suggestions and the box, together: a page that is the conversation keeps them at the bottom of the screen. */}
         <div className="chat-dock">
-        {/* Until a messaging channel is connected, on the chat's own page and on Home, over the box. */}
-        {(side?.mode === "page" || panel?.page) && notifyChannels && !handle && <div className="chat-notify">
+        {/* Until a messaging channel is connected, over the box: on the chat's own page, on Home and in the side chat. */}
+        {(side?.mode || panel?.page) && notifyChannels && !handle && <div className="chat-notify">
           <span className="chat-notify-apps" aria-hidden="true">
             {(["discord", "whatsapp", "telegram", "slack"] as const).map((app) => <span key={app} data-app={app}>
               {/* eslint-disable-next-line @next/next/no-img-element -- a channel's mark from public/ */}

@@ -10,12 +10,12 @@
 
 import { livePageEdit } from "@/lib/page-edit";
 import {
-  CalendarDays, ChartNoAxesColumn, Check, ClipboardCheck, Eye, Flag, Lightbulb, MessageSquare, Pencil, type LucideIcon,
+  CalendarDays, ChartNoAxesColumn, Check, CircleAlert, ClipboardCheck, Eye, Flag, Lightbulb, MessageSquare, Pencil, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import {
   createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, useTransition,
-  type CSSProperties, type FormEvent, type ReactNode, type Ref,
+  type FormEvent, type ReactNode, type Ref,
 } from "react";
 
 import { YouPost } from "@/app/(console)/(workspace)/approvals/you-post";
@@ -97,32 +97,42 @@ function CampaignStatus({ campaign }: { campaign: SessionCampaign }) {
   return <span className="ds-status" data-tone={tone}><i aria-hidden="true" />{text}</span>;
 }
 
-/** Each campaign as the second stage sets it up: done, being briefed, or next in line. */
+/** Each campaign's row while setup runs: its mark, the word at the end of its name line, and the line under it. */
+function setupRow(campaign: SessionCampaign, step: FirstSessionState["setup"]["steps"][number] | undefined) {
+  if (campaign.state === "running") return { mark: "done", label: "Running", detail: "Running" } as const;
+  if (campaign.state === "stopping") return { mark: "done", label: "Pausing", detail: "Pausing" } as const;
+  if (campaign.state === "ready") return { mark: "done", label: "Ready", detail: "Ready to start" } as const;
+  if (step?.state === "running") return { mark: "running", label: "Setting up", detail: "Briefing its agents on your brand" } as const;
+  if (step?.state === "done") return { mark: "running", label: "Setting up", detail: "Almost ready" } as const;
+  if (step?.state === "blocked") return { mark: "blocked", label: "Needs a look", detail: "Stopped. It needs a look" } as const;
+  return { mark: "waiting", label: "Up next", detail: "Next in line" } as const;
+}
+
+/**
+ * Each campaign as the second stage sets it up, one row each: a tile in the campaign's colour, its name with Ready,
+ * Setting up or Up next, what it is doing, and a bar. The bar is full once done and moves while it runs, since the
+ * workspace doesn't say how far a step has got.
+ */
 export function SetupProgress() {
   const data = useBlockData();
   if (!data) return <Gone what="Setup progress" />;
   const { campaigns, setup } = data.session;
-  const ready = campaigns.filter(({ state }) => state !== "setting-up").length;
   return (
-    <section className="cb-card ds-card" aria-label="Setting up your campaigns">
-      <header className="cb-head"><b>Setting up your campaigns</b><span className="cb-meta">{ready} of {campaigns.length} ready</span></header>
-      <ul className="cb-rows">
+    <section className="cb-setup" aria-label="Setting up your campaigns">
+      <ul className="cb-setup-rows">
         {campaigns.map((campaign) => {
-          const step = setup.steps.find(({ campaignId }) => campaignId === campaign.id);
-          const mark = campaign.state !== "setting-up" ? "done" : step?.state === "running" ? "running"
-            : step?.state === "blocked" ? "blocked" : "waiting";
-          const detail = campaign.state === "running" ? "Running" : campaign.state === "stopping" ? "Pausing"
-            : campaign.state === "ready" ? "Ready to start"
-            : mark === "running" ? "Briefing its agents" : step?.state === "done" ? "Almost ready"
-            : mark === "blocked" ? "Stopped. It needs a look" : "Next in line";
+          const { mark, label, detail } = setupRow(campaign, setup.steps.find(({ campaignId }) => campaignId === campaign.id));
           return (
-            <li key={campaign.id} className="cb-row" data-state={mark}>
-              <span className="cb-mark" data-state={mark} aria-hidden="true">
-                {mark === "done" ? <Check size={14} strokeWidth={3} /> : mark === "running"
-                  ? <span className="ds-ring" style={{ "--ring-size": "18px" } as CSSProperties} /> : null}
+            <li key={campaign.id} className="cb-setup-row" data-state={mark} data-tint={mark === "done" ? "mint" : campaign.tone ?? "beige"}>
+              <span className="cb-setup-tile" aria-hidden="true">
+                {mark === "done" ? <Check size={14} strokeWidth={2.4} /> : mark === "blocked" ? <CircleAlert size={14} strokeWidth={2} />
+                  : <svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.6" pathLength={24} /></svg>}
               </span>
-              <span className="cb-text"><b>{campaign.name}</b>
-                {mark === "blocked" ? <span className="ds-problem">{detail}</span> : <small>{detail}</small>}</span>
+              <b>{campaign.name}</b>
+              <span className="cb-setup-label">{label}</span>
+              {mark === "blocked" ? <span className="cb-setup-detail ds-problem">{detail}</span> : <small className="cb-setup-detail">{detail}</small>}
+              <span className="cb-setup-bar" role="progressbar" aria-label={`${campaign.name}: ${label.toLowerCase()}`}
+                {...(mark === "done" ? { "aria-valuenow": 100 } : mark === "waiting" ? { "aria-valuenow": 0 } : {})}><i /></span>
             </li>
           );
         })}

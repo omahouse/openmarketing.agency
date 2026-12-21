@@ -54,6 +54,34 @@
 .cb-logo { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; }
 .cb-logo img { width: 20px; height: 20px; object-fit: contain; }
 
+/* Setup, one row per campaign: a 28px tile in its colour, name and status word, what it is doing, a 4px bar. */
+.cb-setup { min-width: 0; }
+.cb-setup-rows { display: flex; flex-direction: column; gap: 22px; margin: 0; padding: 0; list-style: none; }
+.cb-setup-row {
+  --cb-setup-ink: var(--harbor-dot);
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; align-items: center;
+}
+.cb-setup-row[data-tint="mint"] { --cb-setup-ink: var(--chat-positive); }
+.cb-setup-row[data-tint="sky"] { --cb-setup-ink: var(--ds-focus); }
+.cb-setup-tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--harbor-row); color: var(--cb-setup-ink); }
+.cb-setup-row[data-state="blocked"] .cb-setup-tile { background: var(--harbor-peach-row); color: var(--harbor-peach-ink); }
+.cb-setup-tile svg:not(.lucide) { width: 14px; height: 14px; overflow: visible; }
+.cb-setup-tile circle { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 0.01 1.99; }
+.cb-setup-row[data-state="running"] .cb-setup-tile svg { animation: cb-setup-turn 4s linear infinite; }
+@keyframes cb-setup-turn { 75%, 100% { transform: rotate(360deg); } }
+.cb-setup-row > b { min-width: 0; overflow: hidden; color: var(--ds-ink); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cb-setup-label { color: var(--ds-cool); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.cb-setup-row[data-state="done"] .cb-setup-label { color: var(--chat-positive); }
+.cb-setup-row[data-state="running"] .cb-setup-label { color: var(--ds-focus); }
+.cb-setup-row[data-state="blocked"] .cb-setup-label { color: var(--harbor-peach-ink); }
+.cb-setup-detail { grid-column: 1 / -1; color: var(--ds-muted); font-size: 12px; font-weight: 400; line-height: 1.4; }
+.cb-setup-bar { position: relative; grid-column: 1 / -1; display: block; height: 4px; overflow: hidden; border-radius: 2px; background: var(--chat-track); }
+.cb-setup-bar > i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 2px; background: var(--cb-setup-ink); }
+.cb-setup-row[data-state="done"] .cb-setup-bar > i { width: 100%; }
+/* Running: a stretch of the campaign's colour sweeps along, as nothing says how far the step has got. */
+.cb-setup-row[data-state="running"] .cb-setup-bar > i { width: 40%; animation: cb-setup-sweep 2.4s ease-in-out infinite; }
+@keyframes cb-setup-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
 .cb-foot {
   display: flex;
   flex-wrap: wrap;
@@ -142,6 +170,8 @@
 @media (prefers-reduced-motion: reduce) {
   .cb-place { transition: none; }
   .cb-place:hover { transform: none; }
+  .cb-setup-row[data-state="running"] .cb-setup-tile svg { animation: none; }
+  .cb-setup-row[data-state="running"] .cb-setup-bar > i { width: 55%; animation: none; }
 }
 
 /* A link inside a hint is the hint's size. */

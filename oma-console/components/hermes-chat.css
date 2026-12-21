@@ -880,6 +880,10 @@
 .runtime-chat[data-side="page"] .runtime-messages,
 .runtime-chat[data-side="page"] .runtime-composer { box-sizing: border-box; width: min(660px, 100%); margin-inline: auto; }
 .runtime-chat[data-side="page"] .chat-notify { box-sizing: border-box; width: min(640px, calc(100% - 20px)); margin-inline: auto; margin-bottom: 12px; }
+/* The side chat is narrow: the channels and the words on one line, Set up Channel across the bar under them. */
+.runtime-chat[data-side="panel"] .chat-notify { flex-wrap: wrap; gap: 12px; margin-inline: 18px; padding: 12px; }
+.runtime-chat[data-side="panel"] .chat-notify p { font-size: 13.5px; line-height: 1.35; }
+.runtime-chat[data-side="panel"] .chat-notify-go { flex-basis: 100%; box-sizing: border-box; padding: 7px 12px; text-align: center; }
 .runtime-chat[data-side="page"] .runtime-messages { padding: 18px 10px; }
 .runtime-chat[data-side="page"] .chat-greeting { align-items: center; gap: 20px; margin: auto 0 67px; }
 .runtime-chat[data-side="page"] .chat-greeting h3 { color: #9aa3aa; font-size: 22px; font-weight: 500; text-align: center; }

@@ -133,6 +133,25 @@ function shows(html: string, text: string) {
   assert.ok(html.includes(text), `expected "${text}" in:\n${html}`);
 }
 
+test("setup shows a row per campaign: Ready with a full bar, Setting up with a moving one, Up next with none", () => {
+  const html = render(createElement(blocks.SetupProgress), session({
+    campaigns: [{ ...pulse, tone: "mint" }, { ...tutorials, tone: "sky" }, { ...listening, state: "setting-up", tone: "lemon" }],
+    setup: { running: true, problem: "", steps: [
+      { key: "c1", label: "Campaign 1", state: "done", campaignId: pulse.id },
+      { key: "c2", label: "Campaign 2", state: "running", campaignId: tutorials.id },
+      { key: "c3", label: "Campaign 3", state: "waiting", campaignId: listening.id },
+    ] },
+  }));
+  const row = (name: string, state: string, tint: string, label: string, detail: string) => new RegExp(
+    `<li class="cb-setup-row" data-state="${state}" data-tint="${tint}">.*?<b>${name}</b><span class="cb-setup-label">${label}</span>`
+    + `<small class="cb-setup-detail">${detail}</small><span class="cb-setup-bar" role="progressbar"`);
+  assert.match(html, row("Presentation Pulse", "done", "mint", "Ready", "Ready to start"));
+  assert.match(html, row("YouTube tutorials", "running", "sky", "Setting up", "Briefing its agents on your brand"));
+  assert.match(html, row("Buying-Intent Listening", "waiting", "lemon", "Up next", "Next in line"));
+  assert.match(html, /aria-label="Presentation Pulse: ready" aria-valuenow="100"/);
+  assert.match(html, /aria-label="YouTube tutorials: setting up"><i>/, "a running bar claims no share done");
+});
+
 test("Connect is the step to take while an account is missing, and Start comes after it", () => {
   const one = connect(listening);
   assert.match(one, /<a data-tone="navy"[^>]*href="\/campaigns\/buying-intent\?view=tools">Connect<\/a>/);
