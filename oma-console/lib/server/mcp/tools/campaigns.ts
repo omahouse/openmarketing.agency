@@ -133,6 +133,7 @@ const day = 24 * 60 * 60 * 1000;
 const listCampaigns = defineTool({
   name: "list_campaigns",
   title: "List campaigns",
+  app: "campaigns",
   description: "List every saved campaign as the Console's Campaigns page shows it: id, name, status (Draft, Running, Paused, "
     + "Pausing…, Setup incomplete), revision, its team, tools, channels, task counts, playbook and brand. Start here: the "
     + "`id` and `revision` feed every other campaign tool.",
@@ -513,6 +514,7 @@ const applyInstructions = defineTool({
 const readCampaignTools = defineTool({
   name: "read_campaign_tools",
   title: "Read campaign tools",
+  app: "tool-connections",
   description: "Read a campaign's tools and how each connects: saved source (`binding`), Composio connection state, local app "
     + "deployments, approved external MCP endpoints and connections other campaigns or OMA have that can be reused "
     + "(`elsewhere`). Ids here feed save_campaign_tool_connection, reuse_campaign_tool_connection and update_campaign_tool.",
@@ -532,6 +534,7 @@ const readCampaignTools = defineTool({
 const refreshCampaignTools = defineTool({
   name: "refresh_campaign_tools",
   title: "Check campaign tool connections",
+  app: "tool-connections",
   description: "Check a campaign's tool connections again (Check again in Console) and let the agent save the eligible defaults, "
     + "such as a Composio toolkit that already works. `fresh: true` asks Composio again instead of a recent answer, as after signing in.",
   access: "write",
@@ -763,6 +766,7 @@ const readLifecycle = defineTool({
 const readProgress = defineTool({
   name: "read_campaign_progress",
   title: "Read campaign progress",
+  app: "analytics",
   description: "Read a campaign's live progress: its Kanban tasks by status, model budget and recent publications. With "
     + "`task` (a task id from this result), read that task's activity instead.",
   access: "read",
@@ -908,6 +912,7 @@ function dashboardView<T extends { report: { generation?: unknown } | null }>(vi
 const readAnalyticsTool = defineTool({
   name: "read_campaign_analytics",
   title: "Read campaign dashboard",
+  app: "analytics",
   description: "Read a campaign's Results dashboard. Without `dateRange`: the saved dashboard (its OpenUI `source` program) and "
     + "whether one is being generated; the first read of a started campaign starts designing it. With `dateRange`: the "
     + "dashboard's data for that range (measurements, sources and records).",

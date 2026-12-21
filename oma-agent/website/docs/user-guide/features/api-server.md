@@ -552,7 +552,9 @@ Tool lifecycle events carry `tool.started` (`tool`, `preview` of the arguments) 
 already-parsed object. The completion `preview` is the result text (structured results are
 JSON-encoded), passed through forced secret redaction and then truncated to 500 characters, so a
 client can tell an approval refusal (`BLOCKED: ...`) from an ordinary failure without receiving
-the unbounded tool payload.
+the unbounded tool payload. A `tool.completed` for an MCP tool that rendered an
+[MCP App](#mcp-apps-widgets-of-mcp-tool-calls) also carries `"app": true`; fetch the widget by
+its `tool_call_id`.
 
 When the agent delegates work to background subagents, the stream also carries
 `subagent.start` and `subagent.complete` lifecycle events, so clients can
@@ -675,6 +677,30 @@ Answer a canonical clarification with `request_id`, `execution_generation`, and
 `answer` (a string). This authenticated endpoint and WebSocket `clarify.respond`
 resolve the same waiting tool; answering does not submit another inference turn.
 MCP trust-gate consent — a write-capable tool on a server configured `trust: untrusted` — surfaces the same way: the run emits an `approval.request` event and parks in `waiting_for_approval` until this endpoint resolves it (`once` runs the tool, `deny` blocks it).
+
+## MCP Apps (widgets of MCP tool calls)
+
+Hermes is an [MCP Apps](https://modelcontextprotocol.io/specification/draft/extensions/apps) host:
+its MCP client declares the `io.modelcontextprotocol/ui` extension. When a tool whose definition
+links a `ui://` resource (`_meta.ui.resourceUri`) succeeds, Hermes reads that resource and keeps
+an **app record** for the tool call under the profile home (`mcp_apps/`, one private file per
+call, pruned after 30 days or beyond 2,000 records). The model still receives text only. A tool
+whose `_meta.ui.visibility` lacks `"model"` is not offered to the model, but its server's apps can
+call it. All routes take the same bearer key as `/v1/runs`.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| `GET` | `/v1/mcp-apps/{tool_call_id}` | – | the record (`version`, `toolCallId`, `server`, `tool`, `resourceUri`, `html`, `csp`, `permissions`, `prefersBorder`, `toolInput`, `toolResult`, `createdAt`), or `404` |
+| `POST` | `/v1/mcp-apps/lookup` | `{"ids": [...]}` (at most 200) | `{"ids": [ids that have a record]}` |
+| `POST` | `/v1/mcp-apps/{tool_call_id}/tools/call` | `{"name", "arguments", "confirmed"?}` | the MCP `CallToolResult` |
+| `POST` | `/v1/mcp-apps/{tool_call_id}/resources/read` | `{"uri"}` | the MCP `ReadResourceResult` |
+
+App calls run on the record's own MCP server through the profile's live connection. A tool whose
+visibility lacks `"app"` answers `403 {"error": "not_app_callable"}`, an unknown tool `404`. A tool
+that is not annotated `readOnlyHint: true` needs `"confirmed": true` — the host's owner
+confirmation stands in for the agent's trust prompt — otherwise the answer is
+`409 {"error": "confirmation_required", "tool", "title"}`. A server that is not connected answers
+`503 server_unavailable`; a failed call `502 call_failed`.
 
 ## Jobs API (background scheduled work)
 

@@ -8,6 +8,7 @@ import { type ChatHistory, type ChatTranscript } from "../agent-chat";
 import { getDb } from "../db";
 import { AgentChatError, getAgentRun, readAgentSessionActivity, readAgentSessionApi, scopedAgentSessionId, startAgentRun } from "./agent-chat";
 import { workspaceId } from "./agent-workspace";
+import { lookupMcpApps } from "./mcp-apps";
 import { projectSetupIntro, readProjectSetup } from "./project-setup";
 
 const id = z.uuid();
@@ -122,7 +123,9 @@ async function readTranscript(sessionId: string, offset: number, campaignId?: st
           && row.tool_name && redact(row.tool_name) === row.tool_name) {
         const callId = row.tool_call_id && redact(row.tool_call_id) === row.tool_call_id ? row.tool_call_id : undefined;
         const key = callId ?? `row:${cursor + rows.length - 1 - index}`;
-        if (!recorded.has(key)) recorded.set(key, { id: key, name: row.tool_name, status: "recorded" });
+        // Rows run newest first here, so the message pushed last is the one that came right after this step.
+        const before = messages.at(-1)?.id;
+        if (!recorded.has(key)) recorded.set(key, { id: key, name: row.tool_name, status: "recorded", ...(before ? { before } : {}) });
       }
       // The words an assistant row carries with its tool calls are the line the chat showed before those steps.
       if ((row.role !== "user" && row.role !== "assistant") || typeof row.content !== "string"
@@ -143,13 +146,31 @@ async function readTranscript(sessionId: string, offset: number, campaignId?: st
       if (!text.trim()) continue;
       if (messages.length === messagePageSize) {
         const next = cursor + rows.length - 1 - index;
-        return page(next <= maxHistoryOffset ? next : null);
+        return withApps(page(next <= maxHistoryOffset ? next : null));
       }
       messages.push({ id: projectLinks ? "project-links" : (row.session_id ?? sessionId) + ":" + row.id, role, text: redact(text) });
     }
     if (rows.length < limit) break;
   }
-  return page(null);
+  return withApps(page(null));
+}
+
+/** Mark the saved steps oma-agent kept an MCP App view for. History still loads when the agent can't say. */
+async function withApps(transcript: ChatTranscript): Promise<ChatTranscript> {
+  const ids = transcript.recordedTools?.flatMap(({ id }) => id && !id.startsWith("row:") ? [id] : []) ?? [];
+  if (!ids.length) return transcript;
+  let present: Set<string>;
+  try {
+    present = new Set((await lookupMcpApps({ ids })).ids);
+  } catch (error) {
+    if (!(error instanceof AgentChatError)) throw error;
+    return transcript;
+  }
+  if (!present.size) return transcript;
+  return {
+    ...transcript,
+    recordedTools: transcript.recordedTools?.map((tool) => tool.id && present.has(tool.id) ? { ...tool, app: true as const } : tool),
+  };
 }
 
 export async function loadOlderChatMessages(userId: string, threadId: unknown, offset: unknown, campaignId?: string) {

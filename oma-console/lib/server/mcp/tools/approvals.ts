@@ -146,6 +146,7 @@ function fileOut(content: Buffer, mediaType: string, includeBinary: boolean) {
 const listApprovals = defineTool({
   name: "list_approvals",
   title: "List approvals",
+  app: "publication",
   description: "What waits on the owner, as Console's Approvals page shows it, across every campaign. `toApprove`: drafts "
     + "that wait for a yes (and approved \"you post\" ones waiting for the owner to post), by when they go out. `needsYou`: "
     + "publications held on the owner (questions to answer, a directory password, a step in the publisher's browser, a "
@@ -184,6 +185,7 @@ const listApprovals = defineTool({
 const readPublication = defineTool({
   name: "read_publication",
   title: "Read publication",
+  app: "publication",
   description: "One publication in full, as its approval link and its draft editor show it: the exact words, media, target, "
     + "account options, schedule, delivery state and what it waits on, plus the agent that wrote it. Returns `revision`, "
     + "`scheduleVersion`, `status` and `blocked.digest` for the write tools.",
@@ -251,6 +253,7 @@ const listSavedPublications = defineTool({
 const readCalendar = defineTool({
   name: "read_publication_calendar",
   title: "Read publication calendar",
+  app: "calendar",
   description: "Every campaign's saved publications by when each goes (or went) live, as Console's Calendar shows them, plus "
     + "open ones with no time yet (`basis`: scheduled, published, unscheduled or blocked). Give `start`/`end` (at most 62 "
     + "days apart) or a `week`; omit both for this week. Each item has the `campaignId`, `id`, `revision` and "
@@ -683,6 +686,7 @@ function taskFailure(error: unknown): never {
 const listKanbanTasks = defineTool({
   name: "list_kanban_tasks",
   title: "List Kanban tasks",
+  app: "tasks",
   description: "Kanban tasks across every workspace board (or one board), grouped by status. Blocked tasks are answered with answer_blocked_task (see list_approvals). Use read_kanban_task for one task.",
   access: "read",
   input: { board: boardInput.optional().describe("Only this board's tasks (its slug). Omit for every board.") },
@@ -714,6 +718,7 @@ const listKanbanTasks = defineTool({
 const readKanbanTask = defineTool({
   name: "read_kanban_task",
   title: "Read Kanban task",
+  app: "tasks",
   description: "One Kanban task: description, latest update, why it is blocked, its comments and "
     + "its runs (newest first; read one with read_task_run).",
   access: "read",
@@ -840,6 +845,7 @@ const assetName = previewName.describe("The asset's name, from list_asset_librar
 const listAssetLibrary = defineTool({
   name: "list_asset_library",
   title: "List asset library",
+  app: "assets",
   description: "Everything agents made for the owner to review (pages, images, videos, documents), by campaign, newest "
     + "first, as each campaign's Assets tab in Console lists them, with signed links to view each (valid 12 hours, relative to "
     + "Console). Read one with read_library_asset.",

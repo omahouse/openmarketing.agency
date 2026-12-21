@@ -30,6 +30,8 @@ from gateway.platforms.api_server_room_grants import _json_error, _room_grant_er
 from gateway.platforms.oma_maintenance import execution_scope, maintenance_request
 from gateway.turn_executor import _UnboundedThreadExecutor
 from gateway.platforms.api_server_run_idempotency import TERMINAL_STATUSES
+from gateway.platforms import api_server_mcp_apps as _mcp_apps
+from hermes_constants import get_hermes_home
 from persistence import AuthorityRefusal
 
 
@@ -293,7 +295,8 @@ def _http_routes(self) -> list[tuple[str, str, Any]]:
         ("POST", "/v1/runs/{run_id}/clarify", self._handle_run_clarify),
         ("POST", "/v1/runs/{run_id}/steer", self._handle_steer_run),
         ("POST", "/v1/runs/{run_id}/resolve-unknown", self._handle_resolve_unknown_run),
-        ("POST", "/v1/runs/{run_id}/stop", self._handle_stop_run)]
+        ("POST", "/v1/runs/{run_id}/stop", self._handle_stop_run),
+        *_mcp_apps._http_routes(self)]  # the widgets of a run's MCP tool calls (MCP Apps)
 
 
 def _idempotency_capabilities(self, *, store_type) -> dict[str, Any]:
@@ -372,6 +375,7 @@ def _mark_shutdown_requested(self) -> int:
 def _make_run_event_callback(self, run_id: str, loop: asyncio.AbstractEventLoop, *, _api_server):
     """Return a callback that pushes structured events to the run SSE queue."""
     redact_sensitive_text = _api_server.redact_sensitive_text
+    app_home = get_hermes_home()  # MCP Apps records are the run's profile's; callbacks fire on agent threads
 
     def _push(event: dict[str, Any]) -> None:
         self._set_run_status(
@@ -390,6 +394,8 @@ def _make_run_event_callback(self, run_id: str, loop: asyncio.AbstractEventLoop,
             if event_type == "tool.completed":
                 event_fields["preview"] = _tool_completed_preview(
                     kwargs.get("result"), redact_sensitive_text)
+                if _mcp_apps.has_app_record(app_home, kwargs.get("tool_call_id")):
+                    event_fields["app"] = True
             _push(_run_event(run_id, event_type, **event_fields))
         elif event_type in {"subagent.start", "subagent.complete"}:
             event = _run_event(run_id, event_type)
@@ -1187,7 +1193,8 @@ async def _execute_run(self, run: _RunLaunch, *, _api_server) -> None:
             return
         if run.admission is not None:
             from gateway.session_api_turn import observe_api_controls, observe_api_turn
-            tool_cb = self._make_run_event_callback(run_id, loop)
+            with self._profile_scope(run.request_profile):
+                tool_cb = self._make_run_event_callback(run_id, loop)
 
             def _control_cb(event_type, prompt):
                 # Same authority prompt the WS viewer and GET pending_controls expose, on the

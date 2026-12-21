@@ -233,6 +233,46 @@ export async function readAgentSessionApi(path: string) {
   };
 }
 
+/**
+ * Call the default profile's MCP Apps endpoints (`/v1/mcp-apps…`, see `lib/server/mcp-apps.ts`). Their refusals carry
+ * the reason in JSON, so this answers with the status and the redacted body rather than throwing on them.
+ */
+export async function requestAgentApps(path: string, options: { body?: object; timeout?: number; limit?: number } = {}) {
+  const config = await gateway("default");
+  const headers = new Headers({ Authorization: `Bearer ${config.key}`, Accept: "application/json" });
+  if (options.body) headers.set("Content-Type", "application/json");
+  let response: Response;
+  try {
+    response = await fetch(config.baseUrl + "/mcp-apps" + path, {
+      method: options.body ? "POST" : "GET",
+      headers,
+      body: options.body && JSON.stringify(options.body),
+      signal: AbortSignal.timeout(options.timeout ?? 15_000),
+      cache: "no-store",
+      redirect: "error",
+    });
+  } catch {
+    throw new AgentChatError(503, "Couldn’t reach oma-agent. Check that it’s running and reachable from OMA.");
+  }
+  let text: string;
+  try {
+    text = await readText(response, options.limit ?? 4 * 1024 * 1024);
+  } catch {
+    throw new AgentChatError(502, "oma-agent returned an app answer that is too large.");
+  }
+  let payload: unknown;
+  try {
+    payload = text ? JSON.parse(text.replaceAll(config.key, "[redacted]")) : undefined;
+  } catch {
+    payload = undefined;
+  }
+  const reason = payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
+  if (response.status === 401 || (response.status === 403 && reason !== "not_app_callable")) {
+    throw new AgentChatError(502, "oma-agent rejected the gateway key.");
+  }
+  return { status: response.status, payload };
+}
+
 const sessionActivitySchema = z.object({
   run_id: runId.nullable(),
   delegations: z.array(z.object({ id: z.string().regex(/^[\w.-]{1,128}$/), status: z.enum(["running", "stalling", "finalizing"]), task_count: z.number().int().positive() })).max(64),
