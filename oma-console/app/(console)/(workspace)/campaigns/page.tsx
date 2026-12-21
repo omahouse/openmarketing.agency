@@ -23,8 +23,8 @@ export const metadata: Metadata = { title: "Campaigns" };
 const day = 24 * 60 * 60 * 1000;
 
 /**
- * What each campaign works with: every tool it uses, as its Tools tab lists them, and the platforms its posts from a
- * month ago to a month ahead went to that aren't among those tools.
+ * What each campaign works with: every tool it uses, as its Tools tab lists them, and the networks its posts and
+ * replies from a month ago to a month ahead went to that aren't among those tools.
  */
 async function loadTools(ids: string[]) {
   const now = Date.now();
@@ -35,8 +35,7 @@ async function loadTools(ids: string[]) {
       ({ integrations }) => integrations?.map(({ id: tool, name, composio }) => ({ id: tool, name, composio })) ?? [], () => [],
     ))),
   ]);
-  const published = new Map<string, string[]>();
-  for (const { campaignId, platform } of calendar.publications) published.set(campaignId, [...published.get(campaignId) ?? [], platform]);
+  const published = Map.groupBy(calendar.publications, ({ campaignId }) => campaignId);
   return new Map(ids.map((id, index) => [id, {
     tools: tools[index], channels: campaignChannels(tools[index].map(({ id: tool }) => tool), published.get(id) ?? []),
   }]));

@@ -14,13 +14,15 @@ export const platformName = (platform: string) =>
   platformNames[platform] ?? (platform ? platform.replaceAll("-", " ") : "No destination");
 
 /**
- * The platforms a campaign's posts went to that its card doesn't already show as one of its tools. Each once, X under
- * one name.
+ * The networks a campaign's posts and replies went to that its card doesn't already show as one of its tools. Each
+ * once, X under one name. A directory listing, a launch, a pull request or a profile update goes to a site, not a
+ * channel the campaign keeps posting on, so a campaign of fifty listings shows no fifty tiles.
  */
-export function campaignChannels(tools: string[], published: string[]) {
+export function campaignChannels(tools: string[], published: Pick<CalendarPublication, "platform" | "kind">[]) {
   const key = (platform: string) => platform.toLowerCase() === "twitter" ? "x" : platform.toLowerCase();
   const own = new Set(tools.map(key));
-  return [...new Set(published.filter(Boolean).map(key))].filter((platform) => !own.has(platform));
+  const posted = published.filter(({ platform, kind }) => platform && (kind === "post" || kind === "reply")).map(({ platform }) => key(platform));
+  return [...new Set(posted)].filter((platform) => !own.has(platform));
 }
 
 /** The platform's tile; pages and listings without a known network show the web tile. */
