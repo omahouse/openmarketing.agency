@@ -739,6 +739,18 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 .np-ph-problems { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 10px 16px; list-style: none;
   border-bottom: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; font-size: 13px; font-weight: 650; }
 .np-ph-problems li { display: flex; align-items: center; gap: 6px; }
+.np-ph-bar { display: flex; padding: 8px 10px; border-bottom: 1px solid #eef1f5; }
+
+/* The icon that opens a preview full size (expand-preview.tsx), and the modal it opens over the page. */
+.np-expand { display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: 1px solid var(--border, #e5e9f0); border-radius: 8px; background: var(--surface, #fff); color: var(--muted, #4b587c); cursor: pointer; }
+.np-expand:hover { border-color: var(--accent, #c5cfdd); color: var(--text, #21293c); }
+.np-expand:focus-visible { outline: 2px solid var(--accent, #276392); outline-offset: 2px; }
+.np-expand-overlay { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / 50%); }
+.np-expand-modal { position: fixed; inset: 3vh 3vw; z-index: 71; overflow: auto; max-width: 1120px; margin-inline: auto; padding: 16px;
+  border: 1px solid var(--border, #e5e9f0); border-radius: 14px; background: var(--surface, #fff); box-shadow: 0 24px 60px rgb(0 0 0 / 25%); }
+.np-expand-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.np-expand-head h2 { margin: 0; color: var(--text, #21293c); font-size: 1.1rem; font-weight: 650; overflow-wrap: anywhere; }
 .np-ph-page { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; padding: 24px; }
 .np-ph-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .np-ph-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }

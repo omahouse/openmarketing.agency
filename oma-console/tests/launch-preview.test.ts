@@ -47,6 +47,9 @@ test("draws a Product Hunt launch as its launch page, with the film first and th
   assert.match(html, /Company Info[^]*ledgerkit.app[^]*ledgerkit.app\/pricing/);
   assert.doesNotMatch(html, /Fix before approving/, "a complete launch has nothing to fix");
   assert.doesNotMatch(html, /&quot;tagline&quot;/, "the raw JSON isn't shown");
+  assert.match(html, /<article[^>]*><div class="np-ph-bar"><button[^>]*aria-label="Open Ledgerkit on Product Hunt full size"/,
+    "an icon at the top left opens the page full size");
+  assert.equal(html.match(/class="np-ph-bar"/g)?.length, 1, "the full-size copy is drawn only when the modal opens");
 });
 
 test("lists what Product Hunt would refuse above the launch page", () => {
