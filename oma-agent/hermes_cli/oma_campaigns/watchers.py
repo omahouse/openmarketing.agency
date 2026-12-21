@@ -44,6 +44,9 @@ SEEN, PARALLEL = 500, 4
 # A single failure is often a restart or a short outage, and the next run retries by itself: a watcher asks for a
 # repair only when this many of its runs in a row have failed.
 REPAIR_AFTER = 2
+# A used-up quota whose error doesn't say so ("Access forbidden") is diagnosed once on a repair card; the
+# orchestrator then records how long it lasts (``wait_watcher``), at most this far ahead.
+MAX_OUTAGE = timedelta(hours=48)
 SETUP_AUTHOR, ACTIVITY_AUTHOR, REPAIR_AUTHOR = "oma-activity-setup", "oma-activity", "oma-activity-repair"
 # The board dispatches by priority, then age: setup cards wait behind the campaign's own work (priority 0).
 SETUP_PRIORITY = -1
@@ -175,6 +178,43 @@ def skip_watcher(home: Path, campaign_id: str, tool: str, reason: str) -> dict:
     return {"tool": tool, "skipped": reason}
 
 
+def wait_watcher(home: Path, campaign_id: str, tool: str, until: str, reason: str) -> dict:
+    """The provider is out until ``until`` (a used-up daily quota): the code is fine, so the watcher next runs at that
+    time and its failures before then ask for no repair. A failure after it does."""
+    directory, config = _campaign(home, campaign_id)
+    _binding(config, tool)
+    reason = " ".join(str(reason or "").split())[:300]
+    if not reason:
+        raise WatcherError("Say what the provider is out of and when it resets with --reason.")
+    try:
+        moment = datetime.fromisoformat(str(until))
+    except ValueError:
+        moment = None
+    if moment is None or moment.tzinfo is None:
+        raise WatcherError("--until must be an ISO 8601 time with a UTC offset, such as 2035-01-02T08:00:00Z.")
+    now = _now()
+    if not now < moment <= now + MAX_OUTAGE:
+        raise WatcherError("Choose --until after now and at most 48 hours ahead: the provider's next reset.")
+    with _locked(directory):
+        status = _read_status(directory)
+        entry = status.get(tool)
+        if not entry or not entry.get("tested"):
+            raise WatcherError("Only a tested watcher can wait for its provider. Test it first.")
+        entry.update(waiting={"until": _stamp(moment), "reason": reason, "since": _stamp(now)},
+                     next_due_at=_stamp(moment))
+        _write_status(directory, status)
+    return {"tool": tool, "waiting_until": _stamp(moment), "reason": reason,
+            "note": "It runs again at that time. OMA asks for no repair before then; a failure after it does."}
+
+
+def _waiting(entry: dict, now: datetime) -> bool:
+    waiting = entry.get("waiting") or {}
+    try:
+        return datetime.fromisoformat(waiting["until"]) > now
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def remove_watcher(home: Path, campaign_id: str, tool: str) -> dict:
     directory, _ = _campaign(home, campaign_id)
     with _locked(directory):
@@ -194,6 +234,8 @@ def _state(entry: dict | None, binding: str | None, code_digest: str | None) -> 
         return "skipped"
     if not entry.get("tested") or entry.get("code") != code_digest:
         return "untested"
+    if entry.get("last_ok") is False and _waiting(entry, _now()):
+        return "waiting"
     return "running" if entry.get("last_ok") is not False else "failing"
 
 
@@ -213,7 +255,7 @@ def watcher_status(home: Path, campaign_id: str) -> dict:
             code_digest = None
         state = _state(entry, tools.get(tool), code_digest) if tool in tools else "disconnected"
         watchers.append({"tool": tool, "state": state, **{key: (entry or {}).get(key) for key in (
-            "every", "last_run_at", "error", "skipped", "tested_at")}})
+            "every", "last_run_at", "error", "skipped", "tested_at", "waiting")}})
     return {"campaign_id": campaign_id, "watchers": watchers,
             "missing": [item["tool"] for item in watchers if item["state"] in ("missing", "stale", "untested")]}
 
@@ -339,6 +381,8 @@ def try_watcher(home: Path, campaign_id: str, tool: str, profile: Path | None = 
         status = _read_status(directory)
         entry = status.get(tool, {})
         # Scheduled runs continue from where the test stopped, so history is never reported as new.
+        # A passing test proves the provider answers again, so a recorded outage ends.
+        entry = {key: value for key, value in entry.items() if key != "waiting"}
         status[tool] = {**entry, "code": _digest(code), "binding": binding, "tested": True, "tested_at": _stamp(now),
                         "error": None, "checkpoint": checkpoint, "seen": [item["id"] for item in replayed][-SEEN:],
                         "last_ok": None, "failed_runs": 0, "next_due_at": _stamp(now),
@@ -387,13 +431,17 @@ def _settle(directory: Path, results: list, now: datetime) -> tuple[dict[str, li
             if isinstance(outcome, WatcherError):
                 failed_runs = entry.get("failed_runs", 0) + 1
                 entry.update(last_ok=False, error=str(outcome), failed_runs=failed_runs)
-                failures.append({"tool": tool, "error": str(outcome), "failed_runs": failed_runs})
+                known = _waiting(entry, now)
+                if not known:
+                    entry.pop("waiting", None)  # The outage should be over: this failure counts again.
+                failures.append({"tool": tool, "error": str(outcome), "failed_runs": failed_runs, "known_outage": known})
                 continue
             seen = list(entry.get("seen") or [])
             known = set(seen)
             new = [item for item in outcome["items"] if item["id"] not in known]
             if entry.get("checkpoint") is not None and new:
                 fresh[tool] = new
+            entry.pop("waiting", None)
             entry.update(last_ok=True, error=None, failed_runs=0, checkpoint=outcome["checkpoint"],
                          seen=(seen + [item["id"] for item in new])[-SEEN:])
         _write_status(directory, status)
@@ -424,7 +472,8 @@ def run_due(home: Path, campaign_id: str, profile: Path | None = None, *, force:
               "new": {tool: len(items) for tool, items in fresh.items()}, "failed": failures}
     if fresh:
         result["card"] = post_activity(home, campaign_id, config, fresh)
-    repeated = [failure for failure in failures if failure["failed_runs"] >= REPAIR_AFTER]
+    # A recorded outage (``wait_watcher``) already has its diagnosis: no new card until it should be over.
+    repeated = [failure for failure in failures if failure["failed_runs"] >= REPAIR_AFTER and not failure["known_outage"]]
     if repeated:
         result["repair_card"] = queue_repair(home, campaign_id, config, repeated)
     return result
@@ -495,6 +544,10 @@ def queue_repair(home: Path, campaign_id: str, config: dict, failures: list[dict
         "Campaign -> Tools already shows it to the person; note that once and don't rewrite the watcher for it.",
         "When the error says the platform's quota or rate limit is used up, the watcher is fine: its next run tries "
         "again. Don't rewrite or skip it; at most save the same code with a longer `--every` if this keeps happening.",
+        "Some providers hide a used-up quota behind other words (\"Access forbidden\", \"check your permissions\"). "
+        "When another read call shows the quota is the cause, the watcher is fine too: record when it resets with "
+        f"`{CLI} activity-watcher-wait {campaign_id} <tool> --until <reset time, ISO 8601 UTC> --reason \"<what ran "
+        "out>\"`. It runs again at that time, and OMA opens no repair card for it before then.",
         "Otherwise find the cause (a changed tool, argument or response shape), fix the code, save it with "
         f"`{CLI} activity-watcher-save {campaign_id} <tool> < watcher.py` and test it with "
         f"`{CLI} activity-watcher-test {campaign_id} <tool>`. Only a passing watcher runs again. "

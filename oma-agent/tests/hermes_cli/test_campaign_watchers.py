@@ -194,6 +194,50 @@ def test_a_run_that_works_between_two_failures_queues_no_repair_card(home, inbox
     assert _failed_runs(home, "listmonk") == 1 and _tasks(home) == []
 
 
+def test_a_recorded_outage_waits_for_its_reset_without_a_new_repair_card(home, inbox, monkeypatch):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    hidden = "Access forbidden. You may not have permission to view these comments."
+    _inbox(inbox[1], HISTORY, fault=hidden)
+    assert [watchers.run_due(home, "news", force=True).get("repair_card") for _ in range(2)][1]
+    [(card, _)] = _tasks(home)
+    assert "activity-watcher-wait news <tool> --until" in card.body
+    now = watchers._now()
+    for until, problem in ((now - timedelta(minutes=1), "after now"), (now + timedelta(hours=49), "48 hours"),
+                           ("tomorrow", "ISO 8601"), ((now + timedelta(hours=8)).replace(tzinfo=None), "UTC offset")):
+        with pytest.raises(watchers.WatcherError, match=problem):
+            watchers.wait_watcher(home, "news", "listmonk", getattr(until, "isoformat", lambda: until)(),
+                                  "YouTube's daily quota is used up.")
+    reset = (now + timedelta(hours=30)).replace(microsecond=0)
+    waited = watchers.wait_watcher(home, "news", "listmonk", reset.isoformat(), "The daily API quota is used up.")
+    assert waited["waiting_until"] == reset.isoformat()
+    [listed] = [item for item in watchers.watcher_status(home, "news")["watchers"] if item["tool"] == "listmonk"]
+    assert listed["state"] == "waiting" and listed["waiting"]["reason"] == "The daily API quota is used up."
+    assert watchers.run_due(home, "news") is None  # Not due before the reset.
+    # A new day's failure during the outage opens no second card.
+    monkeypatch.setattr(watchers, "_now", lambda: now + timedelta(days=1))
+    result = watchers.run_due(home, "news", force=True)
+    assert result["failed"][0]["known_outage"] and "repair_card" not in result
+    assert len(_tasks(home)) == 1
+    # Still failing after the reset: the diagnosis was wrong, so it asks for a repair again.
+    monkeypatch.setattr(watchers, "_now", lambda: reset + timedelta(minutes=1))
+    after = watchers.run_due(home, "news")
+    assert after["repair_card"] and not after["failed"][0]["known_outage"]
+    assert len(_tasks(home)) == 2
+
+
+def test_a_run_that_works_ends_a_recorded_outage(home, inbox):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    with pytest.raises(watchers.WatcherError, match="tested watcher"):
+        watchers.wait_watcher(home, "news", "google-analytics", (watchers._now() + timedelta(hours=1)).isoformat(),
+                              "Quota.")
+    watchers.wait_watcher(home, "news", "listmonk", (watchers._now() + timedelta(hours=1)).isoformat(), "Quota.")
+    assert watchers.run_due(home, "news", force=True)["failed"] == []
+    status = json.loads((home / "oma/campaigns/news/watchers/status.json").read_text())["listmonk"]
+    assert "waiting" not in status and status["last_ok"] is True
+
+
 def test_setup_cards_follow_the_connected_tools(home):
     assert watchers.queue_setup(home, "news", ask=False) == [] and _tasks(home) == []  # A paused campaign isn't asked.
     created = watchers.queue_setup(home, "news")
