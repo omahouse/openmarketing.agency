@@ -1,0 +1,103 @@
+---
+title: Plays
+description: The tested campaign types OMA can run, what each one needs from you, and what it measures.
+---
+
+A play is a tested routine for one kind of marketing work. It sets the team of agents, what they make, how often, the limits they keep, and what they measure. OMA chooses the plays that fit your business when it makes your plan. You can also ask for any play in the chat.
+
+Plays are written in YAML and Markdown, so you can read exactly what a campaign will do. They live in the repo under [`oma-agent/oma-bundle/skills/oma/oma-campaigns/plays/`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-campaigns/plays/README.md). Each play folder has a `play.yaml` (the team and what it ships), a `rules.md` (the craft and the rules) and an `example.md` (a worked example for a made-up business).
+
+OMA uses plays as references. When it sets up a campaign, it fits the play to your business: your product, your audience and your accounts.
+
+## The plays at a glance
+
+| Play | ID | What it does |
+|---|---|---|
+| [SEO Blog Engine](#seo-blog-engine) | `seo-blog-engine` | Articles that bring search traffic |
+| [Technical SEO](#technical-seo) | `technical-seo-sweep` | Fixes for pages search engines cannot read |
+| [Founder Posts on LinkedIn and X](#founder-posts-on-linkedin-and-x) | `founder-posts` | Posts in your own voice from your weekly material |
+| [Buying-Intent Listening](#buying-intent-listening) | `buying-intent-listening` | Answers to people who ask for a product like yours |
+| [Product Hunt Launch](#product-hunt-launch) | `product-hunt-launch` | A Product Hunt launch, aimed at being featured |
+| [Public Directory Listings](#public-directory-listings) | `directory-listings` | Listings on free directories that fit your product |
+| [Product Tutorials](#product-tutorials) | `tutorials` | Narrated tutorials of your real product |
+
+The limits below are the play defaults. Every draft also follows the campaign's [publishing mode](/docs/user/autopilot-and-approvals).
+
+## SEO Blog Engine
+
+OMA picks the next blog job from search data and the questions buyers ask: a new article, a fair comparison with products buyers name, or a refresh of an old post. It saves the facts it uses with their sources and dates. Each week it reads those sources again and updates live articles when a fact changes.
+
+- **Connect:** your blog, so OMA can publish. That can be WordPress or a GitHub repository when the blog is built from files. Research and drafts go on without it, but nothing is posted. Also connect Search Console. Web analytics is optional.
+- **Pace:** at most 2 new articles a week, 2 comparison pages a month, 4 refreshes a month and 4 title fixes a month.
+- **You:** approve articles. OMA may ask you up to 3 optional questions a week, only for facts it could not find.
+- **Measures:** non-brand clicks to its pages and signups that start on them.
+- **First signs:** impressions within 2 to 4 weeks. Clicks and signups over 2 to 6 months.
+
+Search pays off over months. This play is a poor fit when you need results within weeks.
+
+## Technical SEO
+
+OMA reads every host of your site every day, the way search engines and AI crawlers do. It keeps one list of problems and fixes each cause at its source: a pull request, a setting in a connected tool, or exact steps for you. A fix counts only when the live page is right and Google agrees.
+
+- **Connect:** a way to change the site, such as GitHub for pull requests, or WordPress, Mintlify, Vercel, Cloudflare or Hostinger for settings. Without one, you get exact steps to make the fix yourself. Also connect Search Console. Without it, OMA cannot confirm fixes in Google.
+- **Pace:** one fix in progress at a time, and one full crawl a week.
+- **You:** approve each fix and merge the pull requests. OMA opens pull requests and stops there. Only you merge them, on GitHub. OMA tells you at once about a problem that takes key pages out of search.
+- **Measures:** urgent problems open, fixes that work on the live site, fixes Google confirmed, and search visits to pages that were blocked before.
+- **First signs:** the first problem list on day one. A fix shows in Google after 1 to 4 weeks.
+
+## Founder Posts on LinkedIn and X
+
+Your weekly material becomes posts in your own voice: what shipped, a number, a story or an opinion. OMA answers comments on your posts in the first hours and passes leads to you. Each Monday you get a short review: signups, leads, the best post and one change.
+
+- **Connect:** LinkedIn (your own profile). X is optional and needs your own X developer app.
+- **Pace:** about 3 LinkedIn posts and 5 X posts a week, at most 2 X posts a day, and at most 4 posts a week on your LinkedIn profile. No hashtags.
+- **You:** answer the weekly intake questions, and approve posts and replies.
+- **Measures:** leads in the comments, visits from tracked links, and signups every week.
+- **First signs:** leads and visits in the first two weeks. Signups within six weeks.
+
+## Buying-Intent Listening
+
+OMA finds new threads where people ask for a product like yours, and writes an answer that helps first. It names your product only where the community allows it. It first researches the communities where your buyers ask.
+
+- **Sites:** Reddit, Hacker News, X, Threads, Stack Exchange and public Facebook groups.
+- **Connect:** nothing is required to start. Hacker News and Stack Exchange need no account. Connect Reddit if you want OMA to post Reddit answers for you.
+- **Pace:** at most 4 answers a day, and 2 per community a day.
+- **You:** on Reddit, OMA posts the answer from your connected account. On the other sites, OMA has no way to post, so you post the finished answer from your own account. Open the thread, post it, then select **I posted it** in Approvals.
+- **Measures:** answers the asker replied to, visits from answer links, and signups that name a community.
+- **First signs:** the research note and first drafts in the first 2 days.
+
+## Product Hunt Launch
+
+A launch plan sized to your Product Hunt account and your reach. OMA makes the page, the gallery and the launch film from real captures of your product. It drafts your first comment, emails your list, and prepares a reply for each comment for you to post. This play runs for about 5 weeks: 2 to 4 weeks before launch day and 1 week after.
+
+- **Connect:** the Product Hunt MCP. GitHub (for a badge on your site) and a newsletter are optional.
+- **You:** approve the launch and its page. You edit the first comment and post every comment and reply yourself. OMA never posts a comment, reply or thread on Product Hunt itself, and never asks for votes.
+- **Measures:** supporters and comments in the first four hours, whether it was featured, and signups from Product Hunt.
+
+This campaign has no social tools of its own. It asks your running social campaigns to post about the launch.
+
+Besides Product Hunt, OMA can launch on other free boards, such as TinyLaunch, DevHunt, Peerlist, Fazier and Toolfound. A person approves every launch, in every publishing mode.
+
+## Public Directory Listings
+
+OMA lists your product on the free directories that fit it, highest Domain Rating first. It writes each directory's form in new words, makes the logo, cover and screenshot images, and handles sign-ups, email confirmations and CAPTCHAs. Every week it checks that each listing is live and links back to you.
+
+- **Connect:** your brand's inbox, such as Gmail, for sign-up confirmations and codes. GitHub is optional, for directory badges on your site.
+- **Pace:** 5 listings on the first day, then 3 a day. No paid listings.
+- **You:** only approve. Some directories ask you to accept their terms, and that always needs you. In **Setup → Publishing**, choose how to handle **Directory badges** and whether to see CAPTCHAs OMA cannot clear.
+- **Measures:** listings live and linking, referring domains, and referral visits and signups.
+- **First signs:** the first five listings in Approvals on day 1. Listings go live after each directory's review, usually within 1 to 3 weeks.
+
+## Product Tutorials
+
+OMA finds the tasks people ask how to do, and records a narrated tutorial of your real app for each one. When your screens change, it records the tutorial again.
+
+- **Formats:** a YouTube video, a vertical Short, slides and a written guide.
+- **Connect:** YouTube. Docs, blog, LinkedIn, X, TikTok and Instagram are optional. If your app needs a sign-in, OMA asks for a test account. You can change it under **App sign-in** in the campaign's **Setup** tab.
+- **Pace:** at most 2 new tutorials a week and 1 Short a day. Each tutorial is at most 5 minutes.
+- **Measures:** watch time, signups from tutorial links, and use of the task each tutorial teaches.
+- **First signs:** views in the first week. Signups over 4 to 12 weeks.
+
+## Custom campaigns
+
+If no play fits, describe what you need in the chat. OMA designs a campaign from its catalog of marketing ideas, and uses the plays above as references.

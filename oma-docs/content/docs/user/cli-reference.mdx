@@ -1,0 +1,462 @@
+---
+title: CLI reference
+description: Every oma command, subcommand and flag, grouped by what it manages.
+---
+
+This page lists every command the `oma` CLI accepts, taken from its source. Each entry gives the synopsis, what the command does, and its flags. For step-by-step guides, follow the links in each section.
+
+## How to run commands
+
+- Run stack commands from your installation directory, as the account that owns it, without `sudo`. The CLI uses the current directory as the installation.
+- For an administrator-managed install, run stack commands as `sudo /usr/local/bin/oma ...`. As root, the CLI uses the current directory only if it is a protected, root-owned installation; otherwise it uses `/opt/oma`.
+- `oma cli ...` commands manage the executable and don't depend on the directory.
+- `oma --help` prints the command summary. Many commands also accept `--help` or `-h`, for example `oma hosting setup --help`.
+
+### Output format
+
+Commands that return structured results accept `--output text` or `--output json`. The default is `text`. You can also write `--output=json`. Give the flag only once.
+
+These commands do not accept `--output`: `start`, `stop`, `restart`, `reconfigure`, `logs`, `camofox enable`, `camofox disable`, and the development commands.
+
+## Global
+
+```sh
+oma --help
+oma --version
+```
+
+| Command | What it does |
+| --- | --- |
+| `oma`, `oma --help`, `oma -h` | Print the command summary. |
+| `oma --version` | Print the CLI version, for example `0.2.10`. |
+
+An unknown command or argument fails with `Unknown command or arguments. Run oma --help.`
+
+## Stack lifecycle
+
+### oma install
+
+```sh
+oma install [X.Y.Z | --bundle FILE] [--output text|json]
+```
+
+Downloads and verifies a stack release for this host, loads the Console image into Docker, and prepares stopped services in the current directory. It does not start OMA; run `oma start` next.
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `X.Y.Z` | Newest compatible stable release | Install this version. Use the plain version, without a `v` prefix. |
+| `--bundle FILE` | None | Install from an offline stack bundle instead of downloading. Can't be combined with a version. |
+
+If OMA is already installed, `oma install` with no version reports `unchanged`. Asking for a different version fails with `Use oma upgrade.`
+
+See [Install](/docs/user/install) and its offline bundle steps. `--dev` is covered under [checkout and development commands](#checkout-and-development-commands).
+
+### oma versions
+
+```sh
+oma versions [--output text|json]
+```
+
+Lists the stable stack releases available for this host platform.
+
+### oma updates
+
+```sh
+oma updates [--output text|json]
+```
+
+Checks whether a newer stack release than the installed one exists. JSON output has `installed`, `latest` and `available`.
+
+### oma upgrade
+
+```sh
+oma upgrade [X.Y.Z | --bundle FILE] [--output text|json]
+```
+
+Upgrades the installed stack. With no argument it upgrades to the newest compatible stable release, or reports `unchanged` if you already have it. A requested version must be newer than the installed one. OMA snapshots Agent and Console state before switching and restores it if the new release fails to start.
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `X.Y.Z` | Newest compatible stable release | Upgrade to this version. |
+| `--bundle FILE` | None | Upgrade from an offline stack bundle. |
+
+See [Upgrade](/docs/user/upgrade).
+
+### oma reconfigure
+
+```sh
+oma reconfigure
+oma setup
+```
+
+Applies the saved settings in `.oma/config.yaml` to a stopped stack, without starting it. It also repairs missing Console credential copies and stages changes to OMA-generated app URLs for the next start. Stop OMA first; otherwise it fails with `Stop OMA services before running oma reconfigure.`
+
+`oma setup` is an alias kept for existing scripts. To apply a config change: `oma stop`, `oma reconfigure`, `oma start`. See [Config reference](/docs/user/config-reference).
+
+### oma start, oma stop, oma restart
+
+```sh
+oma start [agent|console|camofox|all]
+oma stop [agent|console|camofox|all]
+oma restart [agent|console|camofox|all]
+oma start --foreground
+```
+
+Start, stop or restart the stack. With no target, or with `all`, the command acts on the whole stack. With a target, it acts on one part:
+
+| Target | Meaning |
+| --- | --- |
+| `agent` | The native Agent workers (Gateway, Workspace API and Kanban) and their supervisor. |
+| `console` | The Console container. |
+| `camofox` | The optional Camofox browser. |
+
+`oma start` starts and checks the Agent workers, then the Console. The supervisor keeps running after the command returns. A full `oma stop` also stops catalog apps and their shared ingress without removing them; the next start brings back the apps that should be running.
+
+`oma start --foreground` runs a stopped stack in the foreground and follows its log. Press Ctrl+C once to stop it; OMA waits for shutdown to finish. `--foreground` takes no other arguments.
+
+### oma status, oma doctor
+
+```sh
+oma status [--output text|json]
+oma doctor [--output text|json]
+```
+
+`oma status` prints the installed version, whether the stack is ready, and the state of each service. `oma doctor` prints the same plus incident counts and whether the Maintenance agent is on. `oma doctor` exits with code 1 when the stack is not ready. If nothing is installed, both print `OMA is not installed. Run oma install.`
+
+See [Troubleshooting](/docs/user/troubleshooting).
+
+### oma logs
+
+```sh
+oma logs <target> [--follow | -f]
+```
+
+Prints the last 100 log lines for one part of the stack. Add `--follow` or `-f` to keep streaming.
+
+| Target | Log |
+| --- | --- |
+| `agent` | Supervisor log plus the Gateway, Kanban and Workspace logs. |
+| `gateway`, `kanban`, `workspace` | One Agent worker. |
+| `console` | The Console container. |
+| `camofox` | The Camofox container. |
+
+### oma camofox
+
+```sh
+oma camofox enable
+oma camofox disable
+oma camofox status [--output text|json]
+```
+
+Turns the optional Camofox browser on or off, or shows whether it is enabled and healthy. Enabling or disabling briefly restarts Agent services. Camofox is off by default. Its port is `ports.camofox` in [the config file](/docs/user/config-reference#ports). See [Models and tools](/docs/user/models-and-tools).
+
+### oma uninstall
+
+```sh
+oma uninstall [--output text|json]
+```
+
+Stops the stack and removes its core containers. All data under `.oma`, catalog app containers, volumes, images and DNS records stay. OMA renames `.oma/oma-native-stack.json` to `oma-native-stack.uninstalled.json` so a later install can't silently reuse the old data. In a source checkout, use `make dev-clean` instead.
+
+To remove the executable, use [`oma cli uninstall`](#cli-self-management).
+
+## Console owner and agents
+
+### oma register
+
+```sh
+oma register --email EMAIL [--password-stdin] [--output text|json]
+```
+
+Creates the first Console owner from the host, without opening public sign-up. The Console must be running. Without `--password-stdin` it asks for the password twice in a hidden prompt. With `--password-stdin` it reads one line from redirected standard input. Fails if the installation already has an owner.
+
+### oma reset-password
+
+```sh
+oma reset-password [--password-stdin] [--output text|json]
+```
+
+Sets a new password for the Console owner and signs out every existing session. Use it when the owner password is lost. The Console must be running. Input works as for `oma register`.
+
+### oma configure-agents
+
+```sh
+oma configure-agents --settings-stdin [--output text|json]
+```
+
+Gives both built-in agents a model before the owner's first visit, so the Console skips agent setup. Hosting services use it; self-hosted installs don't need it. It reads one line of JSON from standard input:
+
+```json
+{"provider": "...", "modelId": "...", "baseUrl": "https://...", "modelKey": "...",
+ "reasoningEffort": "...", "composioUrl": "...", "composioKey": "...", "composioHeader": "x-api-key"}
+```
+
+`reasoningEffort`, `composioUrl`, `composioKey` and `composioHeader` are optional. `composioHeader` is `x-api-key` or `x-consumer-api-key`. If the owner already set up the agents, their settings are kept.
+
+## Hosting
+
+These commands change how the Console is reached. Read [Hosting modes](/docs/user/hosting-modes) before you use them.
+
+### oma hosting setup
+
+```sh
+oma hosting setup --mode MODE [--plan | --apply] [mode options] [--output text|json]
+oma hosting setup --mode managed-tunnel --resume [--output text|json]
+```
+
+Previews or applies a hosting mode. `--plan` is the default: it shows the change and reads no token. `--apply` makes the change and waits for local activation, not for outside checks. Use only one of `--plan`, `--apply` and `--resume`.
+
+| Mode | Required options | Optional |
+| --- | --- | --- |
+| `local` | None | None needed |
+| `direct` | `--console HTTPS_URL`, `--acme-email EMAIL` | `--bind-address IP`, `--http-port PORT` |
+| `external` | `--console HTTPS_URL`, `--trusted-proxy IP_OR_CIDR` (repeat for each proxy) | `--bind-address IP`, `--http-port PORT` |
+| `tunnel` | `--console HTTPS_URL` | `--connector-token-stdin` (with `--apply`) |
+| `managed-tunnel` | `--provisioning-url HTTPS_URL`, `--installation-id ID` | `--enrollment-token-stdin` (required with `--apply`) |
+| `public-http` | `--console HTTP_IP_URL` on first setup | None |
+
+- `--bind-address` takes an IPv4 address. `--http-port` takes a port number.
+- Token flags read the secret from redirected standard input, never from an argument or a terminal.
+- `tunnel`: omit the connector token if you already connected from **Settings → Hosting**.
+- `public-http` is unencrypted and only available from the CLI. Its URL must be a non-loopback IPv4 HTTP origin, such as `http://203.0.113.10:3000`.
+- `--resume` continues a pending managed-tunnel setup with the saved enrollment.
+- Managed mode and the Console URL lock at enrollment.
+
+See [Ingress and domains](/docs/user/ingress-and-domains) and [Managed tunnel](/docs/user/managed-tunnel).
+
+### oma hosting status
+
+```sh
+oma hosting status [--output text|json]
+```
+
+Shows the current hosting mode, Console URL, whether the settings are applied, and public access and connector state.
+
+### oma hosting enroll
+
+```sh
+oma hosting enroll --provisioning-url HTTPS_URL --installation-id ID --enrollment-token-stdin [--output text|json]
+```
+
+Enrolls the installation with a managed hosting controller. It reads the enrollment token from standard input. It does not publish anything; run `oma tunnel start` next. For controller automation, see [Hosting controller](/docs/developer/hosting-controller).
+
+### oma console domain
+
+```sh
+oma console domain show [--output text|json]
+oma console domain set URL [--output text|json]
+```
+
+`show` prints the Console origin the stack uses. `set` saves a new origin in `.oma/config.yaml` but doesn't apply it. To apply: `oma stop`, `oma reconfigure`, `oma start`. Installs enrolled with a managed controller can't change their Console URL this way.
+
+### oma console set
+
+```sh
+oma console set settings.hosting|apps.domains true|false [--output text|json]
+```
+
+Allows (`true`) or blocks (`false`) editing in the Console for one area. Both areas are editable until you set them to `false`. Live routes are not changed.
+
+| Key | Console area |
+| --- | --- |
+| `settings.hosting` | **Settings → Hosting** |
+| `apps.domains` | App domain settings |
+
+The setting is stored in `.oma/console-edit-policy.json`, not in `config.yaml`.
+
+### oma console provision
+
+```sh
+oma console provision [--output text|json]
+```
+
+Publishes the fixed Console URL assigned to an enrolled installation. Run `oma hosting enroll` first. It reports whether the Console is live or still pending, and the state of app hostnames.
+
+## Tunnels
+
+### oma tunnel start
+
+```sh
+oma tunnel start [--output text|json]
+```
+
+Starts the connector for an installation enrolled with `oma hosting enroll`. It does not publish hostnames.
+
+### oma tunnel setup, sync, status, disable
+
+These manage a named Cloudflare Tunnel with your own Cloudflare API token. See [Managed tunnel](/docs/user/managed-tunnel).
+
+```sh
+oma tunnel setup --account-id ID --zone-id ID --console HTTPS_URL [--publish HOST]... [--close-registration] [--plan|--apply]
+oma tunnel sync [--publish HOST]... [--unpublish HOST]... [--plan|--apply]
+oma tunnel status [--output text|json]
+oma tunnel disable [--plan|--apply]
+```
+
+| Flag | Applies to | Meaning |
+| --- | --- | --- |
+| `--account-id ID` | `setup` | Cloudflare account ID: 32 lowercase hexadecimal characters. |
+| `--zone-id ID` | `setup` | Cloudflare zone ID: 32 lowercase hexadecimal characters. |
+| `--console HTTPS_URL` | `setup` | Public Console URL. |
+| `--publish HOST` | `setup`, `sync` | Publish an app hostname. Repeat for more. |
+| `--unpublish HOST` | `sync` | Remove a hostname's OMA-owned route and DNS record. Repeat for more. |
+| `--close-registration` | `setup` | Close public sign-up on apply. Create the first Console account privately first. |
+| `--api-token-stdin` | `setup`, `sync` | Read the Cloudflare API token from standard input. |
+| `--api-token-file PATH` | `setup`, `sync` | Read the Cloudflare API token from a file. |
+| `--plan`, `--apply` | `setup`, `sync`, `disable` | Preview (default) or make the change. |
+| `--output text\|json` | All | Output format. |
+
+Without a token flag, OMA asks for the token in a hidden prompt. Use only one token source. List each hostname only once.
+
+### oma ingress setup
+
+```sh
+oma ingress setup [--plan|--apply]
+oma ingress setup direct --console HTTPS_URL --acme-email EMAIL [--close-registration] [--plan|--apply]
+oma ingress setup tunnel --console HTTPS_URL --account-id ID --zone-id ID [--publish HOST]... [--close-registration] [--plan|--apply]
+```
+
+An older guided command for public ingress. It is not listed in `oma --help`; `oma hosting setup` is the current command. With no mode in a terminal, it asks for one. You can write `--mode direct` or `--mode tunnel` instead of the positional mode. The `tunnel` mode runs `oma tunnel setup` and takes its token flags. It previews by default. Direct `--apply` stages the settings and prints the stop, setup and start commands that activate them. Add `--output json` for scripted output.
+
+## Catalog apps
+
+```sh
+oma apps [global options] <command> [options]
+```
+
+Manages catalog apps, app backups and app routing in `.oma/catalog-apps` of the current installation. See [Apps](/docs/user/apps) and [Data and backups](/docs/user/data-and-backups).
+
+### Global options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--output text\|json` | `text` | Output format. |
+| `--home PATH` | `.oma/catalog-apps` in the installation | Use another catalog state directory. |
+| `--plan` | Off | Print the plan without making changes. |
+| `--yes` | Off | Accept non-destructive prompts. |
+| `--confirm TARGET` | None | Confirm a destructive operation for an app ID or `instance`. |
+| `--lock-timeout SECONDS` | `120` | How long to wait for the change lock. |
+| `--timeout SECONDS` | `300` | Docker and HTTP timeout. |
+| `--verbose` | Off | Include diagnostic detail. |
+| `--quiet` | Off | Hide readable success output. |
+| `-V`, `--version` | | Print the app manager version. |
+
+Destructive operations fail unless you pass `--confirm`. Review them with `--plan` first, then rerun with `--confirm` and the target the plan names. This applies to `remove --purge`, `restore` and `backup prune`.
+
+### Commands
+
+| Command | Options | What it does |
+| --- | --- | --- |
+| `init` | `--base-domain HOST`, `--http-port PORT`, `--https-port PORT`, `--private-port PORT` (default `8090`), `--tls off\|acme`, `--acme-email EMAIL`, `--channel stable\|canary\|pinned`, `--catalog DIR`, `--release-url URL` | Set up the catalog and Traefik. Does nothing if already set up. |
+| `doctor` | | Check the host for catalog apps. |
+| `catalog list` | | List catalog apps and bundles. |
+| `catalog show APP` | | Show one app's manifest. |
+| `catalog lint PATH` | `--allow-local-images` | Validate a catalog entry. |
+| `install [APPS...]` | `--bundle ID`, `--link CAPABILITY=APP`, `--set KEY=VALUE`, `--domain HOST` | Install apps. `--link`, `--set` and `--domain` can repeat. |
+| `remove APP` | `--purge`, `--force` | Remove an app. Volumes are kept unless you use `--purge`. `--force` removes a provider other apps still use. |
+| `start [APPS...]` | `--all` | Start apps. |
+| `stop [APPS...]` | `--all` | Stop apps. They stay off on the next stack start. |
+| `restart [APPS...]` | `--all` | Restart apps. |
+| `status [APP]` | | Show app state. |
+| `tunnel APP` | | Open a temporary public Cloudflare Quick Tunnel to a running app. |
+| `logs APP` | `--service NAME`, `--since TIME`, `--tail LINES` (default `100`, or `all`), `-f`, `--follow` | Show app logs. `--follow` can't be used with JSON output. |
+| `verify [APPS...]` | `--all`, `--repair` | Check apps, and repair with `--repair`. |
+| `setup APP` | | Back up the app, then rerun its setup step. |
+| `link CONSUMER PROVIDER` | `--capability NAME` | Connect one app to a provider app. |
+| `unlink CONSUMER PROVIDER` | `--capability NAME` | Remove that connection. |
+| `domain add APP HOST` | `--route NAME` | Add a hostname. |
+| `domain remove APP HOST` | `--route NAME` | Remove a hostname. |
+| `domain list APP` | `--route NAME` | List hostnames. |
+| `domain refresh APP` | | Refresh saved app URLs from current routing, without changing aliases. |
+| `credentials APP` | | Print the app's saved credentials. This output is not redacted. |
+| `exec APP [CMD...]` | `--service NAME` | Run a command in the app's main service, or in `--service`. |
+| `overrides [APP]` | | Show the effect of each app's `compose.override.yml`. |
+| `backup init` | `--repository PATH_OR_URL`, `--env KEY=VALUE`, `--env-file PATH`, `--policy central\|self-managed` | Set up the restic backup repository. Prefer `--env-file` for credentials. |
+| `backup run` | `--app ID...`, `--all`, `--reason REASON` (default `manual`) | Back up apps. Reasons: `nightly`, `pre-update`, `pre-remove`, `pre-restore`, `manual`. |
+| `backup list` | `--app ID`, `--reason REASON` | List snapshots. |
+| `backup check` | `--read-data-subset FRACTION` | Check repository integrity. |
+| `backup prune` | | Apply retention (7 daily, 4 weekly, 6 monthly) and prune. Needs `--confirm instance`. |
+| `restore APP` | `--snapshot ID` or `--latest`, `--with-config` | Restore an app from a snapshot. Needs `--confirm APP`. |
+| `update [APPS...]` | `--check`, `--to VERSION`, `--scheduled`, `--allow-local-images` | Check for or apply app updates. |
+| `schedule install`, `schedule remove`, `schedule status` | | Manage the host's scheduled app jobs: nightly backups, update checks, regular verification, and a repair check after boot. |
+| `history` | `--limit N` (default `20`), `--op OP_ID` | Show past app operations. |
+| `heartbeat` | | Send a status report if a heartbeat URL is configured. |
+| `version` | | Show the app manager version, catalog version and platform. |
+
+Add `--help` after any command for its exact usage, for example `oma apps backup run --help`.
+
+## Boot service
+
+```sh
+oma service enable [--output text|json]
+oma service disable [--output text|json]
+oma service status [--output text|json]
+```
+
+Starts this installed stack at boot: a systemd unit on Linux, a launchd job on macOS. Enabling doesn't start or stop OMA now. A Linux user unit needs lingering to start before you log in; OMA tries to turn it on and otherwise prints the `sudo loginctl enable-linger` command. Not available in a source checkout. See [Auto-start](/docs/user/auto-start).
+
+## Incidents and maintenance
+
+### oma incidents list
+
+```sh
+oma incidents list [CURSOR] [--output text|json]
+```
+
+Reads the host incident history, even when the Agent is down. If there are more results, the output ends with the command for the next page, which includes a cursor.
+
+### oma maintenance
+
+```sh
+oma maintenance enable [--output text|json]
+oma maintenance disable [--output text|json]
+oma maintenance status [--output text|json]
+```
+
+Lets the Maintenance agent work on incidents, or stops it. It is disabled by default. While disabled, OMA still monitors and records incidents but does not assign them to the Maintenance agent. Changes apply to a running stack within a few seconds; no restart is needed. The setting is stored in `.oma/maintenance.json`.
+
+To stop recording incidents at all, see `maintenance.incidentMonitoring` in the [config reference](/docs/user/config-reference#maintenance). See [Incidents and maintenance](/docs/user/incidents-and-maintenance).
+
+## CLI self-management
+
+```sh
+oma cli install [--output text|json]
+oma cli status [--output text|json]
+oma cli versions [--output text|json]
+oma cli updates [--output text|json]
+oma cli upgrade [X.Y.Z] [--output text|json]
+oma cli uninstall [--output text|json]
+```
+
+These manage the `oma` executable only. They don't touch Docker or the stack.
+
+| Command | What it does |
+| --- | --- |
+| `cli install` | Copy the running binary to `~/.local/bin/oma`, or to `/usr/local/bin/oma` when run with `sudo`. Warns if `~/.local/bin` is not on `PATH`. |
+| `cli status` | Show the CLI version and the path of the running executable. |
+| `cli versions` | List stable CLI releases for this host platform. |
+| `cli updates` | Check for a newer CLI release. |
+| `cli upgrade [X.Y.Z]` | Replace the managed executable with the newest release, or with `X.Y.Z`. The version must be newer than the current one. Run it from the managed copy, for example `~/.local/bin/oma cli upgrade`. |
+| `cli uninstall` | Remove the managed executable. The stack is not changed. |
+
+If you installed the CLI with a package manager (npm, pnpm, Yarn, Bun, Deno, pipx, uv or pip), upgrade and remove it with that tool instead. See [Upgrade](/docs/user/upgrade).
+
+## Checkout and development commands
+
+<Callout type="warn">
+These commands are for contributors working from a source checkout or a development install. Don't use them on a production install. See [Dev environment](/docs/developer/dev-environment).
+</Callout>
+
+| Command | What it does |
+| --- | --- |
+| `oma install --dev [X.Y.Z \| --bundle FILE]` | Prepare a development installation. Use a new, separate directory. |
+| `oma reconfigure --dev` | Apply saved settings for the current prepared checkout only. `make reconfigure` runs this. |
+| `oma dev CONSOLE_SOURCE` | In a checkout: run the dev stack and watch the Console source. `make dev` runs this. |
+| `oma dev CONSOLE_SOURCE [IMAGE]` | In a development install: watch Console source. `IMAGE` defaults to `oma-console:dev`. |
+| `oma dev-setup` | Build and prepare a local dev stack from the checkout. Doesn't start it. `make dev-install` runs this. |
+| `oma dev-start` | Start the checkout's dev stack in the background. `make dev-background` runs this. |
+| `oma dev-clean` | Stop and remove dev containers. Keeps installation data and images. `make dev-clean` runs this. |
+
+### Internal commands
+
+OMA runs these itself. They are not for manual use: `oma _agent-supervisor`, `oma _hosting-apply`, `oma _hosting-managed-apply` and `oma _boot-start` (run by the boot service).

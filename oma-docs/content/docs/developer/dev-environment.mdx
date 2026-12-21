@@ -1,0 +1,198 @@
+---
+title: Dev environment
+description: Build the CLI and Agent from your checkout and run the full OMA stack locally with live reload.
+---
+
+You can run the whole stack from a source checkout on macOS or Linux. It uses the same native supervisor, readiness checks and start and stop commands as an installed stack. The difference: the checkout builds its own CLI and Agent, and it syncs your Console source edits into the running container.
+
+## Requirements
+
+- macOS or Linux.
+- Git, [Bun](https://bun.sh) and [uv](https://docs.astral.sh/uv/). uv runs the Agent build with Python 3.14 from the locked `oma/` tooling project, whatever your system `python3` is.
+- `python3` on your `PATH` for `make dev`.
+- Docker with Compose and Buildx. Linux uses the local rootful engine. On macOS the engine must let containers reach a Mac loopback listener through `host.docker.internal` (verified with Colima).
+- Docker Engine 28 or later if you want to turn on Camofox.
+
+Run every command below from the repository root as your normal user. Do not use `sudo`. Use a separate directory and test credentials: the dev stack runs as your login user and keeps everything in `.oma/` at the repository root.
+
+## First run
+
+<Steps>
+<Step>
+
+### Build the Agent runtime
+
+```sh
+make dev-install
+```
+
+This builds `oma-cli/dist/oma` (with `bun install --frozen-lockfile` and `bun run build --current`), then runs `oma dev-setup`. That builds a fresh native Agent runtime from `oma-agent/` and prepares OMA's CAPTCHA solver. It does not start any services. If the build fails, the previous runtime stays in place.
+
+Run it while the dev stack is stopped. Other dev targets stop with `Run make dev-install first.` until it has run once. The checkout must not hold state from a released installation; use a separate directory for that.
+
+</Step>
+<Step>
+
+### Start the stack
+
+```sh
+make dev
+```
+
+`make dev` builds the Console dev image for your user ID and group ID, starts the stack in the foreground and follows the supervisor log. It returns readiness only after the Console, the authenticated Agent connections and the private ingress are up.
+
+To start the same stack in the background instead, run `make dev-background`. It returns when the stack is ready.
+
+</Step>
+<Step>
+
+### Open the Console
+
+Open [http://localhost:3000](http://localhost:3000). Create the account, add a model key, and paste a website link, as in the [user quickstart](/docs/user/quickstart).
+
+</Step>
+</Steps>
+
+## Day-to-day work
+
+### Stop the stack
+
+In `make dev`, press Ctrl+C once. The first press asks the stack to shut down. More presses do not cut the shutdown short: the command waits for active hosting work, the containers and the native workers, including the Gateway.
+
+For a background stack, run:
+
+```sh
+./oma-cli/dist/oma stop
+```
+
+Start `make dev` only when the stack is stopped.
+
+### Use the checkout CLI
+
+The checkout CLI accepts the same commands as an installed `oma`:
+
+```sh
+./oma-cli/dist/oma status
+./oma-cli/dist/oma doctor
+./oma-cli/dist/oma logs workspace
+./oma-cli/dist/oma restart console
+./oma-cli/dist/oma incidents list
+```
+
+`start`, `stop` and `restart` take an optional target: `agent`, `console` or `camofox`. `logs` takes `agent`, `gateway`, `kanban`, `workspace`, `console` or `camofox`. The full list is in the [CLI reference](/docs/user/cli-reference).
+
+To type less, load the `oma-dev` alias in your current Bash or Zsh session. `make oma-alias` only prints the alias. It does not build anything or edit your shell files.
+
+```sh
+eval "$(make -s oma-alias)"
+oma-dev status --output json
+```
+
+Use `oma-dev` from the repository root.
+
+### Logs
+
+The supervisor and Console Watch write to `.oma/logs/oma-supervisor.log`. The native workers write their own logs in the same folder, for example `oma-gateway.log`, `oma-workspace.log` and `oma-kanban.log`.
+
+### Console edits
+
+Both `make dev` and `make dev-background` run Compose Watch. Watch syncs the Console's `app`, `components`, `lib`, `public` and `scripts` folders and its `next.config.ts`, `proxy.ts` and `tsconfig.json` into the container, where `next dev` reloads them. The container keeps its own dependencies and build output.
+
+### Agent edits
+
+The Agent runs from the prepared runtime, not from your source tree. After you change or pull Agent code:
+
+1. Stop the stack.
+2. Run `make dev-install`.
+3. Start the stack again.
+
+`make dev-install` keeps the dev workspace, Console data, settings and credentials. A plain `make dev` restart reuses the runtime it already has.
+
+### Settings changes
+
+To apply edits you made by hand in `.oma/config.yaml`, stop the stack, then run:
+
+```sh
+make reconfigure
+```
+
+This runs `oma reconfigure --dev`. It applies saved settings and stages app URL migrations without starting services, and it refuses to select a released installation. The next `make dev` finishes the staged migrations before it reports ready. A plain `restart` reuses the settings already applied.
+
+### Hosting modes
+
+The dev stack supports the same [hosting modes](/docs/user/hosting-modes) as an installed stack. Change them in **Settings → Hosting** or with `./oma-cli/dist/oma hosting setup`. Public HTTP is CLI-only. Start the stack and create the owner account before you apply a public mode. Applying a hosting mode restarts the runtime and restores Watch.
+
+### Camofox
+
+Camofox is off by default. To turn it on, open **Apps → Camofox** in the dev Console. It listens only on loopback (`OMA_CAMOFOX_PORT`, default `9377`). Turning it on or off briefly restarts the Agent services. Stopping the stack or running `make dev-clean` keeps the setting; turn it off in Apps to turn it off for good.
+
+### Use a prebuilt CLI
+
+Set `OMA_BIN` to the absolute path of an `oma` binary to skip rebuilding the CLI in every Make target:
+
+```sh
+OMA_BIN=/absolute/path/to/oma make dev
+```
+
+## macOS notes
+
+On macOS the Agent is a macOS process. Only Docker's Linux containers run in the Docker VM, and the Console reaches the Agent through `host.docker.internal`.
+
+The checkout pins its Docker engine at first start, using the same rules as an installed stack (see [macOS](/docs/user/macos)). For later builds, keep your shell's Docker context on that same engine, so Make builds the dev image where OMA uses it.
+
+## Clean up
+
+| Command | What it does |
+| --- | --- |
+| `make dev-clean` | Stops the dev stack and removes its core Compose containers. Keeps `.oma/` and images. |
+| `make clean-docker-dry-run` | Shows what `make clean-docker` would remove. |
+| `make clean-docker` | Stops this checkout's dev stack and removes OMA containers, tunnel resources, networks, volumes and unused OMA Console images on the local Docker daemon, including leftovers from stopped OMA projects. Run it by itself; Make refuses to combine it with other targets. |
+
+<Callout type="warn">
+`make clean-docker` deletes data that lives only in a removed Docker volume. For bind-backed volumes it removes only the Docker registration and keeps the files. It keeps other active projects, unrelated Docker resources, shared upstream images and files under `.oma/`. Always run the dry run first.
+</Callout>
+
+## Work on one part only
+
+### Console only
+
+```sh
+make dev-console
+```
+
+This runs the Console alone with live reload in Docker, without the Agent. Its data goes in `OMA_CONSOLE_DATA` (default `.oma/console-only`), and it listens on `OMA_CONSOLE_PORT` (default `3000`). With only the Console, the agent setup step is turned off.
+
+You can also run the Console without Docker, with Node.js 24 and npm. See [Console development](/docs/developer/console-development).
+
+### Agent only
+
+To work on the Agent outside the stack, use its own environment (`source ./activate` in `oma-agent/`) with a separate `HERMES_HOME`. See [Agent development](/docs/developer/agent-development).
+
+### Docs site
+
+```sh
+make docs-dev
+```
+
+This runs this docs site with live reload on [http://localhost:3100](http://localhost:3100). See [Docs site](/docs/developer/docs-site).
+
+## Make targets
+
+| Target | What it does |
+| --- | --- |
+| `build-cli` | Installs locked CLI dependencies and builds `oma-cli/dist/oma` for this machine. Does not put it on your `PATH`. |
+| `build-console` | Builds the production Console image with `oma/build.sh console`. Does not build the CLI or Agent. |
+| `build-native-agent` | Builds a checksummed native Agent archive. Needs `OMA_BUILD_VERSION` and `OMA_BUILD_OUT`. Build it on the target OS and architecture. |
+| `build-agent` | Same as `build-native-agent`. |
+| `oma-alias` | Prints the `oma-dev` shell alias. |
+| `dev-install` | Builds the CLI unless `OMA_BIN` is set, then rebuilds the dev Agent runtime with `oma dev-setup`. Keeps dev data. |
+| `dev`, `dev-native` | Builds the Console dev image and runs the stack in the foreground through `oma/dev-foreground.py`. |
+| `dev-background` | Builds the Console dev image and starts the stack in the background with `oma dev-start`. |
+| `dev-clean` | Runs `oma dev-clean`. |
+| `reconfigure` | Runs `oma reconfigure --dev`. |
+| `dev-console` | Runs the Console alone with `oma-console/compose.dev.yaml`. |
+| `clean-docker-dry-run`, `clean-docker` | Preview or apply the Docker reset in `oma/clean-docker.ts`. |
+| `docs-dev` | Runs the docs site on port 3100. |
+| `docs-build` | Builds the static docs site into `oma-docs/out`. |
+
+The dev targets stop with an error on systems other than macOS and Linux.

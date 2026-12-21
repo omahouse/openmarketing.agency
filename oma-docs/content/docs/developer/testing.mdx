@@ -1,0 +1,158 @@
+---
+title: Testing
+description: How to run the tests and checks for each part of the OMA monorepo, and what CI runs.
+---
+
+Each part has its own test runner. Run the checks for every part you touched before you push. After you resolve a merge conflict, build and test what both sides touched.
+
+## Quick reference
+
+| Part | Run from | Commands |
+| --- | --- | --- |
+| CLI | `oma-cli/` | `bun install --frozen-lockfile`, `bun run typecheck`, `bun test` |
+| Console | `oma-console/` | `npm ci`, `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` |
+| Agent | `oma-agent/` | `scripts/run_tests.sh <paths>`, `python scripts/check` |
+| CAPTCHA solver | `oma-captcha/` | `uv run pytest -q`, `node --test camofox-plugin/oma-captcha` |
+| Stack and release tooling | repository root | `bun test tests/stack/...`, `python3 -B -m unittest discover -s tests/runtime -p test_<name>.py`, `bash oma/build.sh check` |
+| Docs site | `oma-docs/` | `bun run types:check` |
+
+## CLI
+
+```sh
+cd oma-cli
+bun install --frozen-lockfile
+bun run typecheck   # tsc --noEmit
+bun test
+```
+
+The tests are in `oma-cli/tests/`. Tests that start real Docker containers are skipped unless you opt in with `OMA_TEST_DOCKER=1`. They start only disposable Docker fixtures. The Listmonk provisioning test in `tests/app-manager/listmonk-provision.test.ts` has its own switch, `OMA_TEST_LISTMONK_DOCKER=1`.
+
+```sh
+OMA_TEST_DOCKER=1 bun test tests/wordpress-brand.docker.test.ts
+```
+
+To check that the binary builds, run `bun run build --current` (or `make build-cli` from the root) and then `dist/oma --version`.
+
+## Console
+
+Use Node.js 24 and npm.
+
+```sh
+cd oma-console
+npm ci
+npm test            # node --test over tests/*.test.ts, one file at a time
+npm run lint
+npm run typecheck   # runs next typegen first
+npm run build
+```
+
+The database tests create their own SQLite files in a temporary folder.
+
+After a build, CI also runs the routing smoke test in both modes:
+
+```sh
+node tests/console-routing.smoke.mjs
+node tests/console-routing.smoke.mjs --dev
+```
+
+To run one test file:
+
+```sh
+node --import tsx --test tests/agent-setup.test.ts
+```
+
+## Agent
+
+The Agent has its own test environment and runner. Set it up as described in [Agent development](/docs/developer/agent-development) and in [`oma-agent/CONTRIBUTING.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/CONTRIBUTING.md).
+
+Always use `scripts/run_tests.sh`, never bare `pytest`. The runner gives each test file its own process, clears credentials from the environment, and sets `TZ=UTC`, `LANG=C.UTF-8` and `PYTHONHASHSEED=0`, so local runs match CI.
+
+```sh
+cd oma-agent
+scripts/run_tests.sh tests/hermes_cli/test_oma_channels.py   # one file
+scripts/run_tests.sh tests/gateway/ -v                        # one folder, with a pytest flag
+scripts/run_tests.sh                                          # the full suite
+python scripts/check                                          # every blocking lint check CI runs
+```
+
+If you use `just`, `just test <paths>`, `just test-all` and `just check` run the same scripts. `just test` refuses to start without a path.
+
+Rules from [`oma-agent/AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/AGENTS.md):
+
+- Test behaviour contracts. Do not write tests that only detect a change or read source code.
+- Test host-specific behaviour on that host with `@pytest.mark.platforms(...)`. Never fake `sys.platform`.
+- Tests never write to `~/.hermes/`.
+- Add one or two tests per fix, and prove they fail on the base before the fix.
+
+The OMA CI job for the Agent prepares its environment with uv and runs the OMA alert and channel tests:
+
+```sh
+cd oma-agent
+uv python install 3.14
+uv sync --locked --python 3.14 --extra messaging --extra google-chat --group dev --group test
+HERMES_PYTHON=.venv/bin/python scripts/run_tests.sh \
+  tests/plugins/platforms/test_oma_alert_channels.py \
+  tests/plugins/platforms/test_discord_oma_alert.py \
+  tests/gateway/test_oma_notifications.py \
+  tests/hermes_cli/test_oma_channels.py \
+  tests/hermes_cli/test_oma_maintenance.py \
+  tests/hermes_cli/test_kanban_block_kinds.py
+```
+
+## CAPTCHA solver
+
+```sh
+cd oma-captcha
+uv sync
+uv run pytest -q                         # detection, readers, engine (simulated browser)
+node --test camofox-plugin/oma-captcha   # the Camofox plugin
+```
+
+These tests are not part of the OMA CI workflow. Run them yourself when you change `oma-captcha/`.
+
+## Stack and release tooling
+
+These tests live in the top-level `tests/` folder. Install the CLI's dependencies first, because the stack tests import CLI code:
+
+```sh
+bun install --cwd oma-cli --frozen-lockfile
+bun test tests/stack/console-build.test.ts tests/stack/native-packager-fixture.test.ts tests/stack/native-artifact-publication.test.ts
+python3 -B -m unittest discover -s tests/runtime -p test_r2_publish.py
+python3 -B -m unittest discover -s tests/runtime -p test_dev_foreground.py
+bash oma/build.sh check
+```
+
+- `tests/stack/` holds Bun tests for the Console image build, native packaging, artifact publication and `clean-docker.ts`. CI does not run `clean-docker.test.ts`; run it yourself with `bun test tests/stack/clean-docker.test.ts` when you change `oma/clean-docker.ts`.
+- `test_dev_foreground.py` runs the real `make dev` launcher with a terminal-generated Ctrl+C.
+- `oma/build.sh check` checks that `oma/versions.yaml` is valid and that its CLI version matches `oma-cli/package.json`. Pass a tag, for example `bash oma/build.sh check v0.2.25`, to also check that the tag matches the stack version.
+
+### Native runtime tests
+
+`tests/runtime/` also holds:
+
+- `smoke-native.sh`: installs a built bundle with a built CLI and exercises the native stack. Run it only on a disposable Linux or macOS host with Docker, from a non-root account: `[sudo] bash tests/runtime/smoke-native.sh OMA FIRST_BUNDLE [SECOND_BUNDLE]`.
+- `native-artifact.sh`: smoke-tests a built native Agent archive: `bash tests/runtime/native-artifact.sh ARCHIVE.tar.gz`.
+- `setup-native-docker.sh`: installs the Docker engine on a CI runner. Do not run it on your machine.
+- Python tests and scripts that exercise the Workspace API, campaign deploy, Kanban, chat delivery and publications against disposable profiles. Some (`test_*.py`) are `unittest` files; others are scripts named after what they check, such as `campaign_deploy.py` and `standalone_sync.py`. [VERIFY: how and with which environment the non-`test_` scripts in `tests/runtime/` are run; no Make target or workflow calls them]
+
+## Docs site
+
+```sh
+cd oma-docs
+bun install --frozen-lockfile
+bun run types:check   # next typegen && tsc --noEmit
+```
+
+`make docs-build` builds the full static site and fails on broken MDX. See [Docs site](/docs/developer/docs-site).
+
+## What CI runs
+
+| Workflow | Job | Checks |
+| --- | --- | --- |
+| `oma-ci.yml` (pull requests and pushes to `main`) | `verify` | Console: `npm ci`, `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, and the routing smoke test in both modes. |
+| | `stack` | The three `tests/stack` Bun tests, `test_r2_publish.py`, `test_dev_foreground.py` and `oma/build.sh check` with the current stack tag. |
+| | `agent-channels` | The Agent's OMA alert and channel tests listed above. |
+| `oma-ci.yml` (manual, with native validation) | `native-artifacts` | Builds a Linux amd64 Agent archive and offline bundle, then runs `native-artifact.sh` and `smoke-native.sh`. No release is published. |
+| `oma-cli.yml` (changes under `oma-cli/`) | `build` | `bun run typecheck`, `bun test`, `bun run build`, then checks `dist/oma --version`, `oma cli status` and an `oma apps init --plan` dry run. |
+
+CI runs on Linux amd64 only for now.

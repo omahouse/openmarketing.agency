@@ -1,0 +1,89 @@
+---
+title: Packages
+description: How the oma CLI is packaged for npm and PyPI as openmarketing.agency, and how to build and publish the packages.
+---
+
+The `oma` CLI is also published to npm and PyPI under the name `openmarketing.agency`. Both packages run the same native binary as the standalone CLI release. There is no JavaScript or Python port of the CLI.
+
+Users install them with `npm install -g openmarketing.agency`, `pipx install openmarketing.agency` or `uv tool install openmarketing.agency`; see [Install](/docs/user/install). They upgrade with the same package manager. `oma cli upgrade` manages only the standalone copy in `~/.local/bin`.
+
+The source is in [`packages/`](https://github.com/openmarketing-agency/openmarketing.agency/tree/main/packages):
+
+| Path | Purpose |
+| --- | --- |
+| `platforms.json` | The four release platforms, with their npm `os` and `cpu` values and their wheel tags. |
+| `package-readme.md` | The README shown on npm and PyPI. |
+| `npm/build.mjs` | Builds the main npm package and one platform package per platform. |
+| `npm/oma/` | Template for the main npm package. `bin/oma.js` finds the platform package and runs its binary. |
+| `pypi/build.py` | Builds one wheel per platform. |
+
+## Platforms
+
+From `platforms.json`:
+
+| Platform | npm `os` / `cpu` | Wheel tag |
+| --- | --- | --- |
+| `linux-amd64` | `linux` / `x64` | `manylinux_2_17_x86_64.manylinux2014_x86_64` |
+| `linux-arm64` | `linux` / `arm64` | `manylinux_2_17_aarch64.manylinux2014_aarch64` |
+| `darwin-amd64` | `darwin` / `x64` | `macosx_13_0_x86_64` |
+| `darwin-arm64` | `darwin` / `arm64` | `macosx_13_0_arm64` |
+
+To add a platform, add it here and to the build matrices in `cli-binaries.yml` and `release-cli.yml`.
+
+## How the npm package works
+
+`build.mjs` writes five packages:
+
+- `openmarketing.agency`, the main package. It ships `bin/oma.js` as the `oma` command, plus the README and license. It lists the four platform packages as `optionalDependencies`, and needs Node 18 or later.
+- `openmarketing.agency-<os>-<cpu>`, one per platform, for example `openmarketing.agency-linux-x64` or `openmarketing.agency-darwin-arm64`. Each holds `bin/oma` and sets `os` and `cpu`, so npm installs only the one that matches the machine.
+
+`bin/oma.js` resolves `openmarketing.agency-${process.platform}-${process.arch}/bin/oma`, makes sure it is executable, and runs it with the same arguments and stdio. It ignores `SIGINT` and `SIGQUIT`, because the terminal already sends them to the binary, and forwards `SIGTERM` and `SIGHUP`. If the platform package is missing, it prints the supported platforms and suggests reinstalling without `--omit=optional`.
+
+Publish the platform packages before the main package, so the main package never points at a version that does not exist.
+
+## How the wheels work
+
+`build.py` writes one `py3-none-<tag>` wheel per platform. The binary goes in the wheel's `scripts` directory, so pip, pipx and uv install it on `PATH` as `oma`, with no Python wrapper.
+
+Before it writes a wheel, `build.py` reads the binary and refuses it if it needs a newer glibc (Linux) or a newer macOS than the wheel tag claims. Wheel timestamps are fixed, so builds are reproducible.
+
+## Build locally
+
+Both builders take binaries laid out as `DIR/<platform>/oma` and the version from `oma-cli/package.json`. Use `--platform` to build a subset; repeat it for more than one.
+
+On an Apple Silicon Mac, for example:
+
+```sh
+make build-cli
+mkdir -p /tmp/oma-bin/darwin-arm64 && cp oma-cli/dist/oma /tmp/oma-bin/darwin-arm64/
+node packages/npm/build.mjs --version 0.2.10 --bin-dir /tmp/oma-bin --out /tmp/oma-npm --platform darwin-arm64
+python3 packages/pypi/build.py --version 0.2.10 --bin-dir /tmp/oma-bin --out /tmp/oma-wheels --platform darwin-arm64
+```
+
+Replace `0.2.10` with the current `oma-cli/package.json` version and `darwin-arm64` with your platform. `make build-cli` builds only for the current machine.
+
+`build.mjs` deletes its `--out` folder before it writes. Each output folder is ready for `npm pack` or `npm publish`.
+
+## Publishing
+
+Pushing an `oma-cli-vX.Y.Z` tag runs `release-npm.yml` and `release-pypi.yml`, next to `release-cli.yml`. See [Releases](/docs/developer/releases) for the tag and version rules.
+
+Both workflows:
+
+1. Call `cli-binaries.yml`, which builds `oma` on native runners for all four platforms (`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel`, `macos-15`), checks the tag against `oma-cli/package.json`, and checks `oma --version`.
+2. Build the packages from those binaries.
+3. Install the result and check that `oma --version` matches. The npm job installs the packed main package with the local `linux-x64` package. The PyPI job runs `twine check --strict` and installs the wheel into a fresh virtual environment with uv.
+4. Publish, on a tag push only. npm publishes each package with `--provenance` and skips versions already on the registry. PyPI uses `uv publish --trusted-publishing always` with `--check-url`, so a rerun finishes a partial upload.
+
+A manual run (`workflow_dispatch`) does everything except publish. Use it to test a change to the packaging.
+
+## Registry setup
+
+Do this once per registry:
+
+- **PyPI:** add a trusted publisher for project `openmarketing.agency`, repository `openmarketing-agency/openmarketing.agency` and workflow `release-pypi.yml`. Before the first release, add it as a pending publisher.
+- **npm:** the first publish of each of the five packages needs an `NPM_TOKEN` Actions secret with publish rights. After that, add a trusted publisher for workflow `release-npm.yml` on each package and remove the secret. Without the secret, npm uses trusted publishing through GitHub OIDC.
+
+<Callout type="info">
+The npm publish step upgrades npm to 11.17.0 when the runner's npm is older than 11.5.1, because trusted publishing needs 11.5.1 or later.
+</Callout>
