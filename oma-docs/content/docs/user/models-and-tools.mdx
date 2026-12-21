@@ -42,14 +42,9 @@ To go back, select **Use the workspace model**.
 
 ## Connect apps through Composio
 
-[Composio](https://composio.dev) lets the agents use apps such as Gmail, Search Console, LinkedIn, X, Reddit and YouTube. It is optional. Skip it if you only use apps on your own host or your own MCP servers.
+[Composio](https://composio.dev) lets the agents use apps such as Gmail, Search Console, LinkedIn, X, Reddit and YouTube. Agent setup needs a Composio API key. You change it in **Settings → Agents** under **Composio tools**.
 
-1. Open **Settings → Agents** and select **Composio tools**.
-2. Enter your **Composio API key**. It starts with `ak_` or `ck_`.
-3. Enter the **MCP endpoint**, for example `https://connect.composio.dev/mcp`.
-4. Select **Save changes**.
-
-You sign in to each app on Composio's own site. OMA links you there from a campaign's tools when an app needs it.
+Each app runs on your own account, which you sign in to through Composio, or on Composio Instant, which needs no account in the app and is paid from your Composio wallet. See [Connect apps with Composio](/docs/user/composio).
 
 ## Connect a campaign's tools
 
@@ -59,7 +54,7 @@ Each campaign lists the tools it needs in **Setup → Connections**. Each tool s
 - For a Composio app, sign in on Composio, then come back. The list checks again when you return to the tab. You can also select **I’ve signed in · Check again**.
 - Select **Other ways to connect** or **Manage** to choose where the tool comes from, or to remove it:
   - **OMA-managed (Local)**: an app OMA runs on your host, such as WordPress. See [apps](/docs/user/apps).
-  - **Composio**: an app account you connected in Composio.
+  - **Composio**: an app account you connected in Composio, or an app that runs on Composio Instant. See [Connect apps with Composio](/docs/user/composio).
   - **External MCP**: one of your own MCP servers.
   - **No connection**: the campaign does not use this tool.
 - Select **Add tool** to give the campaign a tool it does not list yet.
@@ -68,7 +63,7 @@ Changes reach the agents automatically. If the Console shows **Sync tools**, sel
 
 A campaign cannot start until its required tools are connected.
 
-OMA does not connect a tool by itself. If an account is already connected in another campaign, OMA offers to reuse it, and you confirm.
+OMA does not reuse a connection by itself. If an account is already connected in another campaign, OMA offers to reuse it, and you confirm. One exception: a tool with no source yet uses Composio as soon as its Composio account is signed in or it runs on Composio Instant. See [how a campaign gets access](/docs/user/composio#how-a-campaign-gets-access).
 
 ## Add your own MCP servers
 
