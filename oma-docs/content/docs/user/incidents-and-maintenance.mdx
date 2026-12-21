@@ -32,23 +32,24 @@ If nothing answers, OMA checks the connector itself. Two checks in a row with th
 
 ## The Incidents page
 
-Open **Incidents** in the Console. It has three parts:
+Open **Settings → Incidents** in the Console. It has four parts:
 
-- **Host incidents:** every incident, newest first. Filter by **All states**, **Open** or **Recovered**, and select one for its details.
-- **Maintenance board:** the Maintenance agent's tasks.
-- **Maintenance chat:** a chat with the Maintenance agent about an incident or the host in general. It shows only while the Maintenance agent is on.
+- **Host incidents:** every incident, newest first. Switch between **All**, **Open** and **Recovered**. An open incident shows what has happened so far: OMA spotted it, Maintenance picked it up, and back to normal. A recovered one is a single line; select it for its details.
+- **Maintenance:** the Maintenance agent's card. It says whether the agent is on or off duty.
+- **Maintenance tasks:** the Maintenance agent's board.
+- **Maintenance chat:** a chat with the Maintenance agent about an incident or the host in general. It shows only while the Maintenance agent is on duty. **Watch the fix** on an open incident opens it for that incident.
 
 ## Turn the Maintenance agent on or off
 
 The Maintenance agent is **off by default**. While it is off, OMA still checks and records incidents, but it does not give them to the agent, and the Maintenance chat is hidden.
 
-To turn it on, select **Enable Maintenance** on the **Incidents** page, or run:
+To turn it on, select **Put it on duty** in **Settings → Incidents**, or run:
 
 ```sh
 oma maintenance enable
 ```
 
-Use **Disable Maintenance** or `oma maintenance disable` to turn it off, and `oma maintenance status` to check. The change takes effect on a running stack within a few seconds; no restart is needed. When you turn it on, open incidents that were not yet handed over go to the agent.
+Use **Take it off duty** or `oma maintenance disable` to turn it off, and `oma maintenance status` to check. The change takes effect on a running stack within a few seconds; no restart is needed. When you turn it on, open incidents that were not yet handed over go to the agent.
 
 ## What the Maintenance agent does
 
