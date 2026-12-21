@@ -292,7 +292,8 @@ test("shows the saved publishing mode, with its choices behind Change", (t) => {
     configuration: { revision: "a".repeat(64), provider: "", modelId: "", baseUrl: "", hasModelKey: false, mode: "control" },
   }));
   assert.match(html, /<h2 id="set-mode" class="cmp-h2">Publishing<\/h2>/);
-  assert.match(html, /<strong>Control<\/strong><span>Only publications you explicitly approve run\. Scheduled work is paused\.<\/span>/);
+  assert.match(html, /<span>Control: only posts you approve run, and scheduled work is paused\.<\/span>/);
+  assert.match(html, /<p class="set-summary">CAPTCHAs come to you<\/p>/);
   assert.match(html, /aria-expanded="false" aria-controls="campaign-mode-form">Change<\/button>/);
   assert.doesNotMatch(html, /type="radio"/, "the choices open with Change");
   // CAPTCHAs OMA can't clear open in Approvals by default; a campaign that leaves them for the end says so.
@@ -302,5 +303,6 @@ test("shows the saved publishing mode, with its choices behind Change", (t) => {
     configuration: { revision: "a".repeat(64), provider: "", modelId: "", baseUrl: "", hasModelKey: false, mode: "approve",
       captchas: "skip" },
   }));
-  assert.match(waiting, /before it is queued\. CAPTCHAs OMA can(&#x27;|')t clear wait until the other listings are done\./);
+  assert.match(waiting, /<span>Approve: you review each post before it’s queued\.<\/span>/);
+  assert.match(waiting, /<p class="set-summary">Replies wait for your review  ·  CAPTCHAs OMA can’t clear wait until the other listings are done<\/p>/);
 });

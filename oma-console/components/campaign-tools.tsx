@@ -7,11 +7,12 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Info } from "lucide-react";
 import { reuseCampaignToolAction, updateCampaignToolAction } from "@/app/actions/workspace";
 import { CampaignIntegrationRow } from "@/components/campaign-integration-row";
 import { CampaignToolPicker } from "@/components/campaign-tool-picker";
 import { SetupSyncNotice } from "@/components/campaign-tool-sync";
+import { SuggestedTools } from "@/components/campaign-suggested-tools";
 import { Cushion } from "@/components/design-system";
 import { ToolLogo } from "@/components/tool-logo";
 import { askedTools, connectParam } from "@/lib/campaign-tools-view";
@@ -49,17 +50,16 @@ export function CampaignIntegrations({ campaign, status, disabled, refresh, expe
   const asked = data ? askedTools(data, connectParam(query?.get("connect"))) : [];
 
   return (
-    <section className="set-section" aria-labelledby="set-connections">
-      <div className="set-head set-head-split">
+    <section className="set-section set-card" aria-labelledby="set-connections">
+      <div className="set-card-top">
         <div className="set-head">
           <h2 id="set-connections" className="cmp-h2">Connections</h2>
           {rows.length > 0 && <span>This campaign uses {list.format(rows.map(({ name }) => name))}.</span>}
         </div>
         {/* Adding is the section's own action, so it sits in its header rather than under every tool. */}
-        <Cushion type="button" tone="white" className="set-add" disabled={!canAdd} aria-expanded={adding}
-          onClick={() => setAdding(!adding)}>
-          <Plus size={16} strokeWidth={2.6} aria-hidden="true" />Add tool
-        </Cushion>
+        <button type="button" className="set-soft" disabled={!canAdd} aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          {adding ? "Done" : "Add tool"}
+        </button>
       </div>
       {adding && <CampaignToolPicker campaignId={campaign.id} revision={data?.revision}
         added={new Set(rows.map(({ id }) => id))} disabled={!canAdd} onAdded={refresh} onClose={() => setAdding(false)} />}
@@ -84,14 +84,16 @@ export function CampaignIntegrations({ campaign, status, disabled, refresh, expe
         && <p className="cmp-note">This campaign doesn’t use any tools yet.</p>}
       {started && <SetupSyncNotice />}
       {!started && waiting && <p className="set-fine">Changes reach the agents when the campaign starts.</p>}
+      {rows.some(({ binding }) => binding?.source === "composio") && <p className="set-note">
+        <Info size={14} strokeWidth={2} aria-hidden="true" />Composio uses a shared router, so it can reach apps beyond the ones listed here.
+      </p>}
       <div className="set-more">
         <button type="button" className="set-quiet" disabled={loading} onClick={() => refresh(true)}>
           {loading && data ? "Checking…" : "Check again"}
         </button>
       </div>
-      {rows.some(({ binding }) => binding?.source === "composio") && <p className="set-fine">
-        Composio uses a shared router. It can reach apps beyond those listed here.
-      </p>}
+      {data && <SuggestedTools campaignId={campaign.id} revision={data.revision} added={rows.map(({ name }) => name)}
+        disabled={!canAdd} onAdded={refresh} />}
     </section>
   );
 }

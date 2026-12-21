@@ -207,7 +207,11 @@ export function CampaignDetail({
         {configuration && !query.get("agent") && <CampaignAgentSync campaignId={campaign.id} revision={configuration.revision} />}
       </>}
       {(view === "tools" || view === "settings") && (
-        <div className="set-page">
+        <div className="set-page set-cards">
+          <header className="set-page-head">
+            <h2>Setup</h2>
+            <p>The tools, model and publishing rules this campaign runs with.</p>
+          </header>
           <CampaignTools key={campaign.id} campaign={campaign} disabled={pausing || runPending || blocked} />
           {campaign.appLogin && <AppLoginSettings campaignId={campaign.id} login={campaign.appLogin} update={updateAppLoginAction} />}
           {configuration ? <>
