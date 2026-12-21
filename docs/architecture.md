@@ -94,7 +94,7 @@ sequenceDiagram
     alt Project links needed
         Next-->>User: Open /onboarding
     else Project already submitted or skipped
-        Next-->>User: Open /dashboard
+        Next-->>User: Open /campaigns
     end
 ```
 
@@ -339,7 +339,7 @@ For the Linux full stack, follow the [CLI development setup](../oma-cli/README.m
 | --- | --- |
 | Login loops or missing session | [Auth actions](../oma-console/app/actions/auth.ts), [session validation](../oma-console/lib/dal.ts), and [identity sessions](../oma-console/lib/server/identity/sessions.ts). |
 | Agent setup asks for a reload | [Agent settings tests](../oma-console/tests/agent-setup.test.ts) and the [workspace service’s revision checks](../oma-agent/hermes_cli/oma_workspace/server.py). Reload to obtain the latest saved revision. |
-| Dashboard shows setup failed or misses new campaigns | [Project setup tests](../oma-console/tests/project-setup.test.ts), [run status projection](../oma-console/lib/server/agent-chat.ts), and the [dashboard loader](<../oma-console/app/(console)/(workspace)/dashboard/page.tsx>). Check the run status and what oma-agent saved. |
+| Dashboard shows setup failed or misses new campaigns | [Project setup tests](../oma-console/tests/project-setup.test.ts), [run status projection](../oma-console/lib/server/agent-chat.ts), and the [campaigns loader](<../oma-console/app/(console)/(workspace)/campaigns/page.tsx>). Check the run status and what oma-agent saved. |
 | Default agent can’t reach Composio | [Agent settings tests](../oma-console/tests/agent-setup.test.ts), [runtime standalone sync test](../tests/runtime/standalone_sync.py), and the default profile’s `mcp_servers.composio`. |
 | Settings saved but sync failed | [Campaign settings tests](../oma-console/tests/campaign-settings.test.ts) and [runtime deployment tests](../tests/runtime/campaign_deploy.py). Check the native profiles, board routing, and campaign schedules. |
 | Publication preview or approval fails | [Publication tests](../oma-console/tests/agent-publications.test.ts), the agent image’s native publication support, and the current publication revision. |

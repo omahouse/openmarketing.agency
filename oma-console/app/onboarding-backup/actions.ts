@@ -49,13 +49,13 @@ export async function finishSetup() {
   const persistCompletion = process.env.NODE_ENV !== "development";
   if (!completeOnboarding(user.id, persistCompletion)) redirect("/onboarding-backup", "replace");
   revalidatePath("/onboarding-backup");
-  revalidatePath("/dashboard");
-  redirect("/dashboard", "replace");
+  revalidatePath("/campaigns");
+  redirect("/campaigns", "replace");
 }
 
 export async function skipSetup() {
   const user = await requireUser();
   skipOnboarding(user.id);
-  revalidatePath("/dashboard");
-  redirect("/dashboard", "replace");
+  revalidatePath("/campaigns");
+  redirect("/campaigns", "replace");
 }

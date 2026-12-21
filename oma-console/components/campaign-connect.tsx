@@ -73,7 +73,7 @@ export function CampaignConnect({ campaign, initial, appLogin, badges, saveBadge
 
   return (
     <div className="cnx-page">
-      <header className="cnx-top"><Link href="/dashboard">Back to campaigns</Link></header>
+      <header className="cnx-top"><Link href="/campaigns">Back to campaigns</Link></header>
       <main className="cnx-main">
         <div className="cnx-title">
           <span className="cnx-object" aria-hidden="true">

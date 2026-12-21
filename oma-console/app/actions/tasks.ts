@@ -14,7 +14,7 @@ const uncertainUpdate = "Couldn’t confirm the task update. Refresh the list be
 function revalidateTasks() {
   revalidatePath("/tasks");
   revalidatePath("/approvals");
-  revalidatePath("/dashboard");
+  revalidatePath("/campaigns");
   revalidatePath("/campaigns/[id]", "page");
 }
 

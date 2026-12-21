@@ -1,4 +1,4 @@
-/** Configures the shared model and optional Composio router for the built-in agents. */
+/** Configures the shared model and the required Composio router for the built-in agents. */
 
 "use client";
 
@@ -11,9 +11,13 @@ import { Check } from "lucide-react";
 import { CamofoxSettings } from "@/components/camofox-settings";
 import { Cushion, logos } from "@/components/design-system";
 import { keyFieldLabel, ModelPicker, pickerTakesKey, useModelCatalog } from "@/components/model-picker";
+import { composioDashboard } from "@/lib/campaign-tools-view";
 import { speedsFor, type Speed } from "@/lib/model-catalog";
 
 import "./standalone-model-settings.css";
+
+/** Composio's MCP router, the endpoint a consumer (ck_) key works with. */
+const defaultComposioUrl = "https://connect.composio.dev/mcp";
 
 const reasoningOptions = [
   ["", "Provider default"],
@@ -88,9 +92,9 @@ export function StandaloneModelSettings({ models, setup = false }: { models: Sta
   // Only speeds the chosen model supports; another model falls back to Standard. Without the catalog, keep the saved one.
   const speedOptions = catalog ? speedsFor(catalog, selection) : [...new Set<Speed>(["", speed])];
   const shownSpeed = speedOptions.includes(speed) ? speed : "";
-  const [composioUrl, setComposioUrl] = useState(models.composioUrl);
+  const [composioUrl, setComposioUrl] = useState(models.composioUrl || defaultComposioUrl);
   // A saved key stays in the profile; ask again only for a new or changed URL.
-  const composioKeyRequired = Boolean(composioUrl.trim()) && !(current.hasComposioKey && composioUrl.trim() === current.composioUrl);
+  const composioKeyRequired = !(current.hasComposioKey && composioUrl.trim() === current.composioUrl);
   const composioHost = URL.parse(current.composioUrl);
   return (
     <form action={action} className="ds-group settings-agents" aria-label="Agent settings">
@@ -145,31 +149,33 @@ export function StandaloneModelSettings({ models, setup = false }: { models: Sta
         </div>
       </fieldset>
       <fieldset className="ds-panel ds-section" disabled={pending}>
-        <legend className="sr-only">Composio tools (optional)</legend>
-        <h3 aria-hidden="true">Composio tools <small>optional</small></h3>
+        <legend className="sr-only">Composio tools</legend>
+        <h3 aria-hidden="true">Composio tools</h3>
         <p className="ds-lead">
-          Lets agents use apps like Gmail or Notion through Composio. Skip it if you only use apps on this host or approved
-          external MCPs.
+          Your agents reach Gmail, Notion, Instagram and your other apps through Composio. Paste your Composio API key;
+          the MCP endpoint is already filled in.{" "}
+          <a className="ds-quiet" data-tone="link" href={composioDashboard} target="_blank" rel="noreferrer">Open Composio</a>
         </p>
         <div className="ds-two">
           <Field id="composio-key" label="Composio API key"
-            hint={current.hasComposioKey ? "Leave both blank to keep what’s saved." : "Add your Composio consumer API key."}>
+            hint={current.hasComposioKey ? "Saved. Leave blank to keep it." : "Starts with ck_ or ak_."}>
             <input className="ds-input" id="composio-key" name="composioKey" type="password" autoComplete="new-password"
-              placeholder={current.hasComposioKey ? "••••••••" : undefined}
+              placeholder={current.hasComposioKey ? "••••••••" : "ck_…"}
               maxLength={4096} required={composioKeyRequired} aria-describedby="composio-key-hint" />
           </Field>
           <Field id="composio-url" label="MCP endpoint">
             <input className="ds-input" id="composio-url" name="composioUrl" type="url" value={composioUrl}
-              onChange={(event) => setComposioUrl(event.target.value)} placeholder="https://connect.composio.dev/mcp"
-              maxLength={2048} spellCheck={false} />
+              onChange={(event) => setComposioUrl(event.target.value)} placeholder={defaultComposioUrl}
+              maxLength={2048} spellCheck={false} required />
           </Field>
         </div>
       </fieldset>
       <CamofoxSettings blocked={pending || refreshing} onBusy={setCamofoxBusy} onSettled={reloadModels} />
       <div className="ds-savebar">
+        {setup && !result.error && <p className="ds-note setup-later">You can change these later in Settings.</p>}
         {result.error && <p className="ds-problem" role="alert">{result.error}</p>}
         {result.models && !result.error && !pending && <p className="ds-saved" role="status"><Check size={15} strokeWidth={3} aria-hidden="true" />Saved to both agents</p>}
-        <Cushion type="submit" tone="navy" size="control" disabled={pending || camofoxBusy || refreshing}>
+        <Cushion type="submit" tone={setup ? "coal" : "navy"} size="control" disabled={pending || camofoxBusy || refreshing}>
           {pending ? "Syncing both agents…" : setup ? "Sync and continue" : "Save changes"}
         </Cushion>
       </div>

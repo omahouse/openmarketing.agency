@@ -15,7 +15,6 @@ import { startMissingDashboards } from "@/lib/server/analytics";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import { campaignChannels } from "@/lib/platform-look";
 import "@/components/campaign-pages.css";
-import "@/components/onboarding-banner.css";
 import "@/components/workspace-document.css";
 import "./campaigns.css";
 
@@ -43,15 +42,15 @@ async function loadTools(ids: string[]) {
   }]));
 }
 
-export default function DashboardPage() {
+export default function CampaignsPage() {
   return (
     <Suspense fallback={<Loading label="Loading campaigns…" />}>
-      <Dashboard />
+      <Campaigns />
     </Suspense>
   );
 }
 
-async function Dashboard() {
+async function Campaigns() {
   const user = await requireUser();
   const project = readProjectSetup(user.id);
   const { records, error } = await loadAgentWorkspace();

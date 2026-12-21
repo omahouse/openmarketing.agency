@@ -16,9 +16,9 @@ import {
 export type ProjectSetupFormState = { error?: string; message?: string; saved?: boolean };
 
 function goToWorkspace(showProgress = false): never {
-  revalidatePath("/dashboard");
+  revalidatePath("/campaigns");
   revalidatePath("/onboarding");
-  redirect(showProgress ? "/onboarding/progress" : "/dashboard", "replace");
+  redirect(showProgress ? "/onboarding/progress" : "/campaigns", "replace");
 }
 
 /** One message for the single field, written for the way it was filled in. */

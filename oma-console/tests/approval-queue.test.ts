@@ -488,7 +488,7 @@ test("the draft editor draws the draft to change in place, with its checks and a
     campaign: { id: "launch", name: "Product Launch" }, item, from, author: { name: "Responder", role: "responder" }, chat: createElement(ChatProbe),
   }));
   const html = editor(xReply);
-  assert.match(html, /<a href="\/dashboard">Campaigns<\/a>[^]*<a href="\/campaigns\/launch">Product Launch<\/a>[^]*Edit draft/);
+  assert.match(html, /<a href="\/campaigns">Campaigns<\/a>[^]*<a href="\/campaigns\/launch">Product Launch<\/a>[^]*Edit draft/);
   assert.match(html, /href="\/approvals\/launch\/x1"><svg[^]*?<\/svg>Approvals<\/a>/, "back to where the reviewer came from");
   assert.match(html, /<h1>Reply to @dana_ships <span class="de-pill" data-status="pending_approval">Waiting for you<\/span><\/h1><p>X · reply to a post · by Responder<\/p>/);
   assert.match(html, /Click your reply to change it/);

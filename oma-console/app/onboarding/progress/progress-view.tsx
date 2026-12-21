@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
+import { leaveSetup } from "@/app/actions/leave-setup";
 import { retryProjectSetup } from "@/app/actions/project-setup";
 import {
   ChannelMark, CrewStack, Cushion, findings as findingArt, HarborDialog, type FindingArt, type HarborTone,
@@ -115,9 +116,11 @@ function TopBar({ progress, steps, ready, now }: { progress?: OnboardingProgress
   const upcoming = ready ? 0 : Math.max(0, steps.length - done - 1);
   return (
     <header className="flow-topbar">
-      <Link href="/dashboard" className="flow-topbar-close" aria-label="Leave setup for now" title="Leave setup for now">
-        <X size={16} strokeWidth={2.2} aria-hidden="true" />
-      </Link>
+      <form action={leaveSetup} className="flow-topbar-out">
+        <button type="submit" className="flow-topbar-close" aria-label="Leave setup for now" title="Leave setup for now">
+          <X size={16} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+      </form>
       <div className="flow-meter" role="progressbar" aria-label="Research steps done" aria-valuemin={0} aria-valuemax={steps.length}
         aria-valuenow={done} aria-valuetext={`${done} of ${steps.length} research steps done`}>
         {steps.slice(0, done).map(({ id }) => <span key={id} className="flow-meter-pill" data-done="" />)}
@@ -186,7 +189,8 @@ function Alerts({ progress, offline, site }: { progress?: OnboardingProgress; of
   const lines: ReactNode[] = [];
   if (offline) lines.push(<p key="offline">Can’t reach oma-agent right now. Checking again in a few seconds.</p>);
   if (progress?.phase === "starting" && progress.setupRun === "question") {
-    lines.push(<p key="question">oma-agent has a question before it starts reading {site}. <Link href="/dashboard?setup=1">Answer in Chat</Link></p>);
+    lines.push(<form key="question" action={leaveSetup}>oma-agent has a question before it starts reading {site}.{" "}
+      <input type="hidden" name="to" value="chat" /><button type="submit" className="flow-link-button">Answer in Chat</button></form>);
   }
   if (progress?.phase === "starting" && (progress.setupRun === "stopped" || progress.setupRun === "finished")) {
     lines.push(

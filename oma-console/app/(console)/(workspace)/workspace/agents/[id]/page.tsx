@@ -30,7 +30,7 @@ async function AgentProfile({ params }: Props) {
     if (!error) notFound();
     return (
       <div className="agent-playbook-page record-detail">
-        <Link className="back-link" href="/dashboard"><ArrowLeft size={14} aria-hidden="true" /> Campaigns</Link>
+        <Link className="back-link" href="/campaigns"><ArrowLeft size={14} aria-hidden="true" /> Campaigns</Link>
         <header className="record-heading">
           <div>
             <h1>Agent profile unavailable</h1>
