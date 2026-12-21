@@ -12,100 +12,110 @@ A client without MCP Apps gets the same text answer as before. The server sends 
 
 ## Widgets
 
-The screenshots below are the real widgets with sample data, shown the way the Console chat shows an MCP App: in its app frame, with the Console's light theme and style variables (`hostStyleVariables` in `lib/mcp-app-host.ts`). Like the Console, the frame stops growing at 640 pixels and the widget scrolls inside it. Other MCP Apps hosts draw the same widget with their own theme and frame.
+Each widget draws the same thing the Console shows for that data, with the Console's own layout, colours, type and buttons: the Approvals queue, the week board of the Calendar, the campaign cards and overview, the Results and Tasks views, the Assets tab and the campaign's Connections. The screenshots below are the real widgets with sample data, in the Console chat's app frame.
 
-A button in a widget calls an OMA tool with the client's key, so the call passes the same checks as one from the model, including scopes and revision checks. With a read-only key, widgets hide every button that changes something. The host may ask the user to confirm before a widget calls a tool or opens a link.
+A button in a widget calls an OMA tool with the client's key, so the call passes the same checks as one from the model, including scopes and revision checks. With a read-only key, widgets hide every button that changes something. The host may ask the user to confirm before a widget calls a tool or opens a link. Actions that no tool here covers open the matching Console page instead, when OMA knows the Console's address.
 
-| Widget | Tools that show it | Buttons that need a full-access key |
-| --- | --- | --- |
-| [Publication](#publication) | `read_publication`, `read_reply_publication`, `list_approvals` | All except **View the live post** and **Open in Console** |
-| [Campaigns](#campaigns) | `list_campaigns` | None |
-| [Analytics](#analytics) | `read_campaign_analytics`, `read_campaign_progress` | None |
-| [Calendar](#calendar) | `read_publication_calendar` | **Reschedule**, **Set a time** |
-| [Tasks](#tasks) | `list_kanban_tasks`, `read_kanban_task` | **Comment** and the answers |
-| [Assets](#assets) | `list_asset_library` | None |
-| [Campaign tools](#tool-connections) | `read_campaign_tools`, `refresh_campaign_tools` | **Sign in**, **Check again** |
+| Widget | Tools that show it | Console screen it follows | Tools its buttons call |
+| --- | --- | --- | --- |
+| [Publication](#publication) | `read_publication`, `read_reply_publication`, `list_approvals` | Approvals | `approve_publication`, `edit_and_approve_publication`, `skip_publication`, `schedule_publication`, `answer_blocked_task`, `archive_kanban_task`, `read_publication` |
+| [Campaigns](#campaigns) | `list_campaigns` | Campaigns, and a campaign's Overview | `read_campaign` |
+| [Analytics](#analytics) | `read_campaign_analytics`, `read_campaign_progress` | A campaign's Results and Tasks | `read_campaign_analytics`, `read_campaign_progress` |
+| [Calendar](#calendar) | `read_publication_calendar` | Calendar | `read_publication_calendar`, `schedule_publication` |
+| [Tasks](#tasks) | `list_kanban_tasks`, `read_kanban_task` | A campaign's Tasks, and a blocked task in Approvals | `list_kanban_tasks`, `read_kanban_task`, `comment_on_task`, `answer_blocked_task` |
+| [Assets](#assets) | `list_asset_library` | A campaign's Assets tab | `list_asset_library`, `get_asset_preview_link` |
+| [Campaign tools](#tool-connections) | `read_campaign_tools`, `refresh_campaign_tools` | A campaign's Connections | `request_composio_sign_in`, `refresh_campaign_tools` |
+
+Pictures, such as platform tiles, tool logos and asset previews, are the Console's own files, loaded from its address (`OMA_APP_URL`). Without it, or when a picture can't load, the widget draws without it.
 
 ### Publication
 
-`widgets/publication.ts`. One publication as it will go out: network, status, account, release time, the post it replies to, text, media and why the agent wrote it.
+`widgets/publication.ts`. `read_publication` shows one draft as the Console chat reviews it: the post drawn the way its platform shows it, **Why this one?**, the account to post from, and when it goes out. Click the text to correct it; **Approve and post** turns into **Save and approve** once it changes, and **Undo changes** puts it back.
 
-<Screenshot src="/images/mcp-apps/publication.webp" alt="Publication widget: a LinkedIn draft waiting for approval, with Approve, Edit and approve, Skip and Change time buttons" width={752} height={387} />
+<Screenshot src="/images/mcp-apps/publication.webp" alt="Publication widget: a LinkedIn draft as LinkedIn shows it, with Why this one?, the release time, and Approve and post" width={752} height={708} />
 
-**Skip** opens the reasons, an optional note and **Make a better one**. **Edit and approve** opens the text, and **Change time** a date picker. When the campaign lets the owner pick the account, a **Post from** list appears.
+**Skip** opens **Why skip it?**: the reasons, **In your words**, **Make a better one**, and **Skip without a reason**.
 
-<Screenshot src="/images/mcp-apps/publication-skip.webp" alt="Publication widget with the skip form open: reason checkboxes, a note field and Make a better one" width={752} height={596} />
+<Screenshot src="/images/mcp-apps/publication-skip.webp" alt="Publication widget with Why skip it? open: reason toggles, a note and Make a better one" width={752} height={1118} />
 
-`list_approvals` shows the queue: drafts **To approve**, and tasks that **Need you**, answered with one of their options.
+`list_approvals` shows the Approvals queue with its **All**, **Needs approval** and **Blocked** tabs. Drafts are cards with **Edit** and **Approve**. What needs the owner shows as in Approvals: a blocked task's question in the **WAITING ON YOU** box, the answers its agent offered (**Choose this →**), and a box to tell the agent something else. A task OMA paused offers **Try again** and **Close task**.
 
-<Screenshot src="/images/mcp-apps/approvals.webp" alt="Approvals widget: two drafts to approve and a blocked task with two answer buttons" width={752} height={715} />
+<Screenshot src="/images/mcp-apps/approvals.webp" alt="Approvals widget: tabs with counts, draft cards with Edit and Approve, and a blocked task with its answers" width={752} height={2089} />
+
+<Screenshot src="/images/mcp-apps/approvals-ask.webp" alt="A blocked task in the Approvals widget: WAITING ON YOU, and a box to answer in your own words" width={752} height={574} />
 
 | Button | Tool it calls |
 | --- | --- |
-| **Approve** | `approve_publication` |
-| **Edit and approve** → **Save and approve** | `edit_and_approve_publication` (reads the whole post first with `read_publication` when the queue shortened it) |
-| **Skip** → **Skip it** | `skip_publication` |
-| **Change time** / **Set a time** → **Save time** | `schedule_publication` |
-| A blocked task's option | `answer_blocked_task` |
-| **View the live post**, **Open in Console** | Asks the host to open the link (`ui/open-link`) |
+| **Approve**, **Approve and post** | `approve_publication` |
+| **Save and approve** | `edit_and_approve_publication` (reads the whole post first with `read_publication` when the queue shortened it) |
+| **Skip**, **Skip without a reason** | `skip_publication` |
+| **Change time** → **Save time** | `schedule_publication` |
+| An answer, the answer box, **Try again** | `answer_blocked_task` |
+| **Close task** | `archive_kanban_task` |
 
 ### Campaigns
 
-`widgets/campaigns.ts`. Each campaign with its status, brand, mode, task counts, tools and drafts waiting for approval. **Open** reads the campaign with `read_campaign` and shows its goals, plan, team, blocked tasks and tools still to connect in place. **Ask OMA about it** sends the host's chat a message (`ui/message`) asking how the campaign is doing.
+`widgets/campaigns.ts`. The Campaigns page: each campaign's card with its colour band, tools, agents and progress, with the **Running** and **Paused** filters and search. **Ask OMA about it** sends the host's chat a message (`ui/message`) asking how the campaign is doing.
 
-<Screenshot src="/images/mcp-apps/campaigns.webp" alt="Campaigns widget: Spring launch opened with its goals, plan and team, and a paused Evergreen SEO campaign" width={752} height={715} />
+<Screenshot src="/images/mcp-apps/campaigns.webp" alt="Campaigns widget: campaign cards with colour bands, tools and agents" width={752} height={1391} />
+
+**Open campaign** reads it with `read_campaign` and shows its Overview in place: tools to connect, **At a glance**, **Approvals & blockers**, **Your agents**, **What the team is up to**, and the plan.
+
+<Screenshot src="/images/mcp-apps/campaigns-open.webp" alt="A campaign's Overview in the Campaigns widget: at a glance, approvals and blockers, agents and the plan" width={752} height={3219} />
 
 ### Analytics
 
-`widgets/analytics.ts`. For `read_campaign_analytics`, the campaign's measurements as line charts with the change since the last value, saved records by source and the newest records. **Last 7 days**, **Last 28 days**, **Last 90 days** and **All time** call the tool again with `dateRange`.
+`widgets/analytics.ts`. For `read_campaign_analytics`, the campaign's Results (**What it changed**): the headline numbers with their change since the previous period, a chart for each measure, comparison bars, and the saved numbers behind them. **Period** calls the tool again with `dateRange`.
 
-<Screenshot src="/images/mcp-apps/analytics.webp" alt="Analytics widget: trial sign-ups and LinkedIn impressions with line charts, and a bar chart of records by source" width={752} height={620} />
+<Screenshot src="/images/mcp-apps/analytics.webp" alt="Analytics widget: What it changed, with headline numbers, change pills and a chart per measure" width={752} height={1736} />
 
-For `read_campaign_progress`, the campaign's tasks by status, its scheduled jobs, recent publications and budget warnings. With a task id, it shows that task's activity instead.
+For `read_campaign_progress`, the campaign's Tasks: status tiles that filter the list, each task with its status and agent, scheduled jobs, recent publications, and the warning when the campaign's model budget paused its work. Opening a task calls `read_campaign_progress` with `task` and shows its activity in place.
 
-<Screenshot src="/images/mcp-apps/progress.webp" alt="Campaign progress widget: a bar chart of tasks by status, the task list, scheduled jobs and recent publications" width={752} height={715} />
+<Screenshot src="/images/mcp-apps/progress.webp" alt="Analytics widget showing campaign progress: status tiles and the task list" width={752} height={909} />
 
 ### Calendar
 
-`widgets/calendar.ts`. Every campaign's publications by day, then those with no time yet or waiting on the owner. **Previous week**, **This week** and **Next week** call `read_publication_calendar` again. **Reschedule** or **Set a time** saves with `schedule_publication`, for a draft, a publication waiting for approval or an approved one.
+`widgets/calendar.ts`. The Calendar's week board: seven days on an hour grid, each publication as a card at its time with its campaign's colour, platform tile and status, and what has no time yet below it. The status row filters the board. The chevrons and **This week** call `read_publication_calendar` again with `week`.
 
-<Screenshot src="/images/mcp-apps/calendar.webp" alt="Calendar widget: a week with a published blog post and two scheduled posts, each with a Reschedule button" width={752} height={636} />
+<Screenshot src="/images/mcp-apps/calendar.webp" alt="Calendar widget: a week board with publications placed by time and coloured by campaign" width={752} height={896} />
+
+A card opens the Calendar's popover: where it goes, what OMA knows, a preview, and its release time. Changing the time and selecting **Save changes** calls `schedule_publication`. **Open in Approvals** and **Post it yourself** open the Console.
+
+<Screenshot src="/images/mcp-apps/calendar-popover.webp" alt="Calendar widget with a card's popover open: status, release time, preview and Save changes" width={752} height={896} />
 
 ### Tasks
 
-`widgets/tasks.ts`. `list_kanban_tasks` shows the tasks grouped by status. **Open** reads one with `read_kanban_task` in place.
+`widgets/tasks.ts`. `list_kanban_tasks` shows a campaign's Tasks: the **Needs attention**, **In progress**, **To do** and **Done** tiles filter the list. A task opens in place with `read_kanban_task`, with its comments and a box that posts with `comment_on_task`.
 
-<Screenshot src="/images/mcp-apps/tasks.webp" alt="Tasks widget: blocked, running and done tasks, each with an Open button" width={752} height={591} />
+<Screenshot src="/images/mcp-apps/tasks.webp" alt="Tasks widget: status tiles and a list of tasks with their agents and status" width={752} height={692} />
 
-`read_kanban_task` shows one task with its thread. **Comment** calls `comment_on_task`. A blocked task can be answered with one of its options or in the owner's own words (**Send as answer**), both with `answer_blocked_task`.
+A blocked task shows the same answer UI as Approvals: the **WAITING ON YOU** box, the agent's offered answers, and a box for your own words, all with `answer_blocked_task`.
 
-<Screenshot src="/images/mcp-apps/task-detail.webp" alt="Task widget: a blocked task with two answer options, its thread and a comment box" width={752} height={509} />
+<Screenshot src="/images/mcp-apps/task-detail.webp" alt="Tasks widget: a blocked task with WAITING ON YOU, its offered answers and an answer box" width={752} height={611} />
 
 ### Assets
 
-`widgets/assets.ts`. A gallery of what the agents made, with version and status, filtered by campaign. **Open** gets a fresh signed link with `get_asset_preview_link` (valid 12 hours) and asks the host to open it.
+`widgets/assets.ts`. A campaign's Assets tab: the types with their counts, and a card per asset with its picture, type, status and date, newest first. The campaign menu calls `list_asset_library` with `campaign`. A card gets a fresh signed link with `get_asset_preview_link` (valid 12 hours) and asks the host to open it.
 
-<Screenshot src="/images/mcp-apps/assets.webp" alt="Assets widget: a grid of an image, a page, a video and a document with a campaign filter" width={752} height={715} />
-
-Pictures load only when OMA knows the Console's address (`OMA_APP_URL`). The resource's Content Security Policy then names that origin and nothing else. Without it, assets show their type instead of a picture, as above.
+<Screenshot src="/images/mcp-apps/assets.webp" alt="Assets widget: asset types with counts and asset cards with pictures" width={752} height={1073} />
 
 ### Tool connections
 
-`widgets/tool-connections.ts`, titled **Campaign tools**. Each of the campaign's tools as **Connected**, **Instant** or **Not connected**, and where it connects from: OMA-managed, Composio or an external MCP server. **Sign in** gets a Composio sign-in link with `request_composio_sign_in` and asks the host to open it (the link works for about 10 minutes). **Check again** calls `refresh_campaign_tools` with `fresh: true`.
+`widgets/tool-connections.ts`, titled **Campaign tools**. A campaign's Connections: each tool with its logo, how it connects, and **Connected**, **Needs attention** or **Not connected**. **Connect** gets a Composio sign-in link with `request_composio_sign_in` and asks the host to open it (the link works for about 10 minutes); **I’ve signed in · Check again** then calls `refresh_campaign_tools` with `fresh: true`.
 
-<Screenshot src="/images/mcp-apps/tool-connections.webp" alt="Campaign tools widget: LinkedIn and WordPress connected, X not connected with a Sign in button, and Google Analytics as Instant" width={752} height={538} />
+<Screenshot src="/images/mcp-apps/tool-connections.webp" alt="Campaign tools widget: the Connections card with each tool's logo, status and Connect button" width={752} height={939} />
 
 With a read-only key, `refresh_campaign_tools` isn't registered, so only `read_campaign_tools` shows this widget.
 
 ## How a widget works
 
-Each widget is one HTML page that the server serves as the resource `ui://oma/<widget>` with the MIME type `text/html;profile=mcp-app`. Everything is inlined: the shared runtime from `runtime.ts`, then the widget's own script and styles. A widget loads nothing from the internet.
+Each widget is one HTML page that the server serves as the resource `ui://oma/<widget>` with the MIME type `text/html;profile=mcp-app`. Everything is inlined: the shared runtime from `runtime.ts`, then the widget's own script and styles. A widget runs no outside code, and the only address it loads anything from is the Console's own (`OMA_APP_URL`), for pictures.
 
 | Path (under `oma-console/lib/server/mcp/apps/`) | What it holds |
 | --- | --- |
-| `index.ts` | The widget list, `widgetUri`, `widgetHtml` (the page, built per request) and `widgetResourceMeta` (`prefersBorder`, and the Console origin as the one resource domain for widgets that load pictures) |
+| `index.ts` | The widget list, `widgetUri`, `widgetHtml` (the page, built per request) and `widgetResourceMeta` (`prefersBorder`, and the Console origin as the one resource domain, where widgets load the Console's pictures) |
 | `runtime.ts` | The runtime every widget inlines, exposed as `window.OMA`: the JSON-RPC bridge to the host, rendering helpers (`h`, badges, dates), and SVG bar and line charts |
-| `widgets/*.ts` | One widget per file, each a `WidgetSource` with a `title`, `description` and `script` |
+| `widgets/*.ts` | One widget per file, each a `WidgetSource` with a `title`, `description`, `script` and its own `css`, ported from the Console screen it follows |
 
 The runtime talks JSON-RPC 2.0 over `postMessage` with the host:
 
