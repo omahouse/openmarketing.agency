@@ -366,10 +366,6 @@ Downloads, checksums, macOS, upgrades, a public address and build-from-source st
 
 <br>
 
-## 🙌 Built on
-
-Open Marketing Agency builds on [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research. Thank you to its authors, and to the authors of the open-source apps that OMA installs.
-
 ## 📄 License
 
 Open Marketing Agency is open source under the [Apache License 2.0](LICENSE). Some bundled skills carry their own license notices.
