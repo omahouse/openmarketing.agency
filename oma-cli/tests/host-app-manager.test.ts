@@ -19,8 +19,8 @@ const backend = (patch: Partial<AppManagerBackend> = {}): AppManagerBackend => (
   execute: async () => {}, ...patch,
 });
 async function withBridge(use: (request: (path: string, key?: string, body?: unknown) => Promise<Response>) => Promise<void>, adapter = backend(), now?: () => number, provisionKey?: string,
-  hosting?: Parameters<typeof serveHostAppManager>[0]['hosting']) {
-  const server = serveHostAppManager({ port: 0, operatorKey: operator, inventoryKey: reader, adapter, now, provisionKey, hosting });
+  hosting?: Parameters<typeof serveHostAppManager>[0]['hosting'], extra: Partial<Parameters<typeof serveHostAppManager>[0]> = {}) {
+  const server = serveHostAppManager({ port: 0, operatorKey: operator, inventoryKey: reader, adapter, now, provisionKey, hosting, ...extra });
   try {
     expect(server.hostname).toBe('127.0.0.1');
     await use((path, key, body) => fetch(`http://127.0.0.1:${server.port}${path}`, {
@@ -486,6 +486,68 @@ test('Workspace installs only a self-install app the host lacks, with no setting
       const theirs = await (await request('/apps/operations', operator, { plan_id })).json();
       expect((await request(`/apps/operations/${theirs.operation_id}`, provisioner)).status).toBe(403);
       expect((await request(`/apps/operations/${operation_id}`, operator)).status).toBe(200);
+    }, adapter, undefined, provisioner);
+  } finally { hold.resolve(); }
+});
+
+test('each install gives the app its public address before it reports success, and a failure there keeps the install', async () => {
+  const listmonk = { app_id: 'listmonk', name: 'Listmonk', description: '', version: '1', installable: true, settings: [], deployment: null };
+  const published: string[] = [];
+  let fail = false;
+  const adapter = backend({
+    inventory: async () => ({ instance_id: 'inst_fixture', initialized: true, apps: [listmonk] }),
+    preview: async () => ({ steps: ['Install Listmonk'], revision: 'r1' }),
+  });
+  const afterInstall = async (app: string) => { if (fail) throw new Error('Cloudflare said no'); published.push(app); };
+  await withBridge(async request => {
+    const poll = async (id: string) => (await request(`/apps/operations/${id}`, provisioner)).json();
+    const first = await (await request('/apps/listmonk/install', provisioner, {})).json();
+    expect((await until(() => poll(first.operation_id), 'succeeded')).status).toBe('succeeded');
+    expect(published).toEqual(['listmonk']);
+    fail = true;
+    const second = await (await request('/apps/listmonk/install', provisioner, {})).json();
+    expect((await until(() => poll(second.operation_id), 'succeeded')).status).toBe('succeeded');
+    expect(published).toEqual(['listmonk']);
+  }, adapter, undefined, provisioner, undefined, { afterInstall });
+});
+
+test('Workspace gives only its own kind of app a Quick Tunnel, and only while it has no lasting address', async () => {
+  const listmonk = { app_id: 'listmonk', name: 'Listmonk', description: '', version: '1', installable: true, settings: [] };
+  let deployment: { deployment_id: string; version: string; state: string; url: string | null } | null = null;
+  const executed: unknown[] = [];
+  const hold = Promise.withResolvers<void>();
+  const adapter = backend({
+    inventory: async () => ({ instance_id: 'inst_fixture', initialized: true, apps: [
+      { ...listmonk, deployment },
+      { ...listmonk, app_id: 'wordpress', name: 'WordPress', deployment: { deployment_id: 'dep_w', version: '1', state: 'running', url: null } },
+    ] }),
+    preview: async () => ({ steps: ['Start a temporary public address'], revision: 'r1' }),
+    execute: async (request) => { executed.push(request); await hold.promise; },
+  });
+  try {
+    await withBridge(async request => {
+      for (const key of [operator, reader]) expect((await request('/apps/listmonk/tunnel', key, {})).status).not.toBe(202);
+      expect((await request('/apps/wordpress/tunnel', provisioner, {})).status).toBe(403);
+      expect((await request('/apps/listmonk/tunnel', provisioner, { url: 'https://x.example' })).status).toBe(400);
+      expect((await request('/apps/listmonk/tunnel', provisioner, {})).status).toBe(404);
+      // A lasting address (an alias or hosting) keeps the app off a temporary one.
+      deployment = { deployment_id: 'dep_1', version: '1', state: 'running', url: 'https://news.example.test' };
+      expect((await request('/apps/listmonk/tunnel', provisioner, {})).status).toBe(409);
+      deployment = { ...deployment, url: 'http://listmonk.localhost:8080' };
+      const started = await request('/apps/listmonk/tunnel', provisioner, {});
+      expect(started.status).toBe(202);
+      const { operation_id } = await started.json();
+      expect((await request('/apps/listmonk/tunnel', provisioner, {})).status).toBe(429);
+      const poll = async () => (await request(`/apps/operations/${operation_id}`, provisioner)).json();
+      await until(poll, 'running');
+      hold.resolve();
+      expect((await until(poll, 'succeeded')).status).toBe('succeeded');
+      expect(executed).toEqual([{ action: 'tunnel', app_id: 'listmonk', deployment_id: 'dep_1' }]);
+      // A temporary address that died with a restart may be replaced.
+      deployment = { ...deployment, url: 'https://old-words-here.trycloudflare.com' };
+      expect((await request('/apps/listmonk/tunnel', provisioner, {})).status).toBe(202);
+      // The Console's own plans cannot ask for one.
+      expect((await request('/apps/plan', operator, { action: 'tunnel', app_id: 'listmonk', deployment_id: 'dep_1' })).status).toBe(400);
     }, adapter, undefined, provisioner);
   } finally { hold.resolve(); }
 });

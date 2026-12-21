@@ -4,6 +4,23 @@ On a private host, a named Cloudflare Tunnel does not require a public IP or inb
 
 Each public hostname needs Cloudflare edge routing and DNS in addition to its matching Traefik route. In your own Cloudflare account, add a **Published application** route to that origin for each alias, preserving the original `Host`. Cloudflare creates the corresponding DNS record. Where supported, a same-zone wildcard route and DNS record can cover several aliases; unmatched hostnames still do not route to an OMA app. On enrolled installations, provisioning asks a compatible controller to publish the Console and configured app hostnames on the same tunnel.
 
+## One command: `oma tunnel setup`
+
+This is the short way to give OMA and its apps lasting HTTPS addresses on your own domain in Cloudflare. It works from **Private only** and from **Public HTTP** (a new server opened as `http://IP:PORT`). Run it on the server, in a terminal: the token never goes through the browser.
+
+1. In Cloudflare, create an API token with **Account → Cloudflare Tunnel → Edit**, and **Zone → DNS → Edit** and **Zone → Zone → Read** on the domain OMA may use.
+2. Run `oma tunnel setup`. It asks for the token (input hidden), lists the domains the token can manage and asks which one to use (or use `--domain example.com`).
+3. It shows the plan and asks before it changes anything:
+   - the Console moves to `https://oma.example.com` (or `--console URL`);
+   - each running app gets a name and goes public: Listmonk `news.`, WordPress or Ghost `blog.`, Shlink `links.`, Umami `stats.`, and the app id when that name is taken or the app has none;
+   - Console sign-up closes (accounts that exist keep signing in);
+   - OMA restarts once.
+4. It asks whether OMA may keep the token. If yes, it is saved on the host in `.oma/managed-tunnel-api-token` (owner-only) and **every app installed later is named and published by itself**, from the Console or for a campaign. Delete that file to stop it; then add aliases and run `oma tunnel sync --publish HOST` yourself.
+
+A rerun of `oma tunnel setup` names and publishes apps that have no address yet. Without a kept token, an app OMA installs for a campaign that needs a public page (Listmonk) gets a temporary Cloudflare Quick Tunnel address; it changes when the machine or Docker restarts, and setup replaces it with a lasting name.
+
+For scripts, `--account-id`, `--zone-id`, `--console`, `--keep-token` and `--plan|--apply` still work as described below.
+
 ## Enrolled installations
 
 If you are building the Cloud backend, see the [hosting controller integration guide](hosting-controller.md) for the API contract, SSH worker, and publication checks.

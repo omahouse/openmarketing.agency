@@ -78,3 +78,25 @@ test('staging rejects choices that cannot be used by the managed tunnel', () => 
   expect(() => stageTunnelConfig({ console: { ...console, cookieSecure: false } }, consoleUrl)).toThrow(/cookieSecure/);
   expect(() => stageTunnelConfig({ console: { ...console, url: 'https://other.example.test' } }, consoleUrl)).toThrow(/console\.url/);
 });
+
+test('setup can leave out the IDs: the token then names the domain, and a terminal run asks before it applies', () => {
+  expect(parseTunnelCommand(['setup'])).toMatchObject({ action: 'setup', accountId: undefined, zoneId: undefined, apply: false, confirm: true, keepToken: false });
+  expect(parseTunnelCommand(['setup', '--domain', 'Example.TEST', '--keep-token', '--apply']))
+    .toMatchObject({ domain: 'example.test', keepToken: true, apply: true, confirm: false });
+  expect(parseTunnelCommand(['setup', '--plan'])).toMatchObject({ confirm: false });
+  expect(() => parseTunnelCommand(['setup', '--account-id', 'a'.repeat(32)])).toThrow('both');
+  expect(() => parseTunnelCommand([...setup, '--domain', 'example.test'])).toThrow('not both');
+  expect(() => parseTunnelCommand(['setup', ...ids])).toThrow('--console');
+  expect(() => parseTunnelCommand(['setup', '--domain', 'localhost'])).toThrow();
+  expect(() => parseTunnelCommand(['sync', '--keep-token'])).toThrow();
+});
+
+test('a Public HTTP server moves to the tunnel: its plain-HTTP Console URL and insecure cookies are replaced', () => {
+  const input: OperatorConfig = { console: { url: 'http://203.0.113.10:8080', registrationEnabled: false, cookieSecure: false },
+    ingress: { mode: 'public-http' } };
+  expect(stageTunnelConfig(input, consoleUrl)).toEqual({ console: { url: consoleUrl, registrationEnabled: false, cookieSecure: true },
+    ingress: { mode: 'tunnel' } });
+  // Other modes keep their refusal: an external edge or explicit insecure cookies are the operator's to remove.
+  expect(() => stageTunnelConfig({ ...input, ingress: { mode: 'external' } }, consoleUrl)).toThrow();
+  expect(() => stageTunnelConfig({ ...input, ingress: { mode: 'local' } }, consoleUrl)).toThrow('cookieSecure');
+});

@@ -6,19 +6,34 @@ import type { OperatorConfig } from './operator-config';
 
 type Credentials = { tokenFile?: string; tokenStdin: boolean };
 type Change = Credentials & { apply: boolean; json: boolean; publish: string[]; unpublish: string[] };
+/**
+ * Setup may name the Cloudflare account and zone by ID, or leave both out: then OMA reads the zones the token can
+ * see and uses --domain, the only zone, or the owner's pick in the terminal. The Console URL defaults to oma.<zone>.
+ * Without --plan or --apply, a terminal run shows the plan and asks before it applies.
+ */
+export type TunnelSetup = Change & { action: 'setup'; accountId?: string; zoneId?: string; domain?: string; consoleUrl?: string;
+  closeRegistration: boolean; keepToken: boolean; confirm: boolean };
 export type TunnelCommand = { action: 'help' } | { action: 'status'; json: boolean } | { action: 'disable'; apply: boolean; json: boolean }
-  | (Change & { action: 'setup'; accountId: string; zoneId: string; consoleUrl: string; closeRegistration: boolean }) | (Change & { action: 'sync' });
+  | TunnelSetup | (Change & { action: 'sync' });
 
 export const tunnelHelp = `Manage a named Cloudflare Tunnel for an installed OMA stack:
 
-  oma tunnel setup --account-id ID --zone-id ID --console HTTPS_URL [--publish HOST] [--close-registration] [--plan|--apply]
+  oma tunnel setup [--domain NAME | --account-id ID --zone-id ID] [--console HTTPS_URL] [--publish HOST]
+                   [--close-registration] [--keep-token] [--plan|--apply]
   oma tunnel sync [--publish HOST] [--unpublish HOST] [--plan|--apply]
   oma tunnel status [--output text|json]
   oma tunnel disable [--plan|--apply]
 
 Repeat --publish or --unpublish for multiple hostnames. Mutations preview by default.
 Create the first Console account privately before using --close-registration to close public signups on apply.
-Cloudflare API credentials: hidden prompt, --api-token-stdin, or --api-token-file PATH.`;
+Cloudflare API credentials: hidden prompt, --api-token-stdin, or --api-token-file PATH.
+
+With no IDs, setup lists the domains the token can manage and uses --domain, the only one, or the one you pick.
+The Console then moves to https://oma.<domain> unless you give --console. In a terminal, plain
+\`oma tunnel setup\` asks for the token, shows the plan and asks before it changes anything. It also gives
+each running app a name such as news.<domain> and publishes it.
+--keep-token saves the token on this host (owner-only file), so OMA publishes each app you install
+later by itself, and sync needs no token. A terminal setup asks about this.`;
 
 export function tunnelHost(value: string) {
   const host = hostname(value);
@@ -43,7 +58,7 @@ export function parseTunnelCommand([action, ...args]: string[]): TunnelCommand {
   const publish: string[] = [], unpublish: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const flag = args[i];
-    const takesValue = flag === '--output' || action === 'setup' && ['--account-id', '--zone-id', '--console'].includes(flag)
+    const takesValue = flag === '--output' || action === 'setup' && ['--account-id', '--zone-id', '--console', '--domain'].includes(flag)
       || ['setup', 'sync'].includes(action) && ['--api-token-file', '--publish'].includes(flag) || action === 'sync' && flag === '--unpublish';
     if (takesValue) {
       const value = args[++i];
@@ -55,7 +70,7 @@ export function parseTunnelCommand([action, ...args]: string[]): TunnelCommand {
         values.set(flag, value);
       }
     } else if (action !== 'status' && ['--apply', '--plan'].includes(flag) || ['setup', 'sync'].includes(action) && flag === '--api-token-stdin'
-      || action === 'setup' && flag === '--close-registration') {
+      || action === 'setup' && (flag === '--close-registration' || flag === '--keep-token')) {
       if (flags.has(flag)) throw new Error('Do not repeat a tunnel flag.');
       flags.add(flag);
     } else throw new Error('Unknown tunnel option. Run oma tunnel --help.');
@@ -75,8 +90,15 @@ export function parseTunnelCommand([action, ...args]: string[]): TunnelCommand {
   const change = { apply, json, publish, unpublish, tokenFile, tokenStdin };
   if (action === 'sync') return { action, ...change };
   const accountId = values.get('--account-id'), zoneId = values.get('--zone-id'), consoleUrl = values.get('--console');
-  if (!apiId(accountId) || !apiId(zoneId) || !consoleUrl) throw new Error('Supply --account-id, --zone-id, and --console. IDs must be 32 lowercase hexadecimal characters.');
-  return { action: 'setup', ...change, accountId, zoneId, consoleUrl: tunnelConsoleUrl(consoleUrl).origin, closeRegistration: flags.has('--close-registration') };
+  const domain = values.get('--domain');
+  if ((accountId === undefined) !== (zoneId === undefined) || accountId !== undefined && (!apiId(accountId) || !apiId(zoneId))) {
+    throw new Error('Supply both --account-id and --zone-id, or neither. IDs must be 32 lowercase hexadecimal characters.');
+  }
+  if (domain !== undefined && accountId !== undefined) throw new Error('Use --domain or the account and zone IDs, not both.');
+  if (accountId !== undefined && !consoleUrl) throw new Error('Supply --console with the account and zone IDs.');
+  return { action: 'setup', ...change, accountId, zoneId, ...(domain !== undefined ? { domain: tunnelHost(domain) } : {}),
+    ...(consoleUrl ? { consoleUrl: tunnelConsoleUrl(consoleUrl).origin } : {}), closeRegistration: flags.has('--close-registration'),
+    keepToken: flags.has('--keep-token'), confirm: !apply && !flags.has('--plan') };
 }
 
 export function selectedTunnelRoutes(apps: InstalledApp[], hosts: string[]) {
@@ -95,15 +117,17 @@ export function selectedTunnelRoutes(apps: InstalledApp[], hosts: string[]) {
 
 export function stageTunnelConfig(config: OperatorConfig, url: string, closeRegistration = false): OperatorConfig {
   const console = config.console;
+  // Public HTTP is the usual first address of a new server: the tunnel replaces its plain-HTTP Console URL.
+  const fromPublicHttp = config.ingress?.mode === 'public-http';
   if (console?.registrationEnabled !== false && !closeRegistration) {
     throw new Error('Close open registration: create the first Console account privately, then run tunnel setup with --close-registration or set console.registrationEnabled: false in .oma/config.yaml before publishing.');
   }
-  if (console?.cookieSecure === false) throw new Error('Managed tunnel requires console.cookieSecure to be true or omitted.');
+  if (console?.cookieSecure === false && !fromPublicHttp) throw new Error('Managed tunnel requires console.cookieSecure to be true or omitted.');
   const origin = tunnelConsoleUrl(url).origin;
   const existing = console?.url ? consoleOrigin(console.url) : undefined;
   if (existing) {
-    const local = existing.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(existing.hostname);
-    if (!local && existing.origin !== origin) throw new Error('Existing console.url conflicts with the requested managed tunnel Console URL.');
+    const replaceable = existing.protocol === 'http:' && (fromPublicHttp || ['localhost', '127.0.0.1'].includes(existing.hostname));
+    if (!replaceable && existing.origin !== origin) throw new Error('Existing console.url conflicts with the requested managed tunnel Console URL.');
   }
   const ingress = config.ingress;
   if (ingress?.mode === 'direct' || ingress?.mode === 'external' || (ingress?.bindAddress && ingress.bindAddress !== '127.0.0.1')
@@ -111,5 +135,6 @@ export function stageTunnelConfig(config: OperatorConfig, url: string, closeRegi
     throw new Error('Existing ingress settings conflict with managed tunnel mode. Remove direct TLS or manually managed edge settings explicitly before enabling it.');
   }
   if (ingress?.mode === 'tunnel' && existing?.origin === origin && console?.registrationEnabled === false) return config;
-  return { ...config, console: { ...console, url: origin, registrationEnabled: false }, ingress: { ...ingress, mode: 'tunnel' } };
+  return { ...config, console: { ...console, url: origin, registrationEnabled: false, ...(fromPublicHttp ? { cookieSecure: true } : {}) },
+    ingress: { ...ingress, mode: 'tunnel' } };
 }
