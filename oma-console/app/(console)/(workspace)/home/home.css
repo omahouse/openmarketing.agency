@@ -89,7 +89,6 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px 0 22px;
-  background: linear-gradient(180deg, transparent 0, var(--ds-paper) 26px);
 }
 /* As the board draws it: a white, round box, with the words on top, then attach and send. */
 .hm .runtime-chat[data-page] .chat-compose-box {
