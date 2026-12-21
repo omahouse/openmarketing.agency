@@ -125,7 +125,7 @@ The full dev stack uses the same [Hosting modes](../docs/hosting-modes.md) as an
 
 Camofox is off by default. To enable it, open **Apps → Camofox** in the full dev Console. It requires Docker Engine 28 or later and listens only on loopback (`OMA_CAMOFOX_PORT`, default `9377`). Enabling or disabling it briefly restarts Agent services. Stopping the stack or running `make dev-clean` keeps the setting for the next start; disable it in Apps to turn it off persistently.
 
-A stack tag `vX.Y.Z` must match `oma/versions.yaml`; a CLI tag `oma-cli-vX.Y.Z` must match `oma-cli/package.json`. Both release workflows build Linux and macOS on amd64 and arm64. CI, including the manual native preflight, is still temporarily Linux amd64 only:
+A stack tag `vX.Y.Z` must match `oma/versions.yaml`; a CLI tag `oma-cli-vX.Y.Z` must match `oma-cli/package.json`. Pushing a tag starts nothing: start `release.yml` or `release-cli.yml` by hand on the tag (`gh workflow run <workflow> --ref <tag>`). Both release workflows build Linux and macOS on amd64 and arm64. CI, including the manual native preflight, is still temporarily Linux amd64 only:
 
 | Channel | R2 index | Version directory in `R2_BUCKET` |
 | --- | --- | --- |

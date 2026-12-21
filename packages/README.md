@@ -28,7 +28,7 @@ python3 packages/readme.py --out /tmp/README.md
 
 ## Releasing
 
-Pushing an `oma-cli-vX.Y.Z` tag runs `release-cli.yml`. Its `npm` and `pypi` jobs package the four binaries that its `build` job compiled and tested on native runners, install the result, checks that `oma --version` matches, and then publishes. A manual run (`workflow_dispatch`) does everything except publish. Reruns skip versions that are already published.
+Running `release-cli.yml` by hand on an `oma-cli-vX.Y.Z` tag (`gh workflow run release-cli.yml --ref oma-cli-vX.Y.Z`) releases the CLI; pushing the tag starts nothing. Its `npm` and `pypi` jobs package the four binaries that its `build` job compiled and tested on native runners, install the result, checks that `oma --version` matches, and then publishes. A run on a branch does everything except publish. Reruns skip versions that are already published.
 
 Registry setup, once:
 

@@ -34,8 +34,9 @@ The [OMA Docs workflow](https://github.com/useoma/openmarketing.agency/blob/main
 | Trigger | What happens |
 | --- | --- |
 | Pull request that changes `oma-docs/` | Runs `types:check` and `build`. Nothing is deployed. |
-| Push to `main` that changes `oma-docs/` | Builds and deploys to production. |
-| Manual run (**Run workflow**) | Builds and deploys the chosen branch. Any branch other than `main` gets a preview deployment. |
+| Manual run (**Run workflow**, or `gh workflow run docs.yml --ref main`) | Builds and deploys the chosen branch. `main` deploys to production; any other branch gets a preview deployment. |
+
+Merging to `main` does not deploy. Start a run on `main` after the merge to publish the docs.
 
 The deploy job needs these repository settings:
 

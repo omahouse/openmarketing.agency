@@ -141,9 +141,9 @@ See [Testing](/docs/developer/testing).
 | --- | --- | --- |
 | `oma-ci.yml` | Pull requests, pushes to `main`, manual | Console checks, stack checks and Agent channel tests. A manual run can also build and smoke-test native Linux amd64 artifacts. |
 | `oma-cli.yml` | Changes under `oma-cli/`, manual | CLI typecheck, tests and build. |
-| `release.yml` | Tag `vX.Y.Z` | Releases the native stack. |
+| `release.yml` | Manual, on a tag `vX.Y.Z` | Releases the native stack. |
 | `native-darwin.yml` | Called by other workflows | Builds the native macOS Agent. |
-| `release-cli.yml` | Tag `oma-cli-vX.Y.Z`, manual | Releases the CLI to GitHub, R2, npm and PyPI from one build. A manual run builds and checks without publishing. |
+| `release-cli.yml` | Manual | Releases the CLI to GitHub, R2, npm and PyPI from one build when run on a tag `oma-cli-vX.Y.Z`. A run on a branch builds and checks without publishing. |
 
 ## docs
 

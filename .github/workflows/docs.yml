@@ -1,7 +1,7 @@
 # Build the documentation site (oma-docs) and deploy it to Cloudflare Pages.
 #
-# Pull requests that touch the docs only build them. A push to main deploys to production; a manual
-# run deploys the branch it runs on (a preview deployment unless that branch is main).
+# Pull requests that touch the docs only build them. Nothing deploys on its own: a manual run deploys the
+# branch it runs on (production for main, a preview deployment for any other branch).
 #
 # Needs the repository secret CLOUDFLARE_API_TOKEN (permission: Account > Cloudflare Pages > Edit).
 # The account ID comes from CLOUDFLARE_ACCOUNT_ID (variable or secret), falling back to R2_ACCOUNT_ID.
@@ -10,11 +10,6 @@ name: OMA Docs
 
 on:
   pull_request:
-    paths:
-      - oma-docs/**
-      - .github/workflows/docs.yml
-  push:
-    branches: [main]
     paths:
       - oma-docs/**
       - .github/workflows/docs.yml
