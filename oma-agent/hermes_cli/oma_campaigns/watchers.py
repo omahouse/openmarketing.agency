@@ -18,6 +18,7 @@ from hashlib import sha256
 from importlib.resources import files
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -476,7 +477,122 @@ def run_due(home: Path, campaign_id: str, profile: Path | None = None, *, force:
     repeated = [failure for failure in failures if failure["failed_runs"] >= REPAIR_AFTER and not failure["known_outage"]]
     if repeated:
         result["repair_card"] = queue_repair(home, campaign_id, config, repeated)
+    if wallet := sorted(failure["tool"] for failure in failures if wallet_empty(failure["error"])):
+        result["wallet_card"] = ask_for_wallet(home, directory, config, wallet,
+                                               [failure["error"] for failure in failures])
+    else:
+        settle_wallet(home, directory, set(result["ran"]) - {failure["tool"] for failure in failures})
     return result
+
+
+# ---- the Composio Instant wallet ------------------------------------------------------------------------------
+
+# Composio's words when the workspace's Instant balance is used up. Every Instant tool stops, in every campaign, until
+# the owner adds credits: one card for the owner, never a repair card per watcher.
+WALLET_EMPTY = "Instant wallet is empty"
+WALLET_AUTHOR, WALLET_FILE = "oma-composio-wallet", "wallet.json"
+WALLET_ADDED, WALLET_LEAVE = "I added credits", "Leave them paused"
+COMPOSIO_DASHBOARD = "https://dashboard.composio.dev"
+# Composio's add-credits link, only when the error carries it whole (an error may be cut short).
+_WALLET_LINK = re.compile(r"https://dashboard\.composio\.dev/[^\s'\"<>)\]]+(?=[\s'\")\]])")
+
+
+def wallet_empty(error: str) -> bool:
+    return WALLET_EMPTY in str(error)
+
+
+def wallet_link(errors: list[str]) -> str:
+    for error in errors:
+        if match := _WALLET_LINK.search(str(error)):
+            return match.group(0)
+    return COMPOSIO_DASHBOARD
+
+
+def wallet_text(paused: str, link: str) -> str:
+    """The owner's words: what stopped, what to do, and that OMA goes on by itself."""
+    return (f"Your Composio Instant wallet is empty, so OMA paused the tools it pays for. Paused here: {paused}. "
+            "Other campaigns' tools that use this wallet stop too. OMA goes on by itself when the wallet has money "
+            f"again. Add credits in Composio: {link}")
+
+
+def _wallet_path(directory: Path) -> Path:
+    return _folder(directory, create=True) / WALLET_FILE
+
+
+def _read_wallet(directory: Path) -> dict | None:
+    try:
+        record = json.loads((_folder(directory) / WALLET_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) and record.get("task_id") and record.get("board") else None
+
+
+def _asked_elsewhere(home: Path, campaign_id: str) -> dict | None:
+    """Another campaign's open card for this empty wallet: the wallet is the workspace's, so the owner gets one card.
+    Call it inside ``bind_profile_scope``."""
+    campaigns = _campaigns_dir(home)
+    for directory in sorted(campaigns.iterdir()) if campaigns.is_dir() else []:
+        if directory.name == campaign_id or (record := _read_wallet(directory)) is None:
+            continue
+        with connect_closing(board=record["board"]) as conn:
+            card = kanban_db.get_task(conn, record["task_id"])
+        if card is not None and card.status != "done":
+            return record
+    return None
+
+
+def ask_for_wallet(home: Path, directory: Path, config: dict, tools: list[str], errors: list[str]) -> str | None:
+    """Ask the owner once to add credits, on a card that names the watchers it stopped; ``settle_wallet`` closes it.
+    A campaign that already asked (or joined another campaign's card) asks nothing more until a check works again."""
+    if (own := _read_wallet(directory)) is not None:
+        return own["task_id"]
+    campaign_id = directory.name
+    board = _board(home, campaign_id, config)
+    if board is None:
+        return None
+    paused = f"{config.get('name') or campaign_id}'s activity checks on {', '.join(tools)}"
+    now = _stamp(_now())
+    with bind_profile_scope(home, hydrate_secrets=False):
+        if (shared := _asked_elsewhere(home, campaign_id)) is not None:
+            with connect_closing(board=shared["board"]) as conn:
+                kanban_db.add_comment(conn, shared["task_id"], WALLET_AUTHOR, f"Also paused: {paused}.")
+            record = {**shared, "tools": tools, "since": now}
+        else:
+            body = "\n".join([
+                "OMA made this card: Composio refused the campaign's activity checks because the workspace's Composio "
+                "Instant wallet is empty. The watcher code is fine: don't rewrite, skip or repair the watchers.",
+                f"When the owner answers \"{WALLET_ADDED}\", run `{CLI} activity-check {campaign_id}`. If the checks "
+                "run, complete this card. If Composio still says the wallet is empty, block the card again for the "
+                "owner with the same question.",
+                f"When they answer \"{WALLET_LEAVE}\", complete this card with their choice.",
+                "OMA also closes this card by itself when a check works again.",
+            ])
+            with connect_closing(board=board) as conn:
+                task_id = kanban_db.create_task(
+                    conn, board=board, assignee=config["orchestrator"], created_by=WALLET_AUTHOR,
+                    title="Add credits to the Composio Instant wallet", body=body, workspace_kind="scratch",
+                    user_summary="Add credits to Composio so the paused tools run again.",
+                    idempotency_key=f"{WALLET_AUTHOR}:{campaign_id}:{now}", initial_status="blocked")
+                kanban_db.block_task(conn, task_id, kind="needs_input", reason=wallet_text(paused, wallet_link(errors)),
+                                     options=[WALLET_ADDED, WALLET_LEAVE])
+            record = {"board": board, "task_id": task_id, "tools": tools, "since": now}
+    atomic_write_text(_wallet_path(directory), json.dumps(record, indent=2))
+    return record["task_id"]
+
+
+def settle_wallet(home: Path, directory: Path, worked: set[str]) -> bool:
+    """A watcher that the empty wallet stopped ran again: the owner's card closes by itself."""
+    record = _read_wallet(directory)
+    if record is None or not worked & set(record.get("tools") or ()):
+        return False
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=record["board"]) as conn:
+        card = kanban_db.get_task(conn, record["task_id"])
+        # A card the orchestrator is working on (the owner just answered) closes in that run.
+        if card is not None and card.status in ("blocked", "ready", "todo"):
+            kanban_db.complete_task(conn, card.id, result="The Composio Instant wallet works again: the activity "
+                                                          "checks ran.")
+    (_folder(directory) / WALLET_FILE).unlink(missing_ok=True)
+    return True
 
 
 # ---- cards --------------------------------------------------------------------------------------------------
@@ -532,7 +648,9 @@ def post_activity(home: Path, campaign_id: str, config: dict, fresh: dict[str, l
 
 
 def queue_repair(home: Path, campaign_id: str, config: dict, failures: list[dict]) -> str | None:
-    board = _board(home, campaign_id, config)
+    # An empty Composio wallet is the owner's money, not the code: ``ask_for_wallet`` asks them instead.
+    failures = [failure for failure in failures if not wallet_empty(failure["error"])]
+    board = _board(home, campaign_id, config) if failures else None
     if board is None:
         return None
     names = sorted(failure["tool"] for failure in failures)
