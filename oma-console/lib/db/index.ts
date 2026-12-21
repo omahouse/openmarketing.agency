@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 
 const processScope = globalThis as typeof globalThis & { omaDatabase?: DatabaseSync; omaDatabaseVersion?: number };
 
-export const sqliteSchemaVersion = 12;
+export const sqliteSchemaVersion = 13;
 export const legacyToolSelectionsSchemaVersion = 3;
 
 export function writeTransaction<T>(db: DatabaseSync, write: () => T): T {
@@ -20,6 +20,29 @@ export function writeTransaction<T>(db: DatabaseSync, write: () => T): T {
     db.exec("ROLLBACK");
     throw error;
   }
+}
+
+/** Version 13: API keys that MCP clients use to reach every Console feature as tools. Only a digest is stored. */
+function createMcpApiKeysTable(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS mcp_api_keys (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      secret_hash TEXT NOT NULL CHECK (length(secret_hash) = 64),
+      scopes TEXT NOT NULL CHECK (json_valid(scopes)),
+      created_at INTEGER NOT NULL,
+      last_used_at INTEGER,
+      revoked_at INTEGER
+    ) STRICT;
+
+    -- The MCP server is off until the owner turns it on; no row means off.
+    CREATE TABLE IF NOT EXISTS mcp_server (
+      id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+      enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+      changed_at INTEGER NOT NULL
+    ) STRICT;
+  `);
 }
 
 function createAnalyticsTable(db: DatabaseSync): void {
@@ -48,6 +71,7 @@ function createAnalyticsTable(db: DatabaseSync): void {
       PRIMARY KEY (user_id, content_hash)
     ) STRICT;
   `);
+  createMcpApiKeysTable(db);
   // Version 9 created document_layouts before generation details were saved; version 11 before brand evidence.
   for (const column of ["system_prompt", "user_message", "evidence"]) {
     if (!db.prepare("SELECT 1 FROM pragma_table_info('document_layouts') WHERE name = ?").get(column)) {
@@ -60,7 +84,7 @@ function initializeSchema(db: DatabaseSync): void {
   writeTransaction(db, () => {
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
     if (version === sqliteSchemaVersion) return;
-    if (version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11) {
+    if (version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12) {
       // Existing transcript copies are left intact. Only legacy session IDs are used to reopen chats.
       createAnalyticsTable(db);
       // Sessions are long-lived access tokens now, so refresh tokens are no longer stored.

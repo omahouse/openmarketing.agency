@@ -237,3 +237,12 @@ test("configure-agents gives both agents a model once, then skips agent setup fo
   reply(await configure(settings), "agents-kept");
   assert.equal(workspace.state.calls.length, 3);
 });
+
+test("the host turns the MCP server on and off; it starts off", t => {
+  const directory = dataDirectory(t);
+  reply(run(directory, "mcp-status"), "mcp-off");
+  reply(run(directory, "mcp-enable"), "mcp-on");
+  reply(run(directory, "mcp-status"), "mcp-on");
+  reply(run(directory, "mcp-disable"), "mcp-off");
+  reply(run(directory, "mcp-status"), "mcp-off");
+});
