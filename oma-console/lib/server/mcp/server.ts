@@ -1,0 +1,177 @@
+/**
+ * OMA's MCP server: one stateless Streamable HTTP endpoint at `/mcp` that exposes every Console feature as a
+ * tool to clients holding an OMA MCP API key. Each request builds a server with only the tools the key's
+ * scopes allow, so a read-only key never sees write tools.
+ */
+
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { ZodError } from "zod";
+
+import { AgentChatError } from "../agent-chat";
+import { WorkspaceRequestError } from "../agent-workspace";
+import { ApiError } from "../common/api-error";
+import { mcpServerEnabled, verifyMcpApiKey, type McpPrincipal } from "./keys";
+import { McpToolError, ToolResultWithImages, type ConsoleTool, type ToolContext } from "./registry";
+import { allTools } from "./tools";
+
+const INSTRUCTIONS = `Open Marketing Agency (OMA) runs marketing campaigns with a team of AI agents.
+These tools do everything the OMA Console does: read and steer campaigns, chat with OMA's agent, review and
+approve publications, answer blocked tasks, and edit brand, plan and settings. Start with list_campaigns or
+read_home; ids come from those results. Writes are checked exactly as in Console, including revisions:
+read the record first and pass the revision you read.`;
+
+const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
+
+/** Calls per key per minute. Generous for agents, but bounds a leaked key's blast radius. */
+const RATE_LIMIT = 300;
+const RATE_WINDOW_MS = 60_000;
+const calls = new Map<string, number[]>();
+
+function rateLimited(credentialId: string, now = Date.now()): boolean {
+  const recent = (calls.get(credentialId) ?? []).filter((at) => now - at < RATE_WINDOW_MS);
+  if (recent.length >= RATE_LIMIT) {
+    calls.set(credentialId, recent);
+    return true;
+  }
+  recent.push(now);
+  calls.set(credentialId, recent);
+  return false;
+}
+
+export function resetMcpRateLimits() {
+  calls.clear();
+}
+
+function plain(status: number, body: unknown, headers: Record<string, string> = {}) {
+  return Response.json(body, { status, headers: { ...PRIVATE_HEADERS, ...headers } });
+}
+
+function jsonRpcError(status: number, message: string, headers: Record<string, string> = {}) {
+  return plain(status, { jsonrpc: "2.0", error: { code: -32000, message }, id: null }, headers);
+}
+
+function loopback(hostname: string) {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname.endsWith(".localhost");
+}
+
+/**
+ * DNS-rebinding guard from the MCP transport spec: a browser page on another site must not reach the
+ * endpoint. Non-browser clients send no Origin and pass; an Origin must be this Console or loopback.
+ */
+export function allowedOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const parsed = URL.parse(origin);
+  if (!parsed) return false;
+  if (loopback(parsed.hostname)) return true;
+  const url = new URL(request.url);
+  const host = request.headers.get("host");
+  const candidates = [url.origin, host && `${url.protocol}//${host}`, URL.parse(process.env.OMA_APP_URL ?? "")?.origin];
+  return candidates.includes(parsed.origin);
+}
+
+function bearer(request: Request): string | undefined {
+  return request.headers.get("authorization")?.match(/^Bearer\s+(\S+)\s*$/i)?.[1];
+}
+
+function unauthorized(message: string) {
+  // Header values must be Latin-1; the readable message goes in the body.
+  return jsonRpcError(401, message, {
+    "WWW-Authenticate": 'Bearer realm="OMA MCP", error="invalid_token", error_description="Send a valid OMA MCP API key"',
+  });
+}
+
+function text(value: unknown): string {
+  if (value === undefined || value === null) return "Done.";
+  if (typeof value === "string") return value;
+  return JSON.stringify(value, null, 2);
+}
+
+/** Map a failure to a tool error the model can read. Unexpected errors keep their details out of the reply. */
+export function toolFailure(error: unknown): CallToolResult {
+  let message: string;
+  if (error instanceof McpToolError) message = error.message + (error.details ? `\n${JSON.stringify(error.details)}` : "");
+  else if (error instanceof WorkspaceRequestError) message = error.message + (error.code ? ` (${error.code})` : "");
+  else if (error instanceof AgentChatError) message = error.message;
+  else if (error instanceof ApiError) message = typeof error.detail === "string" ? error.detail : JSON.stringify(error.detail);
+  else if (error instanceof ZodError) message = "Invalid input: " + error.issues.map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`).join("; ");
+  else if (error && typeof error === "object" && String((error as { digest?: unknown }).digest ?? "").startsWith("NEXT_REDIRECT")) {
+    message = "This step needs the Console in a browser.";
+  } else {
+    console.error("OMA MCP tool failed", error instanceof Error ? error.name : "Unknown error");
+    message = "The tool failed. Check that OMA is running and try again.";
+  }
+  return { isError: true, content: [{ type: "text", text: message }] };
+}
+
+export function toolsFor(principal: McpPrincipal, tools: ConsoleTool[] = allTools()): ConsoleTool[] {
+  return tools.filter((tool) => tool.access === "read" ? principal.scopes.includes("oma:read") : principal.scopes.includes("oma:write"));
+}
+
+export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = allTools()): McpServer {
+  const server = new McpServer({ name: "oma", title: "Open Marketing Agency", version: process.env.OMA_VERSION || "0.0.0" },
+    { instructions: INSTRUCTIONS, capabilities: { tools: { listChanged: false } } });
+  for (const tool of toolsFor(principal, tools)) {
+    server.registerTool(tool.name, {
+      title: tool.title,
+      description: tool.description,
+      inputSchema: tool.input,
+      annotations: {
+        title: tool.title,
+        readOnlyHint: tool.access === "read",
+        destructiveHint: tool.access === "write" ? Boolean(tool.destructive) : false,
+        idempotentHint: tool.access === "read" || Boolean(tool.idempotent),
+        openWorldHint: Boolean(tool.openWorld),
+      },
+    }, async (input: unknown, extra: { signal: AbortSignal }): Promise<CallToolResult> => {
+      const context: ToolContext = { principal, user: principal.user, signal: extra.signal };
+      try {
+        const result = await tool.run(input as never, context);
+        if (result instanceof ToolResultWithImages) {
+          return { content: [{ type: "text", text: text(result.value) },
+            ...result.images.map((image) => ({ type: "image" as const, data: image.data, mimeType: image.mimeType }))] };
+        }
+        return { content: [{ type: "text", text: text(result) }] };
+      } catch (error) {
+        return toolFailure(error);
+      }
+    });
+  }
+  return server;
+}
+
+/** Answer one `/mcp` HTTP request. */
+export async function handleMcpRequest(request: Request, tools?: ConsoleTool[]): Promise<Response> {
+  if (!allowedOrigin(request)) return jsonRpcError(403, "Requests from this origin are not allowed.");
+  // Checked before the key so a turned-off server says nothing about which keys are valid.
+  if (!mcpServerEnabled()) {
+    return jsonRpcError(403, "OMA's MCP server is turned off. The owner can turn it on in Console under Settings → AI clients, or with oma mcp enable.");
+  }
+  const token = bearer(request);
+  if (!token) return unauthorized("Send an OMA MCP API key as a Bearer token. Create one in Console under Settings → AI clients.");
+  const principal = verifyMcpApiKey(token);
+  if (!principal) return unauthorized("This OMA MCP API key is invalid or was revoked.");
+  if (request.method !== "POST") {
+    // Stateless server: no standalone SSE stream and no sessions to delete.
+    return jsonRpcError(405, "Method not allowed.", { Allow: "POST" });
+  }
+  if (rateLimited(principal.credentialId)) return jsonRpcError(429, "Too many requests. Wait a minute and try again.", { "Retry-After": "60" });
+
+  const server = buildMcpServer(principal, tools);
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  await server.connect(transport);
+  try {
+    const response = await transport.handleRequest(request, {
+      authInfo: { token: principal.credentialId, clientId: principal.credentialId, scopes: principal.scopes },
+    });
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", "private, no-store");
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  } catch (error) {
+    console.error("OMA MCP request failed", error instanceof Error ? error.name : "Unknown error");
+    await server.close().catch(() => {});
+    return jsonRpcError(500, "Internal Server Error");
+  }
+}

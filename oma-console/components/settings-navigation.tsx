@@ -1,6 +1,6 @@
 /**
  * The top of every Settings page: the gear and title, one line on what Settings holds, and the tabs for Agents,
- * Hosting, Incidents, Apps and External MCP. A page can put its main action (Add a service) beside the title.
+ * Hosting, Incidents, Apps, External MCP and AI clients. A page can put its main action (Add a service) beside the title.
  */
 
 import Link from "next/link";
@@ -14,6 +14,7 @@ const tabs = [
   { id: "incidents", href: "/incidents", label: "Incidents" },
   { id: "apps", href: "/apps", label: "Apps" },
   { id: "mcps", href: "/external-mcps", label: "External MCP" },
+  { id: "mcp", href: "/settings/mcp", label: "AI clients" },
 ] as const;
 
 export type SettingsTab = (typeof tabs)[number]["id"];
@@ -24,7 +25,7 @@ export function SettingsNavigation({ current, action }: { current: SettingsTab; 
       <header className="stg-head">
         <div>
           <h1 tabIndex={-1}><OmaIcon name="railSettings" />Settings</h1>
-          <p>Your agents, how OMA is reached, and the tools it can use.</p>
+          <p>Your agents, how OMA is reached, the tools it can use, and the AI clients connected to it.</p>
         </div>
         {action}
       </header>

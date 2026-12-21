@@ -106,3 +106,16 @@ test('configure-agents sends the settings only on exec stdin and maps each reply
   await expect(large.client.configureAgents('x'.repeat(4097))).rejects.toThrow('too large');
   expect(() => large.calls()).toThrow();
 });
+
+test('the MCP server switch sends no input and maps each reply', async () => {
+  const on = dockerFixture('oma-owner-bootstrap-v1:mcp-on\n');
+  await expect(on.client.mcpServer('enable')).resolves.toBe(true);
+  expect(on.calls().at(-1)).toEqual({ args: ['exec', id, 'node', '/app/.owner-bootstrap/scripts/owner-bootstrap.js', 'mcp-enable'],
+    input: '', containsSecretInEnv: false });
+  const off = dockerFixture('oma-owner-bootstrap-v1:mcp-off\n');
+  await expect(off.client.mcpServer('disable')).resolves.toBe(false);
+  expect(off.calls().at(-1).args.at(-1)).toBe('mcp-disable');
+  await expect(off.client.mcpServer()).resolves.toBe(false);
+  expect(off.calls().at(-1).args.at(-1)).toBe('mcp-status');
+  await expect(dockerFixture('oma-owner-bootstrap-v1:ready\n').client.mcpServer()).rejects.toThrow('upgrade OMA');
+});

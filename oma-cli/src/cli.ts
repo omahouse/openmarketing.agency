@@ -45,6 +45,7 @@ const help = `OMA CLI
   oma console domain show|set [URL]    Read or stage the Console origin
   oma console set KEY true|false       Set Console edit access (settings.hosting or apps.domains)
   oma console provision                Publish the enrolled installation's fixed Console URL
+  oma mcp [url|status|enable|disable]  Show, turn on or turn off the MCP server for AI clients
   oma hosting enroll --help            Enroll with a managed hosting controller (does not publish)
   oma hosting setup|status --help       Configure or inspect Console hosting
   oma tunnel start                      Start the enrolled connector (does not publish)
@@ -317,6 +318,19 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
         return emit(output, { url, applied: false }, `Saved ${url}. Stop OMA, run oma reconfigure, and start it to apply.`);
       }
       return invalid();
+    }
+    case 'mcp': {
+      const { mcpHelp, mcpEndpoint, mcpReport, mcpText, mcpStateText } = await import('./mcp-command');
+      if (positional.length === 1 && ['--help', '-h'].includes(positional[0])) return console.log(mcpHelp);
+      if (positional.length > 1 || (positional[0] && !['url', 'status', 'enable', 'disable'].includes(positional[0]))) throw new Error(mcpHelp);
+      const endpoint = mcpEndpoint(appProject());
+      if (positional[0] === 'url') return emit(output, { url: endpoint.url }, endpoint.url);
+      if (positional[0] === 'status' || positional[0] === 'enable' || positional[0] === 'disable') {
+        const { mcpServer } = await import('./owner-bootstrap');
+        const enabled = await mcpServer(positional[0] === 'status' ? undefined : positional[0], appProject());
+        return emit(output, { enabled, url: endpoint.url }, mcpStateText(enabled, endpoint));
+      }
+      return emit(output, mcpReport(endpoint), mcpText(endpoint));
     }
     case 'dev-setup':
       if (output || positional.length) return invalid();

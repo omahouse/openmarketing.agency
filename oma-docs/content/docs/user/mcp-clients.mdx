@@ -1,0 +1,172 @@
+---
+title: Connect OMA to AI clients (MCP)
+description: Use OMA from Claude Code, Claude Desktop, Cursor, Hermes and other MCP clients with an API key.
+---
+
+OMA Console runs an MCP server. An AI client that speaks MCP, such as Claude Code, Claude Desktop, Cursor or Hermes, can connect to it and do what you do in the Console: read and steer campaigns, chat with OMA and wait for its reply, review approvals and publications, answer blocked tasks, read the calendar, edit the brand and playbook, change settings, manage apps and run onboarding.
+
+This page is about clients that connect **to** OMA. To give OMA's agents your own MCP servers, see [Add your own MCP servers](/docs/user/models-and-tools#add-your-own-mcp-servers).
+
+## The endpoint
+
+The MCP server is at `/mcp` on your Console address:
+
+| Console address | MCP endpoint |
+| --- | --- |
+| `http://localhost:3000` (local install) | `http://localhost:3000/mcp` |
+| `https://oma.example.com` (public install) | `https://oma.example.com/mcp` |
+
+It uses the **Streamable HTTP** transport. It is stateless and answers `POST` requests only. Every request needs an OMA MCP API key in the `Authorization` header:
+
+```http
+Authorization: Bearer oma_mcp_...
+```
+
+To print the endpoint and ready-to-paste setup for each client, run this in your installation directory:
+
+```sh
+oma mcp
+```
+
+`oma mcp url` prints only the endpoint. Both accept `--output json`. The command uses the Console address the running stack serves. If you saved a new address with `oma console domain set` but haven't applied it yet, the command says so. See [oma mcp](/docs/user/cli-reference#oma-mcp).
+
+You can also copy the endpoint and setup from **Settings → AI clients** in the Console.
+
+## Turn the MCP server on
+
+The MCP server is **off** until you turn it on, also on installations upgraded from a version without it. While it is off, every request to `/mcp` gets `403 Forbidden`, even with a valid key.
+
+- In the Console, open **Settings → AI clients** and select **Turn on**. Select **Turn off** to stop every client at once.
+- Or, in your installation directory, run `oma mcp enable`, `oma mcp disable` or `oma mcp status`. These need the Console running.
+
+Turning the server off keeps your keys. They work again when you turn it back on. To stop one client only, revoke its key instead.
+
+## Create a key
+
+Only the Console owner can create and revoke keys, and only in the Console. A key can't create or revoke other keys, and the `oma` CLI can't create keys either.
+
+1. In the Console, open **Settings → AI clients**.
+2. Under **API keys**, enter a **Client name**, for example `Claude Code on my laptop`.
+3. Choose the access. Leave **Read only** clear to give full access, or tick it for a key that can only read.
+4. Select **Create key**.
+5. Copy the key now. The Console shows it once and stores only a hash of it. If you lose it, revoke it and create a new one.
+
+A key looks like `oma_mcp_` followed by a 16-character id, an underscore and a 43-character secret. Give each client its own key, so you can revoke one without breaking the others. The key list shows when each key was created and last used.
+
+### Scopes
+
+| Access in the Console | Scopes | What the client can do |
+| --- | --- | --- |
+| **Read only** | `oma:read` | Use read tools only: list and read campaigns, approvals, tasks, the calendar, the brand and settings. Write tools are hidden from the client. |
+| **Full access** | `oma:read`, `oma:write` | Use every tool: chat with OMA, approve and publish, answer tasks, and change campaigns, the brand and settings. |
+
+### Revoke a key
+
+In **Settings → AI clients**, select **Revoke** next to the key. The next request with that key gets `401 Unauthorized`. Revoke a key straight away if it may have leaked, and when you stop using the client.
+
+## Set up a client
+
+In every example, replace `<YOUR_KEY>` with your key and `https://oma.example.com/mcp` with your endpoint.
+
+### Claude Code
+
+```sh
+claude mcp add --transport http oma https://oma.example.com/mcp --header "Authorization: Bearer <YOUR_KEY>"
+```
+
+Run `claude mcp list` to check that `oma` connects. Add `--scope user` to use OMA in every project, not only the current one.
+
+### Cursor
+
+Add OMA to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` in a project:
+
+```json
+{
+  "mcpServers": {
+    "oma": {
+      "url": "https://oma.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_KEY>"
+      }
+    }
+  }
+}
+```
+
+Other clients that read an `mcpServers` file with `url` and `headers` use the same shape.
+
+### Claude Desktop
+
+Claude Desktop's config file starts local programs; it does not take a remote URL with a header. Use the [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) bridge, which needs Node.js. Open **Settings → Developer → Edit Config** and add:
+
+```json
+{
+  "mcpServers": {
+    "oma": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://oma.example.com/mcp", "--header", "Authorization:${OMA_MCP_AUTH}"],
+      "env": {
+        "OMA_MCP_AUTH": "Bearer <YOUR_KEY>"
+      }
+    }
+  }
+}
+```
+
+The key sits in `env` so the space in `Bearer <key>` doesn't break the arguments. Restart Claude Desktop after you save. `mcp-remote` refuses plain `http://` addresses other than `localhost` unless you add `--allow-http`; prefer HTTPS instead.
+
+Connectors you add in Claude Desktop's or Claude.ai's **Connectors** settings need OAuth, which OMA doesn't support yet. See [Web connectors](#web-connectors).
+
+### Hermes
+
+Add OMA under `mcp_servers` in `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  oma:
+    url: "https://oma.example.com/mcp"
+    headers:
+      Authorization: "Bearer <YOUR_KEY>"
+```
+
+To keep the key out of `config.yaml`, put `OMA_MCP_KEY=<YOUR_KEY>` in `~/.hermes/.env` and write `Authorization: "Bearer ${OMA_MCP_KEY}"`. Start a new Hermes session to load the tools.
+
+### Other clients
+
+Any client that supports MCP's Streamable HTTP transport can connect. Configure:
+
+- **URL**: your endpoint, ending in `/mcp`.
+- **Transport**: Streamable HTTP (sometimes called "HTTP"). Not the older SSE transport.
+- **Header**: `Authorization: Bearer <YOUR_KEY>`.
+
+The server is stateless and doesn't use MCP sessions. `GET` and `DELETE` on `/mcp` answer `405 Method Not Allowed`.
+
+## Reach OMA from another computer
+
+`http://localhost:3000/mcp` works only on the computer that runs OMA. A client on another computer, or a hosted service, needs your Console's public address. Set one up with a [hosting mode](/docs/user/hosting-modes), then run `oma mcp` again to get the new endpoint.
+
+Use HTTPS for remote clients. Over plain HTTP the key travels unencrypted, and anyone who sees it can act as you until you revoke it.
+
+### Web connectors
+
+Web apps such as Claude.ai and ChatGPT connect from their own servers, so they need your public HTTPS Console address. They also sign in with OAuth, which OMA doesn't support yet; it is planned. Until then, use a client that lets you set the `Authorization` header, such as Claude Code, Cursor or Hermes.
+
+## Security
+
+- **A full-access key acts as you.** It can do anything the Console owner can, including approve and publish posts. Treat it like your password. Use a read-only key when the client only needs to look.
+- **Revoke leaked keys.** If a key may have leaked, for example into a shared file or a repository, revoke it in **Settings → AI clients** and create a new one.
+- **Keep keys out of shared files.** Prefer environment variables or a client's secret store over config files you share or commit.
+- **Rate limit.** Each key can make 300 calls per minute. Above that, the server answers `429 Too Many Requests`; wait a minute and retry.
+- **Browsers on other sites are blocked.** A request a browser sends from a web page on another site gets `403 Forbidden`. Only pages on your Console's own address or on `localhost` may call the endpoint from a browser. Desktop and command-line clients don't send a browser origin, so they aren't affected.
+
+## Troubleshooting
+
+| Response | Meaning | What to do |
+| --- | --- | --- |
+| `401 Unauthorized` | The key is missing, malformed or revoked. | Check the header is `Authorization: Bearer <key>` with the whole key. Create a new key if it was revoked. |
+| `403 Forbidden` and "turned off" | The MCP server is off. | Turn it on in **Settings → AI clients** or with `oma mcp enable`. |
+| `403 Forbidden` | The request came from a browser page on another site. | Connect from an MCP client, not a web page. |
+| `405 Method Not Allowed` | The client sent `GET` or `DELETE`, or uses the old SSE transport. | Choose the Streamable HTTP transport. |
+| `429 Too Many Requests` | The key made more than 300 calls in a minute. | Wait a minute. Slow the client down. |
+| Connection refused or timed out | The client can't reach the Console. | Check `oma status`. From another computer, use the public HTTPS address, not `localhost`. |
+| Only read tools appear | The key is read-only. | Create a full-access key. |

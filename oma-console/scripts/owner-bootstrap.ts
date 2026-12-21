@@ -6,10 +6,11 @@ import { ApiError, ErrorCode } from "../lib/server/common/api-error";
 import { isPlainObject } from "../lib/server/common/validation";
 import { parseUserCreate } from "../lib/server/identity/user-input";
 import { registerUser, resetOwnerPassword } from "../lib/server/identity/users";
+import { mcpServerEnabled, setMcpServerEnabled } from "../lib/server/mcp/keys";
 
 const maxInputBytes = 4096;
 type Reply = "ready" | "empty" | "registered" | "invalid-input" | "already-registered" | "password-reset" | "no-owner"
-  | "agents-configured" | "agents-kept" | "agents-failed";
+  | "agents-configured" | "agents-kept" | "agents-failed" | "mcp-on" | "mcp-off";
 const agentSettings = new Set(["provider", "modelId", "baseUrl", "modelKey", "reasoningEffort", "composioUrl", "composioKey", "composioHeader"]);
 
 function ownerStatus(): Reply {
@@ -89,6 +90,9 @@ async function configureAgents(): Promise<Reply> {
 
 const actions: Record<string, () => Reply | Promise<Reply>> = {
   status: ownerStatus, register, "reset-password": resetPassword, "configure-agents": configureAgents,
+  "mcp-status": () => mcpServerEnabled() ? "mcp-on" : "mcp-off",
+  "mcp-enable": () => setMcpServerEnabled(true) ? "mcp-on" : "mcp-off",
+  "mcp-disable": () => setMcpServerEnabled(false) ? "mcp-on" : "mcp-off",
 };
 
 async function main() {

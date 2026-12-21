@@ -1,0 +1,280 @@
+/** The campaigns MCP tools: listed with their schemas and scopes, reading and writing through the same lib calls as Console. */
+
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type IncomingMessage } from "node:http";
+import Module, { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+import { getDb } from "../lib/db";
+import { registerUser } from "../lib/server/identity/users";
+import { createMcpApiKey, setMcpServerEnabled } from "../lib/server/mcp/keys";
+import { area } from "../lib/server/mcp/tools/campaigns";
+
+// The agent-setup check the tools load on use is `server-only`; plain Node has no server condition.
+const require = createRequire(import.meta.url);
+const serverOnly = new Module(require.resolve("server-only"));
+serverOnly.loaded = true;
+require.cache[serverOnly.id] = serverOnly;
+// Loaded after the stub: the endpoint registers every area, and some import `server-only` modules statically.
+type McpServerModule = typeof import("../lib/server/mcp/server");
+let handleMcpRequest: McpServerModule["handleMcpRequest"];
+let resetMcpRateLimits: McpServerModule["resetMcpRateLimits"];
+
+const directory = mkdtempSync(join(tmpdir(), "oma-mcp-campaigns-"));
+const socket = join(directory, "ws");
+const previous = { socket: process.env.OMA_WORKSPACE_SOCKET, url: process.env.OMA_WORKSPACE_URL };
+process.env.OMA_DATA_DIR = directory;
+process.env.OMA_CONSOLE_DB_ROLLBACK = "1";
+process.env.OMA_WORKSPACE_SOCKET = socket;
+delete process.env.OMA_WORKSPACE_URL;
+
+const revision = "a".repeat(64);
+const agentRevision = "c".repeat(64);
+const requests: Array<{ method?: string; url?: string; body: unknown }> = [];
+let activityFails = false;
+
+const inventory = () => ({
+  brands: [{ id: "acme", name: "Acme", description: "", revision: "d".repeat(64), knowledge: "", palette: {}, logos: {}, assets: {} }],
+  playbooks: [{ id: "growth", name: "Growth", description: "", revision: "e".repeat(64), brandId: "acme", strategy: "" }],
+  agents: [
+    { id: "seo__lead", name: "seo__lead", description: "", campaignId: "seo", toolsets: [], jobs: [], revision: agentRevision },
+    { id: "seo__writer", name: "Writer", description: "", campaignId: "seo", toolsets: ["web"], revision: agentRevision,
+      jobs: [{ id: "daily", name: "Daily post", schedule: "0 9 * * *" }] },
+  ],
+  skipped: 0,
+  campaigns: [{
+    id: "seo", name: "Organic Search", description: "Rank for the product", playbookId: "growth", version: "1",
+    orchestrator: "seo__lead", agentIds: ["seo__lead", "seo__writer"], goals: ["Rank"], plans: ["Write weekly"], board: "",
+    installationState: "", mode: "approve",
+    configuration: { revision, provider: "", modelId: "", baseUrl: "", hasModelKey: false, mode: "approve", asksBadges: true, badges: null },
+  }],
+});
+
+const instructions = (text: string) => ({ text, revision: "b".repeat(64), savedAt: null, started: false, maxLength: 4000, current: null, versions: [] });
+
+async function body(request: IncomingMessage) {
+  let text = "";
+  for await (const chunk of request) text += chunk;
+  return text ? JSON.parse(text) : undefined;
+}
+
+const server = createServer(async (request, response) => {
+  const payload = await body(request);
+  requests.push({ method: request.method, url: request.url, body: payload });
+  const reply = (status: number, value: unknown) => { response.statusCode = status; response.end(JSON.stringify(value)); };
+  const route = `${request.method} ${request.url}`;
+  if (route === "GET /workspace") return reply(200, inventory());
+  if (route === "GET /workspace/campaigns/seo/tool-connections") {
+    return reply(200, { configured: true, connections: {}, revision, integrations: [{
+      id: "reddit", name: "Reddit", composio: "reddit", local: false, binding: null, deployments: [], external_endpoints: [], applied: true,
+    }] });
+  }
+  if (route === "PUT /workspace/campaigns/seo/instructions") return reply(200, instructions((payload as { text: string }).text));
+  if (route === "PATCH /workspace/campaigns/seo/jobs/seo__writer/daily") {
+    const saved = Object.fromEntries(Object.entries(payload as object).filter(([, value]) => value !== null));
+    return reply(200, { revision: "f".repeat(64), job: { id: "daily", name: "Daily post", ...saved } });
+  }
+  if (route === "POST /workspace/campaigns/seo/activity") {
+    return activityFails ? reply(500, { message: "internal detail" }) : reply(200, { entries: [], nextOffset: null, partial: false });
+  }
+  reply(404, { message: "Unknown workspace request." });
+});
+
+before(async () => {
+  ({ handleMcpRequest, resetMcpRateLimits } = await import("../lib/server/mcp/server"));
+  await new Promise<void>((resolve, reject) => server.once("error", reject).listen(socket, resolve));
+});
+after(() => {
+  server.close();
+  getDb().close();
+  rmSync(directory, { recursive: true, force: true });
+  if (previous.socket === undefined) delete process.env.OMA_WORKSPACE_SOCKET; else process.env.OMA_WORKSPACE_SOCKET = previous.socket;
+  if (previous.url !== undefined) process.env.OMA_WORKSPACE_URL = previous.url;
+});
+
+async function connect(key: string) {
+  const client = new Client({ name: "oma-test", version: "1.0.0" });
+  await client.connect(new StreamableHTTPClientTransport(new URL("http://oma.test/mcp"), {
+    requestInit: { headers: { Authorization: `Bearer ${key}` } },
+    fetch: (url, init) => handleMcpRequest(new Request(url, init), area.tools),
+  }));
+  return client;
+}
+
+type Result = Awaited<ReturnType<Client["callTool"]>>;
+const text = (result: Result) => (result.content as Array<{ text: string }>)[0].text;
+const json = (result: Result) => JSON.parse(text(result));
+
+let ownerKey = "";
+let readKey = "";
+let ownerId = "";
+
+test("setup: an owner who finished agent setup holds a full and a read-only key", async () => {
+  resetMcpRateLimits();
+  ownerId = (await registerUser({ email: "owner@example.test", password: "Test-Passw0rd!" })).id;
+  getDb().prepare("UPDATE users SET agent_setup_complete = 1 WHERE id = ?").run(ownerId);
+  setMcpServerEnabled(true);
+  ownerKey = createMcpApiKey(ownerId, { name: "Agent" }).key;
+  readKey = createMcpApiKey(ownerId, { name: "Reader", scopes: ["oma:read"] }).key;
+});
+
+const assigned = [
+  ...["changeCampaignRunAction", "saveCampaignPlanAction", "saveCampaignIntegrationConnectionAction", "reuseCampaignToolAction",
+    "composioSignInAction", "updateCampaignToolAction", "updateAppLoginAction", "saveCampaignInstructionsAction",
+    "undoCampaignInstructionsAction", "applyCampaignInstructionsAction", "loadInstructionsVersionAction", "syncCampaignAgentsAction",
+    "syncCampaignToolsAction", "saveCampaignSettingsAction", "saveCampaignModeAction", "saveBadgeChoiceAction", "deployCampaignAction",
+  ].map((name) => `action:app/actions/workspace.ts#${name}`),
+  "route:app/api/campaigns/[id]/activity/route.ts#GET",
+  "route:app/api/campaigns/[id]/analytics/[[...action]]/route.ts#GET",
+  "route:app/api/campaigns/[id]/analytics/[[...action]]/route.ts#POST",
+  "route:app/api/campaigns/[id]/jobs/[agentId]/route.ts#PATCH",
+  "route:app/api/campaigns/[id]/lifecycle/route.ts#GET",
+  "route:app/api/campaigns/[id]/monitoring/route.ts#GET",
+  "route:app/api/campaigns/[id]/monitoring/route.ts#POST",
+  "route:app/api/campaigns/[id]/progress/route.ts#GET",
+  "route:app/api/campaigns/[id]/tools/route.ts#GET",
+  "route:app/api/campaigns/[id]/tools/route.ts#POST",
+  "route:app/api/campaigns/[id]/work/route.ts#GET",
+  "route:app/api/campaign-integrations/route.ts#GET",
+  "route:app/api/workspace/analytics/campaigns/[id]/route.ts#GET",
+  "route:app/api/workspace/analytics/campaigns/[id]/route.ts#POST",
+  "page:app/(console)/(workspace)/campaigns/page.tsx",
+  "page:app/(console)/(workspace)/campaigns/[id]/page.tsx",
+  "page:app/(console)/(workspace)/campaigns/[id]/connect/page.tsx",
+  "page:app/(console)/(workspace)/workspace/agents/[id]/page.tsx",
+];
+
+test("every campaign entry point is a tool, and the tools cover nothing else", () => {
+  const covers = new Set(area.tools.flatMap((tool) => tool.covers));
+  assert.deepEqual([...covers].sort(), [...assigned].sort());
+  assert.deepEqual(Object.keys(area.excluded ?? {}), []);
+});
+
+test("tools list with described schemas; a read-only key sees only the reads", async () => {
+  const client = await connect(ownerKey);
+  const { tools } = await client.listTools();
+  assert.equal(tools.length, area.tools.length);
+  const byName = new Map(tools.map((tool) => [tool.name, tool]));
+  for (const name of ["list_campaigns", "read_campaign", "save_campaign_plan", "deploy_campaign", "read_campaign_activity",
+    "update_campaign_job_schedule", "generate_campaign_analytics", "save_campaign_instructions"]) assert.ok(byName.has(name), name);
+  assert.deepEqual(byName.get("read_campaign")!.inputSchema.required, ["id"]);
+  assert.equal(byName.get("read_campaign")!.annotations?.readOnlyHint, true);
+  assert.equal(byName.get("update_campaign_tool")!.annotations?.destructiveHint, true);
+  for (const tool of tools) {
+    for (const [field, schema] of Object.entries(tool.inputSchema.properties ?? {})) {
+      assert.ok((schema as { description?: string }).description, `${tool.name}.${field} needs a description`);
+    }
+  }
+  await client.close();
+
+  const reader = await connect(readKey);
+  const visible = (await reader.listTools()).tools.map((tool) => tool.name).sort();
+  assert.deepEqual(visible, area.tools.filter((tool) => tool.access === "read").map((tool) => tool.name).sort());
+  const denied = await reader.callTool({ name: "save_campaign_plan", arguments: { id: "seo", revision, name: "X", description: "", goals: [], plans: [] } });
+  assert.equal(denied.isError, true);
+  await reader.close();
+});
+
+test("list_campaigns and read_campaign read the workspace as the Campaigns pages do", async () => {
+  const client = await connect(ownerKey);
+  const listed = json(await client.callTool({ name: "list_campaigns", arguments: {} }));
+  assert.equal(listed.campaigns.length, 1);
+  const [campaign] = listed.campaigns;
+  assert.equal(campaign.id, "seo");
+  assert.equal(campaign.status, "Draft");
+  assert.equal(campaign.revision, revision);
+  assert.deepEqual(campaign.team, ["Team lead", "Writer"]);
+  assert.deepEqual(campaign.tools, [{ id: "reddit", name: "Reddit", composio: "reddit" }]);
+  assert.deepEqual(campaign.brand, { id: "acme", name: "Acme" });
+
+  const read = json(await client.callTool({ name: "read_campaign", arguments: { id: "seo" } }));
+  assert.equal(read.revision, revision);
+  assert.deepEqual(read.goals, ["Rank"]);
+  assert.deepEqual(read.agents.map((agent: { id: string; lead: boolean }) => [agent.id, agent.lead]), [["seo__lead", true], ["seo__writer", false]]);
+  assert.equal(read.agents[1].jobs[0].id, "daily");
+  assert.deepEqual(read.tools.unconnected, [{ id: "reddit", name: "Reddit" }]);
+  assert.deepEqual(read.connectStep, { needed: true, unconnectedTools: 1, needsAppLogin: false, needsBadgeChoice: true });
+
+  const missing = await client.callTool({ name: "read_campaign", arguments: { id: "nope" } });
+  assert.equal(missing.isError, true);
+  assert.match(text(missing), /Campaign not found/);
+  await client.close();
+});
+
+test("save_campaign_instructions sends the revision and LF line breaks, as the action does", async () => {
+  const client = await connect(ownerKey);
+  requests.length = 0;
+  const result = await client.callTool({ name: "save_campaign_instructions",
+    arguments: { id: "seo", revision: "b".repeat(64), text: "Be brief.\r\nNo emoji.\rThanks" } });
+  assert.equal(result.isError, undefined);
+  assert.equal(json(result).text, "Be brief.\nNo emoji.\nThanks");
+  assert.deepEqual(requests.find((item) => item.method === "PUT")?.body,
+    { revision: "b".repeat(64), text: "Be brief.\nNo emoji.\nThanks" });
+  await client.close();
+});
+
+test("update_campaign_job_schedule saves a draft's schedule through the same lib call", async () => {
+  const client = await connect(ownerKey);
+  requests.length = 0;
+  const result = await client.callTool({ name: "update_campaign_job_schedule", arguments: {
+    id: "seo", agentId: "seo__writer", jobId: "daily", revision: agentRevision, schedule: "0 8 * * 1-5", timezone: "Europe/London", repeat: null,
+  } });
+  assert.equal(result.isError, undefined, text(result));
+  assert.equal(json(result).outcome, "staged");
+  assert.deepEqual(requests.find((item) => item.method === "PATCH"),
+    { method: "PATCH", url: "/workspace/campaigns/seo/jobs/seo__writer/daily", body: { revision: agentRevision, schedule: "0 8 * * 1-5", timezone: "Europe/London", repeat: null } });
+  const stale = await client.callTool({ name: "update_campaign_job_schedule", arguments: {
+    id: "seo", agentId: "seo__writer", jobId: "daily", revision: "0".repeat(64), schedule: "0 8 * * *", timezone: null, repeat: null,
+  } });
+  assert.equal(stale.isError, true);
+  assert.match(text(stale), /schedules changed/);
+  await client.close();
+});
+
+test("read_campaign_activity forwards the query with the owner's chat scope and maps failures to Console's copy", async () => {
+  const client = await connect(ownerKey);
+  requests.length = 0;
+  const listed = await client.callTool({ name: "read_campaign_activity", arguments: { id: "seo", agent: "seo__writer", sessions: true } });
+  assert.deepEqual(json(listed), { entries: [], nextOffset: null, partial: false });
+  const sent = requests.find((item) => item.url === "/workspace/campaigns/seo/activity")?.body as Record<string, unknown>;
+  assert.equal(sent.agent, "seo__writer");
+  assert.equal(sent.sessions, true);
+  assert.equal(sent.offset, 0);
+  assert.equal(typeof sent.chatPrefix, "string");
+
+  activityFails = true;
+  const failed = await client.callTool({ name: "read_campaign_activity", arguments: { id: "seo" } });
+  activityFails = false;
+  assert.equal(failed.isError, true);
+  assert.match(text(failed), /Couldn’t read campaign activity from oma-agent/);
+  assert.doesNotMatch(text(failed), /internal detail/);
+  await client.close();
+});
+
+test("writes check the revision and the agent setup, as Console does", async () => {
+  const client = await connect(ownerKey);
+  const stale = await client.callTool({ name: "save_campaign_plan", arguments: {
+    id: "seo", revision: "0".repeat(64), name: "Organic Search", description: "", goals: ["Rank", " "], plans: ["Write weekly"],
+  } });
+  assert.equal(stale.isError, true);
+  assert.match(text(stale), /This campaign changed\. Reload it and try again\./);
+  const invalid = await client.callTool({ name: "set_campaign_run_state", arguments: { id: "seo", revision, state: "stopped" } });
+  assert.equal(invalid.isError, true);
+
+  // An owner who hasn't finished agent setup is sent to it, in words, rather than redirected.
+  const setup = getDb().prepare("UPDATE users SET agent_setup_complete = ? WHERE id = ?");
+  setup.run(0, ownerId);
+  requests.length = 0;
+  const gated = await client.callTool({ name: "save_campaign_instructions", arguments: { id: "seo", revision, text: "Hi" } });
+  setup.run(1, ownerId);
+  assert.equal(gated.isError, true);
+  assert.match(text(gated), /Finish agent setup/);
+  assert.ok(!requests.some((item) => item.method === "PUT"));
+  await client.close();
+});

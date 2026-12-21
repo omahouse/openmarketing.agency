@@ -49,6 +49,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       pathname === "/health" || pathname === "/health/ready" ||
       pathname === "/docs" || pathname.startsWith("/docs/") ||
       pathname === "/openapi.json" || pathname === "/openapi.yaml" ||
+      // MCP clients authenticate with an OMA MCP API key and get a protocol 401, never a login page.
+      pathname === "/mcp" ||
       // Sandboxed previews send no session cookie; their signed path token authorizes them.
       pathname.startsWith("/preview-files/") ||
       // Files agents publish for anyone with the link.
@@ -81,7 +83,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   } else if (!authenticated && !isPublic(pathname) && pathname !== "/api/agent/activity"
       && pathname !== "/api/apps" && !pathname.startsWith("/api/apps/") && pathname !== "/api/external-mcps"
       && pathname !== "/api/settings/console-domain" && pathname !== "/api/settings/hosting"
-      && pathname !== "/api/settings/default-tools"
+      && pathname !== "/api/settings/default-tools" && pathname !== "/api/settings/mcp-keys"
       && pathname !== "/api/incidents" && !pathname.startsWith("/api/incidents/")) {
     // These endpoints return their own JSON 401 after checking the session.
     const loginUrl = new URL("/login", request.url);
