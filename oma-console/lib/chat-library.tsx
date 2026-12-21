@@ -68,7 +68,8 @@ const TipBlock = defineComponent({
 
 const PlaceMapBlock = defineComponent({
   name: "PlaceMap",
-  description: "Places in OMA as tiles to open: approvals, calendar, assets, brand, results.",
+  description: "Places in OMA as tiles to open: approvals, calendar, brand, results.",
+  // \"assets\" stays readable for replies written before Assets left the rail; its tile no longer shows.
   props: z.object({ places: z.array(z.enum(["approvals", "calendar", "assets", "brand", "results"])).min(1).max(4) }),
   component: ({ props }) => <PlaceMap places={props.places} />,
 });

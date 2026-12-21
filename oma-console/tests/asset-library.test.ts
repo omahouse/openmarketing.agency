@@ -188,13 +188,6 @@ test("the library reads each asset's type, series, status and picture, and never
 
 const text = (html: string) => html.replace(/<!-- -->/g, "").replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, "&");
 
-/** The asset each live frame on a page shows, read from its signed link: campaign, name, version and file. */
-const frames = (html: string) => [...html.matchAll(/<span class="al-live" style="--frame-width:(\d+)px"><iframe src="\/preview-files\/([^."]+)\.[^/"]+\/([^"]+)"([^>]*)>/g)]
-  .map(([, width, payload, file, rest]) => {
-    const [campaign, name, version] = JSON.parse(Buffer.from(payload, "base64url").toString()) as [string, string, number];
-    return { width: Number(width), asset: `${campaign}/${name}/${version}/${file}`, sandbox: rest.match(/sandbox="([^"]*)"/)?.[1] };
-  });
-
 /** Renders an Assets route as the server would, with the session, the link and the server actions stubbed. */
 async function renderRoute(t: TestContext, route: string, query: string, props: object = {}) {
   const require = createRequire(import.meta.url);
@@ -215,59 +208,13 @@ async function renderRoute(t: TestContext, route: string, query: string, props: 
   return text(await new Response(stream).text());
 }
 
-async function renderLibrary(t: TestContext, query = "") {
-  stubAgent(t);
-  return renderRoute(t, "../app/(console)/(workspace)/previews/page", query);
-}
-
-test("the grid counts each type, stacks a series into one card and links each asset to its page", async (t) => {
-  const html = await renderLibrary(t);
-  assert.match(html, /<h1>Assets<\/h1>/);
-  assert.match(html, /href="\/brand\/assets">Brand<\/a>/);
-  assert.match(html, /aria-pressed="true"[^>]*>(?:<svg.*?<\/svg>)All<em>9<\/em>/);
-  for (const [label, count] of [["Emails", 2], ["Videos", 3], ["Images", 2], ["Pages", 0], ["Docs", 1], ["Templates", 1]] as const) {
-    assert.match(html, new RegExp(`</svg>${label}<em>${count}</em>`), label);
-  }
-  assert.match(html, /<option value=""[^>]*>All campaigns<\/option><option value="newsletter">Fernway Weekly<\/option>/);
-  // The two issues are one card that opens the series; neither issue has a card of its own.
-  assert.match(html, /<button type="button" class="al-card" data-stack="">.*?<span class="al-count">2 issues<\/span>.*?<strong>Fernway Weekly issues<\/strong>/);
-  assert.ok(!html.includes("/previews/newsletter/issue-2026-12-08"));
-  assert.match(html, /<a class="al-card" data-preview-page="" href="\/previews\/youtube-tutorials\/tutorial-2-final">/);
-  assert.match(html, /<span class="al-status" data-tone="wait">Waiting for you<\/span><em>v3<\/em>/);
-  assert.ok(html.includes("Script ready, not recorded yet"));
-  // Each card shows its asset as it is: the newest issue on the series' card, the doc and the script on paper. Its
-  // scripts run, but it can't open a window, a form or a dialog.
-  assert.deepEqual(frames(html), [
-    { width: 760, asset: "technical-seo/ranked-issues-and-fix-brief/1/index.html", sandbox: "allow-scripts" },
-    { width: 600, asset: "newsletter/issue-2026-12-08/1/index.html", sandbox: "allow-scripts" },
-    { width: 760, asset: "youtube-tutorials/tutorial-3/1/index.html", sandbox: "allow-scripts" },
-    { width: 600, asset: "newsletter/newsletter-templates/1/index.html", sandbox: "allow-scripts" },
-  ]);
-  assert.match(html, /<video src="\/preview-files\/[^/"]+\/teaser\.mp4#t=0\.5" preload="metadata"/);
-  assert.match(html, /<span class="al-type">.*?<\/svg>Brief<\/span>/);
-  // Newest first: the recorded tutorial (Dec 10) comes before the doc (Dec 9).
-  assert.ok(html.indexOf("tutorial-2-final") < html.indexOf("ranked-issues-and-fix-brief"));
-});
-
-test("a series opens on its own, newest first, and a type filter shows only that type", async (t) => {
-  const series = await renderLibrary(t, "series=newsletter%2Fissue");
-  assert.match(series, /<b>Fernway Weekly issues<\/b><span>· 2 issues, newest first<\/span>/);
-  const first = series.indexOf("/previews/newsletter/issue-2026-12-08");
-  assert.ok(first > 0 && first < series.indexOf("/previews/newsletter/issue-2026-12-07"));
-  assert.ok(!series.includes("tutorial-2-final"));
-
-  const docs = await renderLibrary(t, "type=doc");
-  assert.ok(docs.includes("/previews/technical-seo/ranked-issues-and-fix-brief"));
-  assert.ok(!docs.includes("/previews/youtube-tutorials/") && !docs.includes("data-stack"));
-});
-
 test("an asset's page shows it at the version asked for, with its pieces, publication, versions, edit and download", async (t) => {
   stubAgent(t);
   const html = await renderRoute(t, "../app/(console)/(workspace)/previews/[campaign]/[name]/page", "", {
     params: Promise.resolve({ campaign: "youtube-tutorials", name: "tutorial-2-final" }),
     searchParams: Promise.resolve({ version: "2" }),
   });
-  assert.match(html, /<a class="ad-back" data-preview-page="" href="\/previews">.*?All assets<\/a>/);
+  assert.match(html, /<a class="ad-back" data-preview-page="" href="\/campaigns\/youtube-tutorials\?view=assets">.*?YouTube tutorials assets<\/a>/);
   assert.match(html, /<h1>Tutorial 2 final<\/h1>/);
   assert.match(html, /<span class="al-status" data-tone="wait">Waiting for you<\/span>/);
   assert.ok(html.includes('href="/previews/youtube-tutorials/tutorial-2-final?version=2&chat=new&asset=youtube-tutorials%2Ftutorial-2-final%2F2"'));
@@ -285,12 +232,12 @@ test("an asset's page shows it at the version asked for, with its pieces, public
   assert.ok(html.includes(">Delete v2<") && html.includes(">Delete this asset<"));
 });
 
-test("an issue's page leads back to its series", async (t) => {
+test("an issue's page leads back to its campaign's assets", async (t) => {
   stubAgent(t);
   const html = await renderRoute(t, "../app/(console)/(workspace)/previews/[campaign]/[name]/page", "", {
     params: Promise.resolve({ campaign: "newsletter", name: "issue-2026-12-07" }), searchParams: Promise.resolve({}),
   });
-  assert.match(html, /<a class="ad-back" data-preview-page="" href="\/previews\?series=newsletter%2Fissue">.*?Fernway Weekly issues<\/a>/);
+  assert.match(html, /<a class="ad-back" data-preview-page="" href="\/campaigns\/newsletter\?view=assets">.*?Fernway Weekly assets<\/a>/);
   assert.match(html, /<div class="ad-mail">/);
   assert.ok(!html.includes("ad-old") && !html.includes(">Delete v1<"));
 });

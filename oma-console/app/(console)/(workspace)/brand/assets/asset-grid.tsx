@@ -3,9 +3,8 @@
 "use client";
 
 import { useRef, useState, useTransition, type ChangeEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Download, Upload } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 
 import { BrandAssetPreview } from "@/components/brand-asset-preview";
 import { uploadKeptFile } from "@/lib/chat-attachments";
@@ -27,7 +26,7 @@ const filters: { id: AssetShow; label: string }[] = [
   { id: "fonts", label: "Fonts" }, { id: "files", label: "Your files" },
 ];
 
-export function BrandAssetGrid({ items, made }: { items: BrandAssetItem[]; made: number }) {
+export function BrandAssetGrid({ items }: { items: BrandAssetItem[] }) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
   const [show, setShow] = useState<AssetShow | "all">("all");
@@ -102,13 +101,6 @@ export function BrandAssetGrid({ items, made }: { items: BrandAssetItem[]; made:
           Upload your own files, and it uses them too.
         </p>
       )}
-      <Link href="/previews" className="bp-made">
-        <span>
-          <b>Made by your agents</b>
-          <small>{made ? `${made} ${made === 1 ? "page, image or video" : "pages, images and videos"}` : "Pages, images and videos they make show here"}</small>
-        </span>
-        <ArrowUpRight size={16} strokeWidth={2.4} aria-hidden="true" />
-      </Link>
     </section>
   );
 }

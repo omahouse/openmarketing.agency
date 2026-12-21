@@ -843,11 +843,12 @@ const listAssetLibrary = defineTool({
   name: "list_asset_library",
   title: "List asset library",
   description: "Everything agents made for the owner to review (pages, images, videos, documents), by campaign, newest "
-    + "first, as Console's Assets page lists them, with signed links to view each (valid 12 hours, relative to Console). "
-    + "Read one with read_library_asset.",
+    + "first, as each campaign's Assets tab in Console lists them, with signed links to view each (valid 12 hours, relative to "
+    + "Console). Read one with read_library_asset.",
   access: "read",
   input: { campaign: previewName.optional().describe("Only this campaign's assets (its id).") },
-  covers: ["page:app/(console)/(workspace)/previews/page.tsx"],
+  // A campaign's Assets tab lists what it made; the rail's library of every campaign's assets is gone.
+  covers: ["page:app/(console)/(workspace)/campaigns/[id]/page.tsx"],
   run: async (input) => {
     const library = await loadAssetLibrary(input.campaign);
     if (library.error) throw new McpToolError(library.error);
@@ -968,6 +969,8 @@ export const area: ToolArea = {
     listAssetLibrary, readLibraryAsset, getAssetPreviewLink, readPreviewFile, readUpload,
   ] as ToolArea["tools"],
   excluded: {
+    "route:app/api/approvals/waiting/route.ts#GET":
+      "Tells the rail whether to draw its red dot on Approvals; list_approvals returns the same rows with everything in them.",
     "route:app/api/campaigns/[id]/publications/[publicationId]/browser/screen/route.ts#GET":
       "Returns a loopback noVNC port and VNC password for Console's live screen relay; a remote MCP client can't reach it and should not get the VNC secret. read_publisher_browser and act_in_publisher_browser cover the same step.",
     "route:app/api/campaigns/[id]/tasks/[taskId]/browser/screen/route.ts#GET":

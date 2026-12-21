@@ -10,7 +10,7 @@
 
 import { livePageEdit } from "@/lib/page-edit";
 import {
-  CalendarDays, ChartNoAxesColumn, Check, CircleAlert, ClipboardCheck, Eye, Flag, Lightbulb, MessageSquare, Pencil, type LucideIcon,
+  CalendarDays, ChartNoAxesColumn, Check, CircleAlert, ClipboardCheck, Flag, Lightbulb, MessageSquare, Pencil, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -609,12 +609,13 @@ export function Tip({ tip }: { tip: TipName }) {
   );
 }
 
+/** "assets" comes only from replies written before Assets left the rail; it draws no tile. */
 export type Place = "approvals" | "calendar" | "assets" | "brand" | "results";
+type Shown = Exclude<Place, "assets">;
 
-const placeLooks: Record<Place, { label: string; text: string; icon: LucideIcon; tint: string }> = {
+const placeLooks: Record<Shown, { label: string; text: string; icon: LucideIcon; tint: string }> = {
   approvals: { label: "Approvals", text: "Drafts and questions waiting for you", icon: ClipboardCheck, tint: "lemon" },
   calendar: { label: "Calendar", text: "What goes out, and when", icon: CalendarDays, tint: "sky" },
-  assets: { label: "Assets", text: "Everything the agents made", icon: Eye, tint: "lilac" },
   brand: { label: "Brand", text: "What every agent reads first", icon: Flag, tint: "peach" },
   results: { label: "Results", text: "What each post brought in, once it’s out", icon: ChartNoAxesColumn, tint: "mint" },
 };
@@ -623,11 +624,13 @@ const placeLooks: Record<Place, { label: string; text: string; icon: LucideIcon;
 export function PlaceMap({ places }: { places: Place[] }) {
   const data = useBlockData();
   const focus = data && focusCampaign(data.session.campaigns);
-  const href = (place: Place) => place === "approvals" ? "/approvals" : place === "calendar" ? "/calendar"
-    : place === "assets" ? "/previews" : place === "brand" ? "/brand" : focus ? campaignPath(focus.id, "analytics") : "/campaigns";
+  const shown = places.filter((place): place is Shown => place !== "assets");
+  const href = (place: Shown) => place === "approvals" ? "/approvals" : place === "calendar" ? "/calendar"
+    : place === "brand" ? "/brand" : focus ? campaignPath(focus.id, "analytics") : "/campaigns";
+  if (!shown.length) return null;
   return (
-    <nav className="cb-places" aria-label="Places in OMA" data-count={places.length}>
-      {places.map((place) => {
+    <nav className="cb-places" aria-label="Places in OMA" data-count={shown.length}>
+      {shown.map((place) => {
         const { label, text, icon: Icon, tint } = placeLooks[place];
         return (
           <Link key={place} href={href(place)} className="cb-place ds-card">

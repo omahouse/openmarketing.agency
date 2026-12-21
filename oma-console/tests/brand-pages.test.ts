@@ -62,15 +62,15 @@ const playbook = {
 };
 const workspace = { brands: [brand], playbooks: [playbook], campaigns } as unknown as AgentWorkspace;
 
-test("the rail puts the brand and the playbook under Brand, and the assets agents made under Assets", () => {
+test("the rail puts the brand and the playbook under Brand, and an asset the agents made under Campaigns", () => {
   const at = (path: string) => railDestinationOf(path)?.label;
   assert.equal(at("/brand"), "Brand");
   assert.equal(at("/brand/playbook"), "Brand");
   assert.equal(at("/brand/assets"), "Brand");
   assert.equal(at("/workspace/brands/fernway"), "Brand");
   assert.equal(at("/workspace/playbooks/fernway-plan"), "Brand");
-  assert.equal(at("/previews"), "Assets");
-  assert.equal(at("/previews/launch/hero"), "Assets");
+  assert.equal(at("/previews"), undefined, "Assets is no longer on the rail");
+  assert.equal(at("/previews/launch/hero"), "Campaigns");
   assert.equal(at("/workspace/agents/writer"), "Campaigns");
   assert.equal(at("/campaigns/launch"), "Campaigns");
   assert.equal(at("/campaigns"), "Campaigns");
@@ -229,7 +229,7 @@ test("Brand · Assets shows the colours, the saved files and the owner's uploads
   assert.equal(card("About desktop"), ` data-fit="top"`, "a page screenshot fills its preview from the top");
   assert.ok(html.includes(`href="/api/uploads/${"e".repeat(32)}?download=1"`));
   assert.match(html, /<small>PNG · 2(\.0)? KB<\/small>/);
-  assert.match(html, /href="\/previews"[^>]*>.*Made by your agents.*3 pages, images and videos/s);
+  assert.doesNotMatch(html, /Made by your agents|href="\/previews"/, "what the agents made is on each campaign's Assets tab");
 });
 
 test("the brand tile shows the company's icon, or the name's first letter without one", async () => {

@@ -80,11 +80,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     const campaigns = new URL(request.url);
     campaigns.pathname = "/campaigns";
     response = NextResponse.redirect(campaigns);
+  } else if (pathname === "/previews") {
+    // Assets left the rail: what each campaign made is on its own Assets tab. Old links (and agent messages) land on
+    // Campaigns; each asset's own page under /previews/ stays.
+    response = NextResponse.redirect(new URL("/campaigns", request.url));
   } else if (!authenticated && !isPublic(pathname) && pathname !== "/api/agent/activity"
       && pathname !== "/api/apps" && !pathname.startsWith("/api/apps/") && pathname !== "/api/external-mcps"
       && pathname !== "/api/settings/console-domain" && pathname !== "/api/settings/hosting"
       && pathname !== "/api/settings/default-tools" && pathname !== "/api/settings/mcp-keys"
-      && pathname !== "/api/incidents" && !pathname.startsWith("/api/incidents/")) {
+      && pathname !== "/api/incidents" && !pathname.startsWith("/api/incidents/") && pathname !== "/api/approvals/waiting") {
     // These endpoints return their own JSON 401 after checking the session.
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);

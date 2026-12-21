@@ -307,21 +307,6 @@ a.bp-chip:hover { background: #eaeef0; }
   color: var(--ds-ink);
 }
 .bp-dl:hover { background: #eaeef0; }
-.bp-made {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: #f5f7f8;
-  color: var(--ds-ink);
-  text-decoration: none;
-}
-.bp-made:hover { background: #eef2f3; }
-.bp-made b { display: block; font-size: 14.5px; font-weight: 800; }
-.bp-made small { display: block; color: var(--ds-faint); font-size: 12.5px; }
-.bp-made svg { flex: none; color: var(--ds-faint); }
 
 @media (max-width: 1000px) {
   .bp-g { grid-template-columns: minmax(0, 1fr); }

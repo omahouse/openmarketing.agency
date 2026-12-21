@@ -1,7 +1,7 @@
 /**
  * Checks how an empty page points back to the first session. The open step is read only for an empty page, and past
  * the first session that read is one mark. Home and empty pages mark the session over the first time they see it done,
- * and Home keeps the day from then on. Approvals, Calendar and Assets name the step inside their own empty state, and
+ * and Home keeps the day from then on. Approvals and Calendar name the step inside their own empty state, and
  * look as they did before when no step is open.
  */
 
@@ -12,7 +12,6 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { createElement, type ComponentType, type ReactElement } from "react";
 import { renderToReadableStream } from "react-dom/server";
 
-import type { LibraryAsset } from "../lib/asset-library";
 import { checklist, openStep, sessionDone, type FirstSessionState, type OpenStep, type SessionCampaign } from "../lib/first-session";
 import type { CalendarPublication, CampaignPublication, CampaignPublicationGroup, PublicationCalendar } from "../lib/server/agent-publications";
 
@@ -243,7 +242,6 @@ test("Home marks the session over the first time it sees it done, and keeps the 
 
 const connect: OpenStep = { key: "connect", label: "Connect accounts" };
 const rules: OpenStep = { key: "rules", label: "Set the ground rules" };
-const firstDraft: OpenStep = { key: "draft", label: "Approve your first draft" };
 /** The note's link: to Home, naming the step. */
 const toStep = (step: OpenStep) => `<a[^>]*href="/home"[^>]*>Next step: ${step.label}<svg`;
 
@@ -349,46 +347,5 @@ test("Calendar names the open step on a week with nothing at all in it, and read
     assert.deepEqual(readFor, []);
     assert.match(html, /role="alert"[^>]*>Couldn’t reach the agent workspace\./);
     assert.doesNotMatch(html, /ds-next-step/);
-  });
-});
-
-const brief: LibraryAsset = {
-  campaign: "buying-intent", campaignName: "Buying-Intent Listening", brand: "Presenton", name: "weekly-brief", title: "Weekly brief",
-  type: "doc", kind: "Brief", version: 1, versions: 1, createdAt: "2035-01-01T09:00:00+00:00",
-};
-
-async function assetsPage(t: TestContext, library: { assets: LibraryAsset[]; error?: string }, step: OpenStep | null) {
-  const readFor = stubStep(t, step);
-  stub(t, "../lib/server/asset-library.ts", { loadAssetLibrary: async () => ({ campaigns: [], ...library }) });
-  stub(t, "next/navigation", { useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push() {}, refresh() {} }) });
-  // The grid reads the stubbed link, so load its folder again.
-  const folder = require.resolve("../app/(console)/(workspace)/previews/asset-library.tsx").replace(/asset-library\.tsx$/, "");
-  for (const file of Object.keys(require.cache)) if (file.startsWith(folder)) delete require.cache[file];
-  const { default: Assets } = fresh<Page>(t, "../app/(console)/(workspace)/previews/page.tsx");
-  return { html: await render(createElement(Assets)), readFor };
-}
-
-test("Assets names the open step when there are no assets at all, and reads it only then", async (t) => {
-  await t.test("no assets", async (t) => {
-    const { html, readFor } = await assetsPage(t, { assets: [] }, firstDraft);
-    assert.deepEqual(readFor, ["owner"]);
-    assert.match(html, new RegExp(`<p class="al-empty">No assets yet\\.<span class="ds-next-step">`
-      + `<span>The emails, videos, pages and docs your agents make will show here\\.</span>${toStep(firstDraft)}`));
-  });
-  await t.test("no assets and no step open", async (t) => {
-    const { html, readFor } = await assetsPage(t, { assets: [] }, null);
-    assert.deepEqual(readFor, ["owner"]);
-    assert.match(html, /<p class="al-empty">No assets yet\. The emails, videos, pages and docs your agents make for you to review show up here\.<\/p>/);
-    assert.doesNotMatch(html, /ds-next-step|href="\/home"/);
-  });
-  await t.test("an asset", async (t) => {
-    const { html, readFor } = await assetsPage(t, { assets: [brief] }, firstDraft);
-    assert.deepEqual(readFor, []);
-    assert.match(html, /<strong>Weekly brief<\/strong>/);
-    assert.doesNotMatch(html, /ds-next-step/);
-  });
-  await t.test("a library that can't be read", async (t) => {
-    const { readFor } = await assetsPage(t, { assets: [], error: "Couldn’t load assets." }, firstDraft);
-    assert.deepEqual(readFor, []);
   });
 });

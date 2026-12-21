@@ -71,9 +71,8 @@ async function Viewer({ params, searchParams }: Props) {
   const file = (path: string) => previewFileUrl(campaign, name, shown.version, path);
   // One picture shows on its own; a set of them shows on its page, all together.
   const picture = type === "image" && imageFile.test(asset.entry.path);
-  const back = asset.series
-    ? { href: "/previews?" + new URLSearchParams({ series: `${campaign}/${asset.series.stem}` }), label: asset.series.title }
-    : { href: "/previews", label: "All assets" };
+  // Back to the campaign's own Assets tab, where everything it made is listed.
+  const back = { href: campaignPath(campaign, "assets"), label: `${asset.campaignName} assets` };
   const use = asset.uses[0];
   const next = nextStep(asset);
   // A recorded video has its pieces: the video, its thumbnail, and the page with its script and details.

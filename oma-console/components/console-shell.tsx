@@ -14,6 +14,7 @@ import { AskOmaContext, ChatEditingContext, ChatScopeContext, type AskOma, type 
 import { CampaignChatContext, type CampaignChat, type ChatAbout } from "@/components/campaign-chat-context";
 import { Cushion, objects, Sea } from "@/components/design-system";
 import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
+import { useApprovalsWaiting } from "@/components/use-approvals-waiting";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
 import { greetingName } from "@/lib/greeting-name";
 import { railDestinationOf, railGroups, type RailId } from "@/lib/console-rail";
@@ -39,11 +40,11 @@ const icons: Partial<Record<RailId, ReactNode>> = {
     <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
   </>,
   history: <><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></>,
-  assets: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
 };
 
-function RailGlyph({ id }: { id: RailId }) {
-  const name = drawn[id];
+function RailGlyph({ id, waiting }: { id: RailId; waiting?: boolean }) {
+  // Approvals wears its red dot only while a draft, a reply or a blocker waits there.
+  const name = id === "approvals" && !waiting ? "railApprovalsQuiet" : drawn[id];
   if (name) return <OmaIcon name={name} />;
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"
     strokeLinejoin="round" aria-hidden="true">{icons[id]}</svg>;
@@ -124,6 +125,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, pathname, 
     document.cookie = chatMinimizedCookieValue(next);
   }
   const active = railDestinationOf(pathname);
+  const approvalsWaiting = useApprovalsWaiting(pathname);
   // Beside a page the chat is a panel that greets the person on that page and goes to its own page or folds away; on
   // its own page it takes the screen.
   const expandHref = chatPage ? undefined : chatPageHref(pathname, search, selectedChat ?? null);
@@ -175,7 +177,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, pathname, 
                   href={selectedChat && !chatless.has(href) ? { pathname: href, query: { chat: selectedChat } } : href}
                   onNavigate={close && (() => close(href))}
                   aria-current={current ? (pathname === href ? "page" : "location") : undefined}>
-                  <span className="rail-icon"><RailGlyph id={id} /></span>
+                  <span className="rail-icon"><RailGlyph id={id} waiting={approvalsWaiting} /></span>
                   <span className="rail-label">{label}</span>
                 </Link>
               );

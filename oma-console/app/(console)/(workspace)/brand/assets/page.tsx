@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { assetLabel, brandAssetCards } from "@/components/brand-assets";
 import { Loading } from "@/components/ui";
 import { fileSize, maxAttachmentBytes } from "@/lib/chat-attachments";
-import { listPreviews } from "@/lib/server/previews";
 import { listUploads } from "@/lib/server/uploads";
 import { BrandFrame, BrandMissing, loadBrandPage } from "../brand-page";
 import { BrandAssetGrid, type BrandAssetItem } from "./asset-grid";
@@ -41,8 +40,8 @@ export default function BrandAssetsPage() {
 async function Assets() {
   const { brand, campaigns, error } = await loadBrandPage();
   if (!brand) return <BrandMissing error={error} />;
-  // An agent built before onboarding files, or before previews, has no such list: the page shows what there is.
-  const [uploads, previews] = await Promise.allSettled([listUploads(), listPreviews()]);
+  // An agent built before onboarding files has no such list: the page shows what there is.
+  const [uploads] = await Promise.allSettled([listUploads()]);
   const palette = Object.entries(brand.palette).filter(([, hex]) => /^#[0-9a-f]{6}$/i.test(hex));
   const items: BrandAssetItem[] = [];
   if (palette.length) items.push({
@@ -71,7 +70,7 @@ async function Assets() {
 
   return (
     <BrandFrame tab="assets" brand={brand} campaigns={campaigns}>
-      <BrandAssetGrid items={items} made={previews.status === "fulfilled" ? previews.value.length : 0} />
+      <BrandAssetGrid items={items} />
     </BrandFrame>
   );
 }
