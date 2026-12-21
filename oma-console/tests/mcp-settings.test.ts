@@ -171,28 +171,30 @@ test("every settings tool has a described schema and honest annotations", () => 
   for (const name of ["start_provider_sign_in", "start_external_mcp_oauth", "change_hosting"]) assert.equal(tool(name).openWorld, true, name);
 });
 
-test("agent model: reads without keys, requires a key at setup, sends keys only to the agent syncs and never returns them", async () => {
+test("agent model: never takes keys over MCP, points to Console while setup needs one, then changes the model and keeps saved keys", async () => {
   const read = await call("read_agent_model");
   assert.equal(read.hasComposioKey, true);
   assert.match(JSON.stringify(await call("read_model_catalog", { refresh: true })), /openai-codex/);
   assert.equal(calls.at(-1)?.path, "/workspace/agents/model-catalog?refresh=1");
 
+  assert.deepEqual(Object.keys(tool("save_agent_model").input).filter((field) => /key/.test(field)), []);
   const input = { revision: hex("1"), provider: "openrouter", model_id: "new/model" };
-  assert.match(await failure("save_agent_model", input), /Enter your provider API key/);
+  const setup = await failure("save_agent_model", input);
+  assert.match(setup, /doesn't take API keys over MCP/);
+  assert.match(setup, /Settings → Agents/);
+  // A key in the arguments is not part of the schema, so it never reaches the agents.
+  calls.length = 0;
+  await failure("save_agent_model", { ...input, model_key: MODEL_KEY, composio_key: COMPOSIO_KEY });
+  assert.doesNotMatch(JSON.stringify(calls), new RegExp(`${MODEL_KEY}|${COMPOSIO_KEY}`));
   assert.match(await failure("save_agent_model", { ...input, provider: "openai-codex", model_id: "gpt" }), /Sign in to Codex first/);
 
+  // The owner saved the keys in Console, which finished setup; MCP then changes the model and the saved keys stay.
+  getDb().prepare("UPDATE users SET agent_setup_complete = 1 WHERE id = ?").run(user.id);
   calls.length = 0;
-  const saved = await call("save_agent_model", { ...input, model_key: MODEL_KEY, composio_key: COMPOSIO_KEY });
-  assert.deepEqual(last("/workspace/agents/model")?.body, { revision: hex("1"), provider: "openrouter", modelId: "new/model", baseUrl: "",
-    reasoningEffort: "low", composioUrl: models.composioUrl, setModelKey: true, setComposioKey: "x-api-key" });
-  assert.deepEqual(last("/workspace/agents/default/sync")?.body, { revision: hex("2"), env: { HERMES_MODEL_API_KEY: MODEL_KEY, COMPOSIO_API_KEY: COMPOSIO_KEY } });
-  assert.deepEqual(last("/workspace/agents/maintenance/sync")?.body, { revision: hex("3"), env: { HERMES_MODEL_API_KEY: MODEL_KEY } });
+  const saved = await call("save_agent_model", { ...input, reasoning_effort: "high" });
   assert.equal((saved.default as { modelId: string }).modelId, "new/model");
-  assert.doesNotMatch(JSON.stringify(saved), new RegExp(`${MODEL_KEY}|${COMPOSIO_KEY}`));
-  // Setup is now complete: a model change without a new key keeps the saved one.
-  const row = getDb().prepare("SELECT agent_setup_complete FROM users WHERE id = ?").get(user.id) as { agent_setup_complete: number };
-  assert.equal(row.agent_setup_complete, 1);
-  await call("save_agent_model", { ...input, reasoning_effort: "high" });
+  const model = last("/workspace/agents/model")?.body ?? {};
+  assert.ok(!("setModelKey" in model) && !("setComposioKey" in model), JSON.stringify(model));
   assert.deepEqual(last("/workspace/agents/default/sync")?.body, { revision: hex("2") });
 });
 
@@ -211,10 +213,16 @@ test("provider sign-in returns the device URL and code and forwards poll, cancel
 
 test("channels forward the Console's updates, never echo saved secrets, and link WhatsApp with a text QR code", async () => {
   assert.deepEqual((await call("read_channels")).profiles, ["default"]);
-  const saved = await call("save_channel_connection", { platform: "telegram", allowed_users: "42", values: { botToken: BOT_TOKEN } });
-  assert.deepEqual(last("/workspace/channels")?.body, { kind: "connection", platform: "telegram", values: { botToken: BOT_TOKEN, allowedUsers: "42" } });
-  assert.doesNotMatch(JSON.stringify(saved), new RegExp(BOT_TOKEN));
-  assert.match(await failure("save_channel_connection", { platform: "telegram", allowed_users: "42", values: { appToken: "x" } }), /Check the channel settings/);
+  calls.length = 0;
+  for (const values of [{ botToken: BOT_TOKEN }, { appToken: BOT_TOKEN }, { serviceAccountJson: BOT_TOKEN }]) {
+    assert.match(await failure("save_channel_connection", { platform: "telegram", allowed_users: "42", values }), /channel tokens or secrets.*Channels/);
+  }
+  assert.doesNotMatch(JSON.stringify(calls), new RegExp(BOT_TOKEN));
+  await call("save_channel_connection", { platform: "telegram", allowed_users: "42" });
+  assert.deepEqual(last("/workspace/channels")?.body, { kind: "connection", platform: "telegram", values: { allowedUsers: "42" } });
+  await call("save_channel_connection", { platform: "signal", allowed_users: "+15550100", values: { httpUrl: "http://signal:8080", account: "+15550100" } });
+  assert.deepEqual(last("/workspace/channels")?.body, { kind: "connection", platform: "signal",
+    values: { httpUrl: "http://signal:8080", account: "+15550100", allowedUsers: "+15550100" } });
   await call("set_channel_enabled", { platform: "slack", enabled: false });
   assert.deepEqual(last("/workspace/channels")?.body, { kind: "enabled", platform: "slack", enabled: false });
   await call("set_chat_route", { platform: "telegram", chat_id: "1", expected_profile: null, profile: "default" });
@@ -241,17 +249,21 @@ test("hosting and Console URL go through the Console's handlers, and tunnel cred
   assert.match(await failure("change_hosting", { action: "plan", mode: "tunnel" }), /Check the Console URL/);
 });
 
-test("default agent tools and external MCPs: secrets go to Workspace only, OAuth returns the authorize URL", async () => {
+test("default agent tools and external MCPs: no header secrets over MCP, OAuth returns the authorize URL", async () => {
   assert.equal((await call("read_default_agent_tools")).revision, hex("7"));
   assert.equal((await call("set_default_agent_tool", { revision: hex("7"), id: "wordpress", connect: true })).revision, hex("8"));
   assert.deepEqual(last("/workspace/agents/default/tools")?.body, { revision: hex("7"), id: "wordpress", connect: true });
 
   assert.deepEqual((await call("list_external_mcps")).endpoints, [endpoint]);
-  const registered = await call("register_external_mcp", { name: "Docs", url: endpoint.url, headers: { "X-Api-Key": HEADER_SECRET } });
+  assert.ok(!("headers" in tool("register_external_mcp").input));
+  calls.length = 0;
+  await call("register_external_mcp", { name: "Docs", url: endpoint.url, headers: { "X-Api-Key": HEADER_SECRET } });
   const sent = last("/workspace/external-mcps");
-  assert.deepEqual(sent?.body, { action: "register", name: "Docs", url: endpoint.url, headers: { "X-Api-Key": HEADER_SECRET } });
+  assert.deepEqual(sent?.body, { action: "register", name: "Docs", url: endpoint.url });
   assert.equal(sent?.headers["x-oma-external-mcp-admin"], hex("c"));
-  assert.doesNotMatch(JSON.stringify(registered), new RegExp(HEADER_SECRET));
+  assert.doesNotMatch(JSON.stringify(calls), new RegExp(HEADER_SECRET));
+  await call("register_external_mcp", { name: "Docs", url: endpoint.url, auth: "oauth" });
+  assert.deepEqual(last("/workspace/external-mcps")?.body, { action: "register", name: "Docs", url: endpoint.url, auth: "oauth" });
   await call("revoke_external_mcp", { id: externalId });
   assert.deepEqual(last("/workspace/external-mcps")?.body, { action: "revoke", id: externalId });
 
@@ -273,9 +285,11 @@ test("apps: list with usage, plan and run changes with signed plans, settings an
   const listed = await call("list_apps") as { apps: Array<{ settings: Array<{ default?: string }> }>; usage: object };
   assert.deepEqual(listed.usage, { wordpress: ["Launch"] });
   assert.equal(listed.apps[0].settings[0].default, undefined);
-  const plan = await call("plan_app_change", { action: "install", app_id: "wordpress", settings: { ADMIN_PASSWORD: INSTALL_SECRET } }) as { plan_id: string; steps: string[] };
-  assert.deepEqual(last("/apps/plan")?.body, { action: "install", app_id: "wordpress", settings: { ADMIN_PASSWORD: INSTALL_SECRET } });
-  assert.doesNotMatch(JSON.stringify(plan), new RegExp(INSTALL_SECRET));
+  calls.length = 0;
+  assert.match(await failure("plan_app_change", { action: "install", app_id: "wordpress", settings: { ADMIN_PASSWORD: INSTALL_SECRET } }), /secret install settings.*Apps/);
+  assert.ok(!calls.some((item) => item.path === "/apps/plan"));
+  const plan = await call("plan_app_change", { action: "install", app_id: "wordpress" }) as { plan_id: string; steps: string[] };
+  assert.deepEqual(last("/apps/plan")?.body, { action: "install", app_id: "wordpress" });
   assert.notEqual(plan.plan_id, "bridge-plan");
   assert.deepEqual(await call("confirm_app_change", { plan_id: plan.plan_id }), { operation_id: "op-1", status: "queued" });
   assert.deepEqual(last("/apps/operations")?.body, { plan_id: "bridge-plan" });
@@ -285,8 +299,12 @@ test("apps: list with usage, plan and run changes with signed plans, settings an
 
   const settings = await call("read_app_settings", { app_id: "wordpress" });
   assert.doesNotMatch(JSON.stringify(settings), /smtp-secret/);
-  await call("save_app_settings", { app_id: "wordpress", deployment_id: "dep-1", values: { SMTP_PASSWORD: "new-secret" } });
-  assert.deepEqual(last("/apps/wordpress/config")?.body, { deployment_id: "dep-1", values: { SMTP_PASSWORD: "new-secret" } });
+  calls.length = 0;
+  assert.match(await failure("save_app_settings", { app_id: "wordpress", deployment_id: "dep-1", values: { SMTP_PASSWORD: "new-secret" } }), /app passwords.*Apps/);
+  assert.doesNotMatch(JSON.stringify(calls), /new-secret/);
+  // Clearing a password sends no secret, so it stays possible.
+  await call("save_app_settings", { app_id: "wordpress", deployment_id: "dep-1", values: { SMTP_PASSWORD: null } });
+  assert.deepEqual(last("/apps/wordpress/config")?.body, { deployment_id: "dep-1", values: { SMTP_PASSWORD: null } });
   assert.equal((await call("read_app_domains", { app_id: "wordpress" })).editable, true);
   await call("change_app_domain", { app_id: "wordpress", action: "add", route: "web", host: "blog.example.test" });
   assert.deepEqual(last("/apps/wordpress/domains")?.body, { action: "add", route: "web", host: "blog.example.test" });
@@ -296,17 +314,20 @@ test("apps: list with usage, plan and run changes with signed plans, settings an
   assert.deepEqual(await call("read_camofox"), { enabled: true, running: false, healthy: false });
 });
 
-test("account tools read the profile and manage MCP integrations without returning credentials", async () => {
+test("account tools read the profile and manage MCP integrations without taking or returning credentials", async () => {
   assert.deepEqual(await call("read_profile"), { id: user.id, email: user.email });
-  const created = await call("add_mcp_integration", { name: "Search", url: "https://search.example.test/mcp", auth: { type: "bearer", token: "integration-secret" } });
-  assert.equal(created.has_credentials, true);
-  assert.doesNotMatch(JSON.stringify(created), /integration-secret/);
+  for (const auth of [{ type: "bearer", token: "integration-secret" }, { type: "api_key", header_name: "X-Key", key: "integration-secret" },
+    { type: "basic", username: "u", password: "integration-secret" }]) {
+    await failure("add_mcp_integration", { name: "Search", url: "https://search.example.test/mcp", auth });
+  }
+  assert.equal((await call("list_mcp_integrations")).total, 0);
+  const created = await call("add_mcp_integration", { name: "Search", url: "https://search.example.test/mcp", auth: { type: "none" } });
+  assert.equal(created.has_credentials, false);
   const id = String(created.id);
   assert.equal((await call("list_mcp_integrations")).total, 1);
   assert.equal((await call("update_mcp_integration", { integration_id: id, is_enabled: false })).is_enabled, false);
   assert.equal((await call("read_mcp_integration", { integration_id: id })).name, "Search");
   assert.match(await failure("add_mcp_integration", { name: "Search", url: "https://search.example.test/mcp" }), /ALREADY_EXISTS/);
-  assert.match(await failure("add_mcp_integration", { name: "Plain", url: "http://plain.example.test/mcp", auth: { type: "bearer", token: "t" } }), /HTTPS/);
   assert.deepEqual(await call("remove_mcp_integration", { integration_id: id }), { removed: true });
   assert.match(await failure("read_mcp_integration", { integration_id: id }), /NOT_FOUND/);
 });

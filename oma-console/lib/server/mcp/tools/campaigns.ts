@@ -314,10 +314,10 @@ const modelInput = {
   provider: z.string().max(80).optional().describe("Model provider id as in Settings (for example `openai-api`); empty for the installation default. Omit to keep the saved value."),
   modelId: z.string().max(200).optional().describe("Model id; empty with an empty provider uses the installation default. Omit to keep the saved value."),
   baseUrl: z.string().max(2048).optional().describe("HTTPS base URL for a custom endpoint, else empty. Omit to keep the saved value."),
-  modelKey: z.string().max(4096).optional().describe("A new model API key for this campaign only; omit or empty to keep the saved key."),
 };
 
-type ModelInput = { revision: string; provider?: string; modelId?: string; baseUrl?: string; modelKey?: string };
+/** No model key: secrets never travel through MCP. A campaign's own key is entered in its Settings tab in Console. */
+type ModelInput = { revision: string; provider?: string; modelId?: string; baseUrl?: string };
 
 /** The settings form's fields; omitted ones keep the campaign's saved values, as the pre-filled form does. */
 async function settingsForm(id: string, input: ModelInput) {
@@ -329,16 +329,16 @@ async function settingsForm(id: string, input: ModelInput) {
   }
   return {
     revision: input.revision, provider: input.provider ?? saved.provider, modelId: input.modelId ?? saved.modelId,
-    baseUrl: input.baseUrl ?? saved.baseUrl, modelKey: input.modelKey ?? "",
+    baseUrl: input.baseUrl ?? saved.baseUrl, modelKey: "",
   };
 }
 
 const saveCampaignSettings = defineTool({
   name: "save_campaign_settings",
   title: "Save campaign model settings",
-  description: "Save the model a campaign's agents use (provider, model, base URL, optional API key) and sync the campaign; "
-    + "a running one is paused, synced and resumed. Current values are in read_campaign `configuration`. Use deploy_campaign "
-    + "for a draft's first start.",
+  description: "Save the model a campaign's agents use (provider, model, base URL) and sync the campaign; a running one is "
+    + "paused, synced and resumed. Current values are in read_campaign `configuration`. A campaign-only API key is entered in the "
+    + "campaign's Settings tab in Console, never here; saves keep it. Use deploy_campaign for a draft's first start.",
   access: "write",
   idempotent: true,
   input: { id: campaignId, revision: campaignRevision, ...modelInput },
@@ -646,23 +646,20 @@ const composioSignIn = defineTool({
 const updateAppLogin = defineTool({
   name: "update_campaign_app_login",
   title: "Set product sign-in",
-  description: "Manage the test account a campaign uses to sign in to the owner's product (read_campaign `appLogin`): `save` a "
-    + "sign-in page, username/email and password; `remove` the saved account; or `open` to note the product needs no sign-in.",
+  description: "Manage the test account a campaign uses to sign in to the owner's product (read_campaign `appLogin`): `remove` the "
+    + "saved account, or `open` to note the product needs no sign-in. Saving an account takes its password, so the owner does that "
+    + "in the campaign's Setup in Console: OMA never takes passwords over MCP.",
   access: "write",
   input: {
     id: campaignId,
-    operation: z.enum(["save", "remove", "open"]).describe("`save` an account, `remove` the saved one, or `open`: no sign-in needed."),
-    url: z.string().max(2048).optional().describe("save: the sign-in page URL."),
-    identifier: z.string().max(254).optional().describe("save: the email or username."),
-    password: z.string().max(256).optional().describe("save: the password. It is stored by oma-agent and never read back."),
+    operation: z.enum(["remove", "open"]).describe("`remove` the saved account, or `open`: no sign-in needed."),
     login: z.string().max(64).optional().describe("remove: the saved account's id, read_campaign `appLogin.saved.id`."),
   },
   covers: [ACTIONS + "updateAppLoginAction"],
-  run: async ({ id, operation, url, identifier, password, login }, context) => {
+  run: async ({ id, operation, login }, context) => {
     await requireSetup(context);
     try {
-      await updateCampaignAppLogin(id, operation === "remove" ? { remove: login }
-        : operation === "open" ? { no_sign_in: true } : { url, identifier, password });
+      await updateCampaignAppLogin(id, operation === "remove" ? { remove: login } : { no_sign_in: true });
       return { done: true };
     } finally {
       refreshCampaign(id);
