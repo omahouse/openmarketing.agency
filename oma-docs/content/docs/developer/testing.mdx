@@ -63,7 +63,7 @@ node --import tsx --test tests/agent-setup.test.ts
 
 ## Agent
 
-The Agent has its own test environment and runner. Set it up as described in [Agent development](/docs/developer/agent-development) and in [`oma-agent/CONTRIBUTING.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/CONTRIBUTING.md).
+The Agent has its own test environment and runner. Set it up as described in [Agent development](/docs/developer/agent-development) and in [`oma-agent/CONTRIBUTING.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/CONTRIBUTING.md).
 
 Always use `scripts/run_tests.sh`, never bare `pytest`. The runner gives each test file its own process, clears credentials from the environment, and sets `TZ=UTC`, `LANG=C.UTF-8` and `PYTHONHASHSEED=0`, so local runs match CI.
 
@@ -77,7 +77,7 @@ python scripts/check                                          # every blocking l
 
 If you use `just`, `just test <paths>`, `just test-all` and `just check` run the same scripts. `just test` refuses to start without a path.
 
-Rules from [`oma-agent/AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/AGENTS.md):
+Rules from [`oma-agent/AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/AGENTS.md):
 
 - Test behaviour contracts. Do not write tests that only detect a change or read source code.
 - Test host-specific behaviour on that host with `@pytest.mark.platforms(...)`. Never fake `sys.platform`.

@@ -7,7 +7,7 @@ The `oma` CLI is also published to npm and PyPI under the name `openmarketing.ag
 
 Users install them with `npm install -g openmarketing.agency`, `pipx install openmarketing.agency` or `uv tool install openmarketing.agency`; see [Install](/docs/user/install). They upgrade with the same package manager. `oma cli upgrade` manages only the standalone copy in `~/.local/bin`.
 
-The source is in [`packages/`](https://github.com/openmarketing-agency/openmarketing.agency/tree/main/packages):
+The source is in [`packages/`](https://github.com/useoma/openmarketing.agency/tree/main/packages):
 
 | Path | Purpose |
 | --- | --- |
@@ -84,7 +84,7 @@ A manual run (`workflow_dispatch`) does everything except publish. Use it to tes
 
 Do this once per registry:
 
-- **PyPI:** add a trusted publisher for project `openmarketing.agency`, repository `openmarketing-agency/openmarketing.agency` and workflow `release-cli.yml`. Before the first release, add it as a pending publisher.
+- **PyPI:** add a trusted publisher for project `openmarketing.agency`, repository `useoma/openmarketing.agency` and workflow `release-cli.yml`. Before the first release, add it as a pending publisher.
 - **npm:** the first publish of each of the five packages needs an `NPM_TOKEN` Actions secret with publish rights. After that, add a trusted publisher for workflow `release-cli.yml` on each package and remove the secret. Without the secret, npm uses trusted publishing through GitHub OIDC.
 
 <Callout type="info">

@@ -26,7 +26,7 @@ Plays designed for a real business on an installed instance are not stored here.
 
 ## Files in a play folder
 
-Each bundled play has four files. Use [`seo-blog-engine`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-campaigns/plays/seo-blog-engine) as a worked example.
+Each bundled play has four files. Use [`seo-blog-engine`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-campaigns/plays/seo-blog-engine) as a worked example.
 
 | File | Purpose |
 | --- | --- |
@@ -60,7 +60,7 @@ The main rules `plays.py validate` enforces:
 - `rules` and `example` must be files inside the play folder.
 - No `TODO` may remain in `play.yaml`, `rules.md` or `example.md`.
 
-The full set of checks is in [`scripts/plays.py`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-campaigns/scripts/plays.py). When the validator and this page disagree, the validator wins.
+The full set of checks is in [`scripts/plays.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-campaigns/scripts/plays.py). When the validator and this page disagree, the validator wins.
 
 ### rules.md and example.md
 
@@ -165,4 +165,4 @@ Every command accepts `--home PATH`. Exit codes: `0` ok, `1` problems found or t
 
 ## Background
 
-[docs/plays-as-modules.md](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/docs/plays-as-modules.md) explains the idea behind plays and functions: a play is the module (roster, cadence, approvals) and a function is the asset craft with its gates. It is marked as a proposal and some of its details are out of date. Treat the play folders and `plays.py` as the current source.
+[docs/plays-as-modules.md](https://github.com/useoma/openmarketing.agency/blob/main/docs/plays-as-modules.md) explains the idea behind plays and functions: a play is the module (roster, cadence, approvals) and a function is the asset craft with its gates. It is marked as a proposal and some of its details are out of date. Treat the play folders and `plays.py` as the current source.

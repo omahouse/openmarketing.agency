@@ -44,7 +44,7 @@ const asciiWordmark = [
 ];
 
 const name = 'Open Marketing Agency';
-const github = 'https://github.com/openmarketing-agency/openmarketing.agency';
+const github = 'https://github.com/useoma/openmarketing.agency';
 const harborBlue = [39, 99, 146];
 const skyBlue = [89, 183, 208];
 const reset = '\x1b[0m';

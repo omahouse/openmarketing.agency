@@ -32,5 +32,5 @@ Pushing an `oma-cli-vX.Y.Z` tag runs `release-cli.yml`. Its `npm` and `pypi` job
 
 Registry setup, once:
 
-- **PyPI:** add a trusted publisher (a pending publisher before the first release) for project `openmarketing.agency`, repository `openmarketing-agency/openmarketing.agency`, and workflow `release-cli.yml`.
+- **PyPI:** add a trusted publisher (a pending publisher before the first release) for project `openmarketing.agency`, repository `useoma/openmarketing.agency`, and workflow `release-cli.yml`.
 - **npm:** the first publish of each of the five packages needs an `NPM_TOKEN` Actions secret with publish rights. After that, add a trusted publisher for workflow `release-cli.yml` on each package and remove the secret. Packages publish with provenance.

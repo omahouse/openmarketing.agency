@@ -16,7 +16,7 @@ A merge into `main` is not a release. Only a pushed tag publishes.
 
 ## Version pins
 
-[`oma/versions.yaml`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma/versions.yaml) holds the build and release pins:
+[`oma/versions.yaml`](https://github.com/useoma/openmarketing.agency/blob/main/oma/versions.yaml) holds the build and release pins:
 
 ```yaml
 version: "0.2.25"
@@ -70,7 +70,7 @@ git push origin vX.Y.Z
 </Step>
 </Steps>
 
-The tag runs [`release.yml`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/.github/workflows/release.yml):
+The tag runs [`release.yml`](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/release.yml):
 
 1. **darwin-build** calls `native-darwin.yml`, which builds the native macOS Agent on `macos-15-intel` (amd64) and `macos-15` (arm64).
 2. **build** runs on `ubuntu-24.04` (amd64) and `ubuntu-24.04-arm` (arm64). For each architecture it checks the pins, builds the Console image and the Linux Agent, and runs `bun oma/package.ts bundle-pair`. That writes the Linux and macOS bundles for the architecture, sharing one Console image. It then builds the CLI and runs a smoke install from the new Linux bundle (`tests/runtime/smoke-native.sh`).
@@ -101,7 +101,7 @@ git push origin oma-cli-vX.Y.Z
 </Step>
 </Steps>
 
-The tag runs [`release-cli.yml`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/.github/workflows/release-cli.yml) builds on `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel` and `macos-15`. On each it checks the tag against `package.json`, runs `bun run typecheck` and `bun test`, builds `dist/oma`, checks `oma --version`, and packs `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` with `oma`, `LICENSE` and `LICENSE.omactl`. The release job writes `SHA256SUMS`, runs `python3 oma/publish-release.py cli X.Y.Z assets`, and creates a GitHub Release with `--latest=false`, so a CLI release never becomes the repository's Latest release. Its `npm` and `pypi` jobs publish the same binaries as the `openmarketing.agency` packages; see [Packages](/docs/developer/packages). The three publish jobs are independent, so a failed one can be rerun alone.
+The tag runs [`release-cli.yml`](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/release-cli.yml) builds on `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel` and `macos-15`. On each it checks the tag against `package.json`, runs `bun run typecheck` and `bun test`, builds `dist/oma`, checks `oma --version`, and packs `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` with `oma`, `LICENSE` and `LICENSE.omactl`. The release job writes `SHA256SUMS`, runs `python3 oma/publish-release.py cli X.Y.Z assets`, and creates a GitHub Release with `--latest=false`, so a CLI release never becomes the repository's Latest release. Its `npm` and `pypi` jobs publish the same binaries as the `openmarketing.agency` packages; see [Packages](/docs/developer/packages). The three publish jobs are independent, so a failed one can be rerun alone.
 
 ## Where releases go
 
@@ -112,7 +112,7 @@ Installs and upgrades read from R2 only. There is no fallback to GitHub Releases
 | Stack | `versions/releases.json` | `versions/X.Y.Z/oma-vX.Y.Z-<os>-<arch>.tar.gz` and a `.sha256` file for each |
 | CLI | `oma-cli/versions/releases.json` | `oma-cli/versions/X.Y.Z/oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` and `SHA256SUMS` |
 
-[`oma/publish-release.py`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma/publish-release.py) does the upload:
+[`oma/publish-release.py`](https://github.com/useoma/openmarketing.agency/blob/main/oma/publish-release.py) does the upload:
 
 - It refuses to run unless every expected archive and checksum file exists and is not empty.
 - For stack bundles it checks each archive against its `.sha256` file.
@@ -121,7 +121,7 @@ Installs and upgrades read from R2 only. There is no fallback to GitHub Releases
 - Only then does it add the version to `releases.json`, with a conditional write that retries on a concurrent change. Stack versions go in the index's `bundles` list; CLI versions go in `versions` and `darwin`.
 - `--platform OS/ARCH` publishes one platform only and records it under `bundlesByPlatform` (stack) or `versionsByPlatform` (CLI).
 
-[`oma/release-notes-base.sh`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma/release-notes-base.sh) picks the previous stable tag in the same channel that the new tag's commit can reach. The workflows pass it to `gh release create --notes-start-tag`, so stack notes compare with the last stack tag and CLI notes with the last CLI tag.
+[`oma/release-notes-base.sh`](https://github.com/useoma/openmarketing.agency/blob/main/oma/release-notes-base.sh) picks the previous stable tag in the same channel that the new tag's commit can reach. The workflows pass it to `gh release create --notes-start-tag`, so stack notes compare with the last stack tag and CLI notes with the last CLI tag.
 
 ## Repository settings
 
