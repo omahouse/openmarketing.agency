@@ -21,9 +21,9 @@ python3 packages/pypi/build.py --version 0.2.10 --bin-dir /tmp/oma-bin --out /tm
 
 ## Releasing
 
-Pushing an `oma-cli-vX.Y.Z` tag runs `release-npm.yml` and `release-pypi.yml` alongside `release-cli.yml`. Each builds the four binaries on native runners through `cli-binaries.yml`, installs the result, checks that `oma --version` matches, and then publishes. A manual run (`workflow_dispatch`) does everything except publish. Reruns skip versions that are already published.
+Pushing an `oma-cli-vX.Y.Z` tag runs `release-cli.yml`. Its `npm` and `pypi` jobs package the four binaries that its `build` job compiled and tested on native runners, install the result, checks that `oma --version` matches, and then publishes. A manual run (`workflow_dispatch`) does everything except publish. Reruns skip versions that are already published.
 
 Registry setup, once:
 
-- **PyPI:** add a trusted publisher (a pending publisher before the first release) for project `openmarketing.agency`, repository `openmarketing-agency/openmarketing.agency`, and workflow `release-pypi.yml`.
-- **npm:** the first publish of each of the five packages needs an `NPM_TOKEN` Actions secret with publish rights. After that, add a trusted publisher for workflow `release-npm.yml` on each package and remove the secret. Packages publish with provenance.
+- **PyPI:** add a trusted publisher (a pending publisher before the first release) for project `openmarketing.agency`, repository `openmarketing-agency/openmarketing.agency`, and workflow `release-cli.yml`.
+- **npm:** the first publish of each of the five packages needs an `NPM_TOKEN` Actions secret with publish rights. After that, add a trusted publisher for workflow `release-cli.yml` on each package and remove the secret. Packages publish with provenance.

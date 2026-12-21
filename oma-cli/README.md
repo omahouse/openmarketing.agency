@@ -138,4 +138,4 @@ Older Linux amd64 CLI binaries cannot auto-discover a platform-specific release.
 
 Configure `R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` as Actions secrets. The R2 credentials need Object Read & Write permission on the release bucket. Set `R2_ACCOUNT_ID` and `R2_PUBLIC_URL` as Actions variables or secrets. For official releases, set `R2_PUBLIC_URL` to `https://release.openmarketing.agency`, not the S3 API endpoint, and allow index revalidation rather than forcing a CDN TTL. Tagged builds embed the configured URL in `oma`. Source tools and local builds also default to this domain; use `OMA_R2_PUBLIC_URL` only when intentionally targeting another HTTPS release base with a build that has no embedded URL. Offline bundles need no R2 configuration on the target host.
 
-A CLI tag also runs `release-npm.yml` and `release-pypi.yml`, which publish the same binaries as the `openmarketing.agency` npm and PyPI packages. See [packages](../packages/README.md) for registry setup.
+`release-cli.yml` also publishes the same binaries as the `openmarketing.agency` npm and PyPI packages. See [packages](../packages/README.md) for registry setup.
