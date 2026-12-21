@@ -16,6 +16,8 @@ Use **Settings → Hosting** or `oma hosting setup --mode …` for the modes bel
 
 All six modes also work in the full checkout stack (`make dev-install`, then `make dev` or `make dev-background`). Run the CLI examples with `./oma-cli/dist/oma` from the checkout and use the same **Settings → Hosting** controls in the dev Console. `make dev-console` runs only Next.js and does not provide a host stack to configure. Use a separate test hostname and controller reservation, and avoid port conflicts with any other OMA stack on the host.
 
+**Quickest lasting HTTPS:** if your domain is in Cloudflare, run `oma tunnel setup` on the server. It moves the Console to `https://oma.<your domain>`, names and publishes your apps, and (if you let it keep the token) publishes each app you install later by itself. See [One command: `oma tunnel setup`](managed-tunnel.md#one-command-oma-tunnel-setup).
+
 ## Choose a mode
 
 | Mode | Where HTTPS ends | Default OMA listener | Who configures the public Console hostname? | Setup availability |
