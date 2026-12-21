@@ -50,7 +50,7 @@ test("agent setup leaves submission available for browser validation before hydr
   }
   // Composio's endpoint comes filled in; a saved key for that endpoint isn't asked for again.
   assert.match(html, /<input(?=[^>]*name="composioUrl")(?=[^>]*value="https:\/\/connect\.composio\.dev\/mcp")[^>]*>/);
-  assert.match(html, /Composio tools <small>required<\/small>/);
+  assert.match(html, /<h3 aria-hidden="true">Composio tools<\/h3>/);
   const savedComposio = renderToStaticMarkup(createElement(StandaloneModelSettings, {
     models: { ...models, composioUrl: "https://tools.example.test/mcp", hasComposioKey: true } }));
   assert.match(savedComposio, /<input(?=[^>]*name="composioUrl")(?=[^>]*value="https:\/\/tools\.example\.test\/mcp")(?=[^>]*required)[^>]*>/);

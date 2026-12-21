@@ -149,8 +149,8 @@ export function StandaloneModelSettings({ models, setup = false }: { models: Sta
         </div>
       </fieldset>
       <fieldset className="ds-panel ds-section" disabled={pending}>
-        <legend className="sr-only">Composio tools (required)</legend>
-        <h3 aria-hidden="true">Composio tools <small>required</small></h3>
+        <legend className="sr-only">Composio tools</legend>
+        <h3 aria-hidden="true">Composio tools</h3>
         <p className="ds-lead">
           Your agents reach Gmail, Notion, Instagram and your other apps through Composio. Paste your Composio API key;
           the MCP endpoint is already filled in.{" "}
