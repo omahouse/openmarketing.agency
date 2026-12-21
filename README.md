@@ -255,14 +255,12 @@ Each campaign runs as a small team of AI agents. Each agent has a role, its own 
 
 <table align="center">
   <tr>
-    <td align="center"><img src="oma-console/public/design-system/crew/lead.webp" width="72" alt=""><br><sub><b>Team lead</b></sub></td>
-    <td align="center"><img src="oma-console/public/design-system/crew/researcher.webp" width="72" alt=""><br><sub><b>Researcher</b></sub></td>
-    <td align="center"><img src="oma-console/public/design-system/crew/writer.webp" width="72" alt=""><br><sub><b>Writer</b></sub></td>
-    <td align="center"><img src="oma-console/public/design-system/crew/social.webp" width="72" alt=""><br><sub><b>Social</b></sub></td>
-    <td align="center"><img src="oma-console/public/design-system/crew/seo.webp" width="72" alt=""><br><sub><b>SEO</b></sub></td>
-    <td align="center"><img src="oma-console/public/design-system/crew/video.webp" width="72" alt=""><br><sub><b>Video</b></sub></td>
-    <td align="center"><img src="oma-console/public/design-system/crew/publisher.webp" width="72" alt=""><br><sub><b>Publisher</b></sub></td>
-    <td align="center"><img src="oma-console/public/design-system/crew/outreach.webp" width="72" alt=""><br><sub><b>Outreach</b></sub></td>
+    <td align="center"><img src="docs/assets/readme/agents/blob.webp" width="72" alt=""><br><sub><b>Team lead</b></sub></td>
+    <td align="center"><img src="docs/assets/readme/agents/stone.webp" width="72" alt=""><br><sub><b>Researcher</b></sub></td>
+    <td align="center"><img src="docs/assets/readme/agents/cloud.webp" width="72" alt=""><br><sub><b>Writer</b></sub></td>
+    <td align="center"><img src="docs/assets/readme/agents/ball.webp" width="72" alt=""><br><sub><b>Publisher</b></sub></td>
+    <td align="center"><img src="docs/assets/readme/agents/clover.webp" width="72" alt=""><br><sub><b>SEO</b></sub></td>
+    <td align="center"><img src="docs/assets/readme/agents/flower.webp" width="72" alt=""><br><sub><b>Social, video and outreach</b></sub></td>
   </tr>
 </table>
 
