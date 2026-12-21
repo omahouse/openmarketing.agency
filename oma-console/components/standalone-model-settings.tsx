@@ -172,9 +172,10 @@ export function StandaloneModelSettings({ models, setup = false }: { models: Sta
       </fieldset>
       <CamofoxSettings blocked={pending || refreshing} onBusy={setCamofoxBusy} onSettled={reloadModels} />
       <div className="ds-savebar">
+        {setup && !result.error && <p className="ds-note setup-later">You can change these later in Settings.</p>}
         {result.error && <p className="ds-problem" role="alert">{result.error}</p>}
         {result.models && !result.error && !pending && <p className="ds-saved" role="status"><Check size={15} strokeWidth={3} aria-hidden="true" />Saved to both agents</p>}
-        <Cushion type="submit" tone="navy" size="control" disabled={pending || camofoxBusy || refreshing}>
+        <Cushion type="submit" tone={setup ? "coal" : "navy"} size="control" disabled={pending || camofoxBusy || refreshing}>
           {pending ? "Syncing both agents…" : setup ? "Sync and continue" : "Save changes"}
         </Cushion>
       </div>
