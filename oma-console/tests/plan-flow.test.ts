@@ -49,39 +49,45 @@ test("refuses a card that would not read at a glance, saying where", () => {
   assert.deepEqual(parsePlanFlow("id: x\nplans: []"), { ok: false, errors: ["No plan flow found"] });
 });
 
-test("snakes the cards through rows of three, with each hand-off between two cards and the loop closing back", () => {
+test("snakes the nodes through rows of three, each hand-off on the line between two nodes and the loop closing back", () => {
   const layout = layoutPlanFlow(flow());
   assert.equal(layout.columns, 3);
+  // The design's loop: 224 by 64 nodes, 99.5px apart, rows 160px apart, on an 871 by 240 board.
   assert.equal(layout.width, WIDE_WIDTH);
-  // The second row runs right to left, so it starts under the card the first row ended on.
-  assert.deepEqual(layout.cards.map(({ x, y }) => [x, y]), [[16, 16], [384, 16], [752, 16], [752, 306], [384, 306], [16, 306]]);
-  assert.equal(layout.path, "M 152 123 L 520 123 L 888 123 L 888 413 L 520 413 L 152 413");
-  assert.deepEqual(layout.pills.map(({ text, x, y }) => [text, x, y]), [
-    ["Index data", 336, 123], ["Findings", 704, 123], ["Fixes", 888, 268], ["Pull request", 704, 413], ["Release", 336, 413],
-    ["Next week", 152, 268],
+  assert.equal(WIDE_WIDTH, 871);
+  assert.equal(layout.height, 240);
+  // The second row runs right to left, so it starts under the node the first row ended on.
+  assert.deepEqual(layout.cards.map(({ x, y }) => [x, y]), [[0, 8], [323.5, 8], [647, 8], [647, 168], [323.5, 168], [0, 168]]);
+  assert.ok(layout.cards.every(({ w, h }) => w === 224 && h === 64));
+  // Each line runs from one node's edge to the next's; the loop goes back up the first column.
+  assert.deepEqual(layout.edges.map(({ x1, y1, x2, y2 }) => [x1, y1, x2, y2]), [
+    [224, 40, 323.5, 40], [547.5, 40, 647, 40], [759, 72, 759, 168], [647, 200, 547.5, 200], [323.5, 200, 224, 200], [112, 168, 112, 72],
   ]);
-  // The last card sits under the first, so the loop gets its own rail between them.
-  assert.equal(layout.loopPath, "M 152 413 L 152 123");
-  assert.equal(layout.loopOnCard, undefined);
-  assert.deepEqual(layout.goal, { x: 16, y: 548, w: 1008, h: 76, text: "Searchers reach fast, indexed pages that lead to sign-ups." });
+  assert.deepEqual(layout.pills.map(({ text, x, y }) => [text, x, y]), [
+    ["Index data", 273.75, 40], ["Findings", 597.25, 40], ["Fixes", 759, 120], ["Pull request", 597.25, 200], ["Release", 273.75, 200],
+    ["Next week", 112, 120],
+  ]);
+  assert.equal(layout.loopCloses, true);
   assert.ok(layout.cards.every((card, i) => i === 0 || card.at > layout.cards[i - 1].at));
-  // Four cards sit two by two so the loop can close; five can't, so the loop shows on the last card.
+  // Four nodes sit two by two so the loop can close; five can't, so it isn't drawn as a line.
   const four = layoutPlanFlow({ ...flow(), steps: flow().steps.slice(0, 4) });
   assert.equal(four.columns, 2);
-  assert.ok(four.loopPath);
+  assert.ok(four.loopCloses);
   const five = layoutPlanFlow({ ...flow(), steps: flow().steps.slice(0, 5) });
-  assert.equal(five.loopPath, undefined);
-  assert.equal(five.loopOnCard, "Next week");
-  assert.equal(layoutPlanFlow({ ...flow(), loop: undefined }).pills.length, 5);
+  assert.equal(five.loopCloses, false);
+  assert.equal(five.edges.length, 4);
+  const noLoop = layoutPlanFlow({ ...flow(), loop: undefined });
+  assert.equal(noLoop.pills.length, 5);
+  assert.equal(noLoop.loopCloses, false);
 });
 
-test("stacks the cards in one column on a narrow screen, hand-offs between them", () => {
+test("stacks the nodes in one column on a narrow screen, hand-offs between them", () => {
   const layout = layoutPlanFlow(flow(), 390);
   assert.equal(layout.columns, 1);
   assert.equal(layout.width, 390);
-  assert.ok(layout.cards.every((card) => card.x === 16 && card.w === 358));
-  assert.deepEqual(layout.pills.map(({ x, y }) => [x, y]), [[195, 262], [195, 540], [195, 818], [195, 1096], [195, 1374]]);
-  assert.equal(layout.loopOnCard, "Next week");
+  assert.ok(layout.cards.every((card) => card.x === 0 && card.w === 390));
+  assert.deepEqual(layout.pills.map(({ x, y }) => [x, y]), [[195, 100], [195, 220], [195, 340], [195, 460], [195, 580]]);
+  assert.equal(layout.loopCloses, false);
 });
 
 test("times one run: a stop on each card, each hand-off as the bead passes it, then the loop and the goal", () => {
@@ -89,8 +95,8 @@ test("times one run: a stop on each card, each hand-off as the bead passes it, t
   const timeline = planFlowTimeline(layout);
   assert.equal(timeline.nodes[0].arrive, 300);
   assert.ok(timeline.nodes.every(({ arrive, leave }, i) => leave - arrive === 900 && (i === 0 || arrive > timeline.nodes[i - 1].leave)));
-  // 368px between the first two cards at half a pixel per millisecond.
-  assert.equal(timeline.nodes[1].arrive - timeline.nodes[0].leave, 736);
+  // 323.5px between the first two nodes at half a pixel per millisecond.
+  assert.equal(timeline.nodes[1].arrive - timeline.nodes[0].leave, 647);
   timeline.pills.slice(0, -1).forEach((at, i) => assert.ok(at > timeline.nodes[i].leave && at < timeline.nodes[i + 1].arrive));
   assert.equal(timeline.pills.at(-1), timeline.total, "the loop appears as the run ends");
   assert.equal(timeline.goal, timeline.nodes.at(-1)!.arrive);

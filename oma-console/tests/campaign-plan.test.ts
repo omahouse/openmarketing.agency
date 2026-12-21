@@ -55,19 +55,20 @@ test("shows the plan's description, the whole plan laid out and its tools, with 
     agentIds: agents,
     original: createElement("p", null, "As written"),
   }));
-  assert.match(html, /<h2 id="pln-title">The plan<\/h2><p>Earn mentions and listings\.<\/p>/);
+  assert.match(html, /<h2 id="pln-title">What it does<\/h2><p>Earn mentions and listings\.<\/p>/);
   // Before any arranged design, the plan reads in a plain layout from its own timings, goals first.
   assert.match(html, /<h2 id="pln-full">The plan in full<\/h2>/);
-  assert.match(html, /<section class="pp-goals" data-tint="sky">.*?Goal<\/h3><p class="pp-aim">Publishers mention the brand\.<\/p>/);
+  assert.match(html, /<section class="pp-goals"><h3 class="pp-inline">Goal<\/h3>.*?<h4 class="pp-aim">Publishers mention the brand\.<\/h4>/);
   // The plain layout names a phase by its timing, so its step doesn't repeat it.
-  assert.match(html, /<h3>Weeks 2-6<\/h3>.*?<h4>Link gap<\/h4><\/div><p class="pp-lead">List the sites<\/p>/);
-  assert.match(html, /title="Researcher".*?<\/span>Researcher<\/span>/);
+  assert.match(html, /1 · Weeks 2-6  ·  1 step<\/span>.*?<h4>Link gap<\/h4><p class="pp-lead">Researcher · List the sites<\/p>/);
   assert.doesNotMatch(html, /pln-callout|pln-step"/);
   assert.match(html, /Gmail<\/li>/);
   assert.match(html, /href="\/campaigns\/pr\?view=tools">Setup<\/a>/);
   // The original is behind the toggle.
-  assert.doesNotMatch(html, /As written/);
-  assert.match(html, /<button type="button" aria-pressed="true">Plan<\/button>/);
+  assert.doesNotMatch(html, /<p>As written<\/p>/);
+  assert.match(html, /<button type="button" class="pp-quiet" aria-pressed="false">As written<\/button>/);
+  // Edit plan shows only where the plan can be edited.
+  assert.doesNotMatch(html, /Edit plan<\/button>/);
 });
 
 test("shows the goals on their own when there are no plan steps yet", () => {

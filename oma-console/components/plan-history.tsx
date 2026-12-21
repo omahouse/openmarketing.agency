@@ -12,6 +12,8 @@ export type PlanChange = NonNullable<SavedCampaign["planChanges"]>[number];
 
 /** Opens the plan editor holding what a change replaced; absent where the plan can't be edited. */
 export const PlanRestore = createContext<((change: PlanChange) => void) | undefined>(undefined);
+/** Opens the plan editor, where the plan can be edited; absent where it can't. */
+export const PlanEdit = createContext<(() => void) | undefined>(undefined);
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 

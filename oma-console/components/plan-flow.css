@@ -1,168 +1,131 @@
-/* The plan flow (components/plan-flow.tsx): what a campaign does, as Harbor cards on a rail, from the plan animation boards. */
+/* What it does (components/plan-flow.tsx): the goal, the main loop as nodes joined by hand-offs, and how it comes back
+   round, as the Plan design draws them (Campaign · Plan · Node workflow, and its animated loop). */
 
-.pf { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; color: var(--ds-ink); line-height: normal; }
+.pf { display: flex; flex-direction: column; gap: 20px; min-width: 0; color: #14232e; line-height: normal; }
+
+.pf-head { display: flex; align-items: flex-end; gap: 16px; }
+.pf-head-text { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.pf-head-text > h2 { margin: 0; color: #14232e; font-size: 16px; font-weight: 600; line-height: 21px; }
+.pf-head-text > p { margin: 0; color: #6b7680; font-size: 13.5px; line-height: 19px; }
 .pf-play {
-  display: inline-flex; align-self: flex-end; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0;
-  border-radius: 10px; background: #fff; color: var(--ds-muted); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 6px -3px rgba(10, 37, 48, 0.35), 0 0 0 1px rgba(10, 37, 48, 0.06);
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border: 0;
+  border-radius: 8px; background: #f4f2ee; color: #14232e; font: inherit; font-size: 13px; font-weight: 500; line-height: 16px; cursor: pointer;
 }
-.pf-play:hover { background: #faf8f5; color: var(--ds-ink); }
+.pf-play:hover { background: #ebe7e0; }
 .pf-play:focus-visible { outline: 2px solid var(--ds-link); outline-offset: 2px; }
 
+/* The goal and the way back: soft strips above and below the loop. */
+.pf-goal, .pf-back { display: flex; align-items: center; padding: 12px 16px; border-radius: 12px; }
+.pf-goal { gap: 12px; background: #fcefc48c; color: #9a6b0c; }
+.pf-goal > svg, .pf-back > svg { flex: none; }
+.pf-goal > b { flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; line-height: 1; text-transform: uppercase; }
+.pf-goal > p, .pf-back > p { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; line-height: 16px; }
+.pf-goal > p { color: #14232e; }
+.pf-back { gap: 10px; background: #f7f5f1; color: #6b7680; }
+
+/* The loop, on a white card. */
+.pf-board {
+  display: flex; flex-direction: column; gap: 16px; padding: 21px 20px; border: 1px solid #ece9e4; border-radius: 16px; background: #fff;
+  box-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a, inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
+}
 .pf-wrap { position: relative; min-width: 0; }
 .pf-host { position: absolute; top: 0; transform-origin: 0 0; }
 
-.pf-rails { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.pf-rail, .pf-trail { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-.pf-rail { stroke: #ece7df; }
-.pf-trail { stroke: #ffc9b3; stroke-dashoffset: 0; }
-.pf-bead {
-  position: absolute; top: 0; left: 0; width: 14px; height: 14px; border-radius: 50%; opacity: 0;
-  offset-anchor: center; offset-rotate: 0deg; offset-distance: 0;
-  background: radial-gradient(circle at 34% 28%, #ffe3d6 0%, #ffb59a 55%, #f39a78 100%);
-  box-shadow: inset 0 -2px 3px rgba(0, 0, 0, 0.1), 0 3px 6px -2px rgba(214, 110, 74, 0.65);
-}
+/* Hand-off lines: grey until the work passes them, then peach. */
+.pf-lines { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.pf-edge { stroke: #e39a72; stroke-width: 1.5; }
+.pf-edge[data-loop] { stroke-width: 2.5; }
+.pf-ports > i { position: absolute; z-index: 1; box-sizing: border-box; translate: -50% -50%; }
+.pf-port-out { width: 10px; height: 10px; border: 1.5px solid #9aa3aa; border-radius: 50%; background: #fff; }
+.pf-port-in { width: 10px; height: 4px; border-radius: 1px; background: #9aa3aa; }
+.pf-port-in[data-across] { width: 4px; height: 10px; }
 
 .pf-steps { margin: 0; padding: 0; list-style: none; }
-.pf-steps > li { position: absolute; }
+.pf-steps > li { position: absolute; z-index: 2; }
 
-/* A card says what one step does: its icon, title and one line, then who does it and how often. */
-.pf-card {
-  --pf-off: 0 0 0 1px rgba(10, 37, 48, 0.05), 0 22px 34px -26px rgba(10, 37, 48, 0.55), 0 2px 6px -3px rgba(10, 37, 48, 0.1), inset 0 -3px 0 rgba(10, 37, 48, 0.05);
-  --pf-on: 0 0 0 2px #ffb59a, 0 22px 34px -22px rgba(214, 110, 74, 0.55), 0 2px 6px -3px rgba(10, 37, 48, 0.1), inset 0 -3px 0 rgba(10, 37, 48, 0.05);
-  position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 6px;
-  width: 100%; height: 100%; padding: 18px 18px 14px; border: 0; border-radius: 22px; background: #fff; color: inherit; font: inherit;
-  text-align: left; cursor: pointer; box-shadow: var(--pf-off); transition: transform 160ms var(--out), box-shadow 160ms var(--out);
+/* A node: who does the step, as their mascot, the step's name, and who and how often. Each agent has its colour. */
+.pf-node {
+  --pf-c: #8a8a86;
+  --pf-rest: 0 2px 6px #14242e0f;
+  --pf-lit: 0 0 0 1px color-mix(in srgb, var(--pf-c) 55%, transparent), 0 8px 18px #14242e24;
+  position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; padding: 0 12px;
+  overflow: hidden; border: 1.5px solid color-mix(in srgb, var(--pf-c) 55%, transparent); border-radius: 12px; background: #fff;
+  box-shadow: var(--pf-rest); color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: translate 160ms ease-out;
 }
-.pf-card:hover { transform: translateY(-2px); }
-.pf-card[aria-expanded="true"] { box-shadow: var(--pf-on); }
-.pf-card:focus-visible { outline: 2px solid var(--ds-link); outline-offset: 3px; }
-/* A step the person does stands out in lemon. */
-.pf-card[data-person] {
-  --pf-off: 0 0 0 2px #ffe18e, 0 22px 34px -26px rgba(190, 150, 30, 0.55), 0 2px 6px -3px rgba(10, 37, 48, 0.1), inset 0 -3px 0 rgba(10, 37, 48, 0.05);
-  background: linear-gradient(180deg, #fffdf3 0%, #fff 60%);
+.pf-node:hover { translate: 0 -1px; }
+.pf-node[aria-expanded="true"] { box-shadow: var(--pf-lit); }
+.pf-node:focus-visible { outline: 2px solid var(--ds-link); outline-offset: 3px; }
+.pf-node[data-mascot="blob"] { --pf-c: #2f7de1; }
+.pf-node[data-mascot="cloud"] { --pf-c: #f08a3c; }
+.pf-node[data-mascot="flower"] { --pf-c: #a8683a; }
+.pf-node[data-mascot="stone"] { --pf-c: #8a8a86; }
+.pf-node[data-mascot="clover"] { --pf-c: #4caf6e; }
+.pf-node[data-mascot="ball"] { --pf-c: #2b2b2b; }
+.pf-node[data-mascot="you"] { --pf-c: #e3a92b; }
+.pf-avatar {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; width: 38px; height: 38px; overflow: hidden;
+  border-radius: 50%; background: color-mix(in srgb, var(--pf-c) 10%, transparent); color: #9a6b0c;
 }
+.pf-avatar > img { width: 30px; height: 26px; object-fit: contain; }
+.pf-words { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; }
+.pf-title, .pf-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-title { color: #14232e; font-size: 13.5px; font-weight: 600; line-height: 18px; }
+.pf-meta { color: #9aa3aa; font-size: 12px; line-height: 16px; }
 
-.pf-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
-.pf-logo { position: relative; display: inline-flex; flex: none; width: 52px; height: 52px; }
-.pf-ring { position: absolute; inset: -4px; border-radius: 20px; opacity: 0; box-shadow: 0 0 0 3px #ffb59a; }
-.pf-tile {
-  --tile-sh: rgba(10, 37, 48, 0.35);
-  display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 16px; color: #fff;
-  background: linear-gradient(180deg, #fff 0%, #f4f0ea 100%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.75), inset 0 -4px 7px rgba(10, 37, 48, 0.1), 0 10px 16px -10px var(--tile-sh), 0 1px 2px rgba(10, 37, 48, 0.12);
-}
-.pf-tile img { display: block; width: 30px; height: 30px; object-fit: contain; }
-/* Several tools share the tile, two by two. */
-.pf-tile[data-count] { display: grid; grid-template-columns: repeat(2, 18px); place-content: center; gap: 4px; }
-.pf-tile[data-count] img { width: 18px; height: 18px; }
-.pf-tile[data-count] .pf-letter { font-size: 12px; }
-.pf-letter { color: var(--ds-ink); font-family: var(--ds-display); font-size: 21px; font-weight: 800; }
-/* Each stage's glyph tile takes its colour, so the flow reads from research to results. */
-.pf-tile[data-stage="research"] { background: linear-gradient(160deg, #dcebff 0%, #5e9be8 100%); --tile-sh: rgba(70, 120, 200, 0.5); }
-.pf-tile[data-stage="plan"] { background: linear-gradient(160deg, #fff1c2 0%, #edb940 100%); --tile-sh: rgba(190, 150, 30, 0.55); }
-.pf-tile[data-stage="create"] { background: linear-gradient(160deg, #ffe1d3 0%, #f2936c 100%); --tile-sh: rgba(214, 110, 74, 0.6); }
-.pf-tile[data-stage="review"] { background: linear-gradient(160deg, #e9e2ff 0%, #9a84ee 100%); --tile-sh: rgba(110, 85, 210, 0.55); }
-.pf-tile[data-stage="publish"] { background: linear-gradient(160deg, #c4f0d5 0%, #5dbe88 100%); --tile-sh: rgba(40, 140, 90, 0.6); }
-.pf-tile[data-stage="engage"] { background: linear-gradient(160deg, #ffe0ea 0%, #ee86a8 100%); --tile-sh: rgba(210, 90, 130, 0.5); }
-.pf-tile[data-stage="measure"] { background: linear-gradient(160deg, #c9eef6 0%, #3fa9c2 100%); --tile-sh: rgba(40, 150, 170, 0.6); }
-.pf-tile[data-stage="fix"] { background: linear-gradient(160deg, #e6ebee 0%, #8fa3ae 100%); --tile-sh: rgba(62, 85, 96, 0.45); }
-
-.pf-title {
-  overflow: hidden; font-family: var(--ds-display); font-size: 19px; font-weight: 800; line-height: 24px; letter-spacing: -0.015em;
-  text-overflow: ellipsis; white-space: nowrap;
-}
-.pf-text {
-  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  color: var(--ds-muted); font-size: 14.5px; line-height: 21px;
-}
-.pf-ft {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px;
-  border-top: 1px solid #f0ece6;
-}
-.pf-agent { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
-.pf-agent b { overflow: hidden; font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.pf-you {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #fff0bf 0%, #ffe18e 52%, #f4cc5e 100%); color: #6b4e00;
-  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.1), inset 0 2px 3px rgba(255, 255, 255, 0.55), 0 0 0 2px #fff;
-}
-.pf-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; }
-.pf-chip {
-  display: inline-flex; flex: none; align-items: center; gap: 4px; box-sizing: border-box; height: 26px; padding: 0 10px;
-  border-radius: 999px; background: linear-gradient(180deg, #e8f8fb 0%, #d3f2f6 100%); color: #1d5a66;
-  font-size: 12.5px; font-weight: 700; white-space: nowrap;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(10, 37, 48, 0.04), 0 0 0 1px rgba(10, 37, 48, 0.03);
-}
-
-/* What one card hands the next, on the rail between them. */
+/* What one node hands the next, on the line between them. */
 .pf-pill {
-  position: absolute; z-index: 1; display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 32px; padding: 0 13px;
-  border-radius: 999px; background: #fff; color: var(--ds-body); transform: translate(-50%, -50%);
-  font-size: 13.5px; font-weight: 800; white-space: nowrap;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 7px -3px rgba(10, 37, 48, 0.38), 0 0 0 1px rgba(10, 37, 48, 0.06);
+  position: absolute; z-index: 3; display: flex; align-items: center; gap: 4px; box-sizing: border-box; padding: 4px 9px;
+  border: 1px solid #e3ded6; border-radius: 999px; background: #fff; color: #14232e; translate: -50% -50%;
+  font-size: 12px; line-height: 16px; white-space: nowrap;
 }
+.pf-pill[data-loop] { border-color: #e39a72; }
 
-.pf-goal {
-  --pf-off: 0 0 0 1px rgba(10, 37, 48, 0.05), 0 16px 26px -22px rgba(10, 37, 48, 0.5), inset 0 -2px 0 rgba(10, 37, 48, 0.05);
-  --pf-on: 0 0 0 2px #aee6c4, 0 16px 26px -18px rgba(40, 140, 90, 0.5), inset 0 -2px 0 rgba(10, 37, 48, 0.05);
-  position: absolute; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-radius: 20px;
-  background: linear-gradient(180deg, #f1fbf5 0%, #fff 70%); box-shadow: var(--pf-off);
-}
-.pf-goal > img { flex: none; width: auto; height: 50px; }
-.pf-goal-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.pf-goal-text small { color: #1f6b45; font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
-.pf-goal-text b {
-  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  font-family: var(--ds-display); font-size: 17px; font-weight: 800; line-height: 1.3; letter-spacing: -0.01em;
-}
-
-.pf-detail {
-  display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--ds-well);
-  box-shadow: var(--harbor-well-shadow);
-}
+.pf-detail { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-radius: 12px; background: #f7f5f1; }
 .pf-detail-head { display: flex; align-items: baseline; gap: 10px; }
-.pf-detail-head span { color: var(--ds-muted); font-size: 13px; font-weight: 700; }
-.pf-detail-head b { font-family: var(--ds-display); font-size: 16px; font-weight: 800; }
-.pf-close { display: inline-flex; margin-left: auto; padding: 4px; border: 0; border-radius: 8px; background: none; color: var(--ds-muted); cursor: pointer; }
-.pf-close:hover { color: var(--ds-ink); }
-.pf-detail p { margin: 0; color: var(--ds-body); font-size: 14px; line-height: 1.5; }
-.pf-detail ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 18px; color: var(--ds-body); font-size: 14px; line-height: 1.55; }
+.pf-detail-head b { font-size: 14px; font-weight: 600; line-height: 19px; }
+.pf-detail-head span { color: #6b7680; font-size: 12.5px; line-height: 16px; }
+.pf-close { display: inline-flex; margin-left: auto; padding: 4px; border: 0; border-radius: 8px; background: none; color: #6b7680; cursor: pointer; }
+.pf-close:hover { color: #14232e; }
+.pf-detail p { margin: 0; color: #14232e; font-size: 13.5px; line-height: 19px; }
+.pf-detail ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 18px; color: #6b7680; font-size: 12.5px; line-height: 17px; }
 
-/* One run: before it starts the cards wait dimmed; each lights up when the bead reaches it (the --pf-at delay). */
-/* Only the contents fade, so a waiting card still hides the rail behind it. */
-.pf[data-state="armed"] :is(.pf-card, .pf-goal) > * { opacity: 0.35; }
-.pf[data-state="armed"] .pf-pill { opacity: 0; }
-.pf[data-state="armed"] .pf-trail { stroke-dashoffset: var(--pf-len); }
-.pf:is([data-state="playing"], [data-state="paused"]) .pf-bead { opacity: 1; }
-.pf:is([data-state="playing"], [data-state="paused"]) .pf-steps > li > .pf-card,
-.pf:is([data-state="playing"], [data-state="paused"]) .pf-goal { animation: pf-wake var(--pf-dur) linear var(--pf-at); }
-.pf:is([data-state="playing"], [data-state="paused"]) :is(.pf-card, .pf-goal) > * { animation: pf-fade 240ms ease-out var(--pf-at) backwards; }
-.pf:is([data-state="playing"], [data-state="paused"]) .pf-card .pf-logo { animation: pf-land 600ms var(--out) var(--pf-at); }
-.pf:is([data-state="playing"], [data-state="paused"]) .pf-card .pf-ring { animation: pf-ring var(--pf-dur) linear var(--pf-at); }
-.pf:is([data-state="playing"], [data-state="paused"]) .pf-pill { animation: pf-pop 320ms var(--spring) var(--pf-at) backwards; }
+/* At rest the loop is fully drawn. With a loop, the work is back at the first node, which stays lit. */
+.pf[data-loop] .pf-steps > li[data-first] > .pf-node { box-shadow: var(--pf-lit); }
+
+/* One run: before it starts the nodes wait faded and the lines grey; each node lights in turn (its --pf-at delay),
+   and each line and its label as the work passes them. */
+.pf[data-state="armed"] .pf-node { opacity: 0.35; }
+.pf[data-state="armed"] .pf-steps > li[data-first] > .pf-node { box-shadow: var(--pf-rest); }
+.pf[data-state="armed"] .pf-edge { stroke: #c9c2b8; stroke-width: 1.5; opacity: 0.5; }
+.pf[data-state="armed"] .pf-pill { opacity: 0.45; border-color: #e3ded6; }
+.pf[data-state="armed"] .pf-ports > i { opacity: 0.5; }
+.pf:is([data-state="playing"], [data-state="paused"]) .pf-node {
+  animation: pf-show 200ms ease-out var(--pf-at) backwards, pf-wake var(--pf-dur) linear var(--pf-at);
+}
+/* With a loop, the first node lights again once the work comes back round, and stays lit. */
+.pf[data-loop]:is([data-state="playing"], [data-state="paused"]) .pf-steps > li[data-first] > .pf-node {
+  box-shadow: var(--pf-rest);
+  animation: pf-show 200ms ease-out var(--pf-at) backwards, pf-wake var(--pf-dur) linear var(--pf-at),
+    pf-return 240ms ease-out var(--pf-again) forwards;
+}
+.pf:is([data-state="playing"], [data-state="paused"]) .pf-edge { animation: pf-lit 240ms ease-out var(--pf-at) backwards; }
+.pf:is([data-state="playing"], [data-state="paused"]) .pf-edge[data-loop] { animation-name: pf-lit-loop; }
+.pf:is([data-state="playing"], [data-state="paused"]) .pf-pill { animation: pf-chip 240ms ease-out var(--pf-at) backwards; }
+.pf:is([data-state="playing"], [data-state="paused"]) .pf-ports > i { animation: pf-port 240ms ease-out var(--pf-at) backwards; }
 .pf[data-state="paused"] * { animation-play-state: paused !important; }
 
-@keyframes pf-wake {
-  0% { transform: none; box-shadow: var(--pf-off); }
-  6%, 72% { transform: translateY(-3px); box-shadow: var(--pf-on); }
-  100% { transform: none; box-shadow: var(--pf-off); }
-}
-@keyframes pf-fade { 0% { opacity: 0.35; } 100% { opacity: 1; } }
-@keyframes pf-land {
-  0% { transform: translateY(-7px) scale(1.06); }
-  40% { transform: translateY(1px) scale(0.98, 1.02); }
-  100% { transform: none; }
-}
-@keyframes pf-ring { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes pf-pop {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
-  100% { opacity: 1; transform: translate(-50%, -50%); }
-}
+@keyframes pf-show { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes pf-wake { 0%, 80% { box-shadow: var(--pf-lit); } 100% { box-shadow: var(--pf-rest); } }
+@keyframes pf-return { from { box-shadow: var(--pf-rest); } to { box-shadow: var(--pf-lit); } }
+@keyframes pf-lit { from { stroke: #c9c2b8; opacity: 0.5; } to { stroke: #e39a72; opacity: 1; } }
+@keyframes pf-lit-loop { from { stroke: #c9c2b8; stroke-width: 1.5; opacity: 0.5; } to { stroke: #e39a72; stroke-width: 2.5; opacity: 1; } }
+@keyframes pf-chip { from { opacity: 0.45; border-color: #e3ded6; } }
+@keyframes pf-port { from { opacity: 0.5; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .pf *, .pf-card { animation: none !important; transition: none !important; }
+  .pf *, .pf-node { animation: none !important; transition: none !important; }
 }
-
-/* One column: the goal gets a third line. */
-.pf[data-columns="1"] .pf-goal-text b { -webkit-line-clamp: 3; }
+@media (max-width: 640px) {
+  .pf-board { padding: 16px 14px; }
+}

@@ -3,11 +3,11 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { saveCampaignPlanAction, syncCampaignAgentsAction } from "@/app/actions/workspace";
 import type { CampaignConfigurationResult, SavedCampaign } from "@/lib/server/agent-workspace";
 import { Cushion } from "@/components/design-system";
-import { PlanRestore, type PlanChange } from "@/components/plan-history";
+import { PlanEdit, PlanRestore, type PlanChange } from "@/components/plan-history";
 
 function SaveMessage({ result }: { result: CampaignConfigurationResult }) {
   if (result.error) return <p className="ds-problem" role="alert">{result.error}</p>;
@@ -200,14 +200,10 @@ export function CampaignPlanEditor({ campaign, revision, children }: {
     return <PlanForm campaign={campaign} revision={revision} action={action} pending={pending} restoring={restoring}
       error={result.error} onCancel={() => { setEditing(false); setRestoring(undefined); }} />;
   }
+  // Edit plan sits in the plan's own card, as the design draws it; the saved notice shows under the plan.
   return <>
-    <PlanRestore value={edit}>{children}</PlanRestore>
-    <div className="pln-btns">
-      <Cushion type="button" size="control" onClick={() => edit()}>
-        <Pencil size={15} strokeWidth={2.4} aria-hidden="true" />Edit plan
-      </Cushion>
-      {notice && <p className="ds-saved" role="status">{notice}</p>}
-    </div>
+    <PlanEdit value={() => edit()}><PlanRestore value={edit}>{children}</PlanRestore></PlanEdit>
+    {notice && <div className="pln-btns"><p className="ds-saved" role="status">{notice}</p></div>}
   </>;
 }
 

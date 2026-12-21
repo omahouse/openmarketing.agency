@@ -8,12 +8,10 @@
  */
 
 import { createLibrary, defineComponent } from "@openuidev/react-lang";
-import { CalendarClock, Info, LifeBuoy, PackageCheck, ShieldAlert, StickyNote, Target, type LucideIcon } from "lucide-react";
+import { ChevronDown, Info, LifeBuoy, PackageCheck, ShieldAlert, StickyNote, Target, type LucideIcon } from "lucide-react";
 import { createContext, useContext } from "react";
 import { z } from "zod/v4";
 
-import { objects } from "@/components/design-system/art";
-import { CrewAvatar, CrewStack } from "@/components/design-system";
 import { MarkdownInline } from "@/components/workspace-document";
 
 import { stepParts, type PlanStep } from "./campaign-plan";
@@ -27,9 +25,6 @@ const PhaseOrder = createContext<Map<string, number>>(new Map());
 
 const itemNumbers = z.array(z.number().int().min(1).max(32)).min(1);
 
-/** Phases take the Harbor colours in turn. */
-const tints = ["sky", "lemon", "peach", "mint", "lilac"] as const;
-
 /** Compares a model's heading with the plan's own words, so the page doesn't say the same thing twice. */
 const same = (a = "", b = "") => a.replace(/[–—]/g, "-").trim().toLowerCase() === b.replace(/[–—]/g, "-").trim().toLowerCase();
 
@@ -40,43 +35,33 @@ function Item({ step, number, phase }: { step: PlanStep; number: number; phase: 
   const [lead, ...more] = stepParts(step.body);
   // The phase already says when (in its timing or, in the plain layout, its name), and a one-step phase may already
   // carry the step's name.
-  const times = step.times.filter((time) => !same(time, phase.when) && !same(time, phase.name));
+  const times = step.times.filter((time) => !same(time, phase.name) && !same(time, phase.when));
   const title = step.title && !same(step.title, phase.name) ? step.title : undefined;
+  const who = step.who.map(({ label }) => label).join(" + ");
+  const said = lead && <>{lead.label && <b>{lead.label}: </b>}<MarkdownInline text={lead.text} /></>;
+  // As the design lists a step: its name, then who does it, when, and what happens, on the line under it.
+  const meta = [who, ...times].filter(Boolean).join(" · ");
   return (
     <li className="pp-card">
-      {(title || times.length > 0) && (
-        <div className="pp-card-head">
-          <span className="pp-idx" aria-label={`Plan item ${number}`}>{number}</span>
-          {title && <h4><MarkdownInline text={title} /></h4>}
-          {times.map((time) => <span key={time} className="pp-when"><CalendarClock size={12} aria-hidden="true" />{time}</span>)}
-        </div>
-      )}
-      {lead && (
-        <p className="pp-lead">
-          {/* A step without its own name starts with its number. */}
-          {!title && !times.length && <span className="pp-idx" aria-label={`Plan item ${number}`}>{number}</span>}
-          {lead.label && <b>{lead.label}: </b>}<MarkdownInline text={lead.text} />
-        </p>
-      )}
-      {more.length > 0 && (
-        <ul className="pp-facts">
-          {more.map((part, index) => {
-            const kind = part.label?.toLowerCase() ?? "also";
-            const Icon = partIcons[kind] ?? Info;
-            return (
-              <li key={index} data-label={kind}>
-                <span className="pp-fact-icon"><Icon size={14} strokeWidth={2.4} aria-hidden="true" /></span>
-                <span><b>{part.label ?? "Also"}</b> <MarkdownInline text={part.text} /></span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {step.who.length > 0 && (
-        <div className="pp-who">
-          {step.who.map(({ id, label, face }) => <span key={id}><CrewAvatar role={face} size={22} title={label} />{label}</span>)}
-        </div>
-      )}
+      <span className="pp-idx" aria-label={`Plan item ${number}`}>{number}</span>
+      <div className="pp-text">
+        <h4>{title ? <MarkdownInline text={title} /> : said}</h4>
+        {(meta || (title && said)) && <p className="pp-lead">{meta}{meta && title && said ? " · " : ""}{title && said}</p>}
+        {more.length > 0 && (
+          <ul className="pp-facts">
+            {more.map((part, index) => {
+              const kind = part.label?.toLowerCase() ?? "also";
+              const Icon = partIcons[kind] ?? Info;
+              return (
+                <li key={index} data-label={kind}>
+                  <Icon size={13} strokeWidth={2} aria-hidden="true" />
+                  <span><b>{part.label ?? "Also"}</b> <MarkdownInline text={part.text} /></span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </li>
   );
 }
@@ -101,23 +86,24 @@ function goalParts(goal: string) {
 
 function Goals({ heading, numbers }: { heading: string; numbers: number[] }) {
   const { goals } = useContext(PlanContent);
-  const shown = numbers.flatMap((number) => goals[number - 1] ?? []);
-  const single = shown.length === 1 ? goalParts(shown[0]) : null;
+  const shown = numbers.flatMap((number) => goals[number - 1] ? [{ number, goal: goals[number - 1] }] : []);
   return (
-    <section className="pp-goals" data-tint="sky">
-      <div className="pp-goals-text">
-        <h3 className="pp-eyebrow"><Target size={14} strokeWidth={2.6} aria-hidden="true" />{heading}</h3>
-        {single ? (
-          <>
-            <p className="pp-aim"><MarkdownInline text={single.aim} /></p>
-            {single.detail && <p className="pp-aim-detail"><MarkdownInline text={single.detail} /></p>}
-          </>
-        ) : (
-          <ol className="pp-goal-list">{shown.map((goal, index) => <li key={index}><MarkdownInline text={goal} /></li>)}</ol>
-        )}
-      </div>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a small picture from the design system */}
-      <img src={objects.lighthouse.src ?? undefined} alt="" aria-hidden="true" />
+    <section className="pp-goals">
+      <h3 className="pp-inline">{heading}</h3>
+      <ol className="pp-list">
+        {shown.map(({ number, goal }, index) => {
+          const { aim, detail } = goalParts(goal);
+          return (
+            <li key={number} className="pp-goal">
+              <span className="pp-idx" aria-hidden="true">{index + 1}</span>
+              <div className="pp-text">
+                <h4 className="pp-aim"><MarkdownInline text={aim} /></h4>
+                {detail && <p className="pp-lead"><MarkdownInline text={detail} /></p>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
@@ -138,23 +124,21 @@ function Phase({ name, when, numbers }: { name: string; when: string; numbers: n
   const place = useContext(PhaseOrder).get(numbers.join(","));
   const steps = numbers.flatMap((number) => (items[number - 1] ? [{ number, step: items[number - 1] }] : []));
   const crew = [...new Map(steps.flatMap(({ step }) => step.who).map((who) => [who.id, who])).values()];
+  const summary = [place !== undefined ? `${place} · ${name}` : name, when, `${steps.length} ${steps.length === 1 ? "step" : "steps"}`];
   return (
-    <section className="pp-phase" data-tint={tints[((place ?? 1) - 1) % tints.length]}>
-      <header className="pp-phase-head">
-        {place !== undefined && <span className="pp-num" aria-hidden="true">{place}</span>}
-        <div className="pp-phase-title">
-          <h3>{name}</h3>
-          <span className="pp-phase-meta">
-            {when && <><CalendarClock size={13} strokeWidth={2.4} aria-hidden="true" />{when}<i aria-hidden="true">·</i></>}
-            {steps.length} {steps.length === 1 ? "step" : "steps"}
-          </span>
-        </div>
-        {crew.length > 0 && <CrewStack roles={crew.map((who) => who.face)} size={30} label={crew.map((who) => who.label).join(", ")} />}
-      </header>
-      <ol className="pp-cards" data-count={steps.length}>
-        {steps.map(({ number, step }) => <Item key={number} step={step} number={number} phase={{ name, when }} />)}
-      </ol>
-    </section>
+    <>
+      {/* The stages start under a rule, with their own heading, as the design groups them. */}
+      {place === 1 && <><hr className="pp-rule" /><h3 className="pp-inline">Stages</h3></>}
+      <details className="pp-phase" open={place === undefined || place === 1}>
+        <summary className="pp-phase-head" title={crew.map((who) => who.label).join(", ") || undefined}>
+          <span className="pp-phase-title">{summary.filter(Boolean).join("  ·  ")}</span>
+          <ChevronDown size={16} strokeWidth={2} aria-hidden="true" />
+        </summary>
+        <ol className="pp-cards">
+          {steps.map(({ number, step }) => <Item key={number} step={step} number={number} phase={{ name, when }} />)}
+        </ol>
+      </details>
+    </>
   );
 }
 
@@ -177,10 +161,7 @@ function Notes({ heading, numbers, tone }: { heading: string; numbers: number[];
   const Icon = toneIcons[tone];
   return (
     <section className="pp-notes" data-tone={tone}>
-      <div className="pp-notes-head">
-        <span className="pp-notes-icon"><Icon size={16} strokeWidth={2.4} aria-hidden="true" /></span>
-        <h3>{heading}</h3>
-      </div>
+      <h3 className="pp-inline"><Icon size={14} strokeWidth={2} aria-hidden="true" />{heading}</h3>
       <ul>
         {numbers.flatMap((number) => {
           const step = items[number - 1];

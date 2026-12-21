@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import { test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createElement, type ComponentProps } from "react";
+import { createElement, useContext, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { CampaignKanban } from "../components/campaign-kanban";
@@ -237,15 +237,17 @@ test("shows the saved plan with an Edit plan action instead of a hidden form", (
     delete require.cache[editorsPath];
   });
   const { CampaignPlanEditor } = require(editorsPath) as typeof import("../components/campaign-editors");
-  const content = createElement("p", null, "Saved plan");
-  const html = renderToStaticMarkup(createElement(CampaignPlanEditor, { campaign, revision: "r1" }, content));
-  assert.match(html, /^<p>Saved plan<\/p><div class="pln-btns"><button[^>]*>.*Edit plan<\/button><\/div>$/);
+  const { PlanEdit } = require("../components/plan-history") as typeof import("../components/plan-history");
+  // The plan's own card shows Edit plan; the editor gives it the way to open the editor.
+  const Plan = () => createElement("p", null, useContext(PlanEdit) ? "Saved plan, editable" : "Saved plan");
+  const html = renderToStaticMarkup(createElement(CampaignPlanEditor, { campaign, revision: "r1" }, createElement(Plan)));
+  assert.match(html, /^<p>Saved plan, editable<\/p>$/);
   assert.doesNotMatch(html, /<form|<details|textarea/);
   assert.doesNotMatch(html, /Suggest tools from plan/);
 
   const paused = { ...campaign, installationState: "installed", lifecycleState: "paused" };
-  const pausedHtml = renderToStaticMarkup(createElement(CampaignPlanEditor, { campaign: paused, revision: "r1" }, content));
-  assert.match(pausedHtml, /Saved plan.*Edit plan/);
+  const pausedHtml = renderToStaticMarkup(createElement(CampaignPlanEditor, { campaign: paused, revision: "r1" }, createElement(Plan)));
+  assert.match(pausedHtml, /^<p>Saved plan, editable<\/p>$/);
   assert.doesNotMatch(pausedHtml, /Suggest tools from plan|Regenerate planned tasks/);
 });
 
