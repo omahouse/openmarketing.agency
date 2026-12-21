@@ -21,11 +21,13 @@ import { catalogFixture } from './fixtures/catalog-runtime';
 
 const tunnelId = 'a'.repeat(64);
 
-async function fixture(run: (ctx: Context, oma: string, calls: string[], fail: Set<string>) => Promise<void>) {
+async function fixture(run: (ctx: Context, oma: string, calls: string[], fail: Set<string>, gone: Set<string>) => Promise<void>) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'oma-catalog-runtime-')));
   const oma = join(root, '.oma');
   const ctx = new Context({ home: join(oma, 'catalog-apps') });
-  const calls: string[] = [], fail = new Set<string>();
+  // `gone` holds networks and volumes Docker no longer has: inspecting one fails, creating it
+  // restores it, and Compose cannot start a project while any is missing.
+  const calls: string[] = [], fail = new Set<string>(), gone = new Set<string>();
   const spawn = Bun.spawn.bind(Bun);
   const mock = spyOn(Bun, 'spawn').mockImplementation(((argv: string[], options: Parameters<typeof spawn>[1]) => {
     if (argv[0] !== 'docker') return spawn(argv, options);
@@ -51,10 +53,14 @@ async function fixture(run: (ctx: Context, oma: string, calls: string[], fail: S
     } }, State: { Running: !calls.includes(`stop ${tunnelId}`) } }]) : '';
     // Route-volume uploads pipe their payload to Docker; the fixture must read it before exiting.
     const pipedInput = options?.stdin === 'pipe';
-    return spawn(['/bin/sh', '-c', 'if [ "$3" = yes ]; then cat >/dev/null; fi; printf "%s" "$1"; exit "$2"',
-      'fake-docker', reply, fail.has(call) ? '1' : '0', pipedInput ? 'yes' : 'no'], options);
+    const missing = ['network', 'volume'].includes(argv[1]) && gone.has(id);
+    if (missing && argv[2] === 'create') gone.delete(id);
+    const failed = fail.has(call) || missing && argv[2] === 'inspect' || action === 'up' && gone.size > 0;
+    const error = missing && argv[2] === 'inspect' ? `Error response from daemon: ${argv[1]} ${id} not found` : '';
+    return spawn(['/bin/sh', '-c', 'if [ "$3" = yes ]; then cat >/dev/null; fi; printf "%s" "$1"; printf "%s" "$4" >&2; exit "$2"',
+      'fake-docker', reply, failed ? '1' : '0', pipedInput ? 'yes' : 'no', error], options);
   }) as typeof Bun.spawn);
-  try { await run(ctx, oma, calls, fail); }
+  try { await run(ctx, oma, calls, fail, gone); }
   finally { mock.mockRestore(); await rm(root, { recursive: true, force: true }); }
 }
 
@@ -420,6 +426,35 @@ test('stack shutdown stops its catalog projects and live tunnel without changing
   await syncCatalogRuntime(oma, 'start');
   expect(calls).toEqual([`up ${ctx.appProject('traefik')}`, `up ${ctx.appProject('wordpress')}`]);
   expect(await Promise.all((await ctx.apps()).map(app => readFile(ctx.p('apps', app.id, 'app.lock.json'), 'utf8')))).toEqual(locks);
+}));
+
+async function dockerResetFixture(ctx: Context, gone: Set<string>) {
+  await installFixture(ctx);
+  await ctx.saveApp({ ...await ctx.app('wordpress'), tunnel: undefined });
+  const traefik = (await ctx.app('traefik')).manifest.volumes.map(({ key }) => ctx.volume('traefik', key));
+  for (const name of traefik) await mkdir(ctx.volumeDirectory(name)!, { recursive: true });
+  for (const name of [ctx.edgeNetwork, ...traefik]) gone.add(name);
+  return traefik;
+}
+
+test('startup after a Docker reset recreates the edge network and volume registrations over their kept directories', () =>
+  fixture(async (ctx, oma, calls, _fail, gone) => {
+    const traefik = await dockerResetFixture(ctx, gone);
+    expect(traefik.length).toBeGreaterThan(0);
+    await syncCatalogRuntime(oma, 'start', undefined, undefined, resolveNativeSettings({}));
+    expect(gone.size).toBe(0);
+    expect(calls.filter(call => call === `up ${ctx.appProject('traefik')}`)).toHaveLength(2);
+    expect(calls).toContain(`up ${ctx.appProject('wordpress')}`);
+  }));
+
+test('a volume whose directory is gone stays missing, so startup still fails', () => fixture(async (ctx, oma, calls, _fail, gone) => {
+  // Startup writes Traefik's config and route volumes itself; nothing writes the certificate store.
+  const lost = (await dockerResetFixture(ctx, gone)).find(name => name.endsWith('_acme'))!;
+  await rm(ctx.volumeDirectory(lost)!, { recursive: true });
+  await expect(syncCatalogRuntime(oma, 'start', undefined, undefined, resolveNativeSettings({})))
+    .rejects.toThrow('Could not start catalog app traefik.');
+  expect([...gone]).toEqual([lost]);
+  expect(calls).not.toContain(`up ${ctx.appProject('wordpress')}`);
 }));
 
 test('a failed project stop still stops the others and reports the failure', async () => fixture(async (ctx, oma, calls, fail) => {

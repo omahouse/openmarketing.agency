@@ -9,7 +9,7 @@ import { init } from './app-manager/core/init';
 import { acquireLock } from './app-manager/core/lock';
 import { OmaError } from './app-manager/core/errors';
 import { AppBridgeError } from './host-app-manager';
-import { compose, composeArgs, containers, docker as dockerCommand, parseDockerJson, spawnDocker, up } from './app-manager/docker';
+import { compose, composeArgs, containers, docker as dockerCommand, parseDockerJson, restoreRegistrations, spawnDocker, up } from './app-manager/docker';
 import { writeVolume } from './app-manager/docker/volumes';
 import { refreshTraefikCompose } from './app-manager/apps/render';
 import { completeUrlMigration, planUrlMigration } from './app-manager/apps/url-migration';
@@ -452,13 +452,20 @@ const startCommand = (ctx: Context, args: string[], timeout: number, signal?: Ab
 // A nonzero `up` becomes an app-local failure only after Docker and Compose are verified.
 async function startCheckedApp(ctx: Context, app: InstalledApp, args: string[], signal?: AbortSignal) {
   const { id, manifest: { ready_timeout: readyTimeout } } = app;
-  const result = await startCommand(ctx, [...args, 'up', '-d', '--wait', '--wait-timeout', String(readyTimeout)],
+  const start = () => startCommand(ctx, [...args, 'up', '-d', '--wait', '--wait-timeout', String(readyTimeout)],
     Math.max(ctx.timeout, (readyTimeout + 15) * 1000), signal, ctx.appDir(id));
+  let result = await start();
   if (result.code === 0) return true;
   // A successful daemon check cannot rule out a denied mutating API call.
   if (denied.test(result.output)) throw new Error(`Catalog Docker startup was denied for ${id}.`);
   const server = await startCommand(ctx, ['version', '--format', '{{.Server.Version}}'], 5_000, signal);
   checkDockerVersionResult(server.code, server.output);
+  // The daemon answers, so retry once if the app's network or volumes were only missing their registration.
+  if (await restoreRegistrations(ctx, app).catch(() => false)) {
+    signal?.throwIfAborted();
+    result = await start();
+    if (result.code === 0) return true;
+  }
   const config = await startCommand(ctx, [...args, 'config', '--quiet'], 5_000, signal, ctx.appDir(id));
   if (config.code !== 0) throw new Error(`Could not validate catalog Compose configuration for ${id}.`);
   return false;
