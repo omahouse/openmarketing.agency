@@ -37,7 +37,7 @@ async function Connect({ params }: Props) {
     if (!error) notFound();
     return (
       <div className="cnx-page">
-        <header className="cnx-top"><Link href="/dashboard">Back to campaigns</Link></header>
+        <header className="cnx-top"><Link href="/campaigns">Back to campaigns</Link></header>
         <main className="cnx-main"><p className="cnx-problem" role="alert">{error}</p></main>
       </div>
     );

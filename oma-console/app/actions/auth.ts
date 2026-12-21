@@ -33,7 +33,7 @@ export async function loginAction(
   }
 
   await setToken(result.data);
-  redirect(workspaceConfigured() ? "/agent-setup" : "/dashboard");
+  redirect(workspaceConfigured() ? "/agent-setup" : "/campaigns");
 }
 
 export async function registerAction(

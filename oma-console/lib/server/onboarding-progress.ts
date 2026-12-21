@@ -259,7 +259,7 @@ export async function readOnboardingPostMedia(platform: string, post: string, fi
   return reply.data;
 }
 
-/** The screen for a user whose link was delivered: progress until they confirm the plan, then the dashboard. */
+/** The screen for a user whose link was delivered: progress until they confirm the plan, then Home. */
 export async function onboardingHome(userId: string) {
   try {
     return phaseHome[(await readOnboarding(userId)).progress.phase];

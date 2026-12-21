@@ -19,7 +19,7 @@ export function AgentProfileDetail({ agent, campaign, profile, error }: {
 
   return (
     <div className="agent-playbook-page record-detail">
-      <Link className="back-link" href={campaign ? "/campaigns/" + campaign.id + "?view=agents" : "/dashboard"}>
+      <Link className="back-link" href={campaign ? "/campaigns/" + campaign.id + "?view=agents" : "/campaigns"}>
         <ArrowLeft size={14} aria-hidden="true" /> {campaign?.name || "Campaigns"}
       </Link>
       <header className="record-heading">

@@ -7,10 +7,10 @@
 "use client";
 
 import { Info, MessageSquare, Plus, X } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useState } from "react";
 
+import { leaveSetup } from "@/app/actions/leave-setup";
 import {
   confirmPlan, requestPlanChanges, steerPlanChanges, type ChangesState, type ConfirmState,
 } from "@/app/actions/onboarding";
@@ -145,9 +145,11 @@ export function PlanView({ initial, site }: { initial: OnboardingProgress; site:
   return (
     <div className="flow-ideas-page">
       <CalmSea />
-      <Link href="/dashboard" className="flow-topbar-close flow-ideas-close" aria-label="Leave setup for now" title="Leave setup for now">
-        <X size={16} strokeWidth={2.2} aria-hidden="true" />
-      </Link>
+      <form action={leaveSetup} className="flow-topbar-out">
+        <button type="submit" className="flow-topbar-close flow-ideas-close" aria-label="Leave setup for now" title="Leave setup for now">
+          <X size={16} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+      </form>
       <div className="flow-ideas">
         <PlanThread total={campaigns.length} ticked={ticked} opening={chat.state.opening ?? opening} messages={chat.state.messages}
           revising={revising} sending={sending} steering={steering} error={steerError ?? changes.error ?? confirmation.error}

@@ -72,7 +72,7 @@ async function Detail({ params, searchParams }: Props) {
     if (!error) notFound();
     return (
       <div className="agent-playbook-page campaign-page">
-        <Link className="back-link" href="/dashboard"><ArrowLeft size={14} aria-hidden="true" /> Campaigns</Link>
+        <Link className="back-link" href="/campaigns"><ArrowLeft size={14} aria-hidden="true" /> Campaigns</Link>
         <header className="campaign-heading"><h1>Campaign unavailable</h1></header>
         <p className="form-error" role="alert">{error}</p>
       </div>

@@ -99,7 +99,7 @@ function PathAwareConsole(props: ConsoleProps) {
   const pathname = usePathname();
   const params = useSearchParams();
   const chat = pathname === "/incidents" ? null : params.get("chat");
-  const showSetup = pathname === "/dashboard" && params.get("setup") === "1";
+  const showSetup = pathname === "/campaigns" && params.get("setup") === "1";
   return <ConsoleFrame {...props} pathname={pathname} search={params.toString()} selectedChat={pathname.startsWith("/campaigns/") ? null : chat}
     chatLinked={Boolean(chat) || showSetup} chatRequest={chat ?? (showSetup ? "setup" : null)} />;
 }

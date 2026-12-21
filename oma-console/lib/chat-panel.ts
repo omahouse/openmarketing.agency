@@ -25,7 +25,7 @@ export function chatPageHref(pathname: string, search: string, chat: string | nu
 /** Where the chat page goes back to: the console page it came from, or Campaigns, with the open chat beside it. */
 export function chatReturnHref(from: string | null, chat: string | null) {
   const parsed = from?.startsWith("/") && !from.startsWith("//") && !from.startsWith("/\\") ? URL.parse(from, origin) : null;
-  const url = parsed?.origin === origin && parsed.pathname !== chatPagePath ? parsed : new URL("/dashboard", origin);
+  const url = parsed?.origin === origin && parsed.pathname !== chatPagePath ? parsed : new URL("/campaigns", origin);
   if (chat) url.searchParams.set("chat", chat);
   else url.searchParams.delete("chat");
   return url.pathname + url.search;

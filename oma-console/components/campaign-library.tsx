@@ -50,7 +50,7 @@ const draftText: Record<Draft, string> = {
 /** Pauses or resumes a campaign: the server action, passed down by the page. */
 type ChangeRun = typeof changeCampaignRunAction;
 
-const newCampaign = "/dashboard?chat=new";
+const newCampaign = "/campaigns?chat=new";
 
 export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: {
   setup?: { needsRetry: boolean };

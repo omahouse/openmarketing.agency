@@ -22,7 +22,7 @@ async function Start() {
   const user = await requireUser();
   requireAgentSetup(user.id);
   const project = readProjectSetup(user.id);
-  if (project?.setup.status === "skipped") redirect("/dashboard");
+  if (project?.setup.status === "skipped") redirect("/campaigns");
   if (isProjectSetupComplete(project)) redirect(await onboardingHome(user.id));
   const saved = project?.setup.status === "done"
     ? project.setup.websiteUrl ?? project.setup.githubUrl ?? project.setup.description ?? "" : "";

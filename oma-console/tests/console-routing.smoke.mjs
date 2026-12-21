@@ -119,14 +119,17 @@ try {
   assert.ok(ready, "The console did not start");
   await assertRedirect("/", "/home");
   await assertRedirect("/home", "/login?next=%2Fhome");
-  await assertRedirect("/dashboard", "/login?next=%2Fdashboard");
+  await assertRedirect("/campaigns", "/login?next=%2Fcampaigns");
+  // Campaigns moved from /dashboard; old links land on the new address with their query.
+  await assertRedirect("/dashboard", "/campaigns");
+  await assertRedirect("/dashboard?setup=1", "/campaigns?setup=1");
   await assertRedirect("/tasks", "/login?next=%2Ftasks");
   await assertRedirect("/settings/channels", "/login?next=%2Fsettings%2Fchannels");
   await assertRedirect("/settings/console", "/login?next=%2Fsettings%2Fconsole");
   await assertRedirect("/settings/hosting", "/login?next=%2Fsettings%2Fhosting");
   await assertRedirect("/external-mcps", "/login?next=%2Fexternal-mcps");
   assert.equal((await request("/api/external-mcps")).status, 401);
-  const loginPage = await assertPage("/login?next=%2Fdashboard", "Sign in");
+  const loginPage = await assertPage("/login?next=%2Fcampaigns", "Sign in");
   assert.match(loginPage, /src="\/oma-wordmark\.svg"/);
   await assertConsoleStyles(loginPage);
   await assertPage("/register", "Create account");
@@ -188,7 +191,7 @@ try {
     body: JSON.stringify({ action: "register", name: "Fixture", url: "https://fixture.example.test/mcp" }),
   })).status, 403);
 
-  for (const path of ["/dashboard", "/settings", "/settings/channels", "/approvals"]) {
+  for (const path of ["/campaigns", "/settings", "/settings/channels", "/approvals"]) {
     await assertPage(path, "Workspace chat", headers);
   }
   await assertPage("/settings", 'href="/settings/channels"', headers);
@@ -206,20 +209,20 @@ try {
   });
   assert.equal((await updateSlack("https://other.example.test")).status, 403);
   assert.equal((await updateSlack(origin)).status, 503);
-  const dashboardPage = await assertPage("/dashboard", 'href="/calendar"', headers);
+  const dashboardPage = await assertPage("/campaigns", 'href="/calendar"', headers);
   assert.match(dashboardPage, /src="\/oma-wordmark\.svg"/);
   assert.match(dashboardPage, /<nav class="rail" aria-label="Main">/);
-  await assertPage("/dashboard", 'aria-label="Open navigation"', headers);
-  await assertPage("/dashboard", 'aria-controls="workspace-conversation" aria-expanded="false"', headers);
+  await assertPage("/campaigns", 'aria-label="Open navigation"', headers);
+  await assertPage("/campaigns", 'aria-controls="workspace-conversation" aria-expanded="false"', headers);
   // The chat sits on the right and can be minimized; the server keeps it the way the user left it.
   assert.match(dashboardPage, /data-chat-minimized="false"/);
   assert.match(dashboardPage, /aria-controls="workspace-conversation-body" aria-expanded="true" aria-label="Minimize chat"/);
-  const minimizedPage = await assertPage("/dashboard", 'data-chat-minimized="true"', { cookie: headers.cookie + "; oma-chat-minimized=1" });
+  const minimizedPage = await assertPage("/campaigns", 'data-chat-minimized="true"', { cookie: headers.cookie + "; oma-chat-minimized=1" });
   assert.match(minimizedPage, /aria-expanded="false" aria-label="Open chat"/);
   // A link that asks for a chat, such as "New campaign", brings a minimized chat back.
-  await assertPage("/dashboard?chat=new", 'data-chat-minimized="false"', { cookie: headers.cookie + "; oma-chat-minimized=1" });
-  await assertPage("/dashboard?setup=1", 'data-chat-open="true"', headers);
-  const setupPage = await request("/dashboard?setup=1", { headers });
+  await assertPage("/campaigns?chat=new", 'data-chat-minimized="false"', { cookie: headers.cookie + "; oma-chat-minimized=1" });
+  await assertPage("/campaigns?setup=1", 'data-chat-open="true"', headers);
+  const setupPage = await request("/campaigns?setup=1", { headers });
   assert.equal(setupPage.status, 200);
   assert.match(await setupPage.text(), /<section id="project-setup-activity"[^>]*>[\s\S]*?<\/section><div class="runtime-messages"/);
   const chatActivity = "/api/chat/activity?thread=" + randomUUID();

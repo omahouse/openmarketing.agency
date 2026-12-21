@@ -187,8 +187,8 @@ test("someone without a confirmed plan goes back to their step, and a confirmed 
     ["researching", "/onboarding/progress"], ["review", "/onboarding/progress"],
     // Onboarding skipped or not begun.
     ["starting", "/onboarding"],
-    // A plan not confirmed can't be launching or saved; if it says so anyway, the dashboard, never Home again.
-    ["launching", "/dashboard"], ["saved", "/dashboard"],
+    // A plan not confirmed can't be launching or saved; if it says so anyway, Campaigns, never Home again.
+    ["launching", "/campaigns"], ["saved", "/campaigns"],
   ];
   for (const [phase, to] of cases) {
     await t.test(`not confirmed, ${phase}`, async (t) => {

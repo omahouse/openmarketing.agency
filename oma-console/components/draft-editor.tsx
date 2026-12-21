@@ -195,7 +195,7 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
   return (
     <div className="de">
       <nav className="de-crumbs" aria-label="Breadcrumb">
-        <Link href="/dashboard">Campaigns</Link><span aria-hidden="true">/</span>
+        <Link href="/campaigns">Campaigns</Link><span aria-hidden="true">/</span>
         <Link href={campaignPath(campaign.id)}>{campaign.name}</Link><span aria-hidden="true">/</span><span aria-current="page">Edit draft</span>
       </nav>
       <header className="de-head">

@@ -35,15 +35,15 @@ async function loadChannels() {
   return channels;
 }
 
-export default function DashboardPage() {
+export default function CampaignsPage() {
   return (
     <Suspense fallback={<Loading label="Loading campaigns…" />}>
-      <Dashboard />
+      <Campaigns />
     </Suspense>
   );
 }
 
-async function Dashboard() {
+async function Campaigns() {
   const user = await requireUser();
   const project = readProjectSetup(user.id);
   const { records, error } = await loadAgentWorkspace();

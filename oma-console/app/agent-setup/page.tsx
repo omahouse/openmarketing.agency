@@ -42,7 +42,7 @@ export default function AgentSetupPage() {
     <div className="setup-entry">
       <CalmSea />
       <header className="flow-bar">
-        <Link href="/dashboard" className="flow-bar-brand" aria-label="OMA home">
+        <Link href="/campaigns" className="flow-bar-brand" aria-label="OMA home">
           <Image src="/oma-wordmark.svg" width={88} height={26} alt="" loading="eager" unoptimized />
         </Link>
         <span aria-hidden="true" />

@@ -8,7 +8,7 @@ export const railGroups: RailDestination[][] = [
   [
     // Home is the workspace chat's own page.
     { id: "home", href: "/home", label: "Home" },
-    { id: "campaigns", href: "/dashboard", label: "Campaigns" },
+    { id: "campaigns", href: "/campaigns", label: "Campaigns" },
     { id: "approvals", href: "/approvals", label: "Approvals" },
     { id: "calendar", href: "/calendar", label: "Calendar" },
     { id: "history", href: "/history", label: "History" },

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { me } from "@/lib/backend";
 import { ACCESS_COOKIE, LEGACY_REFRESH_COOKIE } from "@/lib/cookies";
 import { isExpiring } from "@/lib/jwt";
+import { setupLaterCookie } from "@/lib/setup-later";
 
 /**
  * Renamed from `middleware.ts` in Next.js 16.
@@ -29,7 +30,7 @@ const PUBLIC_PATHS = new Set([
   "/register",
 ]);
 
-/** Signed-in visitors get bounced from these to the dashboard. */
+/** Signed-in visitors get bounced from these to Campaigns. */
 const AUTH_PAGES = ["/login", "/register"];
 
 function isPublic(pathname: string): boolean {
@@ -71,7 +72,12 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   let response: NextResponse;
   if (onAuthPage && authenticated) {
-    response = NextResponse.redirect(new URL("/dashboard", request.url));
+    response = NextResponse.redirect(new URL("/campaigns", request.url));
+  } else if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
+    // Campaigns used to live at /dashboard; old links and bookmarks keep working, query and all.
+    const campaigns = new URL(request.url);
+    campaigns.pathname = "/campaigns";
+    response = NextResponse.redirect(campaigns);
   } else if (!authenticated && !isPublic(pathname) && pathname !== "/api/agent/activity"
       && pathname !== "/api/apps" && !pathname.startsWith("/api/apps/") && pathname !== "/api/external-mcps"
       && pathname !== "/api/settings/console-domain" && pathname !== "/api/settings/hosting"
@@ -89,6 +95,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   if (sessionDropped) response.cookies.delete(ACCESS_COOKIE);
   if (request.cookies.has(LEGACY_REFRESH_COOKIE)) response.cookies.delete(LEGACY_REFRESH_COOKIE);
+  // Opening an onboarding screen again ends "Leave setup for now"; the way out itself posts from one, so only page loads.
+  if (request.method === "GET" && pathname.startsWith("/onboarding") && request.cookies.has(setupLaterCookie)) {
+    response.cookies.delete(setupLaterCookie);
+  }
   return response;
 }
 

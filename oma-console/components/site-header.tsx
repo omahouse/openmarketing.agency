@@ -14,7 +14,7 @@ export function SiteHeader() {
       <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4 px-6 py-4">
         <Brand href="/" />
         <nav className="flex items-center gap-4 text-sm">
-          <Link href="/dashboard" className="opacity-70 transition hover:opacity-100">
+          <Link href="/campaigns" className="opacity-70 transition hover:opacity-100">
             Dashboard
           </Link>
           <Link href="/users" className="opacity-70 transition hover:opacity-100">

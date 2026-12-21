@@ -73,7 +73,7 @@ test("the rail puts the brand and the playbook under Brand, and the assets agent
   assert.equal(at("/previews/launch/hero"), "Assets");
   assert.equal(at("/workspace/agents/writer"), "Campaigns");
   assert.equal(at("/campaigns/launch"), "Campaigns");
-  assert.equal(at("/dashboard"), "Campaigns");
+  assert.equal(at("/campaigns"), "Campaigns");
   assert.equal(at("/settings/channels"), "Settings");
   assert.equal(at("/brandnew"), undefined);
 });
@@ -229,7 +229,7 @@ test("Brand · Assets shows the colours, the saved files and the owner's uploads
 
 test("the rail's brand button shows the company's icon, or the name's first letter without one", async (t) => {
   const require = createRequire(import.meta.url);
-  stub(t, require.resolve("next/navigation"), { usePathname: () => "/dashboard" });
+  stub(t, require.resolve("next/navigation"), { usePathname: () => "/campaigns" });
   const css = require.extensions[".css"];
   require.extensions[".css"] = () => {};
   t.after(() => { if (css) require.extensions[".css"] = css; else delete require.extensions[".css"]; });

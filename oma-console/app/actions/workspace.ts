@@ -41,7 +41,7 @@ export async function saveWorkspaceEdit(
   }
 
   const path = "/workspace/" + (collection === "brand-knowledge" ? "brands" : collection) + "/" + id;
-  revalidatePath("/dashboard");
+  revalidatePath("/campaigns");
   revalidatePath("/campaigns/[id]", "page");
   revalidatePath(path);
   redirect(path + (collection === "brand-knowledge" ? "?saved=knowledge" : "?saved=1"));
@@ -50,7 +50,7 @@ export async function saveWorkspaceEdit(
 function refreshCampaign(id: string) {
   if (!workspaceId.safeParse(id).success) return;
   revalidatePath("/campaigns/" + id);
-  revalidatePath("/dashboard");
+  revalidatePath("/campaigns");
 }
 
 async function runCampaignAction(
@@ -385,8 +385,8 @@ export async function saveStandaloneModelAction(
   if (result.models && !result.error) {
     completeAgentSetup(user.id);
     revalidatePath("/settings");
-    revalidatePath("/dashboard");
-    if (setup) redirect(isProjectSetupComplete(readProjectSetup(user.id)) ? "/dashboard" : "/onboarding", "replace");
+    revalidatePath("/campaigns");
+    if (setup) redirect(isProjectSetupComplete(readProjectSetup(user.id)) ? "/campaigns" : "/onboarding", "replace");
   }
   return result;
 }
