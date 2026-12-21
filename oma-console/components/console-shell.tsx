@@ -213,7 +213,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
         <div className="rail-top">
           <Link href="/home" className="rail-brand" aria-label="OMA home" onNavigate={close && (() => close("/home"))}>
             <OmaLogo size={36} name={false} className="rail-mark" />
-            <span className="rail-label rail-wordmark"><span>OMA</span> Console</span>
+            <span className="rail-label rail-wordmark"><span>OMA</span>Console</span>
           </Link>
           <span className="rail-rule" aria-hidden="true" />
           <div className="rail-group">
