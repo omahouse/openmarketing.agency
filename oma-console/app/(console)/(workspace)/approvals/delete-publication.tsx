@@ -1,13 +1,14 @@
 /**
  * Cancel for a publication that hasn't gone out: one approved but not sent yet, or one that failed. After the reviewer
  * confirms, it leaves the campaign with its publisher card, so it never goes out. OMA keeps it: History shows it and can
- * put it back. A draft that waits for approval is skipped instead (SkipDraft), with why if the owner says.
+ * put it back. A draft that waits for approval can be skipped (SkipDraft), with why if the owner says, or deleted here
+ * with no questions asked: Delete, which works the same way.
  */
 
 "use client";
 
 import { useTransition } from "react";
-import { Ban } from "lucide-react";
+import { Ban, Trash2 } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
@@ -23,9 +24,11 @@ const questions: Partial<Record<CampaignPublication["status"], string>> = {
   failed: "Cancel this post? OMA stops trying to send it. You can put it back from History.",
 };
 
-export function DeletePublication({ campaignId, publication, className = "cb wh q-cush", onDone, onError }: {
+export function DeletePublication({ campaignId, publication, className = "cb wh q-cush", verb = "Cancel", onDone, onError }: {
   campaignId: string; publication: Pick<CampaignPublication, "id" | "revision" | "status" | "deliveryState">;
   className?: string;
+  /** "Delete" for a draft still waiting in Approvals; "Cancel" for one already on its way. */
+  verb?: "Cancel" | "Delete";
   onDone: (message: string) => void;
   /** Says why it couldn't be deleted, where the detail shows its other problems; an empty message clears it. */
   onError: (message: string) => void;
@@ -34,7 +37,9 @@ export function DeletePublication({ campaignId, publication, className = "cb wh 
   if (!canDelete(publication)) return null;
 
   function remove() {
-    if (!window.confirm(questions[publication.status] ?? "Cancel this draft? It won’t go out. You can put it back from History.")) return;
+    const question = verb === "Delete" ? "Delete this draft? It won’t go out. You can put it back from History."
+      : questions[publication.status] ?? "Cancel this draft? It won’t go out. You can put it back from History.";
+    if (!window.confirm(question)) return;
     const form = new FormData();
     form.set("operation", "delete");
     form.set("revision", String(publication.revision));
@@ -43,10 +48,11 @@ export function DeletePublication({ campaignId, publication, className = "cb wh 
       const outcome = await updateCampaignPublicationAction(campaignId, publication.id, {}, form)
         .catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
       if (outcome.error) return onError(outcome.error);
-      onDone(outcome.message ?? "Cancelled. It won’t go out.");
+      onDone(outcome.message ?? (verb === "Delete" ? "Deleted. It won’t go out." : "Cancelled. It won’t go out."));
     });
   }
 
   return <button type="button" className={className} disabled={busy} onClick={remove}>
-    <Ban size={15} aria-hidden="true" />{busy ? "Cancelling…" : "Cancel"}</button>;
+    {verb === "Delete" ? <Trash2 size={15} aria-hidden="true" /> : <Ban size={15} aria-hidden="true" />}
+    {busy ? (verb === "Delete" ? "Deleting…" : "Cancelling…") : verb}</button>;
 }

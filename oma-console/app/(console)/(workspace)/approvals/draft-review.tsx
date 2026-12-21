@@ -266,9 +266,11 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     </div>}
     {pending && <div className="ap-acts">
       {rationale && <button type="button" className="qb" onClick={() => setWhy(!why)} aria-expanded={why}>Why this one?</button>}
-      {canEditCopy(publication) && !dirty && <Link className="cb wh q-cush ml" href={draftEditorPath(campaignId, id, "approvals")}>
+      {canDelete(publication) && <DeletePublication verb="Delete" campaignId={campaignId} publication={publication} className="cb wh q-cush ml"
+        onDone={onDone} onError={setError} />}
+      {canEditCopy(publication) && !dirty && <Link className={"cb wh q-cush" + (canDelete(publication) ? "" : " ml")} href={draftEditorPath(campaignId, id, "approvals")}>
         <Pencil size={15} aria-hidden="true" />Edit</Link>}
-      {content.text && <button type="button" className={"cb wh q-cush" + (canEditCopy(publication) && !dirty ? "" : " ml")} onClick={() => setAsking(!asking)}
+      {content.text && <button type="button" className={"cb wh q-cush" + ((canEditCopy(publication) && !dirty) || canDelete(publication) ? "" : " ml")} onClick={() => setAsking(!asking)}
         aria-expanded={asking}><MessageSquare size={15} aria-hidden="true" />Ask for changes</button>}
       {publication.needsConnection ? <ConnectToApprove item={publication} campaignId={campaignId} className="cb wh q-cush" />
         // Approving as it is would be refused once its time expired; Post now is the reviewer's explicit choice.

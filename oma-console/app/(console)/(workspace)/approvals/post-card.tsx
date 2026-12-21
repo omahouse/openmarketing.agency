@@ -1,7 +1,8 @@
 /**
  * One card on the Approvals board: a post the way its platform will show it, with where it goes, its campaign and
  * whether it waits for a yes or is blocked; why OMA wrote it; when it goes out; and Edit and Approve. A blocked card
- * has a dashed red edge, says in red why it can't go out, and offers what fixes it. A task that stopped for an answer
+ * has a dashed red edge, says in red why it can't go out, and offers what fixes it. A draft waiting for a yes can be
+ * deleted from its card. A task that stopped for an answer
  * is a card too. Clicking a card opens it in the chat beside the page; its edge pulses blue while it is open there.
  */
 
@@ -23,6 +24,7 @@ import { draftPlace, threadBreak } from "@/lib/draft-identity";
 import { platformName, sentListing } from "@/lib/publication-labels";
 
 import { approvedLine, approvesOnCard, blockedLine, cardState, cardWhen, fixLabel, isSubmission, type Row } from "./queue";
+import { canDelete, DeletePublication } from "./delete-publication";
 import { answersOnCard, TaskAnswer } from "./task-answer";
 
 const stateWords = { approval: "Needs approval", blocked: "Blocked", ready: "Ready to post", linked: "" } as const;
@@ -67,6 +69,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
 }) {
   const state = cardState(row);
   const { approve, busy, error } = useCardApprove(row, onDone);
+  const [deleteError, setDeleteError] = useState("");
   const item = row.type === "task" ? null : row.entry.publication;
   const campaign = row.type === "task" ? row.task.campaign : { id: row.entry.campaignId, name: row.entry.campaignName };
   const agent = row.type === "task" ? (row.task.assignee ? agentDisplayName({ id: row.task.assignee, name: row.task.assignee }) : "A task") : "";
@@ -123,6 +126,8 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
         {when && <><Clock size={13} strokeWidth={1.8} aria-hidden="true" /><span suppressHydrationWarning>{when}</span></>}
         <span className="apx-buttons">
           {state === "approval" && <>
+            {item && row.type === "draft" && canDelete(item) && <DeletePublication verb="Delete" className="apx-soft"
+              campaignId={row.entry.campaignId} publication={item} onDone={onDone} onError={setDeleteError} />}
             {item && row.type !== "task" && canEditCopy(item)
               ? <Link className="apx-soft" href={draftEditorPath(row.entry.campaignId, item.id, "approvals")}>Edit</Link>
               : <button type="button" className="apx-soft" onClick={onOpen}>Edit</button>}
@@ -144,7 +149,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
             <button type="button" className={row.type === "task" && answersOnCard(row.task) ? "apx-soft" : "apx-ink"} onClick={onOpen}>{fixLabel(row)}</button>}
         </span>
       </footer>
-      {error && <p role="alert" className="ds-problem">{error}</p>}
+      {(error || deleteError) && <p role="alert" className="ds-problem">{error || deleteError}</p>}
     </article>
   );
 }
