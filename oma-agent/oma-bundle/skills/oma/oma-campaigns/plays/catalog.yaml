@@ -49,8 +49,8 @@ plays:
     core_channels:
       - directories
       - inbox
-    optional_channels:
       - github
+    optional_channels:
       - analytics
     human_posted: []
     api_posts_only: []
