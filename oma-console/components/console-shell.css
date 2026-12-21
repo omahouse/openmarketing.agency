@@ -12,9 +12,11 @@
 /* The calm sea under every page sits behind the rail, the page and the chat. */
 .workbench-sea { z-index: 0; }
 
-/* The rail: a 48px white strip of 22px line icons down the left edge, opening to show their names while the pointer is
-   over it. OMA's logo sits at the top; the current page's icon sits on a soft pill, in ink, the rest in grey. Channels,
-   Settings and the account sit at the bottom, under a hairline. */
+/* The sidebar: closed, a 48px white strip of 22px line icons down the left edge; open, 183px with their names and the
+   group titles "Win customers" and "Set up". OMA's logo sits at the top, Channels, Settings, Need help? and the account
+   at the bottom. The page you are on is in ink, on a warm pill while the sidebar is open. */
+.workbench { --workbench-rail-open: 183px; }
+.workbench[data-sidebar-open] { --workbench-rail: var(--workbench-rail-open); }
 .rail {
   position: fixed;
   z-index: 30;
@@ -24,123 +26,149 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
+  justify-content: space-between;
   width: calc(var(--workbench-rail) + 1px);
-  padding: 12px 6px 10px;
+  padding-top: 4px;
   overflow: hidden;
   border-right: 1px solid #ededed;
   background: #fff;
-  color: #5f6b73;
+  color: #6b7680;
   font-family: Figtree, system-ui, sans-serif;
   font-size: 14px;
   line-height: normal;
-  transition: width 0.22s ease, box-shadow 0.22s ease;
+  transition: width 0.22s ease;
 }
-.rail:hover, .rail:focus-within, .rail.rail-open { width: 232px; box-shadow: 0 12px 40px rgba(20, 36, 46, 0.1); }
-.rail-label { opacity: 0; white-space: nowrap; transition: opacity 0.15s ease; }
-.rail:hover .rail-label, .rail:focus-within .rail-label, .rail.rail-open .rail-label { opacity: 1; }
+.rail-top { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; padding: 6px; overflow-y: auto; scrollbar-width: none; }
+.rail-top::-webkit-scrollbar { display: none; }
+.rail-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Closed, only the icons show: the names and titles step out of the way. */
+.workbench:not([data-sidebar-open]) > .rail :is(.rail-label, .rail-title) { display: none; }
 
 .rail-brand {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  height: 36px;
-  margin-bottom: 12px;
-  border-radius: 10px;
-  color: #0a2530;
+  gap: 10px;
+  align-self: stretch;
+  padding: 6px 0;
+  border-radius: 6px;
   text-decoration: none;
 }
 .rail-brand:focus-visible { outline: 2px solid #191919; outline-offset: 2px; }
-/* The logo is 32px, centred in the 36px column the icons use. */
-.rail-mark { flex: none; padding: 2px; }
-.rail-mark img { box-shadow: 0 2px 6px rgba(13, 89, 120, 0.22); }
-.rail-wordmark { color: #0a2530; font-size: 17px; font-weight: 800; letter-spacing: 0.02em; }
+.rail-mark { display: flex; flex: none; }
+.rail-mark img { border-radius: 9px; }
+.rail-wordmark { color: #14232e; font-size: 16px; font-weight: 600; }
+.rail-wordmark span { margin-right: 5px; color: #808080; }
+/* Closed, a short hairline sits under the logo; open, the group's title takes its place. */
+.rail-rule { display: block; flex: none; width: 13px; height: 1px; background: #ececef; }
+.workbench[data-sidebar-open] > .rail .rail-rule, .rail.rail-open .rail-rule { display: none; }
 
-.rail-rule {
-  display: block;
-  flex: none;
-  height: 1px;
-  margin: 6px 4px;
-  background: #efede9;
-}
-
-.rail-group { display: flex; flex-direction: column; gap: 2px; }
-/* Channels, Settings and the account sit at the bottom of the strip, under a hairline. */
-.rail-group[data-group="end"] { margin-top: auto; padding-top: 10px; }
-.rail-group[data-group="end"] > .rail-rule { display: block; margin-top: 0; }
+.rail-group { display: flex; flex-direction: column; gap: 4px; align-self: stretch; }
+.rail-foot { flex: none; padding: 16px 6px 6px; }
+.rail-title { margin: 0; padding: 4px 0 2px 10px; overflow: hidden; color: #808080; font-size: 12.5px; font-weight: 500; line-height: normal; white-space: nowrap; }
 
 .rail-item {
   position: relative;
   display: flex;
   flex: none;
   align-items: center;
-  gap: 6px;
-  height: 38px;
-  border-radius: 10px;
-  color: #5f6b73;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 21px;
-  text-decoration: none;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.rail-item:hover { background: #f6f4f0; color: #14232e; }
-.rail-item:focus-visible { outline: 2px solid #191919; outline-offset: -2px; }
-.rail-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 38px; }
-.rail-item[aria-current] { background: #eef4f7; color: #0a2530; }
-.rail-item[aria-current]:hover { background: #e6eff3; }
-.rail-item[aria-current] .rail-label { font-weight: 600; }
-
-.rail-account {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  height: 44px;
-  margin-top: 6px;
-  padding-right: 2px;
-  border-top: 1px solid #efede9;
-  padding-top: 8px;
-}
-.rail-avatar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin: 0 4px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, var(--harbor-sky-top) 0%, var(--harbor-sky) 100%);
-  color: var(--harbor-sky-ink);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-}
-.rail-who { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
-.rail-email { min-width: 0; overflow: hidden; color: #14232e; font-size: 13px; font-weight: 600; text-overflow: ellipsis; }
-.rail-who small { color: #8a949b; font-size: 11.5px; font-weight: 500; }
-.rail-signout { flex: none; }
-.rail-signout button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
+  gap: 4px;
+  width: 100%;
+  height: 36px;
+  box-sizing: border-box;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: none;
-  color: #5f6b73;
+  color: #6b7680;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: normal;
+  text-align: left;
+  text-decoration: none;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
-.rail-signout button:hover { background: #f6f4f0; color: #14232e; }
-.rail-signout button:focus-visible { outline: 2px solid #191919; outline-offset: -2px; }
+.workbench:not([data-sidebar-open]) > .rail .rail-item { width: 36px; border-radius: 8px; }
+.rail-item:hover { background: #f6f4f0; color: #14232e; }
+.rail-item:focus-visible { outline: 2px solid #191919; outline-offset: -2px; }
+.rail-icon { display: flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; }
+.rail-item .rail-label { flex: 1; }
+.rail-item[aria-current] { color: #14232e; }
+.rail-item[aria-current] .rail-label { font-weight: 600; }
+.workbench[data-sidebar-open] > .rail .rail-item[aria-current], .rail.rail-open .rail-item[aria-current] { background: #f4f2ee; }
 
-/* Pages sit to the right of the closed rail; the open rail floats over them. */
-.workbench-stage { position: relative; z-index: 1; min-width: 0; padding-left: calc(var(--workbench-rail) + 1px); }
+.rail-account { position: relative; }
+.rail-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: #d1d1e2;
+  color: #191970;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+/* The account's menu opens above its row, with the email and Sign out. */
+.rail-menu {
+  position: fixed;
+  z-index: 40;
+  bottom: 52px;
+  left: 8px;
+  width: 220px;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid #ece9e4;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 20px -6px rgba(27, 27, 34, 0.12), 0 1px 2px rgba(27, 27, 34, 0.06);
+}
+.rail.rail-open .rail-menu { position: absolute; bottom: 42px; left: 0; }
+.rail-menu p { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 8px 10px 10px; border-bottom: 1px solid #f0ede8; }
+.rail-menu b { color: #14232e; font-size: 14px; font-weight: 600; }
+.rail-menu span { overflow: hidden; color: #6b7680; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.rail-menu button {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; margin-top: 4px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: none; color: #14232e; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.rail-menu button:hover { background: #f6f4f0; }
+.rail-menu button:focus-visible { outline: 2px solid #191919; outline-offset: -2px; }
+
+/* The handle on the sidebar's edge: a soft grey bar half way down that opens and closes it. */
+.rail-handle {
+  position: fixed;
+  z-index: 31;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--workbench-rail) - 10px);
+  width: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: left 0.22s ease;
+}
+.rail-handle span {
+  position: absolute;
+  top: calc(50% - 25px);
+  left: 15px;
+  width: 5px;
+  height: 49px;
+  border-radius: 2px;
+  background: #bfbfbf;
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+.rail-handle:hover span { opacity: 1; }
+.rail-handle:focus-visible { outline: none; }
+.rail-handle:focus-visible span { opacity: 1; outline: 2px solid #191919; outline-offset: 2px; }
+
+/* Pages sit to the right of the sidebar, open or closed. */
+.workbench-stage { position: relative; z-index: 1; min-width: 0; padding-left: calc(var(--workbench-rail) + 1px); transition: padding-left 0.22s ease; }
 .workbench-bar { display: none; }
 
 .workbench-content, .workbench-single { scroll-margin-top: var(--workbench-header); }
@@ -262,7 +290,7 @@
 
 @media (max-width: 1000px) {
   .workbench { --workbench-header: 58px; }
-  .workbench > .rail { display: none; }
+  .workbench > :is(.rail, .rail-handle) { display: none; }
   .workbench-stage { padding-left: 0; }
   .workbench-bar {
     position: sticky;
@@ -313,6 +341,7 @@
 }
 .workbench-drawer .rail-brand { padding-right: 48px; }
 .workbench-drawer .rail { padding-top: 16px; }
+.workbench-drawer .rail-top { align-items: stretch; }
 
 /* Give the transcript and composer room to scroll when the keyboard or a short window reduces space. */
 @media (max-height: 34rem) {
@@ -326,7 +355,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-slot="sheet-overlay"], [data-slot="sheet-content"] { animation-duration: 0s; }
-  .rail, .rail-label, .workbench-chat-fold { transition: none; }
+  .rail, .rail-handle, .workbench-stage, .workbench-chat-fold { transition: none; }
   .workbench-chat-fold { animation: none !important; }
 }
 .workbench-chat-toast {

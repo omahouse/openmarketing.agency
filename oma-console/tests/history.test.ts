@@ -105,8 +105,8 @@ test("OMA's own cards stay out of History: an older OMA's rows about them don't 
   }
 });
 
-test("History has its place on the rail", () => {
-  assert.equal(railDestinationOf("/history")?.label, "History");
+test("History is left out of the sidebar, as the design draws it; its page stays at /history", () => {
+  assert.equal(railDestinationOf("/history"), undefined);
 });
 
 test("an owner's drop reads as their choice, not as OMA giving up", () => {

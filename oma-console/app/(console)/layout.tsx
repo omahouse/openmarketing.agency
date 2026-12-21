@@ -6,6 +6,7 @@ import { ConsoleShell } from "@/components/console-shell";
 import { Loading } from "@/components/ui";
 import { OwnerTimeZoneSeed } from "@/components/owner-time-zone-seed";
 import { chatMinimizedCookie } from "@/lib/chat-panel";
+import { railOpenCookie } from "@/lib/console-rail";
 import { requireUser } from "@/lib/dal";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
 import { onboardingStep } from "@/lib/server/onboarding-gate";
@@ -29,6 +30,7 @@ async function AuthenticatedConsole({ children, conversation }: Props) {
     <ConsoleShell
       email={user.email}
       chatMinimized={chatMinimized}
+      railOpen={jar.get(railOpenCookie)?.value === "1"}
       conversation={<Suspense fallback={<Loading label="Loading chat…" />}>{conversation}</Suspense>}
     >
       <OwnerTimeZoneSeed />

@@ -1,8 +1,8 @@
-/** Provides the slim object rail that every console page sits beside, and a responsive conversation panel. */
+/** Provides the sidebar that every console page sits beside, open or closed to its icons, and a responsive conversation panel. */
 
 "use client";
 
-import { createContext, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CircleAlert, LogOut, Menu, MessageSquare, PanelLeft, X } from "lucide-react";
@@ -18,7 +18,7 @@ import { OmaLogo } from "@/components/oma-logo";
 import { useApprovalsWaiting } from "@/components/use-approvals-waiting";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
 import { greetingName } from "@/lib/greeting-name";
-import { railDestinationOf, railGroups, type RailId } from "@/lib/console-rail";
+import { railDestinationOf, railGroups, railOpenCookieValue, type RailId } from "@/lib/console-rail";
 import "./console-shell.css";
 
 /**
@@ -29,26 +29,45 @@ const sideChat: CampaignChat = {
   crew: [], expanded: false, toggleExpanded: () => undefined, fixed: true, heading: "Ask OMA", agentName: "OMA", face: "lead", history: true,
 };
 
-/** The rail's icons, drawn as in the design: 22px line glyphs, the current page's in ink. */
-const drawn: Partial<Record<RailId, OmaIconName>> = {
+/** The sidebar's icons, drawn as in the design: 22px line glyphs, the current page's in ink. */
+const drawn: Record<RailId, OmaIconName> = {
   home: "railChat", campaigns: "railCampaigns", approvals: "railApprovals", calendar: "railCalendar", brand: "railBrand",
   channels: "railMention", settings: "railSettings",
-};
-/** Destinations the design has no glyph for keep their own, at the rail's size and weight. */
-const icons: Partial<Record<RailId, ReactNode>> = {
-  home: <>
-    <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
-    <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-  </>,
-  history: <><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></>,
 };
 
 function RailGlyph({ id, waiting }: { id: RailId; waiting?: boolean }) {
   // Approvals wears its red dot only while a draft, a reply or a blocker waits there.
-  const name = id === "approvals" && !waiting ? "railApprovalsQuiet" : drawn[id];
-  if (name) return <OmaIcon name={name} />;
-  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round"
-    strokeLinejoin="round" aria-hidden="true">{icons[id]}</svg>;
+  return <OmaIcon name={id === "approvals" && !waiting ? "railApprovalsQuiet" : drawn[id]} />;
+}
+
+/** The account row: a round initial and the person's name; it opens a small menu with their email and Sign out. */
+function RailAccount({ email }: { email: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", escape); };
+  }, [open]);
+  const name = greetingName(email) ?? email;
+  return (
+    <div className="rail-account" ref={box}>
+      <button type="button" className="rail-item" aria-expanded={open} aria-haspopup="menu" title={email}
+        onClick={() => setOpen(!open)}>
+        <span className="rail-icon"><span className="rail-avatar" aria-hidden="true">{email[0].toUpperCase()}</span></span>
+        <span className="rail-label">{name}</span>
+      </button>
+      {open && <div className="rail-menu" role="menu">
+        <p><b>{name}</b><span>{email}</span></p>
+        <form action={logoutAction}>
+          <button type="submit" role="menuitem"><LogOut size={16} aria-hidden="true" />Sign out</button>
+        </form>
+      </div>}
+    </div>
+  );
 }
 
 // Pages that carry the open chat along when the user moves to them.
@@ -58,6 +77,8 @@ type ConsoleProps = {
   email?: string; children: ReactNode; conversation?: ReactNode;
   /** The user folded the chat away last time, as the layout read it from the cookie. */
   chatMinimized?: boolean;
+  /** The user left the sidebar open last time, as the layout read it from the cookie. */
+  railOpen?: boolean;
 };
 export const ChatErrorToastContext = createContext<(message: string) => void>(() => {});
 
@@ -97,7 +118,7 @@ function PathAwareConsole(props: ConsoleProps) {
     chatLinked={Boolean(chat) || showSetup} chatRequest={chat ?? (showSetup ? "setup" : null)} />;
 }
 
-function ConsoleFrame({ email, children, conversation, chatMinimized, pathname, search = "", selectedChat, chatLinked, chatRequest = null }: ConsoleProps & {
+function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, pathname, search = "", selectedChat, chatLinked, chatRequest = null }: ConsoleProps & {
   pathname: string;
   /** The page's query string, carried to the chat page so it can come back to the same view. */
   search?: string;
@@ -109,6 +130,12 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, pathname, 
   const [navigationPath, setNavigationPath] = useState<string>();
   const [mobilePane, setMobilePane] = useState<{ pathname: string; chat: boolean }>();
   const [minimized, setMinimized] = useState(Boolean(chatMinimized));
+  // The sidebar opens to its names and closes to its icons with the handle on its edge, and stays as the person left it.
+  const [sidebarOpen, setSidebarOpen] = useState(Boolean(railOpen));
+  function toggleSidebar() {
+    setSidebarOpen(!sidebarOpen);
+    document.cookie = railOpenCookieValue(!sidebarOpen);
+  }
   const chatPage = pathname === chatPagePath;
   const [seenRequest, setSeenRequest] = useState(chatRequest);
   if (chatRequest !== seenRequest) {
@@ -160,47 +187,67 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, pathname, 
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
+  // Need help? opens the chat beside the page, where OMA answers; where there is none, it goes to the chat's own page.
+  const helpInPlace = hasConversation && !chatPage;
+  function openHelp() {
+    fold(false);
+    setMobilePane({ pathname, chat: true });
+  }
+
   function navigation(close?: (destination: string) => void) {
+    const item = ({ id, href, label }: { id: RailId; href: string; label: string }) => {
+      const current = href === active?.href;
+      return (
+        <Link key={href} className="rail-item"
+          href={selectedChat && !chatless.has(href) ? { pathname: href, query: { chat: selectedChat } } : href}
+          onNavigate={close && (() => close(href))} title={label}
+          aria-current={current ? (pathname === href ? "page" : "location") : undefined}>
+          <span className="rail-icon"><RailGlyph id={id} waiting={approvalsWaiting} /></span>
+          <span className="rail-label">{label}</span>
+        </Link>
+      );
+    };
+    const [main, setup] = railGroups;
     return (
       <>
-        <Link href="/home" className="rail-brand" aria-label="OMA home" onNavigate={close && (() => close("/home"))}>
-          <OmaLogo size={32} name={false} className="rail-mark" />
-          <span className="rail-label rail-wordmark">OMA</span>
-        </Link>
-        {railGroups.map((group, index) => (
-          <div key={group[0].href} className="rail-group" data-group={group.at(-1)?.id === "settings" ? "end" : undefined}>
-            {index > 0 && <span className="rail-rule" aria-hidden="true" />}
-            {group.map(({ id, href, label }) => {
-              const current = href === active?.href;
-              return (
-                <Link key={href} className="rail-item"
-                  href={selectedChat && !chatless.has(href) ? { pathname: href, query: { chat: selectedChat } } : href}
-                  onNavigate={close && (() => close(href))}
-                  aria-current={current ? (pathname === href ? "page" : "location") : undefined}>
-                  <span className="rail-icon"><RailGlyph id={id} waiting={approvalsWaiting} /></span>
-                  <span className="rail-label">{label}</span>
-                </Link>
-              );
-            })}
+        <div className="rail-top">
+          <Link href="/home" className="rail-brand" aria-label="OMA home" onNavigate={close && (() => close("/home"))}>
+            <OmaLogo size={36} name={false} className="rail-mark" />
+            <span className="rail-label rail-wordmark"><span>OMA</span> App</span>
+          </Link>
+          <span className="rail-rule" aria-hidden="true" />
+          <div className="rail-group">
+            <p className="rail-title">{main.title}</p>
+            {main.items.map(item)}
           </div>
-        ))}
-        {email && <div className="rail-account">
-          <span className="rail-avatar" aria-hidden="true">{email[0].toUpperCase()}</span>
-          <span className="rail-label rail-who"><span className="rail-email" title={email}>{email}</span><small>Signed in</small></span>
-          <form action={logoutAction} className="rail-label rail-signout">
-            <button type="submit" aria-label="Sign out" title="Sign out"><LogOut size={16} aria-hidden="true" /></button>
-          </form>
-        </div>}
+        </div>
+        <div className="rail-group rail-foot">
+          <p className="rail-title">{setup.title}</p>
+          {setup.items.map(item)}
+          {helpInPlace && !close
+            ? <button type="button" className="rail-item" title="Need help?" onClick={openHelp}>
+              <span className="rail-icon"><OmaIcon name="railHelp" /></span><span className="rail-label">Need help?</span>
+            </button>
+            : <Link className="rail-item" href="/home" title="Need help?" onNavigate={close && (() => close("/home"))}>
+              <span className="rail-icon"><OmaIcon name="railHelp" /></span><span className="rail-label">Need help?</span>
+            </Link>}
+          {email && <RailAccount email={email} />}
+        </div>
       </>
     );
   }
 
   return (
-    <div className="workbench" data-chat-open={chatOpen} data-chat-minimized={hasConversation && folded}
+    <div className="workbench" data-sidebar-open={sidebarOpen || undefined} data-chat-open={chatOpen} data-chat-minimized={hasConversation && folded}
       data-chat-page={hasConversation && chatPage || undefined}>
       {/* The calm sea along the bottom of every page, its lighthouse at the right, under a pale sky. */}
       <Sea horizon={36} calm className="workbench-sea" />
       <nav className="rail" aria-label="Main">{navigation()}</nav>
+      {/* The handle on the sidebar's edge opens it to its names and closes it to its icons. */}
+      <button type="button" className="rail-handle" onClick={toggleSidebar} aria-expanded={sidebarOpen}
+        aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"} title={sidebarOpen ? "Close sidebar" : "Open sidebar"}>
+        <span aria-hidden="true" />
+      </button>
       <div className="workbench-stage">
         <header className="workbench-bar">
           <div className="workbench-location">
