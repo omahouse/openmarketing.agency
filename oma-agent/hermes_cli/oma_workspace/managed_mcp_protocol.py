@@ -13,6 +13,11 @@ from . import external_mcp
 from .managed_mcp import API_APPS, Upstream, authorize, authorize_external
 
 MAX_BODY = 4 * 1024 * 1024
+# MCP Apps (io.modelcontextprotocol/ui): tools/list already carries each tool's `_meta.ui`; the gateway
+# also forwards `resources/read` for `ui://` URIs so the agent can render an upstream app's widget.
+APPS_EXTENSION = "io.modelcontextprotocol/ui"
+APPS_CLIENT_SETTINGS = {"mimeTypes": ["text/html;profile=mcp-app"]}
+MAX_RESOURCE_URI = 2048
 
 
 class _BoundedStream(httpx2.AsyncByteStream):
@@ -47,10 +52,12 @@ async def _invoke(endpoint: Upstream, method: str, params: dict) -> dict:
                                       timeout=httpx2.Timeout(endpoint.timeout - 5, connect=10),
                                       event_hooks={"response": [_check_response]}) as client:
             async with streamable_http_client(endpoint.url, http_client=client, max_sse_event_size=MAX_BODY) as streams:
-                async with ClientSession(*streams[:2]) as session:
+                async with ClientSession(*streams[:2], extensions={APPS_EXTENSION: APPS_CLIENT_SETTINGS}) as session:
                     await session.initialize()
                     if method == "tools/list":
                         return await _list_tools(session)
+                    elif method == "resources/read":
+                        result = await session.read_resource(params["uri"])
                     else:
                         result = await session.call_tool(params["name"], params.get("arguments"))
                     return result.model_dump(mode="json", by_alias=True, exclude_none=True)
@@ -98,10 +105,12 @@ def dispatch(endpoint: Upstream | None, request, *, external=None, local=None) -
     if method == "initialize":
         offered = params.get("protocolVersion")
         result = {"protocolVersion": offered if offered in ("2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28")
-                  else types.LATEST_PROTOCOL_VERSION, "capabilities": {"tools": {}},
+                  else types.LATEST_PROTOCOL_VERSION, "capabilities": _capabilities(endpoint),
                   "serverInfo": {"name": "OMA External MCP" if external else "OMA Managed Apps", "version": "1"}}
     elif method == "ping":
         result = {}
+    elif method == "resources/read":
+        return _read_ui_resource(endpoint, ident, params)
     elif method in ("tools/list", "tools/call"):
         if method == "tools/call" and (not isinstance(params.get("name"), str)
                                        or not isinstance(params.get("arguments", {}), dict)):
@@ -127,6 +136,24 @@ def dispatch(endpoint: Upstream | None, request, *, external=None, local=None) -
             return 200, _error(ident, -32000, "The managed app MCP call did not return a result; check the app before retrying writes.")
     else:
         return 200, _error(ident, -32601, "Unsupported managed MCP method")
+    return 200, {"jsonrpc": "2.0", "id": ident, "result": result}
+
+
+def _capabilities(endpoint: Upstream | None) -> dict:
+    # Only an upstream app route can serve a `ui://` resource; local and External routes cannot.
+    return {"tools": {}, "extensions": {APPS_EXTENSION: {}}} if endpoint is not None else {"tools": {}}
+
+
+def _read_ui_resource(endpoint: Upstream | None, ident, params: dict) -> tuple[int, dict]:
+    uri = params.get("uri")
+    if not isinstance(uri, str) or not uri.startswith("ui://") or len(uri) > MAX_RESOURCE_URI:
+        return 200, _error(ident, -32602, "Only ui:// app resources can be read through this route")
+    if endpoint is None:
+        return 200, _error(ident, -32601, "This route serves no app resources")
+    try:
+        result = anyio.run(_invoke, endpoint, "resources/read", {"uri": uri})
+    except Exception:
+        return 200, _error(ident, -32000, "The managed app did not return the app resource.")
     return 200, {"jsonrpc": "2.0", "id": ident, "result": result}
 
 

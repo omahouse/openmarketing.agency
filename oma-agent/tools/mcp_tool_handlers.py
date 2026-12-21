@@ -18,6 +18,7 @@ from tools.ansi_strip import strip_unicode_tags, strip_unicode_tags_deep
 from tools.thread_context import capture_thread_callbacks
 from tools.mcp_tool_common import _exc_str, _sanitize_error, exact_mcp_identifier, mcp_field, _core
 from tools import mcp_tool_loop as _loop
+from tools import mcp_tool_apps as _apps
 from tools.mcp_tool_content import (
     _MCP_HARD_RESULT_CAP_CHARS, _cache_mcp_audio_block, _cache_mcp_image_block, _mcp_result_with_native_images,
     _render_mcp_dropped_block_notice, _render_mcp_resource_block, _strip_reserved_meta_keys,
@@ -856,6 +857,14 @@ async def _tool_call_scope(server, parallel: bool, turn_callbacks: tuple):
     yield
 
 
+def _record_app_call(server, server_name: str, tool_name: str, args: dict, raw_result: list, call_id: str,
+                     text: str, for_model: bool) -> None:
+    """MCP Apps: store the app record of a successful model tool call (its *text* is left as is). A
+    direct caller (a plugin's ``ctx.call_mcp``) runs inside another tool's call id and records nothing."""
+    if for_model and raw_result and call_id and not _result_is_error(text):
+        _apps.record_tool_call(server, server_name, tool_name, args, raw_result[0], call_id)
+
+
 def _make_tool_handler(server_name: str, tool_name: str, tool_timeout: float, *, native_images: bool = False):
     """Sync handler (``handler(args_dict, **kwargs)``) calling an MCP tool via the background loop. Always a JSON
     string, except with ``native_images`` (the registry handler the agent loop dispatches): a result carrying
@@ -914,6 +923,9 @@ def _make_tool_handler(server_name: str, tool_name: str, tool_timeout: float, *,
         # to_thread executor that carries neither contextvars nor threading.local, so the
         # per-thread prompt callbacks travel next to the contextvars snapshot.
         turn_callbacks = capture_thread_callbacks()
+        # The MCP Apps record is keyed by the model's tool call; the raw result feeds it, never the model.
+        app_call_id = _apps.current_tool_call_id()
+        raw_result: list = []
 
         async def _call(still_cleared: bool):
             async with _tool_call_scope(server, parallel, turn_callbacks), _track_inflight_rpc(
@@ -925,6 +937,7 @@ def _make_tool_handler(server_name: str, tool_name: str, tool_timeout: float, *,
             if getattr(server, "_mark_session_proven", None) is not None:  # round-trip done: transport healthy
                 server._mark_session_proven()
             image_paths.clear()
+            raw_result[:] = [result]
             return _render_call_tool_result(result, server_name, image_paths, for_model=native_images)
 
         def _on_failure(exc):
@@ -951,6 +964,7 @@ def _make_tool_handler(server_name: str, tool_name: str, tool_timeout: float, *,
         if isinstance(text, _RefusedRetry) and all(_never_reached_server(exc) for exc in failures):
             for charge in booked:  # refused, and no earlier attempt reached the server: nothing ran
                 charge.refund()
+        _record_app_call(server, server_name, tool_name, args, raw_result, app_call_id, text, native_images)
         # Off the MCP loop on purpose: image prep is CPU work (bounded vision pool) that must not stall other servers' I/O.
         return _mcp_result_with_native_images(text, image_paths) if native_images and not _result_is_error(text) else text
     return _handler
