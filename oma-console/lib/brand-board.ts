@@ -45,6 +45,15 @@ export function darkColor(hex: string) {
   return Boolean(value && value.l < 0.6);
 }
 
+/** The brand's own pale tint for a light panel: its lightest colour that isn't plain white or grey. */
+export function washColor(palette: ReadonlyArray<readonly [string, string]>) {
+  const pale = palette.flatMap(([, hex]) => {
+    const value = hsl(hex);
+    return value && value.l >= 0.85 && value.l < 0.985 && value.s >= 0.15 ? [{ hex, l: value.l }] : [];
+  });
+  return pale.sort((a, b) => b.l - a.l)[0]?.hex;
+}
+
 /** A typeface's name from its saved file: `fonts/archivo-latin.woff2` reads "Archivo". */
 export function fontName(file: string) {
   const stem = file.split("/").at(-1)?.replace(/\.[a-z0-9]+$/i, "") ?? "";

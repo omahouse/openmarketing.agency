@@ -15,7 +15,7 @@ import { deleteAsset, listPreviews, validPreviewName } from "../../previews";
 import { defineTool, McpToolError, refreshConsole, type ToolArea } from "../registry";
 
 const SAVE_ACTION = "action:app/actions/workspace.ts#saveWorkspaceEdit";
-const RECORD_PAGE = "page:app/(console)/(workspace)/workspace/[collection]/[id]/page.tsx";
+const BRAND_PAGE = "page:app/(console)/(workspace)/brand/page.tsx";
 /** Files up to this size come back base64-encoded when asked; larger ones are described with their Console path. */
 export const MAX_INLINE_FILE_BYTES = 512 * 1024;
 
@@ -40,7 +40,8 @@ function points(items: BrandPoint[]) {
   return items.map(({ lead, text }) => ({ ...(lead && { lead }), text: toString(text).trim() }));
 }
 
-const recordPath = (collection: "brands" | "playbooks", id: string) => "/workspace/" + collection + "/" + id;
+/** Where Console shows a record: the brand on Brand · Overview, a playbook on Brand · Playbook. */
+const recordPath = (collection: "brands" | "playbooks") => collection === "brands" ? "/brand" : "/brand/playbook";
 
 const readBrand = defineTool({
   name: "read_brand",
@@ -50,7 +51,7 @@ const readBrand = defineTool({
     + "Pass brand.revision to update_brand and brand.knowledgeRevision to update_brand_knowledge.",
   access: "read",
   input: { brand_id: brandIdInput.optional().describe("Brand id; omit for the brand every campaign shares.") },
-  covers: ["page:app/(console)/(workspace)/brand/page.tsx", RECORD_PAGE],
+  covers: [BRAND_PAGE, "page:app/(console)/(workspace)/brand/channels/page.tsx"],
   run: async (input) => {
     const records = await workspaceRecords();
     const brand = findBrand(records, input.brand_id);
@@ -73,7 +74,7 @@ const readBrand = defineTool({
       playbooks: playbooks.map(({ id, name, description }) => ({ id, name, description })),
       campaigns: campaigns.map(({ id, name, lifecycleState, mode }) => ({ id, name, lifecycleState: lifecycleState ?? null, mode: mode ?? null })),
       otherBrands: records.brands.filter(({ id }) => id !== brand.id).map(({ id, name }) => ({ id, name })),
-      consolePath: recordPath("brands", brand.id),
+      consolePath: recordPath("brands"),
     };
   },
 });
@@ -85,7 +86,7 @@ const readPlaybook = defineTool({
     + "update_playbook, its brand, and each campaign's approval setting (what waits for the owner's OK).",
   access: "read",
   input: { playbook_id: workspaceId.optional().describe("Playbook id from read_brand's playbooks; omit for the shared brand's playbook.") },
-  covers: ["page:app/(console)/(workspace)/brand/playbook/page.tsx", RECORD_PAGE],
+  covers: ["page:app/(console)/(workspace)/brand/playbook/page.tsx"],
   run: async (input) => {
     const records = await workspaceRecords();
     const playbook = input.playbook_id ? records.playbooks.find(({ id }) => id === input.playbook_id) : brandRecords(records).playbook;
@@ -100,7 +101,7 @@ const readPlaybook = defineTool({
         const words = approvalWords(campaign);
         return { id: campaign.id, name: campaign.name, approval: words.label, approvalDetail: words.detail };
       }),
-      consolePath: recordPath("playbooks", playbook.id),
+      consolePath: recordPath("playbooks"),
     };
   },
 });
@@ -114,11 +115,11 @@ const readBrandDocument = defineTool({
     brand_id: brandIdInput,
     document_id: z.string().regex(/^[a-f0-9]{16}$/).describe("Research document id (16 hex characters) from read_brand's brand.documents."),
   },
-  covers: [RECORD_PAGE],
+  covers: ["page:app/(console)/(workspace)/brand/research/page.tsx"],
   run: async (input) => {
     const result = await loadBrandDocument(input.brand_id, input.document_id);
     if (!result.document) throw new McpToolError(result.error, { status: result.status });
-    return { ...result.document, consolePath: recordPath("brands", input.brand_id) + "?document=" + input.document_id };
+    return { ...result.document, consolePath: "/brand/research?document=" + input.document_id };
   },
 });
 
@@ -211,8 +212,8 @@ const readBrandFile = defineTool({
 /** Save a brand, brand knowledge or playbook edit and refresh the pages the Console's form refreshes. */
 async function saveRecord(collection: WorkspaceEdit, id: string, update: object) {
   await saveWorkspaceRecord(collection, id, update);
-  const path = recordPath(collection === "playbooks" ? "playbooks" : "brands", id);
-  refreshConsole("/campaigns", ["/campaigns/[id]", "page"], path);
+  const path = recordPath(collection === "playbooks" ? "playbooks" : "brands");
+  refreshConsole("/campaigns", ["/campaigns/[id]", "page"], ["/brand", "layout"]);
   return { saved: true, consolePath: path, next: "Read the record again for its new revision before another edit." };
 }
 

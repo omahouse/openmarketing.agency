@@ -1,33 +1,39 @@
-/** The Brand pages' frame: the brand's name and site, its three tabs, and the side column every tab keeps. */
+/**
+ * The Brand pages' frame: the brand's name and site, Edit brand, and the five tabs (Overview, Channels, Research,
+ * Playbook, Assets) that hold everything saved about the brand. The chat beside the page names the brand on its chip.
+ */
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { BookOpen, Image as ImageIcon, Pencil, UserRound } from "lucide-react";
+import { Pencil } from "lucide-react";
 
-import { BrandTile } from "@/components/brand-tile";
-import { CrewAvatar, Cushion } from "@/components/design-system";
-import { campaignLifecycleLabel } from "@/components/workspace-records";
-import { brandIcon, brandRecords, brandWebsite } from "@/lib/brand-profile";
+import { OmaIcon } from "@/components/oma-icons";
+import { brandRecords, brandWebsite } from "@/lib/brand-profile";
 import { followingCampaigns } from "@/lib/brand-words";
-import { campaignPath } from "@/lib/console-links";
 import { requireUser } from "@/lib/dal";
 import { loadAgentWorkspace, type SavedBrand, type SavedCampaign } from "@/lib/server/agent-workspace";
-import { BrandNote } from "./brand-note";
-import "@/components/brand-switcher.css";
+import { BrandScope } from "./brand-scope";
 
-export type BrandTab = "profile" | "playbook" | "assets";
+export type BrandTab = "overview" | "channels" | "research" | "playbook" | "assets";
 
-const tabs = [
-  { id: "profile", href: "/brand", label: "Profile", Icon: UserRound },
-  { id: "playbook", href: "/brand/playbook", label: "Playbook", Icon: BookOpen },
-  { id: "assets", href: "/brand/assets", label: "Assets", Icon: ImageIcon },
-] as const;
+export const brandTabs = [
+  { id: "overview", href: "/brand", label: "Overview" },
+  { id: "channels", href: "/brand/channels", label: "Channels" },
+  { id: "research", href: "/brand/research", label: "Research" },
+  { id: "playbook", href: "/brand/playbook", label: "Playbook" },
+  { id: "assets", href: "/brand/assets", label: "Assets" },
+] as const satisfies readonly { id: BrandTab; href: string; label: string }[];
 
 /** The brand every campaign shares, its playbook and campaigns, or why the workspace couldn't say. */
 export async function loadBrandPage() {
-  await requireUser();
+  const user = await requireUser();
   const { records, error } = await loadAgentWorkspace();
-  return { ...(records ? brandRecords(records) : { brand: undefined, playbook: undefined, campaigns: [] as SavedCampaign[] }), error };
+  return { user, ...(records ? brandRecords(records) : { brand: undefined, playbook: undefined, campaigns: [] as SavedCampaign[] }), error };
+}
+
+/** `?edit=…` as the Brand pages read it: the brand's name and description, its knowledge file, or the strategy. */
+export function editingOf(query: Record<string, string | string[] | undefined>) {
+  return query.edit === "1" ? "brand" : query.edit === "knowledge" ? "knowledge" : undefined;
 }
 
 export function BrandFrame({ tab, brand, campaigns, children }: {
@@ -36,70 +42,60 @@ export function BrandFrame({ tab, brand, campaigns, children }: {
   const site = brandWebsite(brand);
   return (
     <div className="bp">
+      <BrandScope name={brand.name} />
       <header className="bp-h">
-        <BrandTile name={brand.name} icon={brandIcon(brand)} size="hero" />
         <div>
-          <h1>{brand.name}</h1>
+          <h1><OmaIcon name="railBrand" size={22} />{brand.name}</h1>
           <p>
             {site && <><a href={site.href} target="_blank" rel="noreferrer">{site.host}</a> · </>}
             {campaigns.length ? `the brand behind ${followingCampaigns(campaigns.length)}` : "no campaigns use it yet"}
           </p>
         </div>
+        <Link className="bp-primary" href="/brand?edit=1">Edit brand</Link>
       </header>
       <nav className="bp-tabs" aria-label="Brand">
-        {tabs.map(({ id, href, label, Icon }) => (
-          <Link key={id} href={href} aria-current={id === tab ? "page" : undefined} scroll={false}>
-            <Icon size={17} strokeWidth={2.3} aria-hidden="true" />{label}
-          </Link>
+        {brandTabs.map(({ id, href, label }) => (
+          <Link key={id} href={href} aria-current={id === tab ? "page" : undefined} scroll={false}>{label}</Link>
         ))}
       </nav>
-      <div className="bp-g">
-        <div className="bp-col">{children}</div>
-        <BrandSide campaigns={campaigns} />
-      </div>
+      {children}
     </div>
   );
 }
 
-function BrandSide({ campaigns }: { campaigns: SavedCampaign[] }) {
+/** A white card's heading: its title, a grey line under it, and any action at the far end. */
+export function CardHead({ id, title, sub, children }: { id: string; title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
   return (
-    <aside className="bp-side" aria-label="Who uses this brand">
-      <div className="bp-note">
-        <CrewAvatar role="lead" size={40} />
-        <p>
-          <b>Your agents read this first.</b>{" "}
-          Change something here, and the next drafts in {campaigns.length ? followingCampaigns(campaigns.length) : "every campaign"} follow it.
-        </p>
-      </div>
-      {campaigns.length > 0 && (
-        <section className="bp-box" aria-labelledby="bp-used">
-          <h2 id="bp-used">Used by</h2>
-          {campaigns.map((campaign) => {
-            const label = campaignLifecycleLabel(campaign);
-            return (
-              <Link key={campaign.id} href={campaignPath(campaign.id)}>
-                <i data-on={label === "Running" || undefined} aria-hidden="true" />
-                <span>{campaign.name}</span>
-                <em>{label}</em>
-              </Link>
-            );
-          })}
-        </section>
-      )}
-      <section className="bp-box" aria-labelledby="bp-change">
-        <h2 id="bp-change">Change it in words</h2>
-        <BrandNote />
-      </section>
-    </aside>
+    <div className="bp-card-h">
+      <div><h2 id={id}>{title}</h2>{sub && <p>{sub}</p>}</div>
+      {children}
+    </div>
   );
 }
 
 /** A card's Edit button: it opens the record's own editor. */
 export function EditLink({ href, label }: { href: string; label: string }) {
   return (
-    <Cushion size="xs" className="bp-edit" asChild>
-      <Link href={href} aria-label={label}><Pencil size={13} strokeWidth={2.4} aria-hidden="true" />Edit</Link>
-    </Cushion>
+    <Link className="bp-soft" href={href} aria-label={label}><Pencil size={13} strokeWidth={2.4} aria-hidden="true" />Edit</Link>
+  );
+}
+
+/** The menu down the left of a card (Research, Playbook, Assets), with group labels and the open item raised. */
+export function SideMenu({ label, groups }: {
+  label: string;
+  groups: { title?: string; items: { key: string; href: string; label: string; current: boolean }[] }[];
+}) {
+  return (
+    <nav className="bp-menu" aria-label={label}>
+      {groups.map(({ title, items }, index) => (
+        <div key={title ?? index} className="bp-menu-g">
+          {title && <p className="bp-menu-t">{title}</p>}
+          {items.map(({ key, href, label: name, current }) => (
+            <Link key={key} href={href} scroll={false} prefetch={false} aria-current={current ? "page" : undefined}>{name}</Link>
+          ))}
+        </div>
+      ))}
+    </nav>
   );
 }
 

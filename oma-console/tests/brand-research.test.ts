@@ -32,12 +32,12 @@ test("shows the open document beside the list with previous and next links", (t)
   const layout = { contentHash: "a".repeat(64), generating: false, layout: {
     generatedAt: 1, source: 'root = Stack([TextContent("Crocs and Joybees.")])',
   } };
-  const html = renderToStaticMarkup(createElement(BrandResearch, { brand, path: "/workspace/brands/clozva", selected, layout }));
+  const html = renderToStaticMarkup(createElement(BrandResearch, { brand, path: "/brand/research", selected, layout }));
   // Every document stays visible above the open one, grouped under readable folder names.
   assert.match(html, /<nav class="research-index" aria-label="Research documents">/);
   assert.match(html, /<dt title="research">Research<\/dt>.*<dt title="design">Design<\/dt>/s);
   assert.match(html, /aria-current="page" href="[^"]+">Competitors<\/a>/);
-  assert.equal(html.match(/<a [^>]*href="\/workspace\/brands\/clozva\?view=research&amp;document=/g)?.length, 5);
+  assert.equal(html.match(/<a [^>]*href="\/brand\/research\?document=/g)?.length, 5);
   assert.match(html, /<span>2 of 3<\/span>/);
   assert.match(html, /aria-label="Previous: Market"/);
   assert.match(html, /aria-label="Next: DESIGN"/);

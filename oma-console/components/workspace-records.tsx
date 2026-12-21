@@ -16,7 +16,7 @@ export function WorkspaceIndex({ workspace }: { workspace: AgentWorkspace }) {
             <ul className="workspace-link-list">
               {workspace[collection].map((item) => (
                 <li key={item.id}>
-                  <Link href={"/workspace/" + collection + "/" + item.id}>
+                  <Link href={collection === "brands" ? "/brand" : "/brand/playbook"}>
                     {item.name}<ArrowRight size={15} aria-hidden="true" />
                   </Link>
                 </li>
@@ -83,10 +83,10 @@ export function CampaignOverview({ workspace, campaign }: { workspace: AgentWork
           <h2 id="campaign-context-heading">Campaign details</h2>
           <dl>
             {playbook?.brandId && <div><dt>Brand</dt><dd>{brand ? (
-              <Link href={"/workspace/brands/" + brand.id}>{brand.name}<ArrowRight size={15} aria-hidden="true" /></Link>
+              <Link href="/brand">{brand.name}<ArrowRight size={15} aria-hidden="true" /></Link>
             ) : playbook.brandId}</dd></div>}
             {campaign.playbookId && <div><dt>Playbook</dt><dd>{playbook ? (
-              <Link href={"/workspace/playbooks/" + playbook.id}>{playbook.name}<ArrowRight size={15} aria-hidden="true" /></Link>
+              <Link href="/brand/playbook">{playbook.name}<ArrowRight size={15} aria-hidden="true" /></Link>
             ) : campaign.playbookId}</dd></div>}
             {campaign.board && <div><dt>Board</dt><dd>{campaign.board}</dd></div>}
             {campaign.model && <div><dt>Campaign model</dt><dd>{campaign.model}</dd></div>}

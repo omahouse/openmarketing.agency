@@ -205,8 +205,8 @@ test("keeps campaign goals and plans with their linked brand and playbook in the
   const html = renderToStaticMarkup(createElement(CampaignOverview, { workspace: data, campaign: saved }));
   assert.match(html, /<h2 id="campaign-goals-heading">Goals<\/h2><ul class="campaign-goal-list"><li>Grow organic sales<\/li>/);
   assert.match(html, /<h2 id="campaign-steps-heading">Plan steps<\/h2><ol class="campaign-step-list"><li><span>Review search traffic<\/span><\/li>/);
-  assert.match(html, /href="\/workspace\/brands\/retail"/);
-  assert.match(html, /href="\/workspace\/playbooks\/retail-plan"/);
+  assert.match(html, /href="\/brand"/);
+  assert.match(html, /href="\/brand\/playbook"/);
 });
 
 test("renders Markdown inside campaign goals and plan steps", () => {

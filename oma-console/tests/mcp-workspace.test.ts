@@ -147,7 +147,7 @@ test("read_brand returns the shared brand, its profile, playbooks and campaigns 
   assert.deepEqual(result.profile.website, { href: "https://acme.test/", host: "acme.test" });
   assert.deepEqual(result.playbooks.map(({ id }) => id), ["acme-playbook", "blank-playbook"]);
   assert.deepEqual(result.campaigns.map(({ id }) => id), ["launch"]);
-  assert.equal(result.consolePath, "/workspace/brands/acme");
+  assert.equal(result.consolePath, "/brand");
   assert.match(await failure("read_brand", { brand_id: "other" }), /brand was not found/);
   assert.throws(() => z.object(tool("read_brand").input).parse({ brand_id: "../etc" }));
 });
@@ -190,7 +190,7 @@ test("read_brand_file returns metadata, small files inline and only a path for b
 test("brand, knowledge and playbook edits send the action's checked update, with revision conflicts shown as written", async () => {
   calls.length = 0;
   const saved = await call("update_brand", { brand_id: "acme", revision: brand.revision, name: " Acme Rockets ", description: "Rockets." });
-  assert.equal(saved.consolePath, "/workspace/brands/acme");
+  assert.equal(saved.consolePath, "/brand");
   assert.deepEqual(calls.at(-1), { method: "PUT", path: "/workspace/brands/acme", body: { revision: brand.revision, name: "Acme Rockets", description: "Rockets." } });
   assert.match(await failure("update_brand", { brand_id: "acme", revision: hex("9"), name: "Acme", description: "" }), /This brand changed/);
   assert.match(await failure("update_brand", { brand_id: "acme", revision: brand.revision, name: "   ", description: "" }), /required fields/);

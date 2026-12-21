@@ -43,7 +43,7 @@ export function ResearchNav({ items, selectedId, basePath }: { items: ResearchNa
             <dt title={folder || undefined}>{folderLabel(folder)}</dt>
             <dd>
               {documents.map(({ id, label, file }) => (
-                <Link key={id} href={basePath + "&document=" + id} scroll={false} prefetch={false} title={file}
+                <Link key={id} href={basePath + (basePath.includes("?") ? "&" : "?") + "document=" + id} scroll={false} prefetch={false} title={file}
                   aria-current={id === selectedId ? "page" : undefined}>{label}</Link>
               ))}
             </dd>

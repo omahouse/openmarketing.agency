@@ -1,4 +1,4 @@
-/** Displays saved brand channels, public research signals, and referenced workspace documents. */
+/** Displays the brand's research: its documents beside a reader, its repositories, competitors and website signals. */
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight, FileText, FolderGit2, Radar, Swords } from "lucide-react";
@@ -6,13 +6,9 @@ import type { ReactNode } from "react";
 
 import { DesignedDocument } from "@/components/designed-document";
 import { ResearchNav } from "@/components/research-nav";
-import { ChannelMark } from "@/components/design-system";
 import type { DocumentLayoutState } from "@/lib/server/document-layout";
 import type { SavedBrand, SavedBrandDocument } from "@/lib/server/agent-workspace";
 
-const discoveryLabels = {
-  verified: "Verified", not_checked: "Unchecked", not_found: "Not found",
-};
 const signalLabels = {
   observed: "Observed", not_checked: "Unchecked", not_detected: "Not detected",
 };
@@ -36,8 +32,6 @@ function ExternalLink({ url, label }: { url: string; label?: string }) {
     {label ?? parsed.hostname}<ArrowUpRight size={13} aria-hidden="true" />
   </a>;
 }
-
-type Discovery = NonNullable<SavedBrand["channels"]>[number];
 
 /** A white panel of rows, each with its mark, what it is, its links, and a status pill at the far end. */
 function SourcePanel({ heading, note, children }: { heading: string; note?: string; children: ReactNode }) {
@@ -64,41 +58,12 @@ function Row({ mark, title, status, tone, children }: {
   );
 }
 
-function Discoveries({ heading, items }: { heading: string; items: Discovery[] | undefined }) {
-  if (!items?.length) return null;
-  const found = items.filter(({ status }) => status === "verified").length;
-  return (
-    <SourcePanel heading={heading} note={`${found} of ${items.length} found`}>
-      {items.map(({ label, status, url, feedUrl, signupUrl }, index) => (
-        <Row key={index} mark={<ChannelMark name={label} size={18} />} title={labelFor(label)}
-          status={discoveryLabels[status]} tone={tones[status]}>
-          {(url || feedUrl || signupUrl) && <span className="rec-links">
-            {url && <ExternalLink url={url} />}
-            {feedUrl && <ExternalLink url={feedUrl} label="Feed" />}
-            {signupUrl && <ExternalLink url={signupUrl} label="Sign up" />}
-          </span>}
-        </Row>
-      ))}
-    </SourcePanel>
-  );
-}
-
 type Props = {
   brand: SavedBrand;
   path: string;
   selected?: { document?: SavedBrandDocument; error?: string };
   layout?: DocumentLayoutState;
 };
-
-export function BrandChannels({ brand }: { brand: SavedBrand }) {
-  return (
-    <div className="record-groups" id="brand-channels">
-      <Discoveries heading="Channels" items={brand.channels} />
-      <Discoveries heading="Launches" items={brand.launches} />
-      {!brand.channels?.length && !brand.launches?.length && <p className="record-empty ds-note">No channels or launches saved yet.</p>}
-    </div>
-  );
-}
 
 function ResearchDocument({ brandId, document, layout }: { brandId: string; document: SavedBrandDocument; layout?: DocumentLayoutState }) {
   return <DesignedDocument target={{ kind: "research", id: brandId, documentId: document.id }} {...layout}
@@ -107,8 +72,8 @@ function ResearchDocument({ brandId, document, layout }: { brandId: string; docu
 
 export function BrandResearch({ brand, path, selected, layout }: Props) {
   const hasDocuments = Boolean(brand.designSource || brand.documents?.length || brand.internalDocumentation);
-  const researchPath = path + "?view=research";
-  const documentHref = (id: string) => researchPath + "&document=" + id + "#brand-document";
+  // `path` is the Research tab itself, such as /brand/research; each document opens with ?document=.
+  const documentHref = (id: string) => path + "?document=" + id + "#brand-document";
   const reference = (file: string, label: string) => {
     const document = brand.documents?.find(({ path }) => path === file.split("#")[0]);
     return document
@@ -130,7 +95,7 @@ export function BrandResearch({ brand, path, selected, layout }: Props) {
       )}
       {items.length > 0 && (
         <div className="research-reader">
-          <ResearchNav items={items} selectedId={selected?.document?.id} basePath={researchPath} />
+          <ResearchNav items={items} selectedId={selected?.document?.id} basePath={path} />
           <section id="brand-document" className="research-document record-structured" aria-labelledby="document-title">
             <header className="research-document-heading">
               <div>
@@ -140,11 +105,11 @@ export function BrandResearch({ brand, path, selected, layout }: Props) {
               {index >= 0 && items.length > 1 && (
                 <nav className="research-pager" aria-label="Document pages">
                   {previous
-                    ? <Link href={researchPath + "&document=" + previous.id} scroll={false} prefetch={false} aria-label={"Previous: " + previous.label}><ArrowLeft size={15} aria-hidden="true" /></Link>
+                    ? <Link href={path + "?document=" + previous.id} scroll={false} prefetch={false} aria-label={"Previous: " + previous.label}><ArrowLeft size={15} aria-hidden="true" /></Link>
                     : <span aria-hidden="true"><ArrowLeft size={15} /></span>}
                   <span>{index + 1} of {items.length}</span>
                   {next
-                    ? <Link href={researchPath + "&document=" + next.id} scroll={false} prefetch={false} aria-label={"Next: " + next.label}><ArrowRight size={15} aria-hidden="true" /></Link>
+                    ? <Link href={path + "?document=" + next.id} scroll={false} prefetch={false} aria-label={"Next: " + next.label}><ArrowRight size={15} aria-hidden="true" /></Link>
                     : <span aria-hidden="true"><ArrowRight size={15} /></span>}
                 </nav>
               )}

@@ -40,10 +40,11 @@ export async function saveWorkspaceEdit(
     throw error;
   }
 
-  const path = "/workspace/" + (collection === "brand-knowledge" ? "brands" : collection) + "/" + id;
+  // The brand and its knowledge are on Brand · Overview, the strategy on Brand · Playbook.
+  const path = collection === "playbooks" ? "/brand/playbook" : "/brand";
   revalidatePath("/campaigns");
   revalidatePath("/campaigns/[id]", "page");
-  revalidatePath(path);
+  revalidatePath("/brand", "layout");
   redirect(path + (collection === "brand-knowledge" ? "?saved=knowledge" : "?saved=1"));
 }
 

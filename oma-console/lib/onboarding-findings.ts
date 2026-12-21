@@ -59,6 +59,7 @@ const platformNames: Record<string, string> = {
   x: "X", linkedin: "LinkedIn", youtube: "YouTube", tiktok: "TikTok", github: "GitHub", instagram: "Instagram",
   facebook: "Facebook", pinterest: "Pinterest", threads: "Threads", bluesky: "Bluesky", reddit: "Reddit",
   discord: "Discord", "product hunt": "Product Hunt", producthunt: "Product Hunt", "hacker news": "Hacker News",
+  whatsapp: "WhatsApp",
   googletagmanager: "Google Tag Manager", "google tag manager": "Google Tag Manager", gtm: "Google Tag Manager",
   googleanalytics: "Google Analytics", ga4: "Google Analytics", metapixel: "Meta Pixel", microsoftclarity: "Microsoft Clarity",
   hubspot: "HubSpot", linkedininsight: "LinkedIn Insight Tag", "linkedin insight": "LinkedIn Insight Tag",

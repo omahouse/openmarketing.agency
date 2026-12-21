@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { me } from "@/lib/backend";
+import { brandPageFor } from "@/lib/brand-paths";
 import { ACCESS_COOKIE, LEGACY_REFRESH_COOKIE } from "@/lib/cookies";
 import { isExpiring } from "@/lib/jwt";
 import { setupLaterCookie } from "@/lib/setup-later";
@@ -72,6 +73,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     if (!current.ok && current.error.status === 401) sessionDropped = true;
   }
 
+  // The brand's and the playbook's own pages joined the Brand pages; old links open the matching tab.
+  const brandPage = brandPageFor(pathname, request.nextUrl.searchParams);
   let response: NextResponse;
   if (onAuthPage && authenticated) {
     response = NextResponse.redirect(new URL("/campaigns", request.url));
@@ -84,6 +87,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     // Assets left the rail: what each campaign made is on its own Assets tab. Old links (and agent messages) land on
     // Campaigns; each asset's own page under /previews/ stays.
     response = NextResponse.redirect(new URL("/campaigns", request.url));
+  } else if (brandPage) {
+    response = NextResponse.redirect(new URL(brandPage, request.url));
   } else if (!authenticated && !isPublic(pathname) && pathname !== "/api/agent/activity"
       && pathname !== "/api/apps" && !pathname.startsWith("/api/apps/") && pathname !== "/api/external-mcps"
       && pathname !== "/api/settings/console-domain" && pathname !== "/api/settings/hosting"
