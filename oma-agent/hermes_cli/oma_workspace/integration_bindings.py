@@ -173,8 +173,23 @@ def request_install(app_id: str) -> dict:
     return result
 
 
+def request_tunnel(app_id: str) -> dict | None:
+    """Ask the host app manager for a temporary public address (a Cloudflare Quick Tunnel) for an app Workspace
+    installed; the operation it queued, or None when the app has a lasting public address already.
+    """
+    result = _bridge_json("POST", f"/apps/{app_id}/tunnel", "OMA_APP_MANAGER_PROVISION_KEY_FILE", limit=4096,
+                          timeout=30, provision=True, accept=(202, 409), body=b"{}")
+    if not isinstance(result, dict):
+        raise ValueError
+    if "operation_id" not in result:
+        return None
+    if not isinstance(result["operation_id"], str):
+        raise ValueError
+    return result
+
+
 def install_status(operation_id: str) -> dict:
-    """The state of an install Workspace started: queued, running, succeeded or failed."""
+    """The state of an operation Workspace started (an install or a tunnel): queued, running, succeeded or failed."""
     if not re.fullmatch(r"[a-f0-9]{32}", operation_id):
         raise ValueError
     result = _bridge_json("GET", f"/apps/operations/{operation_id}", "OMA_APP_MANAGER_PROVISION_KEY_FILE",

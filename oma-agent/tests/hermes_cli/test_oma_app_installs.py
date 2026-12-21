@@ -113,3 +113,100 @@ def test_connecting_saves_the_new_copy_as_the_source_and_syncs_the_roles(root, m
     assert connect["integration_id"] == "listmonk" and len(connect["revision"]) == 64
     assert connect["binding"] == {"source": "oma-managed", "instance_id": "inst", "app_id": "listmonk", "deployment_id": "dep"}
     assert sync == ("sync", "news", {"revision": "r2", **({"live": True} if live else {})})
+
+
+@pytest.fixture
+def addressing(root, monkeypatch):
+    """A Listmonk OMA installed for a campaign, and a host that may give it a Quick Tunnel."""
+    app_installs._write_state(root, {"listmonk": {"campaign": "news", "at": 1}})
+    host = {"row": {**RUNNING}, "tunnels": [], "outcome": "succeeded", "answers": True, "checks": 0, "lasting": False}
+
+    def tunnel(app_id):
+        host["tunnels"].append(app_id)
+        if host["lasting"]:
+            return None
+        if host["outcome"] == "succeeded":
+            host["row"] = {**host["row"], "url": f"https://new-{len(host['tunnels'])}.trycloudflare.com"}
+        return {"operation_id": "b" * 32, "status": "queued"}
+
+    def answers(url):
+        host["checks"] += 1
+        return host["answers"]
+
+    monkeypatch.setattr(app_installs, "_POLL_SECONDS", 0)
+    monkeypatch.setattr(app_installs, "_deployment", lambda app_id: ({"app_id": app_id}, host["row"]))
+    monkeypatch.setattr(app_installs.bindings, "request_tunnel", tunnel)
+    monkeypatch.setattr(app_installs.bindings, "install_status", lambda op: {"status": host["outcome"]})
+    monkeypatch.setattr(app_installs, "_answers", answers)
+    return host
+
+
+def _saved(root):
+    return json.loads((root / app_installs.STATE).read_text())["listmonk"]
+
+
+def test_an_app_on_a_local_address_gets_a_quick_tunnel_and_a_lasting_address_is_kept_as_it_is(root, addressing):
+    app_installs.addresses(root, Event())
+    assert addressing["tunnels"] == ["listmonk"]
+    assert _saved(root)["address"] == "https://new-1.trycloudflare.com"
+    assert _saved(root)["campaign"] == "news"
+    # A name from oma tunnel setup replaces it: nothing more is asked of the host.
+    addressing["row"] = {**addressing["row"], "url": "https://news.example.test"}
+    app_installs.addresses(root, Event())
+    assert addressing["tunnels"] == ["listmonk"] and _saved(root)["address"] == "https://news.example.test"
+
+
+def test_a_quick_tunnel_is_checked_every_ten_minutes_and_replaced_once_a_restart_ended_it(root, addressing, monkeypatch):
+    clock = [1_000_000.0]
+    monkeypatch.setattr(app_installs.time, "time", lambda: clock[0])
+    app_installs.addresses(root, Event())
+    assert addressing["tunnels"] == ["listmonk"] and addressing["checks"] == 0
+    clock[0] += 60
+    app_installs.addresses(root, Event())
+    assert addressing["checks"] == 0, "a fresh tunnel is not checked on every sweep"
+    clock[0] += app_installs._ADDRESS_CHECK_SECONDS
+    app_installs.addresses(root, Event())
+    assert addressing["checks"] == 1 and addressing["tunnels"] == ["listmonk"]
+    addressing["answers"] = False
+    clock[0] += app_installs._ADDRESS_CHECK_SECONDS
+    app_installs.addresses(root, Event())
+    assert addressing["tunnels"] == ["listmonk", "listmonk"]
+    assert _saved(root)["address"] == "https://new-2.trycloudflare.com"
+
+
+def test_a_failed_tunnel_waits_before_the_next_try_and_a_host_refusal_for_a_lasting_address_is_no_failure(root, addressing):
+    addressing["outcome"] = "failed"
+    app_installs.addresses(root, Event())
+    app_installs.addresses(root, Event())
+    assert addressing["tunnels"] == ["listmonk"]
+    assert "tunnel_failed_at" in _saved(root)
+    app_installs._write_state(root, {"listmonk": {"campaign": "news", "at": 1}})
+    addressing["lasting"] = True
+    app_installs.addresses(root, Event())
+    assert "tunnel_failed_at" not in _saved(root)
+
+
+def test_only_an_app_oma_installed_for_a_campaign_gets_an_address(root, addressing):
+    app_installs._write_state(root, {"listmonk": {"at": 1}, "other": "not a record"})
+    app_installs.addresses(root, Event())
+    app_installs._write_state(root, {"listmonk": {"campaign": "news", "at": 1, "failed_at": 2}})
+    app_installs.addresses(root, Event())
+    addressing["row"] = {**addressing["row"], "state": "starting"}
+    app_installs._write_state(root, {"listmonk": {"campaign": "news", "at": 1}})
+    app_installs.addresses(root, Event())
+    assert addressing["tunnels"] == []
+
+
+def test_the_tunnel_request_uses_the_provision_key_and_reads_a_lasting_address_refusal_as_none(monkeypatch):
+    calls, replies = [], [{"operation_id": "c" * 32, "status": "queued"}, {"message": "This app has a lasting public address already."}, []]
+
+    def bridge(method, route, key_env, **options):
+        calls.append((method, route, key_env, options["provision"], options["accept"], options["body"]))
+        return replies.pop(0)
+
+    monkeypatch.setattr(app_installs.bindings, "_bridge_json", bridge)
+    assert app_installs.bindings.request_tunnel("listmonk")["operation_id"] == "c" * 32
+    assert app_installs.bindings.request_tunnel("listmonk") is None
+    with pytest.raises(ValueError):
+        app_installs.bindings.request_tunnel("listmonk")
+    assert calls[0] == ("POST", "/apps/listmonk/tunnel", "OMA_APP_MANAGER_PROVISION_KEY_FILE", True, (202, 409), b"{}")
