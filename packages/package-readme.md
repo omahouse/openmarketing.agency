@@ -152,9 +152,9 @@ OMA does not connect a tool by itself. If an account is already connected in ano
 
 Each campaign runs as a small team of AI agents: a team lead, a researcher, a writer, and social, SEO, video, publisher and outreach specialists. The team lead splits the work into cards on the campaign's task board, and the specialists do the cards. An analyst reads the campaign's numbers every six hours.
 
-| <img src="oma-console/public/design-system/crew/lead.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/researcher.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/writer.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/social.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/seo.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/video.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/publisher.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/outreach.webp" width="56" alt=""> |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Team lead | Researcher | Writer | Social | SEO | Video | Publisher | Outreach |
+| <img src="docs/assets/readme/agents/blob.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/stone.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/cloud.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/ball.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/clover.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/flower.webp" width="56" alt=""> |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| Team lead | Researcher | Writer | Publisher | SEO | Social, video and outreach |
 
 - **Console:** a Next.js app in Docker, on port 3000, for chat, approvals, calendar and results. It has no Docker socket and no model keys.
 - **OMA Agent:** builds on [Hermes Agent](https://github.com/NousResearch/hermes-agent) and runs as a native process under the `oma` command's supervisor, with one profile per role.
