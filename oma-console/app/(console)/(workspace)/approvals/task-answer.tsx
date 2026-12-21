@@ -62,7 +62,7 @@ export function TaskAnswer({ task, onDone }: { task: BlockedTask; onDone: (messa
           {busy === `option-${index}` ? "Sending…" : option}</button>)}
       </div>}
       {questions.length > 0
-        ? <BlockQuestionsForm questions={questions} busy={Boolean(busy)}
+        ? <BlockQuestionsForm questions={questions} busy={Boolean(busy)} compact
           onSend={(body, skipped) => send("form", { body }, skipped ? `Skipped. ${agent} carries on without the answers.`
             : `Sent your answers to ${agent}.`)} />
         : <form className="apx-say" onSubmit={(event) => void submit(event)}>

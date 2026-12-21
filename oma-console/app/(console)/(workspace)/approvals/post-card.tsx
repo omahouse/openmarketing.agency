@@ -23,7 +23,7 @@ import { draftPlace, threadBreak } from "@/lib/draft-identity";
 import { platformName, sentListing } from "@/lib/publication-labels";
 
 import { approvedLine, approvesOnCard, blockedLine, cardState, cardWhen, fixLabel, isSubmission, type Row } from "./queue";
-import { TaskAnswer } from "./task-answer";
+import { answersOnCard, TaskAnswer } from "./task-answer";
 
 const stateWords = { approval: "Needs approval", blocked: "Blocked", ready: "Ready to post", linked: "" } as const;
 const statusWords: Partial<Record<string, string>> = { approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out" };
@@ -140,7 +140,8 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
             })()}
           </>}
           {state === "blocked" && !(row.type === "draft" && item?.needsConnection) &&
-            <button type="button" className="apx-ink" onClick={onOpen}>{fixLabel(row)}</button>}
+            // A task answered on the card keeps its full review one step back, so Send is the one dark button.
+            <button type="button" className={row.type === "task" && answersOnCard(row.task) ? "apx-soft" : "apx-ink"} onClick={onOpen}>{fixLabel(row)}</button>}
         </span>
       </footer>
       {error && <p role="alert" className="ds-problem">{error}</p>}
