@@ -133,7 +133,8 @@ test("past the first session, an empty page reads one mark and loads nothing els
 test("while the session is open, an empty page gets the step to do now, by key and label", async (t) => {
   const cases: [string, World, OpenStep][] = [
     ["a campaign to start", { lifecycle: "paused" }, { key: "connect", label: "Connect accounts" }],
-    ["the rules to set", { lifecycle: "resumed" }, { key: "rules", label: "Set the ground rules" }],
+    // Home doesn't ask for the ground rules: once a campaign runs, the first draft is the step.
+    ["a campaign running", { lifecycle: "resumed" }, { key: "draft", label: "Approve your first draft" }],
     ["the first draft to approve", { marks: { rules: "saved" }, publications: [draft] }, { key: "draft", label: "Approve your first draft" }],
   ];
   for (const [name, world, step] of cases) {

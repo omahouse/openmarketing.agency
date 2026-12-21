@@ -6,22 +6,15 @@
 
 import { Suspense } from "react";
 
-import { closeTip, saveGroundRules } from "@/app/actions/home";
-import { changeCampaignRunAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { readHome } from "@/app/(console)/(workspace)/home/home-read";
 import { HomeView } from "@/app/(console)/(workspace)/home/home-view";
 import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 
 import { Conversation, type ConversationParams } from "../conversation";
-import "@/components/chat-blocks.css";
 import "@/components/native-preview.css";
 import "@/components/publication-editor.css";
 import "@/app/(console)/(workspace)/home/home.css";
-
-const actions = {
-  saveRules: saveGroundRules, closeTip, changeRun: changeCampaignRunAction, updatePublication: updateCampaignPublicationAction,
-};
 
 async function HomeChat({ searchParams }: { searchParams: ConversationParams }) {
   const user = await requireUser();
@@ -29,7 +22,7 @@ async function HomeChat({ searchParams }: { searchParams: ConversationParams }) 
   // Someone without a confirmed plan is sent to onboarding by the page itself.
   if (home.mode === "onboarding") return null;
   if (home.mode === "session") {
-    return <HomeView session={home.session} error={home.error} actions={actions} chat={<Conversation searchParams={searchParams} />} />;
+    return <HomeView session={home.session} error={home.error} chat={<Conversation searchParams={searchParams} />} />;
   }
   return <Conversation searchParams={searchParams} />;
 }

@@ -6,42 +6,44 @@
 .hm { max-width: 864px; margin: 0 auto; padding: 0 32px; }
 /* The thread grows with the session, so the chat's own page lets it run down the screen, the box docked at the bottom. */
 .workbench[data-chat-page] .workbench-chat:has(.hm) { height: auto; min-height: 100dvh; }
-.hm-main { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 800px; min-width: 0; margin: 0 auto; }
-
-.hm-head { display: flex; align-items: center; gap: 16px; padding: 34px 0 10px; }
-/* As wide as the board's mascot, about 97px: ours is wider for its height, so it stands lower. */
-.hm-mascot { flex: none; width: auto; height: 45px; }
-.hm-head h1 { margin: 0; color: var(--ds-ink); font-family: var(--ds-display); font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
-.hm-head p { margin: 5px 0 0; color: var(--ds-muted); font-size: 15px; font-weight: 400; }
+/* As drawn: the thread and the message box share one 640-pixel column. */
+.hm-main { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 640px; min-width: 0; margin: 0 auto; }
 
 /* A read that failed: the plain line and Try again, with the server's own words folded under them. */
 .hm-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .hm-alert > span { flex: 1 1 16em; }
 .hm-alert > .ds-tech { flex: 1 0 100%; }
 
-.hm-thread { display: flex; flex-direction: column; gap: 22px; padding: 6px 0 10px; }
-.hm-earlier {
-  display: inline-flex;
-  align-self: center;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--ds-well);
-  color: var(--ds-muted);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
+/* OMA's messages, as drawn: the name small and grey over the words, no face, and a white card under them. */
+.hm-thread { display: flex; flex-direction: column; gap: 20px; padding: 28px 0 0; }
+.hm-msg { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hm-msg-from { color: #6b7680; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.hm-msg > p { margin: 0; color: #14232e; font-size: 15px; line-height: 1.45; overflow-wrap: break-word; }
+.hm-msg > p a { color: #3366f0; text-decoration: underline; text-underline-position: from-font; }
+.hm-camps, .hm-camp-card {
+  display: flex; flex-direction: column; margin: 0; padding: 0; overflow: hidden; border: 1px solid #ece9e4; border-radius: 14px;
+  background: #fff; box-shadow: 0 4px 14px -2px #3d33240d; list-style: none;
 }
-.hm-earlier svg { transition: transform 0.2s var(--out); }
-.hm-earlier svg[data-open] { transform: rotate(180deg); }
-.hm-msg { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; }
-.hm-msg-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.hm-msg-from { color: var(--ds-ink); font-size: 14px; font-weight: 800; }
-.hm-msg-body > p { margin: 0; color: var(--ds-prose); font-size: 15.5px; line-height: 1.6; }
+.hm-camps > li + li { border-top: 1px solid #ece9e4; }
+.hm-camp-row { display: flex; gap: 10px; align-items: center; padding: 11px 14px; color: inherit; text-decoration: none; }
+.hm-camp-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.45; }
+.hm-camp-text > b { color: #14232e; font-size: 13px; font-weight: 600; }
+.hm-camp-text > small { color: #9aa3aa; font-size: 12px; }
+.hm-camp-card { color: inherit; text-decoration: none; }
+.hm-camp-top { display: flex; gap: 10px; align-items: center; padding: 11px 14px; }
+.hm-camp-top > b { flex: 1; min-width: 0; color: #14232e; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.hm-camp-line { padding: 11px 14px; border-top: 1px solid #ece9e4; color: #6b7680; font-size: 13px; line-height: 1.45; }
+:is(a.hm-camp-row, a.hm-camp-card) { transition: background-color 0.15s ease; }
+a.hm-camp-row:hover, a.hm-camp-card:hover { background: #fbfaf8; }
+:is(a.hm-camp-row, a.hm-camp-card):focus-visible { outline: 2px solid var(--ds-link); outline-offset: -2px; }
+.hm-status {
+  display: flex; flex: none; gap: 6px; align-items: center; padding: 5px 12px 5px 10px; border-radius: 999px; background: #fff;
+  filter: drop-shadow(0 1px 1.5px #14232e0f); color: #3e4a54; font-size: 12.5px; font-weight: 600; line-height: 1.3; white-space: nowrap;
+}
+.hm-status > i { width: 7px; height: 7px; border-radius: 50%; background: #9aa3aa; }
+.hm-status[data-status="setting-up"] > i { background: #3366f0; animation: hm-feed-dot 1.6s ease-in-out infinite; }
+.hm-status[data-status="needs"] > i { background: #e3a92b; }
+.hm-status[data-status="working"] > i { background: #3f9a5c; }
 
 /* The chat goes on under the team lead's messages as one conversation: no card, title or greeting of its own. Its own
    box takes no room, so its messages flow in the column like the thread's, and the message box under them stays at the
@@ -49,24 +51,25 @@
 .hm .runtime-chat[data-page] { display: contents; }
 .hm .runtime-chat[data-page] .chat-ask-heading,
 .hm .runtime-chat[data-page] .runtime-conversation-empty { display: none; }
-.hm .runtime-chat[data-page] .runtime-messages { flex: none; gap: 22px; min-height: 0; max-height: none; overflow: visible; padding: 0; border-top: 0; }
+.hm .runtime-chat[data-page] .runtime-messages { flex: none; gap: 20px; min-height: 0; max-height: none; overflow: visible; padding: 0; border-top: 0; }
 /* Nothing said yet: no empty box between the thread and the message box. */
 .hm .runtime-chat[data-page] .runtime-messages:not(:has(> :not(.runtime-conversation-empty))) { display: none; }
 /* A new message scrolls into view above the box, not under it. */
 .hm .runtime-chat[data-page] .runtime-messages > * { scroll-margin-bottom: 200px; }
 /* The team lead's answers read like the messages above them; yours sit on the right, on pale sea-blue. */
-.hm .runtime-chat[data-page] .runtime-message:not(.from-notification):not(.from-user) { grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; }
-.hm .runtime-chat[data-page] .runtime-message:not(.from-notification):not(.from-user) > strong { color: var(--ds-ink); font-size: 14px; }
+.hm .runtime-chat[data-page] .runtime-message:not(.from-notification):not(.from-user) { display: flex; flex-direction: column; gap: 8px; }
+.hm .runtime-chat[data-page] .runtime-message:not(.from-notification):not(.from-user) > .runtime-message-face { display: none; }
+.hm .runtime-chat[data-page] .runtime-message:not(.from-notification):not(.from-user) > strong { color: #6b7680; font-size: 12px; font-weight: 600; line-height: 1.2; }
 .hm .runtime-chat[data-page] .runtime-message:not(.from-notification):not(.from-user) > :is(p, .doc-chat) {
   padding: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
-  color: var(--ds-prose);
-  font-size: 15.5px;
-  line-height: 1.6;
+  color: #14232e;
+  font-size: 15px;
+  line-height: 1.45;
 }
-.hm .runtime-chat[data-page] .runtime-message:not(.from-notification) .doc-chat :is(p, li) { font-size: 15.5px; line-height: 1.6; }
+.hm .runtime-chat[data-page] .runtime-message:not(.from-notification) .doc-chat :is(p, li) { font-size: 15px; line-height: 1.45; }
 .hm .runtime-chat[data-page] .runtime-message.from-user { padding-left: 0; }
 /* Who said it, for screen readers; the side says it on screen. */
 .hm .runtime-chat[data-page] .runtime-message.from-user > strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -216,7 +219,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hm-earlier svg { transition: none; }
+  .hm-status > i { animation: none; }
   .hm-toast, .hm-feed-head > i, .hm-toast-icon svg { animation: none; }
   .hm-toast-bar > i { width: 60%; animation: none; }
 }

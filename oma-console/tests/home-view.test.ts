@@ -1,7 +1,7 @@
 /**
  * Checks how Home behaves over a visit: when it reads the workspace again, what it shows when a read fails, where it
- * sends someone without a confirmed plan, what a screen reader hears when a message arrives, what folds under
- * "Earlier", and that it shows no "Getting started" list.
+ * sends someone without a confirmed plan, what a screen reader hears when a message arrives, and that it shows no
+ * "Getting started" list.
  */
 
 import assert from "node:assert/strict";
@@ -13,10 +13,9 @@ import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { createElement, Fragment, useContext, type ComponentType, type ReactElement } from "react";
 import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 
-import { foldedMessages, foldedThisVisit, HomeStart, HomeView, homeWait, newMessagesLine, pollDelay } from "../app/(console)/(workspace)/home/home-view";
-import type { ChatBlockActions } from "../components/chat-blocks";
+import { HomeStart, HomeView, homeWait, newMessagesLine, pollDelay } from "../app/(console)/(workspace)/home/home-view";
 import { CampaignChatContext } from "../components/campaign-chat-context";
-import { checklist, firstSessionThread, type FirstSessionState, type SessionCampaign } from "../lib/first-session";
+import { firstSessionThread, type FirstSessionState, type SessionCampaign } from "../lib/first-session";
 import type { OnboardingPhase } from "../lib/onboarding-progress";
 import type { CampaignPublication } from "../lib/server/agent-publications";
 
@@ -70,15 +69,13 @@ const drafting = () => session({ setup: setUp, campaigns: [pulse, running, { ...
 /** All five done. */
 const finished = () => ({ ...drafting(), approved });
 
-const noAction = async () => ({});
-const actions: ChatBlockActions = { saveRules: noAction, closeTip: async () => {}, changeRun: noAction, updatePublication: noAction };
 const noop = () => {};
 const router = { back: noop, forward: noop, refresh: noop, push: noop, replace: noop, prefetch: noop, bfcacheId: "test" };
 
 const inRouter = (element: ReactElement) => createElement(AppRouterContext.Provider, { value: router }, element);
 /** Home during the first session: the thread with the chat under it, then the column with what OMA is doing. */
 const home = (state: FirstSessionState | null, error?: string) => renderToStaticMarkup(inRouter(createElement(Fragment, null,
-  createElement(HomeView, { session: state, error, actions, chat: createElement("p", null, "the workspace chat") }),
+  createElement(HomeView, { session: state, error, chat: createElement("p", null, "the workspace chat") }),
   createElement(HomeStart, { session: state }))));
 /** The page without its "Technical details", where the server's own words may stay. */
 const plainPart = (html: string) => html.replace(/<details class="ds-tech">[^]*?<\/details>/g, "");
@@ -104,11 +101,10 @@ test("Home reads again only while something is on its way, less often as it stay
 
 test("after a read fails, Home keeps the session it has on screen and says so in plain words, with Try again", () => {
   const raw = "Couldn’t reach the agent workspace. Check that oma-agent is running.";
-  // The last good session stays, drawn with the banner over it: the thread, the open form and the list.
+  // The last good session stays, drawn with the banner over it: the thread and the column.
   const kept = home(session({ campaigns: [pulse, running, tutorials], started: true }), raw);
-  assert.match(kept, /<h1>Getting you started<\/h1>/);
   assert.match(kept, /<section class="hm-thread" aria-label="OMA">/);
-  assert.match(kept, /Save these rules/);
+  assert.match(kept, /Your 3 campaigns are being set up\./);
   assert.match(kept, /<div class="ds-warn hm-alert"><span role="alert">Couldn’t reach your workspace just now\.<\/span><button[^>]*>Try again<\/button>/);
   // The server's words, which name oma-agent, show only inside Technical details.
   assert.match(kept, /<details class="ds-tech"><summary>Technical details<svg[^]*?<\/summary><pre>Couldn’t reach the agent workspace\. Check that oma-agent is running\.<\/pre><\/details>/);
@@ -116,7 +112,6 @@ test("after a read fails, Home keeps the session it has on screen and says so in
 
   // A first load that fails has nothing to keep: the same plain line and Try again, and no empty thread or list.
   const first = home(null, raw);
-  assert.match(first, /<h1>Home<\/h1>/);
   assert.match(first, /<span role="alert">Couldn’t reach your workspace just now\.<\/span><button[^>]*>Try again<\/button>/);
   assert.doesNotMatch(first, /hm-thread|<aside/);
   assert.doesNotMatch(plainPart(first), /oma-agent|agent workspace/);
@@ -203,14 +198,14 @@ test("someone without a confirmed plan goes back to their step, and a confirmed 
       assert.equal(to, null);
       // The column shows what OMA is doing; the chat holds the team lead's thread, with the workspace chat going on under it.
       assert.match(html, /<main><aside class="hm-side" aria-label="What OMA is doing">/);
-      assert.match(html, /<aside><div class="hm">[^]*<h1>Welcome aboard<\/h1>[^]*the workspace chat/);
+      assert.match(html, /<aside><div class="hm">[^]*<section class="hm-thread"[^]*Your 3 campaigns are being set up\.[^]*the workspace chat/);
       assert.doesNotMatch(html, /the campaign column/);
     });
   }
   await t.test("all five done: still the thread with the chat under it, and what each campaign is doing beside it", async (t) => {
     const { to, html } = await homePage(t, finished());
     assert.equal(to, null);
-    assert.match(html, /^<main><p>the campaign column<\/p><\/main><aside><div class="hm">[^]*<h1>You’re all set<\/h1>[^]*the workspace chat/);
+    assert.match(html, /^<main><p>the campaign column<\/p><\/main><aside><div class="hm">[^]*Nothing is waiting for your OK right now\.[^]*the workspace chat/);
     assert.doesNotMatch(html, /Getting started/);
   });
   await t.test("every campaign set up, steps still open: the campaign column, not the feed", async (t) => {
@@ -240,46 +235,31 @@ test("someone without a confirmed plan goes back to their step, and a confirmed 
   });
 });
 
-test("a message that arrives during a visit is announced in one short line, and the thread itself stays quiet", () => {
+test("a message that arrives or changes during a visit is announced in one short line, and the thread itself stays quiet", () => {
+  // Home keys what it has shown by each message and its words, so the one message on where things stand speaks when it changes.
+  const said = ({ id, paragraphs }: { id: string; paragraphs: string[] }) => `${id}:${paragraphs.join(" ")}`;
   const arrived = (before: FirstSessionState, after: FirstSessionState) => {
-    const seen = new Set(firstSessionThread(before).map(({ id }) => id));
-    return firstSessionThread(after).filter(({ id }) => !seen.has(id));
+    const seen = new Set(firstSessionThread(before).map(said));
+    return firstSessionThread(after).filter((message) => !seen.has(said(message)));
   };
   const ready = { ...drafting(), draft: { campaignId: "buying-intent", item: draft }, waiting: 1 };
-  assert.equal(newMessagesLine(arrived(drafting(), ready)), "OMA: Here’s your first draft.");
-  assert.equal(newMessagesLine(arrived(session(), session({ campaigns: [pulse, running, tutorials], started: true }))),
-    "OMA: 2 new messages.", "the rules and the wait for the draft arrive together");
+  assert.equal(newMessagesLine(arrived(drafting(), ready)), "OMA: Setup is done and Buying-Intent Listening is running.");
+  assert.equal(newMessagesLine(arrived(session(), drafting())), "OMA: Setup is done and Buying-Intent Listening is running.",
+    "the campaigns that can wait say the same, so only where things stand is news");
   assert.equal(newMessagesLine(arrived(ready, ready)), "");
 
-  // The thread isn't a live region, so a refresh or "Earlier" reads nothing; one status line, empty on load, speaks.
+  // The thread isn't a live region, so a refresh reads nothing; one status line, empty on load, speaks.
   const html = home(ready);
   assert.match(html, /<section class="hm-thread" aria-label="OMA">/);
   assert.match(html, /<\/section><p class="sr-only" role="status"><\/p><p>the workspace chat<\/p>/);
 });
 
-test("a step finished during the visit stays open until the next visit, and one that opens again unfolds", () => {
-  const folds = (state: FirstSessionState) => foldedMessages(firstSessionThread(state), checklist(state));
-  // Loaded with the rules to set: the connect messages fold, the rules don't.
-  const load = session({ campaigns: [pulse, running, tutorials], started: true });
-  const atLoad = folds(load);
-  assert.deepEqual([...atLoad], ["connect", "others"]);
-  // Saved while the draft is on its way: by the rule the rules would fold now...
-  const saved = session({ campaigns: [pulse, running, tutorials], started: true, rules: { saved: true } });
-  assert.deepEqual([...folds(saved)], ["connect", "others", "rules"]);
-  // ...but they were open when the page loaded, so they and their "Saved." line stay in view.
-  assert.deepEqual([...foldedThisVisit(atLoad, folds(saved))], ["connect", "others"]);
-  // The next visit folds them.
-  assert.match(home(saved), /Earlier · 3 messages/);
-  // Every campaign paused before one ever ran: connecting is open again, and its messages come back out.
-  const paused = session({ campaigns: [pulse, { ...running, state: "ready" }, tutorials] });
-  assert.deepEqual([...foldedThisVisit(atLoad, folds(paused))], []);
-});
-
 test("Home shows no Getting started list or line, and the chat goes on under the thread", () => {
   const html = home(session());
   assert.doesNotMatch(html, /Getting started|hm-start|hm-steps|hm-bar/);
-  // In reading order: the heading, the thread, the chat, then the column with what OMA is doing.
-  const order = ["<h1>", 'class="hm-thread"', "the workspace chat", 'aria-label="What OMA is doing"'].map((part) => html.indexOf(part));
+  // In reading order: the thread, the chat, then the column with what OMA is doing; no heading over them.
+  assert.doesNotMatch(html, /<h1>/);
+  const order = ['class="hm-thread"', "the workspace chat", 'aria-label="What OMA is doing"'].map((part) => html.indexOf(part));
   assert.ok(order.every((at, index) => at >= 0 && (index === 0 || at > order[index - 1])), order.join(" < "));
   // While setup runs and nothing waits for the person, still no list.
   const waiting = session({ campaigns: [pulse, running, tutorials], started: true, rules: { saved: true }, approved });
@@ -293,6 +273,6 @@ test("the chat is Home's own conversation: under the thread, as OMA, with no car
     const panel = useContext(CampaignChatContext);
     return createElement("p", null, `page=${panel?.page} from=${panel?.agentName} fixed=${panel?.fixed}`);
   }
-  const html = renderToStaticMarkup(inRouter(createElement(HomeView, { session: session(), actions, chat: createElement(Chat) })));
+  const html = renderToStaticMarkup(inRouter(createElement(HomeView, { session: session(), chat: createElement(Chat) })));
   assert.match(html, /<\/section><p class="sr-only" role="status"><\/p><p>page=true from=OMA fixed=true<\/p>/);
 });
