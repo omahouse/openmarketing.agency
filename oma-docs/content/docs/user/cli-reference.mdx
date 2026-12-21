@@ -272,6 +272,22 @@ oma console provision [--output text|json]
 
 Publishes the fixed Console URL assigned to an enrolled installation. Run `oma hosting enroll` first. It reports whether the Console is live or still pending, and the state of app hostnames.
 
+### oma mcp
+
+```sh
+oma mcp [--output text|json]
+oma mcp url [--output text|json]
+oma mcp status|enable|disable [--output text|json]
+```
+
+Prints the endpoint of the Console's MCP server (`<Console URL>/mcp`) and setup for Claude Code, Cursor, Claude Desktop and Hermes, with `<YOUR_KEY>` where your key goes. `oma mcp url` prints only the endpoint. The URL is the one the running stack serves; if you saved a different one with `oma console domain set` and haven't applied it, the output says so. It also warns when the address works only on this computer or uses plain HTTP.
+
+The MCP server is off until you turn it on. `oma mcp enable` turns it on and `oma mcp disable` turns it off; every client is refused while it is off, and keys are kept. `oma mcp status` shows which. These three need the installation's Console running, and their JSON output is `{ "enabled": true|false, "url": "…" }`.
+
+The JSON output has `url`, `consoleUrl`, `keySettingsUrl`, `applied`, `stagedConsoleUrl` (only when a new URL is waiting), `transport`, `scopes`, `clients` and `notes`.
+
+The CLI can't create or revoke keys. The Console owner does that in **Settings → AI clients**. See [Connect OMA to AI clients](/docs/user/mcp-clients).
+
 ## Tunnels
 
 ### oma tunnel start

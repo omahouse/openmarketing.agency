@@ -21,6 +21,7 @@ This Next.js version has breaking changes from older releases. Before you write 
 | `app/apps`, `app/incidents`, `app/tasks`, `app/external-mcps` | Catalog apps, incidents and Maintenance, task boards and external MCP servers. |
 | `app/api/` | Route handlers the Console's own pages call. They check the session through `lib/dal.ts`. |
 | `app/api/v1/[...segments]` | The versioned bearer-token API for external clients. |
+| `app/mcp/route.ts`, `lib/server/mcp/` | OMA's own MCP server for AI clients, and its tool registry. See [The MCP server](#the-mcp-server). |
 | `app/docs`, `app/openapi.json`, `app/openapi.yaml` | The API reference (Swagger UI) and its OpenAPI document. |
 | `app/health`, `app/health/ready` | Health probes. |
 | `app/preview-files`, `app/static` | Sandboxed previews (signed link token) and files agents publish for anyone with the link. |
@@ -45,6 +46,58 @@ This Next.js version has breaking changes from older releases. Before you write 
 ### Owner bootstrap
 
 `scripts/owner-bootstrap.ts` is a host-only entry point, not an HTTP route. The CLI runs it with `docker exec` for `oma register`, `oma reset-password` and `oma configure-agents`. It is compiled for plain Node with `tsconfig.owner-bootstrap.json`. Files it imports, such as `lib/server/agent-workspace.ts`, must use relative imports, not the `@/` alias.
+
+## The MCP server
+
+The Console serves an MCP server at `/mcp` (`app/mcp/route.ts`), so AI clients can do everything a signed-in owner can. It is a stateless Streamable HTTP endpoint that accepts `POST` only. Clients authenticate with an OMA MCP API key (`Authorization: Bearer oma_mcp_<id>_<secret>`) that the owner creates in **Settings → AI clients**. For the user side, see [Connect OMA to AI clients](/docs/user/mcp-clients).
+
+| Path | What it holds |
+| --- | --- |
+| `lib/server/mcp/server.ts` | Request handling: browser `Origin` check (403), key check (401 with `WWW-Authenticate`), `POST` only (405), 300 calls per minute per key (429). It builds a server per request with only the tools the key's scopes allow. |
+| `lib/server/mcp/keys.ts` | Key creation, verification and revocation. Only a SHA-256 digest of each secret is stored. |
+| `lib/server/mcp/registry.ts` | `defineTool`, the `ToolArea` type and helpers for calling Console code as the owner. |
+| `lib/server/mcp/tools/*.ts` | One file per Console area (`chat`, `campaigns`, `approvals`, `workspace`, `settings`, `onboarding`). `tools/index.ts` joins them. |
+
+Keys are managed only by the signed-in owner through `/api/settings/mcp-keys`. No MCP tool creates or revokes keys, so a leaked key can't mint more keys or lock the owner out.
+
+### Add a tool
+
+Each area file exports `area: ToolArea`, with a `tools` list and an optional `excluded` map. Define a tool with `defineTool`:
+
+```ts
+const setTimeZone = defineTool({
+  name: "set_time_zone",                // snake_case, unique across all areas
+  title: "Set time zone",
+  description: "Change the owner's time zone (an IANA name such as Asia/Kathmandu) for OMA and every campaign role at once.",
+  access: "write",                      // "read" for every key, "write" needs oma:write
+  idempotent: true,                     // also: destructive, openWorld
+  input: { timezone: z.string().min(1).max(64) },
+  covers: ["route:app/api/settings/time-zone/route.ts#POST"],
+  run: (input, context) => callConsoleHandler(ownerTimeZoneResponse, context, { path: "/api/settings/time-zone", body: input }),
+});
+```
+
+- Call the same `lib/server` functions the server action, route handler or page uses. Don't copy their logic, so checks such as revisions and validation stay the same.
+- Throw `McpToolError` with the same message the Console shows the owner. `unwrapResult` turns an `{ error }` or `{ ok: false }` result into that error. Call `refreshConsole(...)` after a write so open Console pages update.
+- Mark anything that publishes, deletes or can't easily be undone as `destructive: true`, and anything that reaches outside OMA as `openWorld: true`.
+
+### Covers and the parity test
+
+`covers` lists the Console entry points a tool stands for, as ids:
+
+- `action:app/actions/<file>.ts#<export>` for a server action
+- `route:app/api/<path>/route.ts#<METHOD>` for a route handler method
+- `page:app/<path>/page.tsx` for a page
+
+A pattern ending in `**` matches every id that starts with it.
+
+`tests/mcp-parity.test.ts` lists every server action, route handler method and page under `app/`. It fails when one of them is neither in a tool's `covers` nor in an area's `excluded` map. An exclusion needs a reason of at least ten characters, for example the key-management routes and the `/mcp` endpoint itself. The test also fails when a `covers` or `excluded` entry points at something that no longer exists, and checks that tool names are unique and every tool has a description and at least one cover.
+
+So when you add a Console feature, add a tool for it in the same change, or exclude it with a reason. Run the test from `oma-console/`:
+
+```sh
+node --import tsx --test tests/mcp-parity.test.ts tests/mcp-server.test.ts
+```
 
 ## Run the Console in development
 
@@ -137,3 +190,4 @@ See [Testing](/docs/developer/testing) for the checks across the whole repositor
 - Keep agent-owned data in the Agent. Read and write it through the Workspace API, not new SQLite tables.
 - Put server-only code in `lib/server/`. Route handlers stay thin and call into it.
 - Add a public page to the list in `proxy.ts` only when it must work before sign-in.
+- Give every new server action, route handler and page an MCP tool, or an exclusion with a reason. See [Covers and the parity test](#covers-and-the-parity-test).
