@@ -200,6 +200,25 @@ Web apps such as Claude.ai and ChatGPT connect from their own servers, so they n
 - **Rate limit.** Each key can make 300 calls per minute. Above that, the server answers `429 Too Many Requests`; wait a minute and retry.
 - **Browsers on other sites are blocked.** A request a browser sends from a web page on another site gets `403 Forbidden`. Only pages on your Console's own address or on `localhost` may call the endpoint from a browser. Desktop and command-line clients don't send a browser origin, so they aren't affected.
 
+### Secrets stay out of chat
+
+The MCP tools never take or return an API key, token or password. Anything you type in an AI client's chat goes to that client's model provider and is kept in the client's history, so secrets are entered in the Console instead:
+
+| Secret | Where to enter it |
+| --- | --- |
+| Provider API key and Composio key for the agents | **Settings → Agents**, or `oma configure-agents` on the host before first setup |
+| A campaign's own model API key | The campaign's **Settings** tab |
+| Your product's test account (sign-in for campaigns) | The campaign's **Setup** |
+| Channel tokens and secrets (Telegram, Slack, WhatsApp Cloud, Discord, Google Chat) | **Channels** |
+| Header credentials for an external MCP server | **Settings → External MCP** |
+| API key, bearer or basic credentials for an MCP integration | The Console's REST API, `/api/v1/mcp-integrations` (described at `/docs` on your Console) |
+| App passwords and secret install settings | **Settings → Apps** |
+| A directory listing's password | The listing in **Approvals** |
+
+The client can still change everything around them: models and providers, channel users, campaign settings, app settings that aren't passwords. A tool that would need a secret answers with where to enter it. Sign-ins that open a link, such as Composio, model provider accounts and OAuth for external MCP servers, work from the client, because the secret goes to the browser, not the chat.
+
+So when you set up OMA from an AI client, add the provider API key and Composio key in **Settings → Agents** first. After that, the client can choose and change models. A provider you sign in to with an account, through `start_provider_sign_in`, needs no key.
+
 ## Troubleshooting
 
 | Response | Meaning | What to do |

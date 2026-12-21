@@ -486,33 +486,33 @@ const markPublicationPosted = defineTool({
 const readListingAccountTool = defineTool({
   name: "read_listing_account",
   title: "Read listing account",
-  description: "The sign-in OMA keeps for a directory listing (email and password included), as Console shows the reviewer "
-    + "so they can save it; also whether the directory needs the owner's password (see answer_listing_account). "
-    + "Needs a full-access key because it returns a password.",
-  // Read-only keys must not be able to read stored passwords.
-  access: "write",
-  idempotent: true,
+  description: "The sign-in OMA keeps for a directory listing (its email, who made it, whether it is signed in), and whether the "
+    + "directory needs the owner's password (see answer_listing_account). The password is never returned over MCP: the owner sees "
+    + "it on the listing in Console's Approvals.",
+  access: "read",
   input: { campaign_id: campaignId, publication_id: publicationIdInput },
   covers: ["route:app/api/campaigns/[id]/publications/[publicationId]/account/route.ts#GET"],
-  run: (input) => readListingAccount(input.campaign_id, input.publication_id),
+  run: async (input) => {
+    const { account, ...listing } = await readListingAccount(input.campaign_id, input.publication_id);
+    return { ...listing, account: account && { ...account, password: "Shown only in Console (Approvals)." } };
+  },
 });
 
 const answerListingAccountTool = defineTool({
   name: "answer_listing_account",
   title: "Answer listing account",
-  description: "For a directory listing held on `needsPassword`: give the password of the owner's existing account there, or "
-    + "set `reset: true` to let OMA reset it through the inbox. The listing is then queued again.",
+  description: "For a directory listing held on `needsPassword`: let OMA reset the password of the owner's existing account there "
+    + "through the inbox. The listing is then queued again. To give the current password instead, the owner answers in Console's "
+    + "Approvals: OMA never takes passwords over MCP.",
   access: "write",
   input: {
     campaign_id: campaignId, publication_id: publicationIdInput, revision: revisionInput,
-    password: z.string().max(256).optional().describe("The directory account's password (no spaces at either end)."),
-    reset: z.boolean().optional().describe("true: OMA resets the password through the inbox instead."),
+    reset: z.literal(true).describe("true: OMA resets the password through the inbox."),
   },
   covers: [publicationAction],
   run: (input, context) => publicationChange(context, async () => {
-    const answered = await answerListingAccount(input.campaign_id, input.publication_id, input.reset === true
-      ? { revision: input.revision, approver: context.user.id, reset: true }
-      : { revision: input.revision, approver: context.user.id, password: input.password ?? "" });
+    const answered = await answerListingAccount(input.campaign_id, input.publication_id,
+      { revision: input.revision, approver: context.user.id, reset: true });
     return { message: answered.task_id ? "Thanks. The listing is queued again." : "Saved · waiting for publisher" };
   }),
 });

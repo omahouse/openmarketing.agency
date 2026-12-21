@@ -62,6 +62,11 @@ const server = createServer(async (request, response) => {
     return json({ ...draft, revision: body.revision, status: "approved", task_id: "fixture-task" });
   }
   if (path === `/workspace/campaigns/demo/publications/${id}/delete`) return json({ id, revision: body?.revision, deleted: true, remake: true });
+  if (path === `/workspace/campaigns/demo/publications/${id}/account`) {
+    if (request.method === "POST") return json({ ...draft, revision: Number(body?.revision) + 1, task_id: "fixture-task" });
+    return json({ publication_id: id, platform: "directory", needs_password: true, account: {
+      email: "listing@example.test", password: "directory-secret", origin: "oma", created_at: 1, signed_in: true, reset_pending: false } });
+  }
   if (path === "/workspace/tasks/default/t1/runs/3") {
     return json({ runs: [{ id: 3, profile: "launch__writer", status: "done", outcome: "completed", startedAt: 1, endedAt: 2, found: true,
       steps: [{ kind: "thinking", text: "y".repeat(5000), at: 1 }] }] });
@@ -185,6 +190,27 @@ test("writes forward the reviewed revision with the key's owner as approver and 
   const answered = await call(client, "answer_blocked_task", { board: "default", task_id: "t1", block_event: 7, option: 1 });
   assert.equal(answered.json().message, "Sent. The task continues (In progress).");
   assert.deepEqual(calls.at(-1)!.body, { action: "choose", option: 1, author: "owner@example.test", blockEvent: 7 });
+  await client.close();
+});
+
+test("directory listing accounts: the password is never returned or taken over MCP", async () => {
+  const reader = await connect(readKey);
+  const read = await call(reader, "read_listing_account", { campaign_id: "demo", publication_id: id });
+  assert.equal(read.isError, false, read.text);
+  assert.doesNotMatch(read.text, /directory-secret/);
+  assert.equal(read.json().account.email, "listing@example.test");
+  assert.match(read.json().account.password, /Console/);
+  await reader.close();
+
+  const client = await connect(ownerKey);
+  calls.length = 0;
+  const withPassword = await call(client, "answer_listing_account", { campaign_id: "demo", publication_id: id, revision: 2, password: "typed-secret" });
+  assert.equal(withPassword.isError, true);
+  assert.doesNotMatch(JSON.stringify(calls), /typed-secret/);
+  const reset = await call(client, "answer_listing_account", { campaign_id: "demo", publication_id: id, revision: 2, reset: true });
+  assert.equal(reset.isError, false, reset.text);
+  assert.deepEqual(calls.at(-1), { method: "POST", path: `/workspace/campaigns/demo/publications/${id}/account`,
+    body: { revision: 2, approver: ownerId, reset: true } });
   await client.close();
 });
 

@@ -257,6 +257,20 @@ test("read_campaign_activity forwards the query with the owner's chat scope and 
   await client.close();
 });
 
+test("campaign tools take no model key or product password: those are entered in Console", async () => {
+  const inputs = Object.fromEntries(area.tools.map((tool) => [tool.name, Object.keys(tool.input)]));
+  for (const name of ["save_campaign_settings", "deploy_campaign"]) assert.ok(!inputs[name].includes("modelKey"), name);
+  assert.ok(!inputs.update_campaign_app_login.includes("password"));
+  const client = await connect(ownerKey);
+  requests.length = 0;
+  const save = await client.callTool({ name: "update_campaign_app_login", arguments: {
+    id: "seo", operation: "save", url: "https://app.example.test/login", identifier: "qa@example.test", password: "product-secret" } });
+  assert.equal(save.isError, true);
+  await client.callTool({ name: "save_campaign_settings", arguments: { id: "seo", revision, provider: "", modelId: "", baseUrl: "", modelKey: "campaign-secret" } });
+  assert.doesNotMatch(JSON.stringify(requests), /product-secret|campaign-secret/);
+  await client.close();
+});
+
 test("writes check the revision and the agent setup, as Console does", async () => {
   const client = await connect(ownerKey);
   const stale = await client.callTool({ name: "save_campaign_plan", arguments: {
