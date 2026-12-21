@@ -37,15 +37,13 @@ It is also open. Each campaign type is a written play that you can read and chan
 Use any one of these. They all install the same prebuilt `oma` binary.
 
 ```sh
-# npm (Node.js 18 or later)
+# npm, pnpm, Yarn 1 or Bun (all need Node.js 18 or later)
 npm install -g openmarketing.agency
-
-# pnpm, Yarn 1 or Bun
 pnpm add -g openmarketing.agency
 yarn global add openmarketing.agency
 bun add -g openmarketing.agency
 
-# Deno
+# Deno (no Node.js needed)
 deno install -g -A -n oma npm:openmarketing.agency
 
 # PyPI
@@ -58,6 +56,16 @@ oma --version
 
 Supported platforms: Linux and macOS (macOS 13 or later), on x64 and arm64.
 
+If the install fails or `oma` is not found:
+
+- **npm as a non-admin user** fails with `EACCES`, because it writes to `/usr/local`. Don't use `sudo`. Set a user prefix with `npm config set prefix ~/.npm-global` and add `~/.npm-global/bin` to `PATH`. On Debian and Ubuntu, the `nodejs` package doesn't include npm; install the `npm` package too.
+- **Yarn 1:** add the folder that `yarn global bin` prints to `PATH`.
+- **pnpm and Bun** add their folder to `PATH` in `~/.bashrc` only. Open a new shell. For login shells and scripts, add the same line to `~/.profile`.
+- **A release less than a day old:** pnpm 11 and later, and recent Deno, skip npm versions published in the last 24 hours. pnpm then installs the previous release; to get the new one, name it: `pnpm add -g openmarketing.agency@X.Y.Z`. Deno stops with an error; add `--minimum-dependency-age=0` to the `deno install` command.
+- **Deno:** keep `deno` on `PATH`. The `oma` command runs it each time.
+- **pip:** `oma` is on `PATH` only while the virtual environment is active. Add the environment's `bin` folder to `PATH`, or use pipx or uv. On Debian and Ubuntu, `python3 -m venv` needs the `python3-venv` package.
+- **pipx:** after `pipx ensurepath`, open a new login shell.
+
 ## Requirements
 
 To run OMA itself, you need:
@@ -65,6 +73,7 @@ To run OMA itself, you need:
 - **Docker Engine with Compose v2**, usable by your account without `sudo`. Check with `docker info` and `docker compose version`. OMA does not install Docker for you.
 - **On Linux:** Python 3.12 or later on `PATH`.
 - **On macOS:** `python3` from the Xcode Command Line Tools, Docker Engine 28 or later, and a few more settings. See [macOS](https://docs.openmarketing.agency/docs/user/macos).
+- **At least 10 GB of free disk space.** `oma install` downloads a stack bundle of about 2 GiB, unpacks the Agent into your OMA folder and loads the Console image into Docker.
 - **An API key for a model provider**, such as OpenRouter or any OpenAI-compatible endpoint.
 
 Docker access is root access on the host, so run OMA under a [dedicated account](https://docs.openmarketing.agency/docs/user/install#use-a-dedicated-account), not your everyday login.
@@ -82,7 +91,7 @@ oma status     # check that everything is running
 
 Then open **http://localhost:3000** and:
 
-1. Create your account.
+1. Create your account. The password needs at least 10 characters and at most 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol. You can also create it from the host with [`oma register`](https://docs.openmarketing.agency/docs/user/cli-reference#oma-register).
 2. Set up the agents: your model provider, model and API key.
 3. Paste your website or GitHub repo. OMA starts its research.
 4. Review the plan and confirm it.
@@ -178,7 +187,7 @@ Run `oma --help` for every command, or read the [CLI reference](https://docs.ope
 
 ## Upgrading
 
-- **The `oma` command:** upgrade it with the package manager you installed it with, for example `npm update -g openmarketing.agency` or `pipx upgrade openmarketing.agency`. (`oma cli upgrade` only manages standalone installs in `~/.local/bin`.)
+- **The `oma` command:** upgrade it with the package manager you installed it with, for example `npm install -g openmarketing.agency@latest`, `pnpm add -g openmarketing.agency@latest`, `pipx upgrade openmarketing.agency` or `uv tool upgrade openmarketing.agency`. See [upgrade the CLI](https://docs.openmarketing.agency/docs/user/upgrade#upgrade-the-cli) for every package manager. (`oma cli upgrade` only manages standalone installs in `~/.local/bin`.)
 - **OMA itself:** run `oma upgrade` from your OMA folder. See [upgrade](https://docs.openmarketing.agency/docs/user/upgrade).
 
 ## Your data stays yours

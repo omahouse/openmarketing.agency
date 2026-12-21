@@ -16,7 +16,7 @@ For a public Console address, see [hosting modes](hosting-modes.md). For catalog
 
 ### Released stack
 
-Use a standalone [OMA CLI release](../oma-cli/README.md#install-and-manage) that supports user-owned stack installs, or install the same CLI with `npm install -g openmarketing.agency` or `pipx install openmarketing.agency`. Install Docker Engine and Compose v2 separately. OMA needs a local rootful Docker engine that your account can access without `sudo`; check with `docker info` and `docker compose version`. **Access to a rootful Docker daemon is effectively root access on the Docker host.** Run only trusted Agent workloads, and install OMA under a [dedicated non-admin account](../oma-cli/README.md#run-oma-under-a-dedicated-account) rather than your everyday login. On macOS, use a release with a native macOS artifact and a local Docker VM with Engine 28 or later, project directory sharing, and `host.docker.internal` access to the host Agent. See the [host requirements](../oma-cli/README.md#host-requirements-and-lifecycle).
+Use a standalone [OMA CLI release](../oma-cli/README.md#install-and-manage) that supports user-owned stack installs, or install the same CLI with `npm install -g openmarketing.agency` or `pipx install openmarketing.agency`. Install Docker Engine and Compose v2 separately. OMA needs a local rootful Docker engine that your account can access without `sudo`; check with `docker info` and `docker compose version`. **Access to a rootful Docker daemon is effectively root access on the Docker host.** Run only trusted Agent workloads, and install OMA under a [dedicated non-admin account](../oma-cli/README.md#run-oma-under-a-dedicated-account) rather than your everyday login. On macOS, use a release with a native macOS artifact and a local Docker VM with Engine 28 or later, project directory sharing, and `host.docker.internal` access to the host Agent. See the [host requirements](../oma-cli/README.md#host-requirements-and-lifecycle). Keep at least 10 GB of disk free for the project directory and Docker: `oma install` downloads a stack bundle of about 2 GiB, stages the native Agent release in the project directory, and loads the Console image into Docker. If a package-manager install fails or `oma` is not on `PATH`, see the [install notes in the README](../README.md#1-get-the-oma-cli).
 
 ```sh
 ./oma cli install       # From the verified CLI archive; installs ~/.local/bin/oma
@@ -27,6 +27,8 @@ oma install            # Prepares the stack in this directory; does not start it
 oma start
 oma status
 ```
+
+Upgrade the CLI with the tool you installed it with: `npm install -g openmarketing.agency@latest`, `pnpm add -g openmarketing.agency@latest`, `yarn global add openmarketing.agency@latest`, `bun add -g openmarketing.agency@latest`, `pipx upgrade openmarketing.agency`, `uv tool upgrade openmarketing.agency`, or `pip install -U openmarketing.agency` in its virtual environment. `~/.local/bin/oma cli upgrade` upgrades only the standalone install. Upgrade the stack with `oma upgrade` from the project directory.
 
 Run stack commands from the same project directory as its owner, without `sudo`. The native supervisor and Agent run as your user; the Console runs in Docker with your UID/GID. The Console defaults to `http://localhost:3000`; create the owner privately before configuring a [public hosting mode](hosting-modes.md). Optional operator settings go in `.oma/config.yaml` ([example](../config.example.yaml)). After editing it, run `oma stop`, `oma reconfigure`, then `oma start`. Gateway (`18642`), Workspace (`18643`), and Kanban (`19119`) listen on loopback. Use `oma doctor` or `oma logs console --follow` for troubleshooting.
 
@@ -45,7 +47,7 @@ Use `oma service status` to check the setting and `oma service disable` to remov
 
 ### Build from source
 
-For full-stack checkout development on macOS or Linux, use Bun, uv, Git, and local Docker with Compose and Buildx. uv selects Python 3.14 for the dev build independently of the system `python3`. Run these from the repository root as your normal user, not with `sudo`. Build a production Agent archive on the target OS and architecture.
+For full-stack checkout development on macOS or Linux, use Bun, uv, Git, `make`, and local Docker with Compose and Buildx. On Debian or Ubuntu, also install `build-essential`, `unzip` (the Bun installer needs it), and the browser libraries `libnspr4` and `libnss3`. `make dev-install` tries to add missing browser libraries with `sudo -n apt-get`, which fails for an account without `sudo`. uv selects Python 3.14 for the dev build independently of the system `python3`. Run these from the repository root as your normal user, not with `sudo`. Build a production Agent archive on the target OS and architecture.
 
 ```sh
 make build-cli     # Build the checkout CLI at oma-cli/dist/oma

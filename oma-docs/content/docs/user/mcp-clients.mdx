@@ -34,7 +34,7 @@ You can also copy the endpoint and setup from **Settings → AI clients** in the
 
 ## Turn the MCP server on
 
-The MCP server is **off** until you turn it on, also on installations upgraded from a version without it. While it is off, every request to `/mcp` gets `403 Forbidden`, even with a valid key.
+The MCP server needs OMA 0.2.27 or later, and `oma mcp` needs CLI 0.2.13 or later. It is **off** until you turn it on, also on installations upgraded from a version without it. While it is off, every request to `/mcp` gets `403 Forbidden`, even with a valid key.
 
 - In the Console, open **Settings → AI clients** and select **Turn on**. Select **Turn off** to stop every client at once.
 - Or, in your installation directory, run `oma mcp enable`, `oma mcp disable` or `oma mcp status`. These need the Console running.

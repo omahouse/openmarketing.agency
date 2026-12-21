@@ -8,7 +8,7 @@ You can run the whole stack from a source checkout on macOS or Linux. It uses th
 ## Requirements
 
 - macOS or Linux.
-- Git, [Bun](https://bun.sh) and [uv](https://docs.astral.sh/uv/). uv runs the Agent build with Python 3.14 from the locked `oma/` tooling project, whatever your system `python3` is.
+- Git, `make`, [Bun](https://bun.sh) and [uv](https://docs.astral.sh/uv/). On Debian or Ubuntu, also install `build-essential`, `unzip` (the Bun installer needs it), and the browser libraries `libnspr4` and `libnss3`: `make dev-install` tries to add missing browser libraries with `sudo -n apt-get`, which fails for an account without `sudo`. uv runs the Agent build with Python 3.14 from the locked `oma/` tooling project, whatever your system `python3` is.
 - `python3` on your `PATH` for `make dev`.
 - Docker with Compose and Buildx. Linux uses the local rootful engine. On macOS the engine must let containers reach a Mac loopback listener through `host.docker.internal` (verified with Colima).
 - Docker Engine 28 or later if you want to turn on Camofox.
