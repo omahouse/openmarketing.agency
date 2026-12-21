@@ -10,7 +10,7 @@ import { CircleAlert, LogOut, Menu, MessageSquare, PanelLeft, X } from "lucide-r
 import { logoutAction } from "@/app/actions/auth";
 import { PreviewModal } from "@/components/preview-modal";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { AskOmaContext, type AskOma } from "@/components/ask-oma";
+import { AskOmaContext, ChatScopeContext, type AskOma } from "@/components/ask-oma";
 import { CampaignChatContext, type CampaignChat, type ChatAbout } from "@/components/campaign-chat-context";
 import { Cushion, objects, Sea } from "@/components/design-system";
 import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
@@ -122,10 +122,10 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
     setSeenRequest(chatRequest);
     if (chatRequest) setMinimized(false);
   }
-  // A campaign's own page holds its chat in the Overview, as "Ask the agents", and a draft's editor holds a chat with
-  // the agent that wrote it, so the shell leaves its own chat out there. Home is the chat's own page.
-  const campaignPage = /^\/campaigns\/[^/]+(?:\/drafts\/[^/]+)?$/.test(pathname);
-  const hasConversation = Boolean(conversation) && pathname !== "/tasks" && pathname !== "/incidents" && !campaignPage;
+  // A draft's editor holds a chat with the agent that wrote it, so the shell leaves its own chat out there; a campaign's
+  // page has its campaign's chat beside it. Home is the chat's own page.
+  const draftEditor = /^\/campaigns\/[^/]+\/drafts\/[^/]+$/.test(pathname);
+  const hasConversation = Boolean(conversation) && pathname !== "/tasks" && pathname !== "/incidents" && !draftEditor;
   const chatOpen = hasConversation && (mobilePane?.pathname === pathname ? mobilePane.chat : Boolean(chatLinked) || chatPage);
   // The chat page is the chat, so it can't be folded away there.
   const folded = minimized && !chatPage;
@@ -147,13 +147,15 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
     document.cookie = chatMinimizedCookieValue(false);
     setMobilePane({ pathname, chat: true });
   }, [pathname]);
+  // What the page says the chat is about, such as the campaign on its own page.
+  const [scope, setScope] = useState<string>();
   const chatContext = useMemo<CampaignChat>(() => ({
-    ...sideChat, about,
+    ...sideChat, about, scope,
     side: chatPage ? { mode: "page", name } : {
-      mode: "panel", page: active?.label, name, expandHref,
+      mode: "panel", page: scope ?? active?.label, name, expandHref,
       close: () => { setMinimized(true); document.cookie = chatMinimizedCookieValue(true); },
     },
-  }), [chatPage, name, active?.label, expandHref, about]);
+  }), [chatPage, name, active?.label, expandHref, about, scope]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1001px)");
@@ -238,7 +240,8 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
           )}
         </header>
         <main id="main-content" tabIndex={-1} className={hasConversation ? "workbench-content" : "workbench-single"}>
-          <div className="workbench-main"><AskOmaContext.Provider value={hasConversation && !chatPage ? ask : null}>{children}</AskOmaContext.Provider></div>
+          <div className="workbench-main"><AskOmaContext.Provider value={hasConversation && !chatPage ? ask : null}>
+            <ChatScopeContext.Provider value={setScope}>{children}</ChatScopeContext.Provider></AskOmaContext.Provider></div>
           {hasConversation && <aside id="workspace-conversation" className="workbench-chat" aria-label="Workspace conversation">
             {/* Desktop only, while the chat is folded away: the launcher that brings it back. The chat stays mounted. */}
             {!chatPage && minimized && <button type="button" className="workbench-chat-fold" aria-controls="workspace-conversation-body"

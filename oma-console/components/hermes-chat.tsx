@@ -130,6 +130,12 @@ export const startingRequests = [
   { text: "Draft the next post", icon: "pencil" }, { text: "What needs my approval?", icon: "alert" },
 ] as const;
 
+/** The same, for a campaign's own chat. */
+export const campaignRequests = [
+  { text: "What is the team working on?", icon: "play" }, { text: "Summarise this campaign’s results", icon: "chart" },
+  { text: "Draft the next post", icon: "pencil" }, { text: "What needs my approval here?", icon: "alert" },
+] as const;
+
 /** How long ago a chat last moved, as the history lists it: "Just now", "20m ago", "1h ago", "Yesterday", "2d ago". */
 export function chatAge(at: number, now: number) {
   const minutes = Math.floor(Math.max(0, now - at) / 60_000);
@@ -610,7 +616,7 @@ export function HermesChat({
                 {side.mode === "panel" && <p>What can I help with{side.page ? ` on ${side.page}` : ""}?</p>}
               </div>
               <ul className="chat-greeting-requests" aria-label="Start with">
-                {startingRequests.map(({ text, icon }) => <li key={text}>
+                {(campaignId ? campaignRequests : startingRequests).map(({ text, icon }) => <li key={text}>
                   <button type="button" disabled={!ask} onClick={() => ask?.(text)}>
                     <OmaIcon name={icon} /><span>{text}</span><OmaIcon name="chevron" className="chat-greeting-go" />
                   </button>
@@ -675,6 +681,8 @@ export function HermesChat({
           const result = await answerChatPrompt(handle, { id, generation, kind, answer });
           return result.ok ? undefined : result.message;
         }} />}
+        {/* The chat's own scope, such as its campaign, while nothing narrower is named. */}
+        {!editing && panel?.scope && <p className="chat-scope"><OmaIcon name="railCampaigns" /><strong>{panel.scope}</strong></p>}
         {editing && (panel
           ? <p className="chat-editing-asset chat-about">About: <strong>{editing.label}</strong>
             <button type="button" onClick={() => setEditing(undefined)} aria-label="Remove"><X size={13} aria-hidden="true" /></button>

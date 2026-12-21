@@ -534,6 +534,14 @@
   opacity: 1;
 }
 .runtime-chat[data-panel] .chat-compose-hint { display: none; }
+/* What the whole chat is about, such as its campaign: a pale chip over the composer. */
+.chat-scope {
+  display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; box-sizing: border-box; max-width: calc(100% - 36px);
+  height: 24px; margin: 0 18px 10px; padding: 0 8px;
+  border-radius: 6px; background: #f2f6f9; color: #276392; font-size: 13px; font-weight: 500; white-space: nowrap;
+}
+.chat-scope svg { flex: none; width: 14px; height: 14px; }
+.chat-scope strong { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; }
 /* The draft "Ask for changes" is about, as a lemon chip over the composer. */
 .runtime-chat[data-panel] .chat-about {
   display: inline-flex;

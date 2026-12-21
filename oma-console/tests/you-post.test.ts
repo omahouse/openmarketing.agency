@@ -184,7 +184,7 @@ test("the campaign page never says OMA sends it, and counts an approved one as w
 
   const card = render(createElement(CampaignOverviewPanel, {
     campaignId: "demo", publications: [pending], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
-    tasks: { answer: async () => ({}), operate: async () => ({}) }, crew: ["Team lead"], running: false,
+    tasks: { answer: async () => ({}), operate: async () => ({}) }, running: false,
   }));
   assert.match(card, /You post this one from your own account once you approve it\. OMA doesn’t post it\./);
   assert.match(card, /<\/svg>Approve<\/button>/);
@@ -196,7 +196,7 @@ test("on the campaign page, a draft OMA sends whose time passed posts now, as it
   const late = answer("pending_approval", { delivery: undefined, scheduledAt: "2035-01-01T08:00:00+00:00" });
   const card = render(createElement(CampaignOverviewPanel, {
     campaignId: "demo", publications: [late], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
-    tasks: { answer: async () => ({}), operate: async () => ({}) }, crew: ["Team lead"], running: false,
+    tasks: { answer: async () => ({}), operate: async () => ({}) }, running: false,
   }));
   assert.match(card, /was due/);
   assert.match(card, /<\/svg>Approve and post now<\/button>/);

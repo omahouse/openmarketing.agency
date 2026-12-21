@@ -4,119 +4,61 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 16px;
   width: 100%;
-  /* The drawn page: 1160px of content between 40px sides. */
-  max-width: 1240px;
+  /* The drawn page: a 911px column between 58px sides, centred beside the chat. */
+  max-width: 1028px;
   margin: 0 auto;
-  padding: 26px 40px 72px;
-  color: var(--ds-ink);
-  font-family: Figtree, system-ui, sans-serif;
+  padding: 24px 58px 72px;
+  color: #14232e;
+  font-family: var(--font);
   line-height: normal;
   overflow-wrap: anywhere;
 }
-.cmp-topbar { display: flex; align-items: center; gap: 18px; padding: 14px 40px 13px; border-bottom: 1px solid #eeeae4; font-family: Figtree, system-ui, sans-serif; line-height: normal; }
-.cmp-crumb { color: var(--ds-body); font-size: 14px; }
-.cmp-crumb a { color: var(--ds-body); font-weight: 600; text-decoration: none; }
-.cmp-crumb a:hover { color: var(--ds-ink); }
-.cmp-crumb strong { color: var(--ds-ink); }
 
-/* Header: the campaign's word, its name, its state, and Pause or Start at the far end. */
-.cmp-top { display: flex; flex-direction: column; gap: 14px; }
-.cmp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
-/* The campaign's word on a small tile, like the band on its dashboard card. */
-.cmp-word {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  height: 52px;
-  padding: 0 12px;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: inset 0 0 0 2px var(--harbor), inset 0 -3px 0 rgba(10, 37, 48, 0.05), 0 8px 14px -10px var(--harbor-shade);
+/* Top bar: back, "Campaigns / name", then the run button at the far end. */
+.cmp-topbar { display: flex; align-items: center; gap: 12px; min-height: 32px; }
+.cmp-crumb { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; color: #c5c9cc; font-size: 13px; white-space: nowrap; }
+.cmp-crumb a { color: #6e6e74; font-weight: 500; text-decoration: none; }
+.cmp-crumb a:hover { color: #14232e; }
+.cmp-crumb strong { overflow: hidden; color: #14232e; font-weight: 600; text-overflow: ellipsis; }
+.cmp-back {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 30px; height: 30px;
+  border: 1px solid #ece9e4; border-radius: 999px; background: #fff; color: #14232e;
 }
-.cmp-word .ds-wake { display: inline-flex; }
-.cmp-word .ds-harbor-word[data-size] { font-size: 22px; }
-.cmp-word .ds-harbor-word[data-size="sm"] { font-size: 17px; }
-.cmp-head h1 {
-  margin: 0;
-  font-family: var(--ds-display);
-  font-size: 28px;
-  font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+.cmp-back:hover { background: #f7f5f1; }
+.cmp-run-form { display: contents; }
+.cmp-run {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border: 0;
+  border-radius: 8px; background: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%);
+  box-shadow: inset 2px 0 6px #8a847e40, inset 0 -3px 5px #00000073, inset 0 2px 3px #ffffff47, 0 3px 4px #1f334038;
+  color: #fff; cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; line-height: 18px; text-decoration: none; white-space: nowrap;
 }
-.cmp-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 11px;
-  border-radius: 999px;
-  background: var(--ds-well);
-  box-shadow: var(--harbor-well-shadow);
-  color: var(--ds-body);
-  font-size: 13px;
-  font-weight: 800;
-}
-.cmp-status[data-state="Running"] {
-  background: linear-gradient(180deg, var(--harbor-mint-top) 0%, var(--harbor-mint) 55%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -2px 0 rgba(10, 37, 48, 0.06),
-    0 6px 12px -8px var(--harbor-mint-shade), 0 1px 2px var(--harbor-mint-shade);
-  color: #1f6b45;
-}
-.cmp-run-form { margin-left: auto; }
-.cmp-head > .cmp-run { margin-left: auto; }
-.cmp-run.ds-cushion { height: 36px; padding: 0 14px; border-radius: 13px; font-size: 13px; font-weight: 800; }
+.cmp-run:hover:not(:disabled) { filter: brightness(1.15); }
+.cmp-run:disabled { cursor: default; opacity: 0.55; }
 
-/* Tabs: a pressed well with the current tab raised out of it. */
+/* The campaign's kind with its colour's dot, its name, and what it does. */
+.cmp-top { display: flex; flex-direction: column; gap: 16px; }
+.cmp-title { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cmp-kind { display: flex; align-items: center; gap: 6px; margin: 0; color: #9aa3aa; font-size: 11px; font-weight: 500; line-height: 13px; }
+.cmp-kind > i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--harbor-dot, #aea28c); }
+.cmp-status { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: #efece6; color: #6b7680; font-weight: 600; }
+.cmp-title h1 { margin: 0; color: #1b1f23; font-size: 24px; font-weight: 600; line-height: normal; letter-spacing: 0; }
+.cmp-sub { margin: 0; color: #6e6e74; font-size: 14px; line-height: 17px; }
+
+/* Tabs: segments in a warm pressed track, the open one raised in white. */
 .cmp-tabs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-self: flex-start;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 16px;
-  background: var(--ds-well);
-  box-shadow: var(--harbor-well-shadow);
+  display: inline-flex; flex-wrap: wrap; align-self: flex-start; gap: 2px; max-width: 100%; padding: 4px; border-radius: 14px;
+  background: #f4f2ee; box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
 }
 .cmp-tab {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
-  border-radius: 12px;
-  color: var(--ds-body);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: normal;
-  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 10px; color: #6b7680; font-size: 13px;
+  font-weight: 500; line-height: 16px; text-decoration: none; white-space: nowrap;
 }
-.cmp-tab:hover { color: var(--ds-ink); }
-.cmp-tab[aria-current="page"] {
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 4px 8px -4px rgba(10, 37, 48, 0.4), 0 0 0 1px rgba(10, 37, 48, 0.04);
-  color: var(--ds-ink);
-}
-.cmp-badge {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: radial-gradient(circle at 34% 28%, #ffe3d6 0%, var(--harbor-peach) 60%, #f39a78 100%);
-  box-shadow: inset 0 -2px 2px rgba(0, 0, 0, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 2px 4px -2px rgba(214, 110, 74, 0.6);
-  color: #5a2410;
-  font-size: 12px;
-  font-weight: 800;
-}
+.cmp-tab:hover { color: #14232e; }
+.cmp-tab[aria-current="page"] { background: #fff; box-shadow: 0 1px 3px #1a1a2114; color: #14232e; font-weight: 600; }
+.cmp-badge { padding: 1px 6px; border-radius: 99px; background: #efece6; color: #6b7680; font-size: 11px; font-weight: 600; line-height: 13px; }
+.cmp-tab[aria-current="page"] .cmp-badge { background: #14232e; color: #fff; }
 .cmp-subtabs { display: flex; gap: 18px; }
 .cmp-subtabs a { padding-bottom: 4px; color: var(--ds-body); font-size: 15px; font-weight: 700; text-decoration: none; }
 .cmp-subtabs a[aria-current="page"] { border-bottom: 3px solid var(--ds-ink); color: var(--ds-ink); }
@@ -237,70 +179,122 @@
 @keyframes cmp-tools-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cmp-tools-chip[data-tint="sky"] svg { animation: none; } }
 
-/* What needs the reviewer on the left, "Ask the agents" on the right, and Activities across the page under both.
-   The chat card is as tall as the left column (at least 600px), but never taller than the window: beside a long
-   draft it keeps the window's height, like the workspace chat, and stays in view. Its transcript scrolls inside it. */
-.cmp-ovg { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: stretch; }
-.cmp-ovg[data-trace] { align-items: start; }
-.cmp-ovg-main { min-width: 0; }
-.cmp-chat {
-  position: sticky;
-  top: 16px;
-  box-sizing: border-box;
-  min-height: 600px;
-  max-height: min(760px, calc(100dvh - 32px));
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.03), 0 14px 28px -20px rgba(10, 37, 48, 0.28), 0 2px 6px -3px rgba(10, 37, 48, 0.1), 0 0 0 1px rgba(10, 37, 48, 0.05);
+/*
+ * The Overview, as drawn: "At a glance" across the page in the campaign's colour, then two columns: Approvals &
+ * blockers on the left, the agents and their routine on the right. Activities follow under both.
+ */
+.cmp-atg {
+  position: relative; display: flex; flex-direction: column; gap: 10px; padding: 8px 14px 14px; border-radius: 20px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--harbor-row, #ebe6dc) 80%, #fff),
+    color-mix(in srgb, var(--harbor-dot, #aea28c) 25%, var(--harbor-row, #ebe6dc)));
+  box-shadow: inset 0 1px 0 #ffffff80;
 }
-.cmp-chat > * { position: absolute; inset: 16px 18px; }
-.cmp-ovg[data-trace] .cmp-chat { height: min(760px, calc(100dvh - 32px)); }
-.cmp-overview:has(> .cmp-ovg) { gap: 28px; }
-/* Taking the page, as the "ask the agents" design draws it: the campaign's header and tabs give way to the chat alone,
-   a 780px column on the page itself (no card), from under the breadcrumb bar to the bottom of the window. */
-.cmp-page:has(.cmp-ovg[data-expanded]) { max-width: 860px; padding: 22px 40px 28px; }
-.cmp-page:has(.cmp-ovg[data-expanded]) > :not(.cmp-overview) { display: none; }
-.cmp-ovg[data-expanded] { grid-template-columns: minmax(0, 1fr); }
-.cmp-ovg[data-expanded] .cmp-ovg-main { display: none; }
-.cmp-ovg[data-expanded] .cmp-chat {
-  height: calc(100dvh - 45px - 22px - 28px);
-  min-height: 520px;
-  max-height: none;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+.cmp-atg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 41px; }
+.cmp-atg-head h2 {
+  margin: 0; color: var(--harbor-ink, #5f5546); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
 }
-.cmp-ovg[data-expanded] .cmp-chat > * { inset: 0; }
-/* Phones and tablets: the console's own top bar sits above the breadcrumb, and the sides narrow. */
-@media (max-width: 1000px) {
-  .cmp-page:has(.cmp-ovg[data-expanded]) { padding: 16px 18px 20px; }
-  .cmp-ovg[data-expanded] .cmp-chat { height: calc(100dvh - 140px); min-height: 460px; }
+.cmp-atg-word .ds-harbor-word, .cmp-atg-word .ds-harbor-word[data-size] {
+  font-size: 34px; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase;
 }
-.cmp-crumb-ask { display: none; }
-.workbench-main:has(.cmp-ovg[data-expanded]) .cmp-crumb-ask { display: inline; }
-.workbench-main:has(.cmp-ovg[data-expanded]) .cmp-crumb-name { color: var(--ds-body); font-weight: 600; }
-@media (max-width: 1100px) {
-  .cmp-ovg { grid-template-columns: minmax(0, 1fr); }
-  .cmp-chat, .cmp-ovg[data-trace] .cmp-chat { position: relative; top: auto; height: 560px; min-height: 0; max-height: none; }
+.cmp-atg-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cmp-tile {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 14px; border: 1px solid #edeeef; border-radius: 14px;
+  background: #fff; color: inherit; text-decoration: none;
+  box-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a, inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
 }
-@media (max-width: 520px) { .cmp-chat > * { inset: 14px 14px; } }
+a.cmp-tile:hover { border-color: #dedad3; }
+.cmp-tile-label {
+  display: flex; align-items: center; gap: 6px; overflow: hidden; color: #6b7680; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.1em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap;
+}
+.cmp-tile-label > i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #9aa3aa; }
+.cmp-tile-label > i[data-dot="amber"] { background: #e9a23b; }
+.cmp-tile-label > i[data-dot="green"] { background: #3f9a5c; }
+.cmp-tile-label > i[data-dot="slate"] { background: #4b5d6b; }
+.cmp-tile-label > i[data-dot="blue"] { background: #3366f0; }
+.cmp-tile-value { color: #14232e; font-size: 24px; font-weight: 600; line-height: normal; }
+.cmp-tile-note { overflow: hidden; color: #6b7680; font-size: 12.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 
-/* "Waiting for you" counts everything in it, blocked tasks included, and links to Approvals when something is held. */
-.cmp-waiting .cmp-section-head .cmp-link { align-self: center; }
-.cmp-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: radial-gradient(circle at 34% 28%, #ffe3d6 0%, var(--harbor-peach) 60%, #f39a78 100%);
-  box-shadow: inset 0 -2px 2px rgba(0, 0, 0, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 2px 4px -2px rgba(214, 110, 74, 0.6);
-  color: #5a2410;
-  font-size: 13px;
-  font-weight: 800;
+.cmp-ovcols { display: grid; grid-template-columns: minmax(0, 455fr) minmax(0, 440fr); gap: 16px; align-items: start; }
+.cmp-ovside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.cmp-card {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px 16px; border: 1px solid #edeeef; border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a, inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
 }
+.cmp-card > h2, .cmp-card-head h2 { margin: 0; color: #14232e; font-size: 18px; font-weight: 600; line-height: 21px; }
+.cmp-card-head { display: flex; align-items: center; gap: 8px; }
+.cmp-tag-live {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 999px; background: #e3f2e7; color: #3f9a5c;
+  font-size: 11px; font-weight: 600; line-height: 14px;
+}
+
+/* Your agents: two by two, each a soft tile in its mascot's colour; the one at work outlined, its badge blue. */
+.cmp-agent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cmp-agent {
+  --agent: #2b2b2b; --agent-ink: #4a4843;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 12px 10px 10px; border: 1px solid
+  color-mix(in srgb, var(--agent) 14%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--agent) 6%, transparent);
+  text-align: center;
+}
+.cmp-agent[data-agent="cloud"] { --agent: #f08a3c; --agent-ink: #b9561c; }
+.cmp-agent[data-agent="ball"] { --agent: #2b2b2b; --agent-ink: #4a4843; }
+.cmp-agent[data-agent="clover"] { --agent: #4caf6e; --agent-ink: #2f7a45; }
+.cmp-agent[data-agent="flower"] { --agent: #a8683a; --agent-ink: #8a5a33; }
+.cmp-agent[data-agent="blob"] { --agent: #3d7be0; --agent-ink: #2350a8; }
+.cmp-agent[data-agent="stone"] { --agent: #8a8f96; --agent-ink: #55595e; }
+.cmp-agent[data-working] { border: 1.5px solid color-mix(in srgb, var(--agent) 45%, transparent); padding: 11.5px 9.5px 9.5px; }
+.cmp-agent-face { position: relative; display: block; width: 44px; height: 44px; border-radius: 999px; background: #fff; }
+.cmp-agent-face img { position: absolute; top: 6px; left: 6px; width: 32px; height: 32px; object-fit: contain; }
+.cmp-agent-face i {
+  position: absolute; top: -2px; left: 32px; display: grid; place-items: center; box-sizing: border-box; width: 16px; height: 16px;
+  border: 2px solid #fff; border-radius: 999px; background: #b3bac0; color: #fff;
+}
+.cmp-agent[data-working] .cmp-agent-face i { background: #3366f0; }
+.cmp-agent > strong { max-width: 100%; overflow: hidden; color: #14232e; font-size: 13.5px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-agent-line {
+  max-width: 100%; overflow: hidden; color: #6b7680; font-size: 12.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap;
+  animation: cmp-ticker 0.4s ease-out;
+}
+.cmp-agent-now { color: var(--agent-ink); font-size: 10px; font-style: normal; font-weight: 600; line-height: 12px; }
+/* Every tile keeps the line's room, so the rows stay even as agents start and stop. */
+.cmp-agent:not([data-working]) .cmp-agent-now { visibility: hidden; }
+@keyframes cmp-ticker { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* The routine: the last run ticked and struck through, then the runs to come with how often they repeat. */
+.cmp-routine { gap: 8px; padding: 14px 16px; }
+.cmp-routine ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cmp-routine li {
+  display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid #ece9e4; border-radius: 12px;
+  background: #f7f5f1;
+}
+.cmp-routine-box {
+  display: grid; flex: none; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 1.5px solid #e2ded7;
+  border-radius: 6px; background: #fff; box-shadow: inset 0 1px 2px #0000000f; color: #1f6b45;
+}
+.cmp-routine li[data-done] .cmp-routine-box {
+  border: 1px solid #8fd3ab; background: linear-gradient(180deg, #bfecd2, #9fdfba);
+  box-shadow: inset 0 -1px 2px #00000014, inset 0 1px 1px #ffffffb3, 0 1px 2px #00000014;
+}
+.cmp-routine-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.cmp-routine-text strong { color: #14232e; font-size: 14px; font-weight: 500; line-height: 18px; }
+.cmp-routine li[data-done] strong { color: #6b7680; text-decoration: line-through; }
+.cmp-routine-text > span { color: #6b7680; font-size: 12.5px; line-height: 16px; }
+
+@media (max-width: 860px) {
+  .cmp-atg-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cmp-ovcols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1000px) { .cmp-page { padding: 20px 18px 56px; } }
+@media (prefers-reduced-motion: reduce) { .cmp-agent-line { animation: none; } }
+
+/* Approvals & blockers: its count in a small warm pill, "See all" to Approvals at the far end. */
+.cmp-waiting { gap: 12px; padding: 32px 28px; }
+.cmp-waiting .cmp-section-head { gap: 8px; }
+.cmp-waiting .cmp-h2 { color: #14232e; font-family: var(--font); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.cmp-count { padding: 1px 6px; border-radius: 999px; background: #efece6; color: #14232e; font-size: 11px; font-weight: 600; line-height: 13px; }
+.cmp-see-all { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; color: #6b7680; font-size: 12px; font-weight: 500; text-decoration: none; }
+.cmp-see-all:hover { color: #14232e; }
 .cmp-dcard-saved { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #1f6b45; font-size: 14px; font-weight: 800; }
 
 /* Publisher's questions for directory listings. */
@@ -395,113 +389,77 @@
 .cmp-dq-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .cmp-dq-actions > span { color: var(--ds-muted); font-size: 12.5px; font-weight: 600; }
 
-/* Waiting for you: a deck of drafts, one folder tab each, the open one a card with the others stacked under it. */
-.cmp-waiting { display: flex; flex-direction: column; gap: 14px; }
-.cmp-deck { position: relative; padding-bottom: 22px; }
-/* One line, like a browser's tabs, above the straight part of the card's top edge. It scrolls once the tabs are at their
-   narrowest; its 5px below the tabs keep the open tab's join with the card from being cut off. */
-.cmp-ftabs {
-  position: relative;
-  display: flex;
-  gap: 4px;
-  margin: 0 25px -6px;
-  padding: 1px 1px 5px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-.cmp-ftab {
-  position: relative;
-  display: flex;
-  flex: 0 1 240px;
-  align-items: center;
-  gap: 8px;
-  min-width: 44px;
-  height: 38px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 14px 14px 0 0;
-  background: #f1ece4;
-  box-shadow: inset 0 -4px 5px -4px rgba(10, 37, 48, 0.12);
-  color: #3e4d53;
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-}
-.cmp-ftab:hover { background: #eae4da; }
-/* Room for the red dot too. */
-.cmp-ftab[data-blocked] { min-width: 62px; }
-.cmp-ftab[data-selected] {
-  z-index: 3;
-  min-width: 132px;
-  background: #fff;
-  box-shadow: 0 -1px 0 rgba(10, 37, 48, 0.05), -1px 0 0 rgba(10, 37, 48, 0.05), 1px 0 0 rgba(10, 37, 48, 0.05);
-  color: var(--ds-ink);
-}
-.cmp-ftab[data-selected]::after { content: ""; position: absolute; right: 0; bottom: -4px; left: 0; height: 6px; background: #fff; }
-.cmp-ftab > :first-child { flex: none; }
-/* The name fades out at the tab's edge, and is gone once only the mark fits. */
-.cmp-ftab > span:last-child {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
-  text-align: left;
-  white-space: nowrap;
-}
-/* A blocked task or a stuck publication: a peach tab with a red dot, first in the row. */
-.cmp-ftab[data-blocked] { background: linear-gradient(180deg, #ffe9df 0%, #ffd6c6 100%); color: #6a3320; }
-.cmp-ftab[data-blocked]:hover { background: #ffd6c6; }
-.cmp-ftab[data-blocked][data-selected] { background: #fff; color: var(--ds-ink); }
-.cmp-ftab[data-blocked]::before {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #e2572b;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
-  content: "";
-}
+/* The deck: the open card on top, the next one tilted out from under it, as a stack of posts. */
+.cmp-deck { position: relative; }
 .cmp-dlayer {
-  position: absolute;
-  height: 24px;
-  border-radius: 0 0 20px 20px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.06), 0 12px 18px -14px rgba(10, 37, 48, 0.45);
+  position: absolute; inset: 7px 0 0; border: 1px solid #ece9e4; border-radius: 12px; background: #efece6; opacity: 0.6;
+  transform: rotate(3.25deg); transform-origin: 50% 0;
 }
-.cmp-dlayer[data-depth="1"] { right: 20px; bottom: 11px; left: 20px; }
-.cmp-dlayer[data-depth="2"] { right: 40px; bottom: 0; left: 40px; background: #faf8f5; }
+.cmp-dlayer[data-depth="2"] { transform: rotate(-2deg); opacity: 0.4; }
 .cmp-dcard {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px 18px 14px;
-  border-radius: 22px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.05), 0 30px 46px -30px rgba(10, 37, 48, 0.6), inset 0 -4px 0 rgba(10, 37, 48, 0.05);
-  animation: cmp-deal 0.45s var(--soft) backwards;
+  position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; margin-top: 7px; padding: 12px;
+  border: 1px solid #ece9e4; border-radius: 12px; background: #fff; animation: cmp-deal 0.45s var(--soft) backwards;
 }
-.cmp-dcard-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.cmp-dcard-head strong { font-size: 15px; }
-.cmp-dcard-head span { color: var(--ds-body); font-size: 13px; }
-.cmp-dcard-head span[data-late] { color: #5a4508; font-weight: 800; }
+.cmp-dcard-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cmp-dcard-head > strong { min-width: 0; color: #14232e; font-size: 12px; font-weight: 500; }
+.cmp-dcard-head > span:not(.cmp-pager) { color: #9aa3aa; font-size: 11px; }
+.cmp-dcard-head span[data-late] { color: #8a5a12; font-weight: 600; }
+
+/* A draft as a post: who it goes out as, its first picture, its title and words, its shape and tags, OMA's note. */
+.cmp-post-face {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px;
+  border: 1px solid #ece9e4; border-radius: 14px; background: #f7f5f1;
+}
+.cmp-post-who { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.cmp-post-who strong { overflow: hidden; color: #14232e; font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-post-who span { overflow: hidden; color: #9aa3aa; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-post-media { position: relative; overflow: hidden; border-radius: 10px; background: #f4f2ee; aspect-ratio: 357 / 248; }
+.cmp-post-media img, .cmp-post-media video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cmp-post-count {
+  position: absolute; top: 8px; right: 8px; padding: 2.5px 6.5px; border-radius: 999px; background: #121212b3; color: #fff;
+  font-size: 9px; font-weight: 600;
+}
+.cmp-post-title { color: #14232e; font-size: 13px; font-weight: 600; line-height: normal; }
+.cmp-post-body {
+  display: -webkit-box; margin: 0; overflow: hidden; color: #6b7680; font-size: 12px; line-height: 17px; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.cmp-post-meta { display: flex; align-items: center; gap: 6px; margin: 0; overflow: hidden; color: #6b7680; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.cmp-post-meta i { color: #c5c9cc; font-style: normal; font-weight: 400; }
+.cmp-post-tags { overflow: hidden; color: #2867b2; text-overflow: ellipsis; }
+.cmp-post-note { display: flex; align-items: center; gap: 6px; margin: 0; padding: 7px 10px; border-radius: 8px; background: #f7f5f1; color: #6b7680; font-size: 12px; }
+.cmp-post-note svg { flex: none; color: #9aa3aa; }
+/* Approve first and Edit beside it, as two equal buttons; the card's other actions follow on a quieter row. */
+.cmp-post .cmp-dcard-actions { gap: 6px; padding: 0; }
+.cmp-post .cmp-dcard-buttons { display: flex; flex: 1; flex-wrap: wrap; gap: 6px; margin: 0; }
+.cmp-post .cmp-dcard-buttons > form { display: flex; flex: 1 1 calc(50% - 3px); order: -2; }
+.cmp-post .cmp-dcard-buttons > form .cmp-act { flex: 1; }
+.cmp-post .cmp-dcard-buttons > a.cmp-act:first-child { flex: 1 1 calc(50% - 3px); order: -1; }
+.cmp-post .cmp-act.ds-cushion {
+  flex: 1 1 0; gap: 4px; height: 32px; padding: 0 12px; border-radius: 8px; background: #f4f2ee; box-shadow: none; color: #14232e;
+  font-size: 12px; font-weight: 500;
+}
+.cmp-post .cmp-act.ds-cushion:hover:not(:disabled) { background: #ece9e4; }
+.cmp-post .cmp-dcard-buttons > :not(form):not(:first-child) { height: 28px; background: none; color: #6b7680; }
+.cmp-post .cmp-act.ds-cushion[data-tone="navy"] {
+  background: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%); box-shadow: 0 3px 4px #1f33401a; color: #fff;
+}
+.cmp-post .cmp-act.ds-cushion[data-tone="navy"]:hover:not(:disabled) { filter: brightness(1.15); }
+.cmp-post .cmp-act.ds-cushion svg { width: 13px; height: 13px; }
 /* "‹ 2 of 5 ›": which card this is, with a step either way. */
 .cmp-pager {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 2px;
-  height: 30px;
+  height: 26px;
   margin-left: auto;
   padding: 0 3px;
   border-radius: 10px;
   background: #f4f2ee;
   font-variant-numeric: tabular-nums;
 }
-.cmp-dcard-head .cmp-pager > span { padding: 0 4px; color: var(--ds-muted); font-weight: 700; white-space: nowrap; }
+.cmp-dcard-head .cmp-pager > span { padding: 0 4px; color: #6b7680; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .cmp-pager button {
   display: inline-flex;
   align-items: center;
@@ -743,16 +701,8 @@
 .cmp-dq-head p.cmp-dq-copy { align-self: center; margin: 0; }
 
 /* Activities: a timeline of the agents' work, threaded on a pressed groove. */
-.cmp-activities {
-  display: flex;
-  flex-direction: column;
-  padding: 16px 20px 14px;
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.03), 0 14px 28px -20px rgba(10, 37, 48, 0.28), 0 2px 6px -3px rgba(10, 37, 48, 0.1),
-    0 0 0 1px rgba(10, 37, 48, 0.05);
-}
-.cmp-activities > .cmp-note, .cmp-activities > .cmp-problem { padding: 14px 0 4px; }
+.cmp-activities { gap: 0; }
+.cmp-activities > .cmp-note, .cmp-activities > .cmp-problem { padding: 10px 0 0; }
 .cmp-lgh {
   display: flex;
   align-items: center;
@@ -1484,11 +1434,8 @@
   .pln-card { padding: 18px; }
 
   .cmp-page { padding: 18px 18px 56px; }
-  .cmp-topbar { padding: 12px 18px; }
-  .cmp-head h1 { font-size: 24px; }
-  .cmp-tab { padding: 0 11px; font-size: 14px; }
+  .cmp-tab { padding: 7px 11px; }
   .cmp-dq-grid { grid-template-columns: 1fr; }
-  .cmp-ftabs { margin-inline: 18px; }
   .cmp-lrow { grid-template-columns: 44px 32px minmax(0, 1fr); column-gap: 10px; }
   .cmp-lrow:not(:last-child)::after { left: 68px; }
   .cmp-dcard-buttons { margin-left: 0; }

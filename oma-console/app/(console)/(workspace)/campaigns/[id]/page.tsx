@@ -6,19 +6,18 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
-import { campaignTone } from "@/app/onboarding/campaign-look";
+import { campaignWord } from "@/app/onboarding/campaign-look";
+import { campaignTone } from "@/lib/campaign-tone";
 import { CampaignDetail } from "@/components/campaign-detail";
 import { CampaignInstructions } from "@/components/campaign-instructions";
 import { CampaignOverviewPanel } from "@/components/campaign-overview";
 import { CampaignAgentsPanel } from "@/components/campaign-agents";
 import { CampaignPlan } from "@/components/campaign-plan";
-import { roleLabel } from "@/components/design-system";
-import { Conversation, type ConversationParams } from "@/app/(console)/@conversation/conversation";
+import type { ConversationParams } from "@/app/(console)/@conversation/conversation";
 import { campaignAgentIds, campaignLifecycleLabel, CampaignOverview } from "@/components/workspace-records";
 import { agentDisplayName } from "@/lib/agent-name";
 import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
-import { agentRole } from "@/lib/onboarding-progress";
 import { listingAsk, publicationIssues, unseenBlockers, waitingForYou } from "@/lib/campaign-overview";
 import { appLoginProblem, needsAppLogin, needsBadgeChoice, needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
 import { campaignPath } from "@/lib/console-links";
@@ -101,6 +100,8 @@ async function Detail({ params, searchParams }: Props) {
   const attention = waiting + (listingAsk(published.items) ? 1 : 0) + blockers.items.length + blockers.more
     + publicationIssues(published.items).length + (appLoginProblem(saved.appLogin) ? 1 : 0);
   const running = campaignLifecycleLabel(saved) === "Running";
+  // One colour per kind of campaign, as on its Campaigns card.
+  const tone = campaignTone(saved);
   const agentNames = Object.fromEntries(agents.map((id) => [id, agentDisplayName(records.agents.find((agent) => agent.id === id) ?? { id, name: id })]));
 
   return (
@@ -123,22 +124,21 @@ async function Detail({ params, searchParams }: Props) {
               : saved.lifecycleState === "paused" ? "Scheduled work stays paused until the campaign resumes." : undefined,
         }} />}
       dashboard={<CampaignOverviewPanel campaignId={saved.id} publications={published.items} publicationsError={published.error}
-        running={running} approves={saved.mode !== "yolo"} teamState={saved.state}
+        running={running} approves={saved.mode !== "yolo"}
         missingTools={tools ? unconnectedTools(tools).map(({ id: tool, name }) => ({ id: tool, name })) : []}
         connectHref={started ? campaignPath(saved.id, "tools") : `/campaigns/${saved.id}/connect`}
         appLogin={saved.appLogin && { login: saved.appLogin,
           href: started ? `${campaignPath(saved.id, "settings")}#app-sign-in` : `/campaigns/${saved.id}/connect` }}
         agents={agentNames} update={updateCampaignPublicationAction} askDraft={typeof ask === "string" ? ask : undefined}
         blockers={blockers} taskCounts={kanban} tasks={{ answer: answerBlockedTask, operate: operateTask }}
-        // The campaign's own chat sits in its Overview, as "Ask the agents"; the console shell leaves it out here.
-        chat={<Conversation searchParams={searchParams} campaignParams={params} />}
-        crew={[...agents.filter((agent) => agent === saved.orchestrator), ...agents.filter((agent) => agent !== saved.orchestrator)]
-          .map((agent) => agent === saved.orchestrator ? "Team lead" : roleLabel(agentRole(agent)))} />}
+        look={{ word: campaignWord(saved.name, saved.description), tone }}
+        team={{ lead: saved.orchestrator,
+          ids: [...agents.filter((agent) => agent === saved.orchestrator), ...agents.filter((agent) => agent !== saved.orchestrator)] }} />}
       agentNames={agentNames}
       // Kept mounted across saves, undos and applies, so the history's open versions and its notice survive the refresh.
       instructions={instructions && <CampaignInstructions key={instructions.saved ? "saved" : "error"}
         campaignId={saved.id} instructions={instructions.saved} error={instructions.error} />}
-      tone={campaignTone(records.campaigns.indexOf(saved))}
+      tone={tone}
       waiting={attention}
       tools={tools}
     />

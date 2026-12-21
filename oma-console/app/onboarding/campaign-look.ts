@@ -58,6 +58,16 @@ export function campaignWord(name: string, description = "") {
 
 const counts = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 
+/** What kind of campaign a word names, for the line above its name: "Social" → "Social & community". */
+const kinds: Record<string, string> = {
+  SEO: "Search & content", AEO: "AI search", "Tech SEO": "Technical SEO", ABM: "Account-based", VS: "Comparison pages",
+  Docs: "Docs & tutorials", PR: "PR & outreach", Social: "Social & community", Launch: "Launch", Recruit: "Recruiting",
+  Email: "Email", Listings: "Directory listings", Discord: "Discord community", Ads: "Paid ads", Video: "Video",
+};
+export function campaignKind(word: string): string | undefined {
+  return kinds[word];
+}
+
 /** "Five campaigns", "One campaign", "12 campaigns". */
 export function campaignCount(count: number) {
   return `${counts[count] ?? count} ${count === 1 ? "campaign" : "campaigns"}`;
