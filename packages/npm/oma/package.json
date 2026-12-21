@@ -3,7 +3,21 @@
   "version": "0.0.0",
   "description": "The oma command for installing and running Open Marketing Agency (OMA).",
   "license": "Apache-2.0",
+  "keywords": [
+    "oma",
+    "open-marketing-agency",
+    "marketing",
+    "marketing-automation",
+    "ai-agents",
+    "self-hosted",
+    "seo",
+    "social-media",
+    "cli"
+  ],
   "homepage": "https://openmarketing.agency",
+  "bugs": {
+    "url": "https://github.com/openmarketing-agency/openmarketing.agency/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openmarketing-agency/openmarketing.agency.git",
