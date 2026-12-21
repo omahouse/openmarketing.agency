@@ -8,7 +8,7 @@ import { pruneNativeSnapshots, restoreNativeState, snapshotNativeState } from '.
 function fixture(use: (home: string) => void) {
   const home = mkdtempSync(join(tmpdir(), 'oma-native-backup-'));
   try { use(home); }
-  finally { run("/bin/chmod", ["-R", "u+rwx", "--", home], true); rmSync(home, { recursive: true, force: true }); }
+  finally { run("/bin/chmod", ["-R", "--", "u+rwx", home], true); rmSync(home, { recursive: true, force: true }); }
 }
 
 test('restores stopped writers, keys and exact manifest without rewriting snapshot or catalog', () => fixture(home => {
