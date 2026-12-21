@@ -7,6 +7,17 @@ import { flushSync } from 'react-dom';
 const subscribe = () => () => {};
 
 /**
+ * Moving between the home page and the docs remounts the switch (each has its own layout), and a CSS animation
+ * restarts from 0 on mount, so the wave jumped back mid-sway. Starting it at the page's time origin keeps every
+ * remount on the same beat, so the sway carries on.
+ */
+function keepWaveOnBeat(wave: SVGSVGElement | null) {
+  wave?.getAnimations().forEach((animation) => {
+    animation.startTime = 0;
+  });
+}
+
+/**
  * A light/dark switch in the Console's harbor style (Fumadocs `slots.themeSwitch`).
  * Day: a harbor-sky well with a lemon sun cushion over a swaying wave crest.
  * Night: a harbor-navy well with a cream moon and lemon stars.
@@ -59,7 +70,13 @@ export function ThemeSwitch({ className }: { className?: string }) {
       <span className="oma-theme-switch-star" aria-hidden="true" />
       <span className="oma-theme-switch-star" aria-hidden="true" />
       <span className="oma-theme-switch-star" aria-hidden="true" />
-      <svg className="oma-theme-switch-wave" viewBox="0 0 80 10" preserveAspectRatio="none" aria-hidden="true">
+      <svg
+        ref={keepWaveOnBeat}
+        className="oma-theme-switch-wave"
+        viewBox="0 0 80 10"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
         <path d="M0 6 Q5 1 10 6 T20 6 T30 6 T40 6 T50 6 T60 6 T70 6 T80 6 V10 H0 Z" />
       </svg>
       <span className="oma-theme-switch-knob" aria-hidden="true">
