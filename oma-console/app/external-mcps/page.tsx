@@ -3,6 +3,7 @@ import { ConsoleShell } from "@/components/console-shell";
 import { ExternalMcpManager } from "@/components/external-mcp-manager";
 import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
+import "@/components/settings-shell.css";
 
 export const metadata = { title: "External MCPs" };
 export const instant = false;

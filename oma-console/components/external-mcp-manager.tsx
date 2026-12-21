@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Plus, Server } from "lucide-react";
 
 import { Cushion } from "@/components/design-system";
+import { SettingsPage } from "@/components/settings-navigation";
 import "./external-mcp-manager.css";
 import type { ExternalMcpFlow, ExternalMcps } from "@/lib/server/external-mcp-http";
 
@@ -160,13 +161,8 @@ export function ExternalMcpManager() {
     }
   }
 
-  return <section className="ds-page external-mcps" data-width="narrow" aria-labelledby="external-mcps-title">
-    <header className="ds-page-head">
-      <div>
-        <h1 id="external-mcps-title">External MCPs</h1>
-        <p>Add a named Streamable HTTP service. To give a campaign access, choose the External MCP by name in Campaign → Tools, then use Sync tools. The default agent gets every External MCP you add (OAuth ones once authorized) and loses it when you revoke it.</p>
-      </div>
-    </header>
+  return <SettingsPage current="mcps" className="external-mcps">
+    <p className="external-mcps-intro">Add a named Streamable HTTP service. To give a campaign access, choose the External MCP by name in Campaign → Tools, then use Sync tools. The default agent gets every External MCP you add (OAuth ones once authorized) and loses it when you revoke it.</p>
     {error && <p className="ds-problem" role="alert">{error}</p>}
     {(working || notice) && <p className="ds-saved" role="status">{working || notice}</p>}
     {!data && (error ? <div><Cushion type="button" size="control" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry</Cushion></div>
@@ -246,5 +242,5 @@ export function ExternalMcpManager() {
         </fieldset>
       </form>
     </>}
-  </section>;
+  </SettingsPage>;
 }

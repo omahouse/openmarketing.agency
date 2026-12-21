@@ -4,6 +4,7 @@ import { ConsoleShell } from "@/components/console-shell";
 import { IncidentDetails, IncidentRow, MaintenanceTasksPanel } from "@/components/incidents-view";
 import { MaintenanceChat } from "@/components/maintenance-chat";
 import { MaintenanceToggle } from "@/components/maintenance-toggle";
+import { SettingsPage } from "@/components/settings-navigation";
 import { Loading } from "@/components/ui";
 import { Cushion } from "@/components/design-system";
 import { requireUser } from "@/lib/dal";
@@ -12,6 +13,7 @@ import { ApiError } from "@/lib/server/common/api-error";
 import { readMaintenance } from "@/lib/server/apps-http";
 import { readIncident, readIncidentPage } from "@/lib/server/incidents-http";
 import { maintenanceTasks } from "@/lib/server/workspace-tasks";
+import "@/components/settings-shell.css";
 import "./incidents.css";
 
 export const metadata = { title: "Incidents" };
@@ -86,14 +88,7 @@ async function SignedInIncidents({ searchParams }: Props) {
   const maintenance = await readMaintenance();
   const chat = maintenance?.enabled === true;
   return <ConsoleShell email={user.email}>
-    <div className="ds-page incidents-page">
-      <header className="ds-page-head incidents-heading">
-        <div>
-          <h1>Incidents</h1>
-          <p>{chat ? "Review host incidents, track the Maintenance queue, and discuss diagnostics."
-            : "Review host incidents and track the Maintenance queue."}</p>
-        </div>
-      </header>
+    <SettingsPage current="incidents" className="incidents-page">
       <div className="incidents-layout" data-chat={chat ? "on" : "off"}>
         <div className="incidents-stack">
           <MaintenanceToggle enabled={maintenance?.enabled ?? null} />
@@ -108,7 +103,7 @@ async function SignedInIncidents({ searchParams }: Props) {
         {chat && <MaintenanceChat key={selection.discussion ?? "general"} incidentId={selection.discussion}
           generalHref={href({ ...selection, discussion: undefined }, "maintenance-chat")} />}
       </div>
-    </div>
+    </SettingsPage>
   </ConsoleShell>;
 }
 

@@ -14,6 +14,7 @@ import { AppBrandDialog } from "./app-brand";
 import { AppConfigDialog } from "./app-config";
 import { AppDomainsDialog } from "./app-domains";
 import { InstallConfirm } from "./install-confirm";
+import { SettingsPage } from "./settings-navigation";
 
 function focusAppsHeading() {
   document.querySelector<HTMLHeadingElement>(".local-apps h1")?.focus();
@@ -76,12 +77,9 @@ export function AppsManager({ selection, usage }: {
   const choose = (next: AppChoice) => setChoice(next);
   const used = (app: LocalApp) => usage && (usage[app.app_id] ?? []);
   return (
-    <div className="ds-page local-apps">
+    <SettingsPage current="apps" className="local-apps"
+      action={<Cushion type="button" size="control" disabled={busy} onClick={() => void load()}><RefreshCw size={16} strokeWidth={2.4} aria-hidden="true" /> Refresh</Cushion>}>
       {selection.backHref && <Link href={selection.backHref} className="ds-link-btn"><ArrowLeft size={16} aria-hidden="true" /> Back to the campaign’s setup</Link>}
-      <header className="ds-page-head">
-        <div><h1 tabIndex={-1}>Apps</h1><p>Install and manage the apps that run on your OMA host. Agents use them to publish, send and track.</p></div>
-        <Cushion type="button" size="control" disabled={busy} onClick={() => void load()}><RefreshCw size={16} strokeWidth={2.4} aria-hidden="true" /> Refresh</Cushion>
-      </header>
       {selection.invalid && <p className="ds-warn" role="status">Some details in the Apps link are invalid. You can still manage local apps here.</p>}
       {selection.backHref && <p className="ds-note">Installing or starting an app here doesn’t connect it to your campaign. Go back to the campaign’s setup to connect it.</p>}
       {operation && <OperationProgress operation={operation.receipt} title={appProgressTitle(operation.choice, operation.receipt.status)} names={names}
@@ -187,7 +185,7 @@ export function AppsManager({ selection, usage }: {
         if (trigger?.isConnected && !trigger.disabled) trigger.focus();
         else focusAppsHeading();
       }} />}
-    </div>
+    </SettingsPage>
   );
 }
 

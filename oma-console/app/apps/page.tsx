@@ -8,6 +8,7 @@ import { AppsManager } from "@/components/apps-manager";
 import { appUsage } from "@/lib/apps-view";
 import { loadAgentWorkspace } from "@/lib/server/agent-workspace";
 import "@/components/apps-manager.css";
+import "@/components/settings-shell.css";
 
 export const metadata = { title: "Apps" };
 // This route deliberately does not use the campaign workspace / agent-setup layout.

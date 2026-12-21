@@ -96,7 +96,7 @@ test("a verified managed Console still shows independent controller state", () =
 
 test("Settings navigation marks Hosting as the current section", () => {
   const html = renderToStaticMarkup(createElement(SettingsNavigation, { current: "hosting" }));
-  assert.match(html, /<a class="ds-tab" aria-current="page" href="\/settings\/hosting">.*Hosting<\/a>/);
+  assert.match(html, /<a class="stg-tab" aria-current="page" href="\/settings\/hosting">Hosting<\/a>/);
   assert.doesNotMatch(html, /href="\/settings\/console"/);
 });
 

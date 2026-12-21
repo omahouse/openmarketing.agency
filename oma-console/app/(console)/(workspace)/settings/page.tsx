@@ -3,13 +3,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { SettingsNavigation } from "@/components/settings-navigation";
+import { SettingsPage } from "@/components/settings-navigation";
 import { StandaloneModelSettings } from "@/components/standalone-model-settings";
 import { TimeZoneSettings } from "@/components/time-zone-settings";
 import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { loadAgentWorkspace } from "@/lib/server/agent-workspace";
 
+import "@/components/settings-shell.css";
 import "./settings.css";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -28,13 +29,12 @@ async function AgentSettings() {
   </>;
 }
 
-export default function SettingsPage() {
+export default function AgentSettingsPage() {
   return (
-    <div className="ds-page" data-width="narrow">
-      <SettingsNavigation current="agents" />
+    <SettingsPage current="agents">
       <Suspense fallback={<Loading label="Loading agent settings…" />}>
         <AgentSettings />
       </Suspense>
-    </div>
+    </SettingsPage>
   );
 }

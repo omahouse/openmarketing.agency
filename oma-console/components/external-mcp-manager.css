@@ -16,3 +16,4 @@
   .external-mcps .ds-two { grid-template-columns: minmax(0, 1fr); }
   .external-mcps-list .ds-item > .external-mcps-actions { margin-left: 0; }
 }
+.external-mcps-intro { margin: 0; color: #6b7680; font-size: 14px; line-height: 20px; }

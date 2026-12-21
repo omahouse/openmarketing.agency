@@ -1,29 +1,53 @@
-/** The top of every Settings page: its title, and tabs for Agents and Hosting. Channels has its own place in the rail. */
+/**
+ * The top of every Settings page: the gear and title, one line on what Settings holds, and the tabs for Agents,
+ * Hosting, Incidents, Apps and External MCP. A page can put its main action (Add a service) beside the title.
+ */
 
 import Link from "next/link";
-import { Bot, Globe } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { OmaIcon } from "@/components/oma-icons";
 
 const tabs = [
-  { id: "agents", href: "/settings", label: "Agents", icon: Bot },
-  { id: "hosting", href: "/settings/hosting", label: "Hosting", icon: Globe },
+  { id: "agents", href: "/settings", label: "Agents" },
+  { id: "hosting", href: "/settings/hosting", label: "Hosting" },
+  { id: "incidents", href: "/incidents", label: "Incidents" },
+  { id: "apps", href: "/apps", label: "Apps" },
+  { id: "mcps", href: "/external-mcps", label: "External MCP" },
 ] as const;
 
-export function SettingsNavigation({ current }: { current: (typeof tabs)[number]["id"] }) {
+export type SettingsTab = (typeof tabs)[number]["id"];
+
+export function SettingsNavigation({ current, action }: { current: SettingsTab; action?: ReactNode }) {
   return (
     <>
-      <header className="ds-page-head">
+      <header className="stg-head">
         <div>
-          <h1>Settings</h1>
-          <p>Your agents’ model and how this Console is reached.</p>
+          <h1 tabIndex={-1}><OmaIcon name="railSettings" />Settings</h1>
+          <p>Your agents, how OMA is reached, and the tools it can use.</p>
         </div>
+        {action}
       </header>
-      <nav className="ds-tabs" aria-label="Settings">
-        {tabs.map(({ id, href, label, icon: Icon }) => (
-          <Link key={id} href={href} className="ds-tab" aria-current={current === id ? "page" : undefined}>
-            <Icon size={16} strokeWidth={2.2} aria-hidden="true" />{label}
-          </Link>
+      <nav className="stg-tabs" aria-label="Settings">
+        {tabs.map(({ id, href, label }) => (
+          <Link key={id} href={href} className="stg-tab" aria-current={current === id ? "page" : undefined}>{label}</Link>
         ))}
       </nav>
     </>
+  );
+}
+
+/** A Settings page: the shared top, then the tab's own content. */
+export function SettingsPage({ current, action, className, children }: {
+  current: SettingsTab;
+  action?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className ? `stg-page ${className}` : "stg-page"}>
+      <SettingsNavigation current={current} action={action} />
+      {children}
+    </div>
   );
 }

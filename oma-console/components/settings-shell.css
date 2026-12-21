@@ -1,0 +1,62 @@
+/*
+ * The top of every Settings page: the gear and title, one line under it, and the pill switch of tabs (Agents, Hosting,
+ * Incidents, Apps, External MCP). The page column matches Channels: 911px wide, 36px from the top, 20px between blocks.
+ */
+
+.stg-page {
+  --stg-ink: #14232e;
+  --stg-muted: #6b7680;
+  --stg-faint: #9aa3aa;
+  --stg-edge: #ece9e4;
+  --stg-well: #f4f2ee;
+  --stg-subtle: #f7f5f1;
+  --stg-field-inset: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
+  --stg-card-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a;
+  --stg-card-glow: inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
+  --stg-ink-button: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%);
+  --stg-bevel: inset 2px 0 6px #8a847e40, inset 0 -3px 5px #00000073, inset 0 2px 3px #ffffff47;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 911px;
+  margin-inline: auto;
+  padding: 36px 24px 40px;
+  color: var(--stg-ink);
+  font-family: var(--font);
+  line-height: normal;
+}
+.stg-page *, .stg-page *::before, .stg-page *::after { box-sizing: border-box; }
+
+.stg-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.stg-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stg-head h1 {
+  display: flex; align-items: center; gap: 8px; margin: 0; color: #1f1f1f; font-size: 22px; font-weight: 500;
+  letter-spacing: -0.015em; line-height: normal;
+}
+.stg-head h1:focus { outline: none; }
+.stg-head h1 svg { flex: none; width: 22px; height: 22px; color: #000; }
+.stg-head p { margin: 0; color: #6e6e74; font-size: 16px; font-weight: 400; line-height: 20px; }
+
+/* The tabs: a pressed well holding one segment per tab; the current one is a raised white segment. */
+.stg-tabs {
+  display: flex; align-self: flex-start; align-items: center; gap: 2px; max-width: 100%; padding: 4px; overflow-x: auto;
+  border-radius: 14px; background: var(--stg-well); box-shadow: var(--stg-field-inset); scrollbar-width: none;
+}
+.stg-tab {
+  display: flex; flex: none; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 10px; color: var(--stg-muted);
+  font-size: 13px; font-weight: 500; line-height: normal; text-decoration: none; white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+.stg-tab:hover { color: var(--stg-ink); }
+.stg-tab[aria-current="page"] { background: #fff; box-shadow: 0 1px 3px #1a1a2114; color: var(--stg-ink); }
+.stg-tab:focus-visible { outline: 2px solid #1f6f82; outline-offset: 1px; }
+
+@media (max-width: 700px) {
+  .stg-page { padding: 24px 16px 56px; }
+  .stg-head { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stg-tab { transition: none; }
+}
