@@ -5,19 +5,20 @@
 
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, Clock3, LoaderCircle, RotateCcw, RotateCw, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Clock3, LoaderCircle, RotateCcw, RotateCw, Wrench } from "lucide-react";
 
 import { CampaignJobEditor } from "@/components/campaign-job-editor";
 import { Trace } from "@/components/campaign-overview";
-import { CrewFigure, agents as mascots, crew, crewFace, teamAgents, type AgentName } from "@/components/design-system";
+import { agents as mascots, teamAgents, type AgentName } from "@/components/design-system";
 import { useCampaignFeed } from "@/components/use-campaign-feed";
 import {
-  agentFaceRole, agentLabel, agentNow, agentRuns, agentTools, statusLabels, type AgentStatus, type TeamAgent,
+  agentLabel, agentNow, agentRuns, agentTools, statusLabels, type AgentStatus, type TeamAgent,
 } from "@/lib/campaign-agents";
-import { activityDays, type ActivityRow } from "@/lib/campaign-overview";
+import { activityDays, commandWords, type ActivityRow } from "@/lib/campaign-overview";
+import { describeSchedule } from "@/lib/job-schedule";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 
@@ -56,13 +57,16 @@ export function CampaignAgentsPanel({ campaign, agents, missing, waiting }: {
     return { href: `/campaigns/${encodeURIComponent(campaign.id)}?${params}`, scroll: false, prefetch: false };
   };
 
+  // Each agent wears one mascot, the same on its card and its page.
+  const faces = teamAgents([...team.map(({ id }) => ({ role: agentLabel(id, campaign.orchestrator), lead: id === campaign.orchestrator })),
+    ...missing.map((id) => ({ role: agentLabel(id, campaign.orchestrator), lead: false }))]);
+  const faceOf = Object.fromEntries(team.map(({ id }, index) => [id, faces[index]]));
+
   if (selected) {
-    return <AgentPage key={selected.id} agent={selected} team={team} campaign={campaign} context={context} link={link}
+    return <AgentPage key={selected.id} agent={selected} team={team} faces={faceOf} campaign={campaign} context={context} link={link}
       onRefresh={() => setRefresh((value) => value + 1)} />;
   }
   if (!team.length && !missing.length) return <p className="cmp-note">No agents are saved for this campaign yet.</p>;
-  const faces = teamAgents([...team.map(({ id }) => ({ role: agentLabel(id, campaign.orchestrator), lead: id === campaign.orchestrator })),
-    ...missing.map((id) => ({ role: agentLabel(id, campaign.orchestrator), lead: false }))]);
   const count = team.length + missing.length;
   return (
     <div className="agt">
@@ -77,7 +81,7 @@ export function CampaignAgentsPanel({ campaign, agents, missing, waiting }: {
             loaded={Boolean(snapshot || progress?.error)} link={link(agent.id)} />
         ))}
         {missing.map((id, index) => (
-          <li key={id} className="agc" data-missing="" style={{ "--agc-tilt": tilt(team.length + index) } as CSSProperties}>
+          <li key={id} className="agc" data-missing="">
             <div className="agc-face agc-front" data-mascot={faces[team.length + index]}>
               <span className="agc-n">{String(team.length + index + 1).padStart(2, "0")}</span>
               <Mascot face={faces[team.length + index]} />
@@ -93,9 +97,6 @@ export function CampaignAgentsPanel({ campaign, agents, missing, waiting }: {
 
 const words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const capitalWord = (count: number) => words[count] ?? String(count);
-/** Each card leans a little, one way then the other, as the design lays them down. */
-const tilts = [-2, 1.5, -1, 2, -1.5, 1];
-const tilt = (index: number) => `${tilts[index % tilts.length]}deg`;
 const week = 7 * 86_400_000;
 
 function Mascot({ face, small }: { face: AgentName; small?: boolean }) {
@@ -121,7 +122,7 @@ function AgentCard({ index, face, agent, campaign, context, loaded, link }: {
     if (next) setSeen(true);
   };
   return (
-    <li className="agc" data-flipped={flipped || undefined} style={{ "--agc-tilt": tilt(index) } as CSSProperties}>
+    <li className="agc" data-flipped={flipped || undefined}>
       <div className="agc-turn">
         <button type="button" className="agc-face agc-front" data-mascot={face} aria-expanded={flipped}
           aria-label={`${label}: see their work`} onClick={() => turn(true)} inert={flipped || undefined}>
@@ -182,12 +183,13 @@ function Status({ status, pill }: { status: AgentStatus; pill?: boolean }) {
 type Context = Parameters<typeof agentNow>[1];
 type MakeLink = (agent?: string) => { href: string; scroll: boolean; prefetch: boolean };
 
-function AgentPage({ agent, team, campaign, context, link, onRefresh }: {
-  agent: TeamAgent; team: TeamAgent[]; campaign: AgentsCampaign; context: Context; link: MakeLink; onRefresh: () => void;
+function AgentPage({ agent, team, faces, campaign, context, link, onRefresh }: {
+  agent: TeamAgent; team: TeamAgent[]; faces: Record<string, AgentName>; campaign: AgentsCampaign; context: Context; link: MakeLink;
+  onRefresh: () => void;
 }) {
   const [trace, setTrace] = useState<ActivityRow>();
   const label = agentLabel(agent.id, campaign.orchestrator);
-  const role = agentFaceRole(agent.id, campaign.orchestrator);
+  const face = faces[agent.id] ?? "stone";
   const { status, now } = agentNow(agent, context);
   const tools = agentTools(agent.toolsets);
   const feed = useCampaignFeed<CampaignActivityIndex>(
@@ -202,47 +204,55 @@ function AgentPage({ agent, team, campaign, context, link, onRefresh }: {
   return (
     <div className="agt-page">
       <div className="agt-nav">
-        <Link {...link()} className="cmp-q"><ArrowLeft size={15} strokeWidth={2.4} aria-hidden="true" />All agents</Link>
+        <Link {...link()} className="agt-back"><ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />All agents</Link>
         <span className="agt-crumb">Agents <span aria-hidden="true">/</span> <strong>{label}</strong></span>
         <span className="agt-switch" role="group" aria-label="Switch agent">
           {team.map(({ id }) => (
             <Link key={id} {...link(id)} className="agt-switch-item" aria-current={id === agent.id ? "true" : undefined}>
-              <CrewFigure role={agentFaceRole(id, campaign.orchestrator)} height={24} />{agentLabel(id, campaign.orchestrator)}
+              <Mascot face={faces[id] ?? "stone"} small />{agentLabel(id, campaign.orchestrator)}
             </Link>
           ))}
         </span>
       </div>
-      <article className="agt-card agt-hero" aria-labelledby="agt-h">
-        <span className="agt-fig" data-tint={crew[crewFace(role)].tone}><CrewFigure role={role} height={112} /></span>
+      <article className="agt-card agt-hero" data-mascot={face} aria-labelledby="agt-h">
+        <span className="agt-fig"><Mascot face={face} /></span>
         <div className="agt-hero-copy">
-          <h2 id="agt-h" className="agt-h">{label}<Status status={current.status} pill /></h2>
+          <div className="agt-title"><h2 id="agt-h" className="agt-h">{label}</h2><Status status={current.status} pill /></div>
           {agent.description && <p className="agt-d">{agent.description}</p>}
           <div className="agt-chips">
             <span className="agt-chip"><LoaderCircle size={14} aria-hidden="true" />Now: {context.snapshot || live ? current.now : "…"}</span>
             <span className="agt-chip"><Clock3 size={14} aria-hidden="true" />Runs: {agentRuns(agent, campaign.orchestrator, campaign.approves)}</span>
             {tools.length > 0 && <span className="agt-chip"><Wrench size={14} aria-hidden="true" />Uses: {tools.join(", ")}</span>}
           </div>
-          <Link className="cmp-link agt-profile" href={`/workspace/agents/${encodeURIComponent(agent.id)}`}>
-            Open {agent.name}’s profile
+          <Link className="agt-profile" href={`/workspace/agents/${encodeURIComponent(agent.id)}`}>
+            Open {agent.name}’s profile<ArrowRight size={13} strokeWidth={2} aria-hidden="true" />
           </Link>
         </div>
       </article>
       {editable && agent.jobs.some(({ id }) => id) && (
         <section className="agt-card agt-schedules" aria-labelledby="agt-schedules-h">
-          <h2 id="agt-schedules-h" className="cmp-h2" style={{ fontSize: 16 }}>Schedule</h2>
-          {agent.jobs.map((job) => job.id && (
-            <div key={job.id} className="agt-schedule">
-              <strong>{job.name || "Scheduled job"}</strong>
-              <CampaignJobEditor campaignId={campaign.id} agentId={agent.id} agentName={label}
-                job={{ ...job, id: job.id }} revision={agent.revision!} note={campaign.scheduleNote} onRefresh={onRefresh} />
-            </div>
-          ))}
+          <div className="agt-card-head">
+            <h2 id="agt-schedules-h">Schedule</h2>
+            <span>When {label} works on its own.</span>
+          </div>
+          <ul className="agt-schedule-list">
+            {agent.jobs.map((job) => job.id && (
+              <li key={job.id} className="agt-schedule">
+                <span className="agt-schedule-text">
+                  <strong>{commandWords(job.name || "Scheduled job")}</strong>
+                  {job.schedule && <span>{describeSchedule(job.schedule)}</span>}
+                </span>
+                <CampaignJobEditor campaignId={campaign.id} agentId={agent.id} agentName={label}
+                  job={{ ...job, id: job.id }} revision={agent.revision!} note={campaign.scheduleNote} onRefresh={onRefresh} />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       <section className="agt-card agt-activity" aria-labelledby="agt-activity-h">
-        <div className="agt-activity-head">
-          <h2 id="agt-activity-h" className="cmp-h2" style={{ fontSize: 16 }}>Activity</h2>
-          <span>Everything {label} did, newest first</span>
+        <div className="agt-card-head">
+          <h2 id="agt-activity-h">Activity</h2>
+          <span>Everything {label} did, newest first.</span>
         </div>
         {!feed && <p className="cmp-note" role="status">Loading activity…</p>}
         {feed?.error && <p className="cmp-problem" role="status">{feed.error}</p>}
