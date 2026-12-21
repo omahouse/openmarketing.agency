@@ -381,7 +381,7 @@ export async function saveStandaloneModelAction(
     reasoningEffort: form.get("reasoningEffort"),
     speed: form.get("speed") ?? undefined,
     composioUrl: form.get("composioUrl") ?? "", composioKey: form.get("composioKey") ?? "",
-  }, { requireKey: setup || needsAgentSetup(user.id) });
+  }, { requireKey: setup || needsAgentSetup(user.id), requireComposio: true });
   if (result.models && !result.error) {
     completeAgentSetup(user.id);
     revalidatePath("/settings");

@@ -576,8 +576,11 @@ function composioHeader(key: string) {
 const standaloneRevisions = z.object({ revisions: z.object({ default: revision, maintenance: revision }) });
 const agentSync = z.object({ id: z.enum(standaloneIds), revision });
 
-/** Validate a model update without touching the agents; an error is always the owner's input to fix. */
-export function checkStandaloneModel(input: unknown, { requireKey = false } = {}):
+/**
+ * Validate a model update without touching the agents; an error is always the owner's input to fix. `requireComposio`
+ * (the Console's agent form) refuses a blank Composio MCP URL; the agents themselves refuse a URL with no API key saved.
+ */
+export function checkStandaloneModel(input: unknown, { requireKey = false, requireComposio = false } = {}):
   { update: z.infer<typeof standaloneModelUpdate>; error?: undefined } | { update?: undefined; error: string } {
   const parsed = standaloneModelUpdate.safeParse(input);
   if (!parsed.success) {
@@ -589,6 +592,9 @@ export function checkStandaloneModel(input: unknown, { requireKey = false } = {}
   const { composioHeader: namedHeader, ...update } = parsed.data;
   // Hosted bootstrap always sends an API-key provider; Console checks sign-in providers against the catalog.
   if (requireKey && !update.modelKey) return { error: "Enter your provider API key to set up both agents." };
+  if (requireComposio && !update.composioUrl) {
+    return { error: "Composio is required. Enter your Composio MCP URL and API key." };
+  }
   if (update.composioKey && !update.composioUrl) return { error: "Enter the Composio MCP URL with its API key." };
   const header = update.composioKey ? namedHeader ?? composioHeader(update.composioKey) : undefined;
   if (update.composioKey && !header) return { error: "Enter a Composio API key that starts with ak_ or ck_." };
@@ -596,8 +602,8 @@ export function checkStandaloneModel(input: unknown, { requireKey = false } = {}
 }
 
 /** Save the shared model, pass the key only to the two sync calls, and confirm both profiles. */
-export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean } = {}): Promise<StandaloneModelResult> {
-  const checked = checkStandaloneModel(input);
+export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean; requireComposio?: boolean } = {}): Promise<StandaloneModelResult> {
+  const checked = checkStandaloneModel(input, { requireComposio: options.requireComposio });
   if (!checked.update) return { error: checked.error };
   const catalog = await loadModelCatalog();
   const invalid = catalogError(catalog, checked.update.provider, checked.update.modelKey);

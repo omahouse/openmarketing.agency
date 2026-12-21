@@ -45,9 +45,16 @@ test("agent setup leaves submission available for browser validation before hydr
   for (const field of ["provider", "modelId", "baseUrl", "modelKey", "composioUrl", "composioKey"]) {
     const input = html.match(new RegExp(`<input(?=[^>]*name="${field}")[^>]*>`))?.[0];
     assert.ok(input, `Missing input for ${field}`);
-    // Named providers default to their standard endpoint, so only a custom provider needs a base URL.
-    assert.equal(/\brequired\b/.test(input), !field.startsWith("composio") && field !== "baseUrl", field);
+    // Named providers default to their standard endpoint, so only a custom provider needs a base URL. Composio is required.
+    assert.equal(/\brequired\b/.test(input), field !== "baseUrl", field);
   }
+  // Composio's endpoint comes filled in; a saved key for that endpoint isn't asked for again.
+  assert.match(html, /<input(?=[^>]*name="composioUrl")(?=[^>]*value="https:\/\/connect\.composio\.dev\/mcp")[^>]*>/);
+  assert.match(html, /Composio tools <small>required<\/small>/);
+  const savedComposio = renderToStaticMarkup(createElement(StandaloneModelSettings, {
+    models: { ...models, composioUrl: "https://tools.example.test/mcp", hasComposioKey: true } }));
+  assert.match(savedComposio, /<input(?=[^>]*name="composioUrl")(?=[^>]*value="https:\/\/tools\.example\.test\/mcp")(?=[^>]*required)[^>]*>/);
+  assert.doesNotMatch(savedComposio.match(/<input(?=[^>]*name="composioKey")[^>]*>/)?.[0] ?? "", /\brequired\b/);
   assert.match(html, /<input(?=[^>]*name="modelId")[^>]*placeholder="deepseek\/deepseek-v4\.1-flash"/);
   // Before the catalog loads, a named or empty provider shows no base URL field to retract later.
   assert.doesNotMatch(html, /Provider base URL/);
@@ -149,8 +156,10 @@ test("requires a valid base URL and confirms the same reasoning effort on both a
   assert.match((await saveStandaloneModel({ ...codex, modelKey })).error ?? "", /uses account sign-in, not an API key/);
   assert.match((await saveStandaloneModel(codex, { requireKey: true })).error ?? "", /Sign in to OpenAI Codex first/);
   assert.ok((await saveStandaloneModel({ ...input, modelKey: "invalid\nkey" })).error);
-  // Setup requires the provider key, but can skip Composio entirely.
+  // Setup requires the provider key; the Console's form also requires Composio.
   assert.match((await saveStandaloneModel(input, { requireKey: true })).error ?? "", /Enter your provider API key/);
+  assert.match((await saveStandaloneModel({ ...input, modelKey, composioUrl: "" }, { requireKey: true, requireComposio: true })).error ?? "",
+    /Composio is required/);
 
   for (const url of ["https://connect.composio.dev/mcp?key=1"]) {
     assert.match((await saveStandaloneModel({ ...input, composioUrl: url })).error ?? "", /Composio MCP URL/);
@@ -160,6 +169,9 @@ test("requires a valid base URL and confirms the same reasoning effort on both a
   native.hasComposioKey = false;
   assert.match((await saveStandaloneModel({ ...input, modelKey }, { requireKey: true })).error ?? "", /Composio API key/);
   native.hasComposioKey = true;
+  calls.length = 0;
+  assert.deepEqual(await saveStandaloneModel({ ...input, modelKey, composioKey }, { requireKey: true, requireComposio: true }), { models: synced });
+  assert.equal(calls.length, 3);
   calls.length = 0;
   assert.deepEqual(await saveStandaloneModel({ ...input, modelKey, composioKey }, { requireKey: true }), { models: synced });
   assert.deepEqual(calls, [
