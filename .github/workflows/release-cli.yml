@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'openmarketing-agency/openmarketing.agency' && !github.event.deleted
+    if: github.repository == 'useoma/openmarketing.agency' && !github.event.deleted
     strategy:
       matrix:
         include:
@@ -106,7 +106,7 @@ jobs:
             "$GITHUB_REF_NAME"-{linux,darwin}-{amd64,arm64}.tar.gz SHA256SUMS
 
   readme:
-    if: github.repository == 'openmarketing-agency/openmarketing.agency' && !github.event.deleted
+    if: github.repository == 'useoma/openmarketing.agency' && !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

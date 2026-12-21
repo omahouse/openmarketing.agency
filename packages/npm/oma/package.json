@@ -16,11 +16,11 @@
   ],
   "homepage": "https://openmarketing.agency",
   "bugs": {
-    "url": "https://github.com/openmarketing-agency/openmarketing.agency/issues"
+    "url": "https://github.com/useoma/openmarketing.agency/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/openmarketing-agency/openmarketing.agency.git",
+    "url": "git+https://github.com/useoma/openmarketing.agency.git",
     "directory": "packages/npm/oma"
   },
   "bin": {
