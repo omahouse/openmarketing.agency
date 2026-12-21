@@ -4,7 +4,7 @@
 
 import { useActionState, useRef, useState, type ReactNode } from "react";
 import { deployCampaignAction, saveCampaignSettingsAction } from "@/app/actions/workspace";
-import { Cushion } from "@/components/design-system";
+import { PauseCircle } from "lucide-react";
 import type { CampaignConfiguration } from "@/lib/server/agent-workspace";
 import { keyFieldLabel, ModelPicker, pickerTakesKey, useModelCatalog } from "@/components/model-picker";
 
@@ -52,57 +52,48 @@ export function CampaignSettings({
   }
 
   return (
-    <section className="set-section" aria-labelledby="set-model">
-      <div className="set-head"><h2 id="set-model" className="cmp-h2">Model</h2></div>
-      <ul className="set-list">
-        <li className="set-tool">
-          <div className="set-row">
-            <span className="set-text">
-              <strong>{override ? saved.modelId || "Custom model" : "Same model as the rest of your workspace"}</strong>
-              <span>{override
-                ? [savedName, host, saved.hasModelKey ? "API key saved" : "No API key"].filter(Boolean).join(" · ")
-                : "You can run this campaign on a different one."}</span>
-            </span>
-            <Cushion type="button" tone="white" className="set-go" aria-expanded={editing} aria-controls="campaign-model-form"
-              onClick={() => setEditing(!editing)}>
-              {editing ? "Close" : "Change"}
-            </Cushion>
+    <section className="set-section set-card" aria-labelledby="set-model">
+      <div className="set-card-top">
+        <div className="set-head">
+          <h2 id="set-model" className="cmp-h2">Model</h2>
+          <span>{editing ? "Leave these blank to use your workspace’s model."
+            : override ? [saved.modelId || "Custom model", savedName, host, saved.hasModelKey ? "API key saved" : "No API key"].filter(Boolean).join(" · ")
+              : "Same as the rest of your workspace. You can run this campaign on a different one."}</span>
+        </div>
+        <button type="button" className="set-soft" aria-expanded={editing} aria-controls="campaign-model-form" onClick={() => setEditing(!editing)}>
+          {editing ? "Close" : "Change"}
+        </button>
+      </div>
+      {editing && <form action={action} className="set-form set-card-form" id="campaign-model-form">
+        <input type="hidden" name="revision" value={saved.revision} />
+        <fieldset disabled={pending}>
+          {(provider || modelId || baseUrl) && <p className="set-fine">
+            <button type="button" className="set-quiet" onClick={useWorkspaceModel}>Use the workspace model</button></p>}
+          <div className="set-fields campaign-model-fields">
+            <ModelPicker idPrefix="campaign-model" catalog={catalog} failed={failed} reload={reload} refreshing={refreshing}
+              value={selection} onChange={setSelection} Field={CampaignField} optional />
           </div>
-          {editing && <form action={action} className="set-form" id="campaign-model-form">
-            <input type="hidden" name="revision" value={saved.revision} />
-            <fieldset disabled={pending}>
-              <p className="set-fine">Leave the fields blank to use your workspace’s model.
-                {(provider || modelId || baseUrl) && <> <button type="button" className="set-quiet" onClick={useWorkspaceModel}>Use the workspace model</button></>}
-              </p>
-              <div className="set-fields campaign-model-fields">
-                <ModelPicker idPrefix="campaign-model" catalog={catalog} failed={failed} reload={reload} refreshing={refreshing}
-                  value={selection} onChange={setSelection} Field={CampaignField} optional />
-              </div>
-              {takesKey ? <>
-                <label>{keyFieldLabel(catalog, selection, "Model API key")}
-                  <input className="ds-input" name="modelKey" type="password" ref={modelKey} autoComplete="new-password" maxLength={4096}
-                    aria-describedby="model-api-key-hint" />
-                </label>
-              <p id="model-api-key-hint" className="set-fine">
-                {saved.hasModelKey ? "Leave blank to keep the saved key for this model."
-                  : "Enter a key if this model needs one."}
-              </p>
-              </> : <input type="hidden" name="modelKey" value="" />}
-            </fieldset>
-            {running && <p className="set-fine" role="note">Saving briefly pauses the campaign. It resumes once the agents have synced.</p>}
-            {result.error && <p className="cmp-problem" role="alert">{result.error}</p>}
-            {(result.state === "resumed" || (result.synced && modelMatches)) &&
-              <p className="set-saved" role="status">{firstStart ? "Campaign started." : "Model saved."}</p>}
-            {firstStart && !canStart && <p className="set-fine">Set up the required tools before starting with a different model.</p>}
-            <div className="set-form-actions">
-              <Cushion type="submit" tone="navy" disabled={pending || (firstStart && !canStart)}>
-                {pending ? "Saving…" : firstStart ? "Save model and start" : "Save model"}
-              </Cushion>
-            </div>
-          </form>}
-          {!editing && result.error && <p className="cmp-problem" role="alert">{result.error}</p>}
-        </li>
-      </ul>
+          {takesKey ? <div className="campaign-model-field" data-wide="">
+            <label htmlFor="campaign-model-key">{keyFieldLabel(catalog, selection, "Model API key")}</label>
+            <input id="campaign-model-key" className="ds-input" name="modelKey" type="password" ref={modelKey} autoComplete="new-password"
+              maxLength={4096} placeholder="Paste a key" aria-describedby="model-api-key-hint" />
+            <p id="model-api-key-hint">{saved.hasModelKey ? "Leave blank to keep the saved key for this model."
+              : "Only needed if this model asks for one."}</p>
+          </div> : <input type="hidden" name="modelKey" value="" />}
+        </fieldset>
+        {result.error && <p className="cmp-problem" role="alert">{result.error}</p>}
+        {(result.state === "resumed" || (result.synced && modelMatches)) &&
+          <p className="set-saved" role="status">{firstStart ? "Campaign started." : "Model saved."}</p>}
+        {firstStart && !canStart && <p className="set-fine">Set up the required tools before starting with a different model.</p>}
+        <div className="set-card-foot">
+          {running && <p className="set-note" role="note"><PauseCircle size={14} strokeWidth={2} aria-hidden="true" />
+            Saving pauses the campaign briefly. It picks up again once the agents sync.</p>}
+          <button type="submit" className="set-primary" disabled={pending || (firstStart && !canStart)}>
+            {pending ? "Saving…" : firstStart ? "Save model and start" : "Save model"}
+          </button>
+        </div>
+      </form>}
+      {!editing && result.error && <p className="cmp-problem" role="alert">{result.error}</p>}
     </section>
   );
 }

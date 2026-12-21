@@ -1,8 +1,8 @@
 /**
  * Home: where the person lands, and the workspace chat's own page. The console shell draws the chat across the screen
  * here, and this page is the column beside it. Once the plan is confirmed the chat holds the team lead's thread from
- * onboarding; this column lists its steps until they're done, then shows what each campaign is doing.
- * Someone without a confirmed plan goes back to their onboarding step.
+ * onboarding; this column shows what onboarding is doing until every campaign is set up, then what each campaign is
+ * doing. Someone without a confirmed plan goes back to their onboarding step.
  */
 
 import type { Metadata } from "next";
@@ -11,7 +11,7 @@ import { Suspense } from "react";
 
 import { WebAddressPrompt } from "@/components/web-address-prompt";
 import { requireUser } from "@/lib/dal";
-import { sessionDone } from "@/lib/first-session";
+import { campaignsSetUp, sessionDone } from "@/lib/first-session";
 import { phaseHome, type OnboardingPhase } from "@/lib/onboarding-progress";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
 
@@ -42,9 +42,9 @@ async function Home() {
   const home = await readHome(user.id);
   // `redirect` throws, so it stays out of `readHome`'s `try`.
   if (home.mode === "onboarding") redirect(unconfirmedHome(home.session.phase));
-  // Once the first session is done its steps give way to what each campaign is doing.
-  const column = home.mode === "session" && !(home.session && sessionDone(home.session))
-    ? <HomeStart session={home.session} /> : <CampaignColumn />;
+  // Once every campaign is set up, the feed of what onboarding did gives way to what each campaign is doing.
+  const setUp = home.mode !== "session" || (home.session !== null && (sessionDone(home.session) || campaignsSetUp(home.session)));
+  const column = home.mode === "session" && !setUp ? <HomeStart session={home.session} /> : <CampaignColumn />;
   // After onboarding, OMA asks once for a lasting web address if it has none.
   return <>{column}<WebAddressPrompt /></>;
 }

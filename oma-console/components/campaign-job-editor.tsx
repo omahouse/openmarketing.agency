@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 
 import { CampaignJobScheduleFields } from "@/components/campaign-job-schedule-fields";
-import { Cushion } from "@/components/design-system";
+import { commandWords } from "@/lib/campaign-overview";
 import {
   Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger,
 } from "@/components/ui/sheet";
@@ -96,24 +96,24 @@ export function CampaignJobEditor({ campaignId, agentId, agentName, job, revisio
   return <div className="campaign-job-editor">
     <Sheet open={Boolean(editing)} onOpenChange={changeOpen}>
       <SheetTrigger asChild>
-        <Cushion size="xs" type="button" aria-label={`Edit schedule for ${name} (${agentName})`}>
-          <Pencil aria-hidden="true" /> Edit schedule
-        </Cushion>
+        <button type="button" className="job-edit" aria-label={`Edit schedule for ${name} (${agentName})`}>
+          <Pencil size={13} strokeWidth={2} aria-hidden="true" />Edit schedule
+        </button>
       </SheetTrigger>
       {editing && <SheetContent className="campaign-job-sheet" showCloseButton={false}
         onEscapeKeyDown={(event) => { if (pending) event.preventDefault(); }}
         onInteractOutside={(event) => event.preventDefault()}>
         <SheetHeader>
           <SheetTitle>Edit schedule</SheetTitle>
-          <SheetDescription>{name} · {agentName}</SheetDescription>
+          <SheetDescription>{commandWords(name)} · {agentName}</SheetDescription>
         </SheetHeader>
         <form onSubmit={save} className="campaign-job-form" aria-busy={pending}>
           <p className="campaign-job-note">{note ?? "A running campaign pauses while the schedule syncs. It resumes after sync succeeds."}</p>
           <CampaignJobScheduleFields job={editing.job} disabled={pending} />
           {error && <p className="ds-problem" role="alert">{error}</p>}
           <SheetFooter>
-            <Cushion size="control" type="button" disabled={pending} onClick={() => changeOpen(false)}>Cancel</Cushion>
-            <Cushion tone="navy" size="control" disabled={pending}>{pending ? "Saving…" : "Save schedule"}</Cushion>
+            <button type="button" className="job-cancel" disabled={pending} onClick={() => changeOpen(false)}>Cancel</button>
+            <button type="submit" className="job-save" disabled={pending}>{pending ? "Saving…" : "Save schedule"}</button>
           </SheetFooter>
         </form>
       </SheetContent>}

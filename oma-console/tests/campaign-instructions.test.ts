@@ -276,13 +276,16 @@ function load<T>(t: TestContext, path: string): T {
 test("the tab says the team lead gets the text as written, shows the version in effect and the history", (t) => {
   const { CampaignInstructions } = load<typeof import("../components/campaign-instructions")>(t, "../components/campaign-instructions.tsx");
 
-  const html = renderToStaticMarkup(createElement(CampaignInstructions, { campaignId: "demo", instructions: saved }));
+  const html = renderToStaticMarkup(createElement(CampaignInstructions, { campaignId: "demo", instructions: saved, team: [
+    { name: "Team lead", role: "lead", lead: true }, { name: "Scout", role: "scout", lead: false },
+    { name: "Social writer", role: "writer", lead: false }, { name: "Analyst", role: "analyst", lead: false },
+  ] }));
   assert.match(html, /<textarea[^>]*name="text"[^>]*>Never mention pricing\.<\/textarea>/);
   assert.match(html, new RegExp(`<input type="hidden" name="revision" value="${revision}"/>`));
-  assert.match(html, /22 \/ 4,000 characters/);
-  assert.match(html, /team lead gets this text exactly as written and updates the instructions of each\s+teammate it affects/);
+  assert.match(html, /22 \/ 4,000<\/p>/);
+  assert.match(html, /Tell OMA how you want this campaign run\. These win over the playbook’s rules\./);
   assert.doesNotMatch(html, /every agent/);
-  assert.match(html, /chat with the team lead/);
+  assert.match(html, /The team lead reads this first, then updates Scout, Social writer and Analyst\./);
   assert.match(html, /data-state="connected"><i aria-hidden="true"><\/i>Version 3 in effect/);
   assert.match(html, /<b>Team lead’s note<\/b>Told the writer to keep prices out of posts\./);
   assert.match(html, /Don’t put passwords, API keys or other secrets here/);
@@ -309,7 +312,7 @@ test("the tab says the team lead gets the text as written, shows the version in 
   const fresh = renderToStaticMarkup(createElement(CampaignInstructions, { campaignId: "demo",
     instructions: { ...saved, text: "", savedAt: null, current: null, versions: [] } }));
   assert.doesNotMatch(fresh, /set-status/);
-  assert.match(fresh, /Nothing saved yet\. Your first save shows up here\./);
+  assert.match(fresh, /Nothing saved yet\. Each save becomes a version you can open later\./);
 
   const failed = renderToStaticMarkup(createElement(CampaignInstructions, { campaignId: "demo", error: "Update oma-agent to write campaign instructions." }));
   assert.match(failed, /role="alert">Update oma-agent to write campaign instructions\./);

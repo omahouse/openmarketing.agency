@@ -4,6 +4,7 @@
  */
 
 import { draftLabels, waitingForYou } from "@/lib/campaign-overview";
+import { campaignTone } from "@/lib/campaign-tone";
 import { unconnectedTools } from "@/lib/campaign-tools-view";
 import {
   focusCampaign, openStep, reachApps, sessionDone, type FirstApproval, type FirstSessionState, type OpenStep, type ReachApp,
@@ -101,6 +102,7 @@ export async function readFirstSession(userId: string, { refresh = true } = {}):
       revision: campaign.configuration?.revision ?? null,
       mode: campaign.configuration?.mode ?? campaign.mode ?? "approve", replies: campaign.configuration?.replies ?? "approve",
       tools: status?.integrations?.map(({ id, name }) => ({ id, name, connected: !missing.has(id) })) ?? null,
+      tone: campaignTone(campaign),
     };
   });
   const marks = readUserMarks(userId);
@@ -120,10 +122,12 @@ export async function readFirstSession(userId: string, { refresh = true } = {}):
     setup: {
       steps: progress.launch.steps, running: settingUp && !progress.launch.problem, problem: progress.launch.problem,
     },
+    research: progress.steps.map(({ id, state, now: doing, startedAt, completedAt }) => ({ id, state, now: doing, startedAt, completedAt })),
     campaigns,
     started: running || Boolean(marks[startedMark]),
     draft: first[0] ?? null,
     waiting: waiting.length,
+    waitingIn: waiting.reduce<Record<string, number>>((counts, { campaignId }) => ({ ...counts, [campaignId]: (counts[campaignId] ?? 0) + 1 }), {}),
     approved: firstApproval(userId, confirmed, marks, saved.map(({ id }) => ({ id, items: listOf.get(id) ?? [] }))),
     rules: { saved: marks.rules === "saved" },
     apps,

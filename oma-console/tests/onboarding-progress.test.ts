@@ -67,15 +67,18 @@ test("confirmation and provisioning are separate milestones, and a failed instal
   assert.deepEqual(onboardingView(launching, "example.com").launch, {
     total: 4, done: 4, current: [], installing: true, problem: "",
     steps: [
-      { key: "visuals", label: "Site visuals", state: "done" },
-      { key: "design-system", label: "Design system", state: "done" },
-      { key: "playbook-refresh", label: "Playbook", state: "done" },
-      { key: "campaign-1", label: "Campaign 1", state: "done", campaignId: "search" },
+      { key: "visuals", label: "Site visuals", state: "done", startedAt: null, completedAt: null },
+      { key: "design-system", label: "Design system", state: "done", startedAt: null, completedAt: null },
+      { key: "playbook-refresh", label: "Playbook", state: "done", startedAt: null, completedAt: null },
+      { key: "campaign-1", label: "Campaign 1", state: "done", campaignId: "search", startedAt: null, completedAt: null },
     ],
   });
-  // Each briefing names the campaign it prepares, so the dashboard can mark that campaign's card.
-  const briefing = onboardingView({ ...launching, cards: [...cards.slice(0, -2), card("campaign-1", "running")] }, "example.com").launch;
-  assert.deepEqual(briefing.steps.at(-1), { key: "campaign-1", label: "Campaign 1", state: "running", campaignId: "search" });
+  // Each briefing names the campaign it prepares, so the dashboard can mark that campaign's card, and when it began.
+  const briefing = onboardingView({ ...launching, cards: [...cards.slice(0, -2), card("campaign-1", "running", { startedAt: 1_900_000_000 })] },
+    "example.com").launch;
+  assert.deepEqual(briefing.steps.at(-1), {
+    key: "campaign-1", label: "Campaign 1", state: "running", campaignId: "search", startedAt: 1_900_000_000_000, completedAt: null,
+  });
   assert.equal(briefing.installing, false);
   const failed = onboardingView({ ...launching, provisioningFailed: true }, "example.com");
   assert.equal(failed.phase, "launching");

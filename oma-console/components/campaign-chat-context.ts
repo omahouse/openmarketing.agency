@@ -59,6 +59,8 @@ export type CampaignChat = {
    * as a dropdown under its button.
    */
   side?: { mode: "panel" | "page"; page?: string; name?: string; expandHref?: string; close?: () => void };
+  /** What the whole chat is about, such as the campaign whose page it sits beside, on a chip over its box. */
+  scope?: string;
 };
 
 export const CampaignChatContext = createContext<CampaignChat | null>(null);

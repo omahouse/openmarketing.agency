@@ -410,9 +410,9 @@ test("a draft whose time passed says so: Approve sends it now, or the reviewer p
     // The campaign page's card for the same draft says it too, and sends to Approvals for a new time.
     const page = render(createElement(CampaignOverviewPanel, {
       campaignId: "news", publications: [late], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
-      tasks: { answer: async () => ({}), operate: async () => ({}) }, crew: ["Team lead"], running: false,
+      tasks: { answer: async () => ({}), operate: async () => ({}) }, running: false,
     }));
-    assert.match(page, /<span data-late="true">was due yesterday at [^<]+<\/span>/);
+    assert.match(page, /<span data-late="true">Listmonk · was due yesterday at [^<]+<\/span>/);
     assert.match(page, /href="\/approvals\/news\/n8"[^>]*>Pick a new time<\/a>/);
     assert.match(page, /<\/svg>Approve and send now<\/button>/);
   } finally {

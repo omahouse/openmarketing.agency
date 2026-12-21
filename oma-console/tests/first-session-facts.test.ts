@@ -71,7 +71,7 @@ function stubWorkspace(t: TestContext, { phase = "saved", lifecycle = "resumed",
     readOnboarding: async () => {
       seen.calls.push("onboarding");
       return {
-        progress: { phase, campaignIds: ["buying-intent"], brandName: "Presenton", launch: { steps: [], problem: "" } },
+        progress: { phase, campaignIds: ["buying-intent"], brandName: "Presenton", steps: [], launch: { steps: [], problem: "" } },
         records: { campaigns: [campaign("rev-1")], brands: [] }, campaignIds: ["buying-intent"],
       };
     },

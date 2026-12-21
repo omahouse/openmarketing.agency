@@ -13,6 +13,7 @@ import { OperationProgress } from "@/components/apps-runtime";
 import { ComposioWalletNote } from "@/components/composio-wallet-note";
 import { Cushion } from "@/components/design-system";
 import { InstallConfirm } from "@/components/install-confirm";
+import { MoreMenu } from "@/components/more-menu";
 import { ToolLogo } from "@/components/tool-logo";
 import type { LocalApp } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
@@ -204,7 +205,8 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
       <div className="set-row">
         <span className="set-logo"><ToolLogo row={row} letterClass="set-letter" /></span>
         <span className="set-text">
-          <strong>{row.name}</strong>
+          <span className="set-name"><strong>{row.name}</strong>
+            <span className="set-status" data-state={state}><i aria-hidden="true" />{stateLabels[state]}</span></span>
           <span>{detail}{another && <> {another.href
             ? <Link className="set-quiet set-other" href={another.href} prefetch={false} title={another.label}>Connect another account</Link>
             : <button type="button" className="set-quiet set-other" disabled={!canEdit} title={another.label}
@@ -214,12 +216,7 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
             {editing ? "Close" : "Other ways to connect"}
           </button></>}</span>
         </span>
-        <span className="set-status" data-state={state}><i aria-hidden="true" />{stateLabels[state]}</span>
         <span className="set-actions">
-          {!step && <button type="button" className="set-quiet" disabled={!canEdit} aria-expanded={editing}
-            onClick={() => { setSelection({ source: "" }); setError(undefined); setEditing(!editing); }}>
-            {editing ? "Close" : "Manage"}
-          </button>}
           {choices.map((choice) => (
             <Cushion key={choice.label} type="button" tone="navy" className="set-go" disabled={!canEdit}
               onClick={() => void save(choice.binding)} title={choice.label} aria-label={choice.label}>
@@ -235,6 +232,10 @@ export function CampaignIntegrationRow({ row, status, campaignId, revision, disa
                 : state === "attention" ? "Reconnect" : "Connect"}
             </Cushion>
           ))}
+          {/* Managing the connection is in the row's menu, as the design draws it. */}
+          {!step && <MoreMenu label={`More for ${row.name}`} disabled={!canEdit} items={[
+            { label: editing ? "Close" : "Manage", onSelect: () => { setSelection({ source: "" }); setError(undefined); setEditing(!editing); } },
+          ]} />}
           {/* Always in view: a tool the person doesn't want is removed, and the campaign can start without it. */}
           <button type="button" className="set-remove" disabled={!canEdit || removing} onClick={() => void removeTool()}
             aria-label={`Remove ${row.name} from this campaign`} title="Remove from campaign">

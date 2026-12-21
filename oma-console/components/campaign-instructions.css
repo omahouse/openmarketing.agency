@@ -1,6 +1,93 @@
 /* The Instructions tab: where the instructions stand, the history of versions, and each version's line diffs. It sits
    in the campaign page's Setup layout (set-*), so it only adds what that layout lacks, prefixed ins-. */
 
+/* As the design draws it: one white card with the intro, the field and who reads it; History under it. */
+.set-page:has(> .ins-card) { gap: 20px; max-width: 674px; }
+.ins-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px;
+  border: 1px solid #edeeef;
+  border-radius: 12px;
+  background: #fff;
+}
+.ins-intro { display: flex; flex-direction: column; gap: 4px; }
+.ins-intro h2 { margin: 0; color: #14232e; font-size: 20px; font-weight: 600; line-height: 21px; }
+.ins-intro p { margin: 0; color: #6b7680; font-size: 15px; line-height: 1.5; letter-spacing: -0.005em; }
+.ins-form { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.ins-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f4f2ee;
+  box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
+}
+.ins-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 132px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 9px;
+  outline: none;
+  background: transparent;
+  color: #14232e;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.015px;
+  resize: none;
+  field-sizing: content;
+}
+.ins-field textarea::placeholder { color: #a2a2a2; }
+.ins-field-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ins-field-foot > p { margin: 0; color: #9aa3aa; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.ins-field-foot > p[data-over] { color: #a33a1a; font-weight: 600; }
+.ins-save {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #f4f2ee;
+  color: #14232e;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.ins-save:not(:disabled):hover { background: #ebe7e0; }
+.ins-save:disabled { cursor: default; }
+.ins-who-reads { display: flex; align-items: center; gap: 10px; }
+.ins-faces { display: flex; flex: none; isolation: isolate; }
+.ins-faces > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  margin-right: -8px;
+  overflow: hidden;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #fff;
+}
+.ins-faces > span:last-child { margin-right: 0; }
+.ins-faces > span:nth-child(1) { z-index: 4; }
+.ins-faces > span:nth-child(2) { z-index: 3; }
+.ins-faces > span:nth-child(3) { z-index: 2; }
+.ins-faces img { width: 20px; height: 20px; object-fit: contain; }
+.ins-who-reads > p { margin: 0; color: #6b7680; font-size: 13.5px; line-height: 19px; }
+.ins-history { gap: 4px; padding-top: 12px; }
+.ins-history .set-head .cmp-h2 { color: #14232e; font-size: 16px; font-weight: 600; line-height: 21px; }
+.ins-history > .set-fine { color: #9aa3aa; font-size: 13.5px; line-height: 19px; }
+
 /* Where the instructions in effect stand: the status line and the team lead's note. */
 .ins-now { display: flex; flex-direction: column; gap: 8px; }
 .ins-now .set-status { display: block; white-space: normal; line-height: 1.45; }

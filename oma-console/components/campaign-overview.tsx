@@ -7,18 +7,20 @@
 
 "use client";
 
-import { Fragment, useActionState, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useActionState, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Send, SkipForward, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Send, SkipForward, Sparkles, TriangleAlert } from "lucide-react";
 
 import type { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import type { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { AppLoginAlert } from "@/components/app-login";
 import { BlockQuestionsForm } from "@/components/block-questions-form";
 import { ConnectToApprove } from "@/components/connect-to-approve";
-import { CrewAvatar, Cushion, objects, roleLabel } from "@/components/design-system";
-import { CampaignChatContext, type ChatAbout } from "@/components/campaign-chat-context";
+import { CrewAvatar, Cushion, objects, roleLabel, type HarborTone } from "@/components/design-system";
+import { useAskOma } from "@/components/ask-oma";
+import { Glance, Routine, YourAgents } from "@/components/campaign-glance";
+import type { ChatAbout } from "@/components/campaign-chat-context";
 import { LocalWhen } from "@/components/local-time";
 import { PublicationNote } from "@/components/publication-note";
 import { RunView } from "@/components/campaign-run-view";
@@ -35,10 +37,9 @@ import {
   publicationIssues, shortWhen, teamStateParts, waitedFor, waitingForYou, wasDueAt, wentOutToday,
   type ActivityRow, type CampaignBlocker, type ListingAsk, type PublicationIssue, type ScheduledRun,
 } from "@/lib/campaign-overview";
-import { approvalPath, approvalsPath, campaignPath, campaignTasksPath, draftEditorPath, taskPath } from "@/lib/console-links";
+import { approvalPath, approvalsPath, campaignPath, draftEditorPath, taskPath } from "@/lib/console-links";
 import { draftAboutPrefix } from "@/lib/draft-chat";
-import { draftShape, sendVerb } from "@/lib/draft-identity";
-import { taskTally } from "@/lib/campaign-task-groups";
+import { answersSomeone, draftShape, sendVerb } from "@/lib/draft-identity";
 import { agentRole } from "@/lib/onboarding-progress";
 import { platformName } from "@/lib/publication-labels";
 import { maxTaskComment } from "@/lib/tasks";
@@ -58,8 +59,8 @@ export type TaskActions = { answer: typeof answerBlockedTask; operate: typeof op
 /** The person's answer when they try a stopped task again without saying what to change. */
 const retryNote = "Try again from where the last run stopped.";
 
-const noCrew: string[] = [];
 const noRuns: ScheduledRun[] = [];
+const noJobs: CampaignProgressSnapshot["schedule"]["jobs"] = [];
 type ActivityFeed = ReturnType<typeof useCampaignFeed<CampaignActivityIndex>>;
 type ProgressFeed = ReturnType<typeof useCampaignFeed<CampaignProgressSnapshot>>;
 
@@ -68,10 +69,8 @@ export function draftAbout(item: CampaignPublication, key: number): ChatAbout {
   return { key, label: draftLabels(item).title, prefix: draftAboutPrefix(item) };
 }
 
-export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, appLogin, agents, update, blockers, taskCounts, tasks, chat, crew = noCrew, askDraft, running = false, approves = true, teamState }: {
+export function CampaignOverviewPanel({ campaignId, publications, publicationsError, missingTools, connectHref, appLogin, agents, update, blockers, taskCounts, tasks, askDraft, running = false, approves = true, look, team }: {
   campaignId: string;
-  /** What the team did, is doing and will do next, read live from its board, publications and schedules. */
-  teamState?: SavedCampaign["state"];
   /** The campaign runs now, so a new one shows its first run's steps. */
   running?: boolean;
   /** Drafts wait for the reviewer's approval, rather than going out as the agents write them. */
@@ -88,107 +87,94 @@ export function CampaignOverviewPanel({ campaignId, publications, publicationsEr
   update: UpdatePublication;
   /** The blocked tasks on the campaign's board, and how many more there are than shown. */
   blockers: { items: CampaignBlocker[]; more: number; error?: string };
-  /** How many tasks the board holds in each status, for the tally of done, in progress and to do. */
+  /** How many tasks the board holds in each status, for the Tasks done count. */
   taskCounts?: CampaignKanbanStatus;
   tasks: TaskActions;
-  /** The campaign's chat, held beside what needs the reviewer as "Ask the agents". */
-  chat?: ReactNode;
-  /** The campaign's agents by role label, the lead first, for the chat's faces. */
-  crew?: string[];
-  /** A draft another page asked about ("Ask for changes" in Approvals): the chat opens on it. */
+  /** A draft another page asked about ("Ask for changes" in Approvals): the chat beside the page opens on it. */
   askDraft?: string;
+  /** The campaign's word and colour, for its "At a glance" band. */
+  look?: { word: string; tone: HarborTone };
+  /** The campaign's agents, the lead first. */
+  team?: { ids: string[]; lead?: string };
 }) {
   const [trace, setTrace] = useState<ActivityRow>();
-  const [expanded, setExpanded] = useState(false);
   // What the reviewer's last answer to a blocked task did; it stays after the task leaves the deck.
   const [unblocked, setUnblocked] = useState<{ role: string; heading: string; text: string }>();
-  const [about, setAbout] = useState<ChatAbout | undefined>(() => {
-    const asked = chat && askDraft ? publications.find(({ id, status }) => id === askDraft && status === "pending_approval") : undefined;
-    return asked && draftAbout(asked, 1);
-  });
-  const chatRef = useRef<HTMLElement>(null);
-  // Arriving to ask about a draft puts the person straight in the chat's box, the draft already named.
-  const arrivedAsking = useRef(Boolean(about));
+  // "Ask for changes" hands the draft to the chat beside the page, named on a chip, with the box ready for words.
+  const ask = useAskOma();
+  const askAbout = ask ? (item: CampaignPublication) => {
+    const { label, prefix } = draftAbout(item, 0);
+    ask({ label, prefix });
+  } : undefined;
+  // Arriving to ask about a draft opens the chat on it at once.
+  const asked = useRef(false);
   useEffect(() => {
-    if (!arrivedAsking.current) return;
-    arrivedAsking.current = false;
-    chatRef.current?.scrollIntoView({ block: "center" });
-    const timer = window.setTimeout(() => chatRef.current?.querySelector("textarea")?.focus({ preventScroll: true }), 120);
-    return () => window.clearTimeout(timer);
-  }, []);
+    if (asked.current || !ask || !askDraft) return;
+    asked.current = true;
+    const item = publications.find(({ id, status }) => id === askDraft && status === "pending_approval");
+    if (item) ask({ label: draftAbout(item, 0).label, prefix: draftAbout(item, 0).prefix });
+  }, [ask, askDraft, publications]);
   const waiting = waitingForYou(publications);
   // The campaign's live tools state, once its page has checked; the page's own check until then.
   const tools = useCampaignToolsContext();
   const missing = tools?.status.data ? tools.missing.map(({ id, name }) => ({ id, name })) : missingTools;
-  const ask = listingAsk(publications);
+  const listing = listingAsk(publications);
   const issues = publicationIssues(publications);
-  // Blocked tasks and held publications wait on the reviewer like drafts do, so they share one section and count.
+  // Blocked tasks and held publications wait on the reviewer like drafts do, so they share one card and count.
   const held = blockers.items.length + blockers.more + issues.length;
-  const waitingCount = held + waiting.length + (ask ? 1 : 0);
-  // One read of the agents' work feeds the timeline and the first run's steps; it rests while a trace or the chat fills the page.
-  const activity = useCampaignFeed<CampaignActivityIndex>(`/api/campaigns/${encodeURIComponent(campaignId)}/activity?offset=0&sessions=1`, 0, !trace && !expanded);
-  // One read of the board feeds the coming runs and says when the AI model account has no money left.
+  const waitingCount = held + waiting.length + (listing ? 1 : 0);
+  const nextUp = blockers.items[0]?.title ?? issues[0]?.title ?? (listing ? "Listing details" : waiting[0] && postWords(waiting[0]).heading);
+  // One read of the agents' work feeds the timeline and the first run's steps; it rests while a trace fills the page.
+  const activity = useCampaignFeed<CampaignActivityIndex>(`/api/campaigns/${encodeURIComponent(campaignId)}/activity?offset=0&sessions=1`, 0, !trace);
+  // One read of the board feeds who is working, the agents' routine and the coming runs, and says when the AI model
+  // account has no money left.
   const progress = useCampaignFeed<CampaignProgressSnapshot>(`/api/campaigns/${encodeURIComponent(campaignId)}/progress`, 0, false);
   const modelBudget = progress?.data?.modelBudget;
+  const jobs = progress?.data?.schedule.jobs ?? noJobs;
   const connected = (tools?.status.data?.integrations ?? [])
     .filter(({ id }) => !tools?.missing.some((tool) => tool.id === id)).map(({ name }) => name);
-  const panel = useMemo(() => ({ crew, expanded, about, toggleExpanded: () => setExpanded((open) => !open) }), [crew, expanded, about]);
-  const askAbout = chat ? (item: CampaignPublication) => {
-    setAbout((previous) => draftAbout(item, (previous?.key ?? 0) + 1));
-    chatRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    // The chip and placeholder render first; then the person types what should change.
-    window.setTimeout(() => chatRef.current?.querySelector("textarea")?.focus({ preventScroll: true }), 60);
-  } : undefined;
+  const ids = team?.ids ?? Object.keys(agents);
 
-  const main = trace ? <Trace row={trace} campaignId={campaignId} onBack={() => setTrace(undefined)} /> : (
+  if (trace) return <div className="cmp-overview"><Trace row={trace} campaignId={campaignId} onBack={() => setTrace(undefined)} /></div>;
+  return (
     <div className="cmp-overview">
       {modelBudget && <ModelBudgetAlert budget={modelBudget} />}
       {missing.length > 0 && <ToolsAlert href={connectHref ?? `/campaigns/${campaignId}/connect`} tools={missing}
         held={tools?.notice?.kind === "waiting" ? tools : undefined} />}
       {appLogin && <AppLoginAlert login={appLogin.login} href={appLogin.href} />}
       <ToolSyncFailed />
-      <section className="cmp-waiting" aria-labelledby="cmp-waiting-h">
-        <div className="cmp-section-head">
-          {/* Decorative objects from public/; next/image would add nothing here. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={objects.boat.src ?? undefined} alt="" aria-hidden="true" className="cmp-head-art" style={{ height: 36 }} />
-          <h2 id="cmp-waiting-h" className="cmp-h2">Waiting for you</h2>
-          {waitingCount > 0 && <span className="cmp-count">{waitingCount}</span>}
-          {held > 0 && <Link className="cmp-link" href={approvalsPath(campaignId)}>Open in Approvals</Link>}
+      {look && <Glance campaignId={campaignId} word={look.word} tone={look.tone} waiting={waitingCount} next={nextUp}
+        publications={publications} kanban={taskCounts} board={progress?.data?.board} agents={agents} />}
+      <div className="cmp-ovcols">
+        <section id="cmp-waiting" className="cmp-card cmp-waiting" aria-labelledby="cmp-waiting-h">
+          <div className="cmp-section-head">
+            <h2 id="cmp-waiting-h" className="cmp-h2">Approvals &amp; blockers</h2>
+            {waitingCount > 0 && <span className="cmp-count">{waitingCount}</span>}
+            <Link className="cmp-see-all" href={approvalsPath(campaignId)}>See all<ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></Link>
+          </div>
+          {publicationsError && <p className="cmp-problem" role="alert">{publicationsError}</p>}
+          {blockers.error && <p className="cmp-problem" role="alert">{blockers.error}</p>}
+          {unblocked && (
+            <section className="cmp-dcard cmp-dq" data-done="" role="status">
+              <span className="cmp-dq-face" aria-hidden="true"><CrewAvatar role={unblocked.role} size={44} /></span>
+              <div className="cmp-dq-copy"><strong>{unblocked.heading}</strong><span>{unblocked.text}</span></div>
+              <Cushion type="button" tone="white" size="control" onClick={() => setUnblocked(undefined)}>Dismiss</Cushion>
+            </section>
+          )}
+          {blockers.items.length > 0 || issues.length > 0 || waiting.length > 0 || listing
+            ? <WaitingDeck key={[...issues.map(({ id }) => id), ...(listing?.listings.map(({ id, revision }) => `${id}:${revision}`) ?? []),
+              ...waiting.map(({ id }) => id)].join()} campaignId={campaignId} blockers={blockers.items} issues={issues} ask={listing}
+              items={waiting} agents={agents} update={update} tasks={tasks} onAsk={askAbout} onUnblocked={setUnblocked} />
+            : !publicationsError && !blockers.error && !unblocked && <NothingWaiting campaignId={campaignId} publications={publications} agents={agents}
+              activity={activity} progress={progress} running={running} approves={approves} connected={connected} />}
+          {blockers.more > 0 && <p className="cmp-note">{blockers.more} more {blockers.more === 1 ? "task needs" : "tasks need"} your answer on the board.</p>}
+        </section>
+        <div className="cmp-ovside">
+          <YourAgents ids={ids} agents={agents} lead={team?.lead} board={progress?.data?.board} jobs={jobs} live={running} />
+          <Routine jobs={jobs} agents={agents} />
         </div>
-        {publicationsError && <p className="cmp-problem" role="alert">{publicationsError}</p>}
-        {blockers.error && <p className="cmp-problem" role="alert">{blockers.error}</p>}
-        {unblocked && (
-          <section className="cmp-dcard cmp-dq" data-done="" role="status">
-            <span className="cmp-dq-face" aria-hidden="true"><CrewAvatar role={unblocked.role} size={44} /></span>
-            <div className="cmp-dq-copy"><strong>{unblocked.heading}</strong><span>{unblocked.text}</span></div>
-            <Cushion type="button" tone="white" size="control" onClick={() => setUnblocked(undefined)}>Dismiss</Cushion>
-          </section>
-        )}
-        {blockers.items.length > 0 || issues.length > 0 || waiting.length > 0 || ask
-          ? <WaitingDeck key={[...issues.map(({ id }) => id), ...(ask?.listings.map(({ id, revision }) => `${id}:${revision}`) ?? []),
-            ...waiting.map(({ id }) => id)].join()} campaignId={campaignId} blockers={blockers.items} issues={issues} ask={ask}
-            items={waiting} agents={agents} update={update} tasks={tasks} onAsk={askAbout} onUnblocked={setUnblocked} />
-          : !publicationsError && !blockers.error && !unblocked && <NothingWaiting campaignId={campaignId} publications={publications} agents={agents}
-            activity={activity} progress={progress} running={running} approves={approves} connected={connected} />}
-        {blockers.more > 0 && <p className="cmp-note">{blockers.more} more {blockers.more === 1 ? "task needs" : "tasks need"} your answer on the board.</p>}
-      </section>
-      {taskCounts?.state === "ready" && <TaskTally campaignId={campaignId} counts={taskCounts.counts} />}
-      {teamState && <TeamState state={teamState} />}
-      {!chat && <Activities campaignId={campaignId} agents={agents} state={activity} onOpen={setTrace} />}
-    </div>
-  );
-  if (!chat) return main;
-  // The chat keeps its place in the tree whatever the main column shows, so a conversation is never reset.
-  return (
-    <div className="cmp-overview">
-      <div className="cmp-ovg" data-trace={trace ? "" : undefined} data-expanded={expanded ? "" : undefined}>
-        <div className="cmp-ovg-main">{main}</div>
-        <aside ref={chatRef} id="ask-the-agents" className="cmp-chat" aria-label="Ask the agents">
-          <CampaignChatContext.Provider value={panel}>{chat}</CampaignChatContext.Provider>
-        </aside>
       </div>
-      {!trace && !expanded && <Activities campaignId={campaignId} agents={agents} state={activity} onOpen={setTrace} />}
+      <Activities campaignId={campaignId} agents={agents} state={activity} onOpen={setTrace} />
     </div>
   );
 }
@@ -372,7 +358,7 @@ function WaitingDeck({ campaignId, blockers, issues, ask, items, agents, update,
   const pager = <DeckPager position={index + 1} total={cards.length} onMove={(step) => setSelected(cards[index + step]?.id ?? current.id)} />;
   return (
     <div className="cmp-deck">
-      <DeckTabs cards={cards} open={current.id} agents={agents} onOpen={setSelected} />
+      {/* The cards still to come lie under this one, the next tilted out from behind it. */}
       {left > 1 && <span aria-hidden="true" className="cmp-dlayer" data-depth="2" />}
       {left > 0 && <span aria-hidden="true" className="cmp-dlayer" data-depth="1" />}
       {current.kind === "task"
@@ -396,56 +382,6 @@ function WaitingDeck({ campaignId, blockers, issues, ask, items, agents, update,
               }} />}
     </div>
   );
-}
-
-/** The deck's tabs, like a browser's: one line of equal tabs that narrow as cards arrive, then scroll with the open one in view. */
-function DeckTabs({ cards, open, agents, onOpen }: {
-  cards: DeckCard[]; open: string; agents: Record<string, string>; onOpen: (id: string) => void;
-}) {
-  const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const line = strip.current;
-    const tab = line?.querySelector<HTMLElement>("[data-selected]");
-    if (!line || !tab) return;
-    // Part of the next tab stays visible on either side. Not scrollIntoView: that can move the whole page.
-    const start = tab.offsetLeft - peek;
-    const end = tab.offsetLeft + tab.offsetWidth + peek - line.clientWidth;
-    if (line.scrollLeft > start) line.scrollLeft = start;
-    else if (line.scrollLeft < end) line.scrollLeft = end;
-  }, [open, cards.length]);
-  return (
-    <div ref={strip} className="cmp-ftabs" role="tablist" aria-label="Waiting for you">
-      {cards.map((card) => {
-        const { mark, label, blocked } = deckTab(card, agents);
-        return (
-          <button key={card.id} type="button" role="tab" aria-selected={card.id === open} className="cmp-ftab"
-            data-selected={card.id === open || undefined} data-blocked={blocked || undefined} title={label} onClick={() => onOpen(card.id)}>
-            {mark}<span>{label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-/** How far the line scrolls past the open tab, in pixels. */
-const peek = 40;
-
-/** A card's tab: its mark and a short name, and whether it holds something up. */
-function deckTab(card: DeckCard, agents: Record<string, string>): { mark: ReactNode; label: string; blocked: boolean } {
-  switch (card.kind) {
-    case "task": {
-      const { role, who } = blockedBy(card.blocker, agents);
-      return { mark: <CrewAvatar role={role} size={18} title={who} />, label: card.blocker.title, blocked: true };
-    }
-    case "issue":
-      return { mark: <PlatformMark platform={card.issue.platform} size={15} />, label: platformName(card.issue.platform), blocked: card.issue.stuck };
-    case "listing": {
-      const { platform } = card.ask.listings[0];
-      return { mark: <PlatformMark platform={platform} size={15} />, label: card.ask.listings.length === 1 ? platformName(platform) : "Listings", blocked: false };
-    }
-    case "draft":
-      return { mark: <PlatformMark platform={card.item.platform} size={15} />, label: draftLabels(card.item).tab, blocked: false };
-  }
 }
 
 /** "‹ 2 of 5 ›" in a card's head: which card this is, and a step to the one before or after. */
@@ -595,6 +531,19 @@ function IssueCard({ campaignId, issue, pager }: { campaignId: string; issue: Pu
   );
 }
 
+/** A tag in a caption, such as #weddingguest. */
+const hashtag = /(?<![\w#])#[\p{L}\p{N}_]+/gu;
+
+/**
+ * A draft's words as its card shows them: a post leads with its caption's first line, as it reads on the platform,
+ * and a reply keeps what it answers as its title. The tags come out; they go on their own line.
+ */
+export function postWords(item: CampaignPublication) {
+  const lines = item.content.text.replace(hashtag, "").split("\n").map((line) => line.trim()).filter(Boolean);
+  const own = !answersSomeone(draftShape(item)) && lines.length > 0;
+  return { heading: own ? lines[0] : draftLabels(item).title, lines, own };
+}
+
 function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }: {
   campaignId: string; item: CampaignPublication; pager: ReactNode; update: UpdatePublication; onDone: () => void;
   /** Talk the draft over in the campaign's chat. */
@@ -613,7 +562,6 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
     onDone();
     router.refresh();
   }, [approved, onDone, router]);
-  const { title } = draftLabels(item);
   const review = approvalPath(campaignId, item.id);
   // Its time passed while it waited: Approve sends it at once, so the card says so and links to a new time in Approvals.
   const now = useNow();
@@ -622,15 +570,42 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
   const person = personPosts(item);
   const when = missed !== null && now !== null ? `was due ${wasDueAt(new Date(missed), new Date(now))}`
     : item.scheduledAt && !person ? <>goes out <LocalWhen at={new Date(item.scheduledAt)} words={goesOutAt} /></> : "";
+  const account = item.account.displayName || (item.account.handle && `@${item.account.handle.replace(/^@/, "")}`) || platformName(item.platform);
+  const media = item.content.media.filter(({ url }) => url);
+  const first = media[0];
+  // The tags go on the line under the words.
+  const tags = [...new Set(item.content.text.match(hashtag) ?? [])];
+  const { heading, lines, own } = postWords(item);
+  // The words without the title's own line.
+  const body = (own ? lines.slice(1) : lines).join(" ");
+  const shape = media.length > 1 ? ["Carousel", `${media.length} slides`] : first?.kind === "video" ? ["Video"] : [];
   return (
-    <article className="cmp-dcard" aria-live="polite">
+    <article className="cmp-dcard cmp-post" aria-live="polite">
       <div className="cmp-dcard-head">
-        <PlatformMark platform={item.platform} size={18} />
-        <strong>{title}</strong>
-        {when && <span data-late={missed !== null || undefined}>{when}</span>}
+        <span className="cmp-post-face"><PlatformMark platform={item.platform} size={14} /></span>
+        <span className="cmp-post-who">
+          <strong>{account}</strong>
+          <span data-late={missed !== null || undefined}>{platformName(item.platform)}{when && <> · {when}</>}</span>
+        </span>
         {pager}
       </div>
-      <NativePreview item={item} />
+      {/* A reply shows as its platform draws it, under what it answers; a post as the design's card. */}
+      {!own && <NativePreview item={item} />}
+      {own && first && <div className="cmp-post-media">
+        {first.kind === "video"
+          ? <video src={first.url ?? undefined} muted playsInline preload="metadata" aria-label={first.alt || "The post’s video"} />
+          // A picture the agents made, served from the campaign's files; next/image would add nothing here.
+          // eslint-disable-next-line @next/next/no-img-element
+          : <img src={first.url ?? undefined} alt={first.alt ?? ""} />}
+        {media.length > 1 && <span className="cmp-post-count">1/{media.length}</span>}
+      </div>}
+      {own && <strong className="cmp-post-title">{heading}</strong>}
+      {own && body && <p className="cmp-post-body">{body}</p>}
+      {own && (shape.length > 0 || tags.length > 0) && <p className="cmp-post-meta">
+        {shape.map((word, index) => <Fragment key={word}>{index > 0 && <i aria-hidden="true">·</i>}<span>{word}</span></Fragment>)}
+        {tags.length > 0 && <>{shape.length > 0 && <i aria-hidden="true">·</i>}<span className="cmp-post-tags">{tags.join(" ")}</span></>}
+      </p>}
+      {item.rationale && <p className="cmp-post-note"><Sparkles size={13} strokeWidth={2} aria-hidden="true" />{item.rationale}</p>}
       <div className="cmp-dcard-actions">
         {item.remadeAfter && <p className="cmp-note">{remadeLine(item.remadeAfter)}</p>}
         {person && <p className="cmp-note">{youPostWhy(item)}{youPostConnectHref(item, campaignId)
@@ -829,39 +804,17 @@ function TeamStateLine({ item, now }: { item: TeamStateItem; now?: Date }) {
   );
 }
 
-/**
- * Every task on the campaign's board in one quiet line: how many are done, in progress, to do and need attention,
- * each opening the task list on that group. Blocked tasks already ask for the reviewer above; this is the rest.
- */
-function TaskTally({ campaignId, counts }: { campaignId: string; counts: Record<string, number> }) {
-  const { total, groups } = taskTally(counts);
-  return (
-    <nav className="cmp-tally" aria-label="Tasks">
-      <span className="cmp-tally-h">Tasks</span>
-      {total === 0 ? <span className="cmp-tally-none">None yet</span>
-        : groups.map(({ id, label }) => (
-          <Link key={id} className="cmp-tally-group" href={campaignTasksPath(campaignId, id)} prefetch={false}>
-            <i data-group={id} aria-hidden="true" />{label}
-          </Link>
-        ))}
-      {total > 0 && <Link className="cmp-link" href={campaignTasksPath(campaignId)} prefetch={false}>All {total} tasks</Link>}
-    </nav>
-  );
-}
-
 /** The agents' recent work, newest first and grouped by day; older days fold away. */
 function Activities({ campaignId, agents, state, onOpen }: {
   campaignId: string; agents: Record<string, string>; state: ActivityFeed; onOpen: (row: ActivityRow) => void;
 }) {
   const days = state?.data ? activityDays(state.data.entries, agents) : [];
   return (
-    <section className="cmp-activities" aria-labelledby="cmp-activities-h">
-      <div className="cmp-section-head">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={objects.market.src ?? undefined} alt="" aria-hidden="true" className="cmp-head-art" style={{ height: 30 }} />
-        <h2 id="cmp-activities-h" className="cmp-h2" style={{ fontSize: 16 }}>Activities</h2>
-        {state?.data && !state.error && <span className="cmp-live"><i className="ds-live" />Live</span>}
-        <Link className="cmp-link" href={campaignPath(campaignId, "activity")}>See all activity</Link>
+    <section className="cmp-card cmp-activities" aria-labelledby="cmp-activities-h">
+      <div className="cmp-card-head">
+        <h2 id="cmp-activities-h">Activities</h2>
+        {state?.data && !state.error && <span className="cmp-tag-live">Live</span>}
+        <Link className="cmp-see-all" href={campaignPath(campaignId, "activity")}>See all<ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></Link>
       </div>
       {!state && <p className="cmp-note" role="status">Loading activity…</p>}
       {state?.error && <p className="cmp-problem" role="status">{state.error}</p>}

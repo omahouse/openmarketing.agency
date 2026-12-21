@@ -8,13 +8,14 @@ import { ArrowRight, Bot, ClipboardList, Info, Link2 } from "lucide-react";
 
 import type { changeCampaignRunAction } from "@/app/actions/workspace";
 import { campaignWord } from "@/app/onboarding/campaign-look";
-import { CrewStack, Cushion } from "@/components/design-system";
+import { Cushion, agents as mascots, teamAgents } from "@/components/design-system";
 import { OmaIcon } from "@/components/oma-icons";
 import { OnboardingBanner } from "@/components/onboarding-banner";
 import { SearchField } from "@/components/search-field";
 import { campaignTone } from "@/lib/campaign-tone";
 import { platformName, platformTile } from "@/lib/platform-look";
-import type { CampaignKanbanStatus } from "@/lib/server/agent-workspace";
+import { ToolLogo } from "@/components/tool-logo";
+import type { CampaignKanbanStatus, ToolIntegration } from "@/lib/server/agent-workspace";
 import type { OnboardingProgress } from "@/lib/server/onboarding-progress";
 
 export type SavedCampaignSummary = {
@@ -26,7 +27,9 @@ export type SavedCampaignSummary = {
   agentCount: number;
   /** Its agents' roles with the lead first, such as ["Team lead", "Outreach researcher"], as onboarding's plan shows them. */
   team?: string[];
-  /** Where it posts, sends or publishes, such as ["instagram", "tiktok"], from its saved publications. */
+  /** Every tool the campaign uses, such as Reddit or DataForSEO, as its Tools tab lists them. */
+  tools?: Pick<ToolIntegration, "id" | "name" | "composio">[];
+  /** Platforms its posts went to that aren't among its tools, such as ["instagram"], from its saved publications. */
   channels?: string[];
   /** The lifecycle label: Running, Paused, Pausing…, Draft or Setup incomplete. */
   status: string;
@@ -98,7 +101,7 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
                 {tabs.map(({ id, label, count }) => (
                   <button key={id} type="button" role="tab" aria-selected={filter === id} aria-controls="campaign-cards"
                     data-empty={count === 0 || undefined} onClick={() => setFilter(id)}>
-                    {label} {count}
+                    {label}<span className="camp-count">{count}</span>
                   </button>
                 ))}
               </div>
@@ -149,8 +152,20 @@ export function draftCampaigns(progress: OnboardingProgress | undefined) {
   return drafts;
 }
 
+/** Every one of the campaign's agents as its mascot, overlapping, the lead first, each titled with its role. */
+function MascotStack({ team }: { team: string[] }) {
+  const faces = teamAgents(team.map((role, index) => ({ role, lead: index === 0 && /lead|orchestr/i.test(role) })));
+  return (
+    <span className="camp-mascots" role="img" aria-label={team.join(", ")}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- mascots from public/ */}
+      {faces.map((face, index) => <img key={index} src={mascots[face].src ?? undefined} alt="" title={team[index]} width={26} height={26} />)}
+    </span>
+  );
+}
+
 function CampaignCard({ campaign, changeRun, draft }: { campaign: SavedCampaignSummary; changeRun?: ChangeRun; draft?: Draft }) {
-  const { id, name, description, notice, agentCount, team, channels = [], status, kanban } = campaign;
+  const { id, name, description, notice, agentCount, team, tools = [], channels = [], status, kanban } = campaign;
+  const empty = draft || (!tools.length && !channels.length);
   const tone = campaignTone(campaign);
   const running = status === "Running";
   return (
@@ -168,21 +183,28 @@ function CampaignCard({ campaign, changeRun, draft }: { campaign: SavedCampaignS
           {notice && <p className="camp-notice"><Info size={15} strokeWidth={2.4} aria-hidden="true" />{notice}</p>}
           <div className="camp-groups">
             <div className="camp-group">
-              <span className="camp-label">{draft ? "TOOLS" : "CHANNELS"}</span>
+              <span className="camp-label">TOOLS</span>
               <span className="camp-channels">
-                {draft || !channels.length
+                {empty
                   ? [0, 1, 2].map((slot) => <span key={slot} className="camp-slot" aria-hidden="true" />)
-                  : channels.slice(0, 6).map((platform) => (
-                    // eslint-disable-next-line @next/next/no-img-element -- a platform tile from public/
-                    <img key={platform} src={platformTile({ platform, kind: "post" })} alt={platformName(platform)} title={platformName(platform)}
-                      width={24} height={24} />
-                  ))}
-                {!draft && !channels.length && <span className="sr-only">No channels yet</span>}
+                  : <>
+                    {tools.map((tool) => (
+                      <span key={tool.id} className="camp-tool" title={tool.name}>
+                        <ToolLogo row={tool} letterClass="camp-tool-letter" /><span className="sr-only">{tool.name}</span>
+                      </span>
+                    ))}
+                    {channels.map((platform) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- a platform tile from public/
+                      <img key={platform} src={platformTile({ platform, kind: "post" })} alt={platformName(platform)} title={platformName(platform)}
+                        width={24} height={24} />
+                    ))}
+                  </>}
+                {!draft && empty && <span className="sr-only">No tools yet</span>}
               </span>
             </div>
             <div className="camp-group">
               <span className="camp-label">AGENTS</span>
-              {team?.length ? <span className="camp-team"><CrewStack roles={team.slice(0, 3)} label={team.join(", ")} />
+              {team?.length ? <span className="camp-team"><MascotStack team={team} />
                 <span className="sr-only">{team.length} {team.length === 1 ? "agent" : "agents"}</span></span>
                 : <span className="camp-crew">{agentCount === 0 ? "No agents yet" : `${agentCount} ${agentCount === 1 ? "agent" : "agents"}`}</span>}
             </div>

@@ -622,3 +622,239 @@
 .analytics-records th { position: sticky; top: 0; background: #faf8f5; color: var(--ds-body); font-weight: 700; text-align: start; }
 .analytics-records th, .analytics-records td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .analytics-records td { color: var(--muted); overflow-wrap: anywhere; }
+
+/* ── Results as the design draws it (Campaign · Results). Later rules of the same weight win over the older ones above. ── */
+
+.workspace-analytics { display: flex; flex-direction: column; gap: 14px; }
+.workspace-analytics > .analytics-header { flex-wrap: nowrap; gap: 10px; }
+.workspace-analytics > .analytics-header > .results-part-title { flex: 1; margin: 0; color: #14232e; font-family: var(--font); font-size: 20px; font-weight: 600; line-height: 21px; letter-spacing: 0; }
+.workspace-analytics .analytics-actions { flex-wrap: nowrap; gap: 10px; }
+.workspace-analytics .analytics-status { gap: 6px; color: #6b7680; font-size: 12px; font-weight: 400; line-height: 16px; }
+.workspace-analytics .analytics-status time { color: inherit; font-weight: 400; }
+.workspace-analytics .analytics-status-dot { width: 6px; height: 6px; }
+.workspace-analytics .analytics-status[data-tone="ok"] .analytics-status-dot { background: #3f9a5c; }
+.analytics-refresh, .analytics-pop-button, .analytics-pop-quiet {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #f4f2ee;
+  color: #14232e;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.analytics-refresh:not(:disabled):hover, .analytics-pop-button:hover, .analytics-pop-quiet:not(:disabled):hover { background: #ebe7e0; }
+.analytics-refresh:disabled { color: #6b7680; cursor: default; }
+.workspace-analytics > .analytics-meta { gap: 0; margin: 0; color: #9aa3aa; font-size: 12px; font-weight: 400; line-height: 16px; }
+.workspace-analytics > .analytics-meta .analytics-meta-item { font-weight: 400; }
+.workspace-analytics > .analytics-meta .analytics-meta-item time { color: inherit; font-weight: 400; }
+.workspace-analytics > .analytics-meta .analytics-meta-item + .analytics-meta-item::before,
+.workspace-analytics > .analytics-meta .analytics-slot + .analytics-meta-item::before,
+.workspace-analytics > .analytics-meta .analytics-meta-item + .analytics-slot > .analytics-meta-item::before { content: " · "; white-space: pre; }
+
+/* Tracking N measures, with the headline and not-measurable tags that open their lists. The Period picker sits on this
+   row, at its right: the dashboard's own filter bar is drawn up onto it. */
+.analytics-tracking { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 36px; max-width: calc(100% - 210px); color: #6b7680; font-size: 13px; }
+.analytics-tracking > b { color: #14232e; font-size: 13.5px; font-weight: 600; line-height: 18px; }
+.analytics-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: #fbf3e1;
+  color: #9a6b0c;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.analytics-tag[data-tone="gap"] { background: #fbeee8; color: #c2410c; }
+.analytics-tag:hover { filter: brightness(0.97); }
+.analytics-pop-anchor { position: relative; display: inline-flex; }
+.analytics-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  padding: 14px 16px 12px;
+  border: 1px solid #ece9e4;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 40px -12px #1f4d7333, 0 8px 20px -6px #1b1b221a, 0 1px 2px #1b1b220a;
+  color: #14232e;
+  text-align: left;
+}
+.analytics-pop-anchor:has(.analytics-tag[data-tone="gap"]) .analytics-pop { width: 360px; }
+.analytics-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
+.analytics-pop-head > b { font-size: 13.5px; font-weight: 600; line-height: 18px; }
+.analytics-pop-head > button { display: inline-flex; padding: 2px; border: 0; border-radius: 6px; background: none; color: #6b7680; cursor: pointer; }
+.analytics-pop-head > button:hover { background: #f4f2ee; color: #14232e; }
+.analytics-pop-note { margin: 2px 0 6px; color: #6b7680; font-size: 12px; line-height: 16px; }
+.analytics-pop ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.analytics-pop li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 6px 0; border-top: 1px solid #efece6; font-size: 12.5px; line-height: 16px; }
+.analytics-pop ul:first-of-type > li:first-child:not(.analytics-pop-note + ul > li) { border-top: 0; }
+.analytics-pop .analytics-pop-note + ul > li:first-child { border-top: 1px solid #efece6; }
+.analytics-pop li > small { flex: none; color: #9aa3aa; font-size: 11.5px; }
+.analytics-pop li > em { flex: none; padding: 2px 7px; border-radius: 999px; background: #f4f2ee; color: #6b7680; font-size: 11px; font-style: normal; font-weight: 500; }
+.analytics-pop-button, .analytics-pop-quiet { align-self: flex-start; margin-top: 10px; }
+
+/* The dashboard sits on the page, not in a tray; its Period picker is drawn up to the tracking row. */
+.workspace-analytics .analytics-canvas { margin-top: 0; --bar-1: #7fb2ec; --bar-2: #6dd5b5; --bar-3: #f5ba69; --bar-4: #f08578; --bar-5: #b8d5f5; }
+.workspace-analytics .analytics-canvas .openui-dashboard-dashboard { gap: 14px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+/* The dashboard's wrapper follows the tracking row: drawn up by the row and the gap, its filter bar lands on the row. */
+.workspace-analytics:has(> .analytics-tracking) > div:has(> .analytics-canvas):not(div:has(> .analytics-canvas) ~ div) > .analytics-canvas { margin-top: -50px; }
+.workspace-analytics .analytics-canvas .openui-dashboard-filterbar {
+  justify-content: flex-end;
+  min-height: 36px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.workspace-analytics .analytics-canvas .openui-dashboard-filterbar-menu { display: none; }
+/* The picker is the design's soft field, 150px wide; its "Period" label stands outside it, on the left. */
+.workspace-analytics .analytics-canvas .openui-dashboard-filter-button {
+  position: relative;
+  box-sizing: border-box;
+  width: 150px;
+  height: 36px;
+  margin-left: 60px;
+  padding: 0 36px 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #f4f2ee;
+  box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
+  color: #14232e;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+  text-align: left;
+}
+.workspace-analytics .analytics-canvas .openui-dashboard-filter-button:hover { background: #f4f2ee; transform: none; }
+.workspace-analytics .analytics-canvas .openui-dashboard-select-prefix {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  color: #6b7680;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.workspace-analytics .analytics-canvas .openui-dashboard-filter-caret { position: absolute; top: 10px; right: 14px; width: 16px; height: 16px; margin: 0; background: none; box-shadow: none; }
+
+/* A section of headline numbers is one white card: its title and question, then the numbers in a row with rules between. */
+.workspace-analytics .analytics-canvas .openui-dashboard-section:has(> .openui-dashboard-kpis) {
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid #edeeef;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a, inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
+}
+.workspace-analytics .analytics-canvas .openui-dashboard-section-head { gap: 2px; padding: 0; }
+.workspace-analytics .analytics-canvas .openui-dashboard-section-title { margin: 0; color: #14232e; font-family: var(--font); font-size: 16px; font-weight: 600; line-height: 21px; letter-spacing: 0; }
+.workspace-analytics .analytics-canvas .openui-dashboard-section-description { margin: 0; color: #6b7680; font-size: 13.5px; line-height: 19px; }
+.workspace-analytics .analytics-canvas .openui-dashboard-kpis { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.workspace-analytics .analytics-canvas .openui-dashboard-kpis-row { gap: 14px; }
+.workspace-analytics .analytics-canvas .openui-dashboard-kpi-cell { flex: 1 1 0; min-width: 0; padding: 0; }
+.workspace-analytics .analytics-canvas .openui-dashboard-kpi-cell + .openui-dashboard-kpi-cell { padding-left: 15px; }
+.workspace-analytics .analytics-canvas .openui-dashboard-kpi-cell + .openui-dashboard-kpi-cell::before {
+  top: 0; bottom: auto; left: 0; width: 1px; height: 40px; border-radius: 0; background: #ece9e4; box-shadow: none;
+}
+.workspace-analytics .analytics-canvas .openui-dashboard-kpi-cell .openui-dashboard-kpi {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 4px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.workspace-analytics .analytics-canvas .openui-dashboard-kpi .openui-dashboard-kpi-main { grid-row: 1; grid-column: 1; }
+.workspace-analytics .analytics-canvas .openui-dashboard-kpi .openui-dashboard-kpi-label { grid-row: 2; grid-column: 1 / -1; margin: 0; color: #6b7680; font-size: 12.5px; font-weight: 400; line-height: 16px; letter-spacing: 0; text-transform: none; }
+.workspace-analytics .analytics-canvas .openui-dashboard-kpi .openui-dashboard-kpi-foot { display: contents; }
+.workspace-analytics .analytics-canvas .openui-dashboard-kpi .openui-dashboard-kpi-foot > :not(.openui-dashboard-delta) { grid-row: 1; grid-column: 2; color: #9aa3aa; font-size: 15px; font-weight: 500; line-height: 20px; }
+.workspace-analytics .analytics-canvas .openui-dashboard-kpi-value { color: #14232e; font-family: var(--font); font-size: 22px; font-weight: 700; line-height: 26px; letter-spacing: 0; }
+
+/* A chart card: white, a hairline edge, the title and what it shows, then the chart on the card itself. */
+.workspace-analytics .analytics-canvas .openui-dashboard-section:not(:has(> .openui-dashboard-kpis)) > .openui-dashboard-section-head { display: none; }
+.workspace-analytics .analytics-canvas .openui-dashboard-row { gap: 16px; }
+.workspace-analytics .analytics-canvas .openui-dashboard-row .openui-dashboard-card {
+  padding: 20px 24px;
+  border: 1px solid #ece9e4;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000000a;
+}
+.workspace-analytics .analytics-canvas .openui-dashboard-card-title { color: #14232e; font-family: var(--font); font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.workspace-analytics .analytics-canvas .openui-dashboard-card-subtitle { margin-top: 4px; color: #6b7680; font-size: 14px; }
+.workspace-analytics .analytics-canvas .openui-dashboard-chart-plot { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.workspace-analytics .analytics-canvas .recharts-cartesian-axis-tick-value { fill: #6b7680; font-size: 12px; font-weight: 400; }
+.workspace-analytics .analytics-canvas .recharts-cartesian-axis-line { stroke: transparent; }
+.workspace-analytics .analytics-canvas .recharts-cartesian-grid line { stroke: #ece9e4; stroke-dasharray: 3 4; stroke-width: 1; }
+/* Ranked bars each take their own colour, as the design draws the questions chart. */
+.workspace-analytics .analytics-canvas .openui-dashboard-chart:has(.recharts-cartesian-grid-vertical) .recharts-bar-rectangle:nth-child(5n + 1) path { fill: #7fb2ec; }
+.workspace-analytics .analytics-canvas .openui-dashboard-chart:has(.recharts-cartesian-grid-vertical) .recharts-bar-rectangle:nth-child(5n + 2) path { fill: #6dd5b5; }
+.workspace-analytics .analytics-canvas .openui-dashboard-chart:has(.recharts-cartesian-grid-vertical) .recharts-bar-rectangle:nth-child(5n + 3) path { fill: #f5ba69; }
+.workspace-analytics .analytics-canvas .openui-dashboard-chart:has(.recharts-cartesian-grid-vertical) .recharts-bar-rectangle:nth-child(5n + 4) path { fill: #f08578; }
+.workspace-analytics .analytics-canvas .openui-dashboard-chart:has(.recharts-cartesian-grid-vertical) .recharts-bar-rectangle:nth-child(5n + 5) path { fill: #b8d5f5; }
+
+/* The details under the dashboard, and What OMA did after it, as the design's accordion rows. */
+.workspace-analytics .analytics-generation { margin: 0; border: 1px solid #ece9e4; border-radius: 12px; background: #fff; box-shadow: none; }
+.workspace-analytics .analytics-generation + .analytics-generation { margin-top: -4px; }
+.workspace-analytics .analytics-generation > summary {
+  display: flex;
+  align-items: center;
+  padding: 13px 14px 13px 16px;
+  border-radius: 12px;
+  color: #14232e;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 19px;
+  list-style: none;
+}
+.workspace-analytics .analytics-generation > summary::-webkit-details-marker { display: none; }
+.workspace-analytics .analytics-generation > summary::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 0.2s ease;
+}
+.workspace-analytics .analytics-generation[open] > summary::after { transform: rotate(180deg); }
+.workspace-analytics .analytics-regenerate { display: flex; justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-analytics .analytics-generation > summary::after { transition: none; }
+}
+@media (max-width: 720px) {
+  .analytics-tracking { max-width: none; }
+  .workspace-analytics:has(> .analytics-tracking) > div:has(> .analytics-canvas) > .analytics-canvas { margin-top: 0; }
+  .workspace-analytics .analytics-canvas .openui-dashboard-kpis-row { flex-wrap: wrap; }
+}

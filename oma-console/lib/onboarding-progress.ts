@@ -68,6 +68,9 @@ export type LaunchStep = {
   state: StepState;
   /** The campaign a briefing step prepares. */
   campaignId?: string;
+  /** When its card started and finished, in epoch milliseconds; null until it has. */
+  startedAt?: number | null;
+  completedAt?: number | null;
 };
 
 export type LaunchProgress = {
@@ -224,7 +227,12 @@ function launchProgress(snapshot: OnboardingSnapshot): LaunchProgress {
   const steps = [...expected.keys()].map((key): LaunchStep => {
     const briefing = /^campaign-(\d+)$/.exec(key);
     const campaignId = briefing ? snapshot.campaignIds[Number(briefing[1]) - 1] : undefined;
-    return { key, label: launchLabels[key] ?? `Campaign ${briefing?.[1]}`, state: cardState(byKey.get(key)), ...(campaignId ? { campaignId } : {}) };
+    const card = byKey.get(key);
+    const state = cardState(card);
+    return {
+      key, label: launchLabels[key] ?? `Campaign ${briefing?.[1]}`, state, ...(campaignId ? { campaignId } : {}),
+      startedAt: ms(card?.startedAt ?? null), completedAt: state === "done" ? ms(card?.completedAt ?? null) : null,
+    };
   });
   return { total: expected.size, done, current, installing, problem, steps };
 }

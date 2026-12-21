@@ -174,10 +174,10 @@ export function InstructionsHistory({ campaignId, instructions, dirty, onChanged
     <section className="set-section ins-history" aria-labelledby="set-instructions-history">
       <div className="set-head">
         <h2 id="set-instructions-history" className="cmp-h2">History</h2>
-        <span>Each save is a version. Open one to see what changed in your instructions and in each teammate’s.</span>
+        {versions.length > 0 && <span>Each save is a version. Open one to see what changed in your instructions and in each teammate’s.</span>}
       </div>
       <p ref={noticeRef} className="set-saved" role="status" tabIndex={-1} hidden={!notice}>{notice}</p>
-      {versions.length === 0 ? <p className="set-fine">Nothing saved yet. Your first save shows up here.</p> : (
+      {versions.length === 0 ? <p className="set-fine">Nothing saved yet. Each save becomes a version you can open later.</p> : (
         <ol className="ins-versions">
           {versions.map((version) => (
             <Version key={version.version} campaignId={campaignId} version={version} current={current} started={started}

@@ -227,18 +227,10 @@ test("Brand · Assets shows the colours, the saved files and the owner's uploads
   assert.match(html, /href="\/previews"[^>]*>.*Made by your agents.*3 pages, images and videos/s);
 });
 
-test("the rail's brand button shows the company's icon, or the name's first letter without one", async (t) => {
-  const require = createRequire(import.meta.url);
-  stub(t, require.resolve("next/navigation"), { usePathname: () => "/dashboard" });
-  const css = require.extensions[".css"];
-  require.extensions[".css"] = () => {};
-  t.after(() => { if (css) require.extensions[".css"] = css; else delete require.extensions[".css"]; });
-  const switcher = require.resolve("../components/brand-switcher");
-  delete require.cache[switcher];
-  t.after(() => { delete require.cache[switcher]; });
-  const { BrandSwitcher } = require(switcher) as typeof import("../components/brand-switcher");
+test("the brand tile shows the company's icon, or the name's first letter without one", async () => {
+  const { BrandTile } = await import("../components/brand-tile");
   async function render(icon?: string) {
-    const stream = await renderToReadableStream(createElement(BrandSwitcher, { name: "fernway", host: "fernway.example", icon, campaigns: 2 }));
+    const stream = await renderToReadableStream(createElement(BrandTile, { name: "fernway", icon }));
     await stream.allReady;
     return new Response(stream).text();
   }

@@ -232,7 +232,7 @@ export function activityText(entry: CampaignActivityEntry, live: boolean) {
  * A command or job name as words: "oma:campaign-review" and "performance-review" read "Campaign review" and
  * "Performance review". Other text keeps its words, with its first letter raised.
  */
-function commandWords(title: string) {
+export function commandWords(title: string) {
   const command = /^\/?[a-z0-9_-]+(?::[a-z0-9_-]+)+$/i.test(title) || /^[a-z0-9]+(?:[-_][a-z0-9]+)+$/i.test(title);
   const words = command ? title.split(":").at(-1)!.replace(/[-_]+/g, " ") : title;
   return words ? words[0].toUpperCase() + words.slice(1) : "";

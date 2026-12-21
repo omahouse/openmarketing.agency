@@ -7,17 +7,16 @@
  */
 
 import { Renderer } from "@openuidev/react-lang";
-import { LoaderCircle, RefreshCw } from "lucide-react";
-import { useMemo, type ContextType } from "react";
+import { LoaderCircle } from "lucide-react";
+import { useMemo, type ContextType, type ReactNode } from "react";
 
-import { Cushion } from "@/components/design-system";
 import { useDocumentDesign } from "@/components/designed-document";
 import { planStep } from "@/lib/campaign-plan";
 import { PlanContent, planLibrary } from "@/lib/plan-library";
 import { fallbackPlanProgram } from "@/lib/plan-layout";
 import type { DocumentLayoutState } from "@/lib/server/document-layout";
 
-export function PlanDesign({ campaignId, goals, plans, agentIds, orchestrator, state }: {
+export function PlanDesign({ campaignId, goals, plans, agentIds, orchestrator, state, head, actions }: {
   campaignId: string;
   goals: string[];
   plans: string[];
@@ -25,12 +24,15 @@ export function PlanDesign({ campaignId, goals, plans, agentIds, orchestrator, s
   orchestrator?: string;
   /** The saved design for this plan, read on the server; absent where the console can't read layouts. */
   state?: DocumentLayoutState;
+  /** The card's title, and the buttons beside Rearrange. */
+  head: ReactNode;
+  actions?: ReactNode;
 }) {
   const content = useMemo(() => ({ goals, items: plans.map((plan) => planStep(plan, agentIds, orchestrator)) }), [goals, plans, agentIds, orchestrator]);
   const plain = useMemo(() => fallbackPlanProgram({ goals, plans }, agentIds, orchestrator), [goals, plans, agentIds, orchestrator]);
   return state
-    ? <Designed key={state.contentHash} campaignId={campaignId} state={state} plain={plain} content={content} />
-    : <Page source={plain} content={content} />;
+    ? <Designed key={state.contentHash} campaignId={campaignId} state={state} plain={plain} content={content} head={head} actions={actions} />
+    : <div className="pp"><div className="pp-bar">{head}{actions}</div><Page source={plain} content={content} /></div>;
 }
 
 function Page({ source, content, onFailure }: { source: string; content: ContextType<typeof PlanContent>; onFailure?: () => void }) {
@@ -42,8 +44,8 @@ function Page({ source, content, onFailure }: { source: string; content: Context
   );
 }
 
-function Designed({ campaignId, state, plain, content }: {
-  campaignId: string; state: DocumentLayoutState; plain: string; content: ContextType<typeof PlanContent>;
+function Designed({ campaignId, state, plain, content, head, actions }: {
+  campaignId: string; state: DocumentLayoutState; plain: string; content: ContextType<typeof PlanContent>; head: ReactNode; actions?: ReactNode;
 }) {
   const { layout, request, error, renderFailed, start } = useDocumentDesign({
     target: { kind: "plan", id: campaignId }, contentHash: state.contentHash, layout: state.layout, generating: state.generating,
@@ -52,17 +54,19 @@ function Designed({ campaignId, state, plain, content }: {
   return (
     <div className="pp" data-designed={designed ? "" : undefined}>
       <div className="pp-bar">
+        {head}
         {request ? (
           <span className="pp-status" role="status"><LoaderCircle size={14} aria-hidden="true" />
             {layout ? "Rearranging the plan…" : "Arranging the plan…"}</span>
         ) : error ? (
           <span className="pp-status" role="status">Couldn’t arrange the plan, so it shows as written.</span>
-        ) : <span />}
+        ) : null}
         {!request && (
-          <Cushion size="xs" type="button" onClick={() => start(error ? "retry" : layout ? "regenerate" : "reuse")}>
-            <RefreshCw size={14} aria-hidden="true" />{error ? "Try again" : layout ? "Rearrange" : "Arrange"}
-          </Cushion>
+          <button type="button" className="pp-quiet" onClick={() => start(error ? "retry" : layout ? "regenerate" : "reuse")}>
+            {error ? "Try again" : layout ? "Rearrange" : "Arrange"}
+          </button>
         )}
+        {actions}
       </div>
       <Page source={designed ?? plain} content={content} onFailure={designed ? renderFailed : undefined} />
     </div>

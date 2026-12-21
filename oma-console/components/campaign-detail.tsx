@@ -5,11 +5,12 @@
 import { useActionState, useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bot, ChartNoAxesColumn, LayoutGrid, Map as MapIcon, Pause, Play, ScrollText, Settings } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { changeCampaignRunAction, syncCampaignToolsAction, updateAppLoginAction } from "@/app/actions/workspace";
-import { campaignWord } from "@/app/onboarding/campaign-look";
+import { campaignKind, campaignWord } from "@/app/onboarding/campaign-look";
 import { AppLoginSettings } from "@/components/app-login";
+import { useChatScope } from "@/components/ask-oma";
 import { CampaignAgentSync, CampaignPlanEditor } from "@/components/campaign-editors";
 import { CampaignProgress } from "@/components/campaign-progress";
 import { CampaignModeSettings } from "@/components/campaign-mode-settings";
@@ -17,7 +18,7 @@ import { CampaignSettings } from "@/components/campaign-settings";
 import { CampaignTools } from "@/components/campaign-tools";
 import { CampaignWork } from "@/components/campaign-work";
 import { ToolsChip } from "@/components/campaign-tool-sync";
-import { HarborWord, Cushion, type HarborTone } from "@/components/design-system";
+import type { HarborTone } from "@/components/design-system";
 import { WorkspaceAnalytics } from "@/components/workspace-analytics";
 import { campaignLifecycleLabel } from "@/components/workspace-records";
 import { CampaignToolsContext, useCampaignToolsState } from "@/lib/use-campaign-tools-state";
@@ -25,16 +26,17 @@ import { parseTaskGroup } from "@/lib/campaign-task-groups";
 import type { CampaignKanbanStatus, CampaignToolConnections, SavedCampaign } from "@/lib/server/agent-workspace";
 
 // The URL names stay as they were, so links the agent builds (?view=overview for the plan) keep working.
-const views = ["progress", "overview", "instructions", "analytics", "agents", "tools", "settings", "activity", "tasks"] as const;
+const views = ["progress", "overview", "instructions", "analytics", "assets", "agents", "tools", "settings", "activity", "tasks"] as const;
 type View = typeof views[number];
 
-const tabs: { label: string; view: View; also?: View[]; icon: typeof LayoutGrid }[] = [
-  { label: "Overview", view: "progress", also: ["activity", "tasks"], icon: LayoutGrid },
-  { label: "Plan", view: "overview", icon: MapIcon },
-  { label: "Instructions", view: "instructions", icon: ScrollText },
-  { label: "Results", view: "analytics", icon: ChartNoAxesColumn },
-  { label: "Agents", view: "agents", icon: Bot },
-  { label: "Setup", view: "tools", also: ["settings"], icon: Settings },
+const tabs: { label: string; view: View; also?: View[] }[] = [
+  { label: "Overview", view: "progress", also: ["activity", "tasks"] },
+  { label: "Plan", view: "overview" },
+  { label: "Instructions", view: "instructions" },
+  { label: "Results", view: "analytics" },
+  { label: "Assets", view: "assets" },
+  { label: "Agents", view: "agents" },
+  { label: "Setup", view: "tools", also: ["settings"] },
 ];
 
 export function CampaignDetail({
@@ -44,6 +46,8 @@ export function CampaignDetail({
   dashboard,
   agents,
   instructions,
+  assets,
+  assetCount,
   agentNames,
   tone,
   waiting,
@@ -58,8 +62,12 @@ export function CampaignDetail({
   agents: ReactNode;
   /** The Instructions tab: the owner's standing instructions, read only while the tab is open. */
   instructions?: ReactNode;
+  /** The Assets tab: what the agents made for this campaign, read only while the tab is open. */
+  assets?: ReactNode;
+  /** How many assets the campaign has, shown on the Assets tab; unknown when they couldn't be listed. */
+  assetCount?: number;
   agentNames: Record<string, string>;
-  /** The campaign's colour, the same as its card on the dashboard. */
+  /** The campaign's colour, the same as its card on Campaigns. */
   tone: HarborTone;
   /** How many drafts wait for approval, shown on the Overview tab. */
   waiting: number;
@@ -113,6 +121,11 @@ export function CampaignDetail({
   const running = deploymentState === "Running";
   const pausing = deploymentState === "Pausing…";
   const { configuration, name, description } = campaign;
+  // Its word ("Social") names its kind on the line above its name.
+  const word = campaignWord(name, description);
+  const kind = campaignKind(word);
+  // The chat beside the page is this campaign's: it names it over its box.
+  useChatScope(name);
   // The server checks the selected sources at start; a legacy MCP record may no longer be active.
   const blocked = Boolean(campaign.integrationConfigInvalid);
   // One check of the campaign's tools for every tab, which also syncs saved tool changes while the campaign is open.
@@ -131,47 +144,47 @@ export function CampaignDetail({
 
   return (
     <CampaignToolsContext.Provider value={toolsState}>
-    {/* As drawn: the breadcrumb in a bar across the page, ruled off above the campaign. */}
-    <header className="cmp-topbar">
-      <nav className="cmp-crumb" aria-label="Breadcrumb">
-        <Link href="/dashboard">Campaigns</Link> <span aria-hidden="true">/</span> <strong className="cmp-crumb-name">{name}</strong>
-        {/* Shown while the Overview's chat takes the page. */}
-        <span className="cmp-crumb-ask"> <span aria-hidden="true">/</span> <strong>Ask the agents</strong></span>
-      </nav>
-    </header>
-    <div className="cmp-page campaign-detail">
+    <div className="cmp-page campaign-detail" data-tint={tone}>
+      {/* As drawn: back, the breadcrumb, then the run button at the far end. */}
+      <header className="cmp-topbar">
+        <nav className="cmp-crumb" aria-label="Breadcrumb">
+          <Link className="cmp-back" href="/dashboard" aria-label="Back to Campaigns"><ArrowLeft size={16} strokeWidth={2} aria-hidden="true" /></Link>
+          <Link href="/dashboard">Campaigns</Link> <span aria-hidden="true">/</span> <strong className="cmp-crumb-name">{name}</strong>
+        </nav>
+        <ToolsChip tools={toolsState} href={viewLink("tools").href} />
+        {configuration && (!running && runBlocked && !pausing && view !== "tools" ? (
+          <Link className="cmp-run" {...viewLink("tools")}>
+            {blocked ? "Set up required tools" : `Connect tools to ${installed ? "resume" : "start"}`}
+          </Link>
+        ) : (
+          <form action={runAction} className="cmp-run-form">
+            <input type="hidden" name="revision" value={configuration.revision} />
+            <input type="hidden" name="state" value={running ? "paused" : "resumed"} />
+            <button type="submit" className="cmp-run" disabled={runPending || pausing || (!running && runBlocked)}>
+              {runPending ? (running ? "Pausing…" : "Starting…") : pausing ? "Pausing…" : runLabel}
+            </button>
+          </form>
+        ))}
+      </header>
       <div className="cmp-top">
-        <div className="cmp-head">
-          <span className="cmp-word" data-tint={tone}><span className="ds-wake"><HarborWord word={campaignWord(name, description)} tone={tone} /></span></span>
+        <div className="cmp-title">
+          <p className="cmp-kind">
+            <i aria-hidden="true" />{kind ?? word}
+            {/* Running goes without saying; any other state is worth a word. */}
+            {!running && <span className="cmp-status" data-state={deploymentState}>{deploymentState}</span>}
+          </p>
           <h1>{name}</h1>
-          <span className="cmp-status" data-state={deploymentState}>
-            {running && <i className="ds-live" aria-hidden="true" />}{deploymentState}
-          </span>
-          <ToolsChip tools={toolsState} href={viewLink("tools").href} />
-          {configuration && (!running && runBlocked && !pausing && view !== "tools" ? (
-            <Cushion asChild tone="navy" className="cmp-run"><Link {...viewLink("tools")}>
-              {blocked ? "Set up required tools" : `Connect tools to ${installed ? "resume" : "start"}`}
-            </Link></Cushion>
-          ) : (
-            <form action={runAction} className="cmp-run-form">
-              <input type="hidden" name="revision" value={configuration.revision} />
-              <input type="hidden" name="state" value={running ? "paused" : "resumed"} />
-              <Cushion type="submit" tone={running || pausing ? "white" : "navy"} className="cmp-run"
-                disabled={runPending || pausing || (!running && runBlocked)}>
-                {running ? <Pause size={15} strokeWidth={2.6} aria-hidden="true" /> : <Play size={15} strokeWidth={2.6} aria-hidden="true" />}
-                {runPending ? (running ? "Pausing…" : "Starting…") : pausing ? "Pausing…" : runLabel}
-              </Cushion>
-            </form>
-          ))}
+          {description && <p className="cmp-sub">{description}</p>}
         </div>
         {runResult.error && !runPending && <p className="cmp-problem" role="alert">{runResult.error}</p>}
         <nav className="cmp-tabs" aria-label="Campaign sections">
-          {tabs.map(({ label, view: id, also, icon: Icon }) => {
+          {tabs.map(({ label, view: id, also }) => {
             const current = view === id || Boolean(also?.includes(view));
             return (
               <Link key={id} {...viewLink(id)} className="cmp-tab" aria-current={current ? "page" : undefined}>
-                <Icon size={17} strokeWidth={2.2} aria-hidden="true" />{label}
+                {label}
                 {id === "progress" && waiting > 0 && <span className="cmp-badge" aria-label={`${waiting} need you`}>{waiting}</span>}
+                {id === "assets" && Boolean(assetCount) && <span className="cmp-badge" aria-label={`${assetCount} made`}>{assetCount}</span>}
               </Link>
             );
           })}
@@ -192,17 +205,22 @@ export function CampaignDetail({
           : overview}
       </>}
       {view === "instructions" && <div className="set-page">{instructions}</div>}
-      {/* Results: what OMA did first, from its own records, then what it changed, from the connected tools. */}
+      {/* Results: what it changed, from the connected tools, as the design leads with it; then what OMA did, from its own records. */}
       {view === "analytics" && <>
-        <CampaignWork key={"work:" + campaign.id} campaign={campaign.id} />
         <WorkspaceAnalytics key={campaign.id} id={campaign.id} />
+        <CampaignWork key={"work:" + campaign.id} campaign={campaign.id} />
       </>}
+      {view === "assets" && assets}
       {view === "agents" && <>
         {agents}
         {configuration && !query.get("agent") && <CampaignAgentSync campaignId={campaign.id} revision={configuration.revision} />}
       </>}
       {(view === "tools" || view === "settings") && (
-        <div className="set-page">
+        <div className="set-page set-cards">
+          <header className="set-page-head">
+            <h2>Setup</h2>
+            <p>The tools, model and publishing rules this campaign runs with.</p>
+          </header>
           <CampaignTools key={campaign.id} campaign={campaign} disabled={pausing || runPending || blocked} />
           {campaign.appLogin && <AppLoginSettings campaignId={campaign.id} login={campaign.appLogin} update={updateAppLoginAction} />}
           {configuration ? <>

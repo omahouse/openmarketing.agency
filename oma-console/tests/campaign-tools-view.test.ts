@@ -50,7 +50,7 @@ test("lists campaign integrations together and opens Composio Connect for missin
   // Signed in to Composio but no source saved yet: one click uses the account.
   const selected = renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row }));
   assert.match(selected, /<span class="set-logo"><img src="\/design-system\/logos\/wordpress\.svg"/);
-  assert.match(selected, /<strong>WordPress<\/strong><span>Your WordPress account is signed in\. Use it for this campaign\. <button/);
+  assert.match(selected, /<strong>WordPress<\/strong><span class="set-status" data-state="missing"><i aria-hidden="true"><\/i>Not connected<\/span><\/span><span>Your WordPress account is signed in\. Use it for this campaign\. <button/);
   assert.match(selected, /data-state="missing"><i aria-hidden="true"><\/i>Not connected</);
   assert.match(selected, /aria-expanded="false">Other ways to connect<\/button>/);
   assert.match(selected, /title="Use WordPress">Connect<\/button>/);
@@ -101,7 +101,8 @@ test("lists campaign integrations together and opens Composio Connect for missin
   const connected = renderToStaticMarkup(createElement(CampaignIntegrationRow, { ...props, row: bound }));
   assert.match(connected, /<span>Connected through Composio<\/span>/);
   assert.match(connected, /data-state="connected"><i aria-hidden="true"><\/i>Connected</);
-  assert.match(connected, /aria-expanded="false">Manage<\/button>/);
+  assert.match(connected, /aria-label="More for WordPress" title="More for WordPress" aria-haspopup="menu" aria-expanded="false"/,
+    "managing the connection is in the row's menu");
   assert.doesNotMatch(connected, />(Re)?[Cc]onnect<\/button>/);
 
   const gitHub: ToolIntegration = {
@@ -120,7 +121,7 @@ test("lists campaign integrations together and opens Composio Connect for missin
   assert.match(combined, /<h2 id="set-connections" class="cmp-h2">Connections<\/h2><span>This campaign uses WordPress and GitHub\.<\/span>/);
   assert.match(combined, /WordPress.*GitHub.*Not connected.*Sign in with GitHub/);
   assert.equal(combined.match(/<strong>GitHub<\/strong>/g)?.length, 1);
-  assert.match(combined, /<button data-tone="white"[^>]*class="ds-cushion set-add" type="button" aria-expanded="false">[^]*?Add tool<\/button>/);
+  assert.match(combined, /<button type="button" class="set-soft" aria-expanded="false">Add tool<\/button>/);
   assert.ok(combined.indexOf("Add tool") < combined.indexOf("set-list"), "Add tool sits in the header, above the tools");
   assert.equal(combined.match(/<button type="button" class="set-remove"[^>]*aria-label="Remove (WordPress|GitHub) from this campaign"/g)?.length, 2,
     "every tool shows its remove button");

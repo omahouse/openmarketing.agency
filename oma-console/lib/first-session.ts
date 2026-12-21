@@ -4,8 +4,10 @@
  * Everything here reads real workspace state; the server loads it in `lib/server/first-session.ts`.
  */
 
+import type { HarborTone } from "@/components/design-system";
+import { approvalsPath, campaignPath } from "@/lib/console-links";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import type { OnboardingPhase, StepState } from "@/lib/onboarding-progress";
+import type { OnboardingPhase, StepId, StepState } from "@/lib/onboarding-progress";
 
 export type SessionTool = { id: string; name: string; connected: boolean };
 
@@ -20,9 +22,18 @@ export type SessionCampaign = {
   replies: "approve" | "auto";
   /** Null when the console couldn't read its tools. */
   tools: SessionTool[] | null;
+  /** Its colour, as everywhere it appears. */
+  tone?: HarborTone;
 };
 
-export type SetupStep = { key: string; label: string; state: StepState; campaignId?: string };
+export type SetupStep = {
+  key: string; label: string; state: StepState; campaignId?: string;
+  /** When it started and finished, in epoch milliseconds. */
+  startedAt?: number | null; completedAt?: number | null;
+};
+
+/** A research step from onboarding, done before the plan was confirmed. Times are epoch milliseconds. */
+export type ResearchDone = { id: StepId; state: StepState; now: string; startedAt: number | null; completedAt: number | null };
 
 /** The chat apps where the person can also talk to their team lead, once connected to OMA. */
 export const reachApps = ["telegram", "slack", "whatsapp", "discord"] as const;
@@ -65,6 +76,8 @@ export type FirstSessionState = {
   finished: boolean;
   /** The second stage: its steps while it sets the campaigns up, and what stopped it. */
   setup: { steps: SetupStep[]; running: boolean; problem: string };
+  /** What onboarding did before the plan was confirmed: reading the site, the market, the playbook. */
+  research?: ResearchDone[];
   campaigns: SessionCampaign[];
   /** A campaign has run at least once. Pausing it later doesn't undo the Connect step. */
   started: boolean;
@@ -72,6 +85,8 @@ export type FirstSessionState = {
   draft: { campaignId: string; item: CampaignPublication } | null;
   /** How many drafts wait for the person in all. */
   waiting: number;
+  /** How many drafts wait in each campaign, by campaign ID. */
+  waitingIn?: Record<string, number>;
   /**
    * The first publication approved, or null until one is. Kept once seen, so a later failed read, or a history longer
    * than one page, can't undo the last step.
@@ -145,7 +160,8 @@ export function checklist(state: FirstSessionState): ChecklistItem[] {
   // Done once a campaign has run: connecting is how it gets there, and Start is the last move of this step.
   const connectDone = state.started || campaigns.some(({ state: s }) => s === "running" || s === "stopping");
   const done: Record<ChecklistKey, boolean> = {
-    plan: state.confirmed, setup: setupDone, connect: connectDone, rules: state.rules.saved, draft: state.approved !== null,
+    // Home no longer asks for the ground rules: campaigns start on the careful choice, changed in each one's Setup.
+    plan: state.confirmed, setup: setupDone, connect: connectDone, rules: state.rules.saved || connectDone, draft: state.approved !== null,
   };
   const items: Omit<ChecklistItem, "state">[] = [
     { key: "plan", label: "Confirm your plan", detail: "" },
@@ -178,6 +194,11 @@ export function sessionDone(state: FirstSessionState) {
   return state.confirmed && (state.finished || checklist(state).every(({ state: item }) => item === "done"));
 }
 
+/** Every campaign is set up, as the "Campaigns set up" step says: Home's column shows what each campaign is doing. */
+export function campaignsSetUp(state: FirstSessionState) {
+  return checklist(state).some(({ key, state: item }) => key === "setup" && item === "done");
+}
+
 /** A first-session step that waits for the person, as an empty page names it. */
 export type OpenStep = Pick<ChecklistItem, "key" | "label">;
 
@@ -202,108 +223,126 @@ export function rulesLine(level: ApprovalLevel) {
   return `Saved. ${approvalOptions[level].line}.`;
 }
 
+/** A campaign as a status card in the thread draws it: its state in a word, and one line on what comes next. */
+export type ThreadCampaign = {
+  id: string;
+  name: string;
+  status: "setting-up" | "paused" | "needs" | "working";
+  line: string;
+  /** Where the card opens: the campaign, its accounts or its drafts; none while it is being set up. */
+  href?: string;
+};
+
 export type ThreadMessage = {
   id: string;
   /** Who posts it: the name shown, and the role its face is drawn from. */
   from: { name: string; role: string };
   paragraphs: string[];
-  /** The blocks under the words, as a chat-library program. */
-  program?: string;
-  /** The checklist step it belongs to; "done" once all five are. Finished steps fold away under "Earlier". */
+  /** Words in the paragraphs that link somewhere, such as “set up channel” to the Channels settings. */
+  link?: { text: string; href: string };
+  /** The campaigns under the words: one card with a row each, or the card of the one to start with. */
+  campaigns?: { look: "list" | "card"; items: ThreadCampaign[] };
+  /** The checklist step it belongs to; "done" once all five are. */
   step: ChecklistKey | "done";
 };
 
 const lead = { name: "OMA", role: "lead" };
-const quote = (value: string) => JSON.stringify(value);
-const blocks = (...items: string[]) => `root = Blocks([${items.join(", ")}])`;
 const them = (count: number) => count === 1 ? "it" : "them";
+const listed = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
 
 /**
- * The team lead's first-session messages, in order, from where the workspace stands: setting up, then the campaign
- * that can show a result fastest, the ground rules, and the first draft with the tip on approving. Each block names
- * campaigns and drafts by ID only; Home draws them from the workspace.
+ * A campaign that hasn't started, as its row or card says it: what it needs, and where it opens. A row says only what
+ * it needs, as the design's list does; the card says what comes next too.
+ */
+function waitingCampaign(campaign: SessionCampaign, setUp: boolean, row = false): ThreadCampaign {
+  const missing = unconnected(campaign).map(({ name }) => name);
+  const settingUp = campaign.state === "setting-up";
+  const needs = missing.length ? `Needs ${listed(missing)}` : "";
+  return {
+    id: campaign.id, name: campaign.name, status: settingUp ? "setting-up" : "paused",
+    line: row ? needs || (settingUp ? "Needs no accounts" : "Ready to start")
+      : settingUp || !setUp
+      ? (needs ? `${needs}. You can connect ${missing.length === 1 ? "it" : "them"} when setup finishes.` : "Needs no accounts. You can start it when setup finishes.")
+      : needs ? `${needs} before it can start.` : "Ready to start. Nothing goes out without your OK.",
+    // While it is being set up its pages would offer Start too early, so it opens nothing yet.
+    ...(!settingUp && { href: campaignPath(campaign.id, missing.length ? "tools" : undefined) }),
+  };
+}
+
+/**
+ * The team lead's first-session messages, as the design draws them: the campaigns that can wait, then one message on
+ * where things stand, with the card of the campaign to start with. That message follows the workspace: setup running,
+ * set up and waiting to start, running with drafts for the person's OK, or running with none yet.
  */
 export function firstSessionThread(state: FirstSessionState): ThreadMessage[] {
   if (!state.confirmed) return [];
   const steps = Object.fromEntries(checklist(state).map((item) => [item.key, item.state])) as Record<ChecklistKey, ChecklistItem["state"]>;
+  const setUp = steps.setup === "done";
   const focus = focusCampaign(state.campaigns);
   const count = state.campaigns.length;
-  const messages: ThreadMessage[] = [{
-    id: "setup", from: lead, step: "setup",
-    paragraphs: [steps.setup === "done"
-      ? `Your ${plural(count, "campaign")} ${count === 1 ? "is" : "are"} set up. Nothing runs until you start ${them(count)}.`
-      : `Your plan is confirmed. I’m setting up your ${plural(count, "campaign")} now. Nothing runs until you start ${them(count)}.`],
-    program: blocks("SetupProgress()"),
-  }];
-  if (!focus) return messages;
-  messages.push({
-    id: "connect", from: lead, step: "connect",
-    paragraphs: [
-      "There are 3 things only you can do: connect your accounts, set a few ground rules, and approve your first draft.",
-      "Let’s start with the campaign that can show you a result fastest.",
-    ],
-    program: blocks(`ConnectAccounts(${quote(focus.id)})`),
-  });
-  const others = state.campaigns.filter(({ id }) => id !== focus.id);
-  if (others.length) {
+  const messages: ThreadMessage[] = [];
+  const others = state.campaigns.filter(({ id, state: s }) => id !== focus?.id && s !== "running" && s !== "stopping");
+  if (focus && others.length) {
     messages.push({
       id: "others", from: lead, step: "connect",
-      paragraphs: [others.length === 1 ? "The other campaign can wait until you have a minute." : `The other ${others.length} can wait until you have a minute.`],
-      program: blocks(`CampaignsWaiting([${others.map(({ id }) => quote(id)).join(", ")}])`),
+      paragraphs: [others.length === 1 ? "The other campaign can wait until you have a minute. It stays paused until then."
+        : `The other ${others.length} can wait until you have a minute. They stay paused until then.`],
+      campaigns: { look: "list", items: others.map((campaign) => waitingCampaign(campaign, setUp, true)) },
     });
   }
-  if (steps.connect === "done" || steps.setup === "done") {
+  const app = state.apps && reachApps.find((name) => state.apps?.[name]);
+  if (!setUp) {
+    const being = `Your ${plural(count, "campaign")} ${count === 1 ? "is" : "are"} being set up.`;
     messages.push({
-      id: "rules", from: lead, step: "rules",
-      paragraphs: [focus.state === "running"
-        ? `${focus.name} is running. While we wait for its first draft, let’s set the ground rules. I picked the careful option.`
-        : "Next, the ground rules. I picked the careful option."],
-      program: blocks(`GroundRules([SettingChoice("approvals"), SettingChoice("budget"), SettingChoice("reach")])`),
+      id: "now", from: lead, step: "setup",
+      paragraphs: [state.setup.problem
+        ? `${being.slice(0, -1)}, and setup stopped before it finished. Ask me here and I’ll look into it.`
+        : app ? `${being} It takes about a minute. I’ll ping you on ${reachNames[app]} the moment setup is done, so you don’t have to keep this open.`
+        : state.apps ? `${being} It takes about a minute. While you wait, set up channel below and I’ll ping you there the moment setup is done, so you don’t have to keep this open.`
+        : `${being} It takes about a minute.`],
+      ...(!app && state.apps && !state.setup.problem && { link: { text: "set up channel", href: "/settings/channels" } }),
+      ...(focus && { campaigns: { look: "card" as const, items: [waitingCampaign(focus, false)] } }),
     });
+    return messages;
   }
-  const shown = state.approved ?? (state.draft && { campaignId: state.draft.campaignId, id: state.draft.item.id });
-  if (shown) {
+  if (!focus) return messages;
+  const running = focus.state === "running" || focus.state === "stopping";
+  if (!running) {
     messages.push({
-      id: "draft", from: lead, step: "draft",
-      paragraphs: [!state.approved
-        ? "Here’s your first draft. Every draft reaches you like this: shown the way it will look, before anything goes out."
-        : state.approved.by === "person" ? "Your first draft:"
-        : state.approved.status === "published" && state.approved.inReview
-          ? "Your first draft was sent on its own, as your ground rules allow:"
-        : state.approved.status === "published" ? "Your first draft went out on its own, as your ground rules allow:"
-        : "Your first draft goes out on its own, as your ground rules allow:"],
-      program: blocks(`DraftPreview(${quote(shown.campaignId)}, ${quote(shown.id)})`,
-        ...(state.approved || state.tips.includes(tips.approving) ? [] : [`Tip(${quote(tips.approving)})`])),
+      id: "now", from: lead, step: "connect",
+      paragraphs: [`Setup is done. Start with ${focus.name}: it can show you a result fastest. Nothing goes live until you approve it.`],
+      campaigns: { look: "card", items: [waitingCampaign(focus, true)] },
     });
-  } else if (focus.state === "running") {
-    messages.push({
-      id: "drafting", from: lead, step: "draft",
-      paragraphs: ["The agents are at work. Your first draft shows up here as soon as it’s ready."],
-    });
+    return messages;
   }
-  if (state.approved) {
+  const all = state.campaigns.every(({ state: s }) => s === "running" || s === "stopping");
+  const done = all ? "Setup is done and your campaigns are running." : `Setup is done and ${focus.name} is running.`;
+  // The drafts' card is the campaign whose draft comes first: the one to start with, when it has any.
+  const drafts = state.draft && state.campaigns.find(({ id }) => id === state.draft?.campaignId);
+  if (drafts && state.waiting > 0) {
+    const waiting = state.waitingIn?.[drafts.id] ?? state.waiting;
     messages.push({
-      id: "loop", from: lead, step: "draft",
-      paragraphs: ["That’s the whole loop. Two places are worth knowing now that something is on its way:"],
-      program: blocks(`PlaceMap(["calendar", "results"])`),
+      id: "now", from: lead, step: "draft",
+      // Named once: "…is running. It has 3 drafts…" when the running campaign is the one with the drafts.
+      paragraphs: [`${done} ${!all && drafts.id === focus.id ? "It" : drafts.name} has ${plural(waiting, "draft")} waiting for your OK. `
+        + `Nothing goes live until you approve ${them(waiting)}.`],
+      campaigns: { look: "card", items: [{
+        id: drafts.id, name: drafts.name, status: "needs",
+        line: `${plural(waiting, "draft")} ready. Review ${them(waiting)} on the Approvals page.`,
+        href: approvalsPath(drafts.id),
+      }] },
     });
+    return messages;
   }
-  if (Object.values(steps).every((step) => step === "done")) {
-    const open = state.campaigns.filter(({ state: s }) => s !== "running");
-    if (open.length) {
-      messages.push({
-        id: "open", from: lead, step: "done",
-        paragraphs: ["You’re set up. A few things are still open. No rush, they wait for you."],
-        program: blocks(`CampaignsWaiting([${open.map(({ id }) => quote(id)).join(", ")}])`),
-      });
-    }
-    messages.push({
-      id: "map", from: lead, step: "done",
-      paragraphs: [open.length ? "And this is where everything lives, for when you want to look around:"
-        : "You’re set up. This is where everything lives, for when you want to look around:"],
-      program: blocks(`PlaceMap(["approvals", "calendar", "assets", "brand"])`),
-    });
-  }
+  messages.push({
+    id: "now", from: lead, step: state.approved ? "done" : "draft",
+    paragraphs: [state.approved ? `${done} Nothing is waiting for your OK right now.`
+      : `${done} Its first draft comes to you as soon as it’s ready. Nothing goes live until you approve it.`],
+    campaigns: { look: "card", items: [{
+      id: focus.id, name: focus.name, status: "working",
+      line: state.approved ? "New drafts wait for you on the Approvals page." : "Drafting now. This usually takes a few minutes.",
+      href: campaignPath(focus.id),
+    }] },
+  });
   return messages;
 }
-

@@ -3,6 +3,8 @@
  * "Title (roles; timing): what happens", such as "Link gap (researcher; weeks 2-6): list the sites…".
  */
 
+import { teamAgents, type AgentName } from "@/components/design-system";
+
 import { agentFaceRole, agentLabel } from "./campaign-agents";
 import { agentRole } from "./onboarding-progress";
 
@@ -67,12 +69,16 @@ const numbers = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "E
 
 /**
  * The campaign's agents by the role names a plan flow uses: "technical-auditor" for `technical-seo__technical-auditor`,
- * and "orchestrator", "team-lead" or "lead" for the coordinator.
+ * and "orchestrator", "team-lead" or "lead" for the coordinator. Each carries the mascot the Agents tab gives it.
  */
 export function flowAgents(agentIds: string[], orchestrator?: string) {
-  const agents: Record<string, { label: string; face: string }> = {};
+  const agents: Record<string, { label: string; face: string; mascot: AgentName }> = {};
+  // The Agents tab deals mascots out lead first, then in the saved order; the flow deals them the same way.
+  const team = [...agentIds.filter((id) => id === orchestrator), ...agentIds.filter((id) => id !== orchestrator)];
+  const mascots = new Map(teamAgents(team.map((id) => ({ role: agentLabel(id, orchestrator), lead: id === orchestrator })))
+    .map((mascot, index) => [team[index], mascot]));
   for (const id of agentIds) {
-    const agent = { label: agentLabel(id, orchestrator), face: agentFaceRole(id, orchestrator) };
+    const agent = { label: agentLabel(id, orchestrator), face: agentFaceRole(id, orchestrator), mascot: mascots.get(id)! };
     const role = id.includes("__") ? id.slice(id.indexOf("__") + 2) : id;
     for (const name of id === orchestrator ? [role, "orchestrator", "team-lead", "lead"] : [role]) agents[name] = agent;
   }

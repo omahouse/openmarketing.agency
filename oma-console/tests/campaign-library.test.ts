@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import { test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createElement, type ComponentProps } from "react";
+import { createElement, useContext, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { CampaignKanban } from "../components/campaign-kanban";
@@ -52,6 +52,24 @@ test("shows what the owner must know before they start, only on the campaign tha
   assert.equal(html.match(/camp-notice/g)?.length, 1);
 });
 
+test("a card shows every tool the campaign uses and every one of its agents", () => {
+  const html = renderLibrary({ saved: [{
+    ...summary, id: "seo", name: "Retail search", agentCount: 5,
+    team: ["Team lead", "Outreach researcher", "Writer", "Publisher", "SEO auditor"],
+    tools: [
+      { id: "reddit", name: "Reddit", composio: "reddit" }, { id: "dataforseo", name: "DataForSEO", composio: "dataforseo" },
+      { id: "x", name: "X", composio: "twitter" }, { id: "plausible", name: "Plausible", composio: null },
+    ],
+    channels: ["instagram"],
+  }] });
+  assert.equal(html.match(/class="camp-tool"/g)?.length, 4);
+  assert.match(html, /title="DataForSEO"/);
+  assert.match(html, /class="camp-tool-letter"[^>]*>P<\/span>/, "a tool without a logo shows its first letter");
+  assert.match(html, /alt="Instagram"/);
+  assert.doesNotMatch(html, /camp-slot/);
+  assert.equal(html.match(/class="camp-mascots"[^>]*>(.*?)<\/span>/)?.[1].match(/<img/g)?.length, 5);
+});
+
 test("lists an agent-saved campaign without a bundled fallback", () => {
   const html = renderLibrary({
     saved: [{ ...summary, id: "seo", name: "Retail search" }],
@@ -75,15 +93,16 @@ test("shows a campaign's crew as its agents' faces and a count", () => {
   const html = renderLibrary({
     saved: [{ ...summary, id: "authority", name: "Authority", agentCount: 3, team: ["Team lead", "Outreach researcher", "Publisher"] }],
   });
-  assert.match(html, /<span class="camp-team"><span class="ds-crew"[^>]*role="img" aria-label="Team lead, Outreach researcher, Publisher"/);
-  assert.equal(html.match(/class="ds-avatar"/g)?.length, 3);
+  assert.match(html, /<span class="camp-team"><span class="camp-mascots" role="img" aria-label="Team lead, Outreach researcher, Publisher"/);
+  // The lead is the blob; the others take their own mascots.
+  assert.deepEqual([...html.matchAll(/<img src="\/design-system\/agents\/(\w+)\.webp"/g)].map(([, face]) => face), ["blob", "stone", "ball"]);
   assert.match(html, /<span class="sr-only">3 agents<\/span><\/span>/);
   assert.doesNotMatch(html, /<details|Team lead, Outreach researcher \+1/);
 
   const bigger = renderLibrary({
     saved: [{ ...summary, id: "content", name: "Content", agentCount: 5, team: ["Team lead", "Researcher", "Writer", "GEO analyst", "Publisher"] }],
   });
-  assert.equal(bigger.match(/class="ds-avatar"/g)?.length, 3);
+  assert.equal(bigger.match(/<img src="\/design-system\/agents\//g)?.length, 5, "every agent has its mascot");
   assert.match(bigger, /<span class="sr-only">5 agents<\/span>/);
 });
 
@@ -111,7 +130,7 @@ test("filters by running and paused, and resumes a paused campaign", () => {
       { ...summary, id: "c", name: "C", status: "Draft", installed: false },
     ],
   });
-  assert.match(html, /aria-selected="true"[^>]*>My campaign 3<\/button>.*>Running 1<\/button>.*>Paused 2<\/button>/);
+  assert.match(html, /aria-selected="true"[^>]*>My campaign<span class="camp-count">3<\/span><\/button>.*>Running<span class="camp-count">1<\/span><\/button>.*>Paused<span class="camp-count">2<\/span><\/button>/);
   assert.match(html, /name="revision" value="r2".*name="state" value="resumed".*Resume<svg[^]*?<\/svg><\/button>/);
   assert.match(html, />No tasks yet</);
   // Without a configuration revision the card can't change the run state; it only opens.
@@ -236,15 +255,17 @@ test("shows the saved plan with an Edit plan action instead of a hidden form", (
     delete require.cache[editorsPath];
   });
   const { CampaignPlanEditor } = require(editorsPath) as typeof import("../components/campaign-editors");
-  const content = createElement("p", null, "Saved plan");
-  const html = renderToStaticMarkup(createElement(CampaignPlanEditor, { campaign, revision: "r1" }, content));
-  assert.match(html, /^<p>Saved plan<\/p><div class="pln-btns"><button[^>]*>.*Edit plan<\/button><\/div>$/);
+  const { PlanEdit } = require("../components/plan-history") as typeof import("../components/plan-history");
+  // The plan's own card shows Edit plan; the editor gives it the way to open the editor.
+  const Plan = () => createElement("p", null, useContext(PlanEdit) ? "Saved plan, editable" : "Saved plan");
+  const html = renderToStaticMarkup(createElement(CampaignPlanEditor, { campaign, revision: "r1" }, createElement(Plan)));
+  assert.match(html, /^<p>Saved plan, editable<\/p>$/);
   assert.doesNotMatch(html, /<form|<details|textarea/);
   assert.doesNotMatch(html, /Suggest tools from plan/);
 
   const paused = { ...campaign, installationState: "installed", lifecycleState: "paused" };
-  const pausedHtml = renderToStaticMarkup(createElement(CampaignPlanEditor, { campaign: paused, revision: "r1" }, content));
-  assert.match(pausedHtml, /Saved plan.*Edit plan/);
+  const pausedHtml = renderToStaticMarkup(createElement(CampaignPlanEditor, { campaign: paused, revision: "r1" }, createElement(Plan)));
+  assert.match(pausedHtml, /^<p>Saved plan, editable<\/p>$/);
   assert.doesNotMatch(pausedHtml, /Suggest tools from plan|Regenerate planned tasks/);
 });
 
@@ -292,7 +313,8 @@ test("shows the saved publishing mode, with its choices behind Change", (t) => {
     configuration: { revision: "a".repeat(64), provider: "", modelId: "", baseUrl: "", hasModelKey: false, mode: "control" },
   }));
   assert.match(html, /<h2 id="set-mode" class="cmp-h2">Publishing<\/h2>/);
-  assert.match(html, /<strong>Control<\/strong><span>Only publications you explicitly approve run\. Scheduled work is paused\.<\/span>/);
+  assert.match(html, /<span>Control: only posts you approve run, and scheduled work is paused\.<\/span>/);
+  assert.match(html, /<p class="set-summary">CAPTCHAs come to you<\/p>/);
   assert.match(html, /aria-expanded="false" aria-controls="campaign-mode-form">Change<\/button>/);
   assert.doesNotMatch(html, /type="radio"/, "the choices open with Change");
   // CAPTCHAs OMA can't clear open in Approvals by default; a campaign that leaves them for the end says so.
@@ -302,5 +324,6 @@ test("shows the saved publishing mode, with its choices behind Change", (t) => {
     configuration: { revision: "a".repeat(64), provider: "", modelId: "", baseUrl: "", hasModelKey: false, mode: "approve",
       captchas: "skip" },
   }));
-  assert.match(waiting, /before it is queued\. CAPTCHAs OMA can(&#x27;|')t clear wait until the other listings are done\./);
+  assert.match(waiting, /<span>Approve: you review each post before it’s queued\.<\/span>/);
+  assert.match(waiting, /<p class="set-summary">Replies wait for your review  ·  CAPTCHAs OMA can’t clear wait until the other listings are done<\/p>/);
 });

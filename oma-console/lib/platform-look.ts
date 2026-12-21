@@ -13,6 +13,16 @@ const platformNames: Record<string, string> = {
 export const platformName = (platform: string) =>
   platformNames[platform] ?? (platform ? platform.replaceAll("-", " ") : "No destination");
 
+/**
+ * The platforms a campaign's posts went to that its card doesn't already show as one of its tools. Each once, X under
+ * one name.
+ */
+export function campaignChannels(tools: string[], published: string[]) {
+  const key = (platform: string) => platform.toLowerCase() === "twitter" ? "x" : platform.toLowerCase();
+  const own = new Set(tools.map(key));
+  return [...new Set(published.filter(Boolean).map(key))].filter((platform) => !own.has(platform));
+}
+
 /** The platform's tile; pages and listings without a known network show the web tile. */
 const tiles: Record<string, string> = {
   x: "x", twitter: "x", linkedin: "linkedin", instagram: "instagram", tiktok: "tiktok", email: "email", listmonk: "email",
