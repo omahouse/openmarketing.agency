@@ -1,6 +1,13 @@
+import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { Provider } from '@/components/provider';
+import { appName } from '@/lib/shared';
 import './global.css';
+
+// Every page's tab title names the site after the page, as in "Install | OMA Docs".
+export const metadata: Metadata = {
+  title: { default: appName, template: `%s | ${appName}` },
+};
 
 // The OMA Console's fonts (oma-console/public/fonts, SIL OFL 1.1, see app/fonts/OFL.txt):
 // Figtree for text, Bricolage Grotesque for display headings.
