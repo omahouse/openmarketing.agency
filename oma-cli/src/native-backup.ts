@@ -15,7 +15,11 @@ const regular = (path: string, directory: boolean) => {
     throw error;
   }
 };
-const copy = (source: string, dest: string) => run('/bin/cp', [process.platform === 'linux' ? '--reflink=auto' : '-a', ...(process.platform === 'linux' ? ['-a'] : []), '--', source, dest], true);
+// macOS cp copies hard-linked files as separate files; ditto keeps the links, modes,
+// timestamps, extended attributes and ACLs.
+const copy = (source: string, dest: string) => process.platform === 'linux'
+  ? run('/bin/cp', ['--reflink=auto', '-a', '--', source, dest], true)
+  : run('/usr/bin/ditto', ['--', source, dest], true);
 
 /**
  * Regenerable caches left out of snapshots. The uv package cache alone can be
@@ -28,7 +32,7 @@ const parkedName = (name: string, path: string[]) => `.parked-${[name, ...path].
 
 /**
  * Move excluded caches into the private backups directory for the length of the copy,
- * so each state entry can be copied with one `cp -a` that keeps ownership, timestamps,
+ * so each state entry can be copied in one pass that keeps ownership, timestamps,
  * extended attributes and hard links. A rename within one filesystem is instant; if it
  * can't be done (another filesystem), the cache is simply included in the snapshot.
  */
@@ -62,7 +66,8 @@ function removeTree(path: string) {
   try { rmSync(path, { recursive: true, force: true }); }
   catch (error) {
     if (!['EACCES', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
-    run('/bin/chmod', ['-R', 'u+rwx', '--', path], true);
+    // `--` must precede the mode: macOS 26 chmod reads a later `--` as a file name.
+    run('/bin/chmod', ['-R', '--', 'u+rwx', path], true);
     rmSync(path, { recursive: true, force: true });
   }
 }
