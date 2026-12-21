@@ -17,6 +17,7 @@ import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
 import { OmaLogo } from "@/components/oma-logo";
 import { useApprovalsWaiting } from "@/components/use-approvals-waiting";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
+import { helpIssueUrl } from "@/lib/console-links";
 import { greetingName } from "@/lib/greeting-name";
 import { railDestinationOf, railGroups, railOpenCookieValue, type RailId } from "@/lib/console-rail";
 import "./console-shell.css";
@@ -187,13 +188,6 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
-  // Need help? opens the chat beside the page, where OMA answers; where there is none, it goes to the chat's own page.
-  const helpInPlace = hasConversation && !chatPage;
-  function openHelp() {
-    fold(false);
-    setMobilePane({ pathname, chat: true });
-  }
-
   function navigation(close?: (destination: string) => void) {
     const item = ({ id, href, label }: { id: RailId; href: string; label: string }) => {
       const current = href === active?.href;
@@ -224,13 +218,10 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
         <div className="rail-group rail-foot">
           <p className="rail-title">{setup.title}</p>
           {setup.items.map(item)}
-          {helpInPlace && !close
-            ? <button type="button" className="rail-item" title="Need help?" onClick={openHelp}>
-              <span className="rail-icon"><OmaIcon name="railHelp" /></span><span className="rail-label">Need help?</span>
-            </button>
-            : <Link className="rail-item" href="/home" title="Need help?" onNavigate={close && (() => close("/home"))}>
-              <span className="rail-icon"><OmaIcon name="railHelp" /></span><span className="rail-label">Need help?</span>
-            </Link>}
+          {/* Need help? opens a new issue on OMA's GitHub repository, in a new tab. */}
+          <a className="rail-item" href={helpIssueUrl} target="_blank" rel="noreferrer" title="Need help? Open a GitHub issue">
+            <span className="rail-icon"><OmaIcon name="railHelp" /></span><span className="rail-label">Need help?</span>
+          </a>
           {email && <RailAccount email={email} />}
         </div>
       </>
