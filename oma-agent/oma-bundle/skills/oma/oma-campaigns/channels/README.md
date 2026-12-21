@@ -141,6 +141,7 @@ owner can fix it, so raise one card for the measurement work, written as a to-do
 Some Composio toolkits run on Composio's shared account (Instant) with no account to connect, but only some of their tools do.
 
 - **"Not available" means that tool only.** An error that a tool is not available on the shared or Instant account, or a 403 from it, says nothing about the site. Find another tool for the same site with `COMPOSIO_SEARCH_TOOLS` (for example a toolkit's own search tool for X or Threads) and use it. Write a site off only when no tool that runs can read it, and name the tools you tried.
+- **An empty Instant wallet is the owner's money, not the tool.** "Your Composio Instant wallet is empty" stops every Instant tool at once. Don't switch tools, retry or rewrite anything for it. Ask the owner once with `needs_input`: what it stops, in plain words, and the add-credits link from the error. When an activity watcher meets it, OMA asks the owner by itself.
 - **Don't call a contract or pricing tool to learn a price.** A tool's text may say to call a contract tool (such as `GETANYAPI_GET_API_CONTRACT`) before you set `max_cost_usd`. When the play, the card or an earlier result gives the price, skip that call: it may not run on the shared account.
 - **Set `max_cost_usd` yourself** on every paid call, from the known price and the campaign's read cap, for example `"0.02"` for one search page.
 

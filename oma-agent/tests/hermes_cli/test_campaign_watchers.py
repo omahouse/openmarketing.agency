@@ -297,3 +297,59 @@ def test_a_tool_people_send_nothing_through_gets_no_watcher_card(home, monkeypat
     assert "Set up the activity watcher for gemini" not in {task.title for task, _ in _tasks(home)}
     [gemini] = [item for item in watchers.watcher_status(home, "news")["watchers"] if item["tool"] == "gemini"]
     assert gemini["state"] == "skipped"
+
+
+WALLET = ("Your Composio Instant wallet is empty, so Instant tool calls are paused. Add credits here: "
+          "https://dashboard.composio.dev/~/org/connect/team/budget?add-funds=true&org_id=ok_test Show the user this "
+          "link to add credits.")
+
+
+def _wallet_cards(home: Path) -> list:
+    return [(card, comments) for card, comments in _tasks(home) if card.created_by == watchers.WALLET_AUTHOR]
+
+
+def test_an_empty_composio_wallet_asks_the_owner_once_and_closes_by_itself(home, inbox):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    _inbox(inbox[1], HISTORY, fault=WALLET)
+    runs = [watchers.run_due(home, "news", force=True) for _ in range(3)]
+    # The owner's money, not the code: no repair card, and one owner card however often it fails.
+    assert not any(run.get("repair_card") for run in runs)
+    assert runs[0]["wallet_card"] and {run["wallet_card"] for run in runs} == {runs[0]["wallet_card"]}
+    [(card, _)] = _tasks(home)
+    assert card.status == "blocked" and card.assignee == "news__orchestrator"
+    assert card.title == "Add credits to the Composio Instant wallet"
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=BOARD) as conn:
+        event = [event for event in kb.list_events(conn, card.id) if event.kind == "blocked"][-1]
+    reason = event.payload["reason"]
+    assert reason.startswith("Your Composio Instant wallet is empty") and "Weekly digest's activity checks on listmonk" in reason
+    assert reason.endswith("Add credits in Composio: https://dashboard.composio.dev/~/org/connect/team/budget"
+                           "?add-funds=true&org_id=ok_test")
+    assert event.payload["options"] == [watchers.WALLET_ADDED, watchers.WALLET_LEAVE]
+    assert "don't rewrite, skip or repair the watchers" in card.body
+    # The owner added credits: the next check works and the card closes by itself.
+    _inbox(inbox[1], HISTORY)
+    assert watchers.run_due(home, "news", force=True)["failed"] == []
+    [(card, _)] = _tasks(home)
+    assert card.status == "done"
+    assert not (home / "oma/campaigns/news/watchers/wallet.json").exists()
+
+
+def test_a_second_campaign_joins_the_open_wallet_card(home, inbox):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    _inbox(inbox[1], HISTORY, fault=WALLET)
+    first = watchers.run_due(home, "news", force=True)["wallet_card"]
+    radio = home / "oma/campaigns/radio"
+    radio.mkdir(parents=True)
+    (radio / "config.yaml").write_text(safe_dump({**CONFIG, "id": "radio", "name": "Radio show",
+                                                  "orchestrator": "radio__orchestrator",
+                                                  "agents": ["radio__orchestrator"], "installation_state": "installed"}),
+                                       encoding="utf-8")
+    config = watchers._campaign(home, "radio")[1]
+    # A cut-short error has no whole link: the card names Composio's dashboard.
+    assert watchers.wallet_link(["Instant wallet is empty. Add credits here: https://dashboard.composio.dev/~/or"]) == \
+        watchers.COMPOSIO_DASHBOARD
+    assert watchers.ask_for_wallet(home, radio, config, ["reddit"], [WALLET]) == first
+    [(card, comments)] = _wallet_cards(home)
+    assert [comment.body for comment in comments] == ["Also paused: Radio show's activity checks on reddit."]
