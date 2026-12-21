@@ -7,7 +7,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Clock, Copy, EllipsisVertical, Menu, Monitor, RotateCw, Smartphone, Sparkles, Square, Star } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Clock, Copy, EllipsisVertical, Menu, Monitor, RotateCw, Smartphone, Sparkles, Square, Star } from "lucide-react";
 
 import { SiteCode } from "@/components/code-block";
 import { HtmlArticle } from "@/components/html-article";
@@ -18,6 +18,7 @@ import { articlePage, filePath, findPicture, picturesInText, type PageField } fr
 import { missedTime } from "@/lib/campaign-overview";
 import { docsPage, draftShape, personName } from "@/lib/draft-identity";
 import { emailDocument, isHtmlArticle, isHtmlEmail, plainWords } from "@/lib/email-html";
+import { listingCard } from "@/lib/listing-card";
 import { platformName } from "@/lib/publication-labels";
 import { PlatformMark } from "./mark";
 import { Face, Folded, Media, OtherFace, Rich, Slides, Visual, Words, address, host, images, useAgo, usePictureSize, who, type DraftEdit, type Item } from "./parts";
@@ -251,7 +252,9 @@ export function GenericLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
 
 export function ListingLook({ item }: { item: Item }) {
   const directory = platformName(item.platform);
-  const name = item.content.title || host(item.target?.url) || "Your product";
+  const card = item.kind === "directory-listing" ? listingCard(item.content.text) : null;
+  const name = item.content.title || card?.name || host(item.target?.url) || "Your product";
+  const site = card?.website ?? item.target?.url;
   return (<>
     <article className="np np-listing" aria-label={`Preview on ${directory}`}>
       <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{directory}</span></div>
@@ -259,11 +262,27 @@ export function ListingLook({ item }: { item: Item }) {
         <span className="np-listing-logo" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
         <div className="np-listing-copy">
           <strong>{name}</strong>
-          {item.target?.url && <span>{host(item.target.url)}</span>}
+          {site && <span>{host(site)}</span>}
         </div>
         <span className="np-listing-tag">{item.kind === "product-launch" ? (item.launchDate ? `Launches ${item.launchDate}` : "Launch") : "Listing"}</span>
       </div>
-      <Folded lines={6} label="Show everything sent" className="np-listing-text"><pre>{item.content.text}</pre></Folded>
+      {card ? <div className="np-listing-body">
+        {card.pitch.length > 0 && <Folded lines={4} label="Read more" className="np-listing-pitch">
+          {card.pitch.map((text, index) => <p key={index}>{text}</p>)}</Folded>}
+        {card.groups.map(({ label, values }) => <div key={label} className="np-listing-group">
+          <span className="np-listing-label">{label}</span>
+          <ul className="np-listing-chips">{values.map((value) => <li key={value}>{value}</li>)}</ul>
+        </div>)}
+        {card.facts.length > 0 && <dl className="np-listing-facts">
+          {card.facts.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>}
+        {card.more.map(({ label, value }) => <div key={label} className="np-listing-group">
+          <span className="np-listing-label">{label}</span><p>{value}</p>
+        </div>)}
+        {site && <a className="np-listing-visit" href={site} target="_blank" rel="noreferrer">
+          Visit website<ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" /></a>}
+      </div>
+        : <Folded lines={6} label="Show everything sent" className="np-listing-text"><pre>{item.content.text}</pre></Folded>}
       <Media item={item} />
     </article>
     {item.content.code && <SiteCode code={item.content.code} />}
