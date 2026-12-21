@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/readme/banner.webp" alt="Open Marketing Agency: marketing on autopilot" width="100%">
+  <img src="docs/assets/readme/banner.webp" alt="OMA: marketing on autopilot. An open source marketing agency that runs on your server" width="100%">
 </p>
 
 <h1 align="center">Open Marketing Agency</h1>
