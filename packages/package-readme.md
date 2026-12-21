@@ -163,7 +163,6 @@ Each campaign runs as a small team of AI agents: a team lead, a researcher, a wr
 
 | <img src="docs/assets/readme/agents/blob.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/stone.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/cloud.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/ball.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/clover.webp" width="56" alt=""> | <img src="docs/assets/readme/agents/flower.webp" width="56" alt=""> |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| Team lead | Researcher | Writer | Publisher | SEO | Social, video and outreach |
 
 - **Console:** a Next.js app in Docker, on port 3000, for chat, approvals, calendar and results. It has no Docker socket and no model keys.
 - **OMA Agent:** builds on [Hermes Agent](https://github.com/NousResearch/hermes-agent) and runs as a native process under the `oma` command's supervisor, with one profile per role.
