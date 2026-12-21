@@ -20,12 +20,13 @@
 .ds-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
 .ds-page-head h1 {
   margin: 0;
-  font-size: 44px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  color: #1f1f1f;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: normal;
+  letter-spacing: -0.01em;
 }
-.ds-page-head p { margin: 8px 0 0; color: var(--ds-muted); font-size: 16px; line-height: normal; }
+.ds-page-head p { margin: 4px 0 0; color: #6e6e74; font-size: 16px; line-height: 20px; }
 .ds-page-head h1:focus { outline: none; }
 .ds-section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 8px 0 -6px; }
 .ds-section-head h2 { flex: none; margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
@@ -34,10 +35,9 @@
 
 /* A panel: a white card on the page. A panel section has a title, a lead line and its fields. */
 .ds-panel {
-  border-radius: 22px;
+  border-radius: 20px;
   background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.03), 0 14px 28px -20px rgba(10, 37, 48, 0.28), 0 2px 6px -3px rgba(10, 37, 48, 0.1),
-    0 0 0 1px rgba(10, 37, 48, 0.05);
+  box-shadow: var(--harbor-card-shadow);
 }
 .ds-section { display: flex; flex-direction: column; gap: 16px; padding: 22px 24px; }
 fieldset.ds-section { min-width: 0; margin: 0; border: 0; }
@@ -50,7 +50,7 @@ fieldset.ds-section:disabled { opacity: 0.85; }
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-.ds-section h3 small { margin-left: 4px; color: var(--ds-faint); font-family: Figtree, system-ui, sans-serif; font-size: 13px; font-weight: 700; }
+.ds-section h3 small { margin-left: 4px; color: var(--ds-faint); font-size: 13px; font-weight: 500; }
 .ds-lead { margin: -10px 0 0; color: var(--ds-muted); font-size: 14px; line-height: 1.45; }
 .ds-savebar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .ds-saved { display: inline-flex; align-items: center; gap: 6px; color: var(--ds-good); font-size: 13px; font-weight: 600; }

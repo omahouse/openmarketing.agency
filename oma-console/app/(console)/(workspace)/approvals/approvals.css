@@ -301,18 +301,18 @@
 .qb { padding: 0; border: 0; background: none; color: var(--ds-body); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .qb:hover { color: var(--ds-ink); text-decoration: underline; }
 .qb:disabled { cursor: default; opacity: 0.5; text-decoration: none; }
-.cb { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: 13px; font: inherit; font-size: 14px;
-  font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
-.cb.wh { background: #fff; color: var(--ds-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -2px 0 rgba(10, 37, 48, 0.06),
-  0 6px 12px -8px rgba(10, 37, 48, 0.22), 0 1px 2px rgba(10, 37, 48, 0.18), 0 0 0 1px rgba(10, 37, 48, 0.04); }
-.cb.pri { background: linear-gradient(180deg, #4a6d7c 0%, #2e5262 55%); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3),
-  inset 0 -2px 0 rgba(10, 37, 48, 0.14), 0 6px 12px -8px rgba(10, 37, 48, 0.45), 0 1px 2px rgba(10, 37, 48, 0.42); }
-.cb.sm { gap: 6px; height: 32px; padding: 0 12px; border-radius: 11px; font-size: 13px; }
+/* The flat buttons Settings and the post card use: black with a soft bevel for the main action, a grey well for the rest. */
+.cb { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 8px; font: inherit; font-size: 14px;
+  font-weight: 500; line-height: 18px; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, filter 0.15s ease; }
+.cb svg { width: 14px; height: 14px; }
+.cb.wh { background: #f4f2ee; color: #14232e; box-shadow: inset 0 0 0 1px rgba(20, 35, 46, 0.05); }
+.cb.wh:not(:disabled):hover { background: #ece9e4; }
+.cb.pri { background: #000; color: #fff; box-shadow: inset 2px 0 6px #8a847e40, inset 0 -3px 5px #00000073, inset 0 2px 3px #ffffff47; }
+.cb.pri:not(:disabled):hover { background: #262422; }
+.cb.sm { height: 30px; padding: 0 12px; font-size: 13px; }
 .cb:disabled { cursor: default; opacity: 0.55; }
 .ml { margin-left: auto; }
-.q-cush { transition: transform 0.12s ease, filter 0.12s ease; }
-.q-cush:not(:disabled):hover { transform: translateY(-1px); }
-.q-cush:not(:disabled):active { filter: brightness(0.97); transform: translateY(1.5px) scale(0.985); }
+.q-cush:not(:disabled):active { filter: brightness(0.96); }
 .ap-time { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ds-muted); font-size: 13px; }
 .ap-time form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ap-time label { color: var(--ds-ink); font-weight: 600; }
