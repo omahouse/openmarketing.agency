@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { HostingSettings } from "@/components/hosting-settings";
 import { SettingsNavigation } from "@/components/settings-navigation";
+import { WebAddressSection } from "@/components/web-address-prompt";
 
 import "../settings.css";
 
@@ -11,6 +12,7 @@ export default function HostingSettingsPage() {
   return (
     <div className="ds-page" data-width="narrow">
       <SettingsNavigation current="hosting" />
+      <WebAddressSection />
       <HostingSettings />
     </div>
   );

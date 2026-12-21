@@ -9,6 +9,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { WebAddressPrompt } from "@/components/web-address-prompt";
 import { requireUser } from "@/lib/dal";
 import { sessionDone } from "@/lib/first-session";
 import { phaseHome, type OnboardingPhase } from "@/lib/onboarding-progress";
@@ -42,6 +43,8 @@ async function Home() {
   // `redirect` throws, so it stays out of `readHome`'s `try`.
   if (home.mode === "onboarding") redirect(unconfirmedHome(home.session.phase));
   // Once the first session is done its steps give way to what each campaign is doing.
-  if (home.mode === "session") return home.session && sessionDone(home.session) ? <CampaignColumn /> : <HomeStart session={home.session} />;
-  return <CampaignColumn />;
+  const column = home.mode === "session" && !(home.session && sessionDone(home.session))
+    ? <HomeStart session={home.session} /> : <CampaignColumn />;
+  // After onboarding, OMA asks once for a lasting web address if it has none.
+  return <>{column}<WebAddressPrompt /></>;
 }
