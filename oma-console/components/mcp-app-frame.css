@@ -1,0 +1,52 @@
+/* An MCP App view under a tool step: a quiet bar naming the app, then the sandboxed frame; full screen covers the page. */
+.mcp-app {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--ds-card-edge);
+  border-radius: 14px;
+  background: var(--ds-paper);
+}
+.mcp-app[data-border="none"] { border-color: transparent; background: transparent; }
+.mcp-app-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 2px 4px 2px 12px;
+  border-bottom: 1px solid var(--ds-rule);
+  color: var(--ds-muted);
+  font-size: 13px;
+}
+.mcp-app[data-border="none"] .mcp-app-bar { border-bottom-color: transparent; padding-left: 2px; }
+.mcp-app-bar svg { flex: none; }
+.mcp-app-name { overflow: hidden; color: var(--ds-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-app-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-app-mode { width: 30px; height: 30px; margin-left: auto; background: transparent; color: var(--ds-muted); }
+.mcp-app-state { margin: 0; padding: 14px 12px; color: var(--ds-muted); font-size: 14px; }
+.mcp-app-state[role="alert"] { color: var(--negative, #a12c3b); }
+.mcp-app-view {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  transition: height 0.15s ease;
+}
+.mcp-app-link { margin: 0; color: var(--ds-ink); font-size: 14px; overflow-wrap: anywhere; }
+
+/* Under the confirmation dialog's scrim, over everything else. */
+.mcp-app[data-mode="fullscreen"] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  border: 0;
+  border-radius: 0;
+  background: var(--ds-paper);
+}
+.mcp-app[data-mode="fullscreen"] .mcp-app-view { flex: 1; height: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mcp-app-view { transition: none; }
+}

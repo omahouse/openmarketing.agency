@@ -192,7 +192,8 @@ test("Hermes supplies history and owns new conversations while retired SQLite li
   assert.equal(single?.nextOffset, null);
   const savedTools = (await readChatSession(owner, setupSession)).recordedTools;
   assert.equal(savedTools?.length, 12);
-  assert.deepEqual(savedTools?.at(-1), { id: "search_158", name: "web_search", status: "recorded" });
+  // Each saved step names the visible message that came after it, where its app view (if any) shows.
+  assert.deepEqual(savedTools?.at(-1), { id: "search_158", name: "web_search", status: "recorded", before: setupSession + ":161" });
   assert.deepEqual(single?.recordedTools, savedTools);
   assert.doesNotMatch(JSON.stringify(savedTools), /Private tool output|fixture-gateway-key/);
   assert.equal((await readChatSession("another-account", setupSession)).recordedTools, undefined);

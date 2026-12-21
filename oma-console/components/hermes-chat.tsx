@@ -3,9 +3,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type Ref } from "react";
+import { Fragment, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type Ref } from "react";
 import Link from "next/link";
-import { FileText, Hash, Maximize2, Minimize2, Paperclip, Pencil, Plus, RefreshCw, Send, X } from "lucide-react";
+import { AppWindow, FileText, Hash, Maximize2, Minimize2, Paperclip, Pencil, Plus, RefreshCw, Send, X } from "lucide-react";
 
 import {
   answerChatPrompt, readChatTurn, readOlderChatMessages, readReplyBlocks, readReplyPublication, readReplyTask, sendChatMessage, steerChatMessage, syncCompletedCampaignChat,
@@ -16,6 +16,7 @@ import {
 } from "@/lib/chat-attachments";
 import { splitAbout } from "@/lib/chat-about";
 import { liveChatTimeline } from "@/lib/chat-live-timeline";
+import { splitAppContext, withAppContext, type AppContextEntry } from "@/lib/mcp-app-context";
 import { splitReply } from "@/lib/reply-program";
 import type { CampaignChanges } from "@/lib/server/agent-workspace";
 import { AgentActivity } from "./agent-activity";
@@ -25,6 +26,7 @@ import { ChatProgress } from "./chat-progress";
 import { useChatRunEvents, useChatSessionActivity } from "./chat-session-activity";
 import { ChatErrorToastContext } from "./console-shell";
 import { HermesPrompt } from "./hermes-prompt";
+import { McpAppFrame } from "./mcp-app-frame";
 import { ReplyBlocksProvider } from "./reply-blocks";
 import { ReplyView } from "./reply-view";
 import { OmaIcon } from "./oma-icons";
@@ -110,10 +112,11 @@ function ReplyBody({ text }: { text: string }) {
   </>;
 }
 
-/** A sent message: what it is about, the person's words, and a chip for each file it carried. */
+/** A sent message: what it is about, the person's words, a chip for each file it carried, and the apps it told about. */
 function MessageBody({ text, user }: { text: string; user: boolean }) {
   if (!user) return <ReplyBody text={text} />;
-  const { text: sent, files } = splitAttachments(text);
+  const { text: written, apps } = splitAppContext(text);
+  const { text: sent, files } = splitAttachments(written);
   const { about, text: words } = splitAbout(sent);
   return <>
     {about && <span className="runtime-message-about">About <strong>{about}</strong></span>}
@@ -121,6 +124,7 @@ function MessageBody({ text, user }: { text: string; user: boolean }) {
     {files.length > 0 && <ul className="runtime-message-files" aria-label="Attached files">
       {files.map(({ name, size }, index) => <li key={index}><FileText size={14} aria-hidden="true" /><span>{name}</span><em>{size}</em></li>)}
     </ul>}
+    {apps.length > 0 && <span className="runtime-message-about">With what {apps.length === 1 ? "an app" : "apps"} showed</span>}
   </>;
 }
 
@@ -235,6 +239,15 @@ export function HermesChat({
   const [run, setRun] = useState<ActiveAgentRun>();
   const [error, setError] = useState("");
   const [files, setFiles] = useState<Upload[]>([]);
+  // What MCP App views asked to tell the agent, by tool call: it goes with the next new message.
+  const [appContext, setAppContext] = useState<Record<string, AppContextEntry>>({});
+  const keepAppContext = useCallback((id: string, entry: AppContextEntry | null) => setAppContext((current) => {
+    if (!entry && !(id in current)) return current;
+    const next = { ...current };
+    if (entry) next[id] = entry;
+    else delete next[id];
+    return next;
+  }), []);
   // Each running upload, so that removing its chip or leaving the page stops it.
   const uploads = useRef(new Map<string, AbortController>());
   const fileInput = useRef<HTMLInputElement>(null);
@@ -280,6 +293,20 @@ export function HermesChat({
   const messages = timeline.messages;
   // A reply's follow-up chips send their words as the next message, only when a new message could be sent now.
   const ask = canSend && !handle && !uploading ? (text: string) => void send(text) : undefined;
+  // An app view's `ui/message` goes the same way, and is refused while a turn runs.
+  const appMessage = (text: string) => {
+    if (!ask || text.length > maxChatMessageLength) return false;
+    ask(text);
+    return true;
+  };
+  // App views under their steps: a saved step's view shows ahead of the reply that followed it, a live one at the end.
+  const liveApps = (live?.tools ?? []).filter((tool) => tool.app && tool.id);
+  const liveAppIds = new Set(liveApps.map(({ id }) => id));
+  const savedApps = (recordedTools ?? []).filter((tool) => tool.app && tool.id && !liveAppIds.has(tool.id));
+  const shownIds = new Set(messages.map(({ id }) => id));
+  const appFrame = ({ id, name }: { id?: string; name: string }) => id && <McpAppFrame key={"app:" + id} toolCallId={id} name={name}
+    onMessage={appMessage} onModelContext={keepAppContext} />;
+  const trailingApps = [...savedApps.filter(({ before }) => !before || !shownIds.has(before)), ...liveApps];
 
   useEffect(() => {
     const log = transcript.current;
@@ -441,8 +468,10 @@ export function HermesChat({
       url.searchParams.set("chat", threadId);
       window.history.replaceState(null, "", url);
     }
+    const told = retry ? [] : Object.entries(appContext);
+    const words = chip && !retry ? `${chip.prefix}\n\n${text}` : text;
     const turn = retry && pending ? pending
-      : { id: crypto.randomUUID(), text: chip && !retry ? `${chip.prefix}\n\n${text}` : text };
+      : { id: crypto.randomUUID(), text: withAppContext(words, told.map(([, entry]) => entry), maxChatMessageLength) };
     setEditing(undefined);
     setPending(turn);
     setMessage("");
@@ -460,12 +489,17 @@ export function HermesChat({
         setError(result.message);
         if ([401, 403, 404, 409, 422].includes(result.status)) {
           setPending(undefined);
-          // The files go back to the composer as files, not as the block naming them.
-          const words = splitAttachments(turn.text).text;
+          // The files go back to the composer as files, not as the block naming them; app context stays kept.
+          const words = splitAttachments(splitAppContext(turn.text).text).text;
           setMessage((draft) => draft ? words + "\n\n" + draft : words);
           if (sentFiles.length) setFiles(sentFiles);
         }
         return;
+      }
+      // Only what went with this message is spent; a view may have kept something newer meanwhile.
+      if (told.length) {
+        setAppContext((current) => Object.fromEntries(Object.entries(current)
+          .filter(([id, entry]) => !told.some(([sent, kept]) => sent === id && kept === entry))));
       }
       campaignSnapshot.current = result.data.changes;
       rememberRun(runKey(threadId, campaignId), result.data.handle, result.data.changes);
@@ -656,12 +690,13 @@ export function HermesChat({
                 : `Ask ${agentName} to plan a campaign, write something, or check how things are going.`)}</p>
             </div>
           )}
-          {messages.map(({ id, role, text }) => (
-            <div key={id} className={"runtime-message" + (role === "user" ? " from-user" : role === "notification" ? " from-notification" : "")}>
+          {messages.map(({ id, role, text }) => <Fragment key={id}>
+            {savedApps.filter(({ before }) => before === id).map(appFrame)}
+            <div className={"runtime-message" + (role === "user" ? " from-user" : role === "notification" ? " from-notification" : "")}>
               {panel && !side && role === "assistant" && <CrewAvatar role="lead" size={faceSize} title={agentName} className="runtime-message-face" />}
               <strong>{role === "user" ? "You" : role === "notification" ? "Update" : agentName}</strong><MessageBody text={text} user={role === "user"} />
             </div>
-          ))}
+          </Fragment>)}
           {pending && messages.findLast(({ role }) => role === "user")?.text !== pending.text &&
             <div className="runtime-message from-user"><strong>You</strong><MessageBody text={pending.text} user /></div>}
           {timeline.items.map((item) => item.kind === "guidance"
@@ -673,6 +708,7 @@ export function HermesChat({
           {live?.children.map(({ id, status, label }) => <div key={id} className="runtime-message from-notification">
             <strong>Subagent {status}</strong>{label && <p>{label}</p>}
           </div>)}
+          {trailingApps.map(appFrame)}
         </div>
         </ReplyBlocksProvider>
       </>}</AgentActivity>
@@ -705,6 +741,11 @@ export function HermesChat({
           const result = await answerChatPrompt(handle, { id, generation, kind, answer });
           return result.ok ? undefined : result.message;
         }} />}
+        {Object.keys(appContext).length > 0 && <p className="chat-editing-asset chat-about chat-app-context">
+          <AppWindow size={13} strokeWidth={2.2} aria-hidden="true" />
+          <span>Your next message tells {agentName} what {Object.keys(appContext).length === 1 ? "an app" : "apps"} showed</span>
+          <button type="button" onClick={() => setAppContext({})} aria-label="Don’t send what the apps showed"><X size={13} aria-hidden="true" /></button>
+        </p>}
         {/* The chat's own scope, such as its campaign, while nothing narrower is named. */}
         {!chip && panel?.scope && <p className="chat-scope"><OmaIcon name="railCampaigns" /><strong>{panel.scope}</strong></p>}
         {/* What an editor beside the chat works on, such as the caption: a quiet chip that stays after each message. */}

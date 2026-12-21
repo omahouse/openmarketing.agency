@@ -69,7 +69,9 @@ export function projectActivityEvents(source: ReadableStream<Uint8Array>, key: s
           const call = event.tool_call_id;
           const id = typeof call === "string" && /^[\w.-]{1,128}$/.test(call) && !call.includes(key) ? call : undefined;
           const status = event.event === "tool.started" ? "running" : event.error === true ? "failed" : "completed";
-          update = { phase: "tool", tool: { ...(id ? { id } : {}), name, status } };
+          // A kept MCP App view is fetched by its call ID, so the flag only travels with one.
+          const app = id && status === "completed" && event.app === true;
+          update = { phase: "tool", tool: { ...(id ? { id } : {}), name, status, ...(app ? { app: true as const } : {}) } };
         } else if (mode === "chat" && event?.event === "reasoning.available") {
           // Hermes can send raw provider reasoning here. Signal activity without forwarding its contents.
           update = { phase: "reasoning" };
