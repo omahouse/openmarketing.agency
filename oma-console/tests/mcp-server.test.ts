@@ -115,6 +115,23 @@ test("an owner key lists and calls tools through a real MCP client", async () =>
   assert.ok(listMcpApiKeys(ownerId)[0].lastUsedAt);
 });
 
+test("initialize reports the stack release from OMA_VERSION, or dev from a checkout", async () => {
+  const { key } = createMcpApiKey(ownerId, { name: "Version check" });
+  const previous = process.env.OMA_VERSION;
+  try {
+    for (const [value, expected] of [["0.2.28", "0.2.28"], [undefined, "dev"], ["", "dev"]] as const) {
+      if (value === undefined) delete process.env.OMA_VERSION;
+      else process.env.OMA_VERSION = value;
+      const client = await connect(key);
+      assert.deepEqual(client.getServerVersion(), { name: "oma", title: "Open Marketing Agency", version: expected });
+      await client.close();
+    }
+  } finally {
+    if (previous === undefined) delete process.env.OMA_VERSION;
+    else process.env.OMA_VERSION = previous;
+  }
+});
+
 test("a read-only key never sees or runs write tools", async () => {
   const { key } = createMcpApiKey(ownerId, { name: "Dashboard", scopes: ["oma:read"] });
   const client = await connect(key);

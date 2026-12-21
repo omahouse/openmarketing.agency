@@ -52,6 +52,10 @@ COPY --from=oma-tooling --chown=node:node /app/.owner-bootstrap ./.owner-bootstr
 COPY --from=oma-tooling --chown=node:node /app/node_modules/bcryptjs ./node_modules/bcryptjs
 COPY --from=oma-tooling --chown=node:node /app/node_modules/zod ./node_modules/zod
 
+# The stack release, reported to clients such as MCP; oma/build.sh passes it from oma/versions.yaml.
+ARG OMA_VERSION
+ENV OMA_VERSION=${OMA_VERSION}
+
 USER node
 RUN node -e 'require("argon2"); require("bcryptjs"); require("zod");'
 EXPOSE 3000
