@@ -13,6 +13,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { unwrapKeepAlive } from "../../keepalive";
+import type { WidgetName } from "./apps";
 import type { McpPrincipal } from "./keys";
 
 export type ToolContext = {
@@ -38,6 +39,16 @@ export type ConsoleTool<Shape extends z.ZodRawShape = z.ZodRawShape> = {
   openWorld?: boolean;
   input: Shape;
   covers: string[];
+  /**
+   * The MCP Apps widget (`ui://oma/<app>`) that MCP Apps hosts render for this tool's result. A tool with a widget also
+   * returns its result as `structuredContent` (arrays wrapped as `{ items }`); the text content stays as it is.
+   */
+  app?: WidgetName;
+  /**
+   * Who may call the tool, for MCP Apps hosts (`_meta.ui.visibility`); default both. `["app"]` hides a helper tool
+   * from the model while widgets on this server can still call it.
+   */
+  appVisibility?: Array<"model" | "app">;
   run(input: z.infer<z.ZodObject<Shape>>, context: ToolContext): Promise<unknown>;
 };
 

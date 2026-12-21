@@ -12,6 +12,7 @@ import { ZodError } from "zod";
 import { AgentChatError } from "../agent-chat";
 import { WorkspaceRequestError } from "../agent-workspace";
 import { ApiError } from "../common/api-error";
+import { consoleOrigin, UI_EXTENSION, UI_MIME_TYPE, widgetHtml, widgetResourceMeta, widgetSource, widgetUri, type WidgetName } from "./apps";
 import { mcpServerEnabled, verifyMcpApiKey, type McpPrincipal } from "./keys";
 import { McpToolError, ToolResultWithImages, type ConsoleTool, type ToolContext } from "./registry";
 import { allTools } from "./tools";
@@ -115,10 +116,49 @@ export function mcpServerVersion(env: NodeJS.ProcessEnv = process.env): string {
   return env.OMA_VERSION?.trim() || "dev";
 }
 
+/** `structuredContent` must be an object: an array becomes `{ items }`, a lone value `{ value }`. */
+export function structuredResult(value: unknown): Record<string, unknown> | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (Array.isArray(value)) return { items: value };
+  if (typeof value === "object") return value as Record<string, unknown>;
+  return { value };
+}
+
+/** A tool's `_meta.ui` for MCP Apps hosts: its widget and who may call it. */
+function toolUiMeta(tool: ConsoleTool): Record<string, unknown> | undefined {
+  const ui = {
+    ...(tool.app && { resourceUri: widgetUri(tool.app) }),
+    ...(tool.appVisibility && { visibility: [...tool.appVisibility] }),
+  };
+  return Object.keys(ui).length ? { ui } : undefined;
+}
+
+/**
+ * Serve each widget the key's tools use as a `ui://oma/<widget>` resource. The page is built per request, so it knows
+ * whether this key may write and hides write buttons when it may not.
+ */
+function registerWidgets(server: McpServer, principal: McpPrincipal, tools: ConsoleTool[]) {
+  const used = [...new Set(tools.flatMap((tool) => tool.app ? [tool.app] : []))] as WidgetName[];
+  for (const name of used) {
+    const uri = widgetUri(name);
+    const { title, description } = widgetSource(name);
+    server.registerResource(`oma-${name}-widget`, uri, { title, description, mimeType: UI_MIME_TYPE }, async () => {
+      const origin = consoleOrigin();
+      const config = { canWrite: principal.scopes.includes("oma:write"), consoleOrigin: origin, version: mcpServerVersion() };
+      return { contents: [{ uri, mimeType: UI_MIME_TYPE, text: widgetHtml(name, config), _meta: widgetResourceMeta(name, config) }] };
+    });
+  }
+}
+
 export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = allTools()): McpServer {
+  // The server is stateless, so it can't tailor tools/list to the client's MCP Apps capability: `_meta.ui` and
+  // `structuredContent` are always sent, and clients without MCP Apps ignore them and read the text content.
   const server = new McpServer({ name: "oma", title: "Open Marketing Agency", version: mcpServerVersion() },
-    { instructions: INSTRUCTIONS, capabilities: { tools: { listChanged: false } } });
-  for (const tool of toolsFor(principal, tools)) {
+    { instructions: INSTRUCTIONS, capabilities: { tools: { listChanged: false }, extensions: { [UI_EXTENSION]: { mimeTypes: [UI_MIME_TYPE] } } } });
+  const visible = toolsFor(principal, tools);
+  registerWidgets(server, principal, visible);
+  for (const tool of visible) {
+    const meta = toolUiMeta(tool);
     server.registerTool(tool.name, {
       title: tool.title,
       description: tool.description,
@@ -130,15 +170,18 @@ export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = a
         idempotentHint: tool.access === "read" || Boolean(tool.idempotent),
         openWorldHint: Boolean(tool.openWorld),
       },
+      ...(meta && { _meta: meta }),
     }, async (input: unknown, extra: { signal: AbortSignal }): Promise<CallToolResult> => {
       const context: ToolContext = { principal, user: principal.user, signal: extra.signal };
       try {
         const result = await tool.run(input as never, context);
+        const structured = tool.app ? structuredResult(result instanceof ToolResultWithImages ? result.value : result) : undefined;
+        const extra = structured ? { structuredContent: structured } : {};
         if (result instanceof ToolResultWithImages) {
           return { content: [{ type: "text", text: text(result.value) },
-            ...result.images.map((image) => ({ type: "image" as const, data: image.data, mimeType: image.mimeType }))] };
+            ...result.images.map((image) => ({ type: "image" as const, data: image.data, mimeType: image.mimeType }))], ...extra };
         }
-        return { content: [{ type: "text", text: text(result) }] };
+        return { content: [{ type: "text", text: text(result) }], ...extra };
       } catch (error) {
         return toolFailure(error);
       }

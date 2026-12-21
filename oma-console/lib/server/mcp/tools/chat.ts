@@ -288,6 +288,7 @@ const readReplyTask = defineTool({
 const readReplyPublication = defineTool({
   name: "read_reply_publication",
   title: "Read reply publication",
+  app: "publication",
   description: "One publication as a chat reply's Publication block shows it, with what Approvals shows of it. campaign and "
     + "id come from read_reply_blocks `publications` (campaignId and id).",
   access: "read",
@@ -313,4 +314,8 @@ export const area: ToolArea = {
     listChats, readChatMessages, sendChatMessage, waitForChatReply, steerChat, answerPrompt, syncCampaignChanges,
     readReplyBlocks, readReplyTask, readReplyPublication, ...pageTools, ...incidentTools,
   ],
+  excluded: {
+    "route:app/api/chat/mcp-apps/**":
+      "Console chat's MCP Apps host: it shows a widget an agent tool call recorded and relays that widget's tool calls and resource reads to the agent's app server. An MCP client renders its own widgets and calls OMA's tools and ui:// resources directly.",
+  },
 };
