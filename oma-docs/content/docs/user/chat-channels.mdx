@@ -1,0 +1,143 @@
+---
+title: Chat channels
+description: Talk to OMA and get its alerts in WhatsApp, Telegram, Discord or Slack.
+---
+
+You can talk to OMA from WhatsApp, Telegram, Discord or Slack, the same way you chat in **Home**. OMA also sends alerts there when something needs you, and you can approve drafts from the chat.
+
+Set up channels in **Settings → Channels**. Expand a channel and select **Setup guide** for the steps in the Console. Each channel only answers the people you allow.
+
+OMA stores the bot tokens and the WhatsApp link with your agent, on your server. When a credential is already saved, leave its field blank to keep it.
+
+## Connect Telegram
+
+1. In Telegram, send `/newbot` to [BotFather](https://t.me/BotFather) and follow its prompts. It gives you a bot token.
+2. Find your numeric Telegram user ID, for example with [userinfobot](https://t.me/userinfobot).
+3. In **Settings → Channels → Telegram**, enter the **Bot token** and your ID in **Allowed Telegram user IDs**. Separate several IDs with commas.
+4. Select **Connect Telegram** and wait for **Connected**.
+5. Open your bot in Telegram, tap **Start**, and send a message.
+
+## Link personal WhatsApp
+
+OMA links your own WhatsApp account as a linked device and replies in your **Message yourself** chat. This uses an unofficial bridge. Read the [WhatsApp limits](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/whatsapp) before you use it.
+
+1. On a screen you can scan with your phone, open **Settings → Channels → WhatsApp** and select **Link WhatsApp**.
+2. On your phone, open WhatsApp: **Settings** on iPhone, or the three-dot menu on Android. Tap **Linked devices → Link a device** and scan the QR code.
+3. When OMA confirms the link, select **Save connection**.
+4. Wait up to 30 seconds, select **Refresh status**, and look for **Connected**.
+5. In WhatsApp, start a chat with yourself (**Message yourself**) and send `Hello`.
+
+If the QR code expires, select **Link WhatsApp** again. If WhatsApp unlinked the device, select **Relink WhatsApp**.
+
+## Connect Discord
+
+You need a Discord server that you own or manage.
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), select **New Application**, name it, and select **Create**.
+2. Open **Bot**. Under **Privileged Gateway Intents**, turn on **Server Members Intent** and **Message Content Intent**. Select **Save Changes**.
+3. Under **Bot → Token**, select **Reset Token** and copy the token.
+4. In **Bot**, turn on **Public Bot** and leave **Require OAuth2 Code Grant** off. In **Installation**, turn on **Guild Install** and set **Install Link** to **Discord Provided Link**.
+5. In **Default Install Settings → Guild Install**, add the `bot` and `applications.commands` scopes. Select **View Channels**, **Send Messages**, **Read Message History**, **Embed Links** and **Attach Files**. Save, and copy the install link.
+6. Open the install link, select **Add to Server**, choose your server, and select **Continue → Authorize**.
+7. In the Discord app, open **User Settings → Advanced** and turn on **Developer Mode**. Right-click your profile and choose **Copy User ID**.
+8. In **Settings → Channels → Discord**, enter the **Discord bot token** and your ID in **Allowed Discord user IDs**. Select **Connect Discord**.
+9. Select **Refresh status** and look for **Connected**. In Discord, open the member list of your server, select the bot, and choose **Message**. Send `Hello`.
+
+In a server channel, mention the bot, for example `@YourBot hello`. It usually replies in a thread. Give it **Create Public Threads** and **Send Messages in Threads** in that channel.
+
+If the status says **Enable bot intents**, turn on both intents from step 2. If it says **Token rejected**, reset the token in the Developer Portal and save the new one in OMA.
+
+## Connect Slack
+
+1. Create a Slack app and get its two tokens, an `xapp-` app-level token and an `xoxb-` bot token. Follow [Create a Slack app](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack#create-a-slack-app-and-get-tokens).
+2. In Slack, select your profile picture, then **Profile → More (⋯) → Copy member ID**.
+3. In **Settings → Channels → Slack**, enter **App-Level Token (xapp-)**, **Bot User OAuth Token (xoxb-)** and your ID in **Allowed Slack member IDs**.
+4. Select **Connect Slack**. Wait up to 30 seconds, select **Refresh status**, and look for **Connected**.
+5. In Slack, open your app under **Apps → Messages** and send `Hello`.
+
+If the app stays silent, check that `message.im` is listed under **Event Subscriptions → Subscribe to bot events** in your Slack app.
+
+## Disconnect a channel
+
+Select **Disconnect** on a channel to stop it, for example **Disconnect Discord**. Select **Reconnect** to start it again with the saved setup. OMA checks for changes every 30 seconds.
+
+To remove OMA from your WhatsApp account, use **Linked devices** in WhatsApp on your phone.
+
+## Get alerts
+
+OMA sends alerts by itself while its messaging gateway runs. It alerts you about:
+
+- drafts waiting for approval
+- blocked tasks that need your input
+- open host incidents
+- a plan ready to confirm during setup
+- a Console chat that waits for your answer or for approval of a tool command
+
+Alerts go to your own chat:
+
+| Channel | Where alerts go |
+|---|---|
+| Telegram | Your private chat with the bot, after you tap **Start** |
+| WhatsApp | **Message yourself** |
+| Discord | Your direct messages with the bot |
+| Slack | The app's **Messages** tab |
+
+For Telegram, Discord and Slack, put only your own ID in the allowed users field, so the alerts reach you.
+
+## Act on alerts
+
+In Telegram, Discord and Slack, use the buttons on the alert:
+
+- **Approve and queue** approves a draft.
+- **Comment** leaves a note on a blocked task, and **Unblock** resumes it. Discord and Slack open a form. In Telegram, answer the bot's reply prompt.
+
+Discord and Slack also show **Answer** for a question from a Console chat, and **Approve once** or **Deny** for a request to run a tool command.
+
+In WhatsApp, reply to the alert instead. Reply `approve` to approve a draft, reply with your note on a blocked task, or reply `unblock` to resume it. Reply with your answer to a Console question, or `approve` or `deny` to a tool command. You can also send the command printed in the alert, such as `unblock 1a2b3c4d`.
+
+Review incidents on the Console's **Incidents** page, and setup plans on the setup progress page.
+
+## Commands
+
+Send these in a chat where OMA allows them:
+
+| Command | What it does |
+|---|---|
+| `/approval` | Lists drafts waiting for approval. `/approval 2` shows the next page. |
+| `/blockers` | Lists blocked tasks, grouped by board, with a short reason. `/blockers 2` shows the next page. |
+
+In Slack, send `!approval` or `!blockers` as a normal message.
+
+To act by command, the chat must be set up as an alert destination with `allow_actions: true`. See [send alerts to another chat](#send-alerts-to-another-chat).
+
+- To approve a draft, send `/approval review <campaign/publication>`, using the reference that `/approval` shows. Check the draft, then send the `/approval confirm <code>` command OMA gives you, from the same chat, within 10 minutes. If the draft or its release time changes, review it again.
+- `/blockers show <board/task>` shows the full reason and comments for a blocked task.
+- `/blockers reply <board/task> <message>` adds your answer to a blocked task.
+
+## Send alerts to another chat
+
+By default, alerts go to your own chat on each connected channel. To send them to another chat, such as a team group, edit `.oma/agent/config.yaml` in your OMA folder:
+
+```yaml
+gateway:
+  oma_notifications:
+    console_url: https://oma.example.com
+    destinations:
+      - platform: telegram
+        chat_id: "123456789"
+        user_id: "123456789"
+        allow_actions: true
+```
+
+- Add one entry for each chat. `platform` can be `telegram`, `slack`, `whatsapp_cloud`, `whatsapp`, `discord`, `signal` or `google_chat`.
+- Send `/whoami` in the chat to find your user ID. Use your messaging app to find the chat ID.
+- With `allow_actions: true`, the chat can also use the `/approval` and `/blockers` actions above. Without it, those commands are read-only there.
+- A custom destination replaces the automatic one on that platform.
+- Set `auto_direct_messages: false` under `oma_notifications` to stop the automatic alerts and keep only your own destinations.
+- Set `enabled: false` under `oma_notifications` to turn off OMA alerts and the `/approval` and `/blockers` commands.
+
+<Callout type="warn">
+Everyone in a destination chat sees the alerts, including the campaign, a preview of the draft and the reasons tasks are blocked. Anyone in the chat can use the buttons on approval and blocker alerts.
+</Callout>
+
+OMA checks for new alerts about every 15 seconds.

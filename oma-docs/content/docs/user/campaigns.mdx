@@ -1,0 +1,87 @@
+---
+title: Campaigns
+description: How a campaign starts, what each campaign tab shows, and how you change, pause and measure a campaign.
+---
+
+A campaign is one piece of marketing work that runs on its own, such as blog articles for search or posts on LinkedIn. Each campaign runs as a small team of AI agents. A team lead splits the work into tasks, and specialists such as a writer, a designer and a publisher do them. Most campaigns follow a [play](/docs/user/plays), a tested routine for one kind of work.
+
+## How campaigns start
+
+After you paste your website or GitHub repo, OMA researches your business and proposes a plan with draft campaigns. When you confirm the plan, OMA prepares the campaigns. The [quickstart](/docs/user/quickstart) covers this first run.
+
+To add a campaign later, open **Campaigns** and select **New campaign**. Describe what you need in the chat. OMA picks a play that fits, or designs a custom campaign from its catalog of marketing ideas.
+
+## Start, pause and resume
+
+A campaign shows one of these states next to its name:
+
+| State | Meaning |
+|---|---|
+| **Draft** | Saved, but never started. |
+| **Setup incomplete** | OMA is still setting up the campaign. |
+| **Running** | The agents work on their schedule. |
+| **Pausing…** | The campaign is stopping. |
+| **Paused** | Started before, and stopped now. |
+
+The button next to the state says **Start**, **Pause** or **Resume**.
+
+A campaign needs its tools before it can start or resume. If a tool is missing, the button says **Connect tools to start** (or **Connect tools to resume**) and takes you to **Setup**. When you start a new campaign, OMA may open a **Connect these to start** page that lists what is **Needed to start**. Select **Set up later** to skip it for now.
+
+## Campaign tabs
+
+### Overview
+
+**Overview** opens first. It shows:
+
+- **Waiting for you**: a tool that is not connected, brand details a directory asked for, and drafts that wait for your approval. You can approve, edit or ask for changes here. **Open in Approvals** shows the same items in [Approvals](/docs/user/autopilot-and-approvals#review-drafts-in-approvals). The tab shows a count when drafts wait for you.
+- **What the team is up to**: what the agents are doing now.
+- **Activities**: a timeline of the agents' work. Open an item to read what the agent did, step by step. **See all activity** shows every task, schedule and session.
+
+Next to the Overview is **Ask the agents**, the campaign's own chat. Ask it questions, or ask it to change the campaign.
+
+### Plan
+
+**Plan** shows the campaign's goals and ordered steps. **What it does** gives the campaign at a glance. **The plan in full** shows each step as the team lead wrote it, with who does it and when. **Tools** lists what the agents work with.
+
+Select **Rearrange** for a different layout of the same plan. To change the plan itself, use **Edit plan**, or ask the campaign chat.
+
+### Instructions
+
+**Instructions** holds your standing rules for this campaign, for example "Never mention pricing in public posts" or "Post on LinkedIn on weekdays only". Write them under **Your instructions** and select **Save instructions**.
+
+Your instructions win over the play's rules. Approvals and the campaign's [publishing mode](/docs/user/autopilot-and-approvals) still apply. The team lead gets your text exactly as written and updates each teammate it affects. To change plans or work, chat with the team lead instead.
+
+<Callout type="warn">
+Do not put passwords, API keys or other secrets in instructions. Connect tools on the **Setup** tab instead.
+</Callout>
+
+### Results
+
+**Results** has two parts:
+
+- **What OMA did**: the work the agents finished, from OMA's own records.
+- **What it changed**: a dashboard of the numbers from your connected tools, such as Google Analytics 4 and Search Console.
+
+The first time, select **Generate dashboard**. OMA builds the dashboard from the numbers it has saved for the campaign. It needs at least one saved number from the last 28 days. Select **Regenerate dashboard** to rebuild it later, for example after you connect a new source. Open **Generation details** to see how it was built.
+
+The dashboard can show the last 7, 28 or 90 days, or everything since the start. An analyst agent collects new numbers about every six hours while a campaign runs. Select **Refresh data** to collect them now.
+
+### Agents
+
+**Agents** shows **How the work gets done**: how work passes through the team to you. Below it, each agent shows what it is doing now, when it runs and its status. Select an agent to see its **Schedule** and its **Activity**, newest first. Use **Edit schedule** to change when it runs.
+
+To change an agent's instructions or settings, ask the campaign chat. Then select **Sync saved agent changes**, so the running agents pick up the change.
+
+### Setup
+
+**Setup** has three sections:
+
+- **Connections**: the tools this campaign uses, and how each is connected. See [connect a campaign's tools](/docs/user/models-and-tools#connect-a-campaigns-tools).
+- **Model**: by default, the campaign uses the same model as the rest of your workspace. Select **Change** to run it on a different one. See [models and tools](/docs/user/models-and-tools#use-a-different-model-for-one-campaign).
+- **Publishing**: what needs your approval. See [autopilot and approvals](/docs/user/autopilot-and-approvals).
+
+Saving a change to the model or the publishing mode briefly pauses a running campaign. It resumes once the agents have synced.
+
+## Change a campaign by chat
+
+You do not need to edit settings to change most things. Ask in **Home** or in the campaign's **Ask the agents** chat, for example "Post less on X" or "Write about our new pricing". OMA updates the campaign and tells you what it changed. You can also do this from [WhatsApp, Telegram, Discord or Slack](/docs/user/chat-channels).

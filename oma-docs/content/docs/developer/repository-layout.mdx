@@ -1,0 +1,152 @@
+---
+title: Repository layout
+description: What each top-level folder in the OMA monorepo holds and which files matter most.
+---
+
+The repository root holds one folder per part, plus shared files. This page lists the folders and the files you are most likely to open. The filesystem is the final word: when this page and the tree disagree, trust the tree.
+
+## Top level
+
+```text
+openmarketing.agency/
+├── oma-cli/            the oma command (TypeScript, Bun)
+├── oma-console/        the web Console and its API (Next.js)
+├── oma-agent/          the OMA Agent, a Hermes Agent fork (Python)
+├── oma-captcha/        the CAPTCHA solver (Python, Camofox plugin)
+├── oma/                build, version and release tooling
+├── packages/           npm and PyPI package builders for the CLI
+├── oma-docs/           this documentation site (Fumadocs)
+├── tests/              cross-part tests and smoke scripts
+├── docs/               older long-form Markdown guides
+├── .github/workflows/  CI and release workflows
+├── Makefile            build and dev entry points
+├── config.example.yaml example .oma/config.yaml
+├── AGENTS.md           rules for contributors and coding agents
+└── CLAUDE.md           includes AGENTS.md
+```
+
+Two folders are created locally and ignored by Git:
+
+- `.oma/` holds the dev stack that `make dev-install` and `make dev` run from this checkout: the Agent runtime and its data, Console data, keys, logs and build caches. See [Dev environment](/docs/developer/dev-environment).
+- `oma-cli/dist/` holds the CLI binary that `make build-cli` compiles.
+
+## oma-cli
+
+| Path | What it is |
+| --- | --- |
+| `src/cli.ts` | Command parsing and help text for every `oma` command. |
+| `src/native-stack.ts`, `src/stack.ts` | Stack lifecycle: install, start, stop, upgrade, logs. |
+| `src/native-compose.ts` | Generates the Compose file for the Console and Camofox, and holds the default ports. |
+| `src/foreground-supervisor.ts`, `src/native-supervisor.ts` | The supervisor that runs the native Agent workers. |
+| `src/local-dev.ts`, `src/checkout-runtime.ts` | Checkout development: `oma dev-setup` (run by `make dev-install`) and `oma dev`. |
+| `src/host-app-manager.ts`, `src/app-manager/` | The catalog app manager behind `oma apps` and the Console's Apps page. |
+| `src/hosting-*.ts`, `src/managed-tunnel*.ts`, `src/ingress-command.ts` | Hosting modes, ingress and tunnels. |
+| `src/release.ts`, `src/self-update.ts` | Release index, upgrades and `oma cli` self-management. |
+| `catalog/` | The bundled app catalog (`apps/` for Ghost, Listmonk, OpenScreen, Shlink, Umami and WordPress; `system/traefik`). |
+| `schemas/` | JSON schemas for config, app locks and manifests. |
+| `runtime/` | Python helpers the CLI embeds to bootstrap and extract the native Agent. |
+| `build.ts` | Compiles `dist/oma`. `--current` builds only for this machine. |
+| `tests/` | `bun test` suite. |
+
+See [CLI development](/docs/developer/cli-development).
+
+## oma-console
+
+| Path | What it is |
+| --- | --- |
+| `app/` | Next.js App Router: pages, server actions in `app/actions/`, and API routes in `app/api/` (including the versioned API under `app/api/v1/`). |
+| `components/` | React components. `components/ui/` holds the shadcn/ui controls. |
+| `lib/` | Shared code. `lib/server/` talks to the Agent's Workspace and Gateway APIs and holds the identity service. |
+| `public/` | Static files, the brand stylesheet and fonts. |
+| `scripts/` | Startup and code generation scripts. |
+| `tests/` | `node --test` suite, one `*.test.ts` file per area, plus `console-routing.smoke.mjs`. |
+| `Dockerfile` | Builds the Console image. Its build context is `oma-console/` only. |
+| `compose.dev.yaml` | Console-only dev stack used by `make dev-console`. |
+
+See [Console development](/docs/developer/console-development).
+
+## oma-agent
+
+`oma-agent/` is a fork of Hermes Agent. Most of the tree is the Hermes core; [`oma-agent/AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/AGENTS.md) has a routing table for it. The OMA-specific parts you are most likely to touch:
+
+| Path | What it is |
+| --- | --- |
+| `hermes_cli/oma_workspace/` | The private Workspace API that the Console calls (`server.py`), onboarding, and tool bindings. |
+| `hermes_cli/oma_campaigns/` | Campaign install, sync, bundle seeding and owner instructions. |
+| `gateway/oma_chat_delivery.py` | Chat activity and background completion delivery for the Console. |
+| `oma-bundle/skills/` | Skills shipped with OMA. OMA's own skills are in `oma-bundle/skills/oma/`. |
+| `oma-bundle/skills/oma/oma-campaigns/plays/` | The plays: one folder per campaign type, plus `catalog.yaml`. |
+| `scripts/bundles/native.py` | Builds the native Agent runtime. `make dev-install` and release builds call it. |
+| `scripts/run_tests.sh` | The test runner. Use it instead of bare `pytest`. |
+| `tests/` | The Agent's Python tests. |
+| `OMA_FORK_CHANGES.md` | How the fork differs from upstream Hermes Agent. |
+
+See [Agent development](/docs/developer/agent-development) and [Writing plays](/docs/developer/writing-plays).
+
+## oma-captcha
+
+| Path | What it is |
+| --- | --- |
+| `src/oma_captcha/` | The solver: detection, engine and readers. |
+| `camofox-plugin/oma-captcha/` | Plugin that runs inside the Camofox browser server. |
+| `tests/` | `pytest` suite that uses a simulated browser. |
+
+`make dev-install` builds it into `.oma/captcha-venv`. If that build fails, setup warns and continues, and agents clear checks without it. Its [README](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-captcha/README.md) explains what it covers.
+
+## oma
+
+| Path | What it is |
+| --- | --- |
+| `versions.yaml` | Release pins: the stack version, the CLI version, the Camofox image digest and the Node build image. |
+| `manifest.ts` | Checks `versions.yaml` against `oma-cli/package.json` and a release tag. Run it with `oma/build.sh check`. |
+| `build.sh` | Builds the Console image (`console`, `console-dev`), the OpenScreen image (`openscreen`), or runs `check`. |
+| `build-native-agent.sh` | Builds a checksummed native Agent archive. `make build-native-agent` calls it. |
+| `package.ts` | Packages offline stack bundles. |
+| `publish-release.py`, `publish-native-agent.py`, `release-notes-base.sh` | Release publishing helpers. |
+| `dev-foreground.py` | The terminal launcher behind `make dev`. It handles Ctrl+C so the stack shuts down cleanly. |
+| `clean-docker.ts` | The Docker reset behind `make clean-docker` and `make clean-docker-dry-run`. |
+| `images/openscreen/` | Source for the OpenScreen catalog app image. |
+| `pyproject.toml`, `uv.lock` | The locked Python 3.14 tooling project that `make dev-install` runs with uv. |
+
+See [Releases](/docs/developer/releases).
+
+## packages
+
+| Path | What it is |
+| --- | --- |
+| `platforms.json` | Release platforms with their npm and wheel tags. |
+| `npm/build.mjs`, `npm/oma/` | Builds the `openmarketing.agency` npm package and one package per platform. |
+| `pypi/build.py` | Builds one wheel per platform. |
+| `package-readme.md` | The README shown on npm and PyPI. |
+
+See [Packages](/docs/developer/packages).
+
+## oma-docs
+
+The Fumadocs site you are reading. Pages are in `content/docs/user/` and `content/docs/developer/`. See [Docs site](/docs/developer/docs-site).
+
+## tests
+
+| Path | What it is |
+| --- | --- |
+| `stack/` | `bun test` files for the Console build, native packaging, artifact publication and Docker cleanup. |
+| `runtime/` | Python tests and scripts for the native Agent runtime, plus shell smoke tests for built artifacts. |
+| `openscreen/` | A benchmark of OpenScreen on a headless Ubuntu host. It does not run in CI. |
+
+See [Testing](/docs/developer/testing).
+
+## .github/workflows
+
+| Workflow | When it runs | What it does |
+| --- | --- | --- |
+| `oma-ci.yml` | Pull requests, pushes to `main`, manual | Console checks, stack checks and Agent channel tests. A manual run can also build and smoke-test native Linux amd64 artifacts. |
+| `oma-cli.yml` | Changes under `oma-cli/`, manual | CLI typecheck, tests and build. |
+| `release.yml` | Tag `vX.Y.Z` | Releases the native stack. |
+| `native-darwin.yml` | Called by other workflows | Builds the native macOS Agent. |
+| `release-cli.yml` | Tag `oma-cli-vX.Y.Z` | Releases the CLI. |
+| `cli-binaries.yml` | Called by other workflows | Compiles the CLI on every release platform for the npm and PyPI packages. |
+| `release-npm.yml`, `release-pypi.yml` | Tag `oma-cli-vX.Y.Z`, manual | Publish the CLI packages. A manual run builds and checks without publishing. |
+
+## docs
+
+`docs/` holds the older long-form Markdown guides, such as `architecture.md`, `self-hosting.md` and `environment-variables.md`. This site covers the same topics. When you change behaviour, update the page here that owns the fact.

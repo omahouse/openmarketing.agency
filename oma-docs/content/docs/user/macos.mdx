@@ -1,0 +1,64 @@
+---
+title: macOS
+description: What is different when you run OMA on a Mac, including Docker setup, engine pinning and administrator-managed installs.
+---
+
+OMA runs on macOS on Apple silicon (arm64) and Intel (amd64). The install steps are the same as on Linux: see [Install](/docs/user/install). This page covers what is different.
+
+## How OMA runs on a Mac
+
+- The Agent runs as a normal macOS process, under your account. It is not inside Docker. Agent profiles are not OS sandboxes.
+- The Console runs in a Linux container inside your Docker VM, with your account's user and group IDs.
+- The Console reaches the Agent on your Mac through `host.docker.internal`.
+- The Console reads its private files from the project folder through a bind mount, so the Docker VM must be able to see that folder.
+
+## Requirements
+
+- **Docker:** Docker Desktop, or a local Docker VM such as Colima, with Docker Engine 28 or later and Compose v2. OMA stops with `Installed macOS OMA needs Docker Engine 28 or later for loopback port publishing.` on older engines.
+- **Container access to the host:** containers must be able to reach `host.docker.internal`.
+- **File sharing:** share the project folder with your Docker VM. Keep the project in your home folder.
+- **Python:** install the Xcode Command Line Tools, which provide `python3`.
+
+Use a separate Standard (non-administrator) macOS user for OMA, and sign in as that user to set up Docker and install OMA. See [Use a dedicated account](/docs/user/install#use-a-dedicated-account).
+
+Don't loosen the permissions of `.oma` to make file sharing work.
+
+## Which Docker engine OMA uses
+
+A Mac can have more than one Docker engine, for example Docker Desktop and Colima. OMA picks one when you run `oma install`, and saves (pins) it in `.oma/native-install.json`. Later commands and upgrades use the pinned engine, whatever your shell's current Docker context is.
+
+Before you run `oma install`, select the engine you want:
+
+```sh
+docker context ls
+docker context use desktop-linux   # Docker Desktop
+# or
+docker context use colima          # Colima's default profile
+```
+
+OMA then finds the Docker CLI and socket like this:
+
+1. **Docker CLI:** the path in `OMA_DOCKER_BIN` if set (it must be absolute). Otherwise the `docker` on your `PATH`, then `/opt/homebrew/bin/docker`, then `/usr/local/bin/docker`.
+2. **Socket:** the value of `DOCKER_HOST` if set. Otherwise the endpoint of the context in `DOCKER_CONTEXT`, or of your current context.
+
+The socket must be a local Unix socket (`unix:///...`). Remote contexts are refused with `Installed OMA requires a local Unix Docker socket, not a remote Docker context.`
+
+OMA also checks that the Docker CLI can't be replaced by other users. The CLI and its folders must be owned by you or root and not writable by others. OMA allows the standard Docker Desktop CLI in `/Applications/Docker.app` and the standard Homebrew `docker` link, even though admin users can write to those folders. If the check fails, OMA stops with `Installed macOS OMA requires Docker to be owned by the stack user or administrator and not publicly writable.`
+
+With the Apple silicon Homebrew Docker CLI, Docker can also find credential helpers installed in `/opt/homebrew/bin`.
+
+[VERIFY: how to switch an existing installation to a different Docker engine after it has been pinned.]
+
+## Auto-start on a Mac
+
+For a user-owned stack, `oma service enable` installs a LaunchAgent that starts OMA when you log in, not at boot. Set Docker Desktop or your Docker VM to start at login too. See [Auto-start](/docs/user/auto-start#macos-launchd).
+
+## Administrator-managed installs on a Mac
+
+An administrator-managed stack is run with `sudo /usr/local/bin/oma`. See [Administrator-managed installs](/docs/user/install#administrator-managed-installs). On macOS:
+
+- OMA does not look at your `PATH` or Docker context. It uses `/usr/local/bin/docker` and `unix:///var/run/docker.sock` by default. To use others, set `OMA_DOCKER_BIN` to a trusted absolute path and `DOCKER_HOST` to a local socket. The Docker CLI must be root-owned, in protected folders.
+- It uses the system `/usr/bin/python3`, never Homebrew's.
+- It uses the system `/usr/bin/ruby` to run the Agent as its non-root account.
+- `oma service enable` installs a LaunchDaemon that starts at boot, so Docker must be available without a user login.
+- A file share set up for your login user may not cover the installation folder.

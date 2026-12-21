@@ -1,0 +1,71 @@
+---
+title: Auto-start
+description: Make an installed OMA stack start by itself when the host boots or when you log in.
+---
+
+By default, OMA does not start again after a reboot. Docker brings the Console container back by itself, but the Agent, the Workspace API, the Kanban service and any tunnel connector stay down. The Console loads, but every agent feature fails.
+
+`oma service enable` fixes this. It registers OMA with the host's service manager: systemd on Linux, launchd on macOS.
+
+## Enable auto-start
+
+Run this from the project folder, as the account that owns the installation:
+
+```sh
+oma service enable
+```
+
+Enabling does not start or stop OMA now. It takes effect at the next boot or login. If you want OMA running now, also run `oma start`.
+
+The service runs `oma` from the exact path you used to enable it. That binary and its folder must be owned by you or by root, and not writable by group or others. If not, OMA stops with `Boot startup needs an oma executable and directory that only you or root can modify`. The simplest way to meet this is a standalone install with `oma cli install`. See [Get the CLI](/docs/user/install#get-the-cli). If you later move or reinstall the CLI at a different path, run `oma service enable` again.
+
+At start, the service waits up to 10 minutes for Docker to be ready. If Docker is still not ready, it gives up with `Docker did not become available. OMA was not started.`
+
+Auto-start is for installed stacks only. In a source checkout, use `make dev` or `make dev-background` instead. See [Dev environment](/docs/developer/dev-environment).
+
+## Check and disable
+
+```sh
+oma service status
+oma service disable
+```
+
+`oma service status` prints whether auto-start is on, the kind of service, and the path of its service file. Add `--output json` for machine-readable output.
+
+`oma service disable` removes the service and its file. To stop OMA now as well, run `oma stop`.
+
+## Linux (systemd)
+
+For a user-owned stack, OMA writes a systemd user unit to `~/.config/systemd/user/oma-<id>.service`, where `<id>` is derived from the project path. The unit starts OMA, and runs `oma stop` at shutdown.
+
+A user unit normally starts only when you log in. To start at boot without a login, your account needs lingering. OMA tries to turn it on with `loginctl enable-linger`. If it can't, it prints the command to run as an administrator:
+
+```sh
+sudo loginctl enable-linger <your-user>
+```
+
+Until then, `oma service status` shows `Starts at your first login until lingering is enabled.`
+
+Run `oma service enable` from a real login session with a systemd user manager. In a bare `su` or `sudo` shell, `systemctl --user` can fail. If systemd is not running at all, OMA stops with `systemd is not running on this host`. On WSL2, turn on systemd in `/etc/wsl.conf` and restart WSL.
+
+To read the service's own output, use the unit name from the service file path:
+
+```sh
+systemctl --user status oma-<id>.service
+journalctl --user -u oma-<id>.service
+```
+
+## macOS (launchd)
+
+For a user-owned stack, OMA writes a launchd LaunchAgent to `~/Library/LaunchAgents/agency.openmarketing.oma-<id>.plist`. It starts OMA when you log in, not at boot.
+
+Docker must be running by then. Turn on your Docker app's "start at login" setting, in Docker Desktop or your Docker VM.
+
+The LaunchAgent writes its output to `.oma/boot.log` in the project folder.
+
+## Administrator-managed stacks
+
+For an administrator-managed stack, run the same commands with `sudo /usr/local/bin/oma`:
+
+- On Linux, OMA writes a system unit to `/etc/systemd/system/oma-<id>.service`. It starts at boot, after `docker.service`.
+- On macOS, OMA writes a LaunchDaemon to `/Library/LaunchDaemons/agency.openmarketing.oma-<id>.plist`. It starts at boot, so Docker must be available without a user login.

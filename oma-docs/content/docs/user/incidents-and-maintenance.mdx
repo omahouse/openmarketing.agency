@@ -1,0 +1,104 @@
+---
+title: Incidents and maintenance
+description: How OMA watches its own services and apps, records incidents, and lets the Maintenance agent fix them.
+---
+
+OMA checks its own services and your hosted apps while it runs. When something stays broken, it records an **incident**. If you turn on the **Maintenance agent**, OMA also hands each incident to that agent, which tries a safe fix and tells you when it needs help.
+
+This works the same in an installed stack and in a source checkout.
+
+## What OMA checks
+
+The OMA supervisor runs a check about every 30 seconds. It looks at:
+
+| What | Incident opens when | Closes when |
+| --- | --- | --- |
+| Agent APIs: Gateway, Kanban dashboard and Workspace | Two checks in a row fail | Two checks in a row pass |
+| Each running catalog app | Two checks in a row find it unhealthy, or it restarts 3 times within 5 minutes | Two checks in a row find it healthy, or you stop the app |
+| Docker | OMA cannot reach Docker twice in a row | Two checks in a row reach it |
+| Your tunnel, when a tunnel connector is turned on | See [Tunnel checks](#tunnel-checks) | |
+
+One short container exit that recovers does not open an incident. While an incident is open, OMA keeps adding to the same one instead of opening new ones. A failed API check alone does not restart anything.
+
+These checks do not test whether the Console is reachable from the internet, and they do not test your AI model.
+
+A failing app does not stop other apps or the Agent from starting.
+
+### Tunnel checks
+
+When a Cloudflare tunnel connector is turned on, each check also opens the Console URL and every published app domain. It looks for this installation's identity in the response. A Cloudflare error page does not count.
+
+If nothing answers, OMA checks the connector itself. Two checks in a row with the connector down and nothing reachable open one tunnel incident (`tunnel_unreachable`). Two good checks close it. The Maintenance agent cannot restart the connector. To fix it yourself, run `oma tunnel start` on a [managed tunnel](/docs/user/managed-tunnel) installation, or `oma restart` otherwise.
+
+## The Incidents page
+
+Open **Incidents** in the Console. It has three parts:
+
+- **Host incidents:** every incident, newest first. Filter by **All states**, **Open** or **Recovered**, and select one for its details.
+- **Maintenance board:** the Maintenance agent's tasks.
+- **Maintenance chat:** a chat with the Maintenance agent about an incident or the host in general. It shows only while the Maintenance agent is on.
+
+## Turn the Maintenance agent on or off
+
+The Maintenance agent is **off by default**. While it is off, OMA still checks and records incidents, but it does not give them to the agent, and the Maintenance chat is hidden.
+
+To turn it on, select **Enable Maintenance** on the **Incidents** page, or run:
+
+```sh
+oma maintenance enable
+```
+
+Use **Disable Maintenance** or `oma maintenance disable` to turn it off, and `oma maintenance status` to check. The change takes effect on a running stack within a few seconds; no restart is needed. When you turn it on, open incidents that were not yet handed over go to the agent.
+
+## What the Maintenance agent does
+
+For each incident, the agent gets a task on its board. It looks into the problem, tries a safe fix, checks the result, and stops to ask you only when it cannot go on safely.
+
+For a catalog app, the agent may start an existing container that has exited, without asking you first. OMA allows one such start per incident, and only when the app is meant to be running and its dependencies are fine. It does not touch healthy services, recreate a missing container or restart a running but unhealthy one.
+
+To keep an app off, stop it with **Stop** in **Apps** or `oma apps stop APP`. Stopping its container directly in Docker does not tell OMA you want it off. See [Apps](/docs/user/apps).
+
+The board runs one Maintenance task at a time, shared with the Maintenance chat.
+
+## Alerts
+
+When the Maintenance agent is blocked on an open incident, your connected chats get one alert. If a retry hits the same problem, the task moves to triage and you get a handoff message. Set up chats in [Chat channels](/docs/user/chat-channels).
+
+## Check incidents from the host
+
+Use these when the Console or Agent is down. Run them from the install folder:
+
+```sh
+oma incidents list
+oma incidents list --output json
+```
+
+Each line shows the incident ID, state, what failed, the reason and its Maintenance task (or delivery state). If there are more incidents, the output ends with the command for the next page.
+
+`oma status` and `oma doctor` show the number of open incidents, how many are waiting to reach the Maintenance board, and whether the Maintenance agent is on. For an app, look closer with:
+
+```sh
+oma apps status APP --output json
+oma apps logs APP --tail 100 --since 30m
+```
+
+The incident history keeps health details only, not container logs. See [Troubleshooting](/docs/user/troubleshooting) for more.
+
+## Delivery to the Maintenance board
+
+An incident is delivered once the Maintenance board receives it. If the board or Gateway is down, OMA keeps the incident and retries, waiting up to 10 minutes between tries. An app, Docker or tunnel incident that recovers before OMA first tries to deliver it is not sent at all. Agent API incidents are always sent.
+
+## Turn off incident monitoring
+
+To stop recording incidents completely, set this in `.oma/config.yaml`:
+
+```yaml
+maintenance:
+  incidentMonitoring: false
+```
+
+Then run `oma stop`, `oma reconfigure` and `oma start`. Existing incidents and Maintenance tasks stay. See [Config reference](/docs/user/config-reference).
+
+## Where incidents are stored
+
+OMA keeps incidents in `.oma/incidents.sqlite` in the install folder. Recovered incidents that were fully delivered are removed after 90 days.

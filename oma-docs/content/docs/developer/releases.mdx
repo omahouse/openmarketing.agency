@@ -1,0 +1,144 @@
+---
+title: Releases
+description: How the OMA stack and the oma CLI are versioned, built and published from tags.
+---
+
+OMA has two release channels with separate versions and tags:
+
+| Channel | Tag | Version source | What ships |
+| --- | --- | --- | --- |
+| Stack | `vX.Y.Z` | `version` in `oma/versions.yaml` | One bundle per OS and architecture: the native Agent, the Console Docker image and the stack manifest. |
+| CLI | `oma-cli-vX.Y.Z` | `version` in `oma-cli/package.json` | The `oma` binary for each platform, plus the npm and PyPI packages. |
+
+Both channels cover Linux and macOS on amd64 and arm64. Users install and upgrade the two separately; see [Upgrade](/docs/user/upgrade).
+
+A merge into `main` is not a release. Only a pushed tag publishes.
+
+## Version pins
+
+[`oma/versions.yaml`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma/versions.yaml) holds the build and release pins:
+
+```yaml
+version: "0.2.25"
+components:
+  oma-cli:
+    version: "0.2.10"
+  camofox:
+    image: ghcr.io/jo-inc/camofox-browser@sha256:...
+build_images:
+  node: node:24-slim
+```
+
+The values above are from the time of writing. Read the file for the current ones.
+
+Check the pins without building or publishing:
+
+```sh
+bash oma/build.sh check vX.Y.Z
+```
+
+This runs `oma/manifest.ts`, which fails when:
+
+- `components.oma-cli.version` does not equal `version` in `oma-cli/package.json`.
+- `version` is not `X.Y.Z`, or the tag you pass is not `v` plus that version.
+- The Camofox image is not pinned by `sha256` digest.
+
+So a CLI version bump changes two files: `oma-cli/package.json` and `components.oma-cli.version` in `oma/versions.yaml`.
+
+## Cut a stack release
+
+<Steps>
+<Step>
+
+Set `version` in `oma/versions.yaml` to the new stack version and run `bash oma/build.sh check vX.Y.Z`.
+
+</Step>
+<Step>
+
+Merge the change to `main`.
+
+</Step>
+<Step>
+
+Tag that commit and push the tag:
+
+```sh
+git tag vX.Y.Z
+git push origin vX.Y.Z
+```
+
+</Step>
+</Steps>
+
+The tag runs [`release.yml`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/.github/workflows/release.yml):
+
+1. **darwin-build** calls `native-darwin.yml`, which builds the native macOS Agent on `macos-15-intel` (amd64) and `macos-15` (arm64).
+2. **build** runs on `ubuntu-24.04` (amd64) and `ubuntu-24.04-arm` (arm64). For each architecture it checks the pins, builds the Console image and the Linux Agent, and runs `bun oma/package.ts bundle-pair`. That writes the Linux and macOS bundles for the architecture, sharing one Console image. It then builds the CLI and runs a smoke install from the new Linux bundle (`tests/runtime/smoke-native.sh`).
+3. **release** uploads the bundles to R2 with `python3 oma/publish-release.py stack X.Y.Z DIR`, then creates the GitHub Release. The release notes link to the R2 bundles and their `.sha256` files instead of attaching them.
+
+## Cut a CLI release
+
+<Steps>
+<Step>
+
+Set `version` in `oma-cli/package.json` and `components.oma-cli.version` in `oma/versions.yaml` to the same new version. Run `bash oma/build.sh check` to confirm they match.
+
+</Step>
+<Step>
+
+Merge the change to `main`.
+
+</Step>
+<Step>
+
+Tag and push:
+
+```sh
+git tag oma-cli-vX.Y.Z
+git push origin oma-cli-vX.Y.Z
+```
+
+</Step>
+</Steps>
+
+The tag runs three workflows:
+
+- [`release-cli.yml`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/.github/workflows/release-cli.yml) builds on `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel` and `macos-15`. On each it checks the tag against `package.json`, runs `bun run typecheck` and `bun test`, builds `dist/oma`, checks `oma --version`, and packs `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` with `oma`, `LICENSE` and `LICENSE.omactl`. The release job writes `SHA256SUMS`, runs `python3 oma/publish-release.py cli X.Y.Z assets`, and creates a GitHub Release with `--latest=false`, so a CLI release never becomes the repository's Latest release.
+- `release-npm.yml` and `release-pypi.yml` publish the same binaries as the `openmarketing.agency` packages. See [Packages](/docs/developer/packages).
+
+## Where releases go
+
+Installs and upgrades read from R2 only. There is no fallback to GitHub Releases. The public base is `https://release.openmarketing.agency`, which is also the CLI's built-in default.
+
+| Channel | Index | Files for one version |
+| --- | --- | --- |
+| Stack | `versions/releases.json` | `versions/X.Y.Z/oma-vX.Y.Z-<os>-<arch>.tar.gz` and a `.sha256` file for each |
+| CLI | `oma-cli/versions/releases.json` | `oma-cli/versions/X.Y.Z/oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` and `SHA256SUMS` |
+
+[`oma/publish-release.py`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma/publish-release.py) does the upload:
+
+- It refuses to run unless every expected archive and checksum file exists and is not empty.
+- For stack bundles it checks each archive against its `.sha256` file.
+- Uploads are immutable: an object that already exists is never overwritten. A rerun accepts an existing object only when its SHA-256 and size match; otherwise it stops and asks for a new version. Files over 256 MiB upload in parallel parts.
+- After each upload it checks the public URL serves the object with the right size.
+- Only then does it add the version to `releases.json`, with a conditional write that retries on a concurrent change. Stack versions go in the index's `bundles` list; CLI versions go in `versions` and `darwin`.
+- `--platform OS/ARCH` publishes one platform only and records it under `bundlesByPlatform` (stack) or `versionsByPlatform` (CLI).
+
+[`oma/release-notes-base.sh`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma/release-notes-base.sh) picks the previous stable tag in the same channel that the new tag's commit can reach. The workflows pass it to `gh release create --notes-start-tag`, so stack notes compare with the last stack tag and CLI notes with the last CLI tag.
+
+## Repository settings
+
+Set these in the repository's GitHub Actions settings:
+
+| Name | Kind | Use |
+| --- | --- | --- |
+| `R2_BUCKET` | Secret | The release bucket. |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Secrets | R2 credentials with Object Read & Write on the bucket. |
+| `R2_ACCOUNT_ID` | Variable or secret | The Cloudflare account ID (32 hex characters). |
+| `R2_PUBLIC_URL` | Variable or secret | The public HTTPS base. For official releases, `https://release.openmarketing.agency`, not the S3 API endpoint. |
+
+The build steps pass `R2_PUBLIC_URL` to the build as `OMA_R2_PUBLIC_URL`, and tagged builds embed it in `oma`. Allow the index to revalidate instead of forcing a long CDN cache time. The npm and PyPI workflows need their own registry setup; see [Packages](/docs/developer/packages#registry-setup).
+
+## CI before a release
+
+`oma-ci.yml` runs on pull requests and pushes to `main`. `oma-cli.yml` runs when `oma-cli/` or the CLI workflows change. Both run on Linux amd64 only for now. `oma-ci.yml` has a manual run with `validate_native_artifacts` that builds and checks native Linux amd64 packaging without publishing. See [Testing](/docs/developer/testing).

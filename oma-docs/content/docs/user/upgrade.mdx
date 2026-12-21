@@ -1,0 +1,145 @@
+---
+title: Upgrade
+description: Upgrade the OMA stack and the oma CLI, and understand upgrade snapshots and automatic rollback.
+---
+
+OMA has two things to upgrade, with separate versions:
+
+- **The stack**: the Agent and the Console in your project folder. Upgrade it with `oma upgrade`.
+- **The CLI**: the `oma` binary. Upgrade it with `oma cli upgrade`, or with the package manager you installed it with (npm, pnpm, Yarn, Bun, Deno, pipx, uv or pip).
+
+Upgrading one does not upgrade the other.
+
+## See your versions
+
+| Command | Shows |
+| --- | --- |
+| `oma status` | The installed stack version, on its first line. Run it from the project folder. |
+| `oma versions` | Stable stack releases for this platform, newest first. |
+| `oma updates` | Whether a newer stack release is available. |
+| `oma --version` | The CLI version. |
+| `oma cli status` | The CLI version and the path of the binary you ran. |
+| `oma cli versions` | Stable CLI releases for this platform. |
+| `oma cli updates` | Whether a newer CLI release is available. |
+
+## Upgrade the stack
+
+From the project folder, as the account that owns the installation:
+
+```sh
+oma updates
+oma upgrade
+```
+
+`oma upgrade` installs the newest release. To pick one, pass its version: `oma upgrade X.Y.Z`. You can only move to a newer version. OMA refuses a downgrade with `Native upgrade must be newer than installed OMA X.Y.Z.`
+
+During the upgrade, OMA:
+
+1. Downloads and checks the new release.
+2. Stops the running core services: the Agent, the Console and Camofox.
+3. Takes a snapshot of the Agent and Console state in `.oma/backups/`.
+4. Configures the new release.
+5. Starts the services that were running before, and checks that they are ready.
+6. Switches the installation to the new version.
+
+If a step after the snapshot fails, OMA stops the new release, restores the snapshot, and starts the old release again. The command still exits with the original error.
+
+If the rollback itself fails, the error includes `rollback failed` and the snapshot path, and OMA does not restart the old release. Run `oma doctor` and see [Troubleshooting](/docs/user/troubleshooting#an-upgrade-failed).
+
+What else to expect:
+
+- The Console, the Agent and app management may be unavailable for a short time.
+- A stack that was stopped stays stopped. Run `oma start` afterwards.
+- Catalog apps, their data, Traefik and existing tunnels keep running. A rollback does not touch them either.
+- The upgrade keeps your applied hosting settings. Apply pending hosting changes separately.
+
+For an administrator-managed stack, run `sudo /usr/local/bin/oma upgrade`. If that stack was set up with an older systemd-based CLI, stop it with the old CLI first.
+
+## Snapshots
+
+Each upgrade copies the Agent and Console state into `.oma/backups/pre-<version>-<random>`, where `<version>` is the version you upgraded from. A first install makes a `pre-fresh-<random>` snapshot the same way. The snapshot includes `agent/`, `console/`, `keys/`, `config.yaml` and the installation's manifest files. It leaves out the uv package cache in `agent/cache/uv`, because OMA can rebuild it.
+
+If a rollback runs, the state of the failed release is kept in `.oma/backups/failed-<random>` so you can look at it.
+
+After each install or upgrade, OMA keeps the two newest `pre-` snapshots and the newest `failed-` folder, and deletes older ones. Snapshots hold a full copy of the Agent's data, so check free disk space before you upgrade.
+
+There is no command to roll back a finished upgrade. [VERIFY: whether a manual restore from `.oma/backups/pre-*` to an older release is supported, and the steps]
+
+Snapshots are not a backup. They live on the same disk as the installation. See [Data and backups](/docs/user/data-and-backups).
+
+## Upgrade offline
+
+Get the new bundle and its `.sha256` file as described in [Install offline](/docs/user/install#install-offline). If Camofox is on, its pinned image must already be in Docker. Then run, from the project folder:
+
+```sh
+oma upgrade --bundle /path/to/oma-vX.Y.Z-linux-amd64.tar.gz
+```
+
+## Upgrade the CLI
+
+Upgrading the CLI replaces only the binary. It does not restart or change the stack.
+
+### Standalone install
+
+Run the managed copy by its full path:
+
+```sh
+~/.local/bin/oma cli updates
+~/.local/bin/oma cli upgrade
+```
+
+To pick a version, pass it: `~/.local/bin/oma cli upgrade X.Y.Z`. The CLI downloads the archive and `SHA256SUMS`, checks the checksum, checks that the new binary reports the expected version, then replaces `~/.local/bin/oma`.
+
+If you run `oma cli upgrade` from any other copy, it stops with `Run ~/.local/bin/oma cli upgrade, or install it first with ./oma cli install.` (with your real home path).
+
+For an administrator-managed CLI, run `sudo /usr/local/bin/oma cli upgrade`.
+
+### Package managers
+
+Upgrade with the tool you installed with. `oma cli upgrade` does not manage these installs.
+
+```sh title="npm"
+npm install -g openmarketing.agency@latest
+```
+
+```sh title="pnpm"
+pnpm add -g openmarketing.agency@latest
+```
+
+```sh title="Yarn 1 (classic)"
+yarn global add openmarketing.agency@latest
+```
+
+```sh title="Bun"
+bun update -g openmarketing.agency
+```
+
+```sh title="Deno"
+deno install -g -A -f -n oma npm:openmarketing.agency@X.Y.Z
+```
+
+```sh title="pipx"
+pipx upgrade openmarketing.agency
+```
+
+```sh title="uv"
+uv tool upgrade openmarketing.agency
+```
+
+```sh title="pip (inside your virtual environment)"
+pip install -U openmarketing.agency
+```
+
+For Deno, give the new version: Deno keeps the version it resolved when you first installed, even with `@latest`. Find the current version on the [CLI release index](https://release.openmarketing.agency/oma-cli/versions/releases.json).
+
+pnpm may not install a version published very recently, because of its minimum release age setting. Run the command again later.
+
+### Old Linux CLI binaries
+
+Older Linux amd64 CLI binaries can't find platform-specific releases by themselves. To move past one:
+
+1. Download the new archive and `SHA256SUMS` from its GitHub Release, check the checksum, and extract it.
+2. Run `oma cli uninstall` with the old binary.
+3. Run `./oma cli install` with the new one, as the same account and with the same privileges as before.
+
+This replaces only the CLI. After that, `oma cli upgrade` works again.

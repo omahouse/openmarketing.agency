@@ -1,0 +1,163 @@
+---
+title: Agent development
+description: Work on OMA Agent, the Hermes Agent fork in oma-agent/, and the CAPTCHA solver in oma-captcha/.
+---
+
+`oma-agent/` is OMA Agent, OMA's fork of [Hermes Agent](https://github.com/NousResearch/hermes-agent). It is a Python project. It runs the AI agents: one Hermes profile per role, the Kanban boards they share, the chat channels and the private API the Console calls. `oma-captcha/` is a separate Python project the agents use to clear CAPTCHAs; it is covered [at the end of this page](#oma-captcha).
+
+For how the Agent fits with the CLI and Console, see [Architecture](/docs/developer/architecture).
+
+## How the Agent runs in OMA
+
+The Agent runs natively on the host, not in Docker. The `oma` supervisor starts three services from the prepared runtime and checks their health:
+
+| Service | Command | Default port | Log |
+| --- | --- | --- | --- |
+| Gateway | `hermes gateway run` (Runs API and chat channels) | `18642` | `oma logs gateway` |
+| Kanban | `hermes serve` (task boards) | `19119` | `oma logs kanban` |
+| Workspace | `hermes --run-module hermes_cli.oma_workspace.server` | `18643` | `oma logs workspace` |
+
+Each service requires a token. OMA creates these credentials and gives the Console read-only copies. The default ports are set in `oma-cli/src/native-compose.ts`. Change them with `ports.gateway`, `ports.dashboard` and `ports.workspace` in `.oma/config.yaml` ([Config reference](/docs/user/config-reference)).
+
+In a checkout, the runtime lives in `.oma/agent-runtime/releases/<version>/oma-agent/` and the Agent's mutable state (its Hermes home, profiles, campaigns) lives under `.oma/agent/`.
+
+## Where OMA's code lives
+
+Most of `oma-agent/` is upstream Hermes. OMA's own work is concentrated in a few places:
+
+| Path | What it holds |
+| --- | --- |
+| `hermes_cli/oma_workspace/` | The private Workspace API the Console calls (`server.py`), plus brands, channels, apps, external MCP servers, previews, schedules and other workspace records. |
+| `hermes_cli/oma_campaigns/` | Campaigns: install and sync, lifecycle, admission, publications, analytics, directory listings, launches, blockers and the CAPTCHA bridge (`captcha.py`). |
+| `hermes_cli/oma_maintenance.py`, `hermes_cli/oma_maintenance_slot.py`, `hermes_cli/data/profiles/maintenance/` | The Maintenance agent and its starter profile. |
+| `gateway/oma_*.py` | OMA alerts and actions in chat channels (`oma_notifications.py`, `oma_alert_actions.py`, `oma_chat_delivery.py`, `oma_chat_notes.py`). |
+| `oma-bundle/skills/` | The skills OMA ships. `skills/oma/` holds the default agent's `oma-*` skills; other folders hold analytics, SEO, marketing, social media, writing, video and UI skills. See `oma-bundle/README.md` for sources and licenses. |
+| `oma-bundle/skills/oma/oma-campaigns/plays/` | The reference plays. See [Writing plays](/docs/developer/writing-plays). |
+| `OMA_FORK_CHANGES.md` | How the fork's profiles, toolsets, skills, approvals and campaigns differ from upstream. |
+| `OMA_CAMPAIGN_ANALYTICS_API.md` | The campaign analytics routes on the Workspace API and the Console. |
+
+The upstream core is in `run_agent.py`, `agent/`, `model_tools.py`, `toolsets.py`, `tools/`, `gateway/`, `plugins/`, `cron/`, `cli.py` and `hermes_cli/`. Long-form developer docs for it are in `website/docs/developer-guide/`.
+
+### Read the area's AGENTS.md first
+
+`oma-agent/AGENTS.md` has the rules for the whole project. Each area adds its own:
+
+| Area | Read |
+| --- | --- |
+| `run_agent.py`, `agent/` | `agent/AGENTS.md` |
+| `cli.py`, `hermes_cli/` | `hermes_cli/AGENTS.md` |
+| `gateway/` | `gateway/AGENTS.md` |
+| `tools/`, `toolsets.py`, `model_tools.py` | `tools/AGENTS.md` |
+| `plugins/` | `plugins/AGENTS.md` |
+| `tui_gateway/` | `tui_gateway/AGENTS.md` |
+| `skills/`, `optional-skills/` | `skills/AGENTS.md` |
+| `cron/`, Kanban | `cron/AGENTS.md` |
+| `tests/` | `tests/AGENTS.md` |
+| `pm/`, `pyproject.toml` | `pm/AGENTS.md` |
+| `hermes_platform/` | `hermes_platform/AGENTS.md` |
+
+## Try a change in the OMA stack
+
+The dev stack runs the Agent from a prepared runtime, not from your source tree. Agent edits do not reload on their own.
+
+<Steps>
+<Step>
+Stop the dev stack (Ctrl+C in `make dev`, or `./oma-cli/dist/oma stop`).
+</Step>
+<Step>
+Rebuild the runtime from your checkout:
+
+```sh
+make dev-install
+```
+
+This builds a fresh runtime with uv and Python 3.14, using the locked `oma/` tooling project. It keeps your dev workspace, Console data, settings and credentials. If the build fails, the previous runtime stays in place.
+</Step>
+<Step>
+Start the stack again with `make dev`, then check `./oma-cli/dist/oma logs workspace` (or `gateway`, `kanban`, `agent`).
+</Step>
+</Steps>
+
+[Dev environment](/docs/developer/dev-environment) covers the full setup.
+
+To re-sync one installed campaign with a specific Hermes launcher, use the `just` recipe from `oma-agent/`. The launcher path must be absolute:
+
+```sh
+just sync-campaign <campaign-id> /absolute/path/to/hermes
+```
+
+## Work on the Agent on its own
+
+For changes you can test without the full stack, use the Hermes developer environment in `oma-agent/`. Pick a separate `HERMES_HOME` and `HERMES_RUNTIME_DIR` first, so you don't touch real data. Then:
+
+```sh
+cd oma-agent
+source ./activate
+hermes --version
+```
+
+`./activate` provisions and activates the environment. Inside it, `hermes` runs this checkout. `deactivate` restores your shell. `CONTRIBUTING.md` and `website/docs/reference/package-management.md` describe the environment in detail.
+
+Tests need their own interpreter:
+
+```sh
+python -m pm.build_env --source . --out .venv --group dev --group test
+```
+
+The output directory must not exist yet. The test runner finds `.venv` on its own; for an environment elsewhere, set `HERMES_PYTHON` to its interpreter.
+
+## Check your changes
+
+From `oma-agent/`:
+
+```sh
+python scripts/check                         # every blocking lint check CI runs (or: just check)
+scripts/run_tests.sh tests/hermes_cli/       # tests for one area (or: just test <paths>)
+scripts/run_tests.sh                         # the full suite (or: just test-all)
+```
+
+- Always use `scripts/run_tests.sh`, never bare `pytest`. It clears credentials, points `HERMES_HOME` at a temporary directory and runs each test file in its own process.
+- Tests for OMA's code are mostly in `tests/hermes_cli/test_oma_*.py`, plus `tests/gateway/test_oma_notifications.py` and `tests/plugins/platforms/`.
+- `python scripts/check --install-hook pre-push` runs the checks on every push.
+- For JavaScript workspaces, use `just check-js` and `just test-js`.
+
+CI runs the OMA alert and channel tests on every pull request. See [Testing](/docs/developer/testing).
+
+## Rules for Agent changes
+
+From `oma-agent/AGENTS.md` and the root `AGENTS.md`. Read both in full.
+
+- **Keep built behaviour.** The CAPTCHA solver, browser automation that signs in and fills forms for the owner, and the publishing and approval flows were built on purpose. Don't remove, turn off or weaken them. Raise concerns in the PR instead.
+- **Prompt caching is sacred.** Don't change past context, toolsets, memories or the system prompt in the middle of a conversation. Context compression is the one exception.
+- **Keep the core small.** Prefer, in order: extend existing code, a CLI command plus a skill, a service-gated tool, a plugin, an MCP server. Add a new core tool only when nothing else works.
+- **Plugins never touch core files**, and core never imports a specific bundled plugin.
+- **Never hardcode `~/.hermes`.** Use `get_hermes_home()` for paths and `display_hermes_home()` for text.
+- **`.env` is for secrets only.** Behaviour goes in `config.yaml`. Don't add `HERMES_*` environment variables for non-secret settings.
+- **Pin dependencies with upper bounds.** After you edit `pyproject.toml`, run `hermes pm lock` and commit `uv.lock` with it. Don't change Hermes environments with raw `pip` or `uv`.
+- **Ship docs with config.** A new config key or slash command needs its docs in the same change.
+- **Tests check behaviour,** never write to `~/.hermes/`, and cover one or two invariants per fix.
+- **Skills** follow the authoring standards in `skills/AGENTS.md`, which a test enforces.
+
+## oma-captcha
+
+`oma-captcha/` is OMA's CAPTCHA solver. When a campaign agent meets a human check on a page it is working in, such as a directory sign-up form, it runs the solver from its terminal. The solver finds every check on that page in OMA's own browser (Camofox), clears it there and prints a JSON report that tells the agent what to do next.
+
+How it fits:
+
+- Agents call it through `hermes --run-module hermes_cli.oma_campaigns captcha solve --url <site>`.
+- `make dev-install` builds its environment in `.oma/captcha-venv` and fetches its speech model into `.oma/captcha-models`. The solver is optional: if it can't be prepared, setup prints a warning and agents clear checks without it.
+- A Camofox plugin in `camofox-plugin/oma-captcha/` runs inside the browser server so the solver can reach cross-origin frames. The CLI mounts it read-only into the Camofox container and sets `OMA_CAPTCHA_PLUGIN=1`. It sits behind Camofox's API key.
+
+Source layout: `src/oma_captcha/` holds the command (`cli.py`), detection (`detect.py`), the solving loop (`engine.py`), offline readers for text and audio (`readers.py`, `audio.py`), the vision model client (`vision.py`), the browser client (`browser.py`) and one solver per kind in `solvers/`. Tests are in `tests/`.
+
+To develop it:
+
+```sh
+cd oma-captcha
+uv sync                                    # creates the environment
+uv run pytest -q                           # detection, readers, engine (simulated browser)
+node --test camofox-plugin/oma-captcha     # the Camofox plugin
+uv run oma-captcha doctor --fetch-models   # checks browser, plugin, model, OCR and speech
+```
+
+`oma-captcha/README.md` lists the checks it covers, how each is cleared and its limits.

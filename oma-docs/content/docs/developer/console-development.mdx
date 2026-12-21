@@ -1,0 +1,139 @@
+---
+title: Console development
+description: Work on OMA Console, the Next.js app and API in oma-console/.
+---
+
+`oma-console/` is OMA Console: the web app people use to run OMA, and its API. It is a Next.js 16 app on React 19 with its own SQLite database. It stores only what the Console owns, such as the account, sessions, MCP integrations and saved page layouts. Everything the agents own (brands, campaigns, tasks, publications, analytics) stays in the Agent, and the Console reads and writes it through the Agent's private Workspace API. For the big picture, see [Architecture](/docs/developer/architecture).
+
+In an installed stack the Console runs in Docker as a non-root user. It does not mount the Docker socket.
+
+<Callout type="warn">
+This Next.js version has breaking changes from older releases. Before you write code, read the relevant guide in `oma-console/node_modules/next/dist/docs/` and heed deprecation notices. `next dev` writes this rule into `oma-console/AGENTS.md`; commit that block with your work instead of removing it.
+</Callout>
+
+## Source layout
+
+| Path | What it holds |
+| --- | --- |
+| `app/(console)/(workspace)/` | The signed-in pages: `home`, `dashboard`, `campaigns`, `approvals`, `calendar`, `brand`, `history`, `previews`, `settings`, `workspace`. |
+| `app/(console)/@conversation/` | The chat panel, a parallel route shown beside each workspace page. |
+| `app/login`, `app/register`, `app/agent-setup`, `app/onboarding` | Sign-in, first-run setup and project onboarding. |
+| `app/apps`, `app/incidents`, `app/tasks`, `app/external-mcps` | Catalog apps, incidents and Maintenance, task boards and external MCP servers. |
+| `app/api/` | Route handlers the Console's own pages call. They check the session through `lib/dal.ts`. |
+| `app/api/v1/[...segments]` | The versioned bearer-token API for external clients. |
+| `app/docs`, `app/openapi.json`, `app/openapi.yaml` | The API reference (Swagger UI) and its OpenAPI document. |
+| `app/health`, `app/health/ready` | Health probes. |
+| `app/preview-files`, `app/static` | Sandboxed previews (signed link token) and files agents publish for anyone with the link. |
+| `components/` | React components. `components/ui/` holds the shadcn/ui components. |
+| `lib/` | Shared helpers and the OpenUI component libraries (`document-library.tsx`, `plan-library.tsx`, `chat-library.tsx`, `reply-library.tsx`, `analytics-library.ts`). |
+| `lib/server/` | Server-only code: the Workspace API client, the control-plane API, identity, integrations, settings. |
+| `lib/db/index.ts` | Opens the SQLite database, creates the schema and runs migrations. |
+| `proxy.ts` | Sign-in redirects (Next.js 16 renamed `middleware.ts` to `proxy.ts`). |
+| `scripts/` | Startup scripts, the owner bootstrap and the OpenUI spec generators. |
+| `tests/` | Node test runner tests and the routing smoke test. |
+| `Dockerfile`, `compose.dev.yaml` | The Console image and the Console-only dev setup. |
+
+## How a request flows
+
+- **Pages and server actions** call `lib/dal.ts`, which checks the session, then `lib/backend.ts`. `backend.ts` calls the control plane (`lib/server/control-plane.ts`) in-process, without HTTP.
+- **External clients** reach the same control plane at `/api/v1/`. It serves `auth`, `users` and `mcp-integrations`. `lib/server/openapi.ts` describes these routes for `/docs`.
+- **Agent data** goes through `lib/server/agent-workspace.ts`. It validates each request and sends it to the Agent's Workspace API at `OMA_WORKSPACE_URL` with a bearer token from `OMA_WORKSPACE_API_KEY_FILE` (or `OMA_WORKSPACE_API_KEY`). The token must be 64 hex characters. When the Workspace API can't be reached, the Console answers 503 with "Couldn’t reach the agent workspace. Check that oma-agent is running." The CLI sets these variables for you in the full stack; the Workspace API listens on port `18643` by default.
+- **The database** is `oma.sqlite` in `OMA_DATA_DIR` (default `data/`). `lib/db/index.ts` creates the schema on first use and migrates older databases.
+
+`proxy.ts` only does optimistic redirects. It is not the authorization boundary: `lib/dal.ts` checks every protected read against the API. Paths are protected unless `proxy.ts` lists them as public, so a new page is private by default.
+
+### Owner bootstrap
+
+`scripts/owner-bootstrap.ts` is a host-only entry point, not an HTTP route. The CLI runs it with `docker exec` for `oma register`, `oma reset-password` and `oma configure-agents`. It is compiled for plain Node with `tsconfig.owner-bootstrap.json`. Files it imports, such as `lib/server/agent-workspace.ts`, must use relative imports, not the `@/` alias.
+
+## Run the Console in development
+
+Pick the mode that fits your change.
+
+| Mode | Command | Agent | Data |
+| --- | --- | --- | --- |
+| Full stack | `make dev` (from the repository root) | Yes | The checkout's `.oma/` |
+| Console only, in Docker | `make dev-console` (from the repository root) | No | `OMA_CONSOLE_DATA`, default `.oma/console-only/` |
+| Console only, native | `npm run dev` (from `oma-console/`) | No | `oma-console/data/` |
+
+All three reload when you edit Console source. Open [http://localhost:3000](http://localhost:3000) unless you changed the port.
+
+**Full stack.** `make dev` builds a dev image for your user (`oma-console:dev-<uid>-<gid>`) and syncs your source into it with Compose Watch. Use this mode for anything that needs the Agent: onboarding, campaigns, chat, approvals. [Dev environment](/docs/developer/dev-environment) has the setup.
+
+**Console only, in Docker.** `make dev-console` runs `oma-console/compose.dev.yaml`. It binds to `OMA_BIND_ADDRESS` (default `127.0.0.1`) and `OMA_CONSOLE_PORT` (default `3000`). Changes to `package.json`, `package-lock.json`, `Dockerfile` or `.dockerignore` rebuild the image.
+
+**Console only, native.** Use Node.js 24 and npm:
+
+```sh
+cd oma-console
+npm ci
+npm run dev
+```
+
+Optional settings go in `oma-console/.env.local`; use `.env.example` as a reference. It lists `OMA_DATA_DIR`, `OMA_APP_URL`, `OMA_COOKIE_SECURE`, `OMA_REGISTRATION_ENABLED`, `OMA_DOCS_ENABLED` and `OMA_CORS_ORIGINS`. See [Environment variables](/docs/user/environment-variables) for what each one does.
+
+In both Console-only modes there is no Workspace API, so pages that need the Agent show an error. Sign-in and registration still work.
+
+## Build the image
+
+From the repository root:
+
+```sh
+make build-console
+```
+
+Or from `oma-console/`:
+
+```sh
+docker build -t oma-console:local .
+```
+
+The Dockerfile uses only `oma-console/` as its build context. It starts from `node:24-slim` and has four stages: `oma-tooling` (dependencies; also used by `compose.dev.yaml`), `oma-dev` (the dev image, owned by your UID and GID), `oma-build` (`npm run build`) and `oma-runtime` (the Next.js standalone server, running as `node`). Release image pins are in `oma/versions.yaml`; see [Releases](/docs/developer/releases).
+
+## Check your changes
+
+From `oma-console/`:
+
+```sh
+npm test
+npm run lint
+npm run typecheck
+npm run build
+```
+
+- `npm test` runs every `tests/*.test.ts` with the Node test runner, one file at a time. Database tests create their own SQLite files in a temporary directory. To run one file:
+
+  ```sh
+  node --import tsx --test tests/agent-setup.test.ts
+  ```
+
+- `npm run typecheck` runs `next typegen` first, then checks the app and the owner bootstrap.
+- CI also runs the routing smoke test after the build, against a production server and a dev server:
+
+  ```sh
+  node tests/console-routing.smoke.mjs
+  node tests/console-routing.smoke.mjs --dev
+  ```
+
+See [Testing](/docs/developer/testing) for the checks across the whole repository.
+
+## Design and OpenUI
+
+- Use the Radix-based shadcn/ui components in `components/ui/` for controls and surfaces. `components.json` configures the registry aliases.
+- `public/oma-brand.css` defines the OMA palette and the self-hosted Figtree font. `app/globals.css` maps the palette to Tailwind's tokens.
+- Use Harbor Blue for primary actions, green for progress and amber for decisions that need attention.
+- Some pages are laid out by an agent with OpenUI. Each library has a spec file the agent reads, in `lib/server/*-library.spec.json`. After you change a library, regenerate its spec from `oma-console/`:
+
+  ```sh
+  node --import tsx scripts/generate-document-spec.mjs
+  node --import tsx scripts/generate-plan-spec.mjs
+  ```
+
+  There are matching generators for the `analytics`, `chat` and `reply` libraries.
+
+## Rules for Console changes
+
+- Follow the root [`AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/AGENTS.md): change only what your task asks for, and keep built behaviour such as the publishing and approval flows as it is.
+- Keep agent-owned data in the Agent. Read and write it through the Workspace API, not new SQLite tables.
+- Put server-only code in `lib/server/`. Route handlers stay thin and call into it.
+- Add a public page to the list in `proxy.ts` only when it must work before sign-in.

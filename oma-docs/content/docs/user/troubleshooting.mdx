@@ -1,0 +1,173 @@
+---
+title: Troubleshooting
+description: Check OMA's health, read its logs, and fix the most common install and runtime failures.
+---
+
+Run every command on this page from the project folder, as the account that owns the installation. For an administrator-managed stack, use `sudo /usr/local/bin/oma` in place of `oma`.
+
+## Check health
+
+Start with these three commands:
+
+```sh
+oma status
+oma doctor
+oma logs agent
+```
+
+### `oma status`
+
+`oma status` prints the stack version and whether it is ready, then one line per service: `agent`, `gateway`, `kanban`, `workspace`, `console`, and `camofox` if you turned it on. If you use a public hosting mode, it also shows `ingress`. Each line shows the service state and, in brackets, its health.
+
+If OMA is not installed in this folder, it prints `OMA is not installed. Run oma install.` Check that you are in the right folder.
+
+### `oma doctor`
+
+`oma doctor` runs the same checks as `oma status`, plus:
+
+- the state of the credentials the Console uses: each `Credential` line should say `ok`
+- the tunnel connector, if you use one
+- the number of open incidents and incidents waiting for delivery
+- whether the Maintenance agent is on
+
+`oma doctor` exits with code 1 when the stack is not ready, so you can use it in scripts. Both commands accept `--output json`:
+
+```sh
+oma doctor --output json
+```
+
+## Read logs
+
+`oma logs <target>` prints the last 100 lines of a service's log. Add `--follow` (or `-f`) to keep watching.
+
+| Target | What it shows |
+| --- | --- |
+| `agent` | The supervisor log and the logs of the Gateway, Kanban and Workspace services. |
+| `gateway` | The Agent Gateway only. |
+| `kanban` | The Kanban (task board) service only. |
+| `workspace` | The Workspace API only. |
+| `console` | The Console container. |
+| `camofox` | The Camofox browser container. |
+
+```sh
+oma logs agent --follow
+oma logs console --follow
+```
+
+The log files themselves are in `.oma/logs/`. The supervisor writes to `.oma/logs/oma-supervisor.log`.
+
+If the Agent never started, `oma logs agent` says `No native agent logs yet. Run oma start agent.`
+
+## Check incidents
+
+OMA records health problems as incidents, even when the Agent or Console is down. Read them from the host:
+
+```sh
+oma incidents list
+oma incidents list --output json
+```
+
+Each line shows the incident ID, its state, the affected service, the reason, and its task or delivery state. If there are more, the output ends with the command for the next page. See [Incidents and maintenance](/docs/user/incidents-and-maintenance) for what OMA does with them.
+
+## Restart one part
+
+You can start, stop or restart one part of the stack:
+
+```sh
+oma restart agent
+oma restart console
+```
+
+The targets are `agent`, `console` and `camofox`. Without a target, the command acts on the whole stack. A full `oma stop` also stops hosted apps and Traefik. To watch a stopped stack start in the foreground, run `oma start --foreground`; Ctrl+C then stops it.
+
+## Common problems
+
+### Docker is missing or not reachable
+
+OMA does not install Docker. It needs the local, rootful Docker Engine with Compose v2.
+
+- `Docker CLI not found at /usr/bin/docker` or `Docker socket not found at /var/run/docker.sock`: install Docker Engine from Docker's apt or dnf repository and start it. On systemd hosts, run `sudo systemctl start docker`.
+- `Your account (UID ...) does not have permission to access Docker`: an administrator must give your account Docker access, for example by adding it to the `docker` group. Then check `docker info` without `sudo` in a new login session.
+- `Native OMA requires the local rootful Docker socket, not a remote or rootless context.`: unset `DOCKER_HOST` and `DOCKER_CONTEXT`, then retry.
+- `Installed OMA requires a local rootful Docker engine on linux/...`: the engine runs rootless or on a different CPU architecture than the host.
+
+On Linux, OMA also names unsupported setups it finds: snap-packaged Docker, Docker Desktop for Linux, rootless Docker and Podman. Follow the advice in the message. For example, for Docker Desktop for Linux, use Docker Engine and run `docker context use default`.
+
+For Mac-specific Docker errors, see [macOS](/docs/user/macos).
+
+### Python is too old (Linux)
+
+`OMA native release extraction requires host Python 3.12 or newer.` The message lists the interpreters it found. Install `python3.12` or newer so it is on your `PATH`, then run `oma install` again.
+
+### The project folder is refused
+
+- `Unsafe OMA project directory: <path>. Use a directory owned by your account and not writable by group or others.`: the project folder, or one of its parents, is shared. Fix the permissions, or use a folder in your home.
+- `Expected a private .oma directory owned by your account at <path> (0700).`: `.oma` belongs to another account or has the wrong mode. Run OMA as the account that owns it.
+- `This OMA installation belongs to a regular user. Run stack commands as that user without sudo.`: you used `sudo` on a user-owned stack. Run the command without `sudo`.
+
+### OMA is already installed, or an old install is in the way
+
+- `OMA X.Y.Z is installed. Use oma upgrade.`: use `oma upgrade`. See [Upgrade](/docs/user/upgrade).
+- `An uninstalled OMA stack has retained data at <path>.`: this folder holds data from `oma uninstall`. Restore it as described in [Uninstall](/docs/user/install#uninstall), or use a different folder.
+- `Docker-agent installations are no longer supported.`: the folder holds an old Docker-based install. Use a new folder. OMA does not change the old data.
+
+### Downloads time out
+
+`Timed out: ... Check this host's connection to the OMA release server, or use a verified offline bundle.` The host must reach `https://release.openmarketing.agency`. If it can't, use an [offline bundle](/docs/user/install#install-offline).
+
+### A port is already in use
+
+- `Native OMA console port 3000 is already in use.`: another program uses the port. Find it and stop it, or give OMA a different port.
+- `An unmanaged process owns an OMA agent port.`: often an older OMA install. Stop it with its original CLI.
+
+To change ports, edit the `ports` section of `.oma/config.yaml`, then run `oma stop`, `oma reconfigure` and `oma start`. See [Ports](/docs/user/install#ports).
+
+### The Agent is not ready
+
+`OMA agent is not ready. Run oma doctor or oma restart agent.` Read `oma logs agent`, then try `oma restart agent`.
+
+`The console could not reach or authenticate to a native OMA service. Run oma doctor.` Run `oma doctor`. If a `Credential` line shows something other than `ok`, such as `missing-copy`, stop OMA and run `oma reconfigure`, which repairs missing Console credential copies:
+
+```sh
+oma stop
+oma reconfigure
+oma start
+```
+
+### The Console loads after a reboot, but nothing works
+
+Docker restarts the Console container by itself, but not the Agent. Run `oma start`, then set up [auto-start](/docs/user/auto-start) so it doesn't happen again.
+
+### You forgot the Console password
+
+Run `oma reset-password` while the Console is running. See [Reset the Console password](/docs/user/data-and-backups#reset-the-console-password).
+
+### An upgrade failed
+
+If an upgrade fails after OMA has taken its snapshot, OMA restores the snapshot and starts the old release again. Check with `oma status` that the old version is running, then read `oma logs agent` for the cause.
+
+If the error says `rollback failed`, OMA did not restart the old release. The message gives the snapshot path in `.oma/backups/`. Run `oma doctor` and keep the snapshot and any `failed-` folder until the problem is fixed. See [Snapshots](/docs/user/upgrade#snapshots).
+
+### The `oma` command is not found
+
+A standalone install puts `oma` in `~/.local/bin`. If that is not on your `PATH`, add it:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Add the line to your shell startup file to keep it.
+
+### `oma cli upgrade` refuses to run
+
+It only upgrades the standalone copy, and only when you run that copy. Run `~/.local/bin/oma cli upgrade`. If you installed with a package manager such as npm, pnpm, Bun, pipx or uv, upgrade with that tool. See [Upgrade the CLI](/docs/user/upgrade#upgrade-the-cli).
+
+## Get more help
+
+When you report a problem, include:
+
+- the output of `oma doctor --output json`
+- the output of `oma --version`
+- the relevant lines from `oma logs agent` or `oma logs console`
+
+Remove any keys, tokens, email addresses and domain names you don't want to share. Open an issue on [GitHub](https://github.com/openmarketing-agency/openmarketing.agency/issues).

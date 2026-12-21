@@ -1,0 +1,113 @@
+---
+title: Models and tools
+description: Choose the model your agents use, connect apps through Composio or your own MCP servers, and turn on the agent browser.
+---
+
+OMA uses your own model key and your own tool accounts. Keys are stored in the agents' profile files on your server. The Console does not keep them.
+
+## Choose the model
+
+You pick a model the first time you sign in. To change it later, open **Settings → Agents**.
+
+The panel **Default and maintenance agents** shows the model each built-in agent uses. The default agent does the work. The maintenance agent works on host problems in the background. Both use the model you set here, and every campaign uses it unless you give the campaign its own.
+
+Under **Model**, set:
+
+- **Provider**: the list comes from your OMA Agent. It includes providers such as OpenRouter, custom OpenAI-compatible endpoints, and providers that use an account sign-in instead of a key.
+- **Model ID**: pick a model from the list, or choose **Other model ID…** and type one. **Refresh models** reloads the list.
+- **Provider base URL**: shown when the provider needs it, for example a custom endpoint. Leave it blank for the provider's standard endpoint.
+- **Provider API key**: leave it blank to keep the saved key.
+- **Reasoning effort**: from **None** up to **Ultra**, or **Provider default**.
+- **Speed**: **Standard**, or a faster tier if the model offers one. Faster speeds cost more per token.
+
+Select **Save changes**. OMA syncs both agents and shows **Saved to both agents**.
+
+### Use a Claude subscription
+
+If you pick Anthropic, you can use your Claude Pro or Max plan instead of an API key. This needs extra usage credits on your Claude plan.
+
+1. Install Claude Code on your computer.
+2. Run `claude setup-token` and sign in.
+3. Copy the token it prints. It starts with `sk-ant-oat`.
+4. Paste it into the key field and save.
+
+### Use a different model for one campaign
+
+1. Open the campaign and select the **Setup** tab.
+2. Under **Model**, select **Change**.
+3. Pick the provider and model. Enter a **Model API key** if the model needs one.
+4. Select **Save model**.
+
+To go back, select **Use the workspace model**.
+
+## Connect apps through Composio
+
+[Composio](https://composio.dev) lets the agents use apps such as Gmail, Search Console, LinkedIn, X, Reddit and YouTube. It is optional. Skip it if you only use apps on your own host or your own MCP servers.
+
+1. Open **Settings → Agents** and find **Composio tools**.
+2. Enter your **Composio API key**. It starts with `ak_` or `ck_`.
+3. Enter the **MCP endpoint**, for example `https://connect.composio.dev/mcp`.
+4. Select **Save changes**.
+
+You sign in to each app on Composio's own site. OMA links you there from a campaign's tools when an app needs it.
+
+## Connect a campaign's tools
+
+Each campaign lists the tools it needs in **Setup → Connections**. Each tool shows its status: **Connected**, **Needs attention**, **Not connected** or **Not used**.
+
+- Select **Connect** to take the next step. It says **Reconnect** when a saved connection stopped working.
+- For a Composio app, sign in on Composio, then come back. The list checks again when you return to the tab. You can also select **I’ve signed in · Check again**.
+- Select **Other ways to connect** or **Manage** to choose where the tool comes from, or to remove it:
+  - **OMA-managed (Local)**: an app OMA runs on your host, such as WordPress. See [apps](/docs/user/apps).
+  - **Composio**: an app account you connected in Composio.
+  - **External MCP**: one of your own MCP servers.
+  - **No connection**: the campaign does not use this tool.
+- Select **Add tool** to give the campaign a tool it does not list yet.
+
+Changes reach the agents automatically. If the Console shows **Sync tools**, select it to apply saved connections now.
+
+A campaign cannot start until its required tools are connected.
+
+OMA does not connect a tool by itself. If an account is already connected in another campaign, OMA offers to reuse it, and you confirm.
+
+## Add your own MCP servers
+
+Use **External MCPs** in the rail to add your own MCP server.
+
+1. Enter a **Name**. This name shows in each campaign's tool list.
+2. Enter the **MCP URL**. It must be a public HTTPS address on port 443, with no query string or password in it.
+3. Under **Authentication**, choose headers (an API key or token, or none) or OAuth sign-in with the service.
+4. Select **Add External MCP**. For OAuth, then select **Authorize**.
+5. Select **Test discovery** to check the server. This lists its tools and never calls one.
+
+The default agent gets every External MCP you add. To give one to a campaign, choose it by name in the campaign's **Setup → Connections**.
+
+Select **Revoke** to remove a server. Campaigns that use it lose access.
+
+<Callout type="warn">
+Agents can call an External MCP's tools with the permissions of the account behind it. Writes through an MCP server do not go through OMA's publication approval.
+</Callout>
+
+Adding External MCPs needs a native OMA installation. If the page says registration is unavailable, your install does not support it.
+
+## Turn on the agent browser
+
+For sites with no API, the agents use a browser to sign in, fill in forms and read pages. Camofox is a full browser that gets past most bot checks. Without it, the agents use a plain headless browser that more sites block. OMA recommends Camofox.
+
+To turn it on in the Console:
+
+1. Open **Settings → Agents** and find **Agent browser**.
+2. Select **Turn on the browser**.
+3. Read the steps OMA will take, then select **Confirm**.
+
+Running agent work may stop while the services restart.
+
+You can also use the CLI on your host:
+
+```sh
+oma camofox enable
+oma camofox status
+oma camofox disable
+```
+
+When Camofox is on, you can watch its tab in **Approvals**, for example to clear a CAPTCHA. Camofox listens on a loopback port, `9377` by default. See the [config reference](/docs/user/config-reference) to change it.

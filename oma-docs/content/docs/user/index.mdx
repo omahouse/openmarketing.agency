@@ -1,0 +1,119 @@
+---
+title: What OMA is
+description: Open Marketing Agency is an open-source marketing agency that runs on your own server, with your own model key.
+---
+
+Open Marketing Agency (OMA) plans and runs marketing campaigns for your product. You give it your website or your GitHub repo. It studies your product, your market and the places where your buyers talk. Then it proposes a plan, and after you confirm it, it runs the work as campaigns and reports what changed.
+
+OMA runs on your own server. It uses your own model key, and your data stays in the folder where you installed it.
+
+<Callout type="warn">
+  OMA is in active development. Features and setup steps can change between releases.
+</Callout>
+
+## Install
+
+Get the `oma` CLI with any one of these. They all install the same binary.
+
+**From npm.** These need Node.js 18 or later on `PATH`, except Deno:
+
+```sh title="npm"
+npm install -g openmarketing.agency
+```
+
+```sh title="pnpm"
+pnpm add -g openmarketing.agency
+```
+
+```sh title="Yarn 1 (classic)"
+yarn global add openmarketing.agency
+```
+
+```sh title="Bun"
+bun add -g openmarketing.agency
+```
+
+```sh title="Deno"
+deno install -g -A -n oma npm:openmarketing.agency
+```
+
+**From PyPI:**
+
+```sh title="pipx"
+pipx install openmarketing.agency
+```
+
+```sh title="uv"
+uv tool install openmarketing.agency
+```
+
+```sh title="pip (inside a virtual environment)"
+pip install openmarketing.agency
+```
+
+**As a standalone download:** [download a release](/docs/user/install#download-a-standalone-release), check it, then run `./oma cli install`.
+
+[Get the CLI](/docs/user/install#get-the-cli) has the details of each.
+
+Then install and start OMA in a folder of its own, and open `http://localhost:3000`:
+
+```sh
+mkdir -p ~/oma && cd ~/oma
+oma install
+oma start
+```
+
+You need Docker Engine with Compose v2 and an API key for a model. The [quickstart](/docs/user/quickstart) walks through it, and [Install](/docs/user/install) covers the requirements, a standalone download and a dedicated account.
+
+## How it works
+
+1. **Paste a link.** Give OMA your website or GitHub repo.
+2. **Research.** OMA studies your brand, your market, your buyers and their channels.
+3. **Plan.** OMA writes a playbook and draft campaigns. You review and confirm them.
+4. **Work.** OMA makes the content and publishes it on a schedule.
+5. **Measure.** OMA reads the results and adjusts the plan.
+
+Each campaign type is a **play**: a written routine with its own roles, schedule, limits and measures. OMA picks the plays that fit your business, and you can ask for any of them. See [Plays](/docs/user/plays).
+
+Each campaign has one setting for what waits for you: **Approve** (the default), **Control** or **Yolo**, which is full autopilot. See [Autopilot and approvals](/docs/user/autopilot-and-approvals).
+
+## Who it is for
+
+OMA is for small teams that build a product and have no one to market it. You do not need marketing experience. OMA explains its plan in plain words and asks you only for what it cannot do itself, such as an approval, a login or a payment.
+
+To run OMA yourself, you need to be comfortable with a terminal on a Linux or macOS machine, and with installing Docker. You also need an API key for a model provider.
+
+## What runs where
+
+An OMA installation is one folder on your server. The `oma` command-line tool (the CLI) installs and runs everything in it.
+
+| Part | What it is |
+| --- | --- |
+| **Console** | The web app you use: chat, approvals, calendar, results. It runs in Docker and opens at `http://localhost:3000` by default. It has no Docker access and no model keys. |
+| **OMA Agent** | The agents that do the work. They run as a normal process on the host, under the `oma` CLI's supervisor, as the account that installed OMA. |
+| **Workspace API** | A private API on loopback that holds your brand, playbook, campaigns, tool connections and approvals. |
+| **Apps** | Optional open-source apps, such as WordPress or Listmonk, that OMA can host for you behind a Traefik proxy. See [Apps](/docs/user/apps). |
+| **Data** | Everything lives in the `.oma/` folder of your installation. See [Data and backups](/docs/user/data-and-backups). |
+
+For a deeper look, see the [architecture](/docs/developer/architecture) page in the developer guide.
+
+<Callout type="warn">
+  OMA needs access to Docker, and Docker access is root access on the host. The Agent also runs commands as the account that installed OMA. Install OMA under a [dedicated account](/docs/user/install#use-a-dedicated-account), not your everyday login.
+</Callout>
+
+## Next steps
+
+<Cards>
+  <Card title="Quickstart" href="/docs/user/quickstart">
+    The shortest path from nothing to a running Console.
+  </Card>
+  <Card title="Install" href="/docs/user/install">
+    Requirements, install options and a dedicated account.
+  </Card>
+  <Card title="Console tour" href="/docs/user/console">
+    What each page of the Console does.
+  </Card>
+  <Card title="Troubleshooting" href="/docs/user/troubleshooting">
+    Check health, read logs and fix common failures.
+  </Card>
+</Cards>

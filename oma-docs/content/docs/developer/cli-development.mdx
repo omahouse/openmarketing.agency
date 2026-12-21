@@ -1,0 +1,113 @@
+---
+title: CLI development
+description: Build, run and test the oma command-line tool in oma-cli/.
+---
+
+`oma-cli/` holds the source of the `oma` command. It is written in TypeScript and compiled with Bun into one native executable. The CLI runs on the host. It installs and upgrades the stack, runs the native Agent under its own supervisor, generates the Compose configuration for the Console, Camofox and catalog apps, and manages hosting, tunnels, incidents and backups. For how these parts fit together, see [Architecture](/docs/developer/architecture).
+
+## What you need
+
+- [Bun](https://bun.sh). CI uses Bun `1.4.4` (`.github/workflows/oma-cli.yml`). [VERIFY: lowest Bun version that builds the CLI]
+- macOS or Linux. The Make targets that use the CLI stop on other systems.
+- Docker, only for the Docker tests and for running a stack.
+
+## Source layout
+
+| Path | What it holds |
+| --- | --- |
+| `src/cli.ts` | Entry point. Parses arguments, prints help and calls the module that owns each command. |
+| `src/` | The rest of the CLI, one module per job (see below). |
+| `src/app-manager/` | The catalog app manager behind `oma apps`: catalog, apps, Docker, routing, backups, tunnels, updates and its own command parser. |
+| `catalog/` | The bundled app catalog (`catalog.json`, `apps/`, `system/traefik/`). `build.ts` embeds it in the binary. |
+| `runtime/` | Python helpers embedded in the binary: `extract_agent.py` reads and unpacks release archives on the host, `bootstrap.py` runs in the Agent's Python to prepare its settings and credentials. |
+| `schemas/` | JSON schemas for the app manager's config, manifest, lock file and `--output json` results (`schemas/output/`). |
+| `tests/` | Bun tests. `tests/app-manager/` covers the app manager; `tests/fixtures/` holds test data. |
+| `build.ts` | Compiles `src/cli.ts` into `dist/oma`. |
+
+The app manager and catalog came from `omactl` v0.1.0 (commit `cacffcfbc4562e3c0119bfcd57e03659ac984613`). The schemas in `schemas/` keep that format compatible. The original license is in `LICENSE.omactl`.
+
+### Modules in src/
+
+Each file in `src/` owns one area. The main groups:
+
+| Area | Modules |
+| --- | --- |
+| Stack lifecycle | `stack.ts` (install, upgrade, start, stop, status, logs), `native-stack.ts` (the installed stack and its paths), `native-supervisor.ts` and `foreground-supervisor.ts` (the supervisor process), `native-agent.ts` (starts and checks the Agent's Gateway, Kanban and Workspace services), `native-compose.ts` (Compose files and default ports), `native-transition.ts`, `stack-operation.ts` |
+| Docker | `docker.ts`, `native-docker.ts` (finds a usable Docker Engine and explains an unsupported one) |
+| Releases and updates | `release.ts` (release index, bundle checks), `self-update.ts` (`oma cli install`, `upgrade`, `uninstall`), `native-backup.ts` (snapshots before an upgrade) |
+| Local development | `local-dev.ts` (`make dev-install`), `checkout-runtime.ts` (detects and checks a source checkout), `dev-install-lock.ts`, `console-watch.ts` (Compose Watch for Console source) |
+| Hosting and ingress | `hosting-*.ts`, `ingress-command.ts`, `managed-tunnel*.ts`, `tunnel-health.ts`, `public-access-check.ts`, `public-access-verifier.ts`, `console-domain.ts`, `native-console-origin.ts`, `console-relay.ts`, `console-edit-policy.ts` |
+| Catalog apps | `host-app-manager.ts`, `native-app-manager.ts`, `native-app-operations.ts`, `catalog-runtime.ts`, `catalog-health.ts` |
+| Health | `incidents.ts` (the host incident journal), `incident-monitor.ts` (health checks), `maintenance-setting.ts` |
+| Host setup | `operator-config.ts` (`.oma/config.yaml`), `installation-directory.ts`, `boot-service.ts` (systemd and launchd), `host-python.ts`, `owner-bootstrap.ts` (`oma register`, `oma reset-password` and `oma configure-agents` through the Console container) |
+| Locks | `file-lock.ts`, `directory-lock.ts`, `owned-process-group.ts` |
+| Terminal output | `progress.ts`, `startup-banner.ts`, `graceful-interrupt.ts` |
+
+Commands whose names start with `_`, such as `_agent-supervisor`, `_hosting-apply` and `_boot-start`, are internal. The CLI starts them itself; they are not in `oma --help`.
+
+## Build the CLI
+
+From the repository root:
+
+```sh
+make build-cli
+```
+
+This runs `bun install --frozen-lockfile` and `bun run build --current` in `oma-cli/`, and writes `oma-cli/dist/oma`. It does not put the binary on your `PATH`. Run it as `./oma-cli/dist/oma`, or print a shell alias with `make oma-alias`:
+
+```sh
+make oma-alias
+# alias oma-dev='./oma-cli/dist/oma'
+```
+
+What `build.ts` does:
+
+- It requires a stable `X.Y.Z` version in `oma-cli/package.json`.
+- It embeds every file under `catalog/` in the binary.
+- `--current` builds for the machine you are on. Without it, a Linux build targets `bun-linux-x64-baseline`.
+- `OMA_RELEASE_PUBLIC_KEYS` (optional) is a JSON array of PEM keys for signed app catalog updates.
+- Tagged CI builds embed the release URL. Set `OMA_R2_PUBLIC_URL` only when you mean to target another HTTPS release base.
+
+## Run it in a checkout
+
+`make dev-install`, `make dev`, `make dev-background`, `make dev-clean` and `make reconfigure` all build the CLI first and then call it (`oma dev-setup`, `oma dev`, `oma dev-start`, `oma dev-clean`, `oma reconfigure --dev`). To skip the rebuild, set `OMA_BIN` to the absolute path of an `oma` binary. [Dev environment](/docs/developer/dev-environment) covers the full-stack flow.
+
+Once the dev stack is running, use the checkout binary as you would on an installed stack:
+
+```sh
+./oma-cli/dist/oma status
+./oma-cli/dist/oma doctor --output json
+./oma-cli/dist/oma logs agent --follow
+./oma-cli/dist/oma restart console
+```
+
+The supervisor and Watch write to `./.oma/logs/oma-supervisor.log`. Every command is listed in the [CLI reference](/docs/user/cli-reference).
+
+## Check your changes
+
+From `oma-cli/`:
+
+```sh
+bun run typecheck   # tsc --noEmit
+bun test
+```
+
+These are the checks CI runs for every change under `oma-cli/`. CI also builds the binary and checks that `dist/oma --version` matches `package.json`.
+
+- Tests named `*.docker.test.ts` start real containers. They are skipped unless you set `OMA_TEST_DOCKER=1`:
+
+  ```sh
+  OMA_TEST_DOCKER=1 bun test tests/wordpress-brand.docker.test.ts
+  ```
+
+- The compiled-binary tests in `tests/self-update.test.ts` are skipped when you run as root.
+- Stack packaging tests live in the repository's top-level `tests/stack/` and also run with Bun. See [Testing](/docs/developer/testing).
+
+## Rules for CLI changes
+
+- Read the root [`AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/AGENTS.md) first. Change only what your task needs. Keep built behaviour, such as the CAPTCHA solver and browser sign-in, as it is. If you think it is a problem, say so in the PR.
+- Before you change code that looks wrong, find out why it is there with `git log -p -S "<symbol>"`.
+- After you resolve a merge conflict, run `bunx tsc --noEmit -p . && bun test` in `oma-cli/` before you push.
+- When you add or change a command, update the help text in `src/cli.ts` and the [CLI reference](/docs/user/cli-reference).
+- Structured commands accept `--output text|json`. Keep JSON output stable; scripts and the hosting controller read it.
+- The CLI version in `package.json` must match the `oma-cli-vX.Y.Z` release tag. See [Releases](/docs/developer/releases).
