@@ -1,21 +1,89 @@
 /* Apps: installed apps and the host's catalog as cards, built on the page kit in design-system/surfaces.css. */
 
-.apps-section { display: flex; flex-direction: column; gap: 22px; }
-.apps-routing { margin-left: auto; color: var(--ds-faint); font-size: 13px; font-weight: 700; }
-.apps-routing [data-tone="healthy"] { color: #1f6b45; }
-.apps-routing [data-tone="warning"] { color: #b4472a; }
+/* Settings → Apps: a banner when a campaign is waiting for apps, then On your server (rows) and More apps (cards). */
+.app-section, .app-needed {
+  display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 18px 20px 20px; border: 1px solid var(--stg-edge);
+  border-radius: 12px; background: #fff; box-shadow: var(--stg-card-shadow), var(--stg-card-glow);
+}
+.app-section-top { display: flex; align-items: center; gap: 12px; }
+.app-section-top > div { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.app-section-top h2, .app-needed h2 { margin: 0; color: var(--stg-ink); font-size: 16px; font-weight: 600; line-height: normal; }
+.app-section-top p { margin: 0; color: var(--stg-muted); font-size: 13.5px; }
 
-.apps-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 18px; }
-.apps-card[data-selected] { box-shadow: 0 0 0 2px var(--ds-link), 0 14px 28px -20px rgba(10, 37, 48, 0.28); }
-.apps-card-head { display: flex; align-items: center; gap: 12px; }
-.apps-card-head > div { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.apps-card-head strong { font-size: 16px; font-weight: 800; }
-.apps-card-head > div > span { color: var(--ds-faint); font-size: 13px; font-weight: 600; }
-.apps-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.apps-card-desc { flex: 1; margin: 0; color: var(--ds-body); font-size: 14px; line-height: 1.45; }
-.apps-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; }
-.apps-card-foot > span { color: var(--ds-faint); font-size: 12.5px; font-weight: 700; }
-.apps-card .ds-cushion[data-highlight] { box-shadow: 0 0 0 2px var(--ds-link); }
+.app-needed { flex-direction: row; align-items: center; gap: 14px; padding: 16px 18px; }
+.app-needed > div { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.app-needed h2 { font-size: 15px; }
+.app-needed p { margin: 0; color: var(--stg-muted); font-size: 13px; }
+.app-stack { display: flex; flex: none; }
+.app-stack .app-icon { width: 48px; height: 48px; }
+.app-stack .app-icon:not(:last-child) { margin-right: -10px; }
+
+.app-icon {
+  display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--stg-edge);
+  border-radius: 12px; background: #fff;
+}
+.app-icon img { width: 26px; height: 26px; object-fit: contain; }
+
+.app-tag {
+  display: inline-flex; flex: none; align-items: center; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--stg-well);
+  color: var(--stg-muted); font-size: 11px; font-style: normal; font-weight: 600; line-height: 14px; white-space: nowrap;
+}
+.app-tag[data-tone="healthy"] { background: #e3f2e7; color: #2f7a45; }
+.app-tag[data-tone="warning"] { background: #fbf3e1; color: #9a6b0c; }
+.app-tag[data-tone="needed"], .app-row .app-tag:not([data-tone]) { background: #e8eef1; color: #46606a; }
+
+/* Installed apps */
+.app-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.app-row { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--stg-edge); border-radius: 12px; background: #fff; }
+.app-row[data-selected], .app-card[data-selected] { box-shadow: 0 0 0 2px #1f6f82; }
+.app-row-top, .app-card-top { display: flex; align-items: center; gap: 12px; }
+.app-row-top > div, .app-card-top > div { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.app-row-top strong, .app-card-top strong { color: var(--stg-ink); font-size: 14.5px; font-weight: 600; }
+.app-row-top span { color: var(--stg-muted); font-size: 12.5px; }
+.app-row-more { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 56px; }
+.app-row-more:empty { display: none; }
+.app-progress { height: 5px; overflow: hidden; border-radius: 9px; background: var(--stg-well); }
+.app-progress span { display: block; height: 100%; border-radius: 9px; background: #3366f0; transition: width 400ms ease; }
+
+/* The catalog */
+.app-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; }
+.app-grid[data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 16px 14px; border: 1px solid var(--stg-edge); border-radius: 12px; background: #fff; }
+.app-card-top > div { gap: 1px; }
+.app-card-top span { color: var(--stg-muted); font-size: 12px; }
+.app-card-desc { flex: 1; margin: 0; color: var(--stg-muted); font-size: 13px; line-height: normal; }
+.app-card-foot { display: flex; align-items: center; gap: 8px; }
+.app-card-foot > span { flex: 1; min-width: 0; color: var(--stg-muted); font-size: 12px; }
+
+/* Buttons and notes */
+.app-primary, .app-soft, .app-quiet {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; border: 0; font: inherit; text-decoration: none;
+  white-space: nowrap; cursor: pointer;
+}
+.app-primary {
+  height: 32px; padding: 0 12px; border-radius: 8px; background: #000; box-shadow: var(--stg-bevel); color: #fff; font-size: 14px;
+  font-weight: 500; line-height: 18px;
+}
+.app-primary:hover:not(:disabled) { filter: brightness(1.25); }
+.app-soft { height: 28px; padding: 0 10px; border-radius: 8px; background: var(--stg-well); color: var(--stg-ink); font-size: 13px; font-weight: 500; line-height: 16px; }
+.app-soft:hover:not(:disabled) { filter: brightness(0.97); }
+.app-soft[data-highlight] { box-shadow: 0 0 0 2px #1f6f82; }
+.app-quiet { padding: 0; background: none; color: var(--stg-muted); font-size: 12.5px; font-weight: 500; }
+.app-quiet:hover:not(:disabled) { color: var(--stg-ink); text-decoration: underline; text-underline-offset: 2px; }
+.app-quiet[data-tone="danger"] { color: #b4472a; }
+.app-quiet[data-tone="link"] { color: #1f6f82; font-weight: 600; }
+.app-primary:disabled, .app-soft:disabled, .app-quiet:disabled { cursor: default; opacity: 0.55; }
+.app-primary:focus-visible, .app-soft:focus-visible, .app-quiet:focus-visible { outline: 2px solid #1f6f82; outline-offset: 2px; }
+.app-note { margin: 0; color: var(--stg-muted); font-size: 13px; }
+.app-warn { margin: 0; padding: 12px 14px; border: 1px solid #f3e2bf; border-radius: 12px; background: #fff8e3; color: #6b5a2a; font-size: 13px; }
+.app-warn[data-tone="bad"] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; border-color: #f3c4b1; background: #fff6f2; color: #8a3a1c; }
+.app-back { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; color: #1f6f82; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.app-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .app-grid, .app-grid[data-columns="2"] { grid-template-columns: minmax(0, 1fr); }
+  .app-needed { flex-wrap: wrap; }
+  .app-row-more { padding-left: 0; }
+}
 
 /* Dialogs */
 .apps-loading { display: flex; align-items: center; gap: 8px; }
@@ -121,3 +189,12 @@
 @media (prefers-reduced-motion: reduce) {
   .local-apps-spin, .local-apps-progress-track span { animation: none; }
 }
+
+/* In Settings, the setup and progress panels are cards like the rest of the tab. */
+.stg-page .local-apps-runtime, .stg-page .local-apps-progress {
+  gap: 16px; padding: 18px 20px 20px; border: 1px solid var(--stg-edge); border-radius: 12px; background: #fff;
+  box-shadow: var(--stg-card-shadow), var(--stg-card-glow);
+}
+.stg-page .local-apps-runtime h2, .stg-page .local-apps-progress h2 { font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.stg-page .local-apps-runtime p, .stg-page .local-apps-progress p { font-size: 13px; }
+.stg-page .local-apps-icon { width: 40px; height: 40px; border-radius: 12px; box-shadow: none; }

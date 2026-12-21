@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Download, LoaderCircle, RefreshCw } from "lucide-react";
+import { ArrowLeft, LoaderCircle } from "lucide-react";
 
 import { HarborDialog, Cushion, logos } from "@/components/design-system";
 import type { AppInventory, AppOperation, AppPlanRequest, LocalApp } from "@/lib/apps";
@@ -76,95 +76,119 @@ export function AppsManager({ selection, usage }: {
   const setupInProgress = operation?.choice.action === "init" && Boolean(tracking);
   const choose = (next: AppChoice) => setChoice(next);
   const used = (app: LocalApp) => usage && (usage[app.app_id] ?? []);
+  // An install the host is still running shows as a row under On your server rather than as a panel.
+  const installing = operation?.choice.action === "install" && tracking && !pollError
+    && (operation.receipt.status === "queued" || operation.receipt.status === "running") ? operation.choice.app : undefined;
+  const more = catalog.filter((app) => !app.deployment && app.app_id !== installing?.app_id);
+  // Apps a campaign uses that are not on the server yet.
+  const needed = more.filter((app) => used(app)?.length);
+  const waiting = [...new Set(needed.flatMap((app) => used(app) ?? []))];
+  const onServer = installed.length > 0 || !!installing;
+  const refresh = <button type="button" className="app-soft" disabled={busy} onClick={() => void load()}>Refresh</button>;
+  const routing = <em className="app-tag" data-tone={routerState.tone} title={router ? `Traefik ${router.version}` : undefined}>App routing · {routerState.label}</em>;
+  const catalogCard = (app: LocalApp) => {
+    const highlighted = app.app_id === selection.appId && !app.deployment;
+    const campaigns = used(app);
+    return <article className="app-card" key={app.app_id} data-selected={highlighted || undefined}>
+      <div className="app-card-top">
+        <AppLogo app={app} />
+        <div><strong>{app.name}</strong><span>Version {app.version}</span></div>
+        {campaigns && campaigns.length > 0 && <em className="app-tag" data-tone="needed">Needed</em>}
+      </div>
+      <p className="app-card-desc">{app.description}</p>
+      <div className="app-card-foot">
+        <span>{!campaigns ? "" : campaigns.length ? `For ${campaignList.format(campaigns)}` : "Not used yet"}</span>
+        <button type="button" className="app-soft" disabled={busy} data-highlight={highlighted && selection.intent === "install" || undefined}
+          onClick={() => choose({ action: "install", app })}>Install</button>
+      </div>
+    </article>;
+  };
   return (
-    <SettingsPage current="apps" className="local-apps"
-      action={<Cushion type="button" size="control" disabled={busy} onClick={() => void load()}><RefreshCw size={16} strokeWidth={2.4} aria-hidden="true" /> Refresh</Cushion>}>
-      {selection.backHref && <Link href={selection.backHref} className="ds-link-btn"><ArrowLeft size={16} aria-hidden="true" /> Back to the campaign’s setup</Link>}
-      {selection.invalid && <p className="ds-warn" role="status">Some details in the Apps link are invalid. You can still manage local apps here.</p>}
-      {selection.backHref && <p className="ds-note">Installing or starting an app here doesn’t connect it to your campaign. Go back to the campaign’s setup to connect it.</p>}
-      {operation && <OperationProgress operation={operation.receipt} title={appProgressTitle(operation.choice, operation.receipt.status)} names={names}
+    <SettingsPage current="apps" className="local-apps">
+      {selection.backHref && <Link href={selection.backHref} className="app-back"><ArrowLeft size={16} aria-hidden="true" /> Back to the campaign’s setup</Link>}
+      {selection.invalid && <p className="app-warn" role="status">Some details in the Apps link are invalid. You can still manage local apps here.</p>}
+      {selection.backHref && <p className="app-note">Installing or starting an app here doesn’t connect it to your campaign. Go back to the campaign’s setup to connect it.</p>}
+      {operation && !installing && <OperationProgress operation={operation.receipt} title={appProgressTitle(operation.choice, operation.receipt.status)} names={names}
         pollError={pollError} brand={brand} onRetry={retry} onDismiss={() => {
           dismiss();
           if (tracking) void load();
         }} />}
-      {loading && !operation && !inventory && <p role="status" className="ds-note">Checking local apps…</p>}
-      {unavailable && <section className="ds-warn" data-tone="bad" role="alert"><strong>Local apps unavailable.</strong> {unavailable}</section>}
+      {loading && !operation && !inventory && <p role="status" className="app-note">Checking local apps…</p>}
+      {unavailable && <section className="app-warn" data-tone="bad" role="alert"><strong>Local apps unavailable.</strong> {unavailable} {refresh}</section>}
       {inventory && !inventory.initialized && !setupInProgress && <RuntimeSetup busy={busy} onReview={() => choose({ action: "init" })} />}
       {inventory?.initialized && <>
         {selection.appId && (!selected || (!selected.deployment && !selected.installable)) &&
-          <p className="ds-warn" role="status">The requested app is not available in this host’s catalog.</p>}
+          <p className="app-warn" role="status">The requested app is not available in this host’s catalog.</p>}
         {selection.intent === "start" && selected && !selected.deployment &&
-          <p className="ds-warn" role="status">{selected.name} is not installed. Install it from the catalog before starting it.</p>}
-        <section className="apps-section" aria-labelledby="installed-apps">
-          <div className="ds-section-head">
-            <h2 id="installed-apps">Installed</h2><span>{installed.length}</span>
-            <span className="apps-routing" title={router ? `Traefik ${router.version}` : undefined}>
-              App routing · <span data-tone={routerState.tone}>{routerState.label}</span>
-            </span>
+          <p className="app-warn" role="status">{selected.name} is not installed. Install it from the catalog before starting it.</p>}
+        {needed.length > 0 && <section className="app-needed" aria-labelledby="apps-needed">
+          <span className="app-stack" aria-hidden="true">{needed.slice(0, 3).map((app) => <AppLogo key={app.app_id} app={app} />)}</span>
+          <div>
+            <h2 id="apps-needed">{waiting.length === 1 ? `${waiting[0]} is waiting for ${needed.length === 1 ? "an app" : needed.length === 2 ? "two apps" : `${needed.length} apps`}`
+              : `${waiting.length} campaigns are waiting for apps`}</h2>
+            <p>Install {campaignList.format(needed.map((app) => app.name))}{needed.length > 1 ? ", one at a time" : ""}. Then connect them in the campaign.</p>
           </div>
-          {installed.length === 0 && <p className="ds-note">No apps are installed yet. Choose one from the catalog to get started.</p>}
-          <div className="ds-grid">
+          <button type="button" className="app-primary" disabled={busy} onClick={() => choose({ action: "install", app: needed[0] })}>
+            {needed.length === 1 ? "Install it" : `Install ${needed[0].name}`}</button>
+        </section>}
+        {onServer && <section className="app-section" aria-labelledby="installed-apps">
+          <div className="app-section-top">
+            <div><h2 id="installed-apps">On your server</h2><p>Your agents can use these now.</p></div>
+            {routing}
+          </div>
+          <ul className="app-rows">
             {installed.map((app) => {
               const deployment = app.deployment!;
               const state = appState(deployment.state);
               const highlighted = app.app_id === selection.appId;
               const actions = appCardActions(deployment.state).filter((action) => action !== "init");
               const campaigns = used(app);
-              return <article className="ds-panel apps-card" key={deployment.deployment_id} data-selected={highlighted || undefined}>
-                <div className="apps-card-head">
+              return <li className="app-row" key={deployment.deployment_id} data-selected={highlighted || undefined}>
+                <div className="app-row-top">
                   <AppLogo app={app} />
-                  <div><strong>{app.name}</strong><span>Version {deployment.version}</span></div>
-                  <span className="ds-status" data-tone={statusTone[state.tone]}><i aria-hidden="true" />{state.label}</span>
+                  <div><strong>{app.name}</strong><span>{campaigns ? usedBy(campaigns) : "On your server"} · Version {deployment.version}</span></div>
+                  <em className="app-tag" data-tone={state.tone}>{state.label}</em>
+                  {deployment.url && state.open && <a className="app-soft" href={deployment.url} target="_blank" rel="noopener noreferrer">Open</a>}
                 </div>
-                {campaigns && <span className="ds-tag">{usedBy(campaigns)}</span>}
-                <div className="apps-card-actions">
-                  {deployment.url && state.open && <Cushion asChild tone="navy" size="xs">
-                    <a href={deployment.url} target="_blank" rel="noopener noreferrer">Open app <ArrowUpRight size={14} strokeWidth={2.6} aria-hidden="true" /></a>
-                  </Cushion>}
-                  <Cushion type="button" size="xs" disabled={busy} onClick={(event) => {
+                <div className="app-row-more">
+                  <button type="button" className="app-quiet" disabled={busy} onClick={(event) => {
                     domainsTrigger.current = event.currentTarget;
                     setDomainApp(app);
-                  }}>Domains</Cushion>
-                  {app.configurable && <Cushion type="button" size="xs" disabled={busy} onClick={(event) => {
+                  }}>Domains</button>
+                  {app.configurable && <button type="button" className="app-quiet" disabled={busy} onClick={(event) => {
                     configTrigger.current = event.currentTarget;
                     setConfigApp(app);
-                  }}>Settings</Cushion>}
-                  {app.app_id === "wordpress" && deployment.state === "running" && <Cushion type="button" size="xs" disabled={busy} onClick={(event) => {
+                  }}>Settings</button>}
+                  {app.app_id === "wordpress" && deployment.state === "running" && <button type="button" className="app-quiet" disabled={busy} onClick={(event) => {
                     brandTrigger.current = event.currentTarget;
                     setBrandOpen(true);
-                  }}>Brand design</Cushion>}
-                </div>
-                {actions.length > 0 && <div className="ds-quiet-row">
-                  {actions.map((action) => <button key={action} type="button" className="ds-quiet"
+                  }}>Brand design</button>}
+                  {actions.map((action) => <button key={action} type="button" className="app-quiet"
                     data-tone={action === "remove" ? "danger" : highlighted && selection.intent === action ? "link" : undefined}
                     disabled={busy} onClick={() => choose({ action, app })}>{appActionName[action]}</button>)}
-                </div>}
-              </article>;
-            })}
-          </div>
-        </section>
-        <section className="apps-section" aria-labelledby="catalog-apps">
-          <div className="ds-section-head"><h2 id="catalog-apps">Catalog</h2><span>{catalog.length}</span></div>
-          {catalog.length === 0 && <p className="ds-note">This host’s catalog has no installable apps.</p>}
-          <div className="ds-grid">
-            {catalog.map((app) => {
-              const highlighted = app.app_id === selection.appId && !app.deployment;
-              const campaigns = used(app);
-              return <article className="ds-panel apps-card" data-catalog="" key={app.app_id} data-selected={highlighted || undefined}>
-                <div className="apps-card-head">
-                  <AppLogo app={app} />
-                  <div><strong>{app.name}</strong><span>Catalog version {app.version}</span></div>
-                  {app.deployment && <span className="ds-status" data-tone="plain">Installed</span>}
                 </div>
-                <p className="apps-card-desc">{app.description}</p>
-                <div className="apps-card-foot">
-                  <span>{campaigns ? usedBy(campaigns) : ""}</span>
-                  {!app.deployment && <Cushion type="button" tone="mint" size="xs" disabled={busy} data-highlight={highlighted && selection.intent === "install" || undefined}
-                    onClick={() => choose({ action: "install", app })}><Download size={14} strokeWidth={2.6} aria-hidden="true" />Install</Cushion>}
-                </div>
-              </article>;
+              </li>;
             })}
+            {installing && operation && !installed.some((app) => app.app_id === installing.app_id) && <li className="app-row" aria-live="polite">
+              <div className="app-row-top">
+                <AppLogo app={installing} />
+                <div><strong>{installing.name}</strong><span>{operation.receipt.status === "queued" ? "Waiting for the server to start. " : "Setting it up. "}You can leave this page.</span></div>
+                <em className="app-tag">Installing</em>
+              </div>
+              <div className="app-progress" role="progressbar" aria-label={`Installing ${installing.name}`}>
+                <span style={{ width: `${installProgress(operation.receipt)}%` }} /></div>
+            </li>}
+          </ul>
+        </section>}
+        <section className="app-section" aria-labelledby="catalog-apps">
+          <div className="app-section-top">
+            <div><h2 id="catalog-apps">{onServer ? "More apps" : "All apps"}</h2>
+              {!onServer && <p>They run on your own server. Agents use them to publish, send and track.</p>}</div>
+            {!onServer && routing}
+            {refresh}
           </div>
+          {more.length === 0 ? <p className="app-note">{catalog.length ? "Every app in this host’s catalog is on your server." : "This host’s catalog has no installable apps."}</p>
+            : <div className="app-grid" data-columns={onServer ? 2 : 3}>{more.map(catalogCard)}</div>}
         </section>
       </>}
       {choice?.action === "install" ? <InstallConfirm app={choice.app} onClose={() => setChoice(undefined)} restoreFocus={focusAppsHeading}
@@ -189,11 +213,17 @@ export function AppsManager({ selection, usage }: {
   );
 }
 
-const statusTone: Record<string, "good" | "warn" | undefined> = { healthy: "good", warning: "warn" };
+const campaignList = new Intl.ListFormat("en", { type: "conjunction" });
+
+/** How far an install has come, by the host steps finished so far. The host doesn't say how many there will be. */
+function installProgress(operation: AppOperation) {
+  const done = (operation.progress ?? []).filter((step) => step.status === "succeeded").length;
+  return operation.status === "queued" ? 6 : Math.min(90, 18 + done * 14);
+}
 
 function AppLogo({ app }: { app: Pick<LocalApp, "app_id" | "name"> }) {
   const logo = logos[app.app_id]?.src;
-  return <span className="ds-ball" aria-hidden="true">
+  return <span className="app-icon" aria-hidden="true">
     {/* App logos are small images from the design system. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {logo ? <img src={logo} alt="" /> : <svg width="24" height="24" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="none"
