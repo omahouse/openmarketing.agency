@@ -63,6 +63,15 @@ export function ChannelSetupGuide({ platform }: { platform: PersonalChannel | "s
   return (
     <details className="channel-setup-guide">
       <summary>Setup guide</summary>
+      <ChannelGuidePanel platform={platform} />
+    </details>
+  );
+}
+
+/** Every step of a channel's setup, with its commands and troubleshooting: the dialog's "Full setup guide". */
+export function ChannelGuidePanel({ platform }: { platform: PersonalChannel | "slack" }) {
+  return (
+    <>
       {platform === "telegram" && (
         <GuidePanel footer={
           <>
@@ -104,13 +113,13 @@ export function ChannelSetupGuide({ platform }: { platform: PersonalChannel | "s
           <GuideHelp>
             <p>Look for approval and needs-you alerts in <strong>Message yourself</strong>.</p>
             <TextAlertReplies />
-            <p><strong>QR expired?</strong> Select <strong>Link WhatsApp</strong> again. If the device was unlinked, select <strong>Relink WhatsApp</strong>.</p>
+            <p><strong>QR expired?</strong> Select <strong>Show a new code</strong>. If the device was unlinked, select <strong>Relink WhatsApp</strong>.</p>
           </GuideHelp>
         }>
           <GuideStage id="whatsapp-link-device" icon={QrCode} title="Link your WhatsApp account">
             <li>
               <strong>Show the QR code</strong>
-              <p>Open OMA on a screen you can scan with your phone. Select <strong>Link WhatsApp</strong>.</p>
+              <p>Open OMA on a screen you can scan with your phone. Select WhatsApp, then <strong>Connect WhatsApp</strong>.</p>
             </li>
             <li>
               <strong>Scan the code</strong>
@@ -124,7 +133,7 @@ export function ChannelSetupGuide({ platform }: { platform: PersonalChannel | "s
           <GuideStage id="whatsapp-connect-to-oma" icon={Link2} title="Save and start chatting">
             <li>
               <strong>Save in OMA</strong>
-              <p>After WhatsApp accepts the scan, select <strong>Save connection</strong>. Wait up to 30 seconds, then select <strong>Refresh status</strong>.</p>
+              <p>Select <strong>Save connection</strong>, before or after you scan. OMA saves it once WhatsApp accepts the scan, which takes up to 30 seconds.</p>
             </li>
             <li>
               <strong>Send a test message</strong>
@@ -234,7 +243,7 @@ export function ChannelSetupGuide({ platform }: { platform: PersonalChannel | "s
               <p>Slack profile → More (⋯) → Copy member ID.</p>
             </li>
             <li>
-              <strong>Fill in the three fields below</strong>
+              <strong>Fill in the three fields</strong>
               <GuideFields fields={[
                 ["App-Level Token", <><code>xapp-</code> token</>],
                 ["Bot User OAuth Token", <><code>xoxb-</code> token</>],
@@ -249,6 +258,6 @@ export function ChannelSetupGuide({ platform }: { platform: PersonalChannel | "s
           </GuideStage>
         </GuidePanel>
       )}
-    </details>
+    </>
   );
 }

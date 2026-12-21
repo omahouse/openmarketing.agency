@@ -30,7 +30,7 @@ const sideChat: CampaignChat = {
 /** The rail's icons, drawn as in the design: 22px line glyphs, the current page's in ink. */
 const drawn: Partial<Record<RailId, OmaIconName>> = {
   home: "railChat", campaigns: "railCampaigns", approvals: "railApprovals", calendar: "railCalendar", brand: "railBrand",
-  settings: "railSettings",
+  channels: "railMention", settings: "railSettings",
 };
 /** Destinations the design has no glyph for keep their own, at the rail's size and weight. */
 const icons: Partial<Record<RailId, ReactNode>> = {

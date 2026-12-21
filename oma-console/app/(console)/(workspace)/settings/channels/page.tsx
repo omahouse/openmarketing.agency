@@ -4,12 +4,9 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { ChannelsSettings } from "@/components/channels-settings";
-import { SettingsNavigation } from "@/components/settings-navigation";
 import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { channelSettingsError, loadChannelSettings } from "@/lib/server/channels";
-
-import "../settings.css";
 
 export const metadata: Metadata = { title: "Channels" };
 
@@ -22,13 +19,11 @@ async function ChannelSettingsContent() {
   return <ChannelsSettings {...props} />;
 }
 
+/** Channels has its own place in the rail, so its page opens on its own heading rather than under Settings' tabs. */
 export default function ChannelsPage() {
   return (
-    <div className="ds-page" data-width="narrow">
-      <SettingsNavigation current="channels" />
-      <Suspense fallback={<Loading label="Loading channels…" />}>
-        <ChannelSettingsContent />
-      </Suspense>
-    </div>
+    <Suspense fallback={<Loading label="Loading channels…" />}>
+      <ChannelSettingsContent />
+    </Suspense>
   );
 }

@@ -1,6 +1,6 @@
 /** The rail's destinations, and the one a page belongs to. The shell draws them with their icons. */
 
-export type RailId = "home" | "campaigns" | "approvals" | "calendar" | "history" | "assets" | "brand" | "incidents" | "apps" | "mcps" | "settings";
+export type RailId = "home" | "campaigns" | "approvals" | "calendar" | "history" | "assets" | "brand" | "incidents" | "apps" | "mcps" | "channels" | "settings";
 export type RailDestination = { id: RailId; href: string; label: string };
 
 /** The rail's groups, separated by a rule. */
@@ -20,7 +20,8 @@ export const railGroups: RailDestination[][] = [
     { id: "apps", href: "/apps", label: "Apps" },
     { id: "mcps", href: "/external-mcps", label: "External MCPs" },
   ],
-  [{ id: "settings", href: "/settings", label: "Settings" }],
+  // Channels sits above Settings with its own @, and its page belongs to it rather than to Settings.
+  [{ id: "channels", href: "/settings/channels", label: "Channels" }, { id: "settings", href: "/settings", label: "Settings" }],
 ];
 
 const destinations = railGroups.flat();

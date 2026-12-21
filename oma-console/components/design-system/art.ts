@@ -69,6 +69,8 @@ export const objects = {
   pufferfish: art("/design-system/objects/pufferfish.webp", "005519d7762696b22be51e215cfdc05d", true),
   /** Two speech bubbles, OMA's mark beside "Ask OMA" in the chat's header and its launcher. */
   askOma: art("/design-system/objects/ask-oma.webp", "figma:369:8043", true),
+  /** OMA's face: its name written as a loop over two eyes and a mouth, at the middle of the Channels map. */
+  omaMark: art("/design-system/objects/oma-mark.webp", "figma:1369:661", true),
 } satisfies Record<string, Art>;
 export type ObjectName = keyof typeof objects;
 
@@ -107,6 +109,18 @@ export const figures = {
   writer: art("/design-system/figures/writer.webp", "444bf8ade5294f56d1e170a783640489", true),
   publisher: art("/design-system/figures/publisher.webp", "01317db3c52ae550e9219ace477abd62", true),
 } satisfies Partial<Record<CrewName, Art>>;
+
+/**
+ * The chat apps people talk to OMA through, as the Channels map draws them: each app's mark in its colour (`on`), and
+ * in grey while it isn't connected (`off`).
+ */
+export const messagingMarks = {
+  whatsapp: { on: art("/design-system/channels/whatsapp.svg", "figma:1369:7244", true), off: art("/design-system/channels/whatsapp-off.svg", "figma:1369:7248", true) },
+  telegram: { on: art("/design-system/channels/telegram.svg", "figma:1369:7252", true), off: art("/design-system/channels/telegram-off.svg", "figma:1369:7256", true) },
+  discord: { on: art("/design-system/channels/discord.svg", "figma:1369:7260", true), off: art("/design-system/channels/discord-off.svg", "figma:1369:7264", true) },
+  slack: { on: art("/design-system/channels/slack.svg", "figma:1369:7268", true), off: art("/design-system/channels/slack-off.svg", "figma:1369:7278", true) },
+} satisfies Record<string, { on: Art; off: Art }>;
+export type MessagingApp = keyof typeof messagingMarks;
 
 /** Channel marks, keyed by lowercase platform name. */
 export const logos: Record<string, Art> = {

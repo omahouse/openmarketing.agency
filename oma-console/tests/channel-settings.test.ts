@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -72,7 +72,7 @@ function guideText(html: string): string {
 test("every personal channel uses the shared two-stage guide and explains its connection", () => {
   const connectionSteps = {
     telegram: ["BotFather", "/newbot", "Allowed Telegram user IDs", "Connect Telegram", "Start"],
-    whatsapp: ["Link WhatsApp", "Linked devices", "scan", "Save connection", "Message yourself"],
+    whatsapp: ["Connect WhatsApp", "Relink WhatsApp", "Linked devices", "scan", "Save connection", "Show a new code", "Message yourself"],
     discord: ["Privileged Gateway Intents", "Guild Install", "applications.commands", "Copy User ID", "Connect Discord"],
     slack: ["Create and Install", "Allowed Slack member IDs", "Connect Slack"],
   } satisfies Record<ComponentProps<typeof ChannelSetupGuide>["platform"], string[]>;
@@ -138,7 +138,8 @@ test("Slack setup shows the app wizard and the three OMA fields before optional 
   assert.doesNotMatch(html, /manifest|\.oma\/agent-runtime|hermes slack/);
 });
 
-test("Channels shows Slack credentials, status, and controls with the other connections", (t) => {
+/** Loads the Channels page without its stylesheet, which the Node test runner can't import. */
+function channelsView(t: TestContext) {
   const require = createRequire(import.meta.url);
   const style = require.resolve("../components/channels-settings.css");
   const previous = require.cache[style];
@@ -150,65 +151,110 @@ test("Channels shows Slack credentials, status, and controls with the other conn
     if (previous) require.cache[style] = previous;
     else delete require.cache[style];
   });
+  return require("../components/channels-settings") as typeof import("../components/channels-settings");
+}
 
-  const { ChannelsSettings } = require("../components/channels-settings") as typeof import("../components/channels-settings");
-  const settings = channelSettings.parse({
-    ...beforeSlack,
-    connections: {
-      ...beforeSlack.connections,
-      slack: { ...unconfigured, configured: true, state: "connected", savedFields: ["botToken", "appToken"] },
-      discord: { ...unconfigured, configured: true, state: "connected", savedFields: ["botToken"] },
-      signal: { ...unconfigured, configured: true, disabled: true, savedFields: ["httpUrl", "account"] },
-      google_chat: unconfigured,
-    },
+const allChannels = channelSettings.parse({
+  ...beforeSlack,
+  connections: {
+    ...beforeSlack.connections,
+    slack: { ...unconfigured, configured: true, state: "connected", savedFields: ["botToken", "appToken"] },
+    discord: { ...unconfigured, configured: true, state: "connected", savedFields: ["botToken"] },
+    signal: { ...unconfigured, configured: true, disabled: true, savedFields: ["httpUrl", "account"] },
+    google_chat: unconfigured,
+  },
+});
+
+test("Channels draws the four chat apps round OMA with their status and how many are connected", (t) => {
+  const { ChannelsSettings } = channelsView(t);
+  const html = renderToStaticMarkup(createElement(ChannelsSettings, { initial: allChannels }));
+  assert.match(html, /<h1>.*Channels<\/h1>/);
+  assert.match(html, /Connect a channel/);
+  assert.match(html, /Each channel only answers the people you allow\./);
+  assert.match(html, /Refresh status/);
+  for (const [name, status] of [["WhatsApp", "Not connected"], ["Telegram", "Connected"], ["Discord", "Connected"], ["Slack", "Connected"]]) {
+    assert.match(html, new RegExp(`aria-label="${name}: ${status}"`));
+  }
+  assert.equal([...html.matchAll(/class="chn-slot" data-channel="[a-z]+" data-on="true"/g)].length, 3);
+  assert.match(html, /3 of 4 connected/);
+  assert.match(html, />Connect WhatsApp</);
+  assert.equal([...html.matchAll(/>Manage</g)].length, 3);
+  assert.match(html, /Hover a channel to see its status\. Click one to connect it\./);
+  // Signal and the other routes the agent supports stay off this page.
+  assert.doesNotMatch(html, /Signal|signal-cli|Chat routing|Google Chat|WhatsApp Business/);
+
+  const offline = renderToStaticMarkup(createElement(ChannelsSettings, { initial: { ...allChannels, gatewayRunning: false } }));
+  assert.match(offline, /The gateway is offline/);
+  const broken = renderToStaticMarkup(createElement(ChannelsSettings, { initialError: "Could not reach the agent workspace." }));
+  assert.match(broken, /role="alert"[^>]*>Could not reach the agent workspace\./);
+});
+
+test("a channel's dialog shows its fields, Connect or Save, and Disconnect or Reconnect", (t) => {
+  const { ChannelPanel } = channelsView(t);
+  const panel = (platform: "whatsapp" | "telegram" | "discord" | "slack", settings: typeof allChannels) =>
+    renderToStaticMarkup(createElement(ChannelPanel, {
+      platform, settings, busy: false, save: async () => true, onCancel: () => undefined, onLinked: () => undefined,
+    }));
+
+  const telegram = panel("telegram", allChannels);
+  assert.match(telegram, /@BotFather/);
+  assert.match(telegram, /Allowed Telegram user IDs/);
+  assert.match(telegram, /Saved\. Enter a new value to replace it\./);
+  assert.match(telegram, /Disconnect Telegram/);
+  assert.match(telegram, /<button type="submit"[^>]*>Save credentials<\/button>/);
+  assert.match(telegram, /Full setup guide/);
+  assert.match(telegram, /class="[^"]*\bchannel-guide-panel\b/);
+
+  const discord = panel("discord", allChannels);
+  assert.match(discord, /Find it in the member list/);
+  assert.match(discord, /Guild Install/);
+  assert.match(discord, /Disconnect Discord/);
+
+  const slack = panel("slack", allChannels);
+  assert.match(slack, /App-Level Token/);
+  assert.match(slack, /Bot User OAuth Token/);
+  assert.match(slack, /Allowed Slack member IDs/);
+  assert.match(slack, /Disconnect Slack/);
+
+  const newSlack = panel("slack", { ...allChannels, connections: { ...allChannels.connections, slack: unconfigured } });
+  assert.match(newSlack, /<button type="submit"[^>]*>Connect Slack<\/button>/);
+  assert.doesNotMatch(newSlack, /Disconnect Slack/);
+  assert.match(newSlack, /xapp-…/);
+
+  assert.ok(allChannels.connections.slack);
+  const offSlack = panel("slack", {
+    ...allChannels,
+    connections: { ...allChannels.connections, slack: { ...allChannels.connections.slack, state: null, disabled: true } },
   });
-  const html = renderToStaticMarkup(createElement(ChannelsSettings, { initial: settings }));
-  assert.match(html, /Connections/);
-  assert.match(html, /Allowed Telegram user IDs/);
-  assert.match(html, /Link WhatsApp/);
-  assert.match(html, /Message yourself/);
-  assert.match(html, /Find it in the member list/);
-  assert.match(html, /Guild Install/);
-  assert.match(html, /Disconnect Telegram/);
-  assert.match(html, /Disconnect Discord/);
-  assert.match(html, /Disconnect Slack/);
-  assert.equal(settings.connections.signal?.configured, true);
-  assert.doesNotMatch(html, /<strong>Signal<\/strong>|Connect Signal|Reconnect Signal|signal-cli/);
-  assert.doesNotMatch(html, /Disconnect WhatsApp/);
-  assert.match(html, /Setup guide/);
-  assert.match(html, /class="[^"]*\bchannel-guide-panel\b/);
-  assert.doesNotMatch(html, /Asked for a passkey\?|Hermes passkey setup/);
-  assert.match(html, /<strong>Slack<\/strong>/);
-  assert.match(html, /App-Level Token \(xapp-\)/);
-  assert.match(html, /Bot User OAuth Token \(xoxb-\)/);
-  assert.match(html, /Allowed Slack member IDs/);
-  assert.doesNotMatch(html, /Chat routing|Chat ID|Add route|Google Chat|WhatsApp Business|Access token/);
+  assert.match(offSlack, /Reconnect Slack/);
+  assert.doesNotMatch(offSlack, /type="submit"/);
 
-  const newSlack = { ...settings, connections: { ...settings.connections, slack: unconfigured } };
-  const newSlackHtml = renderToStaticMarkup(createElement(ChannelsSettings, { initial: newSlack }));
-  assert.match(newSlackHtml, /<button[^>]+type="submit"[^>]*>Connect Slack<\/button>/);
-  assert.doesNotMatch(newSlackHtml, /Disconnect Slack/);
-
-  assert.ok(settings.connections.slack);
-  const disconnectedSlack = {
-    ...settings,
-    connections: { ...settings.connections, slack: { ...settings.connections.slack, state: null, disabled: true } },
-  };
-  const disconnectedSlackHtml = renderToStaticMarkup(createElement(ChannelsSettings, { initial: disconnectedSlack }));
-  assert.match(disconnectedSlackHtml, /Reconnect Slack/);
-
-  const oldAgentHtml = renderToStaticMarkup(createElement(ChannelsSettings, { initial: channelSettings.parse(beforeSlack) }));
-  assert.match(oldAgentHtml, /Update OMA Agent to connect Slack/);
-  assert.doesNotMatch(oldAgentHtml, /<button[^>]+type="submit"[^>]*>Connect Slack<\/button>/);
+  const oldAgent = panel("slack", channelSettings.parse(beforeSlack));
+  assert.match(oldAgent, /Update OMA Agent to connect Slack/);
+  assert.doesNotMatch(oldAgent, /<button type="submit"[^>]*>Connect Slack<\/button>/);
 
   const failedDiscord = channelSettings.parse({
-    ...settings,
-    connections: { ...settings.connections, discord: { ...unconfigured, state: "fatal", issue: "discord_intents_required" } },
+    ...allChannels,
+    connections: { ...allChannels.connections, discord: { ...unconfigured, state: "fatal", issue: "discord_intents_required" } },
   });
-  const errorHtml = renderToStaticMarkup(createElement(ChannelsSettings, { initial: failedDiscord }));
-  assert.match(errorHtml, /Enable bot intents/);
-  assert.match(errorHtml, /Discord blocked the connection/);
-  assert.match(errorHtml, /Then disconnect and reconnect Discord here/);
+  assert.match(panel("discord", failedDiscord), /Discord blocked the connection.*Then disconnect and reconnect Discord here/);
+  const { ChannelsSettings } = channelsView(t);
+  assert.match(renderToStaticMarkup(createElement(ChannelsSettings, { initial: failedDiscord })), /aria-label="Discord: Enable bot intents"/);
+
+  const whatsapp = panel("whatsapp", allChannels);
+  assert.match(whatsapp, /class="chn-qr"/);
+  assert.match(whatsapp, /Show a new code/);
+  assert.match(whatsapp, />Save connection</);
+  assert.match(whatsapp, /Message yourself/);
+  assert.doesNotMatch(whatsapp, /Disconnect WhatsApp/);
+
+  const linked = panel("whatsapp", {
+    ...allChannels,
+    connections: { ...allChannels.connections, whatsapp: { ...unconfigured, configured: true, state: "connected" } },
+  });
+  assert.match(linked, /Your agent answers you in <strong>Message yourself<\/strong>/);
+  assert.match(linked, /Disconnect WhatsApp/);
+  assert.doesNotMatch(linked, /class="chn-qr"|Save connection<\/button>/);
 });
 
 test("connection toggle accepts an explicit boolean and a supported channel", () => {
