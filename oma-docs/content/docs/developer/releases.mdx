@@ -101,10 +101,7 @@ git push origin oma-cli-vX.Y.Z
 </Step>
 </Steps>
 
-The tag runs three workflows:
-
-- [`release-cli.yml`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/.github/workflows/release-cli.yml) builds on `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel` and `macos-15`. On each it checks the tag against `package.json`, runs `bun run typecheck` and `bun test`, builds `dist/oma`, checks `oma --version`, and packs `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` with `oma`, `LICENSE` and `LICENSE.omactl`. The release job writes `SHA256SUMS`, runs `python3 oma/publish-release.py cli X.Y.Z assets`, and creates a GitHub Release with `--latest=false`, so a CLI release never becomes the repository's Latest release.
-- `release-npm.yml` and `release-pypi.yml` publish the same binaries as the `openmarketing.agency` packages. See [Packages](/docs/developer/packages).
+The tag runs [`release-cli.yml`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/.github/workflows/release-cli.yml) builds on `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel` and `macos-15`. On each it checks the tag against `package.json`, runs `bun run typecheck` and `bun test`, builds `dist/oma`, checks `oma --version`, and packs `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` with `oma`, `LICENSE` and `LICENSE.omactl`. The release job writes `SHA256SUMS`, runs `python3 oma/publish-release.py cli X.Y.Z assets`, and creates a GitHub Release with `--latest=false`, so a CLI release never becomes the repository's Latest release. Its `npm` and `pypi` jobs publish the same binaries as the `openmarketing.agency` packages; see [Packages](/docs/developer/packages). The three publish jobs are independent, so a failed one can be rerun alone.
 
 ## Where releases go
 

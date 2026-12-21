@@ -1,11 +1,21 @@
 name: Release OMA CLI
 
+# One build of the four native binaries feeds every CLI channel: the GitHub Release
+# and R2 index, npm (openmarketing.agency and its platform packages), and PyPI wheels.
+# The publish jobs are independent, so one channel's failure can be rerun on its own.
+# A manual run builds, tests and checks the packages without publishing.
+
 on:
   push:
     tags: ['oma-cli-v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: cli-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -33,7 +43,7 @@ jobs:
           OMA_R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || secrets.R2_PUBLIC_URL }}
         run: |
           version=$(bun -p 'require("./package.json").version')
-          test "$GITHUB_REF_NAME" = "oma-cli-v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "oma-cli-v$version"; fi
           test "$(bun -p 'process.platform + "-" + (process.arch === "x64" ? "amd64" : process.arch)')" = "$PLATFORM"
           bun install --frozen-lockfile
           bun run typecheck
@@ -43,7 +53,7 @@ jobs:
           install -m 0755 dist/oma "$RUNNER_TEMP/stage/oma"
           cp LICENSE LICENSE.omactl "$RUNNER_TEMP/stage/"
           test "$("$RUNNER_TEMP/stage/oma" --version)" = "$version"
-          COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/artifact/$GITHUB_REF_NAME-$PLATFORM.tar.gz" -C "$RUNNER_TEMP/stage" oma LICENSE LICENSE.omactl
+          COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/artifact/oma-cli-v$version-$PLATFORM.tar.gz" -C "$RUNNER_TEMP/stage" oma LICENSE LICENSE.omactl
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: cli-${{ matrix.platform }}
@@ -51,6 +61,7 @@ jobs:
           if-no-files-found: error
 
   release:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -92,3 +103,100 @@ jobs:
             --notes 'Standalone oma binaries for Linux and macOS (AMD64 and ARM64), with SHA256SUMS.' \
             "${notes_args[@]}" \
             "$GITHUB_REF_NAME"-{linux,darwin}-{amd64,arm64}.tar.gz SHA256SUMS
+
+  npm:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: cli-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/archives
+      - name: Build the npm packages
+        run: |
+          version=$(node -p 'require("./oma-cli/package.json").version')
+          for platform in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+            mkdir -p "$RUNNER_TEMP/bin/$platform"
+            tar -xzf "$RUNNER_TEMP/archives/oma-cli-v$version-$platform.tar.gz" -C "$RUNNER_TEMP/bin/$platform" oma
+          done
+          node packages/npm/build.mjs --version "$version" --bin-dir "$RUNNER_TEMP/bin" --out "$RUNNER_TEMP/npm"
+      - name: Install the packed package and run oma
+        run: |
+          version=$(node -p 'require("./oma-cli/package.json").version')
+          packs="$RUNNER_TEMP/packs"
+          mkdir -p "$packs"
+          for dir in "$RUNNER_TEMP"/npm/*/; do npm pack "$dir" --pack-destination "$packs"; done
+          # Install the local Linux x64 package, not one from the registry.
+          npm install -g --prefix "$RUNNER_TEMP/global" --omit=optional \
+            "$packs/openmarketing.agency-$version.tgz" "$packs/openmarketing.agency-linux-x64-$version.tgz"
+          test "$("$RUNNER_TEMP/global/bin/oma" --version)" = "$version"
+      - name: Publish to npm
+        if: github.event_name == 'push'
+        env:
+          # Optional. Without it, npm uses trusted publishing through GitHub OIDC.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version=$(node -p 'require("./oma-cli/package.json").version')
+          # Trusted publishing needs npm 11.5.1 or later.
+          node -e 'const [a, b, c] = process.argv[1].split(".").map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)' "$(npm --version)" ||
+            npm install -g npm@11.17.0
+          # Publish platform packages first so the main package never points at missing ones.
+          for dir in "$RUNNER_TEMP"/npm/openmarketing.agency-*/ "$RUNNER_TEMP/npm/openmarketing.agency/"; do
+            name=$(node -p "require('${dir}package.json').name")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already on npm; skipping."
+              continue
+            fi
+            npm publish "$dir" --access public --provenance
+          done
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # PyPI trusted publishing
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # 8.2.0
+        with:
+          version: "0.12.13"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: cli-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/archives
+      - name: Build the wheels
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("oma-cli/package.json"))["version"])')
+          for platform in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+            mkdir -p "$RUNNER_TEMP/bin/$platform"
+            tar -xzf "$RUNNER_TEMP/archives/oma-cli-v$version-$platform.tar.gz" -C "$RUNNER_TEMP/bin/$platform" oma
+          done
+          python3 packages/pypi/build.py --version "$version" --bin-dir "$RUNNER_TEMP/bin" --out "$RUNNER_TEMP/dist"
+      - name: Check the wheels and run oma from an install
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("oma-cli/package.json"))["version"])')
+          uvx --from 'twine==6.2.0' twine check --strict "$RUNNER_TEMP"/dist/*.whl
+          uv venv "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv" --no-index --find-links "$RUNNER_TEMP/dist" openmarketing.agency
+          test "$("$RUNNER_TEMP/venv/bin/oma" --version)" = "$version"
+      - name: Publish to PyPI
+        if: github.event_name == 'push'
+        # --check-url skips wheels already on PyPI, so a rerun finishes a partial upload.
+        run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ "$RUNNER_TEMP"/dist/*.whl

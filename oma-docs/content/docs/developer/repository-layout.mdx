@@ -143,9 +143,7 @@ See [Testing](/docs/developer/testing).
 | `oma-cli.yml` | Changes under `oma-cli/`, manual | CLI typecheck, tests and build. |
 | `release.yml` | Tag `vX.Y.Z` | Releases the native stack. |
 | `native-darwin.yml` | Called by other workflows | Builds the native macOS Agent. |
-| `release-cli.yml` | Tag `oma-cli-vX.Y.Z` | Releases the CLI. |
-| `cli-binaries.yml` | Called by other workflows | Compiles the CLI on every release platform for the npm and PyPI packages. |
-| `release-npm.yml`, `release-pypi.yml` | Tag `oma-cli-vX.Y.Z`, manual | Publish the CLI packages. A manual run builds and checks without publishing. |
+| `release-cli.yml` | Tag `oma-cli-vX.Y.Z`, manual | Releases the CLI to GitHub, R2, npm and PyPI from one build. A manual run builds and checks without publishing. |
 
 ## docs
 

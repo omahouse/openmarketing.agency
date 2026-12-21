@@ -65,7 +65,8 @@ function unparkExcluded(home: string, root: string) {
 function removeTree(path: string) {
   try { rmSync(path, { recursive: true, force: true }); }
   catch (error) {
-    if (!['EACCES', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+    // Bun 1.4 reports a read-only child directory as ENOTEMPTY on macOS rather than EACCES.
+    if (!['EACCES', 'EPERM', 'ENOTEMPTY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
     // `--` must precede the mode: macOS 26 chmod reads a later `--` as a file name.
     run('/bin/chmod', ['-R', '--', 'u+rwx', path], true);
     rmSync(path, { recursive: true, force: true });
