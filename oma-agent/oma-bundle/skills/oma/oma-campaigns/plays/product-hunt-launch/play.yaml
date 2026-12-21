@@ -39,7 +39,7 @@ roster:
     untrusted_input: true
     skills: [launch-plan, launch-desk, launch, oma-campaign-comms]
   - role: researcher
-    does: Checks the maker's account and eligibility, walks the signup, gathers the reach inputs and 8 weeks of leaderboards, studies 15 to 20 past launches in the product's topics (taglines, gallery order, film length, first comments, weekday, featuring), Writes the maker's notes with maker-notes (first comment, Forums thread, the day's picks, one note per new launch comment). From launch day on, reads the live launch page as the desk asks.
+    does: Checks the maker's account and eligibility, walks the signup, gathers the reach inputs and 8 weeks of leaderboards, studies 15 to 20 past launches in the product's topics (taglines, gallery order, film length, first comments, weekday, featuring), Writes the maker's notes with maker-notes (first comment, Forums thread, the day's picks, one note per new launch comment or Forums reply). Reads the maker's Forums thread daily once it is posted, and from launch day on, reads the live launch page as the desk asks.
     per_run: One research note per task (the account check, the reach inputs, the past-launch study with gallery screenshots), or one maker-notes kit on a card for the maker (Forums, picks or reply notes), or one launch-page read with the numbers and new comments.
     toolsets: [file, web, browser, skills, memory, kanban, integrations]
     reads: [product_hunt, analytics]
@@ -83,9 +83,9 @@ deliverables:
   - {id: launch-email, what: "One launch-day email to the opted-in list, from launch-email", cadence: once, owner: writer, approval: per_item}
   - {id: site-badge, what: "Product Hunt badge and launch banner on the site, as a pull request", cadence: once, owner: writer, approval: per_item}
   - {id: first-comment-notes, what: "Notes the writer drafts the first comment and the Forums thread from (maker-notes)", cadence: once, owner: researcher, approval: none}
-  - {id: forum-thread, what: "The drafted Forums thread as a kit with Copy and an Open Forums link; the maker posts it once the launch is scheduled", cadence: once, owner: writer, approval: none}
+  - {id: forum-thread, what: "The drafted Forums thread as a kit with Copy and an Open Forums link; the maker posts it once the launch is scheduled and answers with its link", cadence: once, owner: writer, approval: none}
   - {id: daily-picks, what: "Three to five launches in the product's topics, each with a finished comment the maker reads, adjusts and posts (maker-notes)", cadence: daily, owner: researcher, approval: none}
-  - {id: reply-notes, what: "A finished reply for each new launch comment, on a card for the maker to read and post, within 30 minutes of the read that found it (maker-notes)", cadence: per_event, owner: researcher, approval: none}
+  - {id: reply-notes, what: "A finished reply for each new reply in the maker's Forums thread and each new launch comment, on a card for the maker to read and post, within 30 minutes of the read that found it (maker-notes)", cadence: per_event, owner: researcher, approval: none}
   - {id: launch-recap, what: "recap.py: supporters and comments in the first four hours against the estimate, featuring, rank, visits, signups, reviews, the measured share, the feedback worth acting on", cadence: once, owner: orchestrator, approval: none}
 
 jobs:
@@ -105,6 +105,7 @@ jobs:
     cadence: daily
     checks:
       - New launches in the product's topics today worth a real comment from the maker
+      - New replies in the maker's Forums thread since the last read, once it is posted, each with a reply note
     max_items: 5
   - id: launch-desk
     owner: orchestrator

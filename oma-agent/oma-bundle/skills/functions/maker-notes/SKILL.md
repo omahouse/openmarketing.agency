@@ -4,8 +4,9 @@ version: 2
 contract: 6
 description: >-
   Writes what a Product Hunt maker needs to take part on Product Hunt: notes for the first comment and the
-  Forums thread, a finished reply for each new launch comment, and the day's launches worth commenting on,
-  each with a finished comment. The maker reads each one, adjusts it if they like, and posts it themselves.
+  Forums thread, a finished reply for each new launch comment and each new reply in the maker's Forums thread,
+  and the day's launches worth commenting on, each with a finished comment. The maker reads each one, adjusts
+  it if they like, and posts it themselves.
   Returns the notes as JSON. It does not post.
 humanize: false
 ---
@@ -27,13 +28,14 @@ failure, never a draft.
 |---|---|---|
 | `first-comment` | 1 | Notes for the writer, who drafts the first comment: who it is for, why the maker built it (the maker's story item when there is one; else the buyer's problem from the items), what is new, the biggest worry and its answer, the offer and how to get it, one question a stranger can answer |
 | `forum` | 1 | Notes for the writer, who drafts the Forums thread: what is coming, the day, the feedback wanted |
-| `reply` | one per new comment, 20 at most, questions first, then critiques, then the rest | `url` of the comment, `asked` (what it asks or says, in a few words), the finished `comment` (the reply), facts, links |
+| `reply` | one per new comment on the launch or new reply in the maker's Forums thread, 20 at most, questions first, then critiques, then the rest | `url` of the comment or Forums reply, `asked` (what it asks or says, in a few words), the finished `comment` (the reply), facts, links |
 | `daily-pick` | 3 to 5 | `url` of a launch in the product's topics today, `what` it does in one line, `why` it is worth the maker's comment, the finished `comment`, facts |
 
 ## Input additions
 
-- For `reply`, the comments are `launch` items in `material`: `{"id": "c7", "kind": "launch", "text": "<comment>",
-  "source": "<comment URL>", "author": "<name>"}`. The facts for the answers come from `brand`, `product` items and the
+- For `reply`, the comments (on the launch, or replies in the maker's Forums thread) are `launch` items in
+  `material`: `{"id": "c7", "kind": "launch", "text": "<comment>", "source": "<comment URL>", "author": "<name>"}`.
+  The facts for the answers come from `brand`, `product` items and the
   campaign's prepared answers (pricing, privacy, integrations, what's next) as items.
 - For `daily-pick`, each candidate launch is a `context` item with its URL, tagline, description and, when read,
   its first comment. The maker's own work (the brand and product items) is what the comment draws on.

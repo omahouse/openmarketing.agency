@@ -214,9 +214,9 @@ exact place), linked from one blocked card (`kind: needs_input`) whose first lin
 | Kit (preview name) | `title` | When |
 |---|---|---|
 | `profile-kit` | none (a profile kit) | Day 2, with every image as a download |
-| `ph-forum-thread` | Your Forums thread | Launch week, once the launch is scheduled: the drafted thread with Copy, and Open Forums |
+| `ph-forum-thread` | Your Forums thread | Launch week, once the launch is scheduled: the drafted thread with Copy, and Open Forums; the card asks the maker to answer with the thread's link once it is posted |
 | `ph-daily-picks` | Today's launches to comment on | Daily, from `maker-picks`; one standing card links the preview without a version, closed on launch day |
-| `ph-reply-notes` | Reply notes | Every read with new comments, on launch day and after; 20 comments a card at most, questions first |
+| `ph-reply-notes` | Reply notes | Every read with new replies in the maker's Forums thread (from its posting) or new launch comments (on launch day and after); 20 a card at most, questions first |
 
 The first comment is not a kit: it is the launch page's `first_comment`, drafted by the writer, shown in Approvals
 where the maker reads it in place, edits it and approves the page. Never open a card asking the maker to write it;
@@ -227,6 +227,16 @@ to get it, and one question a stranger can answer; 150 to 250 words, plain words
 complete as drafted: no placeholder or note to the maker in it, and no made-up story when the maker gave none.
 The Forums thread follows the same rule: a complete title and body with its own specific question, ready to post,
 with nothing in brackets for the maker to fill in.
+
+People who answer the Forums thread before launch day are the launch's first supporters, so their replies get
+answers like launch comments do. When the maker answers the Forums card with the thread's link, the orchestrator
+records it in `<saves>/social-campaigns.md` under "Forums thread" and settles the card. From then until the end of
+the follow-up week, the researcher reads the thread logged out (the web tools, or the agent browser when Product
+Hunt's check blocks them) once a day in `maker-picks`, and with each launch-page read on launch day. Each reply
+new since the last read gets a finished `maker-notes` `reply` note with that reply's own link, on the reply-notes
+cards (`ph-reply-notes`) with the launch's comments from launch day on. A thread
+with no new replies opens no card. A maker who never posts the thread is asked nothing more; the review notes it
+once.
 
 The profile kit carries its images as files in the preview, so the maker downloads them instead of making them:
 the product logo and the 240 x 240 thumbnail (`ph-gallery`'s thumbnail), the gallery images in order (the first
