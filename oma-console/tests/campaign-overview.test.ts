@@ -389,7 +389,7 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   assert.match(html, /<div class="cmp-deck">[^]*?<strong>Pia<\/strong>[^]*?<span>1 of 4<\/span>/,
     "what holds things up comes first: the task, then the held listing, the listing to check and the draft");
   assert.match(html, /<strong>Pia<\/strong><span>asks you · 3 h<\/span><span class="cmp-pager">/, "how long the task has waited");
-  assert.match(html, /<h3 id="[^"]+" class="cmp-bq-h">Write the comparison page<\/h3><div class="doc-prose cmp-bq-md"><p>I need the brand&#x27;s pricing page URL before I can write the comparison\.<\/p><\/div><details class="cmp-bq-thread"><summary>Task and comments \(5\)<svg/,
+  assert.match(html, /<h3 id="[^"]+" class="cmp-bq-h">Write the comparison page<\/h3><div class="cmp-bq-wait"><b>WAITING ON YOU<\/b><div class="doc-prose cmp-bq-md"><p>I need the brand&#x27;s pricing page URL before I can write the comparison\.<\/p><\/div><\/div><details class="cmp-bq-thread"><summary>Task and comments \(5\)<svg/,
     "the title and plain summary up front, then the thread folded away, counting the comments left out");
   assert.doesNotMatch(html, /cmp-bq-latest|>Latest</, "the thread replaces the Latest line");
   const thread = html.match(/<details class="cmp-bq-thread">[^]*?<\/details>/)?.[0] ?? "";
@@ -411,7 +411,7 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   assert.doesNotMatch(html, /cmp-blocked|cmp-block-|>Blocked<\/h2>|All caught up/, "no separate Blocked section, and nothing caught up");
 
   const held = render([password]);
-  assert.match(held, /<strong>IndieLineup<\/strong><span>needs you<\/span>[^]*?<h3 class="cmp-bq-h">IndieLineup needs its password<\/h3><p class="cmp-bq-p">The saved password was refused\.<\/p>[^]*?href="\/approvals\/launch\/l-pw"[^>]*>Add password</);
+  assert.match(held, /<strong>IndieLineup<\/strong><span>needs you<\/span>[^]*?<h3 class="cmp-bq-h">IndieLineup needs its password<\/h3><div class="cmp-bq-wait"><b>WAITING ON YOU<\/b><p class="cmp-bq-p">The saved password was refused\.<\/p><\/div>[^]*?href="\/approvals\/launch\/l-pw"[^>]*>Add password</);
 
   const older = { ...blocker, block: { event: 7, options: [] } };
   assert.match(render([], [], { items: [older], more: 0 }), /<strong>Pia<\/strong><span>asks you<\/span>[^]*?placeholder="Reply to Pia: answer, or say what to do instead"/,

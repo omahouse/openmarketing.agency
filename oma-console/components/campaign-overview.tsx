@@ -443,7 +443,9 @@ function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
     ...(reason && reason !== summary ? ["", stopped ? "Last error:" : "Reason:", reason] : [])].join("\n");
   return (
     <article className="cmp-dcard" aria-labelledby={`${prefix}-h`}>
-      <div className="cmp-dcard-head">
+      {/* The design's blocker card: a red status pill, then who asks, and what it waits on in a pink box. */}
+      <div className="cmp-dcard-head" data-blocker="">
+        <em className="cmp-bq-status">{stopped ? "Paused" : "Needs you"}</em>
         <CrewAvatar role={role} size={22} title={who} />
         <strong>{who}</strong>
         {/* A card that asks a person waits for them on purpose: it isn't stuck. */}
@@ -452,9 +454,12 @@ function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
       </div>
       <div className="cmp-bq">
         <h3 id={`${prefix}-h`} className="cmp-bq-h">{title}</h3>
-        {folded ? <p className="cmp-bq-p">{markdownText(summary)}</p> : <MarkdownContent className="cmp-bq-md" text={summary} />}
-        {long && <button type="button" className="cmp-bq-more" onClick={() => setOpen(!open)}>
-          {open ? "Show less" : "Show all"}</button>}
+        <div className="cmp-bq-wait">
+          <b>{stopped ? "WHY IT STOPPED" : "WAITING ON YOU"}</b>
+          {folded ? <p className="cmp-bq-p">{markdownText(summary)}</p> : <MarkdownContent className="cmp-bq-md" text={summary} />}
+          {long && <button type="button" className="cmp-bq-more" onClick={() => setOpen(!open)}>
+            {open ? "Show less" : "Show all"}</button>}
+        </div>
         {/* The task as written and its whole thread, folded: each comment's summary and its full text. */}
         <details className="cmp-bq-thread">
           <summary>Task and comments ({threadSize(blocker)})<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary>
@@ -513,7 +518,8 @@ function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
 function IssueCard({ campaignId, issue, pager }: { campaignId: string; issue: PublicationIssue; pager: ReactNode }) {
   return (
     <article className="cmp-dcard">
-      <div className="cmp-dcard-head">
+      <div className="cmp-dcard-head" data-blocker="">
+        <em className="cmp-bq-status">Blocked</em>
         <PlatformMark platform={issue.platform} size={18} />
         <strong>{platformName(issue.platform)}</strong>
         {issue.stuck && <span>needs you</span>}
@@ -521,7 +527,7 @@ function IssueCard({ campaignId, issue, pager }: { campaignId: string; issue: Pu
       </div>
       <div className="cmp-bq">
         <h3 className="cmp-bq-h">{issue.title}</h3>
-        {issue.detail && <p className="cmp-bq-p">{issue.detail}</p>}
+        {issue.detail && <div className="cmp-bq-wait"><b>WAITING ON YOU</b><p className="cmp-bq-p">{issue.detail}</p></div>}
         <div className="cmp-dcard-actions">
           <span className="cmp-dcard-buttons">
             <Cushion asChild tone="navy" className="cmp-act"><Link href={approvalPath(campaignId, issue.id)}>{issue.action}</Link></Cushion>
