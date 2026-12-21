@@ -43,6 +43,8 @@ _RETRY_SECONDS = 30 * 60
 # A Quick Tunnel starts in seconds; it ends when cloudflared stops, so check that it still answers now and then.
 _TUNNEL_SECONDS = 3 * 60
 _ADDRESS_CHECK_SECONDS = 10 * 60
+# A restart of OMA can end the tunnel too, so a check made before this Workspace started counts as none.
+_STARTED = time.time()
 STATE = "app-installs.json"
 
 
@@ -159,8 +161,10 @@ def ensure_address(root: Path, app_id: str, row: dict, stop: Event) -> str | Non
             state[app_id] = {**mine, "address": url}
             _write_state(root, state)
         return url
-    if _temporary(url) and (now - mine.get("address_checked", 0) < _ADDRESS_CHECK_SECONDS or _answers(url)):
-        if mine.get("address") != url or now - mine.get("address_checked", 0) >= _ADDRESS_CHECK_SECONDS:
+    checked = mine.get("address_checked", 0)
+    recent = checked >= _STARTED and now - checked < _ADDRESS_CHECK_SECONDS
+    if _temporary(url) and (recent or _answers(url)):
+        if mine.get("address") != url or not recent:
             state[app_id] = {**mine, "address": url, "address_checked": now}
             _write_state(root, state)
         return url

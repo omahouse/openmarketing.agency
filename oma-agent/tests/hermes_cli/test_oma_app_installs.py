@@ -182,6 +182,7 @@ def test_an_app_on_a_local_address_gets_a_quick_tunnel_and_a_lasting_address_is_
 def test_a_quick_tunnel_is_checked_every_ten_minutes_and_replaced_once_a_restart_ended_it(root, addressing, monkeypatch):
     clock = [1_000_000.0]
     monkeypatch.setattr(app_installs.time, "time", lambda: clock[0])
+    monkeypatch.setattr(app_installs, "_STARTED", 0.0)
     app_installs.addresses(root, Lock(), Event())
     assert addressing["tunnels"] == ["listmonk"] and addressing["checks"] == 0
     clock[0] += 60
@@ -195,6 +196,20 @@ def test_a_quick_tunnel_is_checked_every_ten_minutes_and_replaced_once_a_restart
     app_installs.addresses(root, Lock(), Event())
     assert addressing["tunnels"] == ["listmonk", "listmonk"]
     assert _saved(root)["address"] == "https://new-2.trycloudflare.com"
+
+
+def test_after_oma_restarts_the_tunnel_is_checked_at_once(root, addressing, monkeypatch):
+    clock = [1_000_000.0]
+    monkeypatch.setattr(app_installs.time, "time", lambda: clock[0])
+    monkeypatch.setattr(app_installs, "_STARTED", 0.0)
+    app_installs.addresses(root, Lock(), Event())
+    assert addressing["tunnels"] == ["listmonk"]
+    # Workspace starts again a minute later; the restart ended the tunnel.
+    clock[0] += 60
+    monkeypatch.setattr(app_installs, "_STARTED", clock[0])
+    addressing["answers"] = False
+    app_installs.addresses(root, Lock(), Event())
+    assert addressing["checks"] == 1 and addressing["tunnels"] == ["listmonk", "listmonk"]
 
 
 def test_a_failed_tunnel_waits_before_the_next_try_and_a_host_refusal_for_a_lasting_address_is_no_failure(root, addressing):
@@ -212,6 +227,7 @@ def test_a_failed_tunnel_waits_before_the_next_try_and_a_host_refusal_for_a_last
 def test_each_new_address_connects_the_campaign_again_so_the_owner_never_reconnects(root, addressing, monkeypatch):
     clock = [1_000_000.0]
     monkeypatch.setattr(app_installs.time, "time", lambda: clock[0])
+    monkeypatch.setattr(app_installs, "_STARTED", 0.0)
     app_installs.addresses(root, Lock(), Event())
     assert addressing["connected"] == [("news", "https://new-1.trycloudflare.com")]
     app_installs.addresses(root, Lock(), Event())
