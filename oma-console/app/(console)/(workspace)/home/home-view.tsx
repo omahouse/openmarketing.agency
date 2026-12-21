@@ -2,7 +2,7 @@
 
 /**
  * Home during the first session: the team lead's thread in the middle of the screen, where the chat goes, and the
- * "Getting started" list in the column beside it. Right after the plan is confirmed the thread is the first session:
+ * column beside it with what onboarding is doing. Right after the plan is confirmed the thread is the first session:
  * setup, the campaign to start with, the ground rules, the first draft. Steps finished before this visit fold under
  * "Earlier". The workspace chat sits under the thread, docked to the bottom of the screen. Once all five steps are
  * done, Home is the chat.
@@ -11,7 +11,7 @@
 import { Renderer } from "@openuidev/react-lang";
 import { Check, ChevronDown, ChevronUp, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 
 import { CampaignChatContext, type CampaignChat } from "@/components/campaign-chat-context";
 import { ChatBlockContext, type ChatBlockActions, type ChatBlockData } from "@/components/chat-blocks";
@@ -183,7 +183,6 @@ export function HomeView({ session: read, error, actions, chat }: {
 
   const heading = homeHeading(session, items);
   const complete = session !== null && sessionDone(session);
-  const starting = Boolean(session?.confirmed) && !complete;
   const panel = useMemo<CampaignChat>(() => ({
     // One conversation: the chat goes on under OMA's messages, as OMA, with no card of its own.
     crew: ["Team lead"], expanded: false, toggleExpanded: () => {}, fixed: true, page: true, agentName: "OMA",
@@ -200,7 +199,6 @@ export function HomeView({ session: read, error, actions, chat }: {
           <div><h1>{heading.title}</h1><p>{heading.line}</p></div>
         </header>
         {error && <Unreachable error={error} retrying={retrying} retry={() => startRetry(() => router.refresh())} />}
-        {starting && <StartLine items={items} />}
         {messages.length > 0 && (
           <ChatBlockContext.Provider value={data}>
             <section className="hm-thread" aria-label="OMA">
@@ -222,16 +220,12 @@ export function HomeView({ session: read, error, actions, chat }: {
   );
 }
 
-/**
- * Home's column during the first session: "Thinking", what onboarding did and is doing, then "Getting started" and how
- * this works.
- */
+/** Home's column during the first session: "Thinking", what onboarding did and is doing, then how this works. */
 export function HomeStart({ session }: { session: FirstSessionState | null }) {
   if (!session?.confirmed || sessionDone(session)) return null;
   return (
-    <aside className="hm-side" aria-label="Getting started">
+    <aside className="hm-side" aria-label="What OMA is doing">
       <ThinkingFeed session={session} />
-      <GettingStarted items={checklist(session)} />
       <section className="hm-card">
         <h2 className="ds-eyebrow">How this works</h2>
         <p>Your agents prepare everything. You approve what goes out, here or on the Approvals page. To change the plan, just say so in the chat.</p>
@@ -287,20 +281,6 @@ function Unreachable({ error, retrying, retry }: { error: string; retrying: bool
   );
 }
 
-/** "Getting started" in one line, for a narrow screen, where the list itself falls below the thread and the chat. */
-function StartLine({ items }: { items: ChecklistItem[] }) {
-  const done = items.filter(({ state }) => state === "done").length;
-  const next = items.find(({ state }) => state === "now");
-  const running = items.find(({ state }) => state === "running");
-  const step = next ? ` · Next: ${next.label}` : running ? ` · ${running.label}` : "";
-  return (
-    <a className="hm-start-line" href="#hm-start">
-      <span>{`Getting started · ${done} of ${items.length}${step}`}</span>
-      <ChevronDown size={15} strokeWidth={2.6} aria-hidden="true" />
-    </a>
-  );
-}
-
 function Message({ message }: { message: ThreadMessage }) {
   return (
     <article className="hm-msg">
@@ -311,26 +291,5 @@ function Message({ message }: { message: ThreadMessage }) {
         {message.program && <Renderer response={message.program} library={chatLibrary} isStreaming={false} publishObservability={false} />}
       </div>
     </article>
-  );
-}
-
-function GettingStarted({ items }: { items: ChecklistItem[] }) {
-  const done = items.filter(({ state }) => state === "done").length;
-  return (
-    <section className="hm-card" aria-labelledby="hm-start">
-      <h2 className="ds-eyebrow" id="hm-start">Getting started<span>{done} of {items.length}</span></h2>
-      <div className="hm-bar" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done}
-        aria-label="Getting started"><i style={{ "--hm-done": `${(done / items.length) * 100}%` } as CSSProperties} /></div>
-      <ol className="hm-steps">
-        {items.map((item, index) => (
-          <li key={item.key} data-state={item.state} aria-current={item.state === "now" ? "step" : undefined}>
-            {/* Running, the whole circle turns. */}
-            {item.state === "running" ? <i aria-hidden="true" className="ds-ring" style={{ "--ring-size": "26px" } as CSSProperties} />
-              : <i aria-hidden="true">{item.state === "done" ? <Check size={13} strokeWidth={3} /> : index + 1}</i>}
-            <span>{item.label}{item.detail && <small>{item.detail}</small>}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

@@ -96,10 +96,11 @@ test("the header times the work from its first start, and says when everything i
   assert.deepEqual([ago(t(0), t(0) + 5_000), ago(t(0), t(0) + 20_000), ago(t(0), t(4)), ago(t(0), t(0) + 7_200_000)], ["now", "20s", "4m", "2h"]);
 });
 
-test("Home's column leads with the feed, above Getting started; the server render shows no times", () => {
+test("Home's column leads with the feed, above How this works; the server render shows no times", () => {
   const html = renderToStaticMarkup(createElement(HomeStart, { session: session() }));
   const feed = html.indexOf("hm-feed-head");
-  assert.ok(feed > -1 && feed < html.indexOf("Getting started<span"), html);
+  assert.ok(feed > -1 && feed < html.indexOf("How this works"), html);
+  assert.doesNotMatch(html, /Getting started/);
   assert.match(html, /<h2 class="hm-feed-head" id="hm-feed-title" data-state="running"><i aria-hidden="true"><\/i>Thinking<\/h2>/);
   assert.match(html, /<li class="hm-toast" data-state="running" data-tint="lemon">/);
   assert.doesNotMatch(html, /<time/);

@@ -1,6 +1,6 @@
 /*
  * Home during the first session: layout only. The team lead's thread and the chat go where the chat goes on Home, in
- * the middle of the screen; "Getting started" is the column beside it.
+ * the middle of the screen; what onboarding is doing is the column beside it.
  */
 
 .hm { max-width: 864px; margin: 0 auto; padding: 0 32px; }
@@ -18,9 +18,6 @@
 .hm-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .hm-alert > span { flex: 1 1 16em; }
 .hm-alert > .ds-tech { flex: 1 0 100%; }
-
-/* "Getting started" in one line: shown only at narrow widths, where the list itself falls below the chat. */
-.hm-start-line { display: none; }
 
 .hm-thread { display: flex; flex-direction: column; gap: 22px; padding: 6px 0 10px; }
 .hm-earlier {
@@ -209,45 +206,7 @@
 .hm-card > p { margin: 0; color: var(--ds-muted); font-size: 13.5px; line-height: 1.55; }
 .hm-card > .ds-cushion { align-self: flex-start; }
 
-.hm-bar { height: 6px; overflow: hidden; border-radius: 999px; background: var(--ds-well-deep); }
-.hm-bar i { display: block; width: var(--hm-done, 0%); height: 100%; border-radius: inherit; background: var(--ds-live); transition: width 0.3s var(--out); }
-.hm-steps { display: flex; flex-direction: column; margin: 4px 0 0; padding: 0; list-style: none; }
-.hm-steps li {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-  padding: 7px 0;
-  color: var(--ds-faint);
-  font-size: 14px;
-  font-weight: 700;
-}
-.hm-steps li > i {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--ds-paper);
-  box-shadow: 0 0 0 1.5px var(--ds-edge);
-  font-size: 12.5px;
-  font-style: normal;
-  font-weight: 800;
-}
-.hm-steps small { display: block; color: var(--ds-faint); font-size: 12.5px; font-weight: 600; }
-.hm-steps li[data-state="done"] { color: var(--ds-body); }
-.hm-steps li[data-state="done"] > i { background: var(--harbor-mint-top); box-shadow: none; color: var(--ds-good); }
-/* Running, the marker is the ring itself, turning; it holds still for reduced motion, as every ring does. */
-.hm-steps li[data-state="running"] { color: var(--ds-body); }
-.hm-steps li[data-state="running"] > i { background: transparent; box-shadow: none; color: var(--ds-link); }
-.hm-steps li[data-state="now"] { color: var(--ds-ink); }
-.hm-steps li[data-state="now"] > i { background: var(--ds-ink); box-shadow: none; color: var(--ds-paper); }
-
-/*
- * A phone shows the chat page as the chat alone. During the first session the steps follow the thread, and a line at
- * its top leads down to them.
- */
+/* A phone shows the chat page as the chat alone. During the first session the column follows the thread. */
 @media (max-width: 1000px) {
   .workbench[data-chat-page]:has(.hm) .workbench-content { display: flex; flex-direction: column; align-items: stretch; }
   .workbench[data-chat-page]:has(.hm) .workbench-chat { order: -1; height: auto; }
@@ -255,25 +214,10 @@
   .hm { padding-inline: 18px; }
   .hm-side { padding: 0 18px 24px; }
   .hm-main { max-width: none; }
-  .hm-start-line {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 11px 14px;
-    border-radius: 16px;
-    background: var(--ds-panel);
-    color: var(--ds-ink);
-    font-size: 14px;
-    font-weight: 700;
-    text-decoration: none;
-  }
-  .hm-start-line:hover { background: var(--ds-well); }
-  .hm-start-line > span { flex: 1; min-width: 0; }
-  .hm-start-line > svg { flex: none; color: var(--ds-muted); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hm-earlier svg, .hm-bar i { transition: none; }
+  .hm-earlier svg { transition: none; }
   .hm-toast, .hm-feed-head > i, .hm-toast-icon svg { animation: none; }
   .hm-toast-bar > i { width: 60%; animation: none; }
 }

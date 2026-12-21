@@ -1,4 +1,4 @@
-/** Checks Home's first session: the "Getting started" list from real state, the team lead's thread, and its blocks. */
+/** Checks Home's first session: the steps from real state, the team lead's thread, and its blocks. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -77,7 +77,7 @@ function render(element: ReactElement) {
   }, element));
 }
 
-/** Home during the first session: the thread with the chat under it, then the column with "Getting started". */
+/** Home during the first session: the thread with the chat under it, then the column with what OMA is doing. */
 const home = (state: FirstSessionState | null, error?: string) => render(createElement(Fragment, null,
   createElement(HomeView, { session: state, error, actions, chat: createElement("p", null, "the workspace chat") }),
   createElement(HomeStart, { session: state })));
@@ -183,8 +183,7 @@ test("Home walks the person through the first session with real blocks", () => {
   assert.match(html, /<span class="cb-hint">Connect Reddit, then start it here\.<\/span>/);
   assert.doesNotMatch(html, /Start this campaign/);
   assert.match(html, /Needs Resend and Google Analytics before it can start/);
-  assert.match(html, /Getting started<span>1 of 5<\/span>/);
-  assert.match(html, /aria-current="step"><i aria-hidden="true">3<\/i><span>Connect accounts/);
+  assert.doesNotMatch(html, /Getting started/);
   assert.match(html, /the workspace chat/);
   assert.doesNotMatch(html, /GroundRules|SettingChoice|ConnectAccounts/, "a block's program never shows as text");
 });

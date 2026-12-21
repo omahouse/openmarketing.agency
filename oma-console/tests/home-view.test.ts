@@ -1,7 +1,7 @@
 /**
  * Checks how Home behaves over a visit: when it reads the workspace again, what it shows when a read fails, where it
  * sends someone without a confirmed plan, what a screen reader hears when a message arrives, what folds under
- * "Earlier", and how "Getting started" shows on a narrow screen.
+ * "Earlier", and that it shows no "Getting started" list.
  */
 
 import assert from "node:assert/strict";
@@ -76,7 +76,7 @@ const noop = () => {};
 const router = { back: noop, forward: noop, refresh: noop, push: noop, replace: noop, prefetch: noop, bfcacheId: "test" };
 
 const inRouter = (element: ReactElement) => createElement(AppRouterContext.Provider, { value: router }, element);
-/** Home during the first session: the thread with the chat under it, then the column with "Getting started". */
+/** Home during the first session: the thread with the chat under it, then the column with what OMA is doing. */
 const home = (state: FirstSessionState | null, error?: string) => renderToStaticMarkup(inRouter(createElement(Fragment, null,
   createElement(HomeView, { session: state, error, actions, chat: createElement("p", null, "the workspace chat") }),
   createElement(HomeStart, { session: state }))));
@@ -109,7 +109,6 @@ test("after a read fails, Home keeps the session it has on screen and says so in
   assert.match(kept, /<h1>Getting you started<\/h1>/);
   assert.match(kept, /<section class="hm-thread" aria-label="OMA">/);
   assert.match(kept, /Save these rules/);
-  assert.match(kept, /Getting started<span>2 of 5<\/span>/);
   assert.match(kept, /<div class="ds-warn hm-alert"><span role="alert">Couldn’t reach your workspace just now\.<\/span><button[^>]*>Try again<\/button>/);
   // The server's words, which name oma-agent, show only inside Technical details.
   assert.match(kept, /<details class="ds-tech"><summary>Technical details<svg[^]*?<\/summary><pre>Couldn’t reach the agent workspace\. Check that oma-agent is running\.<\/pre><\/details>/);
@@ -202,8 +201,8 @@ test("someone without a confirmed plan goes back to their step, and a confirmed 
     await t.test(`confirmed, ${phase}`, async (t) => {
       const { to, html } = await homePage(t, session({ phase }));
       assert.equal(to, null);
-      // The column lists the steps; the chat holds the team lead's thread, with the workspace chat going on under it.
-      assert.match(html, /<main><aside class="hm-side" aria-label="Getting started">/);
+      // The column shows what OMA is doing; the chat holds the team lead's thread, with the workspace chat going on under it.
+      assert.match(html, /<main><aside class="hm-side" aria-label="What OMA is doing">/);
       assert.match(html, /<aside><div class="hm">[^]*<h1>Welcome aboard<\/h1>[^]*the workspace chat/);
       assert.doesNotMatch(html, /the campaign column/);
     });
@@ -270,21 +269,15 @@ test("a step finished during the visit stays open until the next visit, and one 
   assert.deepEqual([...foldedThisVisit(atLoad, folds(paused))], []);
 });
 
-test("on a narrow screen a line at the top of the column leads to the list, and the chat goes on under the thread", () => {
+test("Home shows no Getting started list or line, and the chat goes on under the thread", () => {
   const html = home(session());
-  assert.ok(html.includes('<a class="hm-start-line" href="#hm-start"><span>Getting started · 1 of 5 · Next: Connect accounts</span>'));
-  assert.match(html, /<h2 class="ds-eyebrow" id="hm-start">Getting started<span>1 of 5<\/span><\/h2>/);
-  // In reading order: the heading, the line, the thread, the chat, and the full list last.
-  const order = ["<h1>", 'class="hm-start-line"', 'class="hm-thread"', "the workspace chat", 'id="hm-start"'].map((part) => html.indexOf(part));
+  assert.doesNotMatch(html, /Getting started|hm-start|hm-steps|hm-bar/);
+  // In reading order: the heading, the thread, the chat, then the column with what OMA is doing.
+  const order = ["<h1>", 'class="hm-thread"', "the workspace chat", 'aria-label="What OMA is doing"'].map((part) => html.indexOf(part));
   assert.ok(order.every((at, index) => at >= 0 && (index === 0 || at > order[index - 1])), order.join(" < "));
-  // While setup runs and nothing waits for the person, the line names what runs.
+  // While setup runs and nothing waits for the person, still no list.
   const waiting = session({ campaigns: [pulse, running, tutorials], started: true, rules: { saved: true }, approved });
-  assert.ok(home(waiting).includes("<span>Getting started · 4 of 5 · Campaigns being set up</span>"));
-  // Done, there is no list to lead to.
-  assert.doesNotMatch(home(finished()), /hm-start-line/);
-
-  // The running step's marker is the ring itself, the size of the circle.
-  assert.match(html, /<li data-state="running"><i aria-hidden="true" class="ds-ring" style="--ring-size:26px"><\/i><span>Campaigns being set up/);
+  assert.doesNotMatch(home(waiting), /Getting started/);
   // One conversation: no card or second title around the chat.
   assert.doesNotMatch(html, /hm-chat|Ask the team lead/);
 });
