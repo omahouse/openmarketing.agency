@@ -25,7 +25,7 @@ function dockerCommand(docker: Docker, args: string[], input?: string, timeout =
   });
 }
 
-type Action = 'status' | 'register' | 'reset-password' | 'configure-agents';
+type Action = 'status' | 'register' | 'reset-password' | 'configure-agents' | 'mcp-status' | 'mcp-enable' | 'mcp-disable';
 
 export function consoleOwnerBootstrap(dir: string, docker: Docker, kind: 'installed' | 'dev' = 'installed') {
   const id = createHash('sha256').update(dir).digest('hex').slice(0, 16);
@@ -41,7 +41,7 @@ export function consoleOwnerBootstrap(dir: string, docker: Docker, kind: 'instal
     ])).trim();
     if (!/^[0-9a-f]{64}$/.test(id)) throw new Error('Private owner bootstrap requires exactly one running Console for this installation.');
     // Configuring agents saves both profiles through the agent, which can take a few restarts' worth of time.
-    return dockerCommand(docker, ['exec', ...(action === 'status' ? [] : ['-i']), id, 'node', script, action], input,
+    return dockerCommand(docker, ['exec', ...(action === 'status' || action.startsWith('mcp-') ? [] : ['-i']), id, 'node', script, action], input,
       action === 'configure-agents' ? 300_000 : undefined);
   }
   return {
@@ -84,6 +84,14 @@ export function consoleOwnerBootstrap(dir: string, docker: Docker, kind: 'instal
         default: throw new Error('Private Console owner bootstrap returned an unexpected reply.');
       }
     },
+    /** Read, or turn on or off, the Console's MCP server. Returns whether it is on afterwards. */
+    async mcpServer(change?: 'enable' | 'disable'): Promise<boolean> {
+      switch (await execute(change ? `mcp-${change}` : 'mcp-status')) {
+        case `${prefix}mcp-on\n`: return true;
+        case `${prefix}mcp-off\n`: return false;
+        default: throw new Error('Private Console owner bootstrap returned an unexpected reply. The Console image may predate the MCP server; upgrade OMA first.');
+      }
+    },
   };
 }
 
@@ -124,4 +132,8 @@ export async function configureAgents(settings: string, directory = process.cwd(
 
 export async function hasInstallationOwner(directory = process.cwd()): Promise<boolean> {
   return (await installation(directory)).hasInstallationOwner();
+}
+
+export async function mcpServer(change?: 'enable' | 'disable', directory = process.cwd()): Promise<boolean> {
+  return (await installation(directory)).mcpServer(change);
 }
