@@ -21,9 +21,9 @@ Saving a hostname in OMA sets up routing on the host. It does not create a DNS r
 | --- | --- | --- | --- | --- |
 | **Private only** (`local`) | You reach OMA from the host or through SSH | Nowhere (private HTTP) | Nobody; there is none | Console or CLI |
 | **Direct HTTPS** (`direct`) | The server has a public IP and can open ports `80` and `443` | OMA's Traefik, with a Let's Encrypt certificate | You point DNS at the server | Console or CLI |
-| **External reverse proxy** (`external`) | You already run a proxy or load balancer | Your proxy | You set up DNS, TLS and forwarding at your proxy | Console or CLI |
-| **Tunnel — your Cloudflare** (`tunnel`) | The server has no public IP, and you use Cloudflare | Cloudflare | You add a route in your Cloudflare tunnel | Console or CLI |
-| **Managed tunnel — hosting controller** (`managed-tunnel`) | A hosting provider runs OMA for you | Cloudflare | The hosting controller | Console or CLI |
+| **Your own proxy** (`external`) | You already run a proxy or load balancer | Your proxy | You set up DNS, TLS and forwarding at your proxy | Console or CLI |
+| **Your Cloudflare tunnel** (`tunnel`) | The server has no public IP, and you use Cloudflare | Cloudflare | You add a route in your Cloudflare tunnel | Console or CLI |
+| **Managed tunnel** (`managed-tunnel`) | A hosting provider runs OMA for you | Cloudflare | The hosting controller | Console or CLI |
 | **Public HTTP** (`public-http`) | Short-term access by IP address from a few allowed clients | Nowhere (unencrypted) | Nobody; clients use the IP address | Host CLI only |
 
 The two tunnel modes need no public IP and no open inbound ports. The connector makes an outbound connection to Cloudflare.
@@ -77,7 +77,7 @@ On macOS, the Docker VM must forward ports `80` and `443` to an interface other 
 
 Your proxy handles public TLS and forwards plain HTTP to OMA's Traefik. The default origin listener is `127.0.0.1:8080`.
 
-1. In **Settings → Hosting**, choose **External reverse proxy**.
+1. In **Settings → Hosting**, choose **Your own proxy**.
 2. Enter the public **Console URL** and the **Trusted proxy IPs or CIDRs**. Use the address that Traefik actually sees as the connection source, not a value from `X-Forwarded-For`. You can enter up to 32 entries. `/0` is not allowed.
 3. Under the advanced options, set the bind address and HTTP port if needed. Keep the listener on loopback for a proxy on the same host. For a remote proxy, use a private interface and allow only the proxy through the firewall.
 4. Review and apply.
@@ -101,7 +101,7 @@ The connector sends traffic to OMA's private origin, `http://oma-tunnel-origin:8
 <Steps>
 <Step>
 
-**Create the tunnel.** In **Settings → Hosting**, choose **Tunnel — your Cloudflare**. You can start from any mode that is not a tunnel. Select **Open Cloudflare Tunnels** to create or open a remotely managed tunnel. Choose **Docker** and copy the command Cloudflare shows. Do not run it yourself.
+**Create the tunnel.** In **Settings → Hosting**, choose **Your Cloudflare tunnel**. You can start from any mode that is not a tunnel. Select **Open Cloudflare Tunnels** to create or open a remotely managed tunnel. Choose **Docker** and copy the command Cloudflare shows. Do not run it yourself.
 
 </Step>
 <Step>
@@ -116,7 +116,7 @@ The connector sends traffic to OMA's private origin, `http://oma-tunnel-origin:8
 </Step>
 <Step>
 
-**Publish the hostname in Cloudflare.** Open the tunnel and choose **Routes → Add route → Published application**. Choose the zone and subdomain so **Full hostname** matches OMA. Leave **Path** empty and do not set an HTTP Host Header. Set the service to HTTP, `http://oma-tunnel-origin:8093`, not localhost and not the public URL. Cloudflare creates the DNS record when you save. If a record already exists for that name, check it or pick another name. Do not add a second record.
+**Publish the hostname in Cloudflare.** OMA opens **Publish your address** with these steps; you can reopen it with **See the steps** under **How people reach your Console**. Open the tunnel and choose **Routes → Add route → Published application**. Choose the zone and subdomain so **Full hostname** matches OMA. Leave **Path** empty and do not set an HTTP Host Header. Set the service to HTTP, `http://oma-tunnel-origin:8093`, not localhost and not the public URL. Cloudflare creates the DNS record when you save. If a record already exists for that name, check it or pick another name. Do not add a second record.
 
 </Step>
 <Step>

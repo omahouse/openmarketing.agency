@@ -66,8 +66,8 @@ After you add a domain in OMA, make it reachable. What to do depends on your hos
 | Mode | What you do for each hostname |
 | --- | --- |
 | **Direct HTTPS** | Point a DNS record at the server. Traefik gets the certificate. |
-| **External reverse proxy** | Point DNS at your proxy, set up TLS and a route there, and keep the original `Host` header when forwarding. |
-| **Tunnel — your Cloudflare** | Add a **Published application** route in your Cloudflare tunnel (see below). Cloudflare creates the DNS record. |
+| **Your own proxy** | Point DNS at your proxy, set up TLS and a route there, and keep the original `Host` header when forwarding. |
+| **Your Cloudflare tunnel** | Add a **Published application** route in your Cloudflare tunnel (see below). Cloudflare creates the DNS record. |
 | **Managed tunnel** | Run `oma console provision` on the host. The controller publishes the name. See [Managed tunnel](/docs/user/managed-tunnel#publish-app-domains). |
 | **Public HTTP** | Point DNS at the same IPv4 address and use the Console's HTTP port in the URL. Traffic is not encrypted. |
 

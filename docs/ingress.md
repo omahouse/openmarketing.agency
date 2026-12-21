@@ -46,7 +46,7 @@ For temporary access using only an IPv4 address and a restricted inbound rule, s
 
 ## Advanced settings
 
-For your own reverse proxy, choose **External reverse proxy** in Hosting. Supply the public Console URL and an HTTP listener the proxy can reach. Use the actual socket peers Traefik sees, which may differ from the proxy container's IP through Docker forwarding. Preserve the original HTTP `Host` and redirect HTTP to HTTPS at the edge. With an HTTPS Console origin, public app aliases expect HTTPS on port 443 and only accept origin traffic from those trusted peers.
+For your own reverse proxy, choose **Your own proxy** in Hosting. Supply the public Console URL and an HTTP listener the proxy can reach. Use the actual socket peers Traefik sees, which may differ from the proxy container's IP through Docker forwarding. Preserve the original HTTP `Host` and redirect HTTP to HTTPS at the edge. With an HTTPS Console origin, public app aliases expect HTTPS on port 443 and only accept origin traffic from those trusted peers.
 
 **Settings → Hosting** changes the Console URL and the installation’s shared ingress mode, not the saved app aliases. Manage those in **Apps → Domains**. Before switching modes, review aliases and any existing DNS or edge routes that could make them reachable, including wildcard routes. Select **Private only** or run `sudo oma hosting setup --mode local --apply` to return a self-hosted public deployment to loopback. Disable a self-hosted connector first. On a controller-enrolled installation, the mode and Console address are read-only from enrollment onward; use private recovery or resume provisioning rather than changing modes.
 

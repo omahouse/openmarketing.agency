@@ -5,7 +5,7 @@ description: Connect OMA to a hosting controller that gives it a fixed public ad
 
 In managed tunnel mode, a hosting controller run by your hosting provider owns the Cloudflare tunnel. It reserves your installation, gives it a fixed Console address and publishes that address and your app domains. Your server needs no public IP and no open inbound ports.
 
-If you run your own Cloudflare tunnel instead, use **Tunnel — your Cloudflare** in [Hosting modes](/docs/user/hosting-modes#tunnel-your-cloudflare).
+If you run your own Cloudflare tunnel instead, use **Your Cloudflare tunnel** in [Hosting modes](/docs/user/hosting-modes#tunnel-your-cloudflare).
 
 ## What you need
 
@@ -27,7 +27,7 @@ Both the Console and the CLI work. Use either one.
    ```
 
    The Console only enrolls with this exact HTTPS origin. Hosting reads the file each time you make a change, so no restart is needed. On an administrator-managed install, the file is owned by root.
-2. In **Settings → Hosting**, choose **Managed tunnel — hosting controller**.
+2. In **Settings → Hosting**, choose **Managed tunnel**.
 3. Check the **Provisioning URL** and enter the **Installation ID**. Review the change.
 4. Enter the **One-time enrollment token** and apply.
 
@@ -114,7 +114,7 @@ For the controller side and the step-by-step commands a hosting provider runs ov
 
 ## Run a tunnel with your own Cloudflare API token
 
-There is also an older workflow for installations that are **not** enrolled with a controller. OMA uses a Cloudflare API token to create the tunnel, routes and DNS records in one zone for you. It is separate from **Tunnel — your Cloudflare** in **Settings → Hosting**, which needs only a connector token.
+There is also an older workflow for installations that are **not** enrolled with a controller. OMA uses a Cloudflare API token to create the tunnel, routes and DNS records in one zone for you. It is separate from **Your Cloudflare tunnel** in **Settings → Hosting**, which needs only a connector token.
 
 ### Before you start
 
