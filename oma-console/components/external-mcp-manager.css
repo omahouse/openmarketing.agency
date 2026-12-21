@@ -1,19 +1,114 @@
-/* External MCPs: registered endpoints as items in a panel, and the form to add one. Layout only; the page kit draws the rest. */
+/*
+ * Settings → External MCP: one card holding the socket map (Channels' grid, OMA's face in the middle) and its legend,
+ * and the Add a service / manage dialogs. The map's grid, lines, glow and the dialog shell come from Channels' styles.
+ */
 
-.external-mcps-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.external-mcps-list > .ds-item { flex-wrap: wrap; align-items: flex-start; padding: 14px 16px; border-radius: 18px; }
-.external-mcps-list > .ds-item > div:not(.external-mcps-actions) { flex: 1 1 260px; gap: 4px; }
-.external-mcps-list .ds-item > div > .external-mcps-url { color: var(--ds-body); font-family: ui-monospace, monospace; font-weight: 600; overflow-wrap: anywhere; }
-.external-mcps-list .ds-item > .external-mcps-actions { flex: none; flex-direction: row; align-items: center; gap: 10px 14px; margin-left: auto; }
-.external-mcps-list .ds-problem { margin-top: 4px; }
-.external-mcps-submit { margin-left: auto; }
-.external-mcps-off { margin: 0; }
-.external-mcps-auth { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; border: 0; }
-.external-mcps-auth legend { width: 100%; margin-bottom: 6px; padding: 0; color: var(--ds-ink); font-size: 14px; font-weight: 800; }
-.external-mcps-auth label { display: inline-flex; align-items: center; gap: 8px; color: var(--ds-body); font-size: 14px; font-weight: 600; cursor: pointer; }
-.external-mcps-auth input { width: 16px; height: 16px; margin: 0; accent-color: var(--ds-ink); }
-@media (max-width: 640px) {
-  .external-mcps .ds-two { grid-template-columns: minmax(0, 1fr); }
-  .external-mcps-list .ds-item > .external-mcps-actions { margin-left: 0; }
+.external-mcps, .mcp-dialog {
+  --chn-ink: #14232e;
+  --chn-body: #4a5660;
+  --chn-muted: #6b7680;
+  --chn-faint: #9aa3aa;
+  --chn-edge: #ece9e4;
+  --chn-well: #f4f2ee;
+  --chn-ink-button: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%);
+  --chn-bevel: inset 2px 0 6px #8a847e40, inset 0 -3px 5px #00000073, inset 0 2px 3px #ffffff47;
 }
-.external-mcps-intro { margin: 0; color: #6b7680; font-size: 14px; line-height: 20px; }
+
+.mcp-card {
+  display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 22px 24px 24px; overflow: hidden;
+  border: 1px solid var(--stg-edge); border-radius: 12px; background: #fff; box-shadow: var(--stg-card-shadow), var(--stg-card-glow);
+}
+
+/* A socket: a service's blue tile, or an empty dashed one with a plug */
+.mcp-face {
+  position: absolute; top: 0; left: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  width: 64px; height: 64px; border-radius: 20px; background: #e3ecfa; box-shadow: var(--stg-card-shadow), var(--stg-card-glow);
+  transition: top 0.18s ease, left 0.18s ease, width 0.18s ease, height 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+.mcp-face img { width: 28px; height: 28px; }
+.mcp-slot[data-empty] .mcp-face { border: 1.5px dashed #cfd2d4; background: var(--stg-well); box-shadow: none; }
+.mcp-slot[data-tone="warn"] .mcp-face { background: #fbf1da; }
+.mcp-badge { position: absolute; top: -4px; right: -4px; }
+.mcp-slot:is(:hover, :focus-within) .mcp-face { top: -3px; left: -3px; width: 70px; height: 70px; box-shadow: 0 8px 18px #141a1f24; }
+.mcp-slot[data-empty]:is(:hover, :focus-within) .mcp-face { border-style: solid; border-color: #bfc4c8; background: #fff; }
+
+/* The card a service shows while hovered or focused */
+.mcp-pop {
+  position: absolute; bottom: calc(100% + 16px); left: -92px; box-sizing: border-box; display: flex; flex-direction: column;
+  align-items: flex-start; gap: 8px; width: 248px; padding: 12px 14px 14px; border: 1px solid var(--stg-edge); border-radius: 12px;
+  background: #fff; box-shadow: var(--stg-card-shadow), var(--stg-card-glow); visibility: hidden; opacity: 0; transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s;
+}
+.mcp-pop::after { position: absolute; top: 100%; right: 0; left: 0; height: 22px; content: ""; }
+.mcp-slot:is(:hover, :focus-within) .mcp-pop { visibility: visible; opacity: 1; transform: none; transition: opacity 0.15s ease, transform 0.15s ease; }
+.mcp-pop-top { display: flex; align-items: center; gap: 8px; width: 100%; }
+.mcp-pop-top strong { flex: 1; min-width: 0; color: var(--stg-ink); font-size: 13.5px; font-weight: 600; line-height: normal; }
+.mcp-pop p { margin: 0; color: var(--stg-muted); font-size: 12.5px; line-height: normal; }
+.mcp-pop-actions { display: flex; align-items: center; gap: 8px; }
+.mcp-outline {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid #e2ded7; border-radius: 8px; background: #fff;
+  color: var(--stg-ink); font: inherit; font-size: 13px; font-weight: 500; line-height: 16px; cursor: pointer;
+}
+.mcp-outline:hover:not(:disabled) { background: var(--stg-subtle); }
+.mcp-outline:disabled { cursor: default; opacity: 0.6; }
+.mcp-tag {
+  display: inline-flex; flex: none; align-items: center; height: 22px; padding: 0 7px; border-radius: 999px; background: #efede9;
+  color: var(--chn-body); font-size: 11px; font-style: normal; font-weight: 600; line-height: 14px; white-space: nowrap;
+}
+.mcp-tag[data-tone="good"] { background: #e3f2e7; color: #2f7a45; }
+.mcp-tag[data-tone="warn"] { background: #fbf1da; color: #9a6a12; }
+.mcp-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mcp-more button {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 12px; border: 1px solid var(--stg-edge);
+  border-radius: 999px; background: #fff; color: var(--stg-ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+
+/* Dialogs */
+.mcp-dialog { width: 500px; left: clamp(266px, var(--chn-centre, 50%), calc(100% - 266px)); padding: 21px 23px 23px; }
+.mcp-dialog-icon {
+  display: flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: #f1ecfb;
+}
+.mcp-dialog-icon[data-icon="chart"] { background: #e3ecfa; }
+.mcp-dialog-icon img { width: 24px; height: 24px; }
+.mcp-dialog .chn-dialog-head { align-items: flex-start; }
+.mcp-dialog .chn-dialog-head h2 { font-size: 18px; font-weight: 600; }
+.mcp-dialog .chn-dialog-head p { font-size: 12.5px; }
+.mcp-dialog .chn-dialog-head > div { padding-top: 2px; }
+.mcp-url { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.mcp-close { display: flex; flex: none; padding: 2px; border: 0; border-radius: 8px; background: none; color: var(--chn-ink); cursor: pointer; }
+.mcp-close:hover:not(:disabled) { background: var(--chn-well); }
+.mcp-dialog .chn-field small { font-size: 12px; }
+.mcp-auth { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }
+.mcp-auth legend { grid-column: 1 / -1; margin-bottom: 8px; padding: 0; }
+.mcp-auth label {
+  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--chn-edge); border-radius: 12px;
+  background: #fff; cursor: pointer;
+}
+.mcp-auth label:has(input:checked) { border-color: #c9d6e6; background: var(--chn-well); box-shadow: var(--stg-field-inset, inset 0 2px 5px #3d33241f); }
+.mcp-auth label:has(input:focus-visible) { outline: 2px solid #276392; outline-offset: 2px; }
+.mcp-auth input { position: absolute; opacity: 0; pointer-events: none; }
+.mcp-auth strong { color: var(--chn-ink); font-size: 14px; font-weight: 500; }
+.mcp-auth span { color: var(--chn-muted); font-size: 12.5px; }
+.mcp-header { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mcp-callout {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border: 1px solid #f0dca8; border-radius: 12px;
+  background: #fff8e3; color: #6b5a2a; font-size: 12.5px; line-height: 16px;
+}
+.mcp-callout svg { flex: none; }
+.mcp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mcp-quiet { padding: 0; border: 0; background: none; color: var(--chn-muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.mcp-quiet:hover { color: var(--chn-ink); text-decoration: underline; }
+.mcp-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.mcp-facts > div { padding: 10px 12px; border-radius: 12px; background: #f7f5f1; }
+.mcp-facts dt { color: var(--chn-faint); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.mcp-facts dd { margin: 4px 0 0; color: var(--chn-ink); font-size: 13.5px; }
+.chn-primary[data-tone="danger"] { background: #b3401b; }
+
+@media (max-width: 700px) {
+  .mcp-card { padding: 18px 16px 20px; }
+  .mcp-dialog { left: 50%; width: calc(100% - 24px); }
+  .mcp-auth, .mcp-header, .mcp-facts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mcp-face, .mcp-pop, .mcp-slot:is(:hover, :focus-within) .mcp-pop { transition: none; }
+}

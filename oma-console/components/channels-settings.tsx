@@ -66,8 +66,8 @@ const connectionDetails = {
 const places = {
   whatsapp: [219.5, 158], telegram: [531.5, 158], discord: [219.5, 314], slack: [531.5, 314],
 } satisfies Record<MessagingApp, [number, number]>;
-/** The empty tiles round them: left, top, and how strongly each shows (fading out from the middle). */
-const emptyTiles: [number, number, number][] = [
+/** The empty tiles round them: left, top, and how strongly each shows (fading out from the middle). External MCP uses the same grid. */
+export const emptyTiles: [number, number, number][] = [
   [219.5, 80, 0.27], [297.5, 80, 0.36], [375.5, 80, 0.4], [453.5, 80, 0.36], [531.5, 80, 0.27],
   [141.5, 158, 0.32], [297.5, 158, 0.66], [375.5, 158, 0.72], [453.5, 158, 0.66], [609.5, 158, 0.32],
   [63.5, 236, 0.18], [141.5, 236, 0.4], [219.5, 236, 0.62], [297.5, 236, 0.83], [453.5, 236, 0.83], [531.5, 236, 0.62],
@@ -75,7 +75,9 @@ const emptyTiles: [number, number, number][] = [
   [141.5, 314, 0.32], [297.5, 314, 0.66], [375.5, 314, 0.72], [453.5, 314, 0.66], [609.5, 314, 0.32],
   [219.5, 392, 0.27], [297.5, 392, 0.36], [375.5, 392, 0.4], [453.5, 392, 0.36], [531.5, 392, 0.27],
 ];
-const middle = [407.5, 268];
+/** The middle of OMA's face, where every link starts. */
+export const mapMiddle = [407.5, 268];
+const middle = mapMiddle;
 
 export function channelStatus(settings: ChannelSettings, platform: MessagingApp) {
   const connection = settings.connections[platform];
