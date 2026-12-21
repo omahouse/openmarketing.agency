@@ -28,16 +28,16 @@ export function LoginForm() {
       </div>
       <PasswordField />
       {state?.error && <p className="ds-problem" role="alert">{state.error}</p>}
-      <Cushion type="submit" tone="navy" className="auth-submit" disabled={pending}>
+      <Cushion type="submit" tone="coal" size="sm" className="auth-submit" disabled={pending}>
         {pending ? (
           <>
             Signing in…
-            <LoaderCircle size={17} className="spin" aria-hidden="true" />
+            <LoaderCircle size={16} className="spin" aria-hidden="true" />
           </>
         ) : (
           <>
             Sign in
-            <ArrowRight size={18} strokeWidth={2.6} aria-hidden="true" />
+            <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
           </>
         )}
       </Cushion>

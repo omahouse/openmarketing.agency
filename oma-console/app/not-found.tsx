@@ -9,8 +9,8 @@ export default function NotFound() {
     <EntryCard>
       <h1>Page not found</h1>
       <p>Check the address or return to your campaign workspace.</p>
-      <Cushion asChild tone="navy"><Link href="/dashboard">
-        Back to campaigns<ArrowRight size={18} strokeWidth={2.6} aria-hidden="true" />
+      <Cushion asChild tone="coal" size="sm"><Link href="/dashboard">
+        Back to campaigns<ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
       </Link></Cushion>
     </EntryCard>
   );
