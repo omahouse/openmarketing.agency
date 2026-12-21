@@ -43,15 +43,28 @@ Turning the server off keeps your keys. They work again when you turn it back on
 
 ## Create a key
 
-Only the Console owner can create and revoke keys, and only in the Console. A key can't create or revoke other keys, and the `oma` CLI can't create keys either.
+Only the Console owner can create and revoke keys: in the Console, or with `oma mcp key` on the OMA host. A key can't create or revoke other keys.
 
-1. In the Console, open **Settings → AI clients**.
+In the Console:
+
+1. Open **Settings → AI clients**.
 2. Under **API keys**, enter a **Client name**, for example `Claude Code on my laptop`.
-3. Choose the access. Leave **Read only** clear to give full access, or tick it for a key that can only read.
-4. Select **Create key**.
-5. Copy the key now. The Console shows it once and stores only a hash of it. If you lose it, revoke it and create a new one.
+3. Choose when it **Expires**: after 7, 30 or 90 days (the default), after 1 year, or **No expiry**.
+4. Choose the access. Leave **Read only** clear to give full access, or tick it for a key that can only read.
+5. Select **Create key**.
+6. Copy the key now. The Console shows it once and stores only a hash of it. If you lose it, revoke it and create a new one.
 
-A key looks like `oma_mcp_` followed by a 16-character id, an underscore and a 43-character secret. Give each client its own key, so you can revoke one without breaking the others. The key list shows when each key was created and last used.
+From the host, in your installation directory:
+
+```sh
+oma mcp key create --name "Claude Code on my laptop"
+```
+
+The key has full access and expires after 90 days unless you add `--read-only` or `--expires 7|30|90|365|never`. It is shown only once. On a computer with a clipboard, the CLI copies the key there instead of printing it; over SSH, or with `--print`, it prints the key. The output also has the Claude Code setup command. The Console must be running. See [oma mcp](/docs/user/cli-reference#oma-mcp).
+
+A key looks like `sk-oma-` followed by a 16-character id, a hyphen and a 43-character secret. Older keys start with `oma_mcp_` and keep working. Give each client its own key, so you can revoke one without breaking the others. The key list shows when each key was created, was last used, and expires.
+
+You can have up to 50 working keys. Expired and revoked keys don't count.
 
 ### Scopes
 
@@ -62,7 +75,13 @@ A key looks like `oma_mcp_` followed by a 16-character id, an underscore and a 4
 
 ### Revoke a key
 
-In **Settings → AI clients**, select **Revoke** next to the key. The next request with that key gets `401 Unauthorized`. Revoke a key straight away if it may have leaked, and when you stop using the client.
+In **Settings → AI clients**, select **Revoke** next to the key, or run `oma mcp key revoke ID` (`oma mcp key list` shows the ids). The next request with that key gets `401 Unauthorized`. Revoke a key straight away if it may have leaked, and when you stop using the client.
+
+### Expiry and rotation
+
+A key with an expiry stops working at that time: its requests get `401 Unauthorized`, and the key list marks it **Expired**. Revoke it to remove it from the list. You can't extend a key.
+
+To rotate a key, create a new one, put it in the client, then revoke the old one. Both work in between, so the client doesn't lose access.
 
 ## Set up a client
 
@@ -185,7 +204,7 @@ Web apps such as Claude.ai and ChatGPT connect from their own servers, so they n
 
 | Response | Meaning | What to do |
 | --- | --- | --- |
-| `401 Unauthorized` | The key is missing, malformed or revoked. | Check the header is `Authorization: Bearer <key>` with the whole key. Create a new key if it was revoked. |
+| `401 Unauthorized` | The key is missing, malformed, expired or revoked. | Check the header is `Authorization: Bearer <key>` with the whole key. Create a new key if it expired or was revoked. |
 | `403 Forbidden` and "turned off" | The MCP server is off. | Turn it on in **Settings → AI clients** or with `oma mcp enable`. |
 | `403 Forbidden` | The request came from a browser page on another site. | Connect from an MCP client, not a web page. |
 | `405 Method Not Allowed` | The client sent `GET` or `DELETE`, or uses the old SSE transport. | Choose the Streamable HTTP transport. |

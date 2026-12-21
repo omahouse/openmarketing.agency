@@ -1,4 +1,4 @@
-/** A version 12 Console database gains the MCP API key table on upgrade and keeps its account. */
+/** Older Console databases gain the MCP API key table (version 13) and key expiry (version 14) and keep their account. */
 
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -35,8 +35,8 @@ test("upgrading from version 12 adds mcp_api_keys and keeps the owner", () => {
   old.close();
 
   const db = getDb();
-  assert.equal(sqliteSchemaVersion, 13);
-  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 13);
+  assert.equal(sqliteSchemaVersion, 14);
+  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 14);
   assert.equal((db.prepare("SELECT email FROM users").get() as { email: string }).email, "owner@example.test");
   const { key } = createMcpApiKey("7f0c6a52-31d2-4c3e-9a55-3e0f7f9d1a10", { name: "Upgraded" });
   assert.equal(verifyMcpApiKey(key)?.user.email, "owner@example.test");

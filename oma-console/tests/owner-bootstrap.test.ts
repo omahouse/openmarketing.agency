@@ -246,3 +246,30 @@ test("the host turns the MCP server on and off; it starts off", t => {
   reply(run(directory, "mcp-disable"), "mcp-off");
   reply(run(directory, "mcp-status"), "mcp-off");
 });
+
+test("the host creates, lists and revokes the owner's MCP keys; the key is in the create reply only", t => {
+  const directory = dataDirectory(t);
+  reply(run(directory, "mcp-key-create", JSON.stringify({ name: "Claude Code", expiresInDays: 90 })), "no-owner");
+  reply(run(directory, "register", JSON.stringify(login)), "registered");
+  const created = run(directory, "mcp-key-create", JSON.stringify({ name: "Claude Code", readOnly: true, expiresInDays: 30 }));
+  assert.equal(created.status, 0, created.stderr);
+  const prefix = "oma-owner-bootstrap-v1:mcp-key ";
+  assert.ok(created.stdout.startsWith(prefix) && created.stdout.endsWith("\n"));
+  const { key, record } = JSON.parse(created.stdout.slice(prefix.length)) as { key: string; record: { id: string; scopes: string[]; expiresAt: string } };
+  assert.match(key, /^sk-oma-[a-z0-9]{16}-[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(record.scopes, ["oma:read"]);
+  assert.ok(record.expiresAt);
+
+  const listed = run(directory, "mcp-key-list");
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.ok(listed.stdout.startsWith("oma-owner-bootstrap-v1:mcp-keys "));
+  assert.ok(listed.stdout.includes(record.id) && !listed.stdout.includes(key.slice(-43)));
+
+  for (const input of [{ name: "" }, { name: "x", expiresInDays: 45 }, { name: "x", readOnly: "yes" }, { name: "x", scopes: ["oma:write"] }]) {
+    reply(run(directory, "mcp-key-create", JSON.stringify(input)), "invalid-input");
+  }
+  reply(run(directory, "mcp-key-revoke", JSON.stringify({ id: record.id })), "mcp-key-revoked");
+  reply(run(directory, "mcp-key-revoke", JSON.stringify({ id: record.id })), "mcp-key-missing");
+  reply(run(directory, "mcp-key-revoke", JSON.stringify({ id: "../x" })), "mcp-key-missing");
+  reply(run(directory, "mcp-key-list"), "mcp-keys []");
+});

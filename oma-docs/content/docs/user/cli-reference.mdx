@@ -278,6 +278,9 @@ Publishes the fixed Console URL assigned to an enrolled installation. Run `oma h
 oma mcp [--output text|json]
 oma mcp url [--output text|json]
 oma mcp status|enable|disable [--output text|json]
+oma mcp key create [--name NAME] [--read-only] [--expires 7|30|90|365|never] [--print] [--output text|json]
+oma mcp key list [--output text|json]
+oma mcp key revoke ID [--output text|json]
 ```
 
 Prints the endpoint of the Console's MCP server (`<Console URL>/mcp`) and setup for Claude Code, Cursor, Claude Desktop and Hermes, with `<YOUR_KEY>` where your key goes. `oma mcp url` prints only the endpoint. The URL is the one the running stack serves; if you saved a different one with `oma console domain set` and haven't applied it, the output says so. It also warns when the address works only on this computer or uses plain HTTP.
@@ -286,7 +289,7 @@ The MCP server is off until you turn it on. `oma mcp enable` turns it on and `om
 
 The JSON output has `url`, `consoleUrl`, `keySettingsUrl`, `applied`, `stagedConsoleUrl` (only when a new URL is waiting), `transport`, `scopes`, `clients` and `notes`.
 
-The CLI can't create or revoke keys. The Console owner does that in **Settings → AI clients**. See [Connect OMA to AI clients](/docs/user/mcp-clients).
+`oma mcp key create` makes a key for the Console owner. It has full access unless you pass `--read-only`, and expires after 90 days unless you pass `--expires` (`never` for no expiry). The name defaults to `Created with the oma CLI`. The key is shown once: the CLI copies it to the clipboard when the computer has one and you're not on SSH, and prints it otherwise or with `--print`. `--output json` always includes it, with the key's record, whether the server is on, and the endpoint. `oma mcp key list` shows each key's id, name, access, dates and expiry; `oma mcp key revoke ID` stops a key at once. These need the installation's Console running. See [Connect OMA to AI clients](/docs/user/mcp-clients).
 
 ## Tunnels
 

@@ -121,6 +121,38 @@ test('the MCP server switch sends no input and maps each reply', async () => {
   await expect(dockerFixture('oma-owner-bootstrap-v1:ready\n').client.mcpServer()).rejects.toThrow('has no MCP server');
 });
 
+const record = { id: 'abcdefghij012345', name: 'Claude Code', scopes: ['oma:read', 'oma:write'], createdAt: '2026-12-21T00:00:00.000Z',
+  lastUsedAt: null, expiresAt: '2027-03-21T00:00:00.000Z' };
+
+test('MCP key creation sends the request only on exec stdin and returns the key from the reply', async () => {
+  const key = `sk-oma-${record.id}-${'A'.repeat(43)}`;
+  const { client, calls } = dockerFixture(`oma-owner-bootstrap-v1:mcp-key ${JSON.stringify({ key, record })}\n`);
+  const request = { name: 'Claude Code', readOnly: false, expiresInDays: 90 };
+  await expect(client.createMcpKey(request)).resolves.toEqual({ key, record });
+  expect(calls().at(-1)).toEqual({ args: ['exec', '-i', id, 'node', '/app/.owner-bootstrap/scripts/owner-bootstrap.js', 'mcp-key-create'],
+    input: JSON.stringify(request), containsSecretInEnv: false });
+  await expect(dockerFixture('oma-owner-bootstrap-v1:invalid-input\n').client.createMcpKey(request)).rejects.toThrow('Check the key');
+  await expect(dockerFixture('oma-owner-bootstrap-v1:no-owner\n').client.createMcpKey(request)).rejects.toThrow('oma register');
+  await expect(dockerFixture('oma-owner-bootstrap-v1:mcp-key {broken\n').client.createMcpKey(request)).rejects.toThrow('unexpected reply');
+});
+
+test('MCP key list and revoke map each reply', async () => {
+  const list = dockerFixture(`oma-owner-bootstrap-v1:mcp-keys ${JSON.stringify([record])}\n`);
+  await expect(list.client.listMcpKeys()).resolves.toEqual([record]);
+  expect(list.calls().at(-1)).toEqual({ args: ['exec', id, 'node', '/app/.owner-bootstrap/scripts/owner-bootstrap.js', 'mcp-key-list'],
+    input: '', containsSecretInEnv: false });
+  const revoked = dockerFixture('oma-owner-bootstrap-v1:mcp-key-revoked\n');
+  await expect(revoked.client.revokeMcpKey(record.id)).resolves.toBe(true);
+  expect(revoked.calls().at(-1).input).toBe(JSON.stringify({ id: record.id }));
+  await expect(dockerFixture('oma-owner-bootstrap-v1:mcp-key-missing\n').client.revokeMcpKey(record.id)).resolves.toBe(false);
+});
+
+test('a Console image without MCP key actions says to upgrade or use Console', async () => {
+  const legacy = dockerFixture('oma-owner-bootstrap-v1:ready\n', `${id}\n`, 0, true);
+  await expect(legacy.client.createMcpKey({ name: 'x', expiresInDays: 90 })).rejects.toThrow('cannot manage MCP keys from the CLI');
+  await expect(legacy.client.listMcpKeys()).rejects.toThrow('Settings → AI clients');
+});
+
 test('a Console image without the MCP server says to upgrade the stack; other failures keep their errors', async () => {
   const legacy = dockerFixture('oma-owner-bootstrap-v1:ready\n', `${id}\n`, 0, true);
   const error = 'The installed OMA stack has no MCP server. Upgrade the stack to 0.2.27 or later: oma updates shows the latest release, oma upgrade installs it.';

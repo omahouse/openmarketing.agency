@@ -39,7 +39,7 @@ Each file in `src/` owns one area. The main groups:
 | Hosting and ingress | `hosting-*.ts`, `ingress-command.ts`, `managed-tunnel*.ts`, `tunnel-health.ts`, `public-access-check.ts`, `public-access-verifier.ts`, `console-domain.ts`, `native-console-origin.ts`, `console-relay.ts`, `console-edit-policy.ts` |
 | Catalog apps | `host-app-manager.ts`, `native-app-manager.ts`, `native-app-operations.ts`, `catalog-runtime.ts`, `catalog-health.ts` |
 | Health | `incidents.ts` (the host incident journal), `incident-monitor.ts` (health checks), `maintenance-setting.ts` |
-| Host setup | `operator-config.ts` (`.oma/config.yaml`), `installation-directory.ts`, `boot-service.ts` (systemd and launchd), `host-python.ts`, `owner-bootstrap.ts` (`oma register`, `oma reset-password` and `oma configure-agents` through the Console container) |
+| Host setup | `operator-config.ts` (`.oma/config.yaml`), `installation-directory.ts`, `boot-service.ts` (systemd and launchd), `host-python.ts`, `owner-bootstrap.ts` (`oma register`, `oma reset-password`, `oma configure-agents` and `oma mcp` server and key actions through the Console container) |
 | Locks | `file-lock.ts`, `directory-lock.ts`, `owned-process-group.ts` |
 | Terminal output | `progress.ts`, `startup-banner.ts`, `graceful-interrupt.ts` |
 

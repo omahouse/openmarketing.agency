@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 
 const processScope = globalThis as typeof globalThis & { omaDatabase?: DatabaseSync; omaDatabaseVersion?: number };
 
-export const sqliteSchemaVersion = 13;
+export const sqliteSchemaVersion = 14;
 export const legacyToolSelectionsSchemaVersion = 3;
 
 export function writeTransaction<T>(db: DatabaseSync, write: () => T): T {
@@ -22,7 +22,10 @@ export function writeTransaction<T>(db: DatabaseSync, write: () => T): T {
   }
 }
 
-/** Version 13: API keys that MCP clients use to reach every Console feature as tools. Only a digest is stored. */
+/**
+ * Version 13: API keys that MCP clients use to reach every Console feature as tools. Only a digest is stored.
+ * Version 14: a key can expire (`expires_at`, null for never); keys from version 13 never expire.
+ */
 function createMcpApiKeysTable(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS mcp_api_keys (
@@ -33,7 +36,8 @@ function createMcpApiKeysTable(db: DatabaseSync): void {
       scopes TEXT NOT NULL CHECK (json_valid(scopes)),
       created_at INTEGER NOT NULL,
       last_used_at INTEGER,
-      revoked_at INTEGER
+      revoked_at INTEGER,
+      expires_at INTEGER
     ) STRICT;
 
     -- The MCP server is off until the owner turns it on; no row means off.
@@ -43,6 +47,9 @@ function createMcpApiKeysTable(db: DatabaseSync): void {
       changed_at INTEGER NOT NULL
     ) STRICT;
   `);
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('mcp_api_keys') WHERE name = 'expires_at'").get()) {
+    db.exec("ALTER TABLE mcp_api_keys ADD COLUMN expires_at INTEGER");
+  }
 }
 
 function createAnalyticsTable(db: DatabaseSync): void {
@@ -84,7 +91,7 @@ function initializeSchema(db: DatabaseSync): void {
   writeTransaction(db, () => {
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
     if (version === sqliteSchemaVersion) return;
-    if (version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12) {
+    if (version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13) {
       // Existing transcript copies are left intact. Only legacy session IDs are used to reopen chats.
       createAnalyticsTable(db);
       // Sessions are long-lived access tokens now, so refresh tokens are no longer stored.
