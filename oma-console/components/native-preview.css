@@ -412,17 +412,48 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 .np-seg { display: inline-flex; gap: 3px; margin-left: auto; padding: 4px; border-radius: 13px; background: #f4f2ee; box-shadow: inset 0 1px 2px rgba(10, 37, 48, 0.1); }
 .np-seg button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 9px; background: transparent; color: #56656b; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
 .np-seg button[aria-pressed="true"] { background: #fff; color: #0a2530; box-shadow: 0 3px 8px -4px rgba(10, 37, 48, 0.45), 0 0 0 1px rgba(10, 37, 48, 0.05); }
-.np-inbox { overflow: hidden; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.1), 0 22px 40px -30px rgba(10, 37, 48, 0.55); font-family: Roboto, Arial, sans-serif; }
-.np-inbox-head { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border-bottom: 1px solid #e6e9ef; background: #f6f8fc; color: #444746; font-size: 13px; }
-.np-inbox-head strong { color: #1f1f1f; }
-.np-inbox-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px; height: 44px; padding: 0 16px; border-top: 1px solid #f1f3f4; color: #5f6368; font-size: 14px; }
+/* The inbox as Gmail draws it: the newsletter unread and bold on white, two read emails on grey below it. */
+.np-inbox { overflow: hidden; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.1), 0 22px 40px -30px rgba(10, 37, 48, 0.55);
+  color: #1f1f1f; font-family: "Google Sans", Roboto, Arial, sans-serif; font-size: 14px; }
+.np-inbox svg { flex: none; }
+.np-inbox-head { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px 0 20px; border-bottom: 1px solid #eceff3; }
+.np-inbox-tools { display: flex; align-items: center; gap: 20px; color: #444746; }
+.np-inbox-tools svg:nth-child(2) { margin-left: -16px; }
+.np-inbox-caption { margin-left: auto; color: #5f6368; font-size: 12px; }
+.np-inbox-row { display: grid; grid-template-columns: 18px 18px 168px minmax(0, 1fr) auto; align-items: center; gap: 12px; height: 40px;
+  padding: 0 18px 0 20px; border-top: 1px solid #eceff3; background: #f2f6fc; color: #a8abb0; }
 .np-inbox-head + .np-inbox-row { border-top: 0; }
-.np-inbox-row[data-ours] { background: #e8f0fe; box-shadow: inset 3px 0 0 #0a6e7e; color: #1f1f1f; }
-.np-inbox-from, .np-inbox-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.np-inbox-row[data-ours] .np-inbox-from, .np-inbox-row[data-ours] b { color: #1f1f1f; font-weight: 700; }
-.np-inbox-row i { display: block; height: 8px; border-radius: 4px; background: #eceff1; }
-.np-inbox-row i:first-child { width: 70%; }
-.np-inbox-row i:last-child { width: 55%; }
+.np-inbox-row[data-ours] { background: #fff; color: #a8abb0; }
+.np-inbox-from, .np-inbox-subject, .np-inbox-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-inbox-from, .np-inbox-subject b, b.np-inbox-subject, .np-inbox-time { color: #1f1f1f; font-weight: 700; }
+.np-inbox-snippet { color: #5f6368; font-weight: 400; }
+.np-inbox-time { padding-left: 16px; font-size: 12px; text-align: right; }
+.np-inbox-row i { display: block; height: 8px; border-radius: 4px; background: #e1e5ea; }
+.np-inbox-row i:nth-of-type(1) { width: 70%; }
+.np-inbox-row i:nth-of-type(2) { width: 60%; }
+.np-inbox-row i:nth-of-type(3) { width: 32px; margin-left: 16px; }
+/* On a phone, the Gmail app: the search bar, then a row per email with the sender's picture. */
+.np-inbox[data-phone] { align-self: center; width: 375px; max-width: 100%; border-radius: 24px; }
+.np-inbox-search { display: flex; align-items: center; gap: 14px; height: 48px; margin: 12px 12px 0; padding: 0 8px 0 16px; border-radius: 28px;
+  background: #eaf1fb; color: #444746; font-size: 16px; }
+.np-inbox-search span { flex: 1; }
+.np-inbox-search i { width: 32px; height: 32px; border-radius: 50%; background: #c4d3e6; }
+.np-inbox[data-phone] .np-inbox-head { height: 36px; padding: 0 16px; border: 0; color: #444746; font-size: 13px; }
+.np-inbox[data-phone] .np-inbox-row { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "face from time" "face subject subject" "face snippet star";
+  align-items: center; gap: 1px 14px; height: auto; padding: 10px 16px 12px; border: 0; background: #fff; line-height: 20px; }
+.np-inbox[data-phone] .np-face { grid-area: face; align-self: start; margin-top: 2px; }
+.np-inbox[data-phone] .np-inbox-from { grid-area: from; font-size: 16px; line-height: 22px; }
+.np-inbox[data-phone] .np-inbox-time { grid-area: time; padding: 0; }
+.np-inbox[data-phone] .np-inbox-subject { grid-area: subject; }
+.np-inbox[data-phone] .np-inbox-snippet { grid-area: snippet; color: #444746; }
+.np-inbox[data-phone] .np-inbox-star { grid-area: star; justify-self: end; color: #444746; }
+.np-inbox[data-phone] .np-inbox-row i:nth-of-type(1) { grid-area: face; width: 40px; height: 40px; border-radius: 50%; }
+.np-inbox[data-phone] .np-inbox-row i:nth-of-type(2) { grid-area: from; width: 45%; height: 10px; margin: 6px 0; }
+.np-inbox[data-phone] .np-inbox-row i:nth-of-type(3) { grid-area: subject; width: 75%; margin: 4px 0 0; }
+.np-inbox[data-phone] .np-inbox-row i:nth-of-type(4) { grid-area: snippet; width: 60%; margin: 8px 0 4px; }
+@media (max-width: 520px) {
+  .np-inbox:not([data-phone]) .np-inbox-row { grid-template-columns: 18px 18px 96px minmax(0, 1fr) auto; gap: 10px; padding-inline: 14px; }
+}
 .np-email { display: flex; justify-content: center; padding: 18px; border-radius: 16px; background: #f4f2ee; box-shadow: inset 0 1px 3px rgba(10, 37, 48, 0.1); }
 .np-email-frame { overflow: hidden; width: 600px; max-width: 100%; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.08); color: #1f2a2e; }
 .np-email[data-phone] .np-email-frame { width: 375px; border-radius: 30px; box-shadow: 0 0 0 10px #0f1a1c, 0 30px 50px -30px rgba(0, 0, 0, 0.7); }

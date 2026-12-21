@@ -7,7 +7,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Clock, Copy, Monitor, Smartphone, Sparkles, Star } from "lucide-react";
+import { Check, ChevronDown, Clock, Copy, EllipsisVertical, Menu, Monitor, RotateCw, Smartphone, Sparkles, Square, Star } from "lucide-react";
 
 import { SiteCode } from "@/components/code-block";
 import { HtmlArticle } from "@/components/html-article";
@@ -43,19 +43,70 @@ function EmailFrame({ html, phone }: { html: string; phone: boolean }) {
     srcDoc={emailDocument(html)} onLoad={fit} style={{ height }} />;
 }
 
-/** When it goes out, as the newsletter's chips say it. One whose time passed while it waited goes out once approved. */
-function sendTime(item: Item, now: number | null) {
+/** When it goes out: its time, or null when it goes out once approved. One whose time passed while it waited goes then. */
+function sendAt(item: Item, now: number | null) {
   const at = item.scheduledAt ? new Date(item.scheduledAt) : null;
-  if (!at || Number.isNaN(at.getTime()) || (now !== null && missedTime(item, now) !== null)) return "When you approve it";
-  return at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return !at || Number.isNaN(at.getTime()) || (now !== null && missedTime(item, now) !== null) ? null : at;
+}
+
+/** When it goes out, as the newsletter's chips say it. */
+function sendTime(item: Item, now: number | null) {
+  const at = sendAt(item, now);
+  return at ? at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "When you approve it";
+}
+
+/** The time Gmail lists it at on the day it arrives, such as 10:24. */
+function inboxTime(item: Item, now: number | null) {
+  const at = sendAt(item, now) ?? (now === null ? null : new Date(now));
+  return at ? at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "";
+}
+
+/**
+ * The newsletter in a Gmail inbox, as its readers see it before they open it: unread and bold between two read
+ * emails, as a row in Gmail on the web or in the Gmail app on a phone.
+ */
+function Inbox({ item, phone }: { item: Item; phone: boolean }) {
+  const now = useNow();
+  const { name } = who(item);
+  const subject = item.content.title?.trim() || "(no subject)";
+  const snippet = plainWords(item.content.text).slice(0, 200);
+  const time = inboxTime(item, now);
+  const caption = <span className="np-inbox-caption">How it shows up in Gmail</span>;
+  if (phone) return <div className="np-inbox" data-phone="" aria-label="How it shows up in the Gmail app">
+    <div className="np-inbox-search" aria-hidden="true"><Menu size={20} /><span>Search in mail</span><i /></div>
+    <div className="np-inbox-head"><span>Inbox</span>{caption}</div>
+    <div className="np-inbox-row" data-ours="">
+      <Face item={item} size={40} />
+      <span className="np-inbox-from">{name}</span>
+      <span className="np-inbox-time" suppressHydrationWarning>{time}</span>
+      <b className="np-inbox-subject">{subject}</b>
+      <span className="np-inbox-snippet">{snippet}</span>
+      <Star className="np-inbox-star" size={20} aria-hidden="true" />
+    </div>
+    {[0, 1].map((key) => <div key={key} className="np-inbox-row" aria-hidden="true"><i /><i /><i /><i /></div>)}
+  </div>;
+  return <div className="np-inbox" aria-label="How it shows up in Gmail">
+    <div className="np-inbox-head">
+      <span className="np-inbox-tools" aria-hidden="true"><Square size={18} /><ChevronDown size={14} /><RotateCw size={18} />
+        <EllipsisVertical size={18} /></span>
+      {caption}
+    </div>
+    <div className="np-inbox-row" data-ours="">
+      <Square size={18} aria-hidden="true" /><Star size={18} aria-hidden="true" />
+      <span className="np-inbox-from">{name}</span>
+      <span className="np-inbox-subject"><b>{subject}</b><span className="np-inbox-snippet"> - {snippet}</span></span>
+      <span className="np-inbox-time" suppressHydrationWarning>{time}</span>
+    </div>
+    {[0, 1].map((key) => <div key={key} className="np-inbox-row" aria-hidden="true">
+      <Square size={18} /><Star size={18} /><i /><i /><i /></div>)}
+  </div>;
 }
 
 export function EmailLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   const [phone, setPhone] = useState(false);
   const now = useNow();
   const { name } = who(item);
-  const words = plainWords(item.content.text);
-  const subject = item.content.title || words.slice(0, 80);
   const list = item.account.displayName || item.account.id;
   const html = isHtmlEmail(item.content.text);
   return <div className="np-mail-wrap">
@@ -67,13 +118,7 @@ export function EmailLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
         <button type="button" aria-pressed={phone} onClick={() => setPhone(true)}><Smartphone size={14} aria-hidden="true" />Phone</button>
       </span>
     </div>
-    <div className="np-inbox" aria-label="How it shows up in an inbox">
-      <div className="np-inbox-head"><strong>Inbox</strong> How it shows up</div>
-      <div className="np-inbox-row" data-ours=""><span className="np-inbox-from">{name}</span>
-        <span className="np-inbox-subject"><b>{subject}</b> – {words.slice(0, 90)}</span></div>
-      <div className="np-inbox-row" aria-hidden="true"><i /><i /></div>
-      <div className="np-inbox-row" aria-hidden="true"><i /><i /></div>
-    </div>
+    <Inbox item={item} phone={phone} />
     <article className="np np-email" data-phone={phone || undefined} aria-label="Preview as an email">
       <div className="np-email-frame">
         <header className="np-email-head">
