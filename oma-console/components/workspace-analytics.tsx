@@ -135,24 +135,22 @@ export function WorkspaceAnalytics({ id }: { id: string }) {
 
   return (
     <section className="workspace-analytics" aria-labelledby="analytics-heading">
-      <h2 id="analytics-heading" className="results-part-title">What it changed</h2>
+      {/* As the design draws it: the title with when the numbers came and Refresh data on one row, then where they came from. */}
       <header className="analytics-header">
-        <div className="analytics-title">
-          <p className="analytics-meta">
-            <span className="analytics-meta-item">Results from the numbers OMA saved</span>
-            <span ref={setMetaSlot} className="analytics-slot" />
-            {report && (
-              <span className="analytics-meta-item">
-                Layout generated <Ago at={report.generatedAt} />
-              </span>
-            )}
-          </p>
-        </div>
+        <h2 id="analytics-heading" className="results-part-title">What it changed</h2>
         <div className="analytics-actions">
           <span ref={setActionsSlot} className="analytics-slot" />
         </div>
-        {report && generateButton}
       </header>
+      <p className="analytics-meta">
+        <span className="analytics-meta-item">Results from the numbers OMA saved</span>
+        <span ref={setMetaSlot} className="analytics-slot" />
+        {report && (
+          <span className="analytics-meta-item">
+            Layout generated <Ago at={report.generatedAt} />
+          </span>
+        )}
+      </p>
 
       {readError && (
         <div className="analytics-feedback" role="alert">
@@ -197,6 +195,7 @@ export function WorkspaceAnalytics({ id }: { id: string }) {
 
       {/* Prompts and source are for inspection, so they follow the dashboard rather than push it down. */}
       {view && <AnalyticsGenerationDetails report={report} />}
+      {report && <div className="analytics-regenerate">{generateButton}</div>}
     </section>
   );
 }
@@ -324,9 +323,9 @@ function DashboardToolbar({ path, lastCollectedAt, slots }: { path: string; last
                     : "Waiting for the first numbers"}
             </span>
           </span>
-          <Cushion type="button" size="xs" disabled={queueing || active || status?.state === "unavailable"} onClick={refresh}>
-            <RefreshCw size={14} strokeWidth={2.4} aria-hidden="true" className={active || queueing ? "analytics-spin" : undefined} /> Refresh data
-          </Cushion>
+          <button type="button" className="analytics-refresh" disabled={queueing || active || status?.state === "unavailable"} onClick={refresh}>
+            {(active || queueing) && <RefreshCw size={13} strokeWidth={2.4} aria-hidden="true" className="analytics-spin" />}Refresh data
+          </button>
         </>,
         slots.actions,
       )}

@@ -197,10 +197,10 @@ export function CampaignDetail({
           : overview}
       </>}
       {view === "instructions" && <div className="set-page">{instructions}</div>}
-      {/* Results: what OMA did first, from its own records, then what it changed, from the connected tools. */}
+      {/* Results: what it changed, from the connected tools, as the design leads with it; then what OMA did, from its own records. */}
       {view === "analytics" && <>
-        <CampaignWork key={"work:" + campaign.id} campaign={campaign.id} />
         <WorkspaceAnalytics key={campaign.id} id={campaign.id} />
+        <CampaignWork key={"work:" + campaign.id} campaign={campaign.id} />
       </>}
       {view === "agents" && <>
         {agents}
