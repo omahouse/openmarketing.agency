@@ -35,3 +35,4 @@ coverage/
 .hermes/
 /.hermes.md
 /.agents/
+/development/

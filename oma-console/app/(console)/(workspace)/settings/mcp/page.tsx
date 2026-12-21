@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/dal";
 
 import "@/components/settings-shell.css";
 import "../settings.css";
+import "./mcp.css";
 
 export const metadata: Metadata = { title: "AI Clients Settings" };
 
