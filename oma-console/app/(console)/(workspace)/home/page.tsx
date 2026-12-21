@@ -43,7 +43,7 @@ async function Home() {
   // `redirect` throws, so it stays out of `readHome`'s `try`.
   if (home.mode === "onboarding") redirect(unconfirmedHome(home.session.phase));
   // Once every campaign is set up, the feed of what onboarding did gives way to what each campaign is doing.
-  const setUp = home.mode === "session" && home.session !== null && (sessionDone(home.session) || campaignsSetUp(home.session));
+  const setUp = home.mode !== "session" || (home.session !== null && (sessionDone(home.session) || campaignsSetUp(home.session)));
   const column = home.mode === "session" && !setUp ? <HomeStart session={home.session} /> : <CampaignColumn />;
   // After onboarding, OMA asks once for a lasting web address if it has none.
   return <>{column}<WebAddressPrompt /></>;

@@ -356,7 +356,7 @@ test("lists the publications held on the reviewer, newest first, and leaves out 
   assert.deepEqual(issues.map(({ stuck }) => stuck), [true, true, true, true, true, false], "a listing to check waits its turn; the rest hold things up");
   // The blocked card that delivers the badge listing is that one problem: the Overview keeps only the publication.
   const delivery = { id: "t1", publicationId: "l-badge" }, other = { id: "t2" }, review = { id: "t3", publicationId: "l-g2" };
-  assert.deepEqual(unseenBlockers([delivery, other, review], issues).map(({ id }) => id), ["t2", "t3"],
+  assert.deepEqual(unseenBlockers<{ id: string; publicationId?: string }>([delivery, other, review], issues).map(({ id }) => id), ["t2", "t3"],
     "a listing that only waits its turn doesn't hide its card");
 });
 
