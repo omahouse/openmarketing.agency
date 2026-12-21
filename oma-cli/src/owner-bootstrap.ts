@@ -8,6 +8,7 @@ import { composeFileName, composeProject } from './checkout-runtime';
 type Docker = { binary: string; env: NodeJS.ProcessEnv };
 const script = '/app/.owner-bootstrap/scripts/owner-bootstrap.js';
 const prefix = 'oma-owner-bootstrap-v1:';
+const noMcpServer = 'The installed OMA stack has no MCP server. Upgrade the stack to 0.2.27 or later: oma updates shows the latest release, oma upgrade installs it.';
 const passwordRule = 'a password of at least 10 characters and no more than 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol.';
 
 // Docker exec uses a pipe, never a TTY. Retain only the private protocol reply,
@@ -86,10 +87,18 @@ export function consoleOwnerBootstrap(dir: string, docker: Docker, kind: 'instal
     },
     /** Read, or turn on or off, the Console's MCP server. Returns whether it is on afterwards. */
     async mcpServer(change?: 'enable' | 'disable'): Promise<boolean> {
-      switch (await execute(change ? `mcp-${change}` : 'mcp-status')) {
+      let reply: string;
+      try { reply = await execute(change ? `mcp-${change}` : 'mcp-status'); }
+      catch (error) {
+        // A Console image older than the MCP server rejects the unknown action and exits 1 without a reply.
+        // If the same script still answers status, the failure is the missing action, not a stopped Console.
+        if (await execute('status').then(answer => answer.startsWith(prefix), () => false)) throw new Error(noMcpServer);
+        throw error;
+      }
+      switch (reply) {
         case `${prefix}mcp-on\n`: return true;
         case `${prefix}mcp-off\n`: return false;
-        default: throw new Error('Private Console owner bootstrap returned an unexpected reply. The Console image may predate the MCP server; upgrade OMA first.');
+        default: throw new Error(noMcpServer);
       }
     },
   };

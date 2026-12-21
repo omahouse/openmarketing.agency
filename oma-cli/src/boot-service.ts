@@ -116,10 +116,20 @@ function requireTrustedExecutable(host: BootHost) {
   }
 }
 
+/** WSL reports a Microsoft kernel in /proc/version; WSL_DISTRO_NAME is set in its shells. */
+function onWsl(host: BootHost): boolean {
+  if (host.root === '/' && process.env.WSL_DISTRO_NAME) return true;
+  try { return /microsoft/i.test(readFileSync(join(host.root, 'proc/version'), 'utf8')); }
+  catch { return false; }
+}
+
+const noSystemd = (host: BootHost) => new Error(`systemd is not running on this host. Boot startup on Linux requires systemd.${
+  onWsl(host) ? ' On WSL2, enable systemd in /etc/wsl.conf and restart WSL.' : ''}`);
+
 function systemctl(host: BootHost, args: string[]) {
   const user = kind(host) === 'systemd-user';
   const result = host.command('systemctl', [...(user ? ['--user'] : []), ...args]);
-  if (result.status === null) throw new Error('systemctl is not available. Boot startup on Linux requires systemd.');
+  if (result.status === null) throw noSystemd(host);
   return result;
 }
 
@@ -152,7 +162,7 @@ export function enableBootService(dir: string, host = defaultBootHost()): BootSe
   const service = kind(host), file = serviceFile(host, dir), notes: string[] = [];
   requireTrustedExecutable(host);
   if (service.startsWith('systemd') && !existsSync(join(host.root, 'run/systemd/system'))) {
-    throw new Error('systemd is not running on this host. On WSL2, enable systemd in /etc/wsl.conf and restart WSL.');
+    throw noSystemd(host);
   }
   const content = service.startsWith('systemd') ? systemdUnit(dir, host.executable, service === 'systemd-system') : launchdPlist(dir, host.executable);
   const previous = existsSync(file) ? readFileSync(file, 'utf8') : undefined;

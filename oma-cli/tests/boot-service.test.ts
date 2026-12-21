@@ -78,8 +78,26 @@ test('refuses replaceable executables and hosts without systemd', () => {
   const writable = host();
   chmodSync(join(writable.root, 'opt/bin/oma'), 0o777);
   expect(() => enableBootService(dir, writable.fake)).toThrow('only you or root can modify');
-  expect(() => enableBootService(dir, host({}, { systemd: false }).fake)).toThrow('systemd is not running');
+  expect(() => enableBootService(dir, host({}, { systemd: false }).fake)).toThrow(/^systemd is not running on this host\. Boot startup on Linux requires systemd\.$/);
   expect(() => bootServiceStatus(dir, host({ platform: 'win32' }).fake)).toThrow('Linux (systemd) and macOS');
+});
+
+test('enable and disable report a missing systemd the same way, with the WSL hint only on WSL', () => {
+  const plain = 'systemd is not running on this host. Boot startup on Linux requires systemd.';
+  const noSystemctl = (wsl: boolean) => {
+    const made = host({}, { systemd: false });
+    if (wsl) {
+      mkdirSync(join(made.root, 'proc'));
+      writeFileSync(join(made.root, 'proc/version'), 'Linux version 5.15.167.4-microsoft-standard-WSL2\n');
+    }
+    const fake: BootHost = { ...made.fake, command: () => ({ status: null, stdout: '', stderr: '' }) };
+    return fake;
+  };
+  expect(() => enableBootService(dir, noSystemctl(false))).toThrow(new Error(plain));
+  expect(() => disableBootService(dir, noSystemctl(false))).toThrow(new Error(plain));
+  const wsl = `${plain} On WSL2, enable systemd in /etc/wsl.conf and restart WSL.`;
+  expect(() => enableBootService(dir, noSystemctl(true))).toThrow(new Error(wsl));
+  expect(() => disableBootService(dir, noSystemctl(true))).toThrow(new Error(wsl));
 });
 
 test('a root-managed stack needs a root-owned executable', () => {

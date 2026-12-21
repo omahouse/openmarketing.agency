@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { version } from '../package.json';
 import { cliAsset, hostNativePlatform, sha256 } from '../src/release';
+import { packageManagerUpgrade } from '../src/self-update';
 
 const root = process.getuid?.() === 0;
 let scratch: string;
@@ -53,6 +54,36 @@ test.skipIf(root)('compiled CLI installs and runs as the caller, without editing
   expect(lstatSync(exe, { throwIfNoEntry: false })).toBeUndefined();
   expect(lstatSync(marker).isDirectory()).toBe(true);
   expect(JSON.parse(run(binary, home, dir, 'cli', 'uninstall', '--output', 'json').stdout.toString())).toEqual({ changed: false, executable: exe });
+});
+
+test('package-manager installs get that manager\'s upgrade command', () => {
+  const none = () => false;
+  expect(packageManagerUpgrade('/usr/lib/node_modules/openmarketing.agency-linux-x64/bin/oma', none)).toBe('npm install -g openmarketing.agency@latest');
+  expect(packageManagerUpgrade('/home/u/.local/share/pnpm/global/5/.pnpm/openmarketing.agency-linux-x64@0.2.14/node_modules/openmarketing.agency-linux-x64/bin/oma', none))
+    .toBe('pnpm add -g openmarketing.agency@latest');
+  expect(packageManagerUpgrade('/home/u/.config/yarn/global/node_modules/openmarketing.agency-linux-x64/bin/oma', none)).toBe('yarn global add openmarketing.agency@latest');
+  expect(packageManagerUpgrade('/home/u/.bun/install/global/node_modules/openmarketing.agency-linux-x64/bin/oma', none)).toBe('bun add -g openmarketing.agency@latest');
+  expect(packageManagerUpgrade('/home/u/.cache/deno/npm/registry.npmjs.org/openmarketing.agency-linux-x64/0.2.14/bin/oma', none))
+    .toBe('deno install -g -A -f -n oma npm:openmarketing.agency@latest');
+  expect(packageManagerUpgrade('/home/u/.local/share/pipx/venvs/openmarketing-agency/bin/oma', none)).toBe('pipx upgrade openmarketing.agency');
+  expect(packageManagerUpgrade('/home/u/.local/share/uv/tools/openmarketing-agency/bin/oma', none)).toBe('uv tool upgrade openmarketing.agency');
+  expect(packageManagerUpgrade('/srv/venv/bin/oma', path => path === '/srv/venv/pyvenv.cfg')).toBe('pip install --upgrade openmarketing.agency');
+  expect(packageManagerUpgrade('/home/u/.local/bin/oma', none)).toBeUndefined();
+  expect(packageManagerUpgrade('/usr/local/bin/oma', none)).toBeUndefined();
+});
+
+test.skipIf(root)('compiled CLI upgrade points package-manager and unmanaged copies at the right fix, not a missing path', () => {
+  const home = mkdtempSync(join(scratch, 'home-'));
+  const npm = join(home, 'prefix/lib/node_modules/openmarketing.agency-linux-x64/bin');
+  mkdirSync(npm, { recursive: true });
+  copyFileSync(binary, join(npm, 'oma'));
+  const managed = run(join(npm, 'oma'), home, '/usr/bin:/bin', 'cli', 'upgrade');
+  expect(managed.exitCode).toBe(1);
+  expect(managed.stderr.toString()).toBe('oma: This oma was installed by a package manager. Upgrade it with: npm install -g openmarketing.agency@latest\n');
+  const unmanaged = run(binary, home, '/usr/bin:/bin', 'cli', 'upgrade');
+  expect(unmanaged.exitCode).toBe(1);
+  expect(unmanaged.stderr.toString()).toContain(`there is none at ${join(home, '.local/bin/oma')}`);
+  expect(unmanaged.stderr.toString()).toContain(`otherwise run ${binary} cli install first`);
 });
 
 test.skipIf(root)('compiled install refuses symlinked directories and conflicting binaries without overwriting them', () => {
