@@ -98,7 +98,7 @@ jobs:
 
   native-artifacts:
     # Manual native packaging and lifecycle validation; temporarily Linux amd64 only.
-    if: github.event_name == 'workflow_dispatch' && inputs.validate_native_artifacts && github.repository == 'openmarketing-agency/openmarketing.agency' && github.ref_type == 'branch'
+    if: github.event_name == 'workflow_dispatch' && inputs.validate_native_artifacts && github.repository == 'useoma/openmarketing.agency' && github.ref_type == 'branch'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:

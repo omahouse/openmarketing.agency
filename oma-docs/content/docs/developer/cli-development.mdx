@@ -105,7 +105,7 @@ These are the checks CI runs for every change under `oma-cli/`. CI also builds t
 
 ## Rules for CLI changes
 
-- Read the root [`AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/AGENTS.md) first. Change only what your task needs. Keep built behaviour, such as the CAPTCHA solver and browser sign-in, as it is. If you think it is a problem, say so in the PR.
+- Read the root [`AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/AGENTS.md) first. Change only what your task needs. Keep built behaviour, such as the CAPTCHA solver and browser sign-in, as it is. If you think it is a problem, say so in the PR.
 - Before you change code that looks wrong, find out why it is there with `git log -p -S "<symbol>"`.
 - After you resolve a merge conflict, run `bunx tsc --noEmit -p . && bun test` in `oma-cli/` before you push.
 - When you add or change a command, update the help text in `src/cli.ts` and the [CLI reference](/docs/user/cli-reference).

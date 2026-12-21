@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-276392?style=flat-square" alt="License: Apache 2.0"></a>
-  <a href="https://github.com/openmarketing-agency/openmarketing.agency/releases"><img src="https://img.shields.io/github/v/release/openmarketing-agency/openmarketing.agency?filter=v*&style=flat-square&color=59b7d0&label=release" alt="Latest release"></a>
+  <a href="https://github.com/useoma/openmarketing.agency/releases"><img src="https://img.shields.io/github/v/release/useoma/openmarketing.agency?filter=v*&style=flat-square&color=59b7d0&label=release" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/self--hosted-yes-009c3e?style=flat-square" alt="Self-hosted">
   <img src="https://img.shields.io/badge/model-bring%20your%20own-a37605?style=flat-square" alt="Bring your own model">
 </p>

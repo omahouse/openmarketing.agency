@@ -1,6 +1,6 @@
 # OMA Cloud integration: VM enrollment and Console provisioning
 
-This guide is for the Cloud backend team. It describes the controller API and worker needed to drive the VM-side commands in [PR #86](https://github.com/openmarketing-agency/openmarketing.agency/pull/86). The OSS repository implements the VM client, not the Cloud services described here. Pin a CLI artifact with these commands and a compatible Console image with the private owner-bootstrap helper. Test both artifacts together; a merge into `main` is not a release.
+This guide is for the Cloud backend team. It describes the controller API and worker needed to drive the VM-side commands in [PR #86](https://github.com/useoma/openmarketing.agency/pull/86). The OSS repository implements the VM client, not the Cloud services described here. Pin a CLI artifact with these commands and a compatible Console image with the private owner-bootstrap helper. Test both artifacts together; a merge into `main` is not a release.
 
 **Scope:** one private Agent37 VM, one OMA installation, one Cloudflare named tunnel, and one stable OMA-owned Console hostname. Enrolled app domains, Cloudflare for SaaS, and customer DNS are out of scope for this version. No public VM bootstrap endpoint, Agent37 public port, or Agent37 exec fallback is needed.
 

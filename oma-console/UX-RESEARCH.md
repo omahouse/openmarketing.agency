@@ -13,7 +13,7 @@ OMA connects a Next.js console to an oma-agent workspace. SQLite stores the inst
 | Configure access | Which accounts are shared, and which tools can this campaign use? | Connect an account once, then assign the right tools from the campaign. |
 | Review and chat | Which draft needs a decision, and where does the assistant act? | Find a sample draft in the preview, or open the default agent’s conversation and see when the gateway is unavailable. |
 
-The baseline protects the workspace behind sign-in and keeps four destinations visible on mobile. It uses saved workspace records, with a separate legacy redirect for old playbook links. The desktop frame repeated navigational context above each title. Campaign setup, agent activity, and saved campaigns competed for focus, while the disconnected tool view still showed a search box with nothing to search. Keep the direct routes and simplify the hierarchy inside each view. [Baseline console](https://github.com/openmarketing-agency/openmarketing.agency/tree/8a94567/oma)
+The baseline protects the workspace behind sign-in and keeps four destinations visible on mobile. It uses saved workspace records, with a separate legacy redirect for old playbook links. The desktop frame repeated navigational context above each title. Campaign setup, agent activity, and saved campaigns competed for focus, while the disconnected tool view still showed a search box with nothing to search. Keep the direct routes and simplify the hierarchy inside each view. [Baseline console](https://github.com/useoma/openmarketing.agency/tree/8a94567/oma)
 
 ## Comparable products
 

@@ -50,7 +50,7 @@ for (const target of targets) {
   for (const license of ['LICENSE', 'LICENSE.omactl']) copyFileSync(join(cli, license), join(dir, license));
   writeFileSync(join(dir, 'README.md'),
     `# ${name}\n\nThe prebuilt \`oma\` binary for ${target.os}/${target.cpu}. Install [${template.name}](https://www.npmjs.com/package/${template.name}) instead of this package.\n\n` +
-    `[Docs](https://docs.openmarketing.agency) · [GitHub](https://github.com/openmarketing-agency/openmarketing.agency) · [License](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/LICENSE)\n`);
+    `[Docs](https://docs.openmarketing.agency) · [GitHub](https://github.com/useoma/openmarketing.agency) · [License](https://github.com/useoma/openmarketing.agency/blob/main/LICENSE)\n`);
   write(dir, {
     name,
     version,

@@ -17,7 +17,7 @@ if [[ "$mode" == openscreen ]]; then
     docker buildx build --platform linux/amd64 \
         --label "org.opencontainers.image.version=$(bun -p 'Bun.YAML.parse(await Bun.file("oma/versions.yaml").text()).version')" \
         --label "org.opencontainers.image.revision=${OMA_SOURCE_REVISION:-$(git rev-parse HEAD)}" \
-        --label "org.opencontainers.image.source=https://github.com/openmarketing-agency/openmarketing.agency" \
+        --label "org.opencontainers.image.source=https://github.com/useoma/openmarketing.agency" \
         --tag "$image" --output "${OMA_IMAGE_OUTPUT:-type=docker}" "$context"
     exit
 fi

@@ -3,7 +3,7 @@ title: Docs site
 description: How this documentation site is built, how to add a page, and the rules every page follows.
 ---
 
-These docs live in [`oma-docs/`](https://github.com/openmarketing-agency/openmarketing.agency/tree/main/oma-docs). The site is built with [Fumadocs](https://fumadocs.dev) on Next.js and exported as static files, so it needs no server.
+These docs live in [`oma-docs/`](https://github.com/useoma/openmarketing.agency/tree/main/oma-docs). The site is built with [Fumadocs](https://fumadocs.dev) on Next.js and exported as static files, so it needs no server.
 
 ## Run and build
 
@@ -29,7 +29,7 @@ From `oma-docs/`, the package scripts are:
 
 ## Deploy
 
-The [OMA Docs workflow](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/.github/workflows/docs.yml) builds the site and deploys `out/` to Cloudflare Pages with Wrangler:
+The [OMA Docs workflow](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/docs.yml) builds the site and deploys `out/` to Cloudflare Pages with Wrangler:
 
 | Trigger | What happens |
 | --- | --- |
@@ -128,7 +128,7 @@ The site shows the title and description at the top of the page. Do not repeat t
 
 ### Style
 
-- Write plainly, like the root [README](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/README.md): short sentences, common words, no marketing language.
+- Write plainly, like the root [README](https://github.com/useoma/openmarketing.agency/blob/main/README.md): short sentences, common words, no marketing language.
 - Write for the reader of that guide. The user guide is for a person who self-hosts and uses OMA and may not be a developer. The developer guide is for someone who changes this repository.
 - Use sentence case for headings. Address the reader as "you" and use imperatives for steps.
 - Give each page one job. When another page owns a fact, link to it instead of copying it.
@@ -171,7 +171,7 @@ Stop OMA before you run this.
 ### Links
 
 - Link to other docs pages with absolute paths: `/docs/user/install`, or `/docs/user/install#use-a-dedicated-account` for a heading. A heading's anchor is its text in lowercase, with spaces turned into hyphens.
-- Link to files in the repository with full GitHub URLs: `https://github.com/openmarketing-agency/openmarketing.agency/blob/main/<path>`.
+- Link to files in the repository with full GitHub URLs: `https://github.com/useoma/openmarketing.agency/blob/main/<path>`.
 - Check that the heading you link to exists. Headings change when pages are edited.
 
 ## Fumadocs reference

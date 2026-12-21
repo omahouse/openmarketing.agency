@@ -5,7 +5,7 @@ description: The contract between an OMA host and a hosting controller that enro
 
 A hosting controller is a service that provisions OMA for someone else, such as OMA Cloud. It creates the VM, runs OMA commands inside it, and gives the installation a public Console URL through a Cloudflare named tunnel.
 
-This repository implements only the VM side: the CLI commands and the HTTPS requests they send. The controller, its SSH worker and its Cloudflare calls are not in this repository. The full integration guide for the backend team is [docs/hosting-controller.md](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/docs/hosting-controller.md). This page sums up the contract and points to the code. For the user's view of managed hosting, see [Managed tunnel](/docs/user/managed-tunnel).
+This repository implements only the VM side: the CLI commands and the HTTPS requests they send. The controller, its SSH worker and its Cloudflare calls are not in this repository. The full integration guide for the backend team is [docs/hosting-controller.md](https://github.com/useoma/openmarketing.agency/blob/main/docs/hosting-controller.md). This page sums up the contract and points to the code. For the user's view of managed hosting, see [Managed tunnel](/docs/user/managed-tunnel).
 
 ## How the pieces connect
 
@@ -45,7 +45,7 @@ An administrator can also enroll from **Settings → Hosting** or with:
 oma hosting setup --mode managed-tunnel --provisioning-url HTTPS_URL --installation-id ID --apply --enrollment-token-stdin
 ```
 
-This enrolls and then queues a detached worker (`oma _hosting-managed-apply`) that checks the owner, starts the connector and provisions the Console. Its progress is saved in `.oma/cloud/managed-setup.json`. Resume a failed run with `oma hosting setup --mode managed-tunnel --resume`, without the token. The logic is in [`hosting-managed-setup.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/hosting-managed-setup.ts).
+This enrolls and then queues a detached worker (`oma _hosting-managed-apply`) that checks the owner, starts the connector and provisions the Console. Its progress is saved in `.oma/cloud/managed-setup.json`. Resume a failed run with `oma hosting setup --mode managed-tunnel --resume`, without the token. The logic is in [`hosting-managed-setup.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/hosting-managed-setup.ts).
 
 ### configure-agents
 
@@ -63,11 +63,11 @@ This enrolls and then queues a detached worker (`oma _hosting-managed-apply`) th
 | `{"configured":true,"kept":false}` | Both agents got the model; the default agent got Composio. |
 | `{"configured":false,"kept":true}` | The owner already finished agent setup. Their settings were kept. |
 
-The command needs a registered owner. The Console side is `configure-agents` in [`oma-console/scripts/owner-bootstrap.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-console/scripts/owner-bootstrap.ts). The owner can read these keys in the agents' settings, so use keys scoped to this installation.
+The command needs a registered owner. The Console side is `configure-agents` in [`oma-console/scripts/owner-bootstrap.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-console/scripts/owner-bootstrap.ts). The owner can read these keys in the agents' settings, so use keys scoped to this installation.
 
 ## HTTPS API the controller serves
 
-The CLI sends every request to the enrolled provisioning origin. The client rules are in [`hosting-enrollment.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/hosting-enrollment.ts):
+The CLI sends every request to the enrolled provisioning origin. The client rules are in [`hosting-enrollment.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/hosting-enrollment.ts):
 
 - The provisioning URL is a bare HTTPS origin: scheme, host and optional port, no path.
 - `installationId` matches `[A-Za-z0-9_-]{1,128}`.
@@ -82,7 +82,7 @@ The CLI sends every request to the enrolled provisioning origin. The client rule
 | `/v1/installations/{id}/console/activate` | Installation token | `consoleUrl` and `origin` | `consoleUrl` and `status` (`pending` or `live`) |
 | `/v1/installations/{id}/apps/activate` | Installation token | `consoleUrl`, `origin` and `hostnames` | `hostnames` and `status` (`pending` or `live`) |
 
-The `origin` the VM sends is always `http://oma-tunnel-origin:8093` (`isolatedTunnelOrigin` in [`managed-tunnel-peer.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/managed-tunnel-peer.ts)). The controller must use its own constant, not fetch or trust the value sent.
+The `origin` the VM sends is always `http://oma-tunnel-origin:8093` (`isolatedTunnelOrigin` in [`managed-tunnel-peer.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/managed-tunnel-peer.ts)). The controller must use its own constant, not fetch or trust the value sent.
 
 The reserved `consoleUrl` must be a standard-port `https://` origin on a public DNS name, at most 512 characters, and the same on every retry. The CLI refuses a different hostname once one is pinned. App publication supports up to 128 hostnames.
 

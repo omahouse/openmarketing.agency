@@ -6,7 +6,7 @@
 
 This package installs `oma`, the command that installs, runs and upgrades OMA on your machine.
 
-[Website](https://openmarketing.agency) · [Docs](https://docs.openmarketing.agency) · [Quickstart](https://docs.openmarketing.agency/docs/user/quickstart) · [GitHub](https://github.com/openmarketing-agency/openmarketing.agency) · [Releases](https://github.com/openmarketing-agency/openmarketing.agency/releases) · [Issues](https://github.com/openmarketing-agency/openmarketing.agency/issues) · [License](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/LICENSE)
+[Website](https://openmarketing.agency) · [Docs](https://docs.openmarketing.agency) · [Quickstart](https://docs.openmarketing.agency/docs/user/quickstart) · [GitHub](https://github.com/useoma/openmarketing.agency) · [Releases](https://github.com/useoma/openmarketing.agency/releases) · [Issues](https://github.com/useoma/openmarketing.agency/issues) · [License](https://github.com/useoma/openmarketing.agency/blob/main/LICENSE)
 
 > Open Marketing Agency is in active development. Features and setup steps can change between releases.
 
@@ -199,11 +199,11 @@ Run `oma --help` for every command, or read the [CLI reference](https://docs.ope
 
 - Documentation: https://docs.openmarketing.agency
 - Website: https://openmarketing.agency
-- Source code: https://github.com/openmarketing-agency/openmarketing.agency
-- Release notes: https://github.com/openmarketing-agency/openmarketing.agency/releases
-- Bug reports and questions: https://github.com/openmarketing-agency/openmarketing.agency/issues
+- Source code: https://github.com/useoma/openmarketing.agency
+- Release notes: https://github.com/useoma/openmarketing.agency/releases
+- Bug reports and questions: https://github.com/useoma/openmarketing.agency/issues
 - Troubleshooting: https://docs.openmarketing.agency/docs/user/troubleshooting
 
 ## License
 
-Open Marketing Agency is open source under the [Apache License 2.0](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/LICENSE). Some bundled components carry their own license notices.
+Open Marketing Agency is open source under the [Apache License 2.0](https://github.com/useoma/openmarketing.agency/blob/main/LICENSE). Some bundled components carry their own license notices.

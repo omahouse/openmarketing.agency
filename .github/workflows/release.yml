@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   darwin-build:
-    if: github.repository == 'openmarketing-agency/openmarketing.agency' && !github.event.deleted
+    if: github.repository == 'useoma/openmarketing.agency' && !github.event.deleted
     uses: ./.github/workflows/native-darwin.yml
 
   build:

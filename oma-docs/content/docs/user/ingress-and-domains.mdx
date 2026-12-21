@@ -115,7 +115,7 @@ OMA can run the check for you if you run a small verifier service on another mac
 
 The running stack then checks unconfirmed public addresses in the background, about 30 seconds after each pass ends. Results show in **Settings → Hosting**, the app **Domains** dialog and `oma hosting status`. Delete the file to stop the checks; past results stay.
 
-The verifier requests each address without credentials and does not follow redirects. Keep the `X-OMA-Public-Identity` response header intact at your edge, and do not cache requests that carry the `_oma_verify` query parameter. If a route needs a login or the check stays pending, confirm it by hand. The verifier's source is in [`oma-cli/src/public-access-verifier.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/public-access-verifier.ts).
+The verifier requests each address without credentials and does not follow redirects. Keep the `X-OMA-Public-Identity` response header intact at your edge, and do not cache requests that carry the `_oma_verify` query parameter. If a route needs a login or the check stays pending, confirm it by hand. The verifier's source is in [`oma-cli/src/public-access-verifier.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/public-access-verifier.ts).
 
 ## Temporary public URL
 

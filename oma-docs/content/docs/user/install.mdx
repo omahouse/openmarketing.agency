@@ -231,10 +231,10 @@ All ports must be different. Each project folder is a separate installation. To 
 
 For a host without internet access, use an offline bundle.
 
-1. On a connected machine, download the stack bundle for the target OS and architecture, `oma-vX.Y.Z-<os>-<arch>.tar.gz`, and its `.sha256` file. The stack's [GitHub Release](https://github.com/openmarketing-agency/openmarketing.agency/releases) links to both.
+1. On a connected machine, download the stack bundle for the target OS and architecture, `oma-vX.Y.Z-<os>-<arch>.tar.gz`, and its `.sha256` file. The stack's [GitHub Release](https://github.com/useoma/openmarketing.agency/releases) links to both.
 2. Copy both files, and a CLI binary that supports bundles, to the offline host from a trusted source. The checksum checks integrity. It is not a signature.
 3. On the offline host, load these images into Docker under their exact digest references, because the bundle does not contain them:
-   - the pinned Traefik and BusyBox helper images listed in [`images.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/app-manager/docker/images.ts)
+   - the pinned Traefik and BusyBox helper images listed in [`images.ts`](https://github.com/useoma/openmarketing.agency/blob/main/oma-cli/src/app-manager/docker/images.ts)
    - the Camofox image, if you use Camofox
    - any catalog app you want to install
 4. Keep the bundle and its `.sha256` file in the same folder, then run from the project folder:

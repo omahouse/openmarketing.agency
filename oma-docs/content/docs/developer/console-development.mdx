@@ -186,7 +186,7 @@ See [Testing](/docs/developer/testing) for the checks across the whole repositor
 
 ## Rules for Console changes
 
-- Follow the root [`AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/AGENTS.md): change only what your task asks for, and keep built behaviour such as the publishing and approval flows as it is.
+- Follow the root [`AGENTS.md`](https://github.com/useoma/openmarketing.agency/blob/main/AGENTS.md): change only what your task asks for, and keep built behaviour such as the publishing and approval flows as it is.
 - Keep agent-owned data in the Agent. Read and write it through the Workspace API, not new SQLite tables.
 - Put server-only code in `lib/server/`. Route handlers stay thin and call into it.
 - Add a public page to the list in `proxy.ts` only when it must work before sign-in.
