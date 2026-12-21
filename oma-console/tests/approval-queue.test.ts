@@ -419,9 +419,9 @@ test("a draft whose time passed says so: Approve sends it now, or the reviewer p
       campaignId: "news", publications: [late], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
       tasks: { answer: async () => ({}), operate: async () => ({}) }, running: false,
     }));
-    assert.match(page, /<span data-late="true">Listmonk · was due yesterday at [^<]+<\/span>/);
+    assert.match(page, /<span data-late="true">Was due [^<]+<\/span>/);
     assert.match(page, /href="\/approvals\/news\/n8"[^>]*>Pick a new time<\/a>/);
-    assert.match(page, /<\/svg>Approve and send now<\/button>/);
+    assert.match(page, /class="apx-ink"[^>]*>Approve and send now<\/button>/);
   } finally {
     clock = null;
   }

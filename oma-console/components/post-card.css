@@ -47,6 +47,11 @@
 .apx-preview .np-mb-row:first-child { padding-top: 14px; }
 .apx-preview .np-mb-text { font-size: 14px; line-height: 19px; }
 .apx-preview .np-mb-who { font-size: 13px; }
+/* A feed's Like, Comment… bar fits a narrow card: its words drop before they would wrap letter by letter. */
+.apx-preview { container-type: inline-size; }
+.apx-preview .np-fd-acts { margin: 0; }
+.apx-preview .np-fd-acts .np-act { padding: 8px 4px; white-space: nowrap; }
+@container (max-width: 360px) { .apx-preview .np-fd-acts .np-act > span { display: none; } }
 .apx-task { display: flex; flex-direction: column; gap: 4px; padding: 4px 2px; }
 .apx-task h3 { margin: 0; color: #14232e; font-size: 14px; font-weight: 600; line-height: 19px; }
 .apx-task p { margin: 0; color: #6b7680; font-size: 13px; line-height: 18px; }
@@ -77,6 +82,7 @@
   background: var(--apx-ink); color: #fff; cursor: pointer;
 }
 .apx-say button:disabled { cursor: default; opacity: 0.35; }
+.apx-foot > [data-late] { color: #c4272d; }
 .apx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: #9aa3aa; }
 .apx-foot > svg { flex: none; }
 .apx-foot > span:not(.apx-buttons) { flex: 1 0 0; min-width: 0; overflow: hidden; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }

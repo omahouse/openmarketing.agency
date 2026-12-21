@@ -37,7 +37,7 @@ export function PostNote({ tone, children }: { tone?: "red"; children: ReactNode
 }
 
 export function PostShell({ state, label, mark, name, campaign, where, status, statusState, pager, selected, onOpen, body, note, extra,
-  when, buttons, error, live }: {
+  when, late, buttons, error, live }: {
   state: PostCardState;
   /** What a screen reader hears for the card. */
   label: string;
@@ -60,6 +60,8 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
   /** Lines under the note, such as an answer form or a hint. */
   extra?: ReactNode;
   when?: string;
+  /** Its time passed while it waited: the time is shown in red. */
+  late?: boolean;
   buttons?: ReactNode;
   error?: string;
   /** Announce changes, as a deck's card does while it is approved. */
@@ -89,7 +91,7 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
       {note}
       {extra}
       <footer className="apx-foot">
-        {when && <><Clock size={13} strokeWidth={1.8} aria-hidden="true" /><span suppressHydrationWarning>{when}</span></>}
+        {when && <><Clock size={13} strokeWidth={1.8} aria-hidden="true" /><span data-late={late || undefined} suppressHydrationWarning>{when}</span></>}
         <span className="apx-buttons">{buttons}</span>
       </footer>
       {error && <p role="alert" className="ds-problem">{error}</p>}

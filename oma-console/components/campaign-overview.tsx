@@ -590,7 +590,7 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
         {person && <p className="cmp-note">{youPostWhy(item)}{youPostConnectHref(item, campaignId)
           && <> <Link href={youPostConnectHref(item, campaignId)}>Connect {platformName(item.platform)}</Link></>}</p>}
       </>}
-      when={now === null ? "" : publicationWhen(item, now)}
+      when={now === null ? "" : publicationWhen(item, now)} late={missed !== null}
       error={result.error && !pending ? result.error : undefined}
       buttons={<>
         {/* The draft's own editor: its words changed in place, beside a chat with the agent that wrote it. */}
