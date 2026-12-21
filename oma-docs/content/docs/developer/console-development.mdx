@@ -18,7 +18,7 @@ This Next.js version has breaking changes from older releases. Before you write 
 | `app/(console)/(workspace)/` | The signed-in pages: `home`, `dashboard`, `campaigns`, `approvals`, `calendar`, `brand`, `history`, `previews`, `settings`, `workspace`. |
 | `app/(console)/@conversation/` | The chat panel, a parallel route shown beside each workspace page. |
 | `app/login`, `app/register`, `app/agent-setup`, `app/onboarding` | Sign-in, first-run setup and project onboarding. |
-| `app/apps`, `app/incidents`, `app/tasks`, `app/external-mcps` | Catalog apps, incidents and Maintenance, task boards and external MCP servers. |
+| `app/apps`, `app/incidents`, `app/external-mcps` | Catalog apps, incidents and Maintenance, and external MCP servers. Blocked tasks are answered in Approvals. |
 | `app/api/` | Route handlers the Console's own pages call. They check the session through `lib/dal.ts`. |
 | `app/api/v1/[...segments]` | The versioned bearer-token API for external clients. |
 | `app/mcp/route.ts`, `lib/server/mcp/` | OMA's own MCP server for AI clients, and its tool registry. See [The MCP server](#the-mcp-server). |
