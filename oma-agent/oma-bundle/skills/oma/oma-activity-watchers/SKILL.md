@@ -39,10 +39,11 @@ team lead (`<campaign_id>__orchestrator`) may run them. `<id>` is your campaign 
 
 | Command | What it does |
 | --- | --- |
-| `activity-watchers <id>` | Each tool's `state`, `every`, `last_run_at`, `error`, `skipped` and `tested_at`, plus `missing`: tools in state `missing`, `stale` or `untested`. |
+| `activity-watchers <id>` | Each tool's `state`, `every`, `last_run_at`, `error`, `skipped`, `tested_at` and `waiting`, plus `missing`: tools in state `missing`, `stale` or `untested`. |
 | `activity-watcher-save <id> <tool-id> [--every MINUTES] < watcher.py` | Saves the code (at most 20,000 characters). `--every` is 5 to 60 minutes, default 10; left out, it keeps the previous value. New code is `untested` and doesn't run until it passes a test. |
 | `activity-watcher-test <id> <tool-id>` | Replays the last 24 hours of real activity, then makes two quiet runs and a renamed-field run that must raise. Answers `passed` plus `replayed_items`, `sample` and `quiet_provider_calls`, or `passed: false` with `error`. |
 | `activity-watcher-skip <id> <tool-id> --reason "..."` | Records that the tool carries nothing people send (analytics, publish-only, storage) and deletes its code. |
+| `activity-watcher-wait <id> <tool-id> --until <ISO 8601 UTC> --reason "..."` | Records that the provider is out until its reset (at most 48 hours ahead), such as a used-up daily quota. The watcher next runs at that time, and its failures before then open no repair card. A failure after it does; a passing run or test ends the wait. |
 | `activity-watcher-remove <id> <tool-id>` | Deletes the watcher and its record. The tool shows as `missing` again. |
 | `activity-check <id>` | Runs every tested watcher now. New items go on a card for you. |
 
@@ -54,6 +55,7 @@ team lead (`<campaign_id>__orchestrator`) may run them. `<id>` is your campaign 
 | `skipped` | Recorded as having nothing to watch. `skipped` holds the reason. |
 | `running` | Tested. It runs on schedule. |
 | `failing` | Its last scheduled run raised. `error` says why. |
+| `waiting` | Its last run raised during an outage recorded with `activity-watcher-wait`. `waiting` holds the reset time and reason. |
 | `disconnected` | The tool is no longer connected. OMA retires its watcher by itself. |
 
 ## Procedure
@@ -77,6 +79,10 @@ team lead (`<campaign_id>__orchestrator`) may run them. `<id>` is your campaign 
 7. **Reply on the card** (or in your run's reply) with what the watcher covers and what the connection can't see.
 
 Done when `activity-watchers` shows the tool `running` or `skipped`.
+
+On a repair card, first find the cause with one more read call. When it is a used-up quota that the error hides
+("Access forbidden"), the code is fine: run `activity-watcher-wait` with the reset time (YouTube's daily quota resets
+at midnight Pacific time) and reply with that. Don't rewrite the watcher for it, and don't skip the tool.
 
 **To retune how often it runs,** save the same code again with a new `--every` and test it again. The save stops
 it until the test passes.
