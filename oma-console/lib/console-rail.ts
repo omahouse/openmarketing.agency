@@ -20,8 +20,8 @@ export const railGroups: RailDestination[][] = [
     { id: "apps", href: "/apps", label: "Apps" },
     { id: "mcps", href: "/external-mcps", label: "External MCPs" },
   ],
-  // Channels sits above Settings with its own @, and its page belongs to it rather than to Settings.
-  [{ id: "channels", href: "/settings/channels", label: "Channels" }, { id: "settings", href: "/settings", label: "Settings" }],
+  // Channels has its own @ above Settings; its page is no longer one of the Settings tabs.
+  [{ id: "channels", href: "/channels", label: "Channels" }, { id: "settings", href: "/settings", label: "Settings" }],
 ];
 
 const destinations = railGroups.flat();

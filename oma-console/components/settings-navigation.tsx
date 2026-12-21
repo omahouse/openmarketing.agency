@@ -1,11 +1,10 @@
-/** The top of every Settings page: its title, and tabs for Agents, Channels and Hosting. */
+/** The top of every Settings page: its title, and tabs for Agents and Hosting. Channels has its own place in the rail. */
 
 import Link from "next/link";
-import { Bot, Globe, MessagesSquare } from "lucide-react";
+import { Bot, Globe } from "lucide-react";
 
 const tabs = [
   { id: "agents", href: "/settings", label: "Agents", icon: Bot },
-  { id: "channels", href: "/settings/channels", label: "Channels", icon: MessagesSquare },
   { id: "hosting", href: "/settings/hosting", label: "Hosting", icon: Globe },
 ] as const;
 
@@ -15,7 +14,7 @@ export function SettingsNavigation({ current }: { current: (typeof tabs)[number]
       <header className="ds-page-head">
         <div>
           <h1>Settings</h1>
-          <p>Your agents’ model, the channels you talk to them through, and how this Console is reached.</p>
+          <p>Your agents’ model and how this Console is reached.</p>
         </div>
       </header>
       <nav className="ds-tabs" aria-label="Settings">

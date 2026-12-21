@@ -64,9 +64,9 @@ A campaign's Plan tab shows **The plan in full** below its flow animation, desig
 
 ## Messaging channels
 
-Open **Settings → Channels** on the full OMA stack. Expand WhatsApp, Telegram, Discord, or Slack and select **Setup guide**. OMA stores linked-device credentials and bot tokens in the gateway’s default profile. Leave a saved credential field blank when you want to keep its current value.
+Open **Channels** (the **@** in the rail, `/channels`) on the full OMA stack. Select WhatsApp, Telegram, Discord, or Slack on the map; its dialog has the short steps, and **Full setup guide** has all of them. OMA stores linked-device credentials and bot tokens in the gateway’s default profile. Leave a saved credential field blank when you want to keep its current value.
 
-Select **Disconnect** on a configured channel to stop its connection in OMA, or **Reconnect** to resume with the saved setup. The gateway checks for changes every 30 seconds. Disconnecting can take longer while a reply is in progress. To remove the linked device from your WhatsApp account, use **Linked devices** in WhatsApp on your phone.
+Select a configured channel and choose **Disconnect** to stop its connection in OMA, or **Reconnect** to resume with the saved setup. The gateway checks for changes every 30 seconds. Disconnecting can take longer while a reply is in progress. To remove the linked device from your WhatsApp account, use **Linked devices** in WhatsApp on your phone.
 
 ### Connect Telegram
 
@@ -78,12 +78,12 @@ Select **Disconnect** on a configured channel to stop its connection in OMA, or 
 
 Use your existing WhatsApp account. OMA links it as a device and replies in your **Message yourself** chat. OMA Agent uses an unofficial bridge for this connection. [WhatsApp setup and account limitations](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/whatsapp)
 
-1. On a screen you can scan with your phone, open **Settings → Channels → WhatsApp** and select **Link WhatsApp**.
+1. On a screen you can scan with your phone, open **Channels** and select **WhatsApp**. OMA shows a QR code.
 2. In WhatsApp on your phone, open **Settings** on iPhone or the **three-dot menu** on Android. Tap **Linked devices → Link a device**, unlock your phone if prompted, and scan the QR code in OMA.
-3. When OMA confirms the link, select **Save connection**. Give the gateway up to 30 seconds, then select **Refresh status** and look for **Connected**.
+3. Select **Save connection**, before or after you scan. OMA waits for WhatsApp to accept the scan (up to 30 seconds), saves the link and says **WhatsApp connected**.
 4. In WhatsApp, tap **New chat**, pick your own contact labeled **Message yourself**, and send `Hello`. The reply appears in that chat.
 
-- **The QR expired.** Select **Link WhatsApp** again and scan the new code. If WhatsApp unlinked the device and OMA shows a connection error, select **Relink WhatsApp**.
+- **The QR expired.** Select **Show a new code** and scan the new code. If WhatsApp unlinked the device and OMA shows a connection error, select **Relink WhatsApp**.
 - **The agent stays silent.** Check that OMA shows **Connected** and that you’re sending the message to your own contact on the account you linked.
 
 ### Connect Discord
@@ -96,7 +96,7 @@ Use a Discord server you own or can manage. If you need one, click **+** in Disc
 4. In **Bot**, turn on **Public Bot** and leave **Require OAuth2 Code Grant** off. In **Installation**, turn on **Guild Install** and set **Install Link** to **Discord Provided Link**.
 5. In **Default Install Settings → Guild Install**, add `bot` and `applications.commands`. Select **View Channels**, **Send Messages**, **Read Message History**, **Embed Links**, and **Attach Files**. Save your changes and copy the install link. To use a private bot, follow the manual invite steps. [Discord invite options](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/discord#step-5-generate-the-invite-url)
 6. Open the link in your browser, select **Add to Server**, and choose the server you created. Click **Continue → Authorize** and complete the CAPTCHA if Discord asks.
-7. In the Discord app, open **User Settings → Advanced**, then turn on **Developer Mode**. Right-click your own profile and choose **Copy User ID**. Open **OMA → Settings → Channels → Discord**. Paste the number into **Allowed Discord user IDs**, paste the bot token, and click **Connect Discord**. With a saved token, leave the token field blank and click **Save credentials**.
+7. In the Discord app, open **User Settings → Advanced**, then turn on **Developer Mode**. Right-click your own profile and choose **Copy User ID**. In OMA, open **Channels** and select **Discord**. Paste the number into **Allowed Discord user IDs**, paste the bot token, and click **Connect Discord**. With a saved token, leave the token field blank and click **Save credentials**.
 8. In OMA, click **Refresh status** and look for **Connected**. In Discord, open your server, select **Show Member List**, click the bot, and choose **Message**. Send `Hello` in the DM.
 
 - **Chat in a server channel.** Type `@YourBot hello` and select the bot from Discord’s suggestions. The bot usually replies in a thread. In the channel where you want to chat, give it **Create Public Threads** and **Send Messages in Threads**. [Discord chat behavior](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/discord#how-hermes-behaves)
@@ -110,7 +110,7 @@ Use a Discord server you own or can manage. If you need one, click **+** in Disc
 To get your Slack tokens, follow **Create a Slack app** in the OMA Slack setup guide. Once you have the `xapp-` and `xoxb-` tokens, follow the connection steps below. [Slack app creation steps](../oma-agent/website/docs/user-guide/messaging/slack.md#create-a-slack-app-and-get-tokens)
 
 1. In your Slack workspace, click your profile picture, then **Profile → More (⋯) → Copy member ID**.
-2. In **OMA → Settings → Channels → Slack**, enter the tokens from the same app in **App-Level Token (xapp-)** and **Bot User OAuth Token (xoxb-)**. Paste your ID into **Allowed Slack member IDs**. Select **Connect Slack**, wait up to 30 seconds, then select **Refresh status** and look for **Connected**.
+2. In OMA, open **Channels**, select **Slack** and enter the tokens from the same app in **App-Level Token (xapp-)** and **Bot User OAuth Token (xoxb-)**. Paste your ID into **Allowed Slack member IDs**. Select **Connect Slack**, wait up to 30 seconds, then select **Refresh status** and look for **Connected**.
 3. In Slack, open your app under **Apps → Messages** and send `Hello`. Send `!approval` to see pending publications or `!blockers` to see blocked tasks in the same chat.
 
 Keep only your own ID in **Allowed Slack member IDs** to get approvals, blockers, and questions in this DM. If the app stays silent, check that `message.im` is listed under **Event Subscriptions → Subscribe to bot events** and that you saved your own member ID. [Slack troubleshooting](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack#troubleshooting)
@@ -123,7 +123,7 @@ Send `/approval` to see posts waiting for approval or `/blockers` to see blocked
 
 OMA sends alerts automatically when the messaging gateway is running. It checks for publications awaiting approval, blocked tasks, open host incidents that have reached the **Maintenance** board, and onboarding plans ready to confirm. A blocker alert says when a task needs your input. OMA also sends a notice when a Console chat is waiting for an answer to a structured question or approval for a tool command.
 
-For Telegram, Discord, and Slack, enter just your own ID as the allowed user in **Settings → Channels**. Alerts work on new and existing connections.
+For Telegram, Discord, and Slack, enter just your own ID as the allowed user in **Channels**. Alerts work on new and existing connections.
 
 - **Telegram** sends alerts to your private bot chat after you tap **Start**.
 - **Discord** sends alerts to your DM with the bot.

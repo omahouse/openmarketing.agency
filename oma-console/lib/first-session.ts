@@ -300,7 +300,7 @@ export function firstSessionThread(state: FirstSessionState): ThreadMessage[] {
         : app ? `${being} It takes about a minute. I’ll ping you on ${reachNames[app]} the moment setup is done, so you don’t have to keep this open.`
         : state.apps ? `${being} It takes about a minute. While you wait, set up channel below and I’ll ping you there the moment setup is done, so you don’t have to keep this open.`
         : `${being} It takes about a minute.`],
-      ...(!app && state.apps && !state.setup.problem && { link: { text: "set up channel", href: "/settings/channels" } }),
+      ...(!app && state.apps && !state.setup.problem && { link: { text: "set up channel", href: "/channels" } }),
       ...(focus && { campaigns: { look: "card" as const, items: [waitingCampaign(focus, false)] } }),
     });
     return messages;

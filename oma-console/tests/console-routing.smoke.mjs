@@ -124,6 +124,7 @@ try {
   await assertRedirect("/dashboard", "/campaigns");
   await assertRedirect("/dashboard?setup=1", "/campaigns?setup=1");
   await assertRedirect("/tasks", "/login?next=%2Ftasks");
+  await assertRedirect("/channels", "/login?next=%2Fchannels");
   await assertRedirect("/settings/channels", "/login?next=%2Fsettings%2Fchannels");
   await assertRedirect("/settings/console", "/login?next=%2Fsettings%2Fconsole");
   await assertRedirect("/settings/hosting", "/login?next=%2Fsettings%2Fhosting");
@@ -191,12 +192,15 @@ try {
     body: JSON.stringify({ action: "register", name: "Fixture", url: "https://fixture.example.test/mcp" }),
   })).status, 403);
 
-  for (const path of ["/campaigns", "/settings", "/settings/channels", "/approvals"]) {
+  for (const path of ["/campaigns", "/settings", "/channels", "/approvals"]) {
     await assertPage(path, "Workspace chat", headers);
   }
-  await assertPage("/settings", 'href="/settings/channels"', headers);
+  // Channels is in the rail on every page, and no longer one of the Settings tabs.
+  const settingsPage = await assertPage("/settings", 'href="/channels"', headers);
+  assert.doesNotMatch(settingsPage, /class="ds-tab"[^>]*href="\/channels"/);
   await assertPage("/settings", 'href="/settings/hosting"', headers);
-  await assertPage("/settings/channels", 'aria-current="page" href="/settings/channels"', headers);
+  await assertPage("/channels", 'aria-current="page" href="/channels"', headers);
+  await assertRedirect("/settings/channels", "/channels", headers);
   await assertPage("/settings/hosting", 'aria-current="page" href="/settings/hosting"', headers);
   await assertRedirect("/settings/console", "/settings/hosting", headers);
   const channelsPath = "/api/workspace/channels";

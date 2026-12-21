@@ -702,7 +702,7 @@ export function HermesChat({
             </span>)}
           </span>
           <p>Get pinged when something needs your OK</p>
-          <Link className="chat-notify-go" href="/settings/channels">Set up Channel →</Link>
+          <Link className="chat-notify-go" href="/channels">Set up Channel →</Link>
           {/* A comet of the channels' colours runs round the edge, Slack's pink at its head. */}
           <svg className="chat-notify-comet" aria-hidden="true">
             {["discord", "telegram", "whatsapp", "slack"].map((app) => <rect key={app} data-app={app} width="100%" height="100%" rx="12"

@@ -129,7 +129,7 @@ test("the team lead's thread is the campaigns that can wait, then one message on
   ] });
   assert.equal(start[1].paragraphs[0], "Your 3 campaigns are being set up. It takes about a minute. While you wait, set up channel below and "
     + "I’ll ping you there the moment setup is done, so you don’t have to keep this open.");
-  assert.deepEqual(start[1].link, { text: "set up channel", href: "/settings/channels" });
+  assert.deepEqual(start[1].link, { text: "set up channel", href: "/channels" });
   assert.equal(start[1].campaigns?.items[0].name, "Buying-Intent Listening");
   // A chat app already connected is where the ping goes.
   const pinged = firstSessionThread(session());
@@ -168,7 +168,7 @@ test("the team lead's thread is the campaigns that can wait, then one message on
 test("Home draws the thread as the design does: no heading, faces or Earlier, the campaigns as cards with their state", () => {
   const html = home(session({ apps: { telegram: false, slack: false, whatsapp: false, discord: false } }));
   assert.doesNotMatch(html, /<h1>|Welcome aboard|Earlier ·|hm-mascot/);
-  assert.match(html, /<article class="hm-msg"><b class="hm-msg-from">OMA<\/b><p>Your 3 campaigns are being set up\. It takes about a minute\. While you wait, <a href="\/settings\/channels">set up channel<\/a> below/);
+  assert.match(html, /<article class="hm-msg"><b class="hm-msg-from">OMA<\/b><p>Your 3 campaigns are being set up\. It takes about a minute\. While you wait, <a href="\/channels">set up channel<\/a> below/);
   assert.match(html, /<a class="hm-camp-row" href="\/campaigns\/presentation-pulse\?view=tools"><span class="hm-camp-text"><b>Presentation Pulse<\/b><small>Needs Resend and Google Analytics<\/small><\/span><span class="hm-status" data-status="paused"><i aria-hidden="true"><\/i>Paused<\/span><\/a>/);
   // Being set up, a campaign opens nothing yet: its pages would offer Start too early.
   assert.match(html, /<div class="hm-camp-row"><span class="hm-camp-text"><b>YouTube tutorials<\/b>/);

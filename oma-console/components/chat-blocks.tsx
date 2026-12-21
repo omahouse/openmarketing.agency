@@ -370,7 +370,7 @@ function ReachField({ session }: { session: FirstSessionState }) {
       <p className="cb-hint">
         Drafts and questions wait for you here and in Approvals.
         {linked.length > 0 && ` You can also talk to me in ${listed(linked.map((app) => reachNames[app]))}.`}{" "}
-        <Link className="ds-quiet-link" href="/settings/channels">{linked.length ? "Chat apps" : "Connect a chat app"}</Link>
+        <Link className="ds-quiet-link" href="/channels">{linked.length ? "Chat apps" : "Connect a chat app"}</Link>
       </p>
     </div>
   );

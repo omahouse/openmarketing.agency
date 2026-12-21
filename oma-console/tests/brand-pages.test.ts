@@ -74,7 +74,7 @@ test("the rail puts the brand and the playbook under Brand, and the assets agent
   assert.equal(at("/workspace/agents/writer"), "Campaigns");
   assert.equal(at("/campaigns/launch"), "Campaigns");
   assert.equal(at("/campaigns"), "Campaigns");
-  assert.equal(at("/settings/channels"), "Channels");
+  assert.equal(at("/channels"), "Channels");
   assert.equal(at("/settings"), "Settings");
   assert.equal(at("/settings/hosting"), "Settings");
   assert.equal(at("/brandnew"), undefined);
