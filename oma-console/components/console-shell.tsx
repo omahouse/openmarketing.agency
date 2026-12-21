@@ -16,7 +16,6 @@ import { Cushion, objects, Sea } from "@/components/design-system";
 import { OmaIcon, type OmaIconName } from "@/components/oma-icons";
 import { chatMinimizedCookieValue, chatPageHref, chatPagePath } from "@/lib/chat-panel";
 import { greetingName } from "@/lib/greeting-name";
-import { RailNavigate } from "@/components/rail-navigate";
 import { railDestinationOf, railGroups, type RailId } from "@/lib/console-rail";
 import "./console-shell.css";
 
@@ -61,8 +60,6 @@ const chatless = new Set(["/apps", "/external-mcps", "/incidents"]);
 
 type ConsoleProps = {
   email?: string; children: ReactNode; conversation?: ReactNode;
-  /** The brand switcher under the logo. The layout streams it in, so the rail never waits for the workspace. */
-  brand?: ReactNode;
   /** The user folded the chat away last time, as the layout read it from the cookie. */
   chatMinimized?: boolean;
 };
@@ -104,7 +101,7 @@ function PathAwareConsole(props: ConsoleProps) {
     chatLinked={Boolean(chat) || showSetup} chatRequest={chat ?? (showSetup ? "setup" : null)} />;
 }
 
-function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pathname, search = "", selectedChat, chatLinked, chatRequest = null }: ConsoleProps & {
+function ConsoleFrame({ email, children, conversation, chatMinimized, pathname, search = "", selectedChat, chatLinked, chatRequest = null }: ConsoleProps & {
   pathname: string;
   /** The page's query string, carried to the chat page so it can come back to the same view. */
   search?: string;
@@ -174,7 +171,6 @@ function ConsoleFrame({ email, brand, children, conversation, chatMinimized, pat
           <span className="rail-label rail-wordmark">OMA</span>
         </Link>
         <span className="rail-brand-rule" aria-hidden="true" />
-        <RailNavigate value={close}>{brand}</RailNavigate>
         {railGroups.map((group, index) => (
           <div key={group[0].href} className="rail-group" data-group={group.at(-1)?.id === "settings" ? "end" : undefined}>
             {index > 0 && <span className="rail-rule" aria-hidden="true" />}
