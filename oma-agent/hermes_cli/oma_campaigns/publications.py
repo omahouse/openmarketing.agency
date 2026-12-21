@@ -50,6 +50,10 @@ MERGE_AUTHOR = "oma-pull-requests"
 _MAX_WAIT = timedelta(days=7)
 # A platform wait up to this long goes out again by itself; a longer one goes back to Approvals (retry_publication).
 SHORT_WAIT = timedelta(hours=1)
+# A short break (Reddit's "take an 8-minute break") often answers a try at the very minute it named with a longer one,
+# so OMA waits twice the break, and at least COOLDOWN_STEP doubled for each earlier refusal (at most COOLDOWN_CAP).
+# The same approved words then try up to MAX_COOLDOWN_WAITS times before they go back to the person.
+COOLDOWN_STEP, COOLDOWN_CAP, MAX_COOLDOWN_WAITS = timedelta(minutes=15), timedelta(hours=4), 6
 _SCHEDULE_GRACE = timedelta(minutes=15)
 # Directories OMA does not list on: recorded so they are never drafted again, and paid ones asked about at the end.
 SKIP_STEPS = {"paid_only": "paid", "sign_in_only": "sign_in", "site_broken": "broken", "captcha_only": "captcha"}
@@ -1495,11 +1499,19 @@ def _requeue(conn: sqlite3.Connection, row: sqlite3.Row, *, at: str, waits: int,
     _clear_person_step(conn, row["id"])
 
 
+def _cooldown_until(now: datetime, named: datetime, waits: int) -> datetime:
+    """When a post or reply tries again after a short platform break: past the named time, longer after each refusal."""
+    grown = min(COOLDOWN_STEP * 2 ** (max(waits, 1) - 1), COOLDOWN_CAP)
+    return max(named + (named - now), now + grown).replace(microsecond=0)
+
+
 def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_id: str, revision: int,
                       token: str, retry_at: str, reason: str) -> dict:
-    """The platform said to wait. A post or reply goes out again at ``retry_at`` by itself when the wait is short or the
-    campaign approves its own posts; a longer wait goes back to Approvals with the reason and ``retry_at`` as its new
-    time, so the person approves it again or picks another time. Either way it gets a new revision and card, and the
+    """The platform said to wait. A post or reply goes out again by itself when the wait is short or the campaign
+    approves its own posts: after a short break later than ``retry_at`` (``_cooldown_until``), up to
+    ``MAX_COOLDOWN_WAITS`` times; otherwise at ``retry_at``, up to ``MAX_DELIVERY_WAITS`` times. A longer wait goes
+    back to Approvals with the reason and ``retry_at`` as its new time, so the person approves it again or picks
+    another time. Either way it gets a new revision and card, and the
     publisher completes its own card. A directory listing or launch holds its own card instead, or, when the
     publisher's shell may not write the board, answers ``park_card`` for the publisher to park it itself."""
     directory, config = _campaign(home, campaign_id)
@@ -1525,10 +1537,15 @@ def retry_publication(home: Path, campaign_id: str, agent_id: str, publication_i
         run_id = _active_publisher_task(home, board, publisher, row)
         if _view(row)["kind"] not in SUBMISSION_KINDS:
             automatic = automatic_approval(config, _view(row))
-            again = (automatic or datetime.fromisoformat(at) <= now + SHORT_WAIT) and waits <= MAX_DELIVERY_WAITS
+            named = datetime.fromisoformat(at)
+            short = named <= now + SHORT_WAIT
+            limit = MAX_COOLDOWN_WAITS if short else MAX_DELIVERY_WAITS
+            again = (automatic or short) and waits <= limit
             if automatic and not again:
-                raise PublicationError(409, f"This publication already waited {MAX_DELIVERY_WAITS} times. Finish it "
+                raise PublicationError(409, f"This publication already waited {limit} times. Finish it "
                                             "with an error and a next step.")
+            if again and short:
+                at = _cooldown_until(now, named, waits).isoformat()
             _requeue(conn, row, at=at, waits=waits, reason=reason.strip(), ask=not again)
             return _view(_row(conn, publication_id))
         if waits > MAX_DELIVERY_WAITS:
