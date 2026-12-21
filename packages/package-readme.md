@@ -1,6 +1,6 @@
 # Open Marketing Agency (OMA)
 
-![Open Marketing Agency: marketing on autopilot](docs/assets/readme/banner.webp)
+![OMA: marketing on autopilot. An open source marketing agency that runs on your server](docs/assets/readme/banner.webp)
 
 **An open-source marketing agency that runs on your own server.** Give it your website or GitHub repo. It studies your product and market, plans your marketing campaigns, makes and publishes the content, and shows you the results.
 
