@@ -163,6 +163,22 @@
   .ap-dh > strong::before { width: 6px; height: 6px; border-radius: 999px; background: currentColor; content: ""; }
   .ap-dh > .k { color: #6e6e73; font-size: 12px; font-weight: 500; }
   .ap-dh > .cp { height: auto; padding: 4px 8px; border-radius: 8px; background: #f0efeb; color: #45515c; font-size: 11px; font-weight: 600; }
+}
+/* Every review (a draft, a blocker, and the same panels opened in the chat) uses the flat look: a compact title, slim
+   boxes and flat buttons. */
+:is(.ap-d, .rb-review) {
+  .ap-dh { gap: 8px; }
+  .ap-dh > strong { color: #14232e; font-size: 14px; font-weight: 600; }
+  .ap-dh > .k { color: #6e6e73; font-size: 12.5px; font-weight: 500; }
+  .ap-dh > .cp { height: auto; padding: 4px 8px; border-radius: 8px; background: #f0efeb; color: #45515c; font-size: 11px; font-weight: 600; }
+  .ap-standing { border-radius: 12px; background: #f6f5f2; font-size: 13px; font-weight: 600; }
+  .ap-note { font-size: 13px; }
+  .ap-note[data-tone="asked"], .ap-note[data-tone="late"] { border-radius: 12px; font-weight: 600; }
+  :is(.ap-note, .ap-standing) a, .ap-open { font-weight: 600; }
+  .ap-hint { font-size: 12px; }
+  .why { border-radius: 12px; background: #f6f5f2; font-size: 13.5px; }
+  .nck { height: 26px; font-size: 12px; font-weight: 600; }
+  .ap-time label, .ap-account label { font-weight: 600; }
   .pg { height: 26px; margin-left: auto; border-radius: 8px; font-size: 12px; font-weight: 600; }
   .pg button { width: 22px; height: 22px; }
   .ap-by { gap: 6px; color: #6e6e73; font-size: 12.5px; }
@@ -188,9 +204,11 @@
     background: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%); box-shadow: 0 3px 8px #1f334038;
   }
   .ap-send svg { width: 14px; height: 14px; }
-  .ap-acts { gap: 8px; }
+  .ap-acts { justify-content: flex-end; gap: 8px; }
+  .ap-acts > .qb:first-child { margin-right: auto; }
+  .ap-acts .ml { margin-left: 0; }
   .cb {
-    flex: 1 0 0; justify-content: center; gap: 6px; min-width: max-content; height: auto; padding: 9px 14px; border: 1px solid #e3e2de;
+    flex: none; justify-content: center; gap: 6px; height: auto; padding: 8px 14px; border: 1px solid #e3e2de;
     border-radius: 11px; background: #fff; color: #1a1a1a; font-size: 13px; font-weight: 600; box-shadow: none;
   }
   .cb svg { width: 14px; height: 14px; }
