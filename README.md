@@ -28,6 +28,9 @@
 > [!NOTE]
 > Open Marketing Agency is in active development. Features and setup steps can change between releases.
 
+> [!WARNING]
+> Security improvements are in progress. OMA's agents can run commands with the permissions of the account that runs OMA. Until this work ships, use OMA with care: run it under a [dedicated account](oma-cli/README.md#run-oma-under-a-dedicated-account) or on a separate server, and connect only the accounts it needs.
+
 <br>
 
 ## 💡 Why we built Open Marketing Agency
