@@ -71,94 +71,9 @@
 
 /* Posts: two columns of cards, each as tall as its preview. */
 .apx-grid { margin-top: 17px; columns: 2; column-gap: 17px; }
+.apx-grid > .apx-card { margin-bottom: 17px; }
 @container (max-width: 700px) { .apx-grid { columns: 1; } }
-.apx-card {
-  position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; margin-bottom: 17px; padding: 12px;
-  overflow: hidden; break-inside: avoid; border: 1px solid #ece9e4; border-radius: 14px; background: #fff; cursor: pointer;
-  transition: box-shadow 0.2s ease;
-}
-.apx-card:hover, .apx-card[data-selected] {
-  box-shadow: inset 0 2px 3px #ffffffcc, inset 0 -1px 3px #8c85781a, 0 20px 40px #1f4d731f, 0 10px 24px #1b1b221a, 0 1px 2px #1b1b220f;
-}
-.apx-card:focus-visible { outline: 2px solid #276392; outline-offset: 2px; }
-/* Open in the chat: the edge pulses to blue and back every four seconds, and the card stays lifted. */
-.apx-card[data-selected] { padding: 11.5px; border-width: 1.5px; border-color: #d1d9eb; animation: apx-pulse 4s linear infinite; }
-@keyframes apx-pulse {
-  0% { border-color: #d1d9eb; animation-timing-function: ease-in-out; }
-  30% { border-color: #3366f0; animation-timing-function: ease-in-out; }
-  65%, 100% { border-color: #d1d9eb; }
-}
-.apx-card[data-state="blocked"] { border-style: dashed; border-color: #e7a3ab; }
-.apx-meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.apx-meta > svg { flex: none; }
-.apx-meta strong { flex: none; color: #14232e; font-size: 12px; font-weight: 600; }
-.apx-dot { flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--harbor-dot, #aea28c); }
-.apx-where { flex: 1 0 0; min-width: 0; overflow: hidden; color: #9aa3aa; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.apx-status {
-  display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: #e6efff;
-  color: #1d4ed8; font-size: 10px; font-weight: 600;
-}
-.apx-status i { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
-.apx-status[data-state="blocked"] { background: #fde4e4; color: #c4272d; }
-.apx-status[data-state="ready"] { background: #e3f4e8; color: #2d6e41; }
-.apx-status[data-state="asked"] { background: #fdf3dc; color: #8a5a00; }
-.apx-status[data-state="linked"] { background: #f0efeb; color: #6e6e73; }
-.apx-alert { flex: none; color: #c8323a; }
-.apx-rule { height: 1px; background: #eff3f4; }
-.apx-preview { overflow: hidden; border-radius: 10px; background: #fff; }
-/* On a card the platform's look sits flush, a size down: 36px faces and 14px words, as the design draws it. */
-.apx-preview > .np { border-radius: 0; box-shadow: none; font-size: 14px; }
-.apx-preview .np-mb { max-width: none; }
-.apx-preview .np-mb-row { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 0 0 10px; }
-.apx-preview .np-mb-row:first-child { padding-top: 14px; }
-.apx-preview .np-mb-text { font-size: 14px; line-height: 19px; }
-.apx-preview .np-mb-who { font-size: 13px; }
-.apx-task { display: flex; flex-direction: column; gap: 4px; padding: 4px 2px; }
-.apx-task h3 { margin: 0; color: #14232e; font-size: 14px; font-weight: 600; line-height: 19px; }
-.apx-task p { margin: 0; color: #6b7680; font-size: 13px; line-height: 18px; }
-.apx-note {
-  display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 8px 10px; border-radius: 8px; background: #f7f5f1;
-  color: #6b7680; font-size: 12px; line-height: 16px;
-}
-.apx-note > svg { flex: none; margin-top: 1px; }
-.apx-note[data-tone="red"] { background: #fdeeee; color: #c4272d; }
-/* Answering a blocked task on its card: the offered answers as soft pills, then one field with a round send button. */
-.apx-answer { display: flex; flex-direction: column; gap: 8px; }
-.apx-answer > .ds-problem { margin: 0; font-size: 12px; }
-.apx-choices { display: flex; flex-wrap: wrap; gap: 6px; }
-.apx-choice {
-  padding: 6px 12px; border: 1px solid #e8e4dc; border-radius: 999px; background: #fff; color: #14232e;
-  font: inherit; font-size: 12px; font-weight: 600; line-height: 16px; text-align: left; cursor: pointer;
-}
-.apx-choice:hover { border-color: #d6d1c7; background: #f7f5f1; }
-.apx-choice:disabled { cursor: default; opacity: 0.55; }
-.apx-say {
-  display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid #e8e4dc; border-radius: 12px; background: #fff;
-}
-.apx-say:focus-within { border-color: #c9d6e2; box-shadow: 0 0 0 3px #eef3f8; }
-.apx-say input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; outline: none; background: transparent; color: #14232e; font: inherit; font-size: 13px; }
-.apx-say input::placeholder { color: #9aa3aa; }
-.apx-say button {
-  display: grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px;
-  background: var(--apx-ink); color: #fff; cursor: pointer;
-}
-.apx-say button:disabled { cursor: default; opacity: 0.35; }
-.apx-foot { display: flex; align-items: center; gap: 6px; min-width: 0; color: #9aa3aa; }
-.apx-foot > svg { flex: none; }
-.apx-foot > span:not(.apx-buttons) { flex: 1 0 0; min-width: 0; overflow: hidden; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.apx-buttons { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
-.apx-soft, .apx-ink, .apx-text {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 12px; border: 0; border-radius: 999px;
-  font: inherit; font-size: 12px; font-weight: 600; line-height: normal; text-decoration: none; white-space: nowrap; cursor: pointer;
-}
-.apx-soft { background: #f7f5f1; color: #14232e; }
-.apx-soft:hover { background: #efece6; color: #14232e; }
-.apx-ink { background: var(--apx-ink); color: #fff; }
-.apx-ink:hover { color: #fff; filter: brightness(1.15); }
-.apx-text { padding-inline: 0; background: none; color: #6b7680; }
-.apx-text:hover { color: #14232e; }
-:is(.apx-soft, .apx-ink, .apx-text):disabled { cursor: default; opacity: 0.55; filter: none; }
-:is(.apx-soft, .apx-text) > svg { display: none; }
+/* The post card itself lives in components/post-card.css: the campaign page and the chat draw the same one. */
 
 /* Replies: the comment, OMA's answer under it, and Edit and Approve at the right. */
 .apx-replies { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }

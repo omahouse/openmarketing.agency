@@ -322,22 +322,22 @@ test("a draft whose time passed says so, with Approve and post now, and Pick a n
   try {
     const html = card(late);
     shows(html, `<p class="ds-warn">It was due today at ${time("2035-01-01T10:00:00Z")}. Post it now, or pick a new time.</p>`);
-    assert.match(html, /<button data-tone="navy"[^>]*type="submit"[^>]*>.*Approve and post now<\/button>/);
+    assert.match(html, /<button type="submit" class="apx-ink">Approve and post now<\/button>/);
     // Its time passed, so a plain approval would be refused: the button posts it now, as it says.
     assert.match(html, /<input type="hidden" name="operation" value="post-now"\/>/);
-    assert.match(html, new RegExp(`<a data-tone="white"[^>]*href="/approvals/buying-intent/${draftId}">Pick a new time</a>`));
+    assert.match(html, new RegExp(`<a class="apx-soft" href="/approvals/buying-intent/${draftId}">Pick a new time</a>`));
     assert.doesNotMatch(html, /goes out/);
 
     const onTime = card({ ...late, scheduledAt: "2035-01-01T15:00:00+00:00" });
-    shows(onTime, `<span class="cb-when">goes out at ${time("2035-01-01T15:00:00Z")}</span>`);
+    shows(onTime, `<span>Goes out at ${time("2035-01-01T15:00:00Z")}</span>`);
     assert.doesNotMatch(onTime, /ds-warn|Pick a new time|Approve and post now/);
     assert.match(onTime, />Approve<\/button>/);
     assert.match(onTime, /<input type="hidden" name="operation" value="approve"\/>/);
   } finally {
     clock = null;
   }
-  // The draft keeps one frame: its preview sits in the card, which the stylesheet flattens.
-  assert.match(card(draft), /<article class="cb-card ds-card cb-draft"[^>]*>.*<div class="cb-preview"><article class="np np-/);
+  // The draft is the Approvals board's card: its preview sits flush in it.
+  assert.match(card(draft), /<article class="apx-card" data-state="approval"[^>]*>.*<div class="apx-preview"><article class="np np-/);
   // Made again after the owner skipped an earlier one: the card says why, in their reasons.
   shows(card({ ...draft, remadeAfter: { why: ["too_salesy"], note: "Feels like an ad." } }),
     '<p class="cb-hint">Remade after your skip: Too salesy</p>');
@@ -354,7 +354,7 @@ test("a waiting draft can be skipped from the chat: Skip sends its revision, the
   } };
   const { html, drawn } = watching(() => render(createElement(DraftPreview, { campaignId: "buying-intent", publicationId: draftId }),
     state, () => { reads += 1; }, blockActions));
-  assert.match(html, /<button data-tone="white" data-size="sm" class="ds-cushion" type="button"><svg[^]*?<\/svg>Skip<\/button>/);
+  assert.match(html, /<button type="button" class="apx-soft"><svg[^]*?<\/svg>Skip<\/button>/);
   const skip = drawn.find(({ props }) => typeof props.send === "function" && typeof props.onDone === "function");
   assert.deepEqual(skip?.props.draft, { id: draftId, revision: 2, platform: "reddit", media: 0, remade: false });
   const form = new FormData();

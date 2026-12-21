@@ -10,7 +10,7 @@
 import { Fragment, useActionState, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Pencil, Send, SkipForward, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Send, SkipForward, TriangleAlert } from "lucide-react";
 
 import type { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import type { updateCampaignPublicationAction } from "@/app/actions/workspace";
@@ -25,7 +25,9 @@ import { LocalWhen } from "@/components/local-time";
 import { PublicationNote } from "@/components/publication-note";
 import { RunView } from "@/components/campaign-run-view";
 import { ToolSyncFailed } from "@/components/campaign-tool-sync";
-import { NativePreview, PlatformMark } from "@/components/native-preview";
+import { PlatformMark } from "@/components/native-preview";
+import { PostBody, PostNote, PostShell, postPreview } from "@/components/post-shell";
+import { publicationWhen } from "@/app/(console)/(workspace)/approvals/queue";
 import { SkipDraft } from "@/components/skip-draft";
 import { remadeLine } from "@/lib/skip-reasons";
 import { useCampaignFeed } from "@/components/use-campaign-feed";
@@ -33,8 +35,8 @@ import { useNow } from "@/components/use-now";
 import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import {
-  activityDays, comingUp, dontPublishFields, dontPublishQuestion, draftLabels, goesOutAt, justStarted, listingAsk, missedTime,
-  publicationIssues, shortWhen, teamStateParts, waitedFor, waitingForYou, wasDueAt, wentOutToday,
+  activityDays, comingUp, dontPublishFields, dontPublishQuestion, draftLabels, justStarted, listingAsk, missedTime,
+  publicationIssues, shortWhen, teamStateParts, waitedFor, waitingForYou, wentOutToday,
   type ActivityRow, type CampaignBlocker, type ListingAsk, type PublicationIssue, type ScheduledRun,
 } from "@/lib/campaign-overview";
 import { approvalPath, approvalsPath, campaignPath, draftEditorPath, taskPath } from "@/lib/console-links";
@@ -575,78 +577,46 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
   const missed = now === null ? null : missedTime(item, now);
   // One the owner posts from their own account has no time OMA sends it at.
   const person = personPosts(item);
-  const when = missed !== null && now !== null ? `was due ${wasDueAt(new Date(missed), new Date(now))}`
-    : item.scheduledAt && !person ? <>goes out <LocalWhen at={new Date(item.scheduledAt)} words={goesOutAt} /></> : "";
   const account = item.account.displayName || (item.account.handle && `@${item.account.handle.replace(/^@/, "")}`) || platformName(item.platform);
-  const media = item.content.media.filter(({ url }) => url);
-  const first = media[0];
-  // The tags go on the line under the words.
-  const tags = [...new Set(item.content.text.match(hashtag) ?? [])];
-  const { heading, lines, own } = postWords(item);
-  // The words without the title's own line.
-  const body = (own ? lines.slice(1) : lines).join(" ");
-  const shape = media.length > 1 ? ["Carousel", `${media.length} slides`] : first?.kind === "video" ? ["Video"] : [];
+  // The same card as on the Approvals board, with this page's actions in its foot.
+  const { shown, note } = postPreview(item);
   return (
-    <article className="cmp-dcard cmp-post" aria-live="polite">
-      <div className="cmp-dcard-head">
-        <span className="cmp-post-face"><PlatformMark platform={item.platform} size={14} /></span>
-        <span className="cmp-post-who">
-          <strong>{account}</strong>
-          <span data-late={missed !== null || undefined}>{platformName(item.platform)}{when && <> · {when}</>}</span>
-        </span>
-        {pager}
-      </div>
-      {/* A reply shows as its platform draws it, under what it answers; a post as the design's card. */}
-      {!own && <NativePreview item={item} />}
-      {own && first && <div className="cmp-post-media">
-        {first.kind === "video"
-          ? <video src={first.url ?? undefined} muted playsInline preload="metadata" aria-label={first.alt || "The post’s video"} />
-          // A picture the agents made, served from the campaign's files; next/image would add nothing here.
-          // eslint-disable-next-line @next/next/no-img-element
-          : <img src={first.url ?? undefined} alt={first.alt ?? ""} />}
-        {media.length > 1 && <span className="cmp-post-count">1/{media.length}</span>}
-      </div>}
-      {own && <strong className="cmp-post-title">{heading}</strong>}
-      {own && body && <p className="cmp-post-body">{body}</p>}
-      {own && (shape.length > 0 || tags.length > 0) && <p className="cmp-post-meta">
-        {shape.map((word, index) => <Fragment key={word}>{index > 0 && <i aria-hidden="true">·</i>}<span>{word}</span></Fragment>)}
-        {tags.length > 0 && <>{shape.length > 0 && <i aria-hidden="true">·</i>}<span className="cmp-post-tags">{tags.join(" ")}</span></>}
-      </p>}
-      {item.rationale && <p className="cmp-post-note"><Sparkles size={13} strokeWidth={2} aria-hidden="true" />{item.rationale}</p>}
-      <div className="cmp-dcard-actions">
+    <PostShell state={item.needsConnection ? "blocked" : "approval"} live label={`${platformName(item.platform)} · ${account}`}
+      mark={<PlatformMark platform={item.platform} size={14} />} name={platformName(item.platform)} where={account}
+      status={item.needsConnection ? "Blocked" : "Needs approval"} pager={pager}
+      body={<PostBody item={shown} />} note={note && <PostNote>{note}</PostNote>}
+      extra={<>
         {item.remadeAfter && <p className="cmp-note">{remadeLine(item.remadeAfter)}</p>}
         {person && <p className="cmp-note">{youPostWhy(item)}{youPostConnectHref(item, campaignId)
           && <> <Link href={youPostConnectHref(item, campaignId)}>Connect {platformName(item.platform)}</Link></>}</p>}
-        {result.error && !pending && <p className="cmp-problem" role="alert">{result.error}</p>}
-        <span className="cmp-dcard-buttons">
-          {/* The draft's own editor: its words changed in place, beside a chat with the agent that wrote it. */}
-          <Cushion asChild tone="white" className="cmp-act"><Link href={draftEditorPath(campaignId, item.id)}>
-            <Pencil size={15} aria-hidden="true" />Edit</Link></Cushion>
-          {onAsk && <Cushion type="button" tone="white" className="cmp-act" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</Cushion>}
-          {!approved && <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
-            remade: Boolean(item.remadeAfter) }} cushion="md" className="cmp-act" send={(form) => update(campaignId, item.id, {}, form)}
-            onDone={(message) => { onSkipped(message); router.refresh(); }} />}
-          {missed !== null && <Cushion asChild tone="white" className="cmp-act"><Link href={review}>Pick a new time</Link></Cushion>}
-          {item.needsConnection
-            ? <ConnectToApprove item={item} campaignId={campaignId} />
-            : item.accountChoice === "choose"
-            ? <Cushion asChild tone="navy" className="cmp-act"><Link href={review}>Choose account</Link></Cushion>
-            : (
-              <form action={action}>
-                {/* Its time passed: a plain approval would be refused, so the button posts it now, as it says. */}
-                <input type="hidden" name="operation" value={missed !== null ? "post-now" : "approve"} />
-                <input type="hidden" name="revision" value={item.revision} />
-                <input type="hidden" name="schedule_version" value={item.scheduleVersion} />
-                <input type="hidden" name="status" value={item.status} />
-                <Cushion type="submit" tone="navy" className="cmp-act" disabled={pending || approved}>
-                  <Check size={16} strokeWidth={2.6} aria-hidden="true" />
-                  {pending ? "Approving…" : missed !== null ? `Approve and ${sendVerb(draftShape(item))} now` : approveWord(item)}
-                </Cushion>
-              </form>
-            )}
-        </span>
-      </div>
-    </article>
+      </>}
+      when={now === null ? "" : publicationWhen(item, now)}
+      error={result.error && !pending ? result.error : undefined}
+      buttons={<>
+        {/* The draft's own editor: its words changed in place, beside a chat with the agent that wrote it. */}
+        <Link className="apx-soft" href={draftEditorPath(campaignId, item.id)}>Edit</Link>
+        {onAsk && <button type="button" className="apx-soft" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</button>}
+        {!approved && <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
+          remade: Boolean(item.remadeAfter) }} className="apx-soft" send={(form) => update(campaignId, item.id, {}, form)}
+          onDone={(message) => { onSkipped(message); router.refresh(); }} />}
+        {missed !== null && <Link className="apx-soft" href={review}>Pick a new time</Link>}
+        {item.needsConnection
+          ? <ConnectToApprove item={item} campaignId={campaignId} className="apx-ink" />
+          : item.accountChoice === "choose"
+          ? <Link className="apx-ink" href={review}>Choose account</Link>
+          : (
+            <form action={action}>
+              {/* Its time passed: a plain approval would be refused, so the button posts it now, as it says. */}
+              <input type="hidden" name="operation" value={missed !== null ? "post-now" : "approve"} />
+              <input type="hidden" name="revision" value={item.revision} />
+              <input type="hidden" name="schedule_version" value={item.scheduleVersion} />
+              <input type="hidden" name="status" value={item.status} />
+              <button type="submit" className="apx-ink" disabled={pending || approved}>
+                {pending ? "Approving…" : missed !== null ? `Approve and ${sendVerb(draftShape(item))} now` : approveWord(item)}
+              </button>
+            </form>
+          )}
+      </>} />
   );
 }
 

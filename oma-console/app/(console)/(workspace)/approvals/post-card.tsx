@@ -9,18 +9,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { BadgeCheck, CircleAlert, Clock } from "lucide-react";
+import { useState, useTransition, type ReactNode } from "react";
+import { CircleAlert } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
-import { NativePreview, PlatformMark, characterBudget } from "@/components/native-preview";
+import { PlatformMark, characterBudget } from "@/components/native-preview";
+import { PostBody, PostNote, PostShell, postPreview } from "@/components/post-shell";
 import { canEditCopy } from "@/components/publication-editor";
 import { SkipDraft } from "@/components/skip-draft";
 import { agentDisplayName } from "@/lib/agent-name";
-import { campaignTone } from "@/lib/campaign-tone";
 import { connectToApprove } from "@/lib/connect-to-approve";
 import { draftEditorPath } from "@/lib/console-links";
-import { draftPlace, threadBreak } from "@/lib/draft-identity";
+import { draftPlace } from "@/lib/draft-identity";
 import { platformName, sentListing } from "@/lib/publication-labels";
 
 import { approvedLine, approvesOnCard, blockedLine, cardState, cardWhen, fixLabel, isSubmission, type Row } from "./queue";
@@ -29,9 +29,6 @@ import { answersOnCard, TaskAnswer } from "./task-answer";
 
 const stateWords = { approval: "Needs approval", blocked: "Blocked", ready: "Ready to post", linked: "" } as const;
 const statusWords: Partial<Record<string, string>> = { approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out" };
-
-/** The first sentence of OMA's reason, for the note under the post. */
-const firstSentence = (text: string) => /^.+?[.!?](?=\s|$)/s.exec(text.trim())?.[0] ?? text.trim();
 
 /** Approve on the card: sends the yes for this revision as it is, and says what happens next. */
 export function useCardApprove(row: Row, onDone: (message: string) => void) {
@@ -85,71 +82,45 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
   // Approve on the card only sends it as it is; anything with a question left opens its review.
   const direct = item !== null && now !== null && state === "approval" && approvesOnCard(item, now) && !budget?.over;
 
-  function open(event: MouseEvent | KeyboardEvent) {
-    if ((event.target as Element).closest("a, button, input, textarea, select, label, form, [role='dialog']")) return;
-    if (event.type === "keydown" && (event as KeyboardEvent).key !== "Enter" && (event as KeyboardEvent).key !== " ") return;
-    event.preventDefault();
-    (onAsk ?? onOpen)();
-  }
-
-  // A thread shows its first post on the card; the rest are in its review.
-  const parts = item ? item.content.text.split(threadBreak) : [];
-  const shown = item && parts.length > 1 ? { ...item, content: { ...item.content, text: parts[0] } } : item;
+  const preview = item ? postPreview(item) : null;
   let note: ReactNode = null;
-  if (state === "blocked") {
-    note = <p className="apx-note" data-tone="red"><CircleAlert size={14} strokeWidth={2} aria-hidden="true" /><span>{blockedLine(row)}</span></p>;
-  } else if (parts.length > 1) {
-    note = <p className="apx-note"><BadgeCheck size={14} strokeWidth={1.8} aria-hidden="true" />
-      <span>Thread of {parts.length}. Only the first post is shown here.</span></p>;
-  } else if (item?.rationale) {
-    note = <p className="apx-note"><BadgeCheck size={14} strokeWidth={1.8} aria-hidden="true" /><span>{firstSentence(item.rationale)}</span></p>;
-  }
+  if (state === "blocked") note = <PostNote tone="red">{blockedLine(row)}</PostNote>;
+  else if (preview?.note) note = <PostNote>{preview.note}</PostNote>;
 
   return (
-    <article className="apx-card" data-state={state} data-selected={selected || undefined} tabIndex={0} onClick={open} onKeyDown={open}
-      aria-label={`${row.type === "task" ? row.task.title : `${platformName(item!.platform)} · ${where}`}${status ? ` · ${status}` : ""}`}>
-      <header className="apx-meta">
-        {row.type === "task" ? <CircleAlert size={14} strokeWidth={2.2} aria-hidden="true" className="apx-alert" />
-          : <PlatformMark platform={item!.platform} size={14} />}
-        <strong>{row.type === "task" ? agent : platformName(item!.platform)}</strong>
-        {campaign && <i className="apx-dot" data-tint={campaignTone(campaign)} aria-hidden="true" />}
-        <span className="apx-where">{row.type === "task" ? where : campaign?.name ?? where}</span>
-        {status && <span className="apx-status" data-state={asked && state === "approval" ? "asked" : state}><i aria-hidden="true" />{status}</span>}
-      </header>
-      <div className="apx-rule" aria-hidden="true" />
-      {row.type === "task"
-        ? <div className="apx-task"><h3>{row.task.title}</h3></div>
-        : <div className="apx-preview"><NativePreview item={shown!} /></div>}
-      {note}
-      {row.type === "task" && <TaskAnswer task={row.task} onDone={onDone} />}
-      <footer className="apx-foot">
-        {when && <><Clock size={13} strokeWidth={1.8} aria-hidden="true" /><span suppressHydrationWarning>{when}</span></>}
-        <span className="apx-buttons">
-          {state === "approval" && <>
-            {item && row.type === "draft" && canDelete(item) && <DeletePublication verb="Delete" className="apx-soft"
-              campaignId={row.entry.campaignId} publication={item} onDone={onDone} onError={setDeleteError} />}
-            {item && row.type !== "task" && canEditCopy(item)
-              ? <Link className="apx-soft" href={draftEditorPath(row.entry.campaignId, item.id, "approvals")}>Edit</Link>
-              : <button type="button" className="apx-soft" onClick={onOpen}>Edit</button>}
-            {direct ? <button type="button" className="apx-ink" disabled={busy} onClick={approve}>{busy ? "Approving…" : "Approve"}</button>
-              : <button type="button" className="apx-ink" onClick={onOpen}>Approve</button>}
-          </>}
-          {state === "ready" && <button type="button" className="apx-ink" onClick={onOpen}>Post it</button>}
-          {state === "linked" && <button type="button" className="apx-soft" onClick={onOpen}>Open</button>}
-          {state === "blocked" && row.type === "draft" && item?.needsConnection && <>
-            <SkipDraft className="apx-soft" draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
-              remade: Boolean(item.remadeAfter) }} send={(form) => updateCampaignPublicationAction(row.entry.campaignId, item.id, {}, form)} onDone={onDone} />
-            {(() => {
-              const wait = connectToApprove(item, row.entry.campaignId);
-              return wait && <Link className="apx-ink" href={wait.href} title={wait.why}>Connect</Link>;
-            })()}
-          </>}
-          {state === "blocked" && !(row.type === "draft" && item?.needsConnection) &&
-            // A task answered on the card keeps its full review one step back, so Send is the one dark button.
-            <button type="button" className={row.type === "task" && answersOnCard(row.task) ? "apx-soft" : "apx-ink"} onClick={onOpen}>{fixLabel(row)}</button>}
-        </span>
-      </footer>
-      {(error || deleteError) && <p role="alert" className="ds-problem">{error || deleteError}</p>}
-    </article>
+    <PostShell state={state} selected={selected} onOpen={onAsk ?? onOpen}
+      label={`${row.type === "task" ? row.task.title : `${platformName(item!.platform)} · ${where}`}${status ? ` · ${status}` : ""}`}
+      mark={row.type === "task" ? <CircleAlert size={14} strokeWidth={2.2} aria-hidden="true" className="apx-alert" />
+        : <PlatformMark platform={item!.platform} size={14} />}
+      name={row.type === "task" ? agent : platformName(item!.platform)}
+      campaign={campaign} where={row.type === "task" ? where ?? "" : campaign?.name ?? where ?? ""}
+      status={status} statusState={asked && state === "approval" ? "asked" : state}
+      body={row.type === "task" ? <div className="apx-task"><h3>{row.task.title}</h3></div> : <PostBody item={preview!.shown} />}
+      note={note} extra={row.type === "task" && <TaskAnswer task={row.task} onDone={onDone} />}
+      when={when} error={error || deleteError}
+      buttons={<>
+        {state === "approval" && <>
+          {item && row.type === "draft" && canDelete(item) && <DeletePublication verb="Delete" className="apx-soft"
+            campaignId={row.entry.campaignId} publication={item} onDone={onDone} onError={setDeleteError} />}
+          {item && row.type !== "task" && canEditCopy(item)
+            ? <Link className="apx-soft" href={draftEditorPath(row.entry.campaignId, item.id, "approvals")}>Edit</Link>
+            : <button type="button" className="apx-soft" onClick={onOpen}>Edit</button>}
+          {direct ? <button type="button" className="apx-ink" disabled={busy} onClick={approve}>{busy ? "Approving…" : "Approve"}</button>
+            : <button type="button" className="apx-ink" onClick={onOpen}>Approve</button>}
+        </>}
+        {state === "ready" && <button type="button" className="apx-ink" onClick={onOpen}>Post it</button>}
+        {state === "linked" && <button type="button" className="apx-soft" onClick={onOpen}>Open</button>}
+        {state === "blocked" && row.type === "draft" && item?.needsConnection && <>
+          <SkipDraft className="apx-soft" draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
+            remade: Boolean(item.remadeAfter) }} send={(form) => updateCampaignPublicationAction(row.entry.campaignId, item.id, {}, form)} onDone={onDone} />
+          {(() => {
+            const wait = connectToApprove(item, row.entry.campaignId);
+            return wait && <Link className="apx-ink" href={wait.href} title={wait.why}>Connect</Link>;
+          })()}
+        </>}
+        {state === "blocked" && !(row.type === "draft" && item?.needsConnection) &&
+          // A task answered on the card keeps its full review one step back, so Send is the one dark button.
+          <button type="button" className={row.type === "task" && answersOnCard(row.task) ? "apx-soft" : "apx-ink"} onClick={onOpen}>{fixLabel(row)}</button>}
+      </>} />
   );
 }

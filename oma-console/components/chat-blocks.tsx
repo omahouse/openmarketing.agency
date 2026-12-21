@@ -10,7 +10,7 @@
 
 import { livePageEdit } from "@/lib/page-edit";
 import {
-  CalendarDays, ChartNoAxesColumn, Check, CircleAlert, ClipboardCheck, Flag, Lightbulb, MessageSquare, Pencil, type LucideIcon,
+  CalendarDays, ChartNoAxesColumn, Check, CircleAlert, ClipboardCheck, Flag, Lightbulb, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -23,7 +23,8 @@ import { ConnectToApprove } from "@/components/connect-to-approve";
 import type { closeTip, saveGroundRules } from "@/app/actions/home";
 import type { changeCampaignRunAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { ChannelMark, Cushion } from "@/components/design-system";
-import { NativePreview, PlatformMark } from "@/components/native-preview";
+import { PlatformMark } from "@/components/native-preview";
+import { PostBody, PostNote, PostShell, postPreview } from "@/components/post-shell";
 import { SkipDraft } from "@/components/skip-draft";
 import { remadeLine } from "@/lib/skip-reasons";
 import { useNow } from "@/components/use-now";
@@ -529,18 +530,33 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
   const when = !late && !person && item.scheduledAt && now !== null
     ? `${livePageEdit(item) ? "changes the page" : "goes out"} ${goesOutAt(new Date(item.scheduledAt), new Date(now))}` : "";
   const review = approvalPath(campaignId, item.id);
+  // The same card as on the Approvals board, with the chat's actions in its foot.
+  const { shown, note } = postPreview(item);
   return (
-    <article className="cb-card ds-card cb-draft" aria-label={title}>
-      {head(item.platform, title, when)}
-      <div className="cb-preview"><NativePreview item={item} /></div>
-      <div className="cb-foot">
+    <PostShell state={item.needsConnection ? "blocked" : "approval"} label={title}
+      mark={<PlatformMark platform={item.platform} size={14} />} name={platformName(item.platform)}
+      campaign={campaign ? { id: campaign.id, name: campaign.name } : null} where={campaign?.name ?? title}
+      status={item.needsConnection ? "Blocked" : "Needs approval"}
+      body={<PostBody item={shown} />} note={note && <PostNote>{note}</PostNote>}
+      extra={<>
         {item.remadeAfter && <p className="cb-hint">{remadeLine(item.remadeAfter)}</p>}
         {person && <p className="cb-hint">{youPostWhy(item)}</p>}
         {late && <p className="ds-warn">{late}</p>}
+      </>}
+      when={when ? when[0].toUpperCase() + when.slice(1) : ""}
+      error={result.error && !approving ? result.error : undefined}
+      buttons={<>
+        <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
+          remade: Boolean(item.remadeAfter) }} className="apx-soft"
+          send={(form) => actions.updatePublication(campaignId, item.id, {}, form)}
+          onDone={(line) => { setSkipped({ platform: item.platform, title, line }); refresh(); }} />
+        <Link className="apx-soft" href={askAboutDraftPath(campaignId, item.id)}>Ask for changes</Link>
+        <Link className="apx-soft" href={draftEditorPath(campaignId, item.id)}>Edit</Link>
+        {late && <Link className="apx-soft" href={review}>Pick a new time</Link>}
         {item.needsConnection
-          ? <ConnectToApprove item={item} campaignId={campaignId} size="sm" />
+          ? <ConnectToApprove item={item} campaignId={campaignId} className="apx-ink" />
           : item.accountChoice === "choose"
-          ? <Cushion asChild size="sm" tone="navy"><Link href={review}>Choose account</Link></Cushion>
+          ? <Link className="apx-ink" href={review}>Choose account</Link>
           : (
             <form action={approve}>
               {/* Approving as it is would be refused once its time passed: "now" is the owner's explicit choice. */}
@@ -548,24 +564,12 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
               <input type="hidden" name="revision" value={item.revision} />
               <input type="hidden" name="schedule_version" value={item.scheduleVersion} />
               <input type="hidden" name="status" value={item.status} />
-              <Cushion type="submit" size="sm" tone="navy" disabled={approving}>
-                <Check size={15} strokeWidth={2.8} aria-hidden="true" />
+              <button type="submit" className="apx-ink" disabled={approving}>
                 {approving ? "Approving…" : late ? `Approve and ${verb} now` : approveWord(item)}
-              </Cushion>
+              </button>
             </form>
           )}
-        {late && <Cushion asChild size="sm" tone="white"><Link href={review}>Pick a new time</Link></Cushion>}
-        <Cushion asChild size="sm" tone="white"><Link href={askAboutDraftPath(campaignId, item.id)}>
-          <MessageSquare size={15} aria-hidden="true" />Ask for changes</Link></Cushion>
-        <Cushion asChild size="sm" tone="white"><Link href={draftEditorPath(campaignId, item.id)}>
-          <Pencil size={15} aria-hidden="true" />Edit</Link></Cushion>
-        <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
-          remade: Boolean(item.remadeAfter) }} cushion="sm"
-          send={(form) => actions.updatePublication(campaignId, item.id, {}, form)}
-          onDone={(line) => { setSkipped({ platform: item.platform, title, line }); refresh(); }} />
-        {result.error && !approving && <p className="ds-problem" role="alert">{result.error}</p>}
-      </div>
-    </article>
+      </>} />
   );
 }
 

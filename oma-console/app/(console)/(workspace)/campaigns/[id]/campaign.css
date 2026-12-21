@@ -1920,3 +1920,8 @@ button.agc-face { padding: 0; cursor: pointer; }
 .cmp-bq-foot .cmp-link { color: #6e6e73; font-size: 12.5px; font-weight: 600; }
 .cmp-bq-foot .cmp-link:hover { color: #14232e; }
 .cmp-bq .cmp-act.ds-cushion { height: 34px; padding: 0 14px; border-radius: 11px; font-size: 13px; font-weight: 600; }
+
+/* A draft in the deck is the Approvals card itself, lying on the cards still to come. */
+.cmp-deck > .apx-card { z-index: 1; margin-top: 7px; animation: cmp-deal 0.45s var(--soft) backwards; }
+.apx-card .cmp-pager > span { padding: 0 4px; color: #6b7680; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.apx-card > .cmp-note { margin: 0; }

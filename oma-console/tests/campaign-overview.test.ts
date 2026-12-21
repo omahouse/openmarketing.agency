@@ -175,19 +175,19 @@ test("shows what needs the reviewer: missing tools, then one deck with the listi
   assert.doesNotMatch(render([asking("d-g2", "g2", ["Year founded"])]), />Later</, "with nothing after it, there is no Later");
 
   const drafts = render([blog, xReply, redditReply]);
-  assert.match(drafts, /<span class="cmp-post-who"><strong>[^<]+<\/strong><span>Reddit<\/span><\/span><span class="cmp-pager">[^]*?<span>1 of 3<\/span>/,
-    "the reply in r/selfhosted leads, under who it goes out as");
+  assert.match(drafts, /<article class="apx-card" data-state="approval"[^>]*aria-label="Reddit · [^"]+"><header class="apx-meta">[^]*?<strong>Reddit<\/strong><span class="apx-where">[^<]+<\/span><span class="apx-status" data-state="approval"><i aria-hidden="true"><\/i>Needs approval<\/span><span class="cmp-pager">[^]*?<span>1 of 3<\/span>/,
+    "the reply in r/selfhosted leads, on the same card as in Approvals, under who it goes out as");
   // The reply is drawn as Reddit shows it: under the thread, in its community, from the account's handle.
   assert.match(drafts, /aria-label="Preview on Reddit"[^]*<strong>r\/selfhosted<\/strong><br\/><span class="np-rd-author">kdelta<\/span>/);
   assert.match(drafts, /<strong>presentonai<\/strong> · your reply/);
-  assert.match(drafts, /<a[^>]*class="ds-cushion cmp-act" href="\/campaigns\/launch\/drafts\/p-reddit"><svg[^]*?<\/svg>Edit<\/a>/,
+  assert.match(drafts, /<a class="apx-soft" href="\/campaigns\/launch\/drafts\/p-reddit">Edit<\/a>/,
     "Edit opens the draft's own editor");
   assert.match(drafts, /<input type="hidden" name="operation" value="approve"\/><input type="hidden" name="revision" value="3"\/>/);
-  assert.match(drafts, /<button data-tone="white" data-size="md" class="ds-cushion cmp-act" type="button"><svg[^]*?<\/svg>Skip<\/button><form/,
+  assert.match(drafts, />Edit<\/a><button type="button" class="apx-soft"><svg[^]*?<\/svg>Skip<\/button><form/,
     "Skip sits with Edit, before Approve");
   assert.doesNotMatch(drafts, /Remade after/);
   assert.match(render([{ ...redditReply, remadeAfter: { why: ["weak_facts"], note: "" } }]),
-    /<div class="cmp-dcard-actions"><p class="cmp-note">Remade after your skip: Wrong or weak facts<\/p>/,
+    /<p class="cmp-note">Remade after your skip: Wrong or weak facts<\/p><footer class="apx-foot">/,
     "a draft made again after a skip says why, first");
   assert.equal(drafts.match(/class="cmp-dlayer"/g)?.length, 2, "two more drafts stack under the card");
   assert.match(drafts, /<h2 id="cmp-activities-h">Activities<\/h2>[^]*?href="\/campaigns\/launch\?view=activity"[^>]*>See all</);
@@ -452,7 +452,7 @@ test("Ask for changes hands the draft to the chat beside the page", () => {
   assert.doesNotMatch(without, /cmp-chat|Ask for changes/, "no chat beside the page, no Ask for changes to send nowhere");
   const html = render([redditReply], [], undefined, () => {});
   assert.doesNotMatch(html, /cmp-chat|ask-the-agents/, "the campaign's chat is the console's own, beside the page");
-  assert.match(html, /<button[^>]*class="ds-cushion cmp-act" type="button">Ask for changes<\/button>/);
+  assert.match(html, /<button type="button" class="apx-soft">Ask for changes<\/button>/);
 
   const about = draftAbout(redditReply, 3);
   assert.equal(about.label, "Reply in r/selfhosted");
