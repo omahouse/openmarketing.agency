@@ -111,9 +111,91 @@
 @media (max-height: 560px) {
   .hm .runtime-chat[data-page] .chat-dock { position: static; }
 }
+/* On a phone the channel prompt keeps its words and its button; the apps' marks give way. */
+@media (max-width: 560px) {
+  .hm .runtime-chat[data-page] .chat-notify-apps { display: none; }
+}
 
 /* The column beside the thread, which scrolls on its own. */
-.hm-side { display: flex; flex-direction: column; gap: 14px; padding: 28px 16px 24px 12px; }
+.hm-side { display: flex; flex-direction: column; gap: 14px; padding: 28px 22px 24px; }
+
+/* "Thinking": a card for each thing onboarding did or is doing. */
+.hm-feed { display: flex; flex-direction: column; gap: 12px; }
+.hm-feed-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 4px 4px;
+  color: #9aa3aa;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.hm-feed-head > i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #e3a92b; }
+.hm-feed-head[data-state="done"] > i { background: #3f9a5c; }
+.hm-feed-head[data-state="blocked"] > i { background: #d9634a; }
+.hm-feed-head[data-state="waiting"] > i { background: #c5c9cc; }
+.hm-feed-head[data-state="running"] > i { animation: hm-feed-dot 1.6s ease-in-out infinite; }
+@keyframes hm-feed-dot { 50% { opacity: 0.35; } }
+.hm-feed-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.hm-toast {
+  /* The working colour, deeper than the tile: green for SEO, blue for search, sun for social. */
+  --hm-toast-ink: var(--harbor-ink, #6b7680);
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 11px 14px 11px 12px;
+  overflow: hidden;
+  border: 1px solid #ece9e4;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 24px -6px #3d332414, 0 2px 4px 0 #3d33240d;
+  animation: hm-toast-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.hm-toast[data-tint="mint"] { --hm-toast-ink: #3f9a5c; }
+.hm-toast[data-tint="sky"] { --hm-toast-ink: #3366f0; }
+.hm-toast[data-tint="lemon"] { --hm-toast-ink: #e3a92b; }
+.hm-toast[data-state="done"] { opacity: 0.75; }
+.hm-toast[data-state="waiting"] .hm-toast-icon { opacity: 0.55; }
+@keyframes hm-toast-in { from { opacity: 0; transform: translateX(32px) scale(0.96); } }
+.hm-toast[data-state="done"] { animation-name: hm-toast-in-done; }
+@keyframes hm-toast-in-done { from { opacity: 0; transform: translateX(32px) scale(0.96); } to { opacity: 0.75; } }
+.hm-toast-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--harbor-row, #ebe6dc);
+  color: var(--hm-toast-ink);
+}
+.hm-toast[data-state="done"] .hm-toast-icon { background: #dcf1e1; color: #3f9a5c; }
+.hm-toast[data-state="blocked"] .hm-toast-icon { background: #fcdcd4; color: #b4452f; }
+/* The dotted ring of the design's "planning" mark: it turns once, then rests a beat. */
+.hm-toast-icon svg { width: 14px; height: 14px; overflow: visible; }
+.hm-toast-icon circle { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 0.01 1.99; }
+.hm-toast[data-state="running"] .hm-toast-icon svg { animation: hm-toast-turn 4s linear infinite; }
+@keyframes hm-toast-turn { 75%, 100% { transform: rotate(360deg); } }
+.hm-toast-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.hm-toast-top { display: flex; gap: 6px; align-items: center; line-height: 1.4; }
+.hm-toast-top > b { flex: 1; min-width: 0; color: #14232e; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.hm-toast-top > time { flex: none; color: #9aa3aa; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.hm-toast-line { color: #6b7680; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.hm-toast[data-state="blocked"] .hm-toast-line { color: #8f3a2c; }
+/* Working, not a share done: the workspace doesn't say how far a step has got, so the bar sweeps. */
+.hm-toast-bar { position: relative; display: block; height: 3px; margin-top: 4px; overflow: hidden; border-radius: 2px; background: #efece6; }
+.hm-toast-bar > i { position: absolute; inset: 0 auto 0 0; width: 25%; border-radius: 2px; background: var(--hm-toast-ink); animation: hm-toast-sweep 4s linear infinite; }
+@keyframes hm-toast-sweep {
+  0% { width: 25%; }
+  17.5% { width: 25%; animation-timing-function: ease-out; }
+  52.5%, 100% { width: 100%; }
+}
 .hm-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 20px; background: var(--ds-panel); }
 .hm-card > h2 {
   display: flex;
@@ -192,4 +274,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hm-earlier svg, .hm-bar i { transition: none; }
+  .hm-toast, .hm-feed-head > i, .hm-toast-icon svg { animation: none; }
+  .hm-toast-bar > i { width: 60%; animation: none; }
 }

@@ -4,8 +4,9 @@
  * Everything here reads real workspace state; the server loads it in `lib/server/first-session.ts`.
  */
 
+import type { HarborTone } from "@/components/design-system";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import type { OnboardingPhase, StepState } from "@/lib/onboarding-progress";
+import type { OnboardingPhase, StepId, StepState } from "@/lib/onboarding-progress";
 
 export type SessionTool = { id: string; name: string; connected: boolean };
 
@@ -20,9 +21,18 @@ export type SessionCampaign = {
   replies: "approve" | "auto";
   /** Null when the console couldn't read its tools. */
   tools: SessionTool[] | null;
+  /** Its colour, as everywhere it appears. */
+  tone?: HarborTone;
 };
 
-export type SetupStep = { key: string; label: string; state: StepState; campaignId?: string };
+export type SetupStep = {
+  key: string; label: string; state: StepState; campaignId?: string;
+  /** When it started and finished, in epoch milliseconds. */
+  startedAt?: number | null; completedAt?: number | null;
+};
+
+/** A research step from onboarding, done before the plan was confirmed. Times are epoch milliseconds. */
+export type ResearchDone = { id: StepId; state: StepState; now: string; startedAt: number | null; completedAt: number | null };
 
 /** The chat apps where the person can also talk to their team lead, once connected to OMA. */
 export const reachApps = ["telegram", "slack", "whatsapp", "discord"] as const;
@@ -65,6 +75,8 @@ export type FirstSessionState = {
   finished: boolean;
   /** The second stage: its steps while it sets the campaigns up, and what stopped it. */
   setup: { steps: SetupStep[]; running: boolean; problem: string };
+  /** What onboarding did before the plan was confirmed: reading the site, the market, the playbook. */
+  research?: ResearchDone[];
   campaigns: SessionCampaign[];
   /** A campaign has run at least once. Pausing it later doesn't undo the Connect step. */
   started: boolean;

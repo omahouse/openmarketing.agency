@@ -97,7 +97,7 @@ function stubSession(t: TestContext, { lifecycle = "resumed", publications = [],
       seen.loads++;
       if (down) throw down;
       return {
-        progress: { phase: "saved", campaignIds: [campaign.id], brandName: "Presenton", launch: { steps: [], problem: "" } },
+        progress: { phase: "saved", campaignIds: [campaign.id], brandName: "Presenton", steps: [], launch: { steps: [], problem: "" } },
         records: { campaigns: [campaign], brands: [] }, campaignIds: [campaign.id],
       };
     },

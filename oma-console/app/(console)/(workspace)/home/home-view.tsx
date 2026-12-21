@@ -9,18 +9,20 @@
  */
 
 import { Renderer } from "@openuidev/react-lang";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 
 import { CampaignChatContext, type CampaignChat } from "@/components/campaign-chat-context";
 import { ChatBlockContext, type ChatBlockActions, type ChatBlockData } from "@/components/chat-blocks";
 import { CrewAvatar, Cushion, mascots } from "@/components/design-system";
+import { useSeconds } from "@/components/use-now";
 import { chatLibrary } from "@/lib/chat-library";
 import {
   checklist, firstSessionThread, focusCampaign, sessionDone, unconnected,
   type ChecklistItem, type FirstSessionState, type ThreadMessage,
 } from "@/lib/first-session";
+import { ago, feedHeading, thinkingFeed } from "@/lib/thinking-feed";
 
 const second = 1_000;
 const minute = 60 * second;
@@ -220,17 +222,54 @@ export function HomeView({ session: read, error, actions, chat }: {
   );
 }
 
-/** Home's column during the first session: "Getting started" and how this works. */
+/**
+ * Home's column during the first session: "Thinking", what onboarding did and is doing, then "Getting started" and how
+ * this works.
+ */
 export function HomeStart({ session }: { session: FirstSessionState | null }) {
   if (!session?.confirmed || sessionDone(session)) return null;
   return (
     <aside className="hm-side" aria-label="Getting started">
+      <ThinkingFeed session={session} />
       <GettingStarted items={checklist(session)} />
       <section className="hm-card">
         <h2 className="ds-eyebrow">How this works</h2>
         <p>Your agents prepare everything. You approve what goes out, here or on the Approvals page. To change the plan, just say so in the chat.</p>
       </section>
     </aside>
+  );
+}
+
+/** "Thinking": a card for each thing onboarding did or is doing, in the campaign's colour when it is a campaign. */
+function ThinkingFeed({ session }: { session: FirstSessionState }) {
+  const cards = useMemo(() => thinkingFeed(session), [session]);
+  const running = cards.some(({ state }) => state === "running");
+  const now = useSeconds(running);
+  const heading = feedHeading(cards, now);
+  if (!cards.length) return null;
+  return (
+    <section className="hm-feed" aria-labelledby="hm-feed-title">
+      <h2 className="hm-feed-head" id="hm-feed-title" data-state={heading.state}><i aria-hidden="true" />{heading.label}</h2>
+      <ol className="hm-feed-list">
+        {cards.map((card) => (
+          <li key={card.id} className="hm-toast" data-state={card.state} data-tint={card.tone}>
+            <span className="hm-toast-icon" aria-hidden="true">
+              {card.state === "done" ? <Check size={13} strokeWidth={2.2} />
+                : card.state === "blocked" ? <CircleAlert size={14} strokeWidth={2} />
+                  : <svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.6" pathLength={24} /></svg>}
+            </span>
+            <span className="hm-toast-text">
+              <span className="hm-toast-top">
+                <b>{card.title}</b>
+                {card.at !== null && now !== null && <time dateTime={new Date(card.at).toISOString()}>{ago(card.at, now)}</time>}
+              </span>
+              <span className="hm-toast-line">{card.line}</span>
+              {card.state === "running" && <span className="hm-toast-bar" role="progressbar" aria-label={`${card.title}: working`}><i /></span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
