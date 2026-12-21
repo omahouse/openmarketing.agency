@@ -3,9 +3,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, FileJson, KeyRound, Plug, SquareTerminal, TriangleAlert } from "lucide-react";
 
-import { Cushion } from "@/components/design-system";
 import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Scope = "oma:read" | "oma:write";
@@ -42,19 +41,75 @@ function expiry(key: McpKey, now: number) {
   return Date.parse(key.expiresAt) <= now ? `Expired ${day(key.expiresAt)}` : `Expires ${day(key.expiresAt)}`;
 }
 
-function CopyBlock({ label, text }: { label: string; text: string }) {
+/** Copies `text` and shows a tick for a moment. */
+function useCopy(text: string) {
   const [copied, setCopied] = useState(false);
+  return [copied, () => {
+    void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
+  }] as const;
+}
+
+function CopyButton({ label, text, quiet }: { label: string; text: string; quiet?: boolean }) {
+  const [copied, copy] = useCopy(text);
   return (
-    <div className="ds-field">
-      <span className="ds-label">{label}</span>
-      <div className="ds-savebar">
-        <pre className="ds-input" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", flex: 1, margin: 0, height: "auto", minHeight: 0, overflow: "auto" }}>{text}</pre>
-        <Cushion type="button" tone="white" size="control" aria-label={`Copy ${label}`} onClick={() => {
-          void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
-        }}>
-          {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{copied ? "Copied" : "Copy"}
-        </Cushion>
+    <button type="button" className="mcp-copy" data-quiet={quiet || undefined} aria-label={`Copy ${label}`} onClick={copy}>
+      {copied ? <Check size={14} strokeWidth={2.5} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      <span>{copied ? "Copied" : "Copy"}</span>
+    </button>
+  );
+}
+
+/** A one-line value in a pressed-in well, with its copy button inside. */
+function CopyField({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="mcp-field">
+      <span className="mcp-label">{label}</span>
+      <div className="mcp-value"><code>{text}</code><CopyButton label={label} text={text} quiet /></div>
+    </div>
+  );
+}
+
+type Client = "claude-code" | "cursor" | "claude-desktop";
+const clients: { id: Client; label: string; where: string; icon: typeof SquareTerminal; help: string }[] = [
+  { id: "claude-code", label: "Claude Code", where: "Terminal", icon: SquareTerminal, help: "Run this once in a terminal." },
+  { id: "cursor", label: "Cursor and others", where: "mcp.json", icon: FileJson,
+    help: "Add this to the client’s MCP config, e.g. ~/.cursor/mcp.json. Works for any client that takes a URL." },
+  { id: "claude-desktop", label: "Claude Desktop", where: "claude_desktop_config.json", icon: FileJson,
+    help: "Add this to claude_desktop_config.json (Settings → Developer → Edit Config). It connects through the mcp-remote bridge, so Node.js must be installed." },
+];
+
+function clientSetup(client: Client, endpoint: string, key: string) {
+  if (client === "claude-code") return `claude mcp add --transport http oma ${endpoint} \\\n  --header "Authorization: Bearer ${key}"`;
+  if (client === "cursor") return JSON.stringify({ mcpServers: { oma: { url: endpoint, headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
+  return JSON.stringify({ mcpServers: { oma: {
+    command: "npx", args: ["-y", "mcp-remote", endpoint, "--header", "Authorization:${OMA_MCP_AUTH}"],
+    env: { OMA_MCP_AUTH: `Bearer ${key}` },
+  } } }, null, 2);
+}
+
+function ClientSetup({ endpoint, apiKey, filled }: { endpoint: string; apiKey: string; filled: boolean }) {
+  const [client, setClient] = useState<Client>("claude-code");
+  const current = clients.find((item) => item.id === client)!;
+  const text = clientSetup(client, endpoint, apiKey);
+  const Icon = current.icon;
+  return (
+    <div className="mcp-field">
+      <span className="mcp-label" id="mcp-client-label">Set up a client</span>
+      <div className="mcp-clients" role="tablist" aria-labelledby="mcp-client-label">
+        {clients.map((item) => <button key={item.id} type="button" role="tab" className="mcp-client" id={`mcp-tab-${item.id}`}
+          aria-selected={item.id === client} aria-controls="mcp-client-panel" onClick={() => setClient(item.id)}>{item.label}</button>)}
       </div>
+      <div className="mcp-code" role="tabpanel" id="mcp-client-panel" aria-labelledby={`mcp-tab-${client}`}>
+        <div className="mcp-code-bar">
+          <span><Icon size={14} aria-hidden="true" />{current.where}</span>
+          <CopyButton label={`${current.label} setup`} text={text} />
+        </div>
+        <pre>{text}</pre>
+      </div>
+      <p className="mcp-hint">
+        {current.help}{" "}
+        {filled ? "Your new key is filled in." : <>Replace <code>&lt;YOUR_KEY&gt;</code> with a key from API keys below.</>}
+      </p>
     </div>
   );
 }
@@ -135,91 +190,102 @@ export function McpKeySettings() {
 
   if (load.status === "loading") return <SectionSkeleton label="Loading AI client keys…" count={3} />;
   if (load.status === "failed") {
-    return <div className="ds-savebar">
-      <p className="ds-problem" role="alert">{load.error}</p>
-      <Cushion type="button" tone="navy" size="control" onClick={() => setLoad({ status: "loading" })}>Try again</Cushion>
+    return <div className="mcp-card mcp-failed">
+      <p className="hst-problem" role="alert">{load.error}</p>
+      <button type="button" className="hst-primary" onClick={() => setLoad({ status: "loading" })}>Try again</button>
     </div>;
   }
 
   const key = created?.key ?? "<YOUR_KEY>";
   const loopback = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/)/.test(load.endpoint);
-  return <>
-    <section className="ds-panel ds-section" aria-labelledby="mcp-server-heading">
-      <h3 id="mcp-server-heading">MCP server</h3>
-      <div className="ds-savebar">
-        <p style={{ flex: 1, margin: 0 }} role="status">
-          {load.enabled
-            ? <><strong>On.</strong> AI clients with a key can use OMA.</>
-            : <><strong>Off.</strong> Every AI client is refused, even with a valid key. Turn it on to connect one.</>}
-        </p>
-        <Cushion type="button" tone={load.enabled ? "white" : "navy"} size="control" disabled={busy} aria-pressed={load.enabled}
-          onClick={() => void toggle()}>
-          {load.enabled ? "Turn off" : "Turn on"}
-        </Cushion>
+  return <div className="mcp-page">
+    <section className="mcp-card" aria-labelledby="mcp-server-heading">
+      <div className="mcp-card-top">
+        <span className="mcp-tile" data-on={load.enabled || undefined}><Plug size={18} aria-hidden="true" /></span>
+        <div>
+          <h3 id="mcp-server-heading">MCP server
+            <span className="mcp-tag" data-tone={load.enabled ? "good" : undefined}>{load.enabled ? "On" : "Off"}</span>
+          </h3>
+          <p role="status">
+            {load.enabled
+              ? "AI clients with a key can use OMA."
+              : "Every AI client is refused, even with a valid key. Turn it on to connect one."}
+          </p>
+        </div>
+        <button type="button" role="switch" className="mcp-switch" aria-checked={load.enabled} aria-label="MCP server"
+          disabled={busy} onClick={() => void toggle()} />
       </div>
-      <p><small>You can also run <code>oma mcp enable</code> or <code>oma mcp disable</code> on the OMA host.</small></p>
+      <p className="mcp-foot">On the OMA host: <code>oma mcp enable</code> · <code>oma mcp disable</code></p>
     </section>
 
-    {load.enabled && <section className="ds-panel ds-section" aria-labelledby="mcp-endpoint-heading">
-      <h3 id="mcp-endpoint-heading">Connect an AI client</h3>
-      <p className="ds-lead">
-        Claude Code, Claude Desktop, Cursor, Hermes and other MCP clients can use everything this Console does:
-        campaigns, chat with OMA, approvals, tasks, brand and settings. Connect them to this address with a key from below.
-      </p>
-      <CopyBlock label="MCP server URL" text={load.endpoint} />
-      {loopback && <p className="ds-warn" role="note">
+    {load.enabled && <section className="mcp-card" aria-labelledby="mcp-endpoint-heading">
+      <div className="mcp-head">
+        <h3 id="mcp-endpoint-heading">Connect an AI client</h3>
+        <p>
+          Claude Code, Claude Desktop, Cursor, Hermes and other MCP clients can do everything this Console does:
+          campaigns, chat with OMA, approvals, tasks, brand and settings.
+        </p>
+      </div>
+      <CopyField label="MCP server URL" text={load.endpoint} />
+      {loopback && <p className="mcp-warn" role="note">
+        <TriangleAlert size={15} aria-hidden="true" />
         This address only works on this computer. Clients that connect from the internet need the Console’s public HTTPS address: set it under Hosting.
       </p>}
-      <CopyBlock label="Claude Code" text={`claude mcp add --transport http oma ${load.endpoint} --header "Authorization: Bearer ${key}"`} />
-      <CopyBlock label="Cursor and other clients that take a URL" text={JSON.stringify({ mcpServers: { oma: { url: load.endpoint, headers: { Authorization: `Bearer ${key}` } } } }, null, 2)} />
-      <CopyBlock label="Claude Desktop (through the mcp-remote bridge)" text={JSON.stringify({ mcpServers: { oma: {
-        command: "npx", args: ["-y", "mcp-remote", load.endpoint, "--header", "Authorization:${OMA_MCP_AUTH}"],
-        env: { OMA_MCP_AUTH: `Bearer ${key}` },
-      } } }, null, 2)} />
+      <ClientSetup endpoint={load.endpoint} apiKey={key} filled={Boolean(created)} />
     </section>}
 
-    <section className="ds-panel ds-section" aria-labelledby="mcp-keys-heading">
-      <h3 id="mcp-keys-heading">API keys</h3>
-      <p className="ds-lead">
-        A key acts as you. Give each client its own key, and revoke a key you no longer use or that may have leaked.
-        To rotate a key, create a new one, switch the client to it, then revoke the old one.
-      </p>
-      {created && <div className="ds-group" role="status">
-        <p className="ds-saved"><Check size={15} strokeWidth={3} aria-hidden="true" />Key “{created.name}” created. Copy it now: it is not shown again.</p>
-        <CopyBlock label="New key" text={created.key} />
-        <Cushion type="button" tone="white" size="control" onClick={() => setCreated(undefined)}>Done</Cushion>
+    <section className="mcp-card" aria-labelledby="mcp-keys-heading">
+      <div className="mcp-head">
+        <h3 id="mcp-keys-heading">API keys</h3>
+        <p>
+          A key acts as you. Give each client its own key, and revoke one you no longer use or that may have leaked.
+          To rotate a key, create a new one, switch the client to it, then revoke the old one.
+        </p>
+      </div>
+      {created && <div className="mcp-new" role="status">
+        <p><Check size={15} strokeWidth={3} aria-hidden="true" />Key “{created.name}” created. Copy it now: it is not shown again.</p>
+        <div className="mcp-value"><code>{created.key}</code><CopyButton label="New key" text={created.key} quiet /></div>
+        <button type="button" className="hst-soft hst-outline" onClick={() => setCreated(undefined)}>Done</button>
       </div>}
-      <form className="ds-group" onSubmit={create}>
-        <div className="ds-field">
-          <label htmlFor="mcp-key-name">Client name</label>
-          <input className="ds-input" id="mcp-key-name" value={name} maxLength={80} placeholder="For example: Claude Code on my laptop"
+      <form className="mcp-create" onSubmit={create}>
+        <div className="mcp-field mcp-grow">
+          <label className="mcp-label" htmlFor="mcp-key-name">Client name</label>
+          <input className="mcp-input" id="mcp-key-name" value={name} maxLength={80} placeholder="For example: Claude Code on my laptop"
             disabled={busy} onChange={(event) => setName(event.target.value)} />
         </div>
-        <div className="ds-field">
-          <label htmlFor="mcp-key-expiry">Expires</label>
-          <select className="ds-input" id="mcp-key-expiry" value={expiresIn} disabled={busy}
+        <div className="mcp-field">
+          <label className="mcp-label" htmlFor="mcp-key-expiry">Expires</label>
+          <select className="mcp-input" id="mcp-key-expiry" value={expiresIn} disabled={busy}
             onChange={(event) => setExpiresIn(event.target.value as typeof expiresIn)}>
             {expiryChoices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
           </select>
         </div>
-        <label className="ds-check">
+        <button type="submit" className="hst-primary mcp-submit" disabled={busy || !name.trim()}>{busy ? "Working…" : "Create key"}</button>
+        <label className="mcp-check">
           <input type="checkbox" checked={!write} disabled={busy} onChange={(event) => setWrite(!event.target.checked)} />
           Read only: the client can look but not change, approve or send anything
         </label>
-        <div className="ds-savebar">
-          {error && <p className="ds-problem" role="alert">{error}</p>}
-          <Cushion type="submit" tone="navy" size="control" disabled={busy || !name.trim()}>{busy ? "Working…" : "Create key"}</Cushion>
-        </div>
+        {error && <p className="hst-problem" role="alert">{error}</p>}
       </form>
-      {load.keys.length === 0 ? <p>No keys yet.</p> : <ul className="ds-list" aria-label="API keys">
-        {load.keys.map((item) => <li key={item.id} className="ds-savebar">
-          <span style={{ flex: 1 }}>
-            <strong>{item.name}</strong>{" · "}{item.scopes.includes("oma:write") ? "Full access" : "Read only"}
-            <br /><small>Created {when(item.createdAt)} · Last used {when(item.lastUsedAt)} · {expiry(item, load.loadedAt)}</small>
-          </span>
-          <Cushion type="button" tone="white" size="control" disabled={busy} onClick={() => void revoke(item)}>Revoke</Cushion>
-        </li>)}
-      </ul>}
+      {load.keys.length === 0
+        ? <p className="mcp-empty"><KeyRound size={16} aria-hidden="true" />No keys yet. Create one above for each client you connect.</p>
+        : <ul className="mcp-keys" aria-label="API keys">
+          {load.keys.map((item) => {
+            const expired = Boolean(item.expiresAt && Date.parse(item.expiresAt) <= load.loadedAt);
+            return <li key={item.id} className="mcp-key" data-expired={expired || undefined}>
+              <span className="mcp-key-icon"><KeyRound size={15} aria-hidden="true" /></span>
+              <div>
+                <p>
+                  <strong>{item.name}</strong>
+                  <span className="mcp-tag">{item.scopes.includes("oma:write") ? "Full access" : "Read only"}</span>
+                  {expired && <span className="mcp-tag" data-tone="warn">Expired</span>}
+                </p>
+                <small>Created {when(item.createdAt)} · Last used {when(item.lastUsedAt)} · {expiry(item, load.loadedAt)}</small>
+              </div>
+              <button type="button" className="mcp-revoke" disabled={busy} onClick={() => void revoke(item)}>Revoke</button>
+            </li>;
+          })}
+        </ul>}
     </section>
-  </>;
+  </div>;
 }
