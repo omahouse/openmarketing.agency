@@ -1,0 +1,159 @@
+---
+title: Apps
+description: Install and run the open-source apps OMA hosts for your campaigns, such as WordPress, Ghost and Listmonk.
+---
+
+OMA can run a small set of open-source apps on your server. Campaigns use them to publish posts, send newsletters, shorten links, count visits and record demo videos. Each app runs in Docker behind OMA's Traefik router, at a version fixed in the catalog.
+
+If you already have a blog or a newsletter elsewhere, you do not need these apps. Connect your existing tool in the campaign's **Setup → Connections** instead. See [Models and tools](/docs/user/models-and-tools).
+
+## The catalog
+
+| App | What OMA uses it for | Version | Notes |
+| --- | --- | --- | --- |
+| **WordPress** | Website and blog. Starts with a landing page in your brand's colors, fonts and logo. | 7.1.4 | With MariaDB |
+| **Ghost** | Blog with members and newsletter, as an alternative to WordPress | 6.78.0 | With MySQL 8 |
+| **Listmonk** | Newsletters and mailing lists | 6.2.0 | With PostgreSQL. Needs your SMTP provider to send mail. |
+| **Umami** | Website analytics: visits, pages and where people come from | 3.5.0 | With PostgreSQL |
+| **Shlink** | Short links with click counts | 5.1.9 | With PostgreSQL. No built-in dashboard. |
+| **OpenScreen** | Product demo videos with cursor moves, zooms and callouts | 2.4.0 | Private to the host. Linux amd64 only. |
+
+Run `oma apps catalog list` to see the catalog on your host, and `oma apps catalog show wordpress` for one app.
+
+The Camofox browser is not a catalog app. It is an optional browser for agents, managed with `oma camofox`. See [Models and tools](/docs/user/models-and-tools).
+
+## Install an app
+
+In the Console, open **Apps** and select **Install** on the app in **Catalog**. Review the plan and confirm. The **Installed** section then shows the app's state and an **Open app** button.
+
+If **Apps** asks you to set up the apps runtime first, select **Set up apps runtime**, review and select **Start setup**. A normal `oma start` sets it up for you, so you rarely see this.
+
+From the host:
+
+```sh
+oma apps install wordpress --plan
+oma apps install wordpress
+oma apps verify wordpress
+```
+
+`--plan` shows what will happen without changing anything. Useful install options:
+
+| Option | What it does |
+| --- | --- |
+| `--set KEY=VALUE` | Set an app setting, for example `--set WORDPRESS_ADMIN_EMAIL=you@example.com` |
+| `--domain HOST` | Add a public domain at install time. See [Ingress and domains](/docs/user/ingress-and-domains). |
+
+Each install runs the app's own check when it finishes. Run `oma apps verify` any time to check again.
+
+On an administrator-managed install, use the Console's **Apps** page, or run `oma apps` commands with `sudo /usr/local/bin/oma`.
+
+### Sign in to an app
+
+Each app gets its own generated admin password. To see the sign-in details:
+
+```sh
+oma apps credentials wordpress
+```
+
+This prints every saved setting for the app, including the admin and database passwords. Treat the output as a secret. A password you later change inside the app is not updated here.
+
+Open the app with **Open app** in the Console, or at its private address, for example `http://wordpress.localhost:3000`. Sign in to WordPress at `/wp-admin/`, Ghost at `/ghost/` and Listmonk at `/admin`.
+
+## Connect an app to a campaign
+
+Installing an app does not connect it to a campaign. In the campaign's **Setup → Connections**, choose the app, select **OMA-managed (Local)** and connect. OMA then gives the campaign its own limited access. For example, WordPress gets a separate **OMA Publisher** account that can only write and publish posts. The admin password is never shared with agents.
+
+When a campaign lists Listmonk as a tool and the host has no Listmonk yet, OMA installs it by itself and connects it to that campaign.
+
+See [Campaigns](/docs/user/campaigns) for how tools work in a campaign.
+
+## App settings
+
+Some apps have a **Settings** button on their card in **Apps**.
+
+- **Listmonk:** enter your SMTP host, port, encryption, username, password and sender address before you send anything. Saving sends a test email to the sender address and keeps your old settings if the mail server refuses it. Only you enter the SMTP password; agents never set it. A campaign agent may also ask for these settings in a card in **Approvals**.
+- **WordPress:** a running WordPress also has **Brand design**. It previews the colors, fonts, logo and text from your saved brand, then applies them. When you install WordPress from the Console and you already have a saved brand, OMA applies it right after install.
+
+## Run and manage apps
+
+In **Apps**, each installed app has **Start**, **Stop**, **Restart** and **Remove**, depending on its state.
+
+| Task | Command |
+| --- | --- |
+| Show all apps and their state | `oma apps status` |
+| Show one app | `oma apps status wordpress` |
+| Start, stop or restart | `oma apps start wordpress`, `oma apps stop wordpress`, `oma apps restart wordpress` |
+| Read logs | `oma apps logs wordpress --tail 100 --since 30m` (add `--follow` to keep watching) |
+| Check the app works | `oma apps verify wordpress` |
+| Check the whole app setup | `oma apps doctor` |
+| Check for app updates | `oma apps update --check` |
+| Update an app | `oma apps update wordpress` |
+| See recent app operations | `oma apps history` |
+
+Most commands take `--output json` for scripts and `--plan` for a preview.
+
+### How apps start and stop with OMA
+
+- A full `oma stop` stops all apps and the router. Their data stays.
+- The next `oma start` starts the apps that were running. An app you stopped with **Stop** or `oma apps stop` stays off.
+- Docker restarts an app container that exits, unless you stopped it.
+- Stopping a container directly in Docker does not change what OMA expects. Use **Stop** or `oma apps stop` to keep an app off.
+- A stack upgrade with `oma upgrade` leaves apps, their data and the router running. See [Upgrade](/docs/user/upgrade).
+
+If an app keeps failing, OMA records an incident. See [Incidents and maintenance](/docs/user/incidents-and-maintenance).
+
+### Remove an app
+
+**Remove** in the Console stops and removes the app but keeps its data volumes. Switch or disconnect any campaign that uses the app first; OMA lists them if there are any.
+
+From the host, `oma apps remove wordpress` backs the app up first, so it needs app backups set up. To delete the app's data as well, add `--purge` and confirm with the app ID:
+
+```sh
+oma apps remove wordpress --purge --plan
+oma apps remove wordpress --purge --confirm wordpress
+```
+
+`--purge` deletes the app's data volumes. There is no undo.
+
+## Domains
+
+Each app is reachable on the host at a generated address such as `http://wordpress.localhost:3000`. To give an app a public domain, select **Domains** on its card or use `oma apps domain`. See [Ingress and domains](/docs/user/ingress-and-domains).
+
+## Backups
+
+Back up app data with `oma apps backup`. See [Data and backups](/docs/user/data-and-backups) for setup, schedules and restore.
+
+## Notes on each app
+
+<Accordions>
+<Accordion title="WordPress">
+
+The admin user is `oma-admin`. Set a real admin email at install with `--set WORDPRESS_ADMIN_EMAIL=you@example.com`. Running setup again does not reset passwords, change the site URL or overwrite content.
+
+</Accordion>
+<Accordion title="Ghost">
+
+OMA creates the site owner on a fresh site. Get the owner email and password with `oma apps credentials ghost`. Set `GHOST_ADMIN_EMAIL` to a real address at install if you want staff verification and account recovery mail. Campaigns publish through a separate **OMA Publishing** integration inside Ghost.
+
+</Accordion>
+<Accordion title="Listmonk">
+
+The admin user is `oma-admin`. Installing Listmonk does not set up a mail provider or send mail; add your SMTP settings in **Settings** first. If you change the admin password inside Listmonk, OMA's own check can no longer sign in.
+
+</Accordion>
+<Accordion title="Umami">
+
+The username is `admin`, with a generated password. To track a site, add it in the Umami dashboard and copy its tracking code into your site. For a public site, give Umami an HTTPS domain that visitors can reach. If you change the admin password in the dashboard, OMA's own check can no longer sign in.
+
+</Accordion>
+<Accordion title="Shlink">
+
+Short links and the API share one host, so pick a short public domain before you share links. Links made earlier keep working, but they still show the old domain. Shlink has no dashboard of its own; you can use the hosted Shlink web client with the server URL and the API key from `oma apps credentials shlink`.
+
+</Accordion>
+<Accordion title="OpenScreen">
+
+OpenScreen runs only on Linux amd64 hosts; install refuses other Docker hosts. It has no public address, and you cannot give it a domain or tunnel. Agents reach it through OMA. Finished videos are copied into the agents' saved files. The app's own media volume is not backed up.
+
+</Accordion>
+</Accordions>

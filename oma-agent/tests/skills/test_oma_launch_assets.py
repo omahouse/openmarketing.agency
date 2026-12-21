@@ -299,6 +299,15 @@ def test_ready_refuses_an_incomplete_page_and_a_late_film(tmp_path):
     code, ready = _program(tmp_path, "launch-plan", "ready.py",
                            {**launch, "social": {"campaign": "tidewell-social", "confirmed": True}})
     assert code == 0 and not any("social" in w for w in ready["warns"])
+    # Every running social or community campaign is checked, whatever its name: each one that hasn't answered warns.
+    several = [{"campaign": "tidewell-social", "confirmed": True}, {"campaign": "ana-reddit"},
+               {"campaign": "tidewell-instagram", "confirmed": False}]
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", {**launch, "social": several})
+    unanswered = [w for w in ready["warns"] if "hasn't said what it posts" in w]
+    assert code == 0 and len(unanswered) == 2
+    assert any("ana-reddit" in w for w in unanswered) and any("tidewell-instagram" in w for w in unanswered)
+    code, ready = _program(tmp_path, "launch-plan", "ready.py", {**launch, "social": []})
+    assert code == 0 and any("No campaign posts on the brand's social accounts" in w for w in ready["warns"])
 
 
 def test_desk_switches_to_the_fallback_when_not_featured_after_four_hours(tmp_path):

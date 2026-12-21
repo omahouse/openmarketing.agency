@@ -14,8 +14,9 @@ Input (JSON):
   youtube        true                                     the film goes on YouTube (a running social campaign with YouTube
                                                           uploads it, or the maker does); false when launching without_video
   film_live_at   "2027-01-10T15:00:00Z" | null            when the film's YouTube upload went public
-  social         {"campaign": "adlume-social" | null,     the campaign that posts on the brand's social accounts, and
-                  "confirmed": true}                      whether it answered what it posts for the launch day
+  social         [{"campaign": "adlume-social",          one entry per running social or community campaign, and
+                   "confirmed": true}, ...]               whether it answered what it posts for the launch day
+                                                          (a single {"campaign", "confirmed"} still reads as one entry)
   badge_pr       "ready" | "merged" | "none"
   maker_ready    true                                     the maker confirmed the first four hours and has the run sheet
 
@@ -32,6 +33,12 @@ LIMITS = {"name": 40, "tagline": 60, "description": 500}
 
 def ts(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def social_campaigns(value):
+    """The social campaigns in `social`: a list of {"campaign", "confirmed"}, or one such mapping."""
+    entries = value if isinstance(value, list) else [value or {}]
+    return [e for e in entries if isinstance(e, dict) and e.get("campaign")]
 
 
 def check(inp):
@@ -86,14 +93,15 @@ def check(inp):
         if live_at <= now:
             fails.append("The launch day has passed.")
     if stage == "launch":
-        # Social posts belong to the brand's social campaign: the launch hands it the plan and never waits on it.
-        social = inp.get("social") or {}
-        if not social.get("campaign"):
+        # Social posts belong to the brand's social campaigns: the launch hands them the plan and never waits on them.
+        social = social_campaigns(inp.get("social"))
+        if not social:
             warns.append("No campaign posts on the brand's social accounts: the launch relies on Product Hunt, the "
                          "email and the maker's own network.")
-        elif social.get("confirmed") is not True:
-            warns.append(f"The {social['campaign']} campaign hasn't said what it posts on launch day: ask its team lead "
-                         "with oma-campaign-comms.")
+        for entry in social:
+            if entry.get("confirmed") is not True:
+                warns.append(f"The {entry['campaign']} campaign hasn't said what it posts on launch day: ask its team "
+                             "lead with oma-campaign-comms.")
         if inp.get("maker_ready") is not True:
             fails.append("The maker has not confirmed the first four hours or has no run sheet.")
         if not (page.get("first_comment") or "").strip():

@@ -1,0 +1,99 @@
+---
+title: Data and backups
+description: Where OMA keeps its data, how to back it up, how to back up hosted apps, and how to reset the Console password.
+---
+
+Everything an installation owns lives in the `.oma` folder inside its project folder. OMA creates it as a private folder (mode `0700`) owned by the installing account. Don't loosen its permissions.
+
+## What is in `.oma`
+
+| Path | What it holds |
+| --- | --- |
+| `agent/` | Mutable Agent state: Hermes profiles, profile credential files with your model and tool keys, and workspace records. Brands, playbooks, campaigns and agent records are under `agent/oma/`. |
+| `console/` | The Console's SQLite database and its signing and encryption keys. |
+| `keys/` | Read-only copies of the Gateway and Workspace credentials, mounted into the Console. |
+| `agent-runtime/releases/<version>/` | The Agent code for each installed release. |
+| `catalog-apps/` | Hosted apps and Traefik. App volumes are bind-backed under `catalog-apps/volumes/`. |
+| `logs/` | The supervisor log, `oma-supervisor.log`, and one log per Agent service. |
+| `backups/` | Snapshots taken by `oma install` and `oma upgrade`. See [Upgrade](/docs/user/upgrade#snapshots). |
+| `config.yaml` | Your optional host settings. See [Config reference](/docs/user/config-reference). |
+| `native-install.json` | Settings OMA pinned at install time: the account IDs, ports and, on macOS, the Docker engine. |
+| `oma-native-stack.json` | The installed release. |
+| `compose.native.yaml` | The Docker Compose file OMA generates for the Console. |
+| `boot.log` | Output of the macOS auto-start job, if you turned it on. |
+
+Treat the whole folder as secret. It holds your model key, tool keys and the Console's keys.
+
+The Console image itself is stored in Docker, not in `.oma`.
+
+## Back up an installation
+
+`oma upgrade` takes snapshots, but they sit on the same disk as the installation and only the newest few are kept. Make your own backups too.
+
+To copy a consistent backup, stop OMA first, so nothing writes while you copy:
+
+```sh
+cd ~/oma
+oma stop
+tar -czf ~/oma-backup-$(date +%Y-%m-%d).tar.gz -C ~ oma
+oma start
+```
+
+A full `oma stop` also stops the hosted apps and Traefik, without removing their data. `oma start` brings back the apps that were running.
+
+Store the archive somewhere other than this server, and protect it like a password.
+
+[VERIFY: whether files under `.oma/catalog-apps/volumes/` can be owned by a container user that the OMA account cannot read, which would make a plain `tar` incomplete. If so, back up apps with app backups below.]
+
+[VERIFY: the supported steps to restore a full `.oma` backup on a new host, including whether `oma install` of the same version is needed to load the Console image.]
+
+## Back up hosted apps
+
+Hosted apps have their own backups, made with [restic](https://restic.net/). Set up a repository once, from the project folder:
+
+```sh
+oma apps backup init --repository /path/to/backups
+```
+
+The repository can be a local path or a restic remote such as `s3:`, `sftp:`, `rest:`, `azure:`, `gs:`, `b2:`, `swift:` or `rclone:`. Pass the remote's credentials with `--env-file`. OMA creates the restic password for you and saves it, with the other backup settings, in `.oma/catalog-apps/secrets/backup.env`. Keep a copy of that file somewhere safe. Without the password, you can't read the backups.
+
+Then:
+
+```sh
+oma apps backup run --all          # back up every app now
+oma apps backup run --app wordpress # back up one app
+oma apps backup list                # list snapshots
+oma apps backup check               # check the repository
+oma apps restore wordpress --latest # restore the newest snapshot of one app
+```
+
+`oma apps restore` also takes `--snapshot <id>` to restore a given snapshot, and `--with-config` to restore the app's configuration too.
+
+Once a repository is set up, OMA also backs up an app before changes to it, such as an update or a restore. App updates and restores refuse to run until a repository is set up.
+
+The app manager can also install scheduled jobs, including a nightly backup of all apps followed by a repository check:
+
+```sh
+oma apps schedule install
+oma apps schedule status
+```
+
+[VERIFY: whether `oma apps schedule` is supported for an installed stack, where it writes its timers, and whether its `update-check` job can apply app updates.] See [Apps](/docs/user/apps) for the rest of the app commands.
+
+## Reset the Console password
+
+An installation has a single Console account. If you lose its password, set a new one from the host. The Console must be running.
+
+```sh
+oma reset-password
+```
+
+It asks for the new password twice. To pass it from a script, pipe one line into `oma reset-password --password-stdin`.
+
+The password needs at least 10 characters and no more than 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol. Resetting signs out every existing session.
+
+If no account exists yet, the command stops with `This Console installation has no owner yet. Use oma register.` See [Hosting modes](/docs/user/hosting-modes) for creating the account from the host.
+
+## Data that uninstall keeps
+
+`oma uninstall` keeps all of `.oma`, plus app containers, volumes and images. See [Uninstall](/docs/user/install#uninstall).

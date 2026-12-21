@@ -10,6 +10,7 @@ import { DeploymentId } from './app-manager/schemas';
 import { AppBridgeError, type AppPreview, type AppRequest } from './host-app-manager';
 import { changeDomains, confirmDomainAccess, listDomains, type DomainChange } from './app-manager/apps/domains';
 import { changeConfig, readConfig, type ConfigChange } from './app-manager/apps/config';
+import { tunnel } from './app-manager/tunnel';
 
 const revision = (state: unknown) => createHash('sha256').update(JSON.stringify(state)).digest('hex');
 function check(ok: unknown, kind: AppBridgeError['kind']): asserts ok {
@@ -82,6 +83,7 @@ async function prepare(ctx: Context, input: AppRequest): Promise<Prepared> {
   check(app?.deployment_id === input.deployment_id, 'stale');
   if (input.action === 'remove') check(!(await ctx.apps()).some(other => Object.values(other.links).includes(app_id)), 'bound');
   const steps = input.action === 'remove' ? ['Verify no active campaign bindings', 'Remove app containers and routes', 'Keep app data volumes']
+    : input.action === 'tunnel' ? ['Start a temporary public HTTPS address (Cloudflare Quick Tunnel)', 'Set it as the app\'s public URL and verify the app']
     : [`${input.action[0].toUpperCase()}${input.action.slice(1)} app services`];
   return { steps, instance: instance_id, revision: revision([instance_id, input]) };
 }
@@ -129,6 +131,7 @@ export function createAppOperations(context: () => Context, guard: (target: Depl
         const fresh = await prepare(ctx, input);
         check(fresh.revision === expected.revision, 'stale');
         if (input.action === 'init') { await init(ctx, {}, report); return; }
+        if (input.action === 'tunnel') { await tunnel(ctx, input.app_id); return; }
         const instance_id = fresh.instance!;
         await perform(ctx, input.action === 'install' ? { ...input, instance_id, revision: expected.revision }
           : { ...input, instance_id }, { beforeRemove: guard, report });

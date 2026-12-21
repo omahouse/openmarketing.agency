@@ -246,3 +246,27 @@ test('sync can replay an initial ingress PUT that never committed', async () => 
   expect(state.ingress).toEqual([{ service: 'http_status:404' }]);
   expect(state.ingressPending).toBeUndefined();
 });
+
+test('zones lists only active zones with their accounts, by name; taken counts every record OMA does not own', async () => {
+  const { client } = fixture((_method, url) => {
+    if (url.pathname === '/zones') return success([
+      { id: zoneId, name: 'Example.com.', status: 'active', account: { id: accountId } },
+      { id: 'd'.repeat(32), name: 'another.test', status: 'active', account: { id: accountId } },
+      { id: 'e'.repeat(32), name: 'pending.test', status: 'pending', account: { id: accountId } },
+      { id: 'bad', name: 'broken.test', status: 'active', account: { id: accountId } },
+    ], { page: 1, per_page: 100, total_pages: 1 });
+    const name = url.searchParams.get('name.exact');
+    if (name === 'news.example.com') return success([{ id: 'f'.repeat(32), name, type: 'A', content: '192.0.2.1' }]);
+    if (name === 'blog.example.com') return success([{ ...managedDns, name }]);
+    if (name === 'mail.example.com') return success([{ id: 'f'.repeat(32), name, type: 'MX', content: 'mx.example.com' }]);
+    return success([]);
+  });
+  expect(await client.zones()).toEqual([
+    { id: 'd'.repeat(32), name: 'another.test', accountId },
+    { id: zoneId, name: 'example.com', accountId },
+  ]);
+  expect(await client.taken(ownership(), 'news.example.com')).toBe(true);
+  expect(await client.taken(ownership(), 'blog.example.com')).toBe(false);
+  expect(await client.taken(ownership(), 'mail.example.com')).toBe(true);
+  expect(await client.taken(ownership(), 'stats.example.com')).toBe(false);
+});

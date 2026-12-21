@@ -1,0 +1,10 @@
+/* The web address steps, in the Home dialog after onboarding and in Settings → Hosting. */
+
+.web-address { display: flex; flex-direction: column; gap: 10px; }
+.web-address ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.web-address p { margin: 0; }
+
+.web-address-warning { display: flex; gap: 8px; align-items: flex-start; }
+
+.web-address li > .claude-command { margin-top: 6px; }
+.web-address code { font-family: var(--font-mono, ui-monospace, monospace); }

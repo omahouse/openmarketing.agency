@@ -1,0 +1,175 @@
+---
+title: Config reference
+description: Every key in .oma/config.yaml, with its default, its rules and how to apply a change.
+---
+
+`.oma/config.yaml` holds the host settings for one OMA installation: Console address and sign-up, public ingress, incident monitoring and ports. It holds no secrets. This page lists every key the CLI accepts.
+
+## The file
+
+- **Location:** `.oma/config.yaml` inside your installation directory.
+- **Created by:** `oma install`, as an empty file (`{}`) with mode `0600`, if the file doesn't exist yet.
+- **Written by:** you, and by OMA when you change hosting in **Settings → Hosting** or with `oma hosting setup`, `oma tunnel setup`, `oma ingress setup`, `oma console provision` or `oma console domain set`. When OMA saves the file, it writes it fresh, so your comments are lost.
+- **Example:** [config.example.yaml](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/config.example.yaml) in the repository lists the common keys with their defaults.
+
+Leave out any key to use its default. An empty file is valid.
+
+### File rules
+
+OMA refuses to read the file unless all of these hold:
+
+- It is a regular file, not a symlink, with one hard link.
+- It is owned by the account that runs `oma` (root for an administrator-managed install), and neither the file nor `.oma` is writable by group or others.
+- It is at most 64 KiB.
+- It is one YAML mapping, without anchors, aliases or duplicate keys.
+- Every key is one listed on this page. Unknown keys are an error.
+
+Errors name the key but never repeat its value, for example `Invalid .oma/config.yaml (ingress.acmeEmail): An ACME email is required for direct HTTPS.`
+
+<Callout type="warn">
+Never put passwords, API keys, connector tokens, enrollment tokens or cloud IDs in this file. Model and tool credentials belong in the Console. Tunnel tokens go through standard input to the CLI.
+</Callout>
+
+### Apply a change
+
+Hosting changes made with **Settings → Hosting** or `oma hosting setup --apply` are applied for you.
+
+After you edit the file by hand, apply it from the installation directory:
+
+```sh
+oma stop
+oma reconfigure
+oma start
+```
+
+`oma restart` keeps using the settings that were last applied; it does not read your edits. For an administrator-managed install, run these as `sudo /usr/local/bin/oma ...`. See [`oma reconfigure`](/docs/user/cli-reference#oma-reconfigure).
+
+## console
+
+Settings for the Console web app.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `console.url` | Origin | `http://localhost:` followed by `ports.console` | The Console's address. An HTTP or HTTPS origin with a hostname and optional port, and no path, credentials, query or fragment. |
+| `console.cookieSecure` | Boolean | `true` for an HTTPS `url`, else `false` | Mark session cookies as secure. Can't be `false` with an HTTPS `url`. |
+| `console.registrationEnabled` | Boolean | `true` | Allow sign-up on the web. Only honored in `local` mode: every other mode closes web sign-up. Use `oma register` to create the first owner. |
+| `console.docsEnabled` | Boolean | `true` in `local` mode, `false` in other modes | Serve the Console's API docs. An explicit `true` is honored in public modes. |
+| `console.corsOrigins` | List of origins | `[]` | Extra browser origins allowed to call the Console. You don't need this to connect a domain. |
+| `console.platformManaged` | Boolean | Not set | Set by OMA when a managed hosting controller provisions the Console. Don't set or remove it yourself. |
+
+## ingress
+
+How the Console and catalog apps are reached. Read [Hosting modes](/docs/user/hosting-modes) first; `oma hosting setup` writes these keys for you.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `ingress.mode` | `local`, `direct`, `external`, `tunnel` or `public-http` | `local` | The hosting mode. Both Cloudflare tunnel modes, including managed tunnel, are saved as `tunnel`. |
+| `ingress.bindAddress` | IPv4 address | `0.0.0.0` in `direct` mode, else `127.0.0.1` | Address the shared ingress listens on. |
+| `ingress.httpPort` | Port, 1 to 65535 | See below | HTTP listener port. |
+| `ingress.httpsPort` | Port, 1 to 65535 | `443` | HTTPS listener port, used in `direct` mode. |
+| `ingress.privatePort` | Port, 1 to 65535 | `8090` | Private listener for catalog app routes. Always on loopback. |
+| `ingress.acmeEmail` | Email | Not set | Contact email for Let's Encrypt certificates. `direct` mode only. |
+| `ingress.trustedProxyIps` | List of IPs or CIDRs | Not set | Addresses of your reverse proxy, as the actual connecting peers. `external` mode only. A CIDR needs a mask from 1 to 32 (IPv4) or 1 to 128 (IPv6), so `/0` is refused. |
+
+`ingress.httpPort` defaults to:
+
+- `80` in `direct` mode.
+- `8080` in `external` mode with an HTTPS `console.url`, or when `bindAddress` is not `127.0.0.1`.
+- Otherwise the value of `ports.console`, so the Console and the HTTP listener share one loopback port.
+
+When you set up a public mode with `oma hosting setup`, OMA saves an explicit `httpPort` (`8080` unless you pass `--http-port`).
+
+### Rules for each mode
+
+| Mode | Rules |
+| --- | --- |
+| `local` | `bindAddress`, if set, must be `127.0.0.1`. |
+| `direct` | `console.url` must be a public HTTPS origin. `acmeEmail` is required. `bindAddress` must not be loopback. |
+| `external` | With an HTTPS `console.url`, `trustedProxyIps` is required and `httpPort` must differ from `ports.console`. |
+| `tunnel` | `console.url` must be a public HTTPS origin. `bindAddress`, if set, must be `127.0.0.1`. |
+| `public-http` | `console.url` must be a non-loopback IPv4 HTTP origin, such as `http://203.0.113.10:3000`. Set `console.registrationEnabled: false`. Don't set `console.cookieSecure: true`, `bindAddress` or `httpPort`: the public listener comes from the URL. |
+
+In every mode, `acmeEmail` is refused outside `direct` and `trustedProxyIps` is refused outside `external`. An HTTPS `console.url` needs `direct`, `external` or `tunnel` mode. See [Ingress and domains](/docs/user/ingress-and-domains).
+
+## hosting
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `hosting.trustedProvisioningUrl` | HTTPS origin | Not set | The hosting controller you trust. Required only to enroll in a managed hosting controller from the private Console. Use the origin only, such as `https://hosting.example.com`, with no path. |
+
+Don't put connector or enrollment tokens here. See [Managed tunnel](/docs/user/managed-tunnel).
+
+## maintenance
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `maintenance.incidentMonitoring` | Boolean | `true` | Detect and record incidents. `false` pauses detection and delivery without deleting history. |
+
+This is separate from the Maintenance agent switch, which you change with `oma maintenance enable` or `disable` and which is stored in `.oma/maintenance.json`. See [Incidents and maintenance](/docs/user/incidents-and-maintenance).
+
+## ports
+
+Ports for OMA's own services. Each must be from 1024 to 65535, and all must be different. Change them when you run more than one installation on a host.
+
+| Key | Default | Service |
+| --- | --- | --- |
+| `ports.console` | `3000` | Console on loopback, also the private recovery address. |
+| `ports.consoleBackend` | `13000` | Private Next.js backend behind the ingress. |
+| `ports.gateway` | `18642` | Agent Gateway API. |
+| `ports.workspace` | `18643` | Workspace API. |
+| `ports.dashboard` | `19119` | Kanban dashboard. |
+| `ports.appManager` | `8644` | Host app manager. |
+| `ports.camofox` | `9377` | Optional Camofox browser, loopback only. Camofox also uses the next port (`9378` by default) for its browser screen. |
+
+The ingress ports (`ingress.httpPort`, `ingress.httpsPort` in `direct` mode, `ingress.privatePort`) must not clash with these. The only exception is the shared loopback HTTP and Console port in `local` mode.
+
+To change `ports.camofox`, apply it with `oma reconfigure` before you enable or disable Camofox.
+
+## Full example
+
+This is the repository's `config.example.yaml`. Its first comment says `sudo oma hosting setup`; on a stack owned by your own account, run `oma hosting setup` without `sudo`. Use `sudo /usr/local/bin/oma` only for an administrator-managed install.
+
+```yaml
+# Optional: copy to .oma/config.yaml in the installation directory as its owner.
+# Omit settings to use defaults. For public hosting use `sudo oma hosting setup --help`.
+# Never put credentials or cloud/provider IDs managed by OMA in this file.
+console:
+  # url: http://localhost:3000  # Defaults to http://localhost:<ports.console>.
+  # cookieSecure: false        # Defaults to true on HTTPS and false on HTTP.
+  registrationEnabled: true   # Local mode only; every public ingress mode closes web signup (use oma register).
+  # docsEnabled: true        # Defaults to true locally and false in public modes.
+  corsOrigins: []             # Additional browser origins, not needed to connect a domain.
+ingress:
+  mode: local                 # local, direct (ACME), external (operator proxy), tunnel, or public-http (CLI setup).
+  # bindAddress: 127.0.0.1    # Loopback except direct mode defaults to 0.0.0.0.
+  # httpPort: 3000            # Defaults to ports.console on loopback, 80 for direct, otherwise 8080.
+  # httpsPort: 443            # Used for direct HTTPS.
+  privatePort: 8090           # Private catalog listener, always loopback.
+  # acmeEmail: ops@example.com            # Direct mode only; requires a public HTTPS console.url.
+  # trustedProxyIps: [192.0.2.10/32]     # External HTTPS only: actual socket peers, never /0.
+# Required only when enrolling through the private Console. Pin the HTTPS origin
+# of a controller you trust. Do not put connector or enrollment tokens here.
+# hosting:
+#   trustedProvisioningUrl: https://hosting.example.com
+maintenance:
+  incidentMonitoring: true   # False pauses detection/delivery without deleting history.
+ports:
+  console: 3000              # Loopback Console recovery listener.
+  consoleBackend: 13000      # Private Next.js backend.
+  gateway: 18642
+  workspace: 18643
+  dashboard: 19119
+  appManager: 8644
+  camofox: 9377              # Optional browser sidecar, loopback only.
+```
+
+## Settings kept elsewhere
+
+| Setting | Where | Change it with |
+| --- | --- | --- |
+| Maintenance agent on or off | `.oma/maintenance.json` | `oma maintenance enable` or `disable` |
+| Console edit access for hosting and app domains | `.oma/console-edit-policy.json` | `oma console set` |
+| Model, tool and chat credentials | Agent profiles under `.oma/agent` | The Console. See [Models and tools](/docs/user/models-and-tools). |
+| Agent process settings, such as `OMA_FIRST_POST_MAX_DAYS` | `.oma/agent/.env` | See [Environment variables](/docs/user/environment-variables). |
+
+The old stack `.env` file and shell variables for these settings are no longer read. Other files named `config.yaml` under `.oma/agent` belong to the Agent (brand, campaigns, chat alerts) and are not covered here.

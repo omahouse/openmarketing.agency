@@ -1,4 +1,4 @@
-.PHONY: dev dev-native dev-background dev-console dev-clean reconfigure clean-docker clean-docker-dry-run dev-install _dev-cli _dev-image build-cli build-agent build-native-agent build-console oma-alias
+.PHONY: dev dev-native dev-background dev-console dev-clean reconfigure clean-docker clean-docker-dry-run dev-install _dev-cli _dev-image build-cli build-agent build-native-agent build-console oma-alias docs-dev docs-build
 compose = docker compose --project-directory .
 dev_cli = $${OMA_BIN:-$$(pwd -P)/oma-cli/dist/oma}
 
@@ -70,6 +70,14 @@ endif
 
 clean-docker-dry-run:
 	@bun oma/clean-docker.ts --dry-run
+
+# Run the documentation site (oma-docs) with live reload on http://localhost:3100.
+docs-dev:
+	cd oma-docs && bun install --frozen-lockfile && bun run dev --port 3100
+
+# Build the static documentation site into oma-docs/out.
+docs-build:
+	cd oma-docs && bun install --frozen-lockfile && bun run build
 
 # Start only the console with live reload and data in OMA_CONSOLE_DATA (default: .oma/console-only).
 dev-console:

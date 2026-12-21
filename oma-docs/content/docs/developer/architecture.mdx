@@ -1,0 +1,114 @@
+---
+title: Architecture
+description: How the CLI, Console, Agent and optional services fit together at run time, and where each kind of data lives.
+---
+
+This page gives the big picture for contributors. The full request flows, with sequence diagrams, are in [`docs/architecture.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/docs/architecture.md). For the folders behind each part, see [Repository layout](/docs/developer/repository-layout).
+
+## System map
+
+The `oma` CLI runs on the host. It starts the OMA Agent as native processes under its own supervisor, and it generates a Docker Compose file for the Console and the optional Camofox browser. The Console never gets the Docker socket. Only the host side touches Docker.
+
+```text
+ Browser                         External API client
+    │ port 3000, session cookie      │ /api/v1, bearer token
+    ▼                                ▼
+┌──────────────────────── host (one oma installation) ────────────────────────┐
+│                                                                             │
+│  Traefik ingress ──► Console container (Next.js)                            │
+│                        pages, server actions, /api/v1                       │
+│                        Console SQLite (.oma/console)                        │
+│                          │                │                │                │
+│          workspace key   │   gateway key  │  app-manager   │                │
+│                          ▼                ▼  key           ▼                │
+│  OMA Agent (native, supervised by oma)          Host app manager            │
+│    Workspace API  :18643  config, sync,         catalog apps (WordPress,    │
+│                           lifecycle, records    Ghost, Listmonk, ...)       │
+│    Gateway (Runs) :18642  start and track runs  behind Traefik              │
+│    Kanban         :19119  task boards                                       │
+│    Hermes profiles, cron, Kanban data (.oma/agent = HERMES_HOME)            │
+│          │                                                                  │
+│          ├──► Camofox browser (optional container, loopback :9377)          │
+│          │                                                                  │
+└──────────┼──────────────────────────────────────────────────────────────────┘
+           ├──► Model provider (inference)
+           └──► Composio, External MCP servers (tools)
+```
+
+The parts:
+
+- **CLI and supervisor** (`oma-cli/`). Installs and upgrades the stack, starts and stops it, supervises the native Agent workers, runs health checks and records incidents, and manages catalog apps. See [`native-stack.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/native-stack.ts) and [`native-compose.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/native-compose.ts).
+- **Console** (`oma-console/`). A Next.js app in Docker. It renders the UI, holds sign-in sessions, and calls the Agent from the server side. It keeps only app-owned data, such as the account and sessions, in SQLite. It holds no model keys.
+- **OMA Agent** (`oma-agent/`). A fork of Hermes Agent that runs as a native process under the installing account. Each campaign role is a Hermes profile. Each campaign has its own Kanban board. The Agent owns the brand, playbook, campaigns, agent records, publications, schedules and run state.
+- **Camofox** (optional). A browser container that agents use for sites with no API. It is off by default.
+- **Catalog apps**. WordPress, Ghost, Listmonk, Umami, Shlink and OpenScreen, installed by the host app manager behind the shared Traefik ingress.
+
+## Ports
+
+These are the defaults. Operators can change them under `ports:` in `.oma/config.yaml` (see [`config.example.yaml`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/config.example.yaml)).
+
+| Port | Service | Notes |
+| --- | --- | --- |
+| `3000` | Console | `ports.console`. In local mode the loopback ingress listens here. |
+| `13000` | Console backend | `ports.consoleBackend`, the private Next.js listener behind the ingress. |
+| `18642` | Agent Gateway (Runs API) | `ports.gateway`. Chat runs, events, clarifications, tool approvals. |
+| `18643` | Agent Workspace API | `ports.workspace`. Private; stays on loopback. |
+| `19119` | Kanban | `ports.dashboard`. Headless Kanban; stays on loopback. |
+| `8644` | Host app manager | `ports.appManager`. |
+| `8090` | Private catalog listener | `ingress.privatePort`, always loopback. |
+| `9377` | Camofox | Loopback only, when Camofox is enabled. Its screen view uses the next port. |
+
+## How the Console reaches the Agent
+
+The Console's server code calls the Agent over HTTP. The browser never talks to the Agent directly and never sees the service keys.
+
+| Console variable | Points to | Key file in the container |
+| --- | --- | --- |
+| `OMA_WORKSPACE_URL` | Workspace API | `/run/oma-keys/workspace.key` |
+| `OMA_AGENT_URL` | Gateway | `/run/oma-keys/gateway.key` |
+| `OMA_APP_MANAGER_URL` | Host app manager | `/run/oma-keys/app-manager.key` |
+
+The CLI writes the keys to `.oma/keys/` and mounts each one read-only into the Console under `/run/oma-keys/`. The Console sees no other Agent state.
+
+On Linux the Console container uses host networking and calls the Agent on `127.0.0.1`. On macOS the Agent runs as a macOS process and Docker's containers run in a VM, so the Console calls it through `host.docker.internal`.
+
+## Where data lives
+
+All data for one installation is under its `.oma/` folder. In a dev checkout that is `.oma/` at the repository root.
+
+| Data | Source of truth |
+| --- | --- |
+| Account, sessions, setup flag, project answers | Console SQLite, `.oma/console/` (mounted at `/app/data`). Console-only dev uses `.oma/console-only/`. |
+| Generic MCP integration records from the versioned API | Console SQLite. Submitted credentials are encrypted at rest. |
+| Brand, playbook, campaigns, authored agent records | `.oma/agent/oma/`: `brand/config.yaml`, `playbook/config.yaml`, `campaigns/<id>/config.yaml`, `agents/<id>/config.yaml`. |
+| Owner's campaign instructions | `.oma/agent/oma/campaigns/<id>/instructions.md`, written only through the Workspace API. |
+| Effective model and tool settings, model credentials, schedules, Kanban, run state | Native Hermes state in `.oma/agent/` (`HERMES_HOME`). Agent YAML stores credential references; profile credential files store the values. |
+| Workspace and campaign chats | Hermes sessions in the Agent. |
+| Service credentials | `.oma/keys/`. |
+
+Keep Agent-owned data in the Agent and read it through its APIs. Do not add a second copy in the Console database.
+
+## Main flows
+
+Each flow below is drawn step by step in `docs/architecture.md`.
+
+- **Sign-in and agent setup.** Sign-in runs in the Console's identity service and sets an HTTP-only cookie. On first sign-in the user enters a model provider and key. The Console saves the settings through the Workspace API, then syncs the `default` and `maintenance` agents. The key travels only in those private sync requests and is stored in Hermes profile credentials.
+- **Project setup.** The user submits a website or GitHub link at `/onboarding`. The Workspace API creates research cards on a Kanban board. The Console polls the board until the plan is ready, and the user confirms it. New campaigns are installed paused.
+- **Campaign save, sync, deploy and start.** Each change goes through the Workspace API with the revision the Console last read. A stale revision returns `409`. Running campaigns are paused before an edit and resumed after a successful sync.
+- **Chat.** The Console starts runs on the Gateway, streams events and transcripts, and posts clarification answers and tool approvals back to the run.
+- **Publication approval.** The Console shows previews from the Agent's publication store. Approving sends the exact revision the user saw. The campaign's publisher then publishes it, reads it back and records the URL.
+- **Apps.** The Console's Apps page and `oma apps` use the same host app manager. The Console reaches it through an authenticated loopback bridge, not the Docker socket.
+
+## Code to read first
+
+| Topic | Files |
+| --- | --- |
+| Sign-in and sessions | [`app/actions/auth.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-console/app/actions/auth.ts), [`lib/dal.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-console/lib/dal.ts) |
+| Console calls to the Workspace API | [`lib/server/agent-workspace.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-console/lib/server/agent-workspace.ts) |
+| Console calls to the Gateway | [`lib/server/agent-chat.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-console/lib/server/agent-chat.ts) |
+| Workspace API routes | [`hermes_cli/oma_workspace/server.py`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/hermes_cli/oma_workspace/server.py) |
+| Chat delivery in the Agent | [`gateway/oma_chat_delivery.py`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/gateway/oma_chat_delivery.py) |
+| Host app manager | [`src/host-app-manager.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/host-app-manager.ts), [`lib/server/apps-http.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-console/lib/server/apps-http.ts) |
+| Generated Compose | [`src/native-compose.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/native-compose.ts) |
+
+When the stack is running, the Console serves its public API reference at `http://localhost:3000/docs` (on by default in local mode).

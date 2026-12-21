@@ -1,0 +1,179 @@
+---
+title: Docs site
+description: How this documentation site is built, how to add a page, and the rules every page follows.
+---
+
+These docs live in [`oma-docs/`](https://github.com/openmarketing-agency/openmarketing.agency/tree/main/oma-docs). The site is built with [Fumadocs](https://fumadocs.dev) on Next.js and exported as static files, so it needs no server.
+
+## Run and build
+
+From the repository root:
+
+```sh
+make docs-dev     # live reload on http://localhost:3100
+make docs-build   # static site in oma-docs/out
+```
+
+Both targets run `bun install --frozen-lockfile` first. `make docs-dev` then runs `bun run dev --port 3100`; `make docs-build` runs `bun run build`.
+
+From `oma-docs/`, the package scripts are:
+
+| Script | Runs | Use |
+| --- | --- | --- |
+| `bun run dev` | `next dev` | Live preview while you write. |
+| `bun run build` | `next build` | Writes the static site to `out/`. |
+| `bun run start` | `serve out` | Serves the built `out/` folder. |
+| `bun run types:check` | `next typegen && tsc --noEmit` | Type-checks the app code. |
+
+`next.config.mjs` sets `output: 'export'`, which is what makes the build static.
+
+## Deploy
+
+The [OMA Docs workflow](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/.github/workflows/docs.yml) builds the site and deploys `out/` to Cloudflare Pages with Wrangler:
+
+| Trigger | What happens |
+| --- | --- |
+| Pull request that changes `oma-docs/` | Runs `types:check` and `build`. Nothing is deployed. |
+| Push to `main` that changes `oma-docs/` | Builds and deploys to production. |
+| Manual run (**Run workflow**) | Builds and deploys the chosen branch. Any branch other than `main` gets a preview deployment. |
+
+The deploy job needs these repository settings:
+
+| Setting | Kind | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Secret | An API token with the **Account › Cloudflare Pages › Edit** permission. |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable or secret | The Cloudflare account ID. If it is not set, `R2_ACCOUNT_ID` is used. |
+| `CLOUDFLARE_PAGES_PROJECT` | Secret or variable, optional | The Pages project name. Defaults to `oma-docs`. |
+
+If the Pages project does not exist, the first deploy creates it, with `main` as its production branch.
+
+## Where things are
+
+| Path | What it is |
+| --- | --- |
+| `content/docs/index.mdx` | The `/docs` landing page. |
+| `content/docs/user/` | The user guide. |
+| `content/docs/developer/` | The developer guide. |
+| `content/docs/*/meta.json` | Sidebar title, order and separators for each folder. |
+| `lib/source.ts` | Loads `content/docs` with `fumadocs-mdx` and renders the LLM text files. |
+| `lib/shared.ts` | Site name, the `/docs` route, and the GitHub repository used for "view on GitHub" links. |
+| `components/mdx.tsx` | The MDX components every page can use. |
+| `app/api/search/route.ts` | Builds the static search index (Orama). |
+| `app/llms.txt`, `app/llms-full.txt`, `app/llms.mdx` | Plain-text copies of the docs for LLMs. |
+
+The user and developer folders have `"root": true` in their `meta.json`, so each shows as its own tab with its own sidebar.
+
+### Search and LLM files
+
+Search runs in the browser from a static index that the build writes. There is no search server.
+
+The build also writes `/llms.txt` (an index of pages), `/llms-full.txt` (every page as text), and a Markdown copy of each page under `/llms.mdx/docs/<path>.md`. You do not need to do anything for a new page to appear in them.
+
+## Add a page
+
+<Steps>
+<Step>
+
+### Create the file
+
+Add an `.mdx` file in `content/docs/user/` or `content/docs/developer/`. The file name becomes the URL: `developer/writing-plays.mdx` is `/docs/developer/writing-plays`. An `index.mdx` is the folder's own URL.
+
+</Step>
+<Step>
+
+### Add it to the sidebar
+
+Add the file name, without `.mdx`, to `pages` in the folder's `meta.json`, where it should appear:
+
+```json
+{
+  "title": "Developer guide",
+  "root": true,
+  "pages": [
+    "index",
+    "---Ship---",
+    "releases",
+    "packages",
+    "docs-site"
+  ]
+}
+```
+
+An entry like `"---Ship---"` is a separator with a label. Fumadocs' rules for `meta.json` are in [Page conventions](https://fumadocs.dev/docs/next/page-conventions.md).
+
+</Step>
+<Step>
+
+### Check it
+
+Run `make docs-dev` and open the page. Before you open a pull request, run `make docs-build`: it fails on MDX syntax errors. Run `bun run types:check` in `oma-docs/` if you changed code in `app/`, `lib/` or `components/`.
+
+</Step>
+</Steps>
+
+## Write a page
+
+### Frontmatter
+
+Every page starts with YAML frontmatter that has a `title` and a one-sentence `description`:
+
+```yaml
+---
+title: Releases
+description: How the OMA stack and the oma CLI are versioned, built and published from tags.
+---
+```
+
+The site shows the title and description at the top of the page. Do not repeat the title as an `#` heading. Start the body with prose or `##` headings.
+
+### Style
+
+- Write plainly, like the root [README](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/README.md): short sentences, common words, no marketing language.
+- Write for the reader of that guide. The user guide is for a person who self-hosts and uses OMA and may not be a developer. The developer guide is for someone who changes this repository.
+- Use sentence case for headings. Address the reader as "you" and use imperatives for steps.
+- Give each page one job. When another page owns a fact, link to it instead of copying it.
+
+### Ground every fact
+
+Take every command, flag, path, default, port, environment variable and version from the code, or from running a safe command such as `oma --help`. The existing Markdown in `docs/` and the READMEs is useful, but it can be out of date. When it disagrees with the code, follow the code.
+
+If you cannot check a fact, do not guess. Write `[VERIFY: what to check]` in the text, and list it in your pull request so a reviewer can resolve it. Do not merge a page that still has a `[VERIFY]` marker.
+
+### MDX syntax
+
+MDX is Markdown plus JSX, so some characters mean something outside code:
+
+- `<`, `>`, `{` and `}` in prose start JSX or expressions. Put things like `<app>`, `<play-id>` or `{audience}` in code spans, or escape them.
+- HTML comments do not work. Use `{/* comment */}` if you need one.
+- Mermaid diagrams are not set up. Use a `text` code block or a table.
+- Give every fenced code block a language, such as `sh`, `yaml`, `json`, `ts` or `text`.
+
+### Components
+
+These work in any page without an import. Use them sparingly; plain Markdown is usually enough.
+
+| Component | Use |
+| --- | --- |
+| `Callout` | A note that must stand out. `type` is `info`, `warn` or `error`. |
+| `Cards`, `Card` | Links to other pages, with `title` and `href`. |
+| `Steps`, `Step` | A numbered procedure. |
+| `Tabs`, `Tab` | The same task on different systems, for example `items={['Linux', 'macOS']}` and a `Tab` with each `value`. |
+| `Accordions`, `Accordion` | Optional detail, with a `title`. |
+
+`Callout`, `Cards` and `Card` come from the Fumadocs defaults. `Steps`, `Tabs` and `Accordions` are added in `components/mdx.tsx`. To add another component, register it there.
+
+```mdx
+<Callout type="warn">
+Stop OMA before you run this.
+</Callout>
+```
+
+### Links
+
+- Link to other docs pages with absolute paths: `/docs/user/install`, or `/docs/user/install#use-a-dedicated-account` for a heading. A heading's anchor is its text in lowercase, with spaces turned into hyphens.
+- Link to files in the repository with full GitHub URLs: `https://github.com/openmarketing-agency/openmarketing.agency/blob/main/<path>`.
+- Check that the heading you link to exists. Headings change when pages are edited.
+
+## Fumadocs reference
+
+Fumadocs changes between versions. `oma-docs/AGENTS.md` lists the Fumadocs pages to read before you change the site itself: [writing pages](https://fumadocs.dev/docs/next/markdown.md), [page conventions](https://fumadocs.dev/docs/next/page-conventions.md), [customizing the UI](https://fumadocs.dev/docs/next/guides/customize-ui.md), [theme](https://fumadocs.dev/docs/ui/theme.md) and [upgrading](https://fumadocs.dev/docs/next/upgrade.md). The full list is at [fumadocs.dev/llms.txt](https://fumadocs.dev/llms.txt).

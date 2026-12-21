@@ -35,7 +35,7 @@ Kinds are explained in `references/social-publishing.md`. A `finish` with `next_
 | What happens | Kind | What to do |
 |---|---|---|
 | 403 `insufficient_scope` for a scope the standard sign-in doesn't grant (such as `modconfig`) | not allowed | Hand it to a person or skip it; never ask for a reconnect with that scope |
-| "You're doing that too much, try again in N minutes" | wait | `retry` after N minutes |
+| "You're doing that too much, try again in N minutes", "take an N-minute break between comments" | wait | `retry` with `retry_at` N minutes ahead; OMA waits longer by itself. Reddit asks this of a new or low-karma account even hours after its last comment |
 | Removed by AutoModerator or moderators (check the post is visible when logged out) | content | Finish with `next_step: revise`; don't repost |
 | Karma, age or flair requirement not met | setup | Finish with the error and pick another subreddit |
 | The account is banned or suspended | setup | Finish with `next_step: reconnect`; stop all Reddit work |

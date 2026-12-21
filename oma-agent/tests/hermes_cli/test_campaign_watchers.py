@@ -194,6 +194,50 @@ def test_a_run_that_works_between_two_failures_queues_no_repair_card(home, inbox
     assert _failed_runs(home, "listmonk") == 1 and _tasks(home) == []
 
 
+def test_a_recorded_outage_waits_for_its_reset_without_a_new_repair_card(home, inbox, monkeypatch):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    hidden = "Access forbidden. You may not have permission to view these comments."
+    _inbox(inbox[1], HISTORY, fault=hidden)
+    assert [watchers.run_due(home, "news", force=True).get("repair_card") for _ in range(2)][1]
+    [(card, _)] = _tasks(home)
+    assert "activity-watcher-wait news <tool> --until" in card.body
+    now = watchers._now()
+    for until, problem in ((now - timedelta(minutes=1), "after now"), (now + timedelta(hours=49), "48 hours"),
+                           ("tomorrow", "ISO 8601"), ((now + timedelta(hours=8)).replace(tzinfo=None), "UTC offset")):
+        with pytest.raises(watchers.WatcherError, match=problem):
+            watchers.wait_watcher(home, "news", "listmonk", getattr(until, "isoformat", lambda: until)(),
+                                  "YouTube's daily quota is used up.")
+    reset = (now + timedelta(hours=30)).replace(microsecond=0)
+    waited = watchers.wait_watcher(home, "news", "listmonk", reset.isoformat(), "The daily API quota is used up.")
+    assert waited["waiting_until"] == reset.isoformat()
+    [listed] = [item for item in watchers.watcher_status(home, "news")["watchers"] if item["tool"] == "listmonk"]
+    assert listed["state"] == "waiting" and listed["waiting"]["reason"] == "The daily API quota is used up."
+    assert watchers.run_due(home, "news") is None  # Not due before the reset.
+    # A new day's failure during the outage opens no second card.
+    monkeypatch.setattr(watchers, "_now", lambda: now + timedelta(days=1))
+    result = watchers.run_due(home, "news", force=True)
+    assert result["failed"][0]["known_outage"] and "repair_card" not in result
+    assert len(_tasks(home)) == 1
+    # Still failing after the reset: the diagnosis was wrong, so it asks for a repair again.
+    monkeypatch.setattr(watchers, "_now", lambda: reset + timedelta(minutes=1))
+    after = watchers.run_due(home, "news")
+    assert after["repair_card"] and not after["failed"][0]["known_outage"]
+    assert len(_tasks(home)) == 2
+
+
+def test_a_run_that_works_ends_a_recorded_outage(home, inbox):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    with pytest.raises(watchers.WatcherError, match="tested watcher"):
+        watchers.wait_watcher(home, "news", "google-analytics", (watchers._now() + timedelta(hours=1)).isoformat(),
+                              "Quota.")
+    watchers.wait_watcher(home, "news", "listmonk", (watchers._now() + timedelta(hours=1)).isoformat(), "Quota.")
+    assert watchers.run_due(home, "news", force=True)["failed"] == []
+    status = json.loads((home / "oma/campaigns/news/watchers/status.json").read_text())["listmonk"]
+    assert "waiting" not in status and status["last_ok"] is True
+
+
 def test_setup_cards_follow_the_connected_tools(home):
     assert watchers.queue_setup(home, "news", ask=False) == [] and _tasks(home) == []  # A paused campaign isn't asked.
     created = watchers.queue_setup(home, "news")
@@ -297,3 +341,59 @@ def test_a_tool_people_send_nothing_through_gets_no_watcher_card(home, monkeypat
     assert "Set up the activity watcher for gemini" not in {task.title for task, _ in _tasks(home)}
     [gemini] = [item for item in watchers.watcher_status(home, "news")["watchers"] if item["tool"] == "gemini"]
     assert gemini["state"] == "skipped"
+
+
+WALLET = ("Your Composio Instant wallet is empty, so Instant tool calls are paused. Add credits here: "
+          "https://dashboard.composio.dev/~/org/connect/team/budget?add-funds=true&org_id=ok_test Show the user this "
+          "link to add credits.")
+
+
+def _wallet_cards(home: Path) -> list:
+    return [(card, comments) for card, comments in _tasks(home) if card.created_by == watchers.WALLET_AUTHOR]
+
+
+def test_an_empty_composio_wallet_asks_the_owner_once_and_closes_by_itself(home, inbox):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    _inbox(inbox[1], HISTORY, fault=WALLET)
+    runs = [watchers.run_due(home, "news", force=True) for _ in range(3)]
+    # The owner's money, not the code: no repair card, and one owner card however often it fails.
+    assert not any(run.get("repair_card") for run in runs)
+    assert runs[0]["wallet_card"] and {run["wallet_card"] for run in runs} == {runs[0]["wallet_card"]}
+    [(card, _)] = _tasks(home)
+    assert card.status == "blocked" and card.assignee == "news__orchestrator"
+    assert card.title == "Add credits to the Composio Instant wallet"
+    with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=BOARD) as conn:
+        event = [event for event in kb.list_events(conn, card.id) if event.kind == "blocked"][-1]
+    reason = event.payload["reason"]
+    assert reason.startswith("Your Composio Instant wallet is empty") and "Weekly digest's activity checks on listmonk" in reason
+    assert reason.endswith("Add credits in Composio: https://dashboard.composio.dev/~/org/connect/team/budget"
+                           "?add-funds=true&org_id=ok_test")
+    assert event.payload["options"] == [watchers.WALLET_ADDED, watchers.WALLET_LEAVE]
+    assert "don't rewrite, skip or repair the watchers" in card.body
+    # The owner added credits: the next check works and the card closes by itself.
+    _inbox(inbox[1], HISTORY)
+    assert watchers.run_due(home, "news", force=True)["failed"] == []
+    [(card, _)] = _tasks(home)
+    assert card.status == "done"
+    assert not (home / "oma/campaigns/news/watchers/wallet.json").exists()
+
+
+def test_a_second_campaign_joins_the_open_wallet_card(home, inbox):
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    _inbox(inbox[1], HISTORY, fault=WALLET)
+    first = watchers.run_due(home, "news", force=True)["wallet_card"]
+    radio = home / "oma/campaigns/radio"
+    radio.mkdir(parents=True)
+    (radio / "config.yaml").write_text(safe_dump({**CONFIG, "id": "radio", "name": "Radio show",
+                                                  "orchestrator": "radio__orchestrator",
+                                                  "agents": ["radio__orchestrator"], "installation_state": "installed"}),
+                                       encoding="utf-8")
+    config = watchers._campaign(home, "radio")[1]
+    # A cut-short error has no whole link: the card names Composio's dashboard.
+    assert watchers.wallet_link(["Instant wallet is empty. Add credits here: https://dashboard.composio.dev/~/or"]) == \
+        watchers.COMPOSIO_DASHBOARD
+    assert watchers.ask_for_wallet(home, radio, config, ["reddit"], [WALLET]) == first
+    [(card, comments)] = _wallet_cards(home)
+    assert [comment.body for comment in comments] == ["Also paused: Radio show's activity checks on reddit."]

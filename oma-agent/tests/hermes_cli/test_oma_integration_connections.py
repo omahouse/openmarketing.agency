@@ -64,6 +64,7 @@ def managed_wordpress(tmp_path, monkeypatch):
                 self.respond(status, state["inventory"])
             elif self.path == "/api/profile":
                 assert self.headers["Host"] == f"listmonk.oma.localhost:{state['port']}"
+                state.setdefault("profiles", []).append(self.headers["Authorization"])
                 self.respond(200, {"data": {"username": state["issued"]["username"], "type": "api", "status": "enabled",
                                              "user_role": {"permissions": state["listmonk_permissions"]}}})
             elif self.path == "/api/campaigns?per_page=1&no_body=true":
@@ -189,6 +190,41 @@ def test_listmonk_connect_upgrades_a_read_only_credential_from_an_earlier_releas
     # The host upgrades the same API user in place.
     assert [route for route, _, _ in state["posts"]] == ["/apps/credentials"]
     assert bindings.resolve_listmonk(root.parent, profile) == {"url": url, **state["issued"]}
+
+
+def test_listmonk_connect_gets_a_fresh_credential_after_the_host_moved_it_to_a_new_address(campaign, managed_wordpress):
+    root, path = campaign
+    state = managed_wordpress
+    profile = {**BINDING, "app_id": "listmonk"}
+    path.write_text(safe_dump({"id": "test", "name": "Test", "integrations": ["listmonk"],
+                               "integration_connections": {"listmonk": profile}}))
+    old = f"http://local.oma.localhost:{state['port']}"
+    new = f"http://listmonk.oma.localhost:{state['port']}"
+    state["issued"] = {"username": "oma_connect_" + "a" * 32, "api_token": "A" * 48}
+    bindings.save_credentials(root.parent, profile, old, bindings.ListmonkCredentials(**state["issued"]))
+    # The host gave Listmonk a new address (a tunnel, a domain): the saved credential belongs to the old one.
+    state["inventory"]["apps"] = [{"app_id": "listmonk", "installable": True,
+                                    "deployment": {**state["deployment"], "url": new}}]
+    assert server.campaign_tool_connections(root, "test")["integrations"][0]["local_status"] == "needs-setup"
+    with pytest.raises(ConnectionError):
+        bindings.resolve_listmonk(root.parent, profile)
+    server.update_campaign_integration_connection(root, "test", {
+        "revision": sha256(path.read_bytes()).hexdigest(), "integration_id": "listmonk", "binding": profile,
+    }, Lock())
+    assert [route for route, _, _ in state["posts"]] == ["/apps/credentials"], "the host issues one for the new address"
+    assert len(state["profiles"]) == 1, "only the fresh credential is checked: the old one never goes to the new address"
+    assert server.campaign_tool_connections(root, "test")["integrations"][0]["local_status"] == "connected"
+    assert bindings.resolve_listmonk(root.parent, profile) == {"url": new, **state["issued"]}
+
+
+def test_a_wordpress_password_saved_for_another_address_is_still_refused(campaign, managed_wordpress):
+    root, _ = campaign
+    state = managed_wordpress
+    bindings.save_credentials(root.parent, BINDING, "http://old.oma.localhost",
+                              bindings.WordPressCredentials("editor", "abcd efgh ijkl mnop qrst uvwx"))
+    url = state["inventory"]["apps"][0]["deployment"]["url"]
+    with pytest.raises(ConnectionError, match="different site URL"):
+        bindings.stored_credentials(root.parent, BINDING, url)
 
 
 def test_workspace_provisioning_reads_the_supervisors_private_input_descriptor(managed_wordpress, tmp_path):

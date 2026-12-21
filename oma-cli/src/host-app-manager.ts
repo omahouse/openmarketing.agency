@@ -11,7 +11,9 @@ import type { CatalogRecoveryStatus } from './catalog-health';
 export type AppAction = 'init' | 'install' | 'start' | 'stop' | 'restart' | 'remove';
 export type AppRequest = { action: 'init' }
   | { action: 'install'; app_id: string; settings?: Record<string, string> }
-  | { action: 'start' | 'stop' | 'restart' | 'remove'; app_id: string; deployment_id: string };
+  | { action: 'start' | 'stop' | 'restart' | 'remove'; app_id: string; deployment_id: string }
+  // A temporary Cloudflare Quick Tunnel for an app Workspace installed, when the host has no lasting public address.
+  | { action: 'tunnel'; app_id: string; deployment_id: string };
 export type AppInventory = {
   instance_id: string | null; initialized: boolean; apps: {
     app_id: string; name: string; description: string; version: string; installable: boolean;
@@ -89,6 +91,7 @@ const errors = {
   appSetup: [422, 'Open the app and complete owner setup before connecting.'],
   stale: [409, 'The app plan is stale. Review a new plan.'], bound: [409, 'Disconnect this deployment from campaigns before removing it.'],
   installed: [409, 'This app is installed already, so the owner chooses it in Campaign → Tools.'],
+  published: [409, 'This app has a lasting public address already.'],
   settings: [422, 'Check the app and its required settings.'], tooLarge: [413, 'App-manager request is too large.'],
   busy: [429, 'App manager is busy. Try again shortly.'], unavailable: [503, 'App manager is unavailable.'],
   workspace: [503, 'Could not verify campaign bindings. The deployment was not removed.'],
@@ -197,8 +200,10 @@ const opaqueId = () => randomBytes(16).toString('hex');
 
 /** Capabilities are process-local and belong to this listener's single configured backend. */
 export function serveHostAppManager({ port, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance,
-  consolePolicy, incidentReader, incidentRecovery, now = () => performance.now() }: {
+  consolePolicy, incidentReader, incidentRecovery, afterInstall, now = () => performance.now() }: {
   port: number; operatorKey: string; inventoryKey: string; provisionKey?: string; adapter: AppManagerBackend; now?: () => number;
+  /** Runs after each install, before the operation reports success: it gives the app its public address. Never fails the install. */
+  afterInstall?: (appId: string) => Promise<unknown>;
   camofox?: CamofoxControl;
   consoleDomain?: ConsoleDomainControl;
   hosting?: import('./hosting-settings').HostingSettingsControl;
@@ -275,6 +280,10 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
           };
           if (request.action === 'camofox') await camofox!.set(request.enabled, current.revision === 'true', report);
           else await adapter.execute(request, plan.preview!, report);
+          if (request.action === 'install' && afterInstall) {
+            const app = request.app_id;
+            await afterInstall(app).catch(error => console.error(`Could not publish ${app}: ${error instanceof Error ? error.message : 'unknown error'}`));
+          }
           op.status = 'succeeded';
         } catch (error) {
           op.status = 'failed';
@@ -355,11 +364,13 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
     const brandPath = pathname === '/apps/wordpress/brand';
     const configApp = /^\/apps\/([a-z][a-z0-9-]{1,30})\/config$/.exec(pathname)?.[1];
     const installApp = /^\/apps\/([a-z][a-z0-9-]{1,30})\/install$/.exec(pathname)?.[1];
+    const tunnelApp = /^\/apps\/([a-z][a-z0-9-]{1,30})\/tunnel$/.exec(pathname)?.[1];
     const operationId = /^\/apps\/operations\/([a-f0-9]{32})$/.exec(pathname)?.[1];
     // Workspace may also read and change app settings for a campaign agent, through the same configurator, install an
-    // app a campaign needs when the host has none, and follow only the installs it started.
+    // app a campaign needs when the host has none, give that app a temporary public address, and follow only the
+    // operations it started.
     const provisioningPath = wordpressAlias || brandPath || pathname === '/apps/credentials' || (canProvision &&
-      (!!configApp || !!installApp || (!!operationId && selfInstalls.has(operationId))));
+      (!!configApp || !!installApp || !!tunnelApp || (!!operationId && selfInstalls.has(operationId))));
     if (provisioningPath !== canProvision) return errorReply(new AppBridgeError('provisionForbidden'));
     const isInventory = request.method === 'GET' && pathname === '/apps' && !search;
     if (!canWrite && !canProvision && !isInventory) return errorReply(new AppBridgeError('forbidden'));
@@ -406,6 +417,35 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
           const planned = await preview(install);
           const operation: Operation = { operation_id: opaqueId(), status: 'queued' };
           const plan: Plan = { request: install, preview: planned, expires: now() + PLAN_TTL, operation };
+          plans.set(opaqueId(), plan);
+          operations.set(operation.operation_id, operation);
+          selfInstalls.add(operation.operation_id);
+          queue.push(plan);
+          schedule();
+          return reply(operation, 202);
+        });
+      }
+      if (tunnelApp && canProvision) {
+        if (request.method === 'GET' || request.method === 'HEAD') throw new AppBridgeError('missing');
+        const body = await parseJson(request, 64);
+        if (Object.keys(body).length) throw new AppBridgeError('invalid');
+        if (!SELF_INSTALL_APPS.has(tunnelApp)) throw new AppBridgeError('provisionForbidden');
+        return await bounded(async () => {
+          const deployment = (await adapter.inventory()).apps.find(item => item.app_id === tunnelApp)?.deployment;
+          if (!deployment) throw new AppBridgeError('missing');
+          // An alias or hosting address lasts; only a missing or temporary address may get a Quick Tunnel.
+          const url = deployment.url ? URL.parse(deployment.url) : null;
+          if (url?.protocol === 'https:' && !url.hostname.endsWith('.trycloudflare.com')) throw new AppBridgeError('published');
+          const pending = [...queue, ...plans.values()].some(plan => plan.request?.action === 'tunnel' &&
+            plan.request.app_id === tunnelApp && plan.operation && ['queued', 'running'].includes(plan.operation.status));
+          if (pending) throw new AppBridgeError('busy');
+          prune();
+          if (closing) throw new AppBridgeError('unavailable');
+          if (plans.size >= MAX_PLANS || queue.length >= MAX_QUEUE) throw new AppBridgeError('busy');
+          const tunnel: BridgeRequest = { action: 'tunnel', app_id: tunnelApp, deployment_id: deployment.deployment_id };
+          const planned = await preview(tunnel);
+          const operation: Operation = { operation_id: opaqueId(), status: 'queued' };
+          const plan: Plan = { request: tunnel, preview: planned, expires: now() + PLAN_TTL, operation };
           plans.set(opaqueId(), plan);
           operations.set(operation.operation_id, operation);
           selfInstalls.add(operation.operation_id);

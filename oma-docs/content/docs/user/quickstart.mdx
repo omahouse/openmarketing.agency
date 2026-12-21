@@ -1,0 +1,125 @@
+---
+title: Quickstart
+description: The shortest path from a fresh server to a running OMA Console and your first plan.
+---
+
+This page gets OMA running on one machine with default settings. For the details behind each step, see [Install](/docs/user/install).
+
+## Before you start
+
+You need:
+
+- A Linux or macOS machine on amd64 or arm64.
+- Docker Engine with Compose v2, which your account can use without `sudo`. Check with `docker info` and `docker compose version`. OMA does not install Docker for you.
+- On Linux, Python 3.12 or later on `PATH`. On macOS, `python3` from the Xcode Command Line Tools, Docker Engine 28 or later, and a few more settings: see [macOS](/docs/user/macos).
+- An API key for a model provider, such as OpenRouter or any OpenAI-compatible endpoint.
+
+<Callout type="warn">
+  Docker access is root access on the host. Run OMA under a [dedicated account](/docs/user/install#use-a-dedicated-account), not your everyday login.
+</Callout>
+
+## Install and start
+
+<Steps>
+<Step>
+
+### Get the `oma` CLI
+
+Install it with any one of these.
+
+**From npm.** These need Node.js 18 or later on `PATH`, except Deno:
+
+```sh title="npm"
+npm install -g openmarketing.agency
+```
+
+```sh title="pnpm"
+pnpm add -g openmarketing.agency
+```
+
+```sh title="Yarn 1 (classic)"
+yarn global add openmarketing.agency
+```
+
+```sh title="Bun"
+bun add -g openmarketing.agency
+```
+
+```sh title="Deno"
+deno install -g -A -n oma npm:openmarketing.agency
+```
+
+**From PyPI:**
+
+```sh title="pipx"
+pipx install openmarketing.agency
+```
+
+```sh title="uv"
+uv tool install openmarketing.agency
+```
+
+```sh title="pip (inside a virtual environment)"
+pip install openmarketing.agency
+```
+
+**As a standalone download:** [download a release](/docs/user/install#download-a-standalone-release), check it, then run `./oma cli install`.
+
+[Get the CLI](/docs/user/install#get-the-cli) has the details of each.
+
+Check that it works:
+
+```sh
+oma --version
+```
+
+</Step>
+<Step>
+
+### Install OMA in a folder of its own
+
+Use a folder owned by your account that other users can't write to. Run every later `oma` command from this folder, as the same account, without `sudo`.
+
+```sh
+mkdir -p ~/oma && cd ~/oma
+oma install
+```
+
+`oma install` downloads and checks the latest release, and prepares the services. It does not start them.
+
+</Step>
+<Step>
+
+### Start OMA
+
+```sh
+oma start
+oma status
+```
+
+`oma start` starts the Agent, then the Console, and returns when they are ready. It prints the Console address, which is `http://localhost:3000` by default.
+
+</Step>
+<Step>
+
+### Set up in the Console
+
+Open `http://localhost:3000` in a browser on the same machine.
+
+1. Create your account. An installation has a single account.
+2. Set up the agents: choose your model provider and model, enter the HTTPS base URL and your API key, and choose a reasoning effort.
+3. Paste your website or GitHub repo link. OMA starts its research, and you can follow it on the progress page.
+4. Review the playbook and the draft campaigns, then select **Confirm plan**.
+5. Campaigns start paused. Connect the tools each campaign needs, then select **Resume campaign**.
+
+</Step>
+</Steps>
+
+If the server has no browser, open an SSH tunnel to port 3000 from your computer, or put the Console on a public address first. See [Hosting modes](/docs/user/hosting-modes). Create your account privately before you make the Console public.
+
+## Next steps
+
+- Make OMA start again after a reboot: [Auto-start](/docs/user/auto-start).
+- Learn the Console: [Console tour](/docs/user/console) and [Campaigns](/docs/user/campaigns).
+- Connect your accounts and tools: [Models and tools](/docs/user/models-and-tools).
+- Something went wrong: [Troubleshooting](/docs/user/troubleshooting).

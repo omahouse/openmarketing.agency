@@ -1,0 +1,82 @@
+---
+title: Environment variables
+description: The environment variables you can set when you run OMA, and the ones OMA sets for itself.
+---
+
+Most OMA settings live in [`.oma/config.yaml`](/docs/user/config-reference), not in environment variables. OMA no longer reads the old stack `.env` file or shell variables for those settings. This page lists the few variables you can still set, and names the ones OMA sets for itself so you can recognize them.
+
+## Variables you can set for the CLI
+
+Set these in the shell where you run `oma`. With `sudo`, pass them on the same command line, for example `sudo OMA_CONSOLE_UID=1001 /usr/local/bin/oma install`, because `sudo` usually drops your environment.
+
+| Variable | Used by | Default | Meaning |
+| --- | --- | --- | --- |
+| `OMA_CONSOLE_UID` | `oma install`, administrator-managed installs | `1000`, or `10001` if the Agent account's UID is `1000` | UID of the Console container and owner of its data. Read only on the first install. |
+| `OMA_CONSOLE_GID` | `oma install`, administrator-managed installs | `1000` | GID of the Console container. Read only on the first install. |
+| `OMA_DOCKER_BIN` | macOS | `docker` on `PATH`, then `/opt/homebrew/bin/docker`, then `/usr/local/bin/docker`. Administrator-managed installs use `/usr/local/bin/docker`. | Absolute path to a trusted Docker executable. |
+| `DOCKER_HOST` | macOS | The socket of the selected Docker context; `unix:///var/run/docker.sock` for administrator-managed installs | A local `unix:///` Docker socket. Remote endpoints are refused. |
+| `DOCKER_CONTEXT` | macOS, installs you own | Your current Docker context | The local Docker context to use, such as `desktop-linux` or `colima`. |
+| `OMA_R2_PUBLIC_URL` | Release downloads and app catalog update checks | `https://release.openmarketing.agency` | Release server for CLI builds that don't have one built in. Released binaries use their built-in URL and ignore this. Must be an HTTPS URL without credentials, query or fragment. |
+| `OMA_APPS_ALLOW_EMULATION` | `oma apps install` | Not set | Set to `1` to install an app built for another CPU architecture under emulation. For development only. |
+| `NO_COLOR` | Startup banner | Not set | Any value prints the banner without color. |
+| `TERM` | Banner and progress | Your terminal | `dumb` turns off the startup banner and live progress output. |
+
+### Docker settings are pinned
+
+On macOS, OMA reads `OMA_DOCKER_BIN`, `DOCKER_HOST` and `DOCKER_CONTEXT` only until it pins a Docker engine: at the first install, or the first start of a source checkout. After that, the installation keeps using the pinned executable and socket, and these variables have no effect. See [macOS](/docs/user/macos).
+
+On Linux, OMA always uses `/usr/bin/docker` and the rootful socket `unix:///var/run/docker.sock`. Leave `DOCKER_HOST` and `DOCKER_CONTEXT` unset. If they point to another engine, such as rootless Docker or Docker Desktop, OMA stops with an error that tells you what to change.
+
+### Identity is pinned too
+
+`OMA_CONSOLE_UID` and `OMA_CONSOLE_GID` apply only to a new administrator-managed install, run with `sudo` from the non-root account the Agent should use. OMA takes that account from `SUDO_UID`, which `sudo` sets; don't set it yourself. In an install you own, the Console runs with your own UID and GID and these variables are ignored. Upgrades keep the saved identity.
+
+## Agent settings
+
+The Agent's worker processes don't inherit your shell's environment. To give them a setting, add it to `.oma/agent/.env` in the installation directory, then restart the Agent with `oma restart agent`.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `OMA_FIRST_POST_MAX_DAYS` | `7` | Days after a campaign's first start by which its first post must go live. OMA refuses to schedule the first post later than that. Values outside 0 to 365 fall back to `7`. |
+
+Don't edit model, tool or browser keys in Agent profile `.env` files by hand. The Console writes them: `OPENROUTER_API_KEY`, `HERMES_MODEL_API_KEY`, `COMPOSIO_API_KEY`, `CAMOFOX_URL` and `CAMOFOX_API_KEY`. See [Models and tools](/docs/user/models-and-tools).
+
+## Set by OMA
+
+OMA sets these variables for its own services. You can't change them through your shell; change the config key instead, where there is one.
+
+### Console container
+
+OMA passes these to the Console from `.oma/config.yaml`:
+
+| Variable | Comes from |
+| --- | --- |
+| `OMA_APP_URL` | `console.url` |
+| `OMA_COOKIE_SECURE` | `console.cookieSecure` |
+| `OMA_REGISTRATION_ENABLED` | `console.registrationEnabled` and `ingress.mode` |
+| `OMA_DOCS_ENABLED` | `console.docsEnabled` |
+| `OMA_CORS_ORIGINS` | `console.corsOrigins` |
+| `OMA_CONSOLE_PORT`, `PORT` | `ports.console`, `ports.consoleBackend` |
+| `OMA_AGENT_URL`, `OMA_WORKSPACE_URL`, `OMA_APP_MANAGER_URL` | `ports.gateway`, `ports.workspace`, `ports.appManager` |
+
+OMA also sets internal values: `HOSTNAME`, `OMA_DATA_DIR`, `OMA_STATIC_DIR`, `OMA_ENVIRONMENT`, `OMA_CONSOLE_DB_ROLLBACK`, `OMA_WORKSPACE_DOCKER_BRIDGE` (macOS), and key file paths (`OMA_AGENT_API_KEY_FILE`, `OMA_WORKSPACE_API_KEY_FILE`, `OMA_APP_MANAGER_API_KEY_FILE`, `OMA_INCIDENTS_API_KEY_FILE`, `OMA_EXTERNAL_MCP_ADMIN_KEY_FILE`). The Console creates its own signing and encryption keys in its data directory.
+
+The Console also understands `OMA_APP_NAME`, `OMA_ACCESS_TOKEN_LIFETIME_SECONDS` and `OMA_SECRET_KEY` when run on its own for development. An installed stack does not pass them through, so setting them has no effect there.
+
+### Agent workers
+
+OMA starts the Gateway, Workspace API and Kanban with a fixed environment. It includes `HOME` and `HERMES_HOME` (both `.oma/agent`), `HERMES_INSTALL_ROOT`, `HERMES_RUNTIME_DIR`, `XDG_CACHE_HOME`, `PYTHONPYCACHEPREFIX`, `OMA_GATEWAY_PORT`, `API_SERVER_ENABLED`, `API_SERVER_HOST`, `API_SERVER_PORT`, `OMA_WORKSPACE_HOST`, `OMA_WORKSPACE_PORT`, `HERMES_DASHBOARD_PORT`, `HERMES_DASHBOARD_SESSION_TOKEN`, `OMA_APP_MANAGER_URL`, `OMA_EXTERNAL_MCP_ENDPOINTS_FILE` and several key file paths. Ports come from the `ports` keys in `.oma/config.yaml`.
+
+### Camofox
+
+When you enable Camofox, OMA reads its key from `.oma/camofox.key` and passes it to the container as `CAMOFOX_API_KEY` and `CAMOFOX_ACCESS_KEY`. Its port is `ports.camofox`.
+
+### CLI internals
+
+`OMA_STACK_RUNNER`, `OMA_DEV_READY_FD`, `OMA_PUBLIC_VERIFIER_TOKEN_FILE`, `OMA_PUBLIC_VERIFIER_PORT` and `OMA_WORDPRESS_LOCAL_ONLY` are used between OMA's own processes. Don't set them.
+
+## Development and release variables
+
+Variables for building OMA from source, running the dev stack (such as `OMA_BIN` and `OMA_CONSOLE_DATA`) and publishing releases are for contributors. See [Dev environment](/docs/developer/dev-environment) and [Releases](/docs/developer/releases).
+
+The full technical list, including every variable OMA passes between services, is in [docs/environment-variables.md](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/docs/environment-variables.md).
