@@ -23,6 +23,7 @@ import { openComposioSignIn } from "@/lib/open-composio-sign-in";
 import { readToolsLaterCookie, toolsLaterCookieValue } from "@/lib/tools-later";
 import { useCampaignTools } from "@/lib/use-campaign-tools";
 import type { BadgeHandling, CampaignAppLogin, CampaignConfigurationResult, CampaignMode, CampaignToolConnections, IntegrationBinding, ToolIntegration } from "@/lib/server/agent-workspace";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Save = typeof saveCampaignIntegrationConnectionAction;
 type SignIn = typeof composioSignInAction;
@@ -86,7 +87,7 @@ export function CampaignConnect({ campaign, initial, appLogin, badges, saveBadge
           <h1>Connect these to start</h1>
         </div>
 
-        {!data && status.loading && <p className="cnx-note" role="status">Checking the campaign’s tools…</p>}
+        {!data && status.loading && <SectionSkeleton label="Checking the campaign’s tools…" shape="cards" count={3} />}
         {status.error && (
           <p className="cnx-problem" role="alert">{status.error}
             <button type="button" className="ds-quiet-link" onClick={() => void refresh(true)}>Try again</button></p>

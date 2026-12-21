@@ -1,8 +1,8 @@
 /** History: who did what in the campaigns, newest first. Approvals is what waits now, Calendar what comes next. */
 
 import { Suspense } from "react";
+import { HistorySkeleton } from "@/components/page-skeletons";
 
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import type { HistoryPage } from "@/lib/history";
 import { loadAgentWorkspace, WorkspaceRequestError } from "@/lib/server/agent-workspace";
@@ -34,5 +34,5 @@ async function History({ searchParams }: Props) {
 }
 
 export default function HistoryPageRoute(props: Props) {
-  return <Suspense fallback={<Loading label="Loading History…" />}><History {...props} /></Suspense>;
+  return <Suspense fallback={<HistorySkeleton />}><History {...props} /></Suspense>;
 }

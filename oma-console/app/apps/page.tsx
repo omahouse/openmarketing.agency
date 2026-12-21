@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 
 import { ConsoleShell } from "@/components/console-shell";
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { readAppsSelection } from "@/lib/apps-view";
 import { AppsManager } from "@/components/apps-manager";
@@ -9,6 +8,7 @@ import { appUsage } from "@/lib/apps-view";
 import { loadAgentWorkspace } from "@/lib/server/agent-workspace";
 import "@/components/apps-manager.css";
 import "@/components/settings-shell.css";
+import { SettingsSkeleton } from "@/components/page-skeletons";
 
 export const metadata = { title: "Apps" };
 // This route deliberately does not use the campaign workspace / agent-setup layout.
@@ -24,7 +24,7 @@ async function SignedInApps({ searchParams }: Props) {
 
 export default function AppsPage(props: Props) {
   return (
-    <Suspense fallback={<Loading label="Loading Apps…" />}>
+    <Suspense fallback={<ConsoleShell><SettingsSkeleton current="apps" label="Loading Apps…" /></ConsoleShell>}>
       <SignedInApps {...props} />
     </Suspense>
   );

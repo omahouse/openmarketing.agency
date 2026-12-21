@@ -8,7 +8,7 @@ import { Suspense } from "react";
 import { ArrowRight, ArrowUpRight, Globe } from "lucide-react";
 
 import { ChannelMark } from "@/components/design-system";
-import { Loading } from "@/components/ui";
+import { BrandSkeleton } from "../brand-skeleton";
 import { brandWebsite } from "@/lib/brand-profile";
 import { platformName } from "@/lib/onboarding-findings";
 import type { SavedBrand } from "@/lib/server/agent-workspace";
@@ -19,7 +19,7 @@ import "../brand.css";
 export const metadata = { title: "Brand channels" };
 
 export default function BrandChannelsPage() {
-  return <Suspense fallback={<Loading label="Loading the brand’s channels…" />}><Channels /></Suspense>;
+  return <Suspense fallback={<BrandSkeleton tab="channels" label="Loading the brand’s channels…" />}><Channels /></Suspense>;
 }
 
 type Discovery = NonNullable<SavedBrand["channels"]>[number];

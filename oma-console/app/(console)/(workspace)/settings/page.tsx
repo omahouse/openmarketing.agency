@@ -5,13 +5,13 @@ import { Suspense } from "react";
 
 import { SettingsPage } from "@/components/settings-navigation";
 import { StandaloneModelSettings } from "@/components/standalone-model-settings";
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { loadAgentWorkspace } from "@/lib/server/agent-workspace";
 import { readMaintenance } from "@/lib/server/apps-http";
 
 import "@/components/settings-shell.css";
 import "@/components/agent-settings.css";
+import { SettingsBodySkeleton } from "@/components/page-skeletons";
 import "./settings.css";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -30,7 +30,7 @@ async function AgentSettings() {
 export default function AgentSettingsPage() {
   return (
     <SettingsPage current="agents">
-      <Suspense fallback={<Loading label="Loading agent settings…" />}>
+      <Suspense fallback={<SettingsBodySkeleton label="Loading agent settings…" />}>
         <AgentSettings />
       </Suspense>
     </SettingsPage>

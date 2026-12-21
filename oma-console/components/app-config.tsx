@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode
 import { HarborDialog, Cushion } from "@/components/design-system";
 import type { AppConfig, LocalApp } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Field = AppConfig["fields"][number];
 
@@ -170,7 +171,7 @@ export function AppConfigDialog({ app, onClose, restoreFocus }: {
   return <HarborDialog title={<>Settings for {app.name}</>} busy={saving} onClose={onClose}
     onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}
     description={<>Saved on this host and applied to {app.name} directly. Campaign agents can change these too, but they can’t read saved passwords.</>}>
-    {loading && <p className="ds-note" role="status">Loading settings…</p>}
+    {loading && <SectionSkeleton label="Loading settings…" shape="fields" count={3} bare />}
     {error && <p className="ds-problem" role="alert">{error}</p>}
     {config && !loading && <AppConfigForm id={formId} config={config} disabled={saving} onSave={save}>
       {last && !saving && <p className="ds-note">{last.ok ? "Last applied" : "Last attempt failed"} {new Date(last.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}

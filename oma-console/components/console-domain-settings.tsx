@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type ConsoleDomain = { url: string; applied: boolean; managed?: boolean };
 
@@ -97,7 +98,7 @@ export function ConsoleDomainSettings() {
 
   return <section className="workspace-settings-panel grid gap-4" aria-labelledby="console-url-title">
     <h2 id="console-url-title">Canonical Console URL</h2>
-    {load.status === "loading" && <p role="status" className="text-sm">Loading Console URL…</p>}
+    {load.status === "loading" && <SectionSkeleton label="Loading Console URL…" shape="fields" count={1} bare />}
     {load.status === "unavailable" && <div className="grid justify-items-start gap-3">
       <p className="text-sm text-destructive" role="alert">{load.error}</p>
       <Button type="button" variant="outline" onClick={() => setLoad({ status: "loading" })}>Retry</Button>

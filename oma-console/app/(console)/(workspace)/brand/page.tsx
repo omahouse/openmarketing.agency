@@ -12,7 +12,6 @@ import { ArrowUpRight, Check, FileText, Globe, Megaphone, Pencil, UsersRound } f
 import { assetLabel } from "@/components/brand-assets";
 import { DesignedDocument } from "@/components/designed-document";
 import { ChannelMark } from "@/components/design-system";
-import { Loading } from "@/components/ui";
 import { renderDocumentInline } from "@/components/workspace-document";
 import { WorkspaceRecordEditor } from "@/components/workspace-record-editor";
 import { campaignLifecycleLabel } from "@/components/workspace-records";
@@ -30,6 +29,7 @@ import "@openuidev/react-ui/components.css";
 import "@/components/designed-document.css";
 import "@/components/document-reader.css";
 import "@/components/workspace-record-view.css";
+import { BrandSkeleton } from "./brand-skeleton";
 import "./brand.css";
 
 export const metadata = { title: "Brand" };
@@ -37,7 +37,7 @@ export const metadata = { title: "Brand" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default function BrandOverviewPage(props: Props) {
-  return <Suspense fallback={<Loading label="Loading the brand…" />}><Overview {...props} /></Suspense>;
+  return <Suspense fallback={<BrandSkeleton tab="overview" label="Loading the brand…" />}><Overview {...props} /></Suspense>;
 }
 
 const hex = /^#[0-9a-f]{6}$/i;

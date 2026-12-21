@@ -6,7 +6,6 @@
 import { Suspense } from "react";
 
 import { BrandResearch } from "@/components/brand-sources";
-import { Loading } from "@/components/ui";
 import { loadBrandDocument } from "@/lib/server/agent-workspace";
 import { readDocumentLayout } from "@/lib/server/document-layout";
 import { BrandFrame, BrandMissing, loadBrandPage } from "../brand-page";
@@ -16,6 +15,7 @@ import "@openuidev/react-ui/components.css";
 import "@/components/designed-document.css";
 import "@/components/document-reader.css";
 import "@/components/workspace-record-view.css";
+import { BrandSkeleton } from "../brand-skeleton";
 import "../brand.css";
 
 export const metadata = { title: "Brand research" };
@@ -23,7 +23,7 @@ export const metadata = { title: "Brand research" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default function BrandResearchPage(props: Props) {
-  return <Suspense fallback={<Loading label="Loading the brand’s research…" />}><Research {...props} /></Suspense>;
+  return <Suspense fallback={<BrandSkeleton tab="research" label="Loading the brand’s research…" />}><Research {...props} /></Suspense>;
 }
 
 async function Research({ searchParams }: Props) {

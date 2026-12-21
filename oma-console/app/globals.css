@@ -1882,31 +1882,6 @@ pre {
 }
 .settings-note svg { flex: none; margin-top: 2px; }
 
-.console-loading {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-}
-.console-loading :is(.loading-title, .loading-line) {
-  display: block;
-  border-radius: 6px;
-  background: var(--active);
-  width: min(100%, 21rem);
-  height: 12px;
-}
-.console-loading .loading-title { width: min(55%, 11rem); height: 30px; }
-.console-loading .loading-panel {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-  min-height: 160px;
-  margin-top: 16px;
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.console-loading .loading-panel .loading-line:nth-child(2) { width: min(80%, 15rem); }
-
 /* Agent workspace records share the Campaigns page rhythm and control styles. */
 .workspace-index {
   display: grid;

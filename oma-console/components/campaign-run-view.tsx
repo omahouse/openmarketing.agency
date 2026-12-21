@@ -10,6 +10,7 @@ import {
 import type { CampaignActivityRun, CampaignActivityRunItem, CampaignActivityText } from "@/lib/server/campaign-activity";
 import { useCampaignFeed } from "./use-campaign-feed";
 import { MarkdownContent } from "@/components/workspace-document";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Step = Extract<CampaignActivityRunItem, { type: "step" }>;
 type Filter = "all" | "changes" | "problems";
@@ -60,7 +61,7 @@ export function filterItems(items: CampaignActivityRunItem[], filter: Filter) {
 function StepResult({ path, fields, id, refresh }: { path: string; fields: Record<string, string>; id: number; refresh: number }) {
   const query = new URLSearchParams({ ...fields, view: "message", message: String(id), offset: "0" });
   const result = useCampaignFeed<CampaignActivityText>(`${path}?${query}`, refresh, false);
-  if (!result) return <p className="run-muted" role="status">Loading the result…</p>;
+  if (!result) return <SectionSkeleton label="Loading the result…" shape="lines" count={4} bare />;
   if (result.error) return <p className="ds-problem" role="status">{result.error}</p>;
   return <>
     <pre className="run-log" tabIndex={0} aria-label="Result">{result.data?.text || "The tool returned nothing."}</pre>
@@ -205,7 +206,7 @@ export function RunView({ path, fields, refresh, status, head, labelledBy }: {
   const result = useCampaignFeed<CampaignActivityRun>(`${path}?${query}`, refresh, true);
   if (!result || !result.data) {
     return <div className="run"><article className="run-head" aria-labelledby={labelledBy}>{head}
-      {result ? <p className="ds-problem" role="status">{result.error}</p> : <p className="run-muted" role="status">Loading the run…</p>}
+      {result ? <p className="ds-problem" role="status">{result.error}</p> : <SectionSkeleton label="Loading the run…" shape="lines" count={4} bare />}
     </article></div>;
   }
   const run = result.data;

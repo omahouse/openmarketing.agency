@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 
 import { assetLabel, brandAssetCards } from "@/components/brand-assets";
-import { Loading } from "@/components/ui";
+import { BrandSkeleton } from "../brand-skeleton";
 import { fileSize, maxAttachmentBytes } from "@/lib/chat-attachments";
 import { listUploads } from "@/lib/server/uploads";
 import { BrandFrame, BrandMissing, loadBrandPage } from "../brand-page";
@@ -34,7 +34,7 @@ function fileLabel(path: string) {
 const forDark = /\bwhite\b|\breversed?\b|\binverse\b|\bknockout\b/i;
 
 export default function BrandAssetsPage() {
-  return <Suspense fallback={<Loading label="Loading the brand’s assets…" />}><Assets /></Suspense>;
+  return <Suspense fallback={<BrandSkeleton tab="assets" label="Loading the brand’s assets…" />}><Assets /></Suspense>;
 }
 
 async function Assets() {

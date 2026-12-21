@@ -1,8 +1,8 @@
 /** Shows every campaign's saved publications on a week of the calendar, by when each goes (or went) live. */
 
 import { Suspense } from "react";
+import { CalendarSkeleton } from "@/components/page-skeletons";
 
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { loadPublicationCalendar, type PublicationCalendar } from "@/lib/server/agent-publications";
 import { loadAgentWorkspace, WorkspaceRequestError } from "@/lib/server/agent-workspace";
@@ -47,5 +47,5 @@ async function Calendar({ searchParams }: Props) {
 }
 
 export default function CalendarPage(props: Props) {
-  return <Suspense fallback={<Loading label="Loading calendar…" />}><Calendar {...props} /></Suspense>;
+  return <Suspense fallback={<CalendarSkeleton />}><Calendar {...props} /></Suspense>;
 }

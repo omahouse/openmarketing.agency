@@ -52,6 +52,9 @@
   --ds-card-edge: #edeeef;
   --ds-chip-well: #f6f6f9;
   --ds-label: #808080;
+  /* A shape standing in for something still loading, and the light that passes over it. */
+  --ds-bone: #f1eee8;
+  --ds-bone-glint: #fbfaf7;
 
   /* Each colour: a top and bottom stop for cushions, and the tint its shadow takes. */
   --harbor-peach: #ffb59a;    --harbor-peach-top: #ffd6c6;  --harbor-peach-shade: rgba(214, 110, 74, 0.38);

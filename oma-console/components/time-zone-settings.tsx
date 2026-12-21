@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
 
 import { browserTimeZone, savedTimeZone, timeZoneChoices, type SavedTimeZone, type TimeZoneUpdate } from "@/lib/time-zone";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 const loadFailure = "Could not load your time zone. Try again in a moment.";
 const saveFailure = "Could not save your time zone. Try again.";
@@ -97,7 +98,7 @@ export function TimeZoneSettings() {
           <p>When OMA says 6 PM, this is whose 6 PM it means.</p>
         </div>
       </div>
-      {load.status === "loading" && <p className="agt-note" role="status">Loading your time zone…</p>}
+      {load.status === "loading" && <SectionSkeleton label="Loading your time zone…" shape="fields" count={1} bare />}
       {load.status === "failed" && <div className="agt-foot">
         <p className="agt-problem" role="alert">{load.error}</p>
         <button type="button" className="agt-primary" onClick={() => setLoad({ status: "loading" })}>Try again</button>

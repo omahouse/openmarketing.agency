@@ -51,6 +51,7 @@ import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
 import type { CampaignProgressSnapshot, ModelBudget } from "@/lib/server/campaign-progress";
 import { approveWord, personPosts, youPostConnectHref, youPostWhy } from "@/lib/you-post";
 import { answerFailures } from "@/lib/action-failure";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type UpdatePublication = typeof updateCampaignPublicationAction;
 /** The Tasks page's own actions, passed in so this client component never loads the server modules. */
@@ -655,7 +656,7 @@ function NothingWaiting({ campaignId, publications, agents, activity, progress, 
   const now = clock === null ? null : new Date(clock);
   const fresh = justStarted(running, publications, activity?.data, now ?? undefined);
   // Until the activity is read, a campaign with nothing drafted yet may be new or quiet; an unreadable one is quiet.
-  if (fresh === undefined && !activity?.error) return <p className="cmp-note" role="status">Checking the campaign…</p>;
+  if (fresh === undefined && !activity?.error) return <SectionSkeleton label="Checking the campaign…" shape="cards" count={2} />;
   if (fresh) return <FirstRun campaignId={campaignId} activity={activity?.data} agents={agents} runs={runs} approves={approves} connected={connected} now={now ?? new Date()} />;
   const out = now ? wentOutToday(publications, now) : [];
   const next = now ? comingUp(publications, runs, agents, now) : [];
@@ -815,7 +816,7 @@ function Activities({ campaignId, agents, state, onOpen }: {
         {state?.data && !state.error && <span className="cmp-tag-live">Live</span>}
         <Link className="cmp-see-all" href={campaignPath(campaignId, "activity")}>See all<ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></Link>
       </div>
-      {!state && <p className="cmp-note" role="status">Loading activity…</p>}
+      {!state && <SectionSkeleton label="Loading activity…" count={4} bare />}
       {state?.error && <p className="cmp-problem" role="status">{state.error}</p>}
       {state?.data && !days.length && <p className="cmp-note">The agents’ work shows up here once the campaign is running.</p>}
       {days.map((day, index) => index === 0 ? (

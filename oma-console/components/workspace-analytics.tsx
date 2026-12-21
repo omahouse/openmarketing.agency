@@ -11,7 +11,6 @@ import { RefreshCw, Sparkles } from "lucide-react";
 import { AnalyticsGenerationDetails } from "@/components/analytics-generation-details";
 import { SavedRecords } from "@/components/analytics-saved-records";
 import { CampaignMonitoringPlan } from "@/components/campaign-monitoring-plan";
-import { Loading } from "@/components/ui";
 import {
   analyticsDateRange, lastUpdateNotice, legacyAnalyticsQueryTool, observationQueryTool,
   type AnalyticsCollectorStatus, type AnalyticsView, type ObservationQueryResult,
@@ -25,6 +24,7 @@ import { observationDashboard } from "@/lib/observation-dashboard";
 import "./workspace-analytics.css";
 import { Cushion, objects } from "@/components/design-system";
 import { useAgo } from "@/components/native/parts";
+import { DashboardSkeleton } from "@/components/skeleton-parts";
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -160,7 +160,7 @@ export function WorkspaceAnalytics({ id }: { id: string }) {
       )}
       {actionError && <p className="ds-warn" data-tone="bad" role="alert">{actionError}</p>}
       <CampaignMonitoringPlan id={id} dashboardGeneratedAt={report?.generatedAt} onPlan={setPlan} />
-      {(!view || firstStep === "check") && !readError && <Loading label="Loading analytics…" />}
+      {(!view || firstStep === "check") && !readError && <DashboardSkeleton label="Loading analytics…" />}
       {busy && <p className="analytics-notice analytics-banner" role="status">oma-agent is generating your dashboard. You can return to this tab when it’s ready.</p>}
 
       {view && !report && !busy && firstStep !== "check" && (

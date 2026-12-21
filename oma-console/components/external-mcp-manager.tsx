@@ -13,6 +13,7 @@ import { objects } from "@/components/design-system";
 import { SettingsPage } from "@/components/settings-navigation";
 import type { ExternalMcpFlow, ExternalMcps } from "@/lib/server/external-mcp-http";
 import "./external-mcp-manager.css";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Endpoint = ExternalMcps["endpoints"][number];
 type Tone = "good" | "warn" | "plain";
@@ -413,7 +414,7 @@ export function ExternalMcpManager() {
       </div>
       {!dialog && error && <p className="chn-problem" role="alert">{error}</p>}
       {(working || notice) && !dialog && <p className="chn-note" role="status">{working || notice}</p>}
-      {!data && !error && <p className="chn-note" role="status">Loading External MCPs…</p>}
+      {!data && !error && <SectionSkeleton label="Loading External MCPs…" count={3} bare />}
       {data && !data.available && <p className="chn-note" role="status">Registration is unavailable on this deployment. It requires a protected native OMA installation. Operator-approved endpoints, if configured, can still be used in Campaign Tools.</p>}
       {data?.available && <>
         <ServiceMap endpoints={data.endpoints} busy={busy} onAdd={() => open({ kind: "add" })} onManage={(entry) => open({ kind: "manage", id: entry.id })}

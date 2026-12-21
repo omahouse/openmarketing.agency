@@ -35,6 +35,7 @@ import {
 } from "@/lib/reply-blocks";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
 import { taskHref } from "@/lib/tasks";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type ReadResult = { ok: true; data: ReplyData } | { ok: false; message: string };
 export type PublicationResult = { ok: true; data: Item } | { ok: false; message: string };
@@ -262,7 +263,7 @@ function OmaBlock({ label, blocks, rows, empty, more, ready = true, mayMiss, don
   if (!data || !ready) {
     return <div className="rb-oma" role="group" aria-label={label} aria-busy={!error}>
       <h4 className="rb-eyebrow">{label}</h4>
-      {error && !data ? <p className="rb-note" role="alert">{error}</p> : <p className="rb-note">Loading…</p>}
+      {error && !data ? <p className="rb-note" role="alert">{error}</p> : <SectionSkeleton label="Loading…" shape="lines" count={2} bare />}
     </div>;
   }
   const shown = rows(data);
@@ -302,7 +303,7 @@ function RowGo({ action }: { action: RowAction }) {
 
 /** The row's card, under it: one open at a time in a block. */
 function OpenCard({ children }: { children: ReactNode }) {
-  return <li className="rb-open"><Suspense fallback={<p className="rb-note">Loading…</p>}>{children}</Suspense></li>;
+  return <li className="rb-open"><Suspense fallback={<SectionSkeleton label="Loading…" shape="lines" count={2} bare />}>{children}</Suspense></li>;
 }
 
 /** Which row of a block has its card open, and what the person last did there. */

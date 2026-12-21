@@ -18,6 +18,7 @@ import {
   changeCopy, changeNotice, textPreview, versionMeta, versionState, type VersionChange,
 } from "@/lib/campaign-instructions";
 import type { CampaignInstructions, InstructionsVersion } from "@/lib/server/agent-workspace";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 /** A version's details change while the team lead works on it, so a loaded diff is kept per version and state. */
 function detailKey(version: InstructionsVersion) {
@@ -41,7 +42,7 @@ function Changes({ campaignId, version, loaded, onLoaded, onRetry }: {
     return () => { live = false; };
   }, [campaignId, version.version, key, missing, onLoaded]);
 
-  if (!loaded) return <p className="set-fine ins-loading" role="status"><span className="ds-ring" aria-hidden="true" />Loading the changes…</p>;
+  if (!loaded) return <SectionSkeleton label="Loading the changes…" shape="lines" count={4} bare />;
   if (!loaded.detail) {
     return (
       <p className="ins-problem" role="alert">{loaded.error ?? "Couldn’t load what this version changed."}{" "}

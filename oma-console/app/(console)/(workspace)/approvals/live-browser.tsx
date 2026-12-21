@@ -10,6 +10,7 @@ import type { LiveBrowserAction, LiveBrowserPicture } from "@/lib/server/agent-l
 import type { TaskActionResult } from "@/lib/tasks";
 import { Cushion } from "@/components/design-system";
 import { MarkdownInline } from "@/components/workspace-document";
+import { Bone, Busy } from "@/components/skeleton-parts";
 
 const REFRESH_MS = 1500;
 // How often an open real screen checks that the asked tab is still there.
@@ -173,7 +174,7 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url, 
       <iframe className="live-browser-screen" src={screen} title={`The publisher’s browser at ${url}`}
         allow="clipboard-read; clipboard-write" />
     </>}
-    {screen === undefined && !finished && <p>Loading the browser…</p>}
+    {screen === undefined && !finished && <Busy as="span" label="Loading the browser…" className="sk-section-bare"><Bone h={320} r={12} /></Busy>}
     {screen === null && <>
     <p className="live-browser-hint">This is the publisher&rsquo;s tab on {url}. Click in the picture as you would on
       the page, or press, move and let go to drag. When the check is done, press Done and the publisher carries on
@@ -182,7 +183,7 @@ export function LiveBrowser({ campaignId, publicationId, revision, reason, url, 
     {picture && !finished && <img src={picture.image} alt={`The publisher’s browser at ${picture.url}`}
       width={picture.width} height={picture.height} draggable={false} onPointerDown={press} onPointerUp={release}
       onPointerCancel={() => setPressed(undefined)} data-busy={sending || undefined} />}
-    {!picture && !problem && !finished && <p>Loading the browser…</p>}
+    {!picture && !problem && !finished && <Busy as="span" label="Loading the browser…" className="sk-section-bare"><Bone h={320} r={12} /></Busy>}
     {problem && !finished && !gone && <p role="alert" className="ds-problem">{problem}</p>}
     {!finished && <div className="live-browser-controls">
       <form onSubmit={type}>

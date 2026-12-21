@@ -9,6 +9,7 @@ import { appsClient, appsError } from "@/lib/apps-client";
 import { usePublicAccessPolling } from "@/lib/public-access-polling";
 import { CloudflareDashboardLink } from "./cloudflare-dashboard-link";
 import { requestHosting, type HostingStatus } from "./hosting-settings";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type PublicationHosting = Pick<HostingStatus, "mode" | "origin">;
 type AliasAccess = NonNullable<AppDomains["routes"][number]["public_access"]>[number];
@@ -244,7 +245,7 @@ export function AppDomainsDialog({ app, onClose, restoreFocus }: {
   return <HarborDialog title={<>Domains for {app.name}</>} busy={saving} onClose={onClose}
     onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}
     description="Every app gets a default address on this host. Add your own domain to make it public.">
-    {loading && !domains && <p className="ds-note" role="status">Loading public routes…</p>}
+    {loading && !domains && <SectionSkeleton label="Loading public routes…" count={2} bare />}
     {error && <p className="ds-problem" role="alert">{error}</p>}
     {domains && !loading && <PublicDomainRoutes routes={domains.routes} hosting={hosting} disabled={saving} editable={domains.editable} onChange={save} />}
     <div className="ds-dialog-foot">

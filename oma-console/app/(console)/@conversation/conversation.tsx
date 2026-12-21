@@ -1,13 +1,13 @@
 /** Loads the authenticated conversation and its Hermes history for a workspace or campaign. */
 
 import { Suspense } from "react";
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
 import { agentStatus } from "@/lib/server/agent-chat";
 import { workspaceId } from "@/lib/server/agent-workspace";
 import { loadChatHistory } from "@/lib/server/chat-history";
 import { HermesChat } from "@/components/hermes-chat";
+import { ChatSkeleton } from "@/components/skeleton-parts";
 import { findPreview } from "@/lib/server/previews";
 import { loadChannelSettings } from "@/lib/server/channels";
 
@@ -37,7 +37,7 @@ type Props = {
 
 export function Conversation(props: Props) {
   return (
-    <Suspense fallback={<Loading label="Loading chat…" />}>
+    <Suspense fallback={<ChatSkeleton />}>
       <LoadConversation {...props} />
     </Suspense>
   );

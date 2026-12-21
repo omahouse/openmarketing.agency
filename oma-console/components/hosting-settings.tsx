@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Cushion, objects } from "@/components/design-system";
 import { usePublicAccessPolling } from "@/lib/public-access-polling";
 import { CloudflareDashboardLink } from "./cloudflare-dashboard-link";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 const modeNames = {
   local: "Private only",
@@ -899,7 +900,7 @@ export function HostingSettings() {
   }, [load.status]);
 
   return <section className="hosting" aria-label="Console hosting">
-    {load.status === "loading" && <p role="status" className="hst-note">Loading hosting settings…</p>}
+    {load.status === "loading" && <SectionSkeleton label="Loading hosting settings…" shape="fields" count={4} />}
     {load.status === "unavailable" && <div className="hst-foot">
       <p className="hst-problem" role="alert">{load.error}</p>
       <button type="button" className="hst-soft" onClick={() => setLoad({ status: "loading" })}>Retry</button>

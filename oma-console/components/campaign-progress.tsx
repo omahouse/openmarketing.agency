@@ -21,6 +21,7 @@ import { relativeTime } from "@/lib/relative-time";
 import { Cushion } from "@/components/design-system";
 import { PublicationNote } from "@/components/publication-note";
 import { taskFailureLine } from "@/lib/campaign-overview";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 type Group = "all" | TaskGroup;
@@ -71,7 +72,7 @@ const scheduleNotes: Record<string, string> = {
 
 function TaskDetail({ path, refresh, agents }: { path: string; refresh: number; agents: Record<string, string> }) {
   const state = useCampaignFeed<CampaignTaskActivity>(path, refresh);
-  if (!state) return <p role="status">Loading task activity…</p>;
+  if (!state) return <SectionSkeleton label="Loading task activity…" shape="lines" count={5} bare />;
   const task = state.data;
   return <>
     {state.error && <p className="ds-problem" role="status">{state.error}</p>}
@@ -164,7 +165,7 @@ export function CampaignProgress({ campaign, agents, kanban, group }: {
           <RefreshCw size={15} aria-hidden="true" /> Refresh
         </Cushion>
       </header>
-      {!state && <p role="status">Loading campaign progress…</p>}
+      {!state && <SectionSkeleton label="Loading campaign progress…" count={5} />}
       {state?.error && <p className="ds-problem" role="status">{state.error}{snapshot ? " Showing the last available progress." : ""}</p>}
       {kanban.state === "ready" && ((state?.error && !snapshot) || snapshot?.board.state === "unavailable") &&
         <CampaignKanban status={kanban} />}

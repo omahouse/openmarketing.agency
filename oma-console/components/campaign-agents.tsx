@@ -21,6 +21,7 @@ import { activityDays, commandWords, type ActivityRow } from "@/lib/campaign-ove
 import { describeSchedule } from "@/lib/job-schedule";
 import type { CampaignProgressSnapshot } from "@/lib/server/campaign-progress";
 import type { CampaignActivityIndex } from "@/lib/server/campaign-activity";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 export type AgentsCampaign = {
   id: string;
@@ -157,7 +158,7 @@ function AgentWeek({ campaignId, agentId, label }: { campaignId: string; agentId
   return (
     <>
       <span className="agc-week-h">This week</span>
-      {!feed && <span className="agc-week-note" role="status">Loading…</span>}
+      {!feed && <SectionSkeleton label="Loading…" shape="lines" count={3} bare />}
       {feed?.error && <span className="agc-week-note" role="status">{feed.error}</span>}
       {feed?.data && !rows.length && <span className="agc-week-note">Nothing yet this week.</span>}
       {rows.length > 0 && <>
@@ -254,7 +255,7 @@ function AgentPage({ agent, team, faces, campaign, context, link, onRefresh }: {
           <h2 id="agt-activity-h">Activity</h2>
           <span>Everything {label} did, newest first.</span>
         </div>
-        {!feed && <p className="cmp-note" role="status">Loading activity…</p>}
+        {!feed && <SectionSkeleton label="Loading activity…" count={4} bare />}
         {feed?.error && <p className="cmp-problem" role="status">{feed.error}</p>}
         {feed?.data && !days.length && <p className="cmp-note">{label}’s work shows up here once it starts.</p>}
         {days.map((day) => (

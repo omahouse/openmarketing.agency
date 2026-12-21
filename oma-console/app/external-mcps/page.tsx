@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import { ConsoleShell } from "@/components/console-shell";
 import { ExternalMcpManager } from "@/components/external-mcp-manager";
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import "@/components/settings-shell.css";
+import { SettingsSkeleton } from "@/components/page-skeletons";
 
 export const metadata = { title: "External MCPs" };
 export const instant = false;
@@ -14,5 +14,5 @@ async function SignedInExternalMcps() {
 }
 
 export default function ExternalMcpsPage() {
-  return <Suspense fallback={<Loading label="Loading External MCPs…" />}><SignedInExternalMcps /></Suspense>;
+  return <Suspense fallback={<ConsoleShell><SettingsSkeleton current="mcps" label="Loading External MCPs…" /></ConsoleShell>}><SignedInExternalMcps /></Suspense>;
 }

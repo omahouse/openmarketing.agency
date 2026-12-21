@@ -8,13 +8,13 @@ import { Suspense } from "react";
 
 import { readHome } from "@/app/(console)/(workspace)/home/home-read";
 import { HomeView } from "@/app/(console)/(workspace)/home/home-view";
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 
 import { Conversation, type ConversationParams } from "../conversation";
 import "@/components/native-preview.css";
 import "@/components/publication-editor.css";
 import "@/app/(console)/(workspace)/home/home.css";
+import { ChatSkeleton } from "@/components/skeleton-parts";
 
 async function HomeChat({ searchParams }: { searchParams: ConversationParams }) {
   const user = await requireUser();
@@ -28,5 +28,5 @@ async function HomeChat({ searchParams }: { searchParams: ConversationParams }) 
 }
 
 export default function HomeConversation({ searchParams }: { searchParams: ConversationParams }) {
-  return <Suspense fallback={<Loading label="Loading chat…" />}><HomeChat searchParams={searchParams} /></Suspense>;
+  return <Suspense fallback={<ChatSkeleton />}><HomeChat searchParams={searchParams} /></Suspense>;
 }

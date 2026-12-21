@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { ChannelsSettings } from "@/components/channels-settings";
-import { Loading } from "@/components/ui";
+import { ChannelsSkeleton } from "@/components/page-skeletons";
 import { requireUser } from "@/lib/dal";
 import { channelSettingsError, loadChannelSettings } from "@/lib/server/channels";
 
@@ -22,7 +22,7 @@ async function ChannelSettingsContent() {
 /** Channels has its own place in the rail, so its page opens on its own heading rather than under Settings' tabs. */
 export default function ChannelsPage() {
   return (
-    <Suspense fallback={<Loading label="Loading channels…" />}>
+    <Suspense fallback={<ChannelsSkeleton />}>
       <ChannelSettingsContent />
     </Suspense>
   );

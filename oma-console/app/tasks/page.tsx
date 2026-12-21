@@ -20,6 +20,7 @@ import "@/components/workspace-document.css";
 import "@/components/task-thread.css";
 import "./tasks.css";
 import { Cushion } from "@/components/design-system";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Query = { board?: string | string[]; task?: string | string[] };
 export const instant = false;
@@ -36,7 +37,7 @@ function StatusIcon({ status }: { status: string }) {
 }
 
 export default function Page({ searchParams }: { searchParams: Promise<Query> }) {
-  return <Suspense fallback={<Loading label="Loading tasks…" />}><Tasks searchParams={searchParams} /></Suspense>;
+  return <Suspense fallback={<ConsoleShell><Loading label="Loading tasks…" /></ConsoleShell>}><Tasks searchParams={searchParams} /></Suspense>;
 }
 
 async function Tasks({ searchParams }: { searchParams: Promise<Query> }) {
@@ -89,7 +90,7 @@ async function Tasks({ searchParams }: { searchParams: Promise<Query> }) {
           <div className="tasks-layout">
             {hasSelection && selection && (
               <aside className="task-detail" id="task-detail" aria-labelledby="task-detail-title" tabIndex={-1}>
-                <Suspense key={`${selection.board}/${selection.id}`} fallback={<Loading label="Loading task…" />}>
+                <Suspense key={`${selection.board}/${selection.id}`} fallback={<SectionSkeleton label="Loading task…" shape="lines" count={6} bare />}>
                   <TaskPanel board={selection.board} id={selection.id} filter={filteredBoard?.slug}
                     boardName={boards.find((board) => board.slug === selection.board)?.name ?? selection.board} />
                 </Suspense>

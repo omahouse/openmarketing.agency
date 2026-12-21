@@ -6,18 +6,18 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { AgentProfileDetail } from "@/components/agent-profile-detail";
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { loadAgentProfile, loadAgentWorkspace, workspaceId } from "@/lib/server/agent-workspace";
 import "@/components/workspace-record-detail.css";
 import "@/components/workspace-document.css";
+import { AgentProfileSkeleton } from "@/components/page-skeletons";
 
 type Props = { params: Promise<{ id: string }> };
 
 export const metadata = { title: "Agent profile" };
 
 export default function AgentPage(props: Props) {
-  return <Suspense fallback={<Loading label="Loading agent profile…" />}><AgentProfile {...props} /></Suspense>;
+  return <Suspense fallback={<AgentProfileSkeleton />}><AgentProfile {...props} /></Suspense>;
 }
 
 async function AgentProfile({ params }: Props) {

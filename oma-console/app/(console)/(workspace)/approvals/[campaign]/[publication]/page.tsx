@@ -2,7 +2,6 @@
 
 import { Suspense } from "react";
 
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 
 import { ApprovalQueue } from "../../approval-queue";
@@ -11,6 +10,7 @@ import "@/components/workspace-document.css";
 import "@/components/publication-editor.css";
 import "@/components/native-preview.css";
 import "@/components/task-thread.css";
+import { ApprovalsSkeleton } from "@/components/page-skeletons";
 import "../../approvals.css";
 
 export const metadata = { title: "Approval" };
@@ -25,5 +25,5 @@ async function Approval({ params }: Props) {
 }
 
 export default function ApprovalPage(props: Props) {
-  return <Suspense fallback={<Loading label="Loading approval…" />}><Approval {...props} /></Suspense>;
+  return <Suspense fallback={<ApprovalsSkeleton label="Loading approval…" />}><Approval {...props} /></Suspense>;
 }

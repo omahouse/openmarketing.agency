@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ConsoleShell } from "@/components/console-shell";
 import { Loading } from "@/components/ui";
 import { OwnerTimeZoneSeed } from "@/components/owner-time-zone-seed";
+import { ChatSkeleton } from "@/components/skeleton-parts";
 import { chatMinimizedCookie } from "@/lib/chat-panel";
 import { railOpenCookie } from "@/lib/console-rail";
 import { requireUser } from "@/lib/dal";
@@ -31,7 +32,7 @@ async function AuthenticatedConsole({ children, conversation }: Props) {
       email={user.email}
       chatMinimized={chatMinimized}
       railOpen={jar.get(railOpenCookie)?.value === "1"}
-      conversation={<Suspense fallback={<Loading label="Loading chat…" />}>{conversation}</Suspense>}
+      conversation={<Suspense fallback={<ChatSkeleton />}>{conversation}</Suspense>}
     >
       <OwnerTimeZoneSeed />
       {children}
@@ -42,7 +43,7 @@ async function AuthenticatedConsole({ children, conversation }: Props) {
 export default function ConsoleLayout({ children, conversation }: Props) {
   return (
     <Suspense fallback={
-      <ConsoleShell conversation={<Loading label="Loading chat…" />}>
+      <ConsoleShell conversation={<ChatSkeleton />}>
         <Loading label="Loading workspace…" />
       </ConsoleShell>
     }>

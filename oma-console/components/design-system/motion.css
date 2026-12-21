@@ -47,11 +47,28 @@
   display: block;
   height: 12px;
   border-radius: 8px;
-  background: linear-gradient(90deg, #f1eee8 0%, #fbfaf7 40%, #f1eee8 80%) 0 0 / 840px 100%;
+  background: linear-gradient(90deg, var(--ds-bone) 0%, var(--ds-bone-glint) 40%, var(--ds-bone) 80%) 0 0 / 840px 100%;
+  animation: ds-shimmer 1.6s linear infinite;
+}
+
+/*
+ * A shape in place of something that hasn't arrived: a line of text, a picture, an avatar or a button. Its width,
+ * height and rounding come from --w, --h and --r. The light is pinned to the screen, so every shape on a loading page
+ * shares one sweep instead of each flashing on its own.
+ */
+.ds-bone {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--w, 100%);
+  max-width: 100%;
+  height: var(--h, 12px);
+  border-radius: var(--r, 8px);
+  background: linear-gradient(90deg, var(--ds-bone) 0%, var(--ds-bone-glint) 40%, var(--ds-bone) 80%) 0 0 / 840px 100% fixed;
   animation: ds-shimmer 1.6s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ds-sheen, .ds-rise, .ds-pop, .ds-bob, .ds-sway, .ds-wake, .ds-card-in, .ds-reveal > *, .ds-skeleton, .ds-ring, .ds-live { animation: none; }
+  .ds-sheen, .ds-rise, .ds-pop, .ds-bob, .ds-sway, .ds-wake, .ds-card-in, .ds-reveal > *, .ds-skeleton, .ds-bone, .ds-ring, .ds-live { animation: none; }
   .ds-cushion { transition: none; }
 }

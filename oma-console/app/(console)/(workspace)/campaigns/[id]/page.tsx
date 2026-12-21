@@ -17,7 +17,6 @@ import { CampaignPlan } from "@/components/campaign-plan";
 import type { ConversationParams } from "@/app/(console)/@conversation/conversation";
 import { campaignAgentIds, campaignLifecycleLabel, CampaignOverview } from "@/components/workspace-records";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { listingAsk, publicationIssues, unseenBlockers, waitingForYou } from "@/lib/campaign-overview";
 import { appLoginProblem, needsAppLogin, needsBadgeChoice, needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
@@ -47,6 +46,7 @@ import "@/components/workspace-document.css";
 import "@/components/apps-manager.css";
 import "@/components/block-questions-form.css";
 import "@/components/task-thread.css";
+import { CampaignSkeleton } from "@/components/page-skeletons";
 import "./campaign.css";
 
 type Props = {
@@ -56,7 +56,7 @@ type Props = {
 };
 
 export default function Page(props: Props) {
-  return <Suspense fallback={<Loading label="Loading campaign…" />}><Detail {...props} /></Suspense>;
+  return <Suspense fallback={<CampaignSkeleton />}><Detail {...props} /></Suspense>;
 }
 
 async function Detail({ params, searchParams }: Props) {

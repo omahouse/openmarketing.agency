@@ -2,7 +2,6 @@
 
 import { Suspense } from "react";
 
-import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { readOpenStep } from "@/lib/server/first-session";
 
@@ -16,6 +15,7 @@ import "@/components/native-preview.css";
 import "@/components/apps-manager.css";
 import "@/components/block-questions-form.css";
 import "@/components/task-thread.css";
+import { ApprovalsSkeleton } from "@/components/page-skeletons";
 import "./approvals.css";
 
 export const metadata = { title: "Approvals" };
@@ -35,5 +35,5 @@ async function Queue({ searchParams }: Props) {
 }
 
 export default function ApprovalsPage(props: Props) {
-  return <Suspense fallback={<Loading label="Loading approvals…" />}><Queue {...props} /></Suspense>;
+  return <Suspense fallback={<ApprovalsSkeleton />}><Queue {...props} /></Suspense>;
 }

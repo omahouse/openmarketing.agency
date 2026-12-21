@@ -6,7 +6,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
-import { Loading } from "@/components/ui";
 import { renderDocumentBlocks } from "@/components/workspace-document";
 import { WorkspaceRecordEditor } from "@/components/workspace-record-editor";
 import { approvalWords } from "@/lib/brand-profile";
@@ -15,6 +14,7 @@ import { parseWorkspaceDocument, type DocumentGroup } from "@/lib/workspace-docu
 import { BrandFrame, BrandMissing, CardHead, EditLink, SideMenu, loadBrandPage } from "../brand-page";
 import "@/components/workspace-record-detail.css";
 import "@/components/workspace-document.css";
+import { BrandSkeleton } from "../brand-skeleton";
 import "../brand.css";
 
 export const metadata = { title: "Playbook" };
@@ -22,7 +22,7 @@ export const metadata = { title: "Playbook" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default function BrandPlaybookPage(props: Props) {
-  return <Suspense fallback={<Loading label="Loading the playbook…" />}><Playbook {...props} /></Suspense>;
+  return <Suspense fallback={<BrandSkeleton tab="playbook" label="Loading the playbook…" />}><Playbook {...props} /></Suspense>;
 }
 
 function Group({ group, tone }: { group: DocumentGroup; tone?: "do" | "dont" }) {

@@ -18,6 +18,7 @@ import { imageFile, videoFile } from "@/lib/asset-library";
 import { approvalPath } from "@/lib/console-links";
 import { sentListing } from "@/lib/publication-labels";
 import { reviewKind, youtubeId, youtubeStill } from "@/lib/reply-blocks";
+import { Bone, SectionSkeleton } from "@/components/skeleton-parts";
 
 /** Approvals' card for a publication that waits for the person, loaded when one shows. */
 const PublicationReview = lazy(() => import("./reply-review").then((parts) => ({ default: parts.PublicationReview })));
@@ -66,7 +67,7 @@ export function AssetBlock({ campaign, name }: { campaign: string; name: string 
   }, [campaign, name]);
   const { info, failed } = state;
   if (failed) return <p className="rb-note">Couldn’t show this preview. It may have been deleted.</p>;
-  if (!info) return <div className="rb-asset" aria-busy="true"><span className="rb-still" data-empty="" /><span className="rb-video-text"><small>Loading…</small></span></div>;
+  if (!info) return <div className="rb-asset" aria-busy="true"><span className="rb-still" data-empty="" /><span className="rb-video-text"><Bone w={140} h={13} /><Bone w={90} h={10} /><span className="sr-only">Loading…</span></span></div>;
   const path = info.src.split("?")[0];
   const text = <span className="rb-video-text"><strong>{info.title}</strong><small>Open the preview</small></span>;
   // The preview modal opens on any link to a preview, in place.
@@ -109,7 +110,7 @@ export function PublicationBlock({ campaign, id }: { campaign: string; id: strin
     return () => { current = false; };
   }, [readPublication, campaign, id, done.count]);
   if (!readPublication) return null;
-  if (!result) return <div className="rb-post" aria-busy="true"><p className="rb-note">Loading…</p></div>;
+  if (!result) return <div className="rb-post" aria-busy="true"><SectionSkeleton label="Loading…" shape="lines" count={3} bare /></div>;
   if (!result.ok) return <p className="rb-note" role="alert">{result.message}</p>;
   const item = result.data;
   const flash = done.message && <p className="rb-done" role="status"><Check size={15} strokeWidth={2.8} aria-hidden="true" />{done.message}</p>;
@@ -117,7 +118,7 @@ export function PublicationBlock({ campaign, id }: { campaign: string; id: strin
     const name = blocks?.data?.campaigns.find((known) => known.id === campaign)?.name ?? "";
     return <div className="rb-post" data-review="">
       {flash}
-      <Suspense fallback={<p className="rb-note">Loading…</p>}>
+      <Suspense fallback={<SectionSkeleton label="Loading…" shape="lines" count={3} bare />}>
         <PublicationReview campaign={campaign} campaignName={name} item={item}
           onDone={(message) => { setDone((last) => ({ message, count: last.count + 1 })); blocks?.refresh(); }} />
       </Suspense>

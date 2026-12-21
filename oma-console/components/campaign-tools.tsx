@@ -19,6 +19,7 @@ import { askedTools, connectParam } from "@/lib/campaign-tools-view";
 import { useCampaignToolsContext } from "@/lib/use-campaign-tools-state";
 import type { CampaignToolsStatus } from "@/lib/use-campaign-tools";
 import type { CampaignConfigurationResult, SavedCampaign } from "@/lib/server/agent-workspace";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 export function CampaignTools({ campaign, disabled }: { campaign: SavedCampaign; disabled: boolean }) {
   const tools = useCampaignToolsContext();
@@ -67,7 +68,7 @@ export function CampaignIntegrations({ campaign, status, disabled, refresh, expe
         Ask campaign chat to check the saved tool configuration before syncing or starting.
       </p>}
       {error && <p role="alert" className="cmp-problem">{error}</p>}
-      {loading && !data && <p role="status" className="cmp-note">Checking tool connections…</p>}
+      {loading && !data && <SectionSkeleton label="Checking tool connections…" count={3} />}
       {asked.length > 0 && data?.revision && (
         <ul className="set-list" aria-label="Tools the agents asked for">
           {asked.map((tool) => <AskedTool key={tool.id} tool={tool} campaignId={campaign.id} revision={data.revision!}

@@ -7,7 +7,6 @@ import { ArrowLeft } from "lucide-react";
 
 import { DraftEditor } from "@/components/draft-editor";
 import { roleLabel } from "@/components/design-system";
-import { Loading } from "@/components/ui";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { campaignPath } from "@/lib/console-links";
 import { requireUser } from "@/lib/dal";
@@ -20,6 +19,7 @@ import "@/components/native-preview.css";
 import "@/components/workspace-document.css";
 import "@/app/(console)/(workspace)/approvals/approvals.css";
 import "@/components/draft-editor.css";
+import { DraftSkeleton } from "@/components/page-skeletons";
 
 export const metadata = { title: "Edit post" };
 
@@ -29,7 +29,7 @@ type Props = {
 };
 
 export default function Page(props: Props) {
-  return <Suspense fallback={<Loading label="Loading the draft…" />}><Editor {...props} /></Suspense>;
+  return <Suspense fallback={<DraftSkeleton />}><Editor {...props} /></Suspense>;
 }
 
 async function Editor({ params, searchParams }: Props) {

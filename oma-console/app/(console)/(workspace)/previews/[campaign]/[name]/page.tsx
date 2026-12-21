@@ -10,7 +10,7 @@ import { ArrowLeft, ChevronRight, Download, Pencil } from "lucide-react";
 
 import { Cushion } from "@/components/design-system";
 import { LocalTime } from "@/components/local-time";
-import { Loading } from "@/components/ui";
+import { AssetSkeleton } from "@/components/page-skeletons";
 import { imageFile, publicationStatus } from "@/lib/asset-library";
 import { assetEditHref, campaignPath, previewPath } from "@/lib/console-links";
 import { requireUser } from "@/lib/dal";
@@ -155,6 +155,6 @@ async function Viewer({ params, searchParams }: Props) {
 
 export default function AssetPage(props: Props) {
   return <div className="ds-page assets-page">
-    <Suspense fallback={<Loading label="Loading asset…" />}><Viewer {...props} /></Suspense>
+    <Suspense fallback={<AssetSkeleton />}><Viewer {...props} /></Suspense>
   </div>;
 }

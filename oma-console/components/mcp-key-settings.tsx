@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Check, Copy } from "lucide-react";
 
 import { Cushion } from "@/components/design-system";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Scope = "oma:read" | "oma:write";
 type McpKey = { id: string; name: string; scopes: Scope[]; createdAt: string; lastUsedAt: string | null };
@@ -112,7 +113,7 @@ export function McpKeySettings() {
     }
   }
 
-  if (load.status === "loading") return <p role="status">Loading AI client keys…</p>;
+  if (load.status === "loading") return <SectionSkeleton label="Loading AI client keys…" count={3} />;
   if (load.status === "failed") {
     return <div className="ds-savebar">
       <p className="ds-problem" role="alert">{load.error}</p>

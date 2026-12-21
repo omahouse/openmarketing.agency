@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { HarborDialog, Cushion } from "@/components/design-system";
 import type { WordPressBrandPreview } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 const swatches = [
   ["primary", "Accent"], ["contrast", "Text"], ["base", "Background"], ["surface", "Surface"],
@@ -72,7 +73,7 @@ export function AppBrandDialog({ onClose, restoreFocus }: { onClose: () => void;
   return <HarborDialog title="Brand design for WordPress" busy={applying} onClose={onClose}
     onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus(); }}
     description="Restyles the WordPress landing page and blog with your saved brand. Posts and pages are not changed.">
-    {loading && <p className="ds-note" role="status">Reading the brand…</p>}
+    {loading && <SectionSkeleton label="Reading the brand…" shape="lines" count={4} bare />}
     {error && <p className="ds-problem" role="alert">{error}</p>}
     {preview && !loading && <>
       <section className="ds-box apps-brand" aria-label="Brand preview">

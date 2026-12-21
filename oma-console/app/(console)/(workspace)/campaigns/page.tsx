@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { changeCampaignRunAction } from "@/app/actions/workspace";
 import { CampaignLibrary } from "@/components/campaign-library";
 import { roleLabel } from "@/components/design-system";
-import { Loading } from "@/components/ui";
 import { campaignAgentIds, campaignLifecycleLabel } from "@/components/workspace-records";
 import { requireUser } from "@/lib/dal";
 import { agentRole } from "@/lib/onboarding-progress";
@@ -16,6 +15,7 @@ import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-s
 import { campaignChannels } from "@/lib/platform-look";
 import "@/components/campaign-pages.css";
 import "@/components/workspace-document.css";
+import { CampaignsSkeleton } from "@/components/page-skeletons";
 import "./campaigns.css";
 
 export const metadata: Metadata = { title: "Campaigns" };
@@ -43,7 +43,7 @@ async function loadTools(ids: string[]) {
 
 export default function CampaignsPage() {
   return (
-    <Suspense fallback={<Loading label="Loading campaigns…" />}>
+    <Suspense fallback={<CampaignsSkeleton />}>
       <Campaigns />
     </Suspense>
   );

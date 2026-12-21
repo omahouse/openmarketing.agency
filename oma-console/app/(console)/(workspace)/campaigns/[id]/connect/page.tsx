@@ -10,7 +10,6 @@ import { notFound, redirect } from "next/navigation";
 
 import { changeCampaignRunAction, composioSignInAction, saveBadgeChoiceAction, saveCampaignIntegrationConnectionAction, updateAppLoginAction, updateCampaignToolAction } from "@/app/actions/workspace";
 import { CampaignConnect } from "@/components/campaign-connect";
-import { Loading } from "@/components/ui";
 import { needsAppLogin, needsBadgeChoice, unconnectedTools } from "@/lib/campaign-tools-view";
 import { requireUser } from "@/lib/dal";
 import {
@@ -19,12 +18,13 @@ import {
 import "@/components/app-login.css";
 import "@/components/badge-choice.css";
 import "@/components/composio-wallet-note.css";
+import { ConnectSkeleton } from "@/components/page-skeletons";
 import "./connect.css";
 
 type Props = { params: Promise<{ id: string }> };
 
 export default function Page(props: Props) {
-  return <Suspense fallback={<Loading label="Checking the campaign’s tools…" />}><Connect {...props} /></Suspense>;
+  return <Suspense fallback={<ConnectSkeleton />}><Connect {...props} /></Suspense>;
 }
 
 async function Connect({ params }: Props) {

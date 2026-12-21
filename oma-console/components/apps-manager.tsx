@@ -15,6 +15,7 @@ import { AppConfigDialog } from "./app-config";
 import { AppDomainsDialog } from "./app-domains";
 import { InstallConfirm } from "./install-confirm";
 import { SettingsPage } from "./settings-navigation";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 function focusAppsHeading() {
   document.querySelector<HTMLHeadingElement>(".local-apps h1")?.focus();
@@ -113,7 +114,7 @@ export function AppsManager({ selection, usage }: {
           dismiss();
           if (tracking) void load();
         }} />}
-      {loading && !operation && !inventory && <p role="status" className="app-note">Checking local apps…</p>}
+      {loading && !operation && !inventory && <SectionSkeleton label="Checking local apps…" shape="tiles" count={6} bare />}
       {unavailable && <section className="app-warn" data-tone="bad" role="alert"><strong>Local apps unavailable.</strong> {unavailable} {refresh}</section>}
       {inventory && !inventory.initialized && !setupInProgress && <RuntimeSetup busy={busy} onReview={() => choose({ action: "init" })} />}
       {inventory?.initialized && <>

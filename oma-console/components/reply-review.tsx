@@ -21,6 +21,7 @@ import { draftPlace, shapeLabel } from "@/lib/draft-identity";
 import { platformName } from "@/lib/publication-labels";
 import { reviewKind } from "@/lib/reply-blocks";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -57,7 +58,7 @@ export function PublicationReviewSlot({ campaign, campaignName, id, read, onDone
       .catch(() => { if (current) setResult({ ok: false, message: "Couldn’t read this item. Try again." }); });
     return () => { current = false; };
   }, [read, campaign, id]);
-  if (!result) return <p className="rb-note" aria-busy="true">Loading…</p>;
+  if (!result) return <SectionSkeleton label="Loading…" shape="lines" count={3} bare />;
   if (!result.ok) return <p className="rb-note" role="alert">{result.message}</p>;
   if (reviewKind(result.data) === "look") return <p className="rb-note">This doesn’t wait for you any more.</p>;
   return <PublicationReview campaign={campaign} campaignName={campaignName} item={result.data} onDone={onDone} />;
@@ -76,7 +77,7 @@ export function TaskReviewSlot({ board, id, read, onDone }: {
       .catch(() => { if (current) setResult({ ok: false, message: "Couldn’t read this task. Try again." }); });
     return () => { current = false; };
   }, [read, board, id]);
-  if (!result) return <p className="rb-note" aria-busy="true">Loading…</p>;
+  if (!result) return <SectionSkeleton label="Loading…" shape="lines" count={3} bare />;
   if (!result.ok) return <p className="rb-note" role="alert">{result.message}</p>;
   const task = result.data;
   return <section className="ap-d rb-review" data-type="task" aria-label={task.title}>

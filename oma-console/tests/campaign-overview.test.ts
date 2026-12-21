@@ -295,7 +295,8 @@ test("knows a campaign has only just started: it runs, nothing is drafted yet, a
   assert.equal(justStarted(true, [], { entries: [entry({ at: seconds(8, 9) })], nextOffset: null }, now), false, "work from days ago");
   assert.equal(justStarted(true, [], { ...recent, nextOffset: 30 }, now), false, "more work than one page");
   assert.equal(justStarted(true, [], undefined, now), undefined, "not read yet");
-  assert.match(render([], [], undefined, undefined, undefined, undefined, true), /<p class="cmp-note" role="status">Checking the campaign…<\/p>/,
+  assert.match(render([], [], undefined, undefined, undefined, undefined, true),
+    /role="status" aria-busy="true"><span class="sr-only">Checking the campaign…<\/span>/,
     "a running campaign with nothing drafted waits for its activity before it says which");
 });
 

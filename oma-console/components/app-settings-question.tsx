@@ -14,6 +14,7 @@ import { Cushion } from "@/components/design-system";
 import type { AppConfig } from "@/lib/apps";
 import { appsClient, appsError } from "@/lib/apps-client";
 import { appName, settingsAnswer, withProposed, type BlockQuestion } from "@/lib/block-questions";
+import { SectionSkeleton } from "@/components/skeleton-parts";
 
 
 export function AppSettingsQuestion({ question, busy, saved, onSaved }: {
@@ -79,7 +80,7 @@ export function AppSettingsQuestion({ question, busy, saved, onSaved }: {
     <p className="bqf-note bqf-private"><Lock size={13} strokeWidth={2.4} aria-hidden="true" />
       Saved on this host and applied to {name} directly. OMA never sees a password you type here.
       {filled > 0 && !applied && ` OMA filled in ${filled} ${filled === 1 ? "setting" : "settings"}: check ${filled === 1 ? "it" : "them"}.`}</p>
-    {loading && <p className="ds-note" role="status">Loading the settings of {name}…</p>}
+    {loading && <SectionSkeleton label={`Loading the settings of ${name}…`} shape="fields" count={2} bare />}
     {error && <p className="ds-problem" role="alert">{error}</p>}
     {!loading && !config && <div className="bqf-acts">
       <Cushion type="button" size="control" disabled={busy} onClick={() => void load()}>Try again</Cushion>

@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { WebAddressPrompt } from "@/components/web-address-prompt";
+import { HomeColumnSkeleton } from "@/components/page-skeletons";
 import { requireUser } from "@/lib/dal";
 import { campaignsSetUp, sessionDone } from "@/lib/first-session";
 import { phaseHome, type OnboardingPhase } from "@/lib/onboarding-progress";
@@ -33,7 +34,7 @@ function unconfirmedHome(phase: OnboardingPhase) {
 }
 
 export default function Page() {
-  return <Suspense fallback={null}><Home /></Suspense>;
+  return <Suspense fallback={<HomeColumnSkeleton />}><Home /></Suspense>;
 }
 
 async function Home() {
