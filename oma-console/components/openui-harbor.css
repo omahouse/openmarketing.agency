@@ -209,8 +209,8 @@
   padding-left: 22px;
 }
 .openui-document :is(.openui-text-content-markdown, .openui-markdown-renderer) li { margin: 0; }
-.openui-document :is(.openui-text-content-markdown, .openui-markdown-renderer) li::marker { color: var(--harbor-muted); font-weight: 800; }
-.openui-document :is(.openui-text-content-markdown, .openui-markdown-renderer) strong { color: var(--harbor-ink); font: inherit; font-weight: 800; }
+.openui-document :is(.openui-text-content-markdown, .openui-markdown-renderer) li::marker { color: var(--harbor-muted); font-weight: 600; }
+.openui-document :is(.openui-text-content-markdown, .openui-markdown-renderer) strong { color: var(--harbor-ink); font: inherit; font-weight: 600; }
 .openui-document :is(.openui-text-content-markdown, .openui-markdown-renderer) a,
 .openui-document .openui-markdown-renderer-link { color: var(--harbor-link); font-weight: 700; text-decoration: none; }
 .openui-document :is(.openui-text-content-markdown, .openui-markdown-renderer) a:hover { color: #075561; text-decoration: underline; }
@@ -238,7 +238,7 @@
 /* TextContent sizes arrive as an inline font token. */
 .openui-document [style*="--openui-text-body-sm)"] .openui-text-content-markdown { color: var(--harbor-muted); font-size: 13px; line-height: 1.5; }
 .openui-document [style*="--openui-text-body-lg)"] .openui-text-content-markdown { color: var(--harbor-ink); font-size: 20px; font-weight: 600; line-height: 1.45; }
-.openui-document [style*="--openui-text-body-sm-heavy)"] .openui-text-content-markdown { color: var(--harbor-ink); font-size: 13px; font-weight: 800; letter-spacing: .02em; line-height: 1.4; }
+.openui-document [style*="--openui-text-body-sm-heavy)"] .openui-text-content-markdown { color: var(--harbor-ink); font-size: 13px; font-weight: 600; letter-spacing: .02em; line-height: 1.4; }
 .openui-document [style*="--openui-text-body-lg-heavy)"] .openui-text-content-markdown {
   color: var(--harbor-ink);
   font: 800 32px/1.08 var(--harbor-display);
@@ -429,7 +429,7 @@
   text-align: end;
   white-space: normal;
 }
-.openui-document .openui-entity-list .openui-entity-list__cell-right--number { font-weight: 800; font-variant-numeric: tabular-nums; }
+.openui-document .openui-entity-list .openui-entity-list__cell-right--number { font-weight: 600; font-variant-numeric: tabular-nums; }
 .openui-document .openui-entity-list .openui-entity-list__row--header {
   padding: 9px 16px;
   border-top: 0;
@@ -454,7 +454,7 @@
   background: var(--harbor-groove);
   box-shadow: inset 0 1px 2px rgba(10, 37, 48, .14);
 }
-.openui-document .openui-entity-list .openui-entity-list__row--footer .openui-entity-list__cell-left { color: var(--harbor-ink); font-weight: 800; }
+.openui-document .openui-entity-list .openui-entity-list__row--footer .openui-entity-list__cell-left { color: var(--harbor-ink); font-weight: 600; }
 .openui-document .openui-entity-list .openui-entity-list__row--footer .openui-entity-list__cell-right { font: 800 17px/1.3 var(--harbor-display); }
 .openui-document .openui-entity-list--small .openui-entity-list__row { padding: 7px 12px; font-size: 13px; }
 
@@ -538,14 +538,14 @@
 .openui-document .openui-text-block--size-md .openui-text-block__secondary { font-size: 13.5px; }
 .openui-document .openui-text-block--size-lg .openui-text-block__primary { font-size: 22px; letter-spacing: -.01em; }
 .openui-document .openui-text-block--size-lg .openui-text-block__secondary { font-size: 14px; }
-.openui-document .openui-text-block:is(.openui-text-block--highlight-text, .openui-text-block--highlight-number, .openui-text-block--highlight-text-number-subtext, .openui-text-block--title-text, .openui-text-block--number-title-text) .openui-text-block__primary { font-weight: 800; }
+.openui-document .openui-text-block:is(.openui-text-block--highlight-text, .openui-text-block--highlight-number, .openui-text-block--highlight-text-number-subtext, .openui-text-block--title-text, .openui-text-block--number-title-text) .openui-text-block__primary { font-weight: 600; }
 .openui-document .openui-text-block--size-lg:is(.openui-text-block--highlight-text, .openui-text-block--highlight-number, .openui-text-block--highlight-text-number-subtext, .openui-text-block--title-text, .openui-text-block--number-title-text) .openui-text-block__primary {
   font: 800 24px/1.3 var(--harbor-display);
   letter-spacing: -.02em;
 }
 .openui-document .openui-text-block--type-number .openui-text-block__primary { font-variant-numeric: tabular-nums; }
-.openui-document .openui-text-block .openui-text-block__secondary--positive { color: #1f6b45; font-weight: 800; }
-.openui-document .openui-text-block .openui-text-block__secondary--negative { color: #a8361b; font-weight: 800; }
+.openui-document .openui-text-block .openui-text-block__secondary--positive { color: #1f6b45; font-weight: 600; }
+.openui-document .openui-text-block .openui-text-block__secondary--negative { color: #a8361b; font-weight: 600; }
 /* Inside an IconText the title is the label beside the tile. */
 .openui-document .openui-icon-text .openui-text-block .openui-text-block__primary { font-size: 14.5px; font-weight: 600; }
 .openui-document .openui-icon-text .openui-text-block .openui-text-block__secondary { font-size: 13px; }

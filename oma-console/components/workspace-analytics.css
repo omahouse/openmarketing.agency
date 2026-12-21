@@ -58,7 +58,7 @@
   gap: 8px;
   color: var(--ds-body);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 .analytics-status time { color: var(--ds-body); font-variant-numeric: tabular-nums; }
@@ -111,7 +111,7 @@
   text-align: center;
 }
 .analytics-empty-art { width: auto; height: 72px; margin-bottom: 4px; }
-.analytics-empty h3 { margin: 0; font-family: var(--ds-display); font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.analytics-empty h3 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .analytics-empty p { max-width: 46ch; margin: 0 0 10px; color: var(--ds-muted); font-size: 14px; line-height: 1.5; }
 
 /* ── OpenUI canvas, drawn like the dashboard boards of the Harbor design system. The library injects its
@@ -216,7 +216,7 @@
 .workspace-analytics .analytics-canvas .openui-dashboard-menu-item { min-height: 36px; padding: 0 10px; border-radius: 12px; color: var(--ds-ink); font-size: 14px; font-weight: 600; }
 .workspace-analytics .analytics-canvas .openui-dashboard-menu-item:hover { background: #fbf8f3; }
 .workspace-analytics .analytics-canvas .openui-dashboard-menu-item[aria-selected="true"],
-.workspace-analytics .analytics-canvas .openui-dashboard-menu-item[aria-checked="true"] { background: #f4f1eb; font-weight: 800; }
+.workspace-analytics .analytics-canvas .openui-dashboard-menu-item[aria-checked="true"] { background: #f4f1eb; font-weight: 600; }
 .workspace-analytics .analytics-canvas .openui-dashboard-menu-check { color: #1f6b45; }
 
 /* Sections: a display-face title over their rows. */
@@ -232,9 +232,8 @@
 }
 .workspace-analytics .analytics-canvas .openui-dashboard-section-title {
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 19px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.015em;
 }
@@ -258,18 +257,16 @@
 }
 .workspace-analytics .analytics-canvas .openui-dashboard-card-title {
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 16.5px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.01em;
 }
 .workspace-analytics .analytics-canvas .openui-dashboard-card-subtitle { margin-top: 2px; color: var(--ds-muted); font-size: 13px; line-height: 1.4; }
 .workspace-analytics .analytics-canvas .openui-dashboard-card-headline {
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 30px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
@@ -350,15 +347,14 @@
 .workspace-analytics .analytics-canvas .openui-dashboard-kpi-label > span { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-analytics .analytics-canvas .openui-dashboard-kpi-value {
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 32px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 .workspace-analytics .analytics-canvas .openui-dashboard-kpi-hint { margin: 0; color: var(--ds-muted); font-size: 12.5px; line-height: 1.45; }
-.workspace-analytics .analytics-canvas :is(.openui-dashboard-compact-kpi-value, .openui-dashboard-kpi-compact-value) { font-family: var(--ds-display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.workspace-analytics .analytics-canvas :is(.openui-dashboard-compact-kpi-value, .openui-dashboard-kpi-compact-value) { font-weight: 600; font-variant-numeric: tabular-nums; }
 .workspace-analytics .analytics-canvas .openui-dashboard-kpi-compact-label { color: var(--ds-muted); font-size: 13px; }
 .workspace-analytics .analytics-canvas .openui-dashboard-kpi-meter-track { background: #eeeae3; box-shadow: inset 0 2px 4px rgba(10, 37, 48, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.9); }
 
@@ -375,7 +371,7 @@
   box-shadow: var(--harbor-tint);
   color: var(--ds-body);
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .workspace-analytics .analytics-canvas .openui-dashboard-delta-good { background: linear-gradient(180deg, #e0f7e9 0%, #c6eed6 100%); color: #1f6b45; }
@@ -459,7 +455,7 @@
 .workspace-analytics .analytics-canvas .openui-dashboard-empty[data-state="error"] .openui-dashboard-state-icon { background-image: url("/design-system/objects/pufferfish.webp"); }
 .workspace-analytics .analytics-canvas .openui-dashboard-empty[data-state="invalid"] .openui-dashboard-state-icon { background-image: url("/design-system/objects/lifebuoy.webp"); }
 .workspace-analytics .analytics-canvas .openui-dashboard-empty .openui-dashboard-state-text { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.workspace-analytics .analytics-canvas .openui-dashboard-empty .openui-dashboard-state-title { color: var(--ds-ink); font-size: 15px; font-weight: 800; }
+.workspace-analytics .analytics-canvas .openui-dashboard-empty .openui-dashboard-state-title { color: var(--ds-ink); font-size: 15px; font-weight: 600; }
 .workspace-analytics .analytics-canvas .openui-dashboard-empty .openui-dashboard-state-hint { max-width: 260px; color: var(--ds-muted); font-size: 13px; line-height: 1.45; }
 
 /* Tables: a white sheet with a pressed header band and ruled rows. */
@@ -481,7 +477,7 @@
   box-shadow: inset 0 -1px 0 rgba(10, 37, 48, 0.06);
   color: var(--ds-muted);
   font-size: 11.5px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -508,7 +504,7 @@
   box-shadow: inset 0 0 0 1px rgba(10, 37, 48, 0.06);
 }
 
-.analytics-generation summary { padding: 11px 14px; border-radius: 14px; color: var(--ds-body); cursor: pointer; font-size: 14px; font-weight: 800; }
+.analytics-generation summary { padding: 11px 14px; border-radius: 14px; color: var(--ds-body); cursor: pointer; font-size: 14px; font-weight: 600; }
 
 .analytics-generation summary:hover { color: var(--ds-ink); }
 .analytics-generation[open] > summary { color: var(--text); }
@@ -573,11 +569,11 @@
   padding: 12px 16px;
   cursor: pointer;
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .analytics-plan-count { margin-inline-start: auto; color: var(--ds-faint); font-size: 13px; font-weight: 700; }
 .analytics-plan-body { display: grid; gap: 12px; padding: 0 16px 16px; color: var(--ds-body); font-size: 14px; line-height: 1.5; }
-.analytics-plan-body h4 { font-weight: 800; }
+.analytics-plan-body h4 { font-weight: 600; }
 .analytics-plan-measures, .analytics-plan-gaps { display: grid; gap: 8px; }
 .analytics-plan-measures li {
   display: grid;

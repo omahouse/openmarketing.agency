@@ -4,7 +4,7 @@
 .task-comments > li + li { padding-top: 14px; border-top: 1px solid #f0ece6; }
 .task-comments time { color: var(--ds-muted); font-size: 12.5px; font-weight: 600; }
 .task-comment-heading { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13.5px; }
-.task-comment-heading strong { min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.task-comment-heading strong { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .task-comment-heading time { flex: none; margin-left: auto; }
 .task-comment-avatar {
   display: grid;
@@ -17,16 +17,16 @@
   box-shadow: 0 0 0 2px #fff, 0 3px 6px -3px rgba(10, 37, 48, 0.35);
   color: var(--ds-ink);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .task-comments > li > .task-detail-text { padding-left: 34px; }
 
 /* A blocked task's thread: the task as written, then every comment with its summary and its full text. */
 .task-thread { display: grid; gap: 16px; }
 .task-thread section { display: grid; gap: 8px; min-width: 0; }
-.task-thread h4 { margin: 0; color: var(--ds-muted); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.task-thread h4 { margin: 0; color: var(--ds-muted); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .task-thread .task-detail-text { color: var(--ds-body); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .task-thread .task-detail-text a { color: var(--ds-link); }
 .task-thread .kanban-summary { margin: 0; color: var(--ds-ink); font-weight: 700; }
 .task-thread-note { margin: 0; color: var(--ds-muted); font-size: 13px; }
-.task-thread-note a { color: var(--ds-link); font-weight: 800; }
+.task-thread-note a { color: var(--ds-link); font-weight: 600; }

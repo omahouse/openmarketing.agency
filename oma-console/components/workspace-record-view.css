@@ -81,13 +81,12 @@
   box-shadow: var(--harbor-well-shadow);
   color: var(--ds-body);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .rec-page .record-cover h1 {
   margin: 18px 0 0;
-  font-family: var(--ds-display);
   font-size: 40px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.03em;
   text-wrap: balance;
@@ -104,7 +103,7 @@
   background: #fff3c8;
   color: #5a4508;
   font-size: 13.5px;
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: none;
 }
 .record-cover-link:hover { background: #ffeaa6; }
@@ -119,7 +118,7 @@
   box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 6px -3px rgba(10, 37, 48, 0.35), 0 0 0 1px rgba(10, 37, 48, 0.06);
   color: var(--ds-ink);
   font-size: 13.5px;
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: none;
 }
 .record-cover-palette:hover { background: #faf8f5; }
@@ -168,7 +167,7 @@
   min-width: 0;
   font-family: var(--board-font, var(--ds-display));
   font-size: clamp(30px, 4.2vw, 52px);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
@@ -234,9 +233,8 @@
 .rec-section-head > img { flex: none; width: auto; height: 40px; }
 .rec-page .record-structured :is(.rec-section-head, .designed-document-bar) h2 {
   margin: 0;
-  font-family: var(--ds-display);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 .rec-icon-btn.ds-cushion { width: 34px; height: 34px; padding: 0; }
@@ -258,7 +256,7 @@
   background: var(--ds-well);
   box-shadow: var(--harbor-well-shadow);
 }
-.rec-page .document-design-error strong { font-size: 14px; font-weight: 800; }
+.rec-page .document-design-error strong { font-size: 14px; font-weight: 600; }
 .rec-page .document-design-error p { color: var(--ds-muted); font-size: 13.5px; }
 
 /* The reader: a white panel, a contents rail that follows the reading, and the text in a 68ch column. */
@@ -273,7 +271,7 @@
 .rec-page .reader-article > .reader-blocks > p, .rec-page .reader-article .reader-blocks > p + p { margin: 0; }
 
 /* The title and its opening paragraph, larger and in ink. */
-.rec-page .reader-opening h3 { font-family: var(--ds-display); font-size: clamp(28px, 4cqi, 36px); font-weight: 800; letter-spacing: -0.03em; }
+.rec-page .reader-opening h3 { font-size: clamp(28px, 4cqi, 36px); font-weight: 600; letter-spacing: -0.03em; }
 .rec-page .reader-opening:not(:has(blockquote)) .reader-lede > p:first-child { color: var(--ds-ink); font-size: 19px; line-height: 1.55; }
 .rec-page .reader-opening blockquote { border-inline-start-color: var(--harbor-sky-deep); color: var(--ds-ink); }
 
@@ -284,9 +282,8 @@
   align-items: center;
   gap: 12px;
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: clamp(22px, 3cqi, 27px);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 .rec-page .reader-section > h3::before {
@@ -303,17 +300,17 @@
   color: #0d4f5c;
   font-family: Figtree, system-ui, sans-serif;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0;
 }
 .rec-page .reader-section > h3 + * { margin-top: 16px; }
-.rec-page :is(.reader-groups h4, .reader-blocks .doc-subheading) { color: var(--ds-ink); font-family: var(--ds-display); font-size: 18px; font-weight: 800; }
+.rec-page :is(.reader-groups h4, .reader-blocks .doc-subheading) { color: var(--ds-ink); font-size: 18px; font-weight: 600; }
 .rec-page .reader-blocks { gap: 14px; }
 .rec-page .reader-groups { gap: 30px; }
 .rec-page .reader-groups h4 + .reader-blocks { margin-top: 10px; }
 
 /* "Pilot offers:" above a list: the list's label. */
-.rec-page .doc-lead-in { margin: 6px 0 -4px; color: var(--ds-ink); font-size: 15px; font-weight: 800; line-height: 1.4; }
+.rec-page .doc-lead-in { margin: 6px 0 -4px; color: var(--ds-ink); font-size: 15px; font-weight: 600; line-height: 1.4; }
 
 /* Bullets are small sky pebbles; numbered steps sit on lemon pebbles. */
 .rec-page .reader-article .doc-points { gap: 10px; padding-inline-start: 0; list-style: none; }
@@ -351,7 +348,7 @@
   box-shadow: inset 0 -2px 2px rgba(0, 0, 0, 0.06), 0 3px 6px -3px var(--harbor-lemon-shade);
   color: #5a4508;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -365,10 +362,10 @@
   background: none;
 }
 .rec-page .reader-article .doc-facts > div + div { border-top: 1px solid #ebe6de; }
-.rec-page .reader-article .doc-facts dt { color: var(--ds-ink); font-size: 14px; font-weight: 800; line-height: 1.6; text-transform: none; letter-spacing: 0; }
+.rec-page .reader-article .doc-facts dt { color: var(--ds-ink); font-size: 14px; font-weight: 600; line-height: 1.6; text-transform: none; letter-spacing: 0; }
 .rec-page .reader-article .doc-facts dd { margin: 0; color: var(--ds-body); font-size: 15.5px; font-weight: 500; line-height: 1.6; }
 .rec-page .reader-article .doc-stats div { border: 0; border-radius: 16px; background: #f8f6f2; }
-.rec-page .reader-article .doc-stats dd { color: var(--ds-ink); font-family: var(--ds-display); font-weight: 800; }
+.rec-page .reader-article .doc-stats dd { color: var(--ds-ink); font-weight: 600; }
 
 /* Links, code, quotes and tables in the kit's colours. */
 .rec-page .reader-article a { color: var(--ds-link); font-weight: 600; text-decoration-color: color-mix(in srgb, var(--ds-link) 35%, transparent); }
@@ -393,11 +390,11 @@
 }
 .rec-page .reader-article .doc-chips > li { border: 0; background: var(--ds-well); box-shadow: inset 0 1px 2px rgba(10, 37, 48, 0.08); color: var(--ds-ink); font-weight: 700; }
 .rec-page .reader-article .doc-table { border: 0; border-radius: 16px; box-shadow: 0 0 0 1px #eeeae4; }
-.rec-page .reader-article .doc-table th { background: #f8f6f2; color: var(--ds-ink); font-weight: 800; }
+.rec-page .reader-article .doc-table th { background: #f8f6f2; color: var(--ds-ink); font-weight: 600; }
 .rec-page .reader-article .doc-table tbody tr:nth-child(even) { background: #fcfbf9; }
 
 /* The contents rail: quiet links, and the section being read raised with a sky bar. */
-.rec-page .reader-contents-title { color: var(--ds-ink); font-weight: 800; }
+.rec-page .reader-contents-title { color: var(--ds-ink); font-weight: 600; }
 .rec-page .reader-contents ul { gap: 2px; }
 .rec-page .reader-contents a {
   position: relative;
@@ -409,7 +406,7 @@
   text-decoration: none;
 }
 .rec-page .reader-contents a:hover { background: #f8f6f2; color: var(--ds-ink); text-decoration: none; }
-.rec-page .reader-contents a[aria-current="location"] { background: #eef8fa; color: var(--ds-ink); font-weight: 800; }
+.rec-page .reader-contents a[aria-current="location"] { background: #eef8fa; color: var(--ds-ink); font-weight: 600; }
 .rec-page .reader-contents a[aria-current="location"]::before {
   content: "";
   position: absolute;
@@ -426,7 +423,7 @@
 
 /* Related records: lemon tags under the document. */
 .rec-page .record-related-links { gap: 8px; font-size: 13px; }
-.rec-page .record-related-links > span { color: var(--ds-muted); font-weight: 800; }
+.rec-page .record-related-links > span { color: var(--ds-muted); font-weight: 600; }
 .rec-page .record-related-links a.ds-tag {
   min-height: 30px;
   padding: 0 12px;
@@ -434,7 +431,7 @@
   background: #fff3c8;
   color: #5a4508;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: none;
 }
 .rec-page .record-related-links a.ds-tag:hover { background: #ffeaa6; }
@@ -446,12 +443,11 @@
 .rec-page .ds-section-title h2 {
   flex: 1;
   margin: 0;
-  font-family: var(--ds-display);
   font-size: 19px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
-.rec-count { color: var(--ds-faint); font-size: 13.5px; font-weight: 800; }
+.rec-count { color: var(--ds-faint); font-size: 13.5px; font-weight: 600; }
 .rec-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .rec-row.ds-item { align-items: center; padding: 10px 14px 10px 10px; }
 .rec-row strong { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 15px; }
@@ -468,9 +464,8 @@
   background: none;
   box-shadow: none;
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
 }
 .rec-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
@@ -494,11 +489,11 @@
 .rec-page .research-meta a { color: var(--ds-link); font-weight: 700; text-decoration: none; }
 .rec-page .research-reader { gap: 16px; }
 .rec-page .research-index { gap: 14px; padding: 20px 22px; border: 0; border-radius: 22px; background: #fff; box-shadow: var(--harbor-card-shadow); }
-.rec-page .research-index-heading h2 { font-family: var(--ds-display); font-size: 19px; font-weight: 800; }
-.rec-page .research-index-heading h2 span { color: var(--ds-faint); font-family: Figtree, system-ui, sans-serif; font-size: 13.5px; font-weight: 800; }
+.rec-page .research-index-heading h2 { font-size: 19px; font-weight: 600; }
+.rec-page .research-index-heading h2 span { color: var(--ds-faint); font-family: Figtree, system-ui, sans-serif; font-size: 13.5px; font-weight: 600; }
 
 .rec-page .research-index dl { gap: 10px; }
-.rec-page .research-index dt { padding-top: 8px; color: var(--ds-muted); font-size: 13px; font-weight: 800; }
+.rec-page .research-index dt { padding-top: 8px; color: var(--ds-muted); font-size: 13px; font-weight: 600; }
 .rec-page .research-index dd { gap: 6px; }
 .rec-page .research-index dd a {
   padding: 6px 12px;
@@ -515,12 +510,12 @@
   background: #fff;
   box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 6px -3px rgba(10, 37, 48, 0.35), 0 0 0 1px rgba(10, 37, 48, 0.06);
   color: var(--ds-ink);
-  font-weight: 800;
+  font-weight: 600;
 }
 .rec-page .research-document { display: flex; flex-direction: column; gap: 14px; }
-.rec-page .research-document-heading h2 { font-family: var(--ds-display); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.rec-page .research-document-heading h2 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
 .rec-page .research-document-heading .record-knowledge-source { margin-top: 4px; color: var(--ds-faint); font-size: 12.5px; font-weight: 600; }
-.rec-page .research-pager { gap: 6px; color: var(--ds-muted); font-size: 13px; font-weight: 800; }
+.rec-page .research-pager { gap: 6px; color: var(--ds-muted); font-size: 13px; font-weight: 600; }
 .rec-page .research-pager > :is(a, span[aria-hidden]) {
   width: 34px;
   height: 34px;
@@ -544,7 +539,7 @@
   background: #fff;
   box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.06);
 }
-.rec-page .record-asset-grid strong { display: block; padding-inline: 2px; font-size: 14px; font-weight: 800; }
+.rec-page .record-asset-grid strong { display: block; padding-inline: 2px; font-size: 14px; font-weight: 600; }
 .rec-page .record-asset-grid small { padding-inline: 2px; color: var(--ds-faint); font-size: 12.5px; }
 .rec-page .record-asset-links { gap: 4px 14px; margin-top: 6px; padding-inline: 2px; }
 .rec-page .record-asset-links a { color: var(--ds-link); font-size: 13px; font-weight: 700; text-decoration: none; }
@@ -560,18 +555,18 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.1), 0 6px 12px -8px rgba(10, 37, 48, 0.4),
     0 0 0 1px rgba(10, 37, 48, 0.06);
 }
-.rec-page .record-palette dt { font-size: 14px; font-weight: 800; }
+.rec-page .record-palette dt { font-size: 14px; font-weight: 600; }
 .rec-page .record-palette dd { margin: 2px 0 0; color: var(--ds-faint); font-family: ui-monospace, monospace; font-size: 12.5px; }
 #brand-palette { scroll-margin-top: calc(var(--workbench-header, 0px) + 1rem); }
 
 /* Editing: the record's tile and the form's name, then the form in a white panel. */
 .rec-edit-head { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.rec-edit-head h1 { margin: 0; font-family: var(--ds-display); font-size: 28px; font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+.rec-edit-head h1 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; }
 .rec-edit-head p { margin: 4px 0 0; color: var(--ds-muted); font-size: 15px; }
 .rec-page .record-editor { max-width: 880px; margin: 0; border: 0; }
 .rec-page .record-editor .workspace-editor { max-width: none; margin: 0; }
 .rec-page .workspace-editor fieldset { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.rec-page .workspace-editor label { display: flex; flex-direction: column; gap: 7px; color: var(--ds-ink); font-size: 13.5px; font-weight: 800; }
+.rec-page .workspace-editor label { display: flex; flex-direction: column; gap: 7px; color: var(--ds-ink); font-size: 13.5px; font-weight: 600; }
 .rec-page .workspace-editor textarea.ds-input { height: auto; padding: 11px 14px; resize: vertical; font-weight: 500; line-height: 1.5; }
 .rec-page .workspace-editor-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 

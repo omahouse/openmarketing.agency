@@ -290,7 +290,7 @@
   color: var(--ds-link);
   cursor: pointer;
   font-size: 13.5px;
-  font-weight: 800;
+  font-weight: 600;
   list-style: none;
 }
 .channel-setup-guide > summary::-webkit-details-marker { display: none; }
@@ -298,12 +298,12 @@
 .channel-guide-skip { display: block; color: var(--ds-link); font-size: 13px; font-weight: 700; }
 .channel-guide-stages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .channel-guide-stage { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.07); }
-.channel-guide-stage h4 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ds-ink); font-size: 14px; font-weight: 800; }
+.channel-guide-stage h4 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ds-ink); font-size: 14px; font-weight: 600; }
 .channel-guide-stage h4 svg { flex: none; color: var(--ds-link); }
 .channel-guide-stage ol { margin: 0; padding-left: 18px; color: var(--ds-body); font-size: 13px; line-height: 1.5; list-style: decimal; }
 .channel-guide-stage ol > li + li { margin-top: 8px; }
-.channel-guide-stage ol > li::marker { color: #5a4508; font-weight: 800; }
-.channel-guide-stage strong { color: var(--ds-ink); font-weight: 800; }
+.channel-guide-stage ol > li::marker { color: #5a4508; font-weight: 600; }
+.channel-guide-stage strong { color: var(--ds-ink); font-weight: 600; }
 .channel-guide-stage p { margin: 2px 0 0; }
 .channel-guide-panel a { color: var(--ds-link); font-weight: 700; }
 .channel-guide-panel code { font-family: ui-monospace, monospace; font-size: 12.5px; overflow-wrap: anywhere; }

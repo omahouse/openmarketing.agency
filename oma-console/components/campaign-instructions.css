@@ -108,7 +108,7 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-.ins-summary b { display: block; margin-bottom: 2px; color: var(--ds-ink); font-size: 12.5px; font-weight: 800; white-space: normal; }
+.ins-summary b { display: block; margin-bottom: 2px; color: var(--ds-ink); font-size: 12.5px; font-weight: 600; white-space: normal; }
 .ins-stale { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
 .ins-stale .set-quiet { color: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 
@@ -120,14 +120,14 @@
 .ins-row { display: flex; align-items: flex-start; gap: 10px 18px; padding: 14px 0; }
 .ins-main { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
 .ins-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.ins-title h3 { margin: 0; color: var(--ds-ink); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ins-title h3 { margin: 0; color: var(--ds-ink); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ins-pill {
   padding: 0 8px;
   border-radius: 999px;
   background: var(--ds-well);
   color: var(--ds-muted);
   font-size: 11.5px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 20px;
   white-space: nowrap;
 }
@@ -148,7 +148,7 @@
 }
 .ins-preview[data-empty] { color: var(--ds-muted); font-style: italic; }
 .ins-agents { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 2px 0 0; padding: 0; color: var(--ds-body); font-size: 13px; font-weight: 700; list-style: none; }
-.ins-counts { font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ins-counts { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ins-counts [data-kind="added"] { color: var(--ds-good); }
 .ins-counts [data-kind="removed"] { color: #a33a1a; }
 .ins-counts [data-kind] + [data-kind] { margin-left: 5px; }
@@ -167,7 +167,7 @@
   cursor: pointer;
   font: inherit;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .ins-toggle:hover { background: var(--ds-well-deep); color: var(--ds-ink); }
 .ins-toggle:focus-visible, .ins-agent:focus-visible, .ins-skip:focus-visible { outline: 2px solid var(--ds-link); outline-offset: 2px; }
@@ -180,7 +180,7 @@
 /* One version's changes: the owner's text, the team lead's note, then each teammate. */
 .ins-changes { display: flex; flex-direction: column; gap: 16px; }
 .ins-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.ins-block-h { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ds-ink); font-size: 13.5px; font-weight: 800; }
+.ins-block-h { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ds-ink); font-size: 13.5px; font-weight: 600; }
 .ins-agent {
   display: flex;
   flex: 1;
@@ -215,7 +215,7 @@
   line-height: 1.55;
 }
 .ins-line { display: grid; grid-template-columns: 28px minmax(0, 1fr); padding: 1px 14px 1px 0; }
-.ins-mark { color: var(--ds-faint); font-weight: 800; text-align: center; user-select: none; }
+.ins-mark { color: var(--ds-faint); font-weight: 600; text-align: center; user-select: none; }
 .ins-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ins-line[data-kind="added"] { background: #eef9f2; color: var(--ds-prose); }
 .ins-line[data-kind="added"] .ins-mark { color: var(--ds-good); }
@@ -237,7 +237,7 @@
   cursor: pointer;
   font: inherit;
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 600;
   text-align: left;
 }
 .ins-skip:hover { background: var(--ds-well-deep); color: var(--ds-ink); }

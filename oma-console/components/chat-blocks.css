@@ -12,7 +12,7 @@
   font-size: 13.5px;
   font-weight: 700;
 }
-.cb-head > b { min-width: 0; overflow: hidden; color: var(--ds-ink); font-size: 14.5px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.cb-head > b { min-width: 0; overflow: hidden; color: var(--ds-ink); font-size: 14.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 /* A status or a time sits at the far end; so does a campaign's name when nothing follows it. */
 .cb-head > :is(.ds-status, .cb-when), .cb-head > b + .cb-meta:last-child { margin-left: auto; }
 .cb-meta { flex: none; color: var(--ds-faint); font-size: 12.5px; font-weight: 700; }
@@ -33,7 +33,7 @@
 .cb-row-act { grid-template-columns: 24px minmax(0, 1fr) auto; }
 .cb-note { display: flex; flex-wrap: wrap; gap: 8px; color: var(--ds-muted); }
 .cb-text { min-width: 0; }
-.cb-text b { display: block; overflow: hidden; color: var(--ds-ink); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.cb-text b { display: block; overflow: hidden; color: var(--ds-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .cb-text small { display: block; color: var(--ds-faint); font-size: 12.5px; font-weight: 600; }
 .cb-row[data-state="waiting"] .cb-text b { color: var(--ds-faint); }
 /* A step that stopped says so in the design system's problem colour. */
@@ -103,7 +103,7 @@
   color: var(--ds-link);
   font: inherit;
   font-size: 13.5px;
-  font-weight: 800;
+  font-weight: 600;
   cursor: pointer;
 }
 .ds-done-line .cb-link { color: var(--ds-good); }
@@ -118,7 +118,7 @@
 .cb-rules > fieldset > .cb-rule:first-child { border-top: 0; }
 .cb-rule legend { float: left; width: 100%; padding: 0; }
 .cb-rule legend + * { clear: both; }
-.cb-rule h4 { margin: 0; color: var(--ds-ink); font-size: 15px; font-weight: 800; }
+.cb-rule h4 { margin: 0; color: var(--ds-ink); font-size: 15px; font-weight: 600; }
 .cb-rule .cb-hint { margin: 0; }
 .cb-rules > fieldset:disabled .ds-option { cursor: default; }
 
@@ -149,7 +149,7 @@
   transition: transform 0.15s var(--out);
 }
 .cb-place:hover { color: var(--ds-ink); transform: translateY(-2px); }
-.cb-place b { font-size: 14.5px; font-weight: 800; }
+.cb-place b { font-size: 14.5px; font-weight: 600; }
 .cb-place > span:last-child { color: var(--ds-muted); font-size: 12.5px; font-weight: 600; line-height: 1.4; }
 .cb-place-icon {
   display: flex;

@@ -27,7 +27,7 @@
   font-size: 11px; font-weight: 600; }
 .de-pill[data-status="approved"], .de-pill[data-status="published"] { background: #e6f5ec; color: #245a40; }
 .de-pill[data-status="failed"] { background: #fdecec; color: #a3262d; }
-.de-intro h1 { margin: 0; font-family: var(--ds-display); font-size: 24px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.25; }
+.de-intro h1 { margin: 0; font-size: 24px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.25; }
 .de-lede { margin: 6px 0 0; color: #6b757d; font-size: 14px; line-height: 1.5; }
 .de > .ds-problem, .de > .flash, .de > .ap-note { margin: 0 0 16px; }
 

@@ -1,57 +1,56 @@
 /* Design-system primitives: the surfaces every screen is built from. Screens add layout; they don't restyle these. */
 
-/* A cushion: a soft gradient with a lit top edge, pressed in on click. Tones set the three colour stops. */
+/* A button. Its tone picks the fill: navy and coal are the dark primary (black with a soft bevel), white the quiet
+   secondary on a grey well, and the colour tones a flat tint. Sizes keep their names; all are slim and flat. */
 .ds-cushion {
-  --cushion-top: #fff;
-  --cushion: #fff;
-  --cushion-shade: rgba(10, 37, 48, 0.18);
+  --cushion: #f4f2ee;
+  --cushion-hover: #ece9e4;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
   border: 0;
-  background: linear-gradient(180deg, var(--cushion-top) 0%, var(--cushion) 55%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -2px 0 rgba(10, 37, 48, 0.06),
-    0 6px 12px -8px var(--cushion-shade), 0 1px 2px var(--cushion-shade);
-  color: var(--ds-ink);
+  border-radius: 8px;
+  background: var(--cushion);
+  box-shadow: inset 0 0 0 1px rgba(20, 35, 46, 0.05);
+  color: #14232e;
   font: inherit;
-  font-weight: 800;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.12s ease, filter 0.12s ease, color 0.2s ease;
+  transition: background-color 0.15s ease, filter 0.15s ease, color 0.2s ease;
 }
-.ds-cushion:hover:not(:disabled, [aria-disabled="true"]) { transform: translateY(-1px); }
-.ds-cushion:active:not(:disabled, [aria-disabled="true"]) { transform: translateY(1.5px) scale(0.985); filter: brightness(0.97); }
-.ds-cushion:focus-visible { outline: 2px solid var(--ds-ink); outline-offset: 3px; }
-.ds-cushion:disabled, .ds-cushion[aria-disabled="true"] { cursor: not-allowed; }
-.ds-cushion[data-tone="white"] { font-weight: 700; }
-.ds-cushion[data-tone="navy"] { --cushion-top: var(--harbor-navy-top); --cushion: var(--harbor-navy); --cushion-shade: var(--harbor-navy-shade); color: #fff; }
-.ds-cushion[data-tone="peach"] { --cushion-top: var(--harbor-peach-top); --cushion: var(--harbor-peach); --cushion-shade: var(--harbor-peach-shade); }
-.ds-cushion[data-tone="mint"] { --cushion-top: var(--harbor-mint-top); --cushion: var(--harbor-mint); --cushion-shade: var(--harbor-mint-shade); }
-.ds-cushion[data-tone="sky"] { --cushion-top: var(--harbor-sky-top); --cushion: var(--harbor-sky); --cushion-shade: var(--harbor-sky-shade); }
-.ds-cushion[data-tone="lemon"] { --cushion-top: var(--harbor-lemon-top); --cushion: var(--harbor-lemon); --cushion-shade: var(--harbor-lemon-shade); }
-.ds-cushion[data-tone="lilac"] { --cushion-top: var(--harbor-lilac-top); --cushion: var(--harbor-lilac); --cushion-shade: var(--harbor-lilac-shade); }
-.ds-cushion[data-tone="coral"] { --cushion-top: var(--harbor-coral-top); --cushion: var(--harbor-coral); --cushion-shade: var(--harbor-coral-shade); }
-.ds-cushion[data-tone="pink"] { --cushion-top: var(--harbor-pink-top); --cushion: var(--harbor-pink); --cushion-shade: var(--harbor-pink-shade); }
-.ds-cushion[data-tone="beige"] { --cushion-top: var(--harbor-beige-top); --cushion: var(--harbor-beige); --cushion-shade: var(--harbor-beige-shade); }
-.ds-cushion[data-tone="coal"] {
-  background: linear-gradient(180deg, var(--harbor-coal-top) 0%, var(--harbor-coal) 55%, var(--harbor-coal-deep) 100%);
-  box-shadow: inset 2px 0 6px rgba(138, 132, 126, 0.25), inset 0 -3px 5px rgba(0, 0, 0, 0.45),
-    inset 0 2px 3px rgba(255, 255, 255, 0.28), 0 8px 14px -8px rgba(21, 20, 19, 0.45);
-  color: var(--harbor-cream);
-  font-weight: 600;
-  letter-spacing: -0.005em;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+.ds-cushion:hover:not(:disabled, [aria-disabled="true"]) { background: var(--cushion-hover); }
+.ds-cushion:active:not(:disabled, [aria-disabled="true"]) { filter: brightness(0.96); }
+.ds-cushion:focus-visible { outline: 2px solid #14232e; outline-offset: 2px; }
+.ds-cushion:disabled, .ds-cushion[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
+.ds-cushion:is([data-tone="navy"], [data-tone="coal"]) {
+  --cushion: #000;
+  --cushion-hover: #262422;
+  box-shadow: inset 2px 0 6px #8a847e40, inset 0 -3px 5px #00000073, inset 0 2px 3px #ffffff47;
+  color: #fff;
 }
-/* An inert cushion: white with greyed content, for an action that isn't available yet. */
+.ds-cushion[data-tone="peach"] { --cushion: #fbe9dc; --cushion-hover: #f6dcc9; }
+.ds-cushion[data-tone="mint"] { --cushion: #e3f2e7; --cushion-hover: #d3eadb; }
+.ds-cushion[data-tone="sky"] { --cushion: #e4eff6; --cushion-hover: #d5e6f1; }
+.ds-cushion[data-tone="lemon"] { --cushion: #fbf3d9; --cushion-hover: #f5e9c2; }
+.ds-cushion[data-tone="lilac"] { --cushion: #ece6f6; --cushion-hover: #e0d8f0; }
+.ds-cushion[data-tone="coral"] { --cushion: #fbe2dc; --cushion-hover: #f5d1c8; color: #a8341c; }
+.ds-cushion[data-tone="pink"] { --cushion: #fbe4ec; --cushion-hover: #f5d3e0; }
+.ds-cushion[data-tone="beige"] { --cushion: #f1ebe0; --cushion-hover: #e8e0d2; }
+/* An inert button: greyed, for an action that isn't available yet. */
 .ds-cushion[data-tone="idle"] { color: #a3adb1; cursor: not-allowed; }
-.ds-cushion[data-size="xs"] { gap: 6px; height: 34px; padding: 0 12px; border-radius: 11px; font-size: 13px; }
-.ds-cushion[data-size="control"] { height: 40px; padding: 0 16px; border-radius: 13px; font-size: 14px; }
-.ds-cushion[data-size="sm"] { height: 42px; padding: 0 16px; border-radius: 12px; font-size: 14px; }
-.ds-cushion[data-size="md"] { height: 46px; padding: 0 20px; border-radius: 14px; font-size: 15px; }
-.ds-cushion[data-size="round"] { width: 48px; height: 48px; padding: 0; border-radius: 50%; }
+.ds-cushion[data-size="xs"] { height: 28px; padding: 0 10px; font-size: 13px; line-height: 16px; }
+.ds-cushion[data-size="control"] { height: 34px; padding: 0 12px; }
+.ds-cushion[data-size="sm"] { height: 32px; padding: 0 12px; }
+.ds-cushion[data-size="md"] { height: 36px; padding: 0 16px; border-radius: 10px; }
+.ds-cushion[data-size="round"] { width: 36px; height: 36px; padding: 0; border-radius: 50%; }
 
 /* A well: a surface pressed into the page, for tab strips, empty slots and quiet panels. */
 .ds-well {
@@ -81,7 +80,7 @@
   box-shadow: 0 6px 14px -10px rgba(10, 37, 48, 0.5);
   color: var(--ds-ink);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -103,7 +102,7 @@
 .ds-eyebrow {
   color: var(--ds-muted);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -176,7 +175,7 @@ a.ds-step:hover { background: rgba(255, 255, 255, 0.85); color: var(--ds-ink); }
 .ds-step[data-state="current"] {
   background: #fff;
   color: var(--ds-ink);
-  font-weight: 800;
+  font-weight: 600;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 10px -6px rgba(10, 37, 48, 0.35);
 }
 .ds-step[data-state="locked"] { color: #6b7a80; cursor: not-allowed; }
@@ -192,7 +191,7 @@ a.ds-step:hover { background: rgba(255, 255, 255, 0.85); color: var(--ds-ink); }
   box-shadow: inset 0 1px 3px rgba(10, 37, 48, 0.18);
   color: var(--ds-body);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .ds-step[data-state="current"] .ds-step-badge { background: var(--ds-ink); box-shadow: none; color: #fff; }
 .ds-step[data-state="done"] .ds-step-badge { background: linear-gradient(180deg, #e3f6ea, #cdefd9); box-shadow: none; color: var(--ds-ink); }
@@ -251,9 +250,8 @@ a.ds-step:hover { background: rgba(255, 255, 255, 0.85); color: var(--ds-ink); }
   border-radius: 5px;
   background: var(--ds-ink);
   color: #fff;
-  font-family: var(--ds-display);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 /* A band: the header of a card, in the colour `data-tint` picks. */
@@ -316,8 +314,7 @@ a.ds-step:hover { background: rgba(255, 255, 255, 0.85); color: var(--ds-ink); }
 .ds-harbor-word {
   position: relative;
   display: inline-block;
-  font-family: var(--ds-display);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.012em;
   text-transform: uppercase;
@@ -351,7 +348,7 @@ a.ds-step:hover { background: rgba(255, 255, 255, 0.85); color: var(--ds-ink); }
 .ds-kicker {
   color: var(--ds-muted);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }

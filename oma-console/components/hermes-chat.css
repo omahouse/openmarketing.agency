@@ -21,9 +21,8 @@
 .chat-page-heading h2 {
   margin: 0;
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 21px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.025em;
 }
@@ -35,7 +34,7 @@
   align-items: center;
   gap: 6px;
   color: var(--ds-ink);
-  font-weight: 800;
+  font-weight: 600;
   white-space: nowrap;
 }
 .chat-status[data-ready="false"] { color: #a33a1a; }
@@ -97,9 +96,8 @@
 .runtime-conversation-empty h3 {
   margin: 0;
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.025em;
   text-wrap: balance;
@@ -132,7 +130,7 @@
   margin-bottom: 3px;
   color: var(--ds-muted);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -153,7 +151,7 @@
   cursor: pointer;
   font: inherit;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: underline;
   text-decoration-color: rgba(10, 37, 48, 0.3);
   text-underline-offset: 3px;
@@ -179,7 +177,7 @@
   align-items: center;
   gap: 8px;
   color: var(--ds-ink);
-  font-weight: 800;
+  font-weight: 600;
 }
 .runtime-progress-state svg { flex: none; }
 /* What the agent is doing: one quiet line in plain words, with a soft shine, and its steps in a fold. */
@@ -295,7 +293,7 @@
   font-size: 12.5px;
   font-weight: 700;
 }
-.runtime-message-about strong { overflow: hidden; color: var(--ds-ink); font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-message-about strong { overflow: hidden; color: var(--ds-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .runtime-message-files li { padding-right: 10px; background: rgba(255, 255, 255, 0.55); box-shadow: none; }
 .chat-attachments li > span, .runtime-message-files li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28ch; }
 .chat-attachments em, .runtime-message-files em { color: var(--ds-muted); font-size: 12px; font-style: normal; font-weight: 600; }
@@ -333,9 +331,8 @@
 .runtime-prompt legend {
   margin-bottom: 10px;
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -484,7 +481,7 @@
   margin: 0;
   color: #8a969b;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: normal;
   letter-spacing: 0;
   text-transform: none;
@@ -579,7 +576,7 @@
 }
 /* "About:" keeps to one line; the draft's name gives way, cut short, in a narrow panel. */
 .runtime-chat[data-panel] .chat-about { white-space: nowrap; }
-.runtime-chat[data-panel] .chat-about strong { min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-chat[data-panel] .chat-about strong { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .runtime-chat[data-panel] .chat-about button {
   display: inline-flex;
   flex: none;
@@ -609,9 +606,8 @@
   min-width: 0;
   margin: 0;
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 26px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.03em;
   white-space: nowrap;
@@ -656,7 +652,7 @@
 /* Requests to start from, above the box, as the draft editor offers them. */
 .chat-suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat-suggestions button { height: 30px; padding: 0 11px; border: 0; border-radius: 999px; background: #fff; color: var(--ds-body); font: inherit;
-  font-size: 12.5px; font-weight: 800; cursor: pointer; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.1), 0 3px 8px -6px rgba(10, 37, 48, 0.4); }
+  font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.1), 0 3px 8px -6px rgba(10, 37, 48, 0.4); }
 .chat-suggestions button:hover:not(:disabled) { color: var(--ds-ink); box-shadow: 0 0 0 1.5px var(--ds-link); }
 .chat-suggestions button:disabled { opacity: 0.5; cursor: default; }
 .chat-ask-heading h2 small { display: block; margin-top: 1px; color: var(--ds-faint); font-family: Figtree, system-ui, sans-serif; font-size: 12px;

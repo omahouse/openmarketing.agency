@@ -26,9 +26,8 @@
   align-items: center;
   margin: 0;
   color: var(--ds-ink);
-  font-family: var(--ds-display);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 .agent-activity-header svg { color: var(--ds-ink); }
@@ -43,7 +42,7 @@
   box-shadow: 0 4px 10px -8px rgba(10, 37, 48, 0.5), 0 0 0 1px rgba(10, 37, 48, 0.06);
   color: var(--ds-muted);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.4;
 }
 

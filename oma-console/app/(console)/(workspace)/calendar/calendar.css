@@ -241,7 +241,7 @@
 .cal-tag img { flex: none; width: 14px; height: 14px; }
 .cal-tag i { flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--harbor-dot, #aea28c); }
 .cal-tag b {
-  overflow: hidden; color: var(--harbor-ink, #5f5546); font-size: 10px; font-weight: 800; letter-spacing: 0.08em;
+  overflow: hidden; color: var(--harbor-ink, #5f5546); font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
   line-height: normal; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap;
 }
 .cal-tag[data-plain] { width: 100%; }

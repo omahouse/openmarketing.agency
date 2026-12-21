@@ -4,7 +4,7 @@
 
 /* Heading and search. */
 .al-head { display: flex; align-items: flex-end; gap: 16px; }
-.al-head h1 { margin: 0; font-family: var(--ds-display); font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
+.al-head h1 { margin: 0; font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
 .al-head p { margin: 8px 0 0; color: var(--ds-muted); font-size: 15.5px; }
 .al-head p a { color: var(--ds-link); font-weight: 700; text-decoration: none; }
 .al-head p a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -19,7 +19,7 @@
 }
 .al-tabs button {
   display: inline-flex; flex: none; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border: 0; border-radius: 12px;
-  background: transparent; color: var(--ds-muted); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+  background: transparent; color: var(--ds-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .al-tabs button svg { opacity: 0.7; }
 .al-tabs button em { color: var(--ds-faint); font-size: 12px; font-style: normal; }
@@ -29,7 +29,7 @@
 .al-select { position: relative; display: inline-flex; align-items: center; margin-left: auto; }
 .al-select select {
   height: 40px; padding: 0 38px 0 14px; border: 0; border-radius: 13px; appearance: none; background: #fff; color: var(--ds-ink);
-  font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
   box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 8px -4px rgba(10, 37, 48, 0.4), 0 0 0 1px rgba(10, 37, 48, 0.07);
 }
 .al-select select:focus-visible { outline: 2px solid var(--ds-link); outline-offset: 2px; }
@@ -37,7 +37,7 @@
 
 /* A series' own view: back to the grid, then its name. */
 .al-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ds-muted); font-size: 14px; font-weight: 700; }
-.al-crumbs button { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--ds-link); font: inherit; font-weight: 800; cursor: pointer; }
+.al-crumbs button { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--ds-link); font: inherit; font-weight: 600; cursor: pointer; }
 .al-crumbs b { color: var(--ds-ink); }
 
 /* The grid of cards. */
@@ -62,16 +62,16 @@
 .al-type,
 .ad-type {
   display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px 0 7px; box-sizing: border-box;
-  border-radius: 999px; color: var(--ds-ink); font-size: 12px; font-weight: 800; white-space: nowrap;
+  border-radius: 999px; color: var(--ds-ink); font-size: 12px; font-weight: 600; white-space: nowrap;
 }
 .al-type { position: absolute; top: 10px; left: 10px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 2px 6px -2px rgba(10, 37, 48, 0.35); }
 .al-count {
   position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; height: 26px; padding: 0 10px;
-  border-radius: 999px; background: var(--ds-ink); color: #fff; font-size: 12px; font-weight: 800;
+  border-radius: 999px; background: var(--ds-ink); color: #fff; font-size: 12px; font-weight: 600;
 }
 .al-meta { display: flex; flex-direction: column; gap: 5px; padding: 13px 15px 15px; }
 .al-meta strong {
-  display: -webkit-box; min-height: 39px; overflow: hidden; font-size: 15px; font-weight: 800; line-height: 1.3;
+  display: -webkit-box; min-height: 39px; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 1.3;
   overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 .al-sub { overflow: hidden; color: var(--ds-faint); font-size: 12.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
@@ -79,7 +79,7 @@
 .al-row em { margin-left: auto; color: var(--ds-faint); font-size: 12px; font-style: normal; font-weight: 700; }
 .al-status {
   display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px;
-  font-size: 12px; font-weight: 800; white-space: nowrap;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
 }
 .al-status[data-tone="draft"] { background: #eceef0; color: var(--ds-muted); }
 .al-status[data-tone="wait"] { background: #ffe18e; color: #4a3906; }
@@ -104,7 +104,7 @@
 /* A stand-in, for an asset without a page to show. */
 .al-stand-in { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; }
 .al-stand-in b {
-  display: -webkit-box; overflow: hidden; color: var(--ds-ink); font-family: var(--ds-display); font-size: 12.5px; font-weight: 800;
+  display: -webkit-box; overflow: hidden; color: var(--ds-ink); font-size: 12.5px; font-weight: 600;
   line-height: 1.15; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 .al-ln { display: block; height: 4px; border-radius: 2px; background: #e4e7ea; }
@@ -134,7 +134,7 @@
 .al-th-doc[data-script] .al-paper::after { border-right-color: #eceff1; }
 .al-note {
   position: absolute; bottom: 10px; left: 50%; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
-  border-radius: 999px; background: rgba(255, 255, 255, 0.95); color: var(--ds-muted); font-size: 12px; font-weight: 800;
+  border-radius: 999px; background: rgba(255, 255, 255, 0.95); color: var(--ds-muted); font-size: 12px; font-weight: 600;
   white-space: nowrap; transform: translateX(-50%); box-shadow: 0 2px 6px -2px rgba(10, 37, 48, 0.35);
 }
 
@@ -154,7 +154,7 @@
 
 /* A video: its thumbnail, or its first frame, with a play button. */
 .al-th-video { flex-direction: column; justify-content: center; padding: 0 18px; color: #fff; background: var(--ds-ink); }
-.al-th-video b { max-width: 68%; font-family: var(--ds-display); font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.al-th-video b { max-width: 68%; font-size: 21px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .al-th-video img,
 .al-th-image img { object-fit: cover; }
 .al-th-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -165,7 +165,7 @@
 
 /* A picture, edge to edge. */
 .al-th-image { align-items: flex-end; padding: 16px; color: #fff; background-color: #fff; }
-.al-th-image b { position: relative; max-width: 75%; font-family: var(--ds-display); font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.al-th-image b { position: relative; max-width: 75%; font-size: 21px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
 
 @container (max-width: 1100px) { .al-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 820px) { .al-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -179,11 +179,11 @@
 /* One asset's own page. */
 .ad-back {
   display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 9px; border-radius: 11px;
-  background: var(--ds-well); color: var(--ds-ink); font-size: 13.5px; font-weight: 800; text-decoration: none;
+  background: var(--ds-well); color: var(--ds-ink); font-size: 13.5px; font-weight: 600; text-decoration: none;
 }
 .ad-back:hover { background: #e9ecee; }
 .ad-head { display: flex; align-items: flex-start; gap: 16px; }
-.ad-head h1 { max-width: 26ch; margin: 0; font-family: var(--ds-display); font-size: 30px; font-weight: 800; line-height: 1.12; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.ad-head h1 { max-width: 26ch; margin: 0; font-size: 30px; font-weight: 600; line-height: 1.12; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 .ad-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; color: var(--ds-muted); font-size: 13.5px; font-weight: 700; }
 .ad-type { background: var(--ds-well); font-size: 12.5px; }
 .ad-actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; margin-left: auto; }
@@ -191,7 +191,7 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border-radius: 14px;
   background: #ffe18e; color: #4a3906; font-size: 13.5px; font-weight: 700;
 }
-.ad-old a { margin-left: auto; color: var(--ds-ink); font-weight: 800; }
+.ad-old a { margin-left: auto; color: var(--ds-ink); font-weight: 600; }
 .ad-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 20px; }
 
 .ad-stage {
@@ -206,11 +206,11 @@
 .ad-seg { display: inline-flex; gap: 3px; padding: 3px; border-radius: 12px; background: #e7ebed; box-shadow: inset 0 1px 3px rgba(10, 37, 48, 0.1); }
 .ad-seg button {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 9px;
-  background: transparent; color: var(--ds-muted); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+  background: transparent; color: var(--ds-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .ad-seg button[aria-pressed="true"] { background: #fff; color: var(--ds-ink); box-shadow: 0 2px 6px -3px rgba(10, 37, 48, 0.45); }
 .ad-seg button:focus-visible { outline: 2px solid var(--ds-link); outline-offset: 1px; }
-.ad-open { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--ds-link); font-size: 13.5px; font-weight: 800; text-decoration: none; }
+.ad-open { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--ds-link); font-size: 13.5px; font-weight: 600; text-decoration: none; }
 .ad-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ad-stage iframe { display: block; width: 100%; height: min(78vh, 1100px); border: 0; background: #fff; }
 
@@ -257,7 +257,7 @@
   display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 20px; background: #fff;
   box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.07), 0 20px 32px -28px rgba(10, 37, 48, 0.5);
 }
-.ad-card h3 { margin: 0 0 2px; color: var(--ds-faint); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.ad-card h3 { margin: 0 0 2px; color: var(--ds-faint); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .ad-kv { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 7px 10px; margin: 0; font-size: 14px; }
 .ad-kv dt { color: var(--ds-faint); font-weight: 700; }
 .ad-kv dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
@@ -265,7 +265,7 @@
 .ad-kv a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ad-next {
   display: flex; align-items: center; gap: 6px; height: 38px; margin-top: 4px; padding: 0 12px; border-radius: 12px;
-  background: var(--ds-well); color: var(--ds-ink); font-size: 13.5px; font-weight: 800; text-decoration: none;
+  background: var(--ds-well); color: var(--ds-ink); font-size: 13.5px; font-weight: 600; text-decoration: none;
 }
 .ad-next:hover { background: #e9ecee; }
 .ad-next svg { margin-left: auto; color: var(--ds-faint); }
@@ -277,7 +277,7 @@
 .ad-piece[aria-current] { background: var(--ds-well); }
 .ad-piece small { margin-left: auto; color: var(--ds-faint); font-size: 12px; font-weight: 600; }
 .ad-use { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 4px 8px; }
-.ad-use b { font-size: 13.5px; font-weight: 800; overflow-wrap: anywhere; }
+.ad-use b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
 .ad-use small { color: var(--ds-faint); font-size: 12.5px; }
 .ad-version {
   display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 2px 10px; padding: 8px; border-radius: 12px;
@@ -287,10 +287,10 @@
 .ad-version[aria-current] { background: var(--ds-well); }
 .ad-vn {
   display: inline-flex; grid-row: span 2; align-items: center; justify-content: center; height: 26px; border-radius: 8px; background: #fff;
-  font-size: 12px; font-weight: 800; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.12);
+  font-size: 12px; font-weight: 600; box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.12);
 }
 .ad-version[aria-current] .ad-vn { background: var(--ds-ink); color: #fff; box-shadow: none; }
-.ad-version b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800; }
+.ad-version b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; }
 .ad-version b i {
   display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px; background: #d3f3df;
   color: #245a40; font-size: 10.5px; font-style: normal;
