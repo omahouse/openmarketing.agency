@@ -47,7 +47,7 @@ export function OnboardingChat({ initial, resetOnOpen }: { initial: OnboardingVi
   }, [opening]);
 
   useEffect(() => {
-    if (opening === "ready" && step.status === "closed") router.replace("/dashboard");
+    if (opening === "ready" && step.status === "closed") router.replace("/campaigns");
   }, [opening, router, step.status]);
 
   useEffect(() => {

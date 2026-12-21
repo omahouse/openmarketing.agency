@@ -10,7 +10,7 @@ import { StepPills } from "@/components/design-system";
 export function OnboardingHeader({ current, planHref }: { current: 1 | 2 | 3; planHref?: string }) {
   return (
     <header className="flow-bar">
-      <Link href="/dashboard" className="flow-bar-brand" aria-label="OMA home">
+      <Link href="/campaigns" className="flow-bar-brand" aria-label="OMA home">
         <Image src="/oma-wordmark.svg" width={88} height={26} alt="" loading="eager" unoptimized />
       </Link>
       <StepPills label="Onboarding steps" current={current} steps={[

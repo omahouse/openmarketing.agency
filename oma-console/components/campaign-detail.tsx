@@ -148,8 +148,8 @@ export function CampaignDetail({
       {/* As drawn: back, the breadcrumb, then the run button at the far end. */}
       <header className="cmp-topbar">
         <nav className="cmp-crumb" aria-label="Breadcrumb">
-          <Link className="cmp-back" href="/dashboard" aria-label="Back to Campaigns"><ArrowLeft size={16} strokeWidth={2} aria-hidden="true" /></Link>
-          <Link href="/dashboard">Campaigns</Link> <span aria-hidden="true">/</span> <strong className="cmp-crumb-name">{name}</strong>
+          <Link className="cmp-back" href="/campaigns" aria-label="Back to Campaigns"><ArrowLeft size={16} strokeWidth={2} aria-hidden="true" /></Link>
+          <Link href="/campaigns">Campaigns</Link> <span aria-hidden="true">/</span> <strong className="cmp-crumb-name">{name}</strong>
         </nav>
         <ToolsChip tools={toolsState} href={viewLink("tools").href} />
         {configuration && (!running && runBlocked && !pausing && view !== "tools" ? (

@@ -24,7 +24,7 @@ async function Setup() {
   requireAgentSetup(user.id);
   const initial = readOnboarding(user.id);
   const development = process.env.NODE_ENV === "development";
-  if (initial.step.status === "closed" && !development) redirect("/dashboard");
+  if (initial.step.status === "closed" && !development) redirect("/campaigns");
   const resetOnOpen = development && isOnboardingDocumentRequest(await headers());
   // Next can preserve the previous chat's client state when reopening the route.
   const chatKey = development ? randomUUID() : undefined;
@@ -33,7 +33,7 @@ async function Setup() {
     <div className="onboarding-page">
       <header className="onboarding-header">
         <div className="onboarding-header-inner">
-          <Brand href="/dashboard" />
+          <Brand href="/campaigns" />
           <div className="onboarding-header-actions">
             <form action={skipSetup}><button className="onboarding-sign-out">Skip setup</button></form>
             <form action={logoutAction}><button className="onboarding-sign-out">Sign out</button></form>

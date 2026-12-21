@@ -22,7 +22,7 @@ function renderLibrary(props: ComponentProps<typeof CampaignLibrary>) {
 test("offers a new campaign instead of an empty list when the agent has saved none", () => {
   const html = renderLibrary({ saved: [] });
   assert.match(html, /class="camp-new"[^>]*>.*New campaign.*Tell Orca the goal/);
-  assert.match(html, /href="\/dashboard\?chat=new"/);
+  assert.match(html, /href="\/campaigns\?chat=new"/);
   assert.doesNotMatch(html, /href="\/campaigns\/|role="tablist"/);
 });
 

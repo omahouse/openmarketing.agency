@@ -1,3 +1,155 @@
-/* First-run agent setup: the Settings agent form under its own heading, laid out with the design system's page kit. */
+/*
+ * First-run agent setup in the onboarding look: the shared bar, a centred Figtree heading over the calm sea, and the
+ * agent form as a column of white cards with hairlines, numbered in order, drawn like the campaign Setup tab's cards
+ * (warm pressed-in fields, small grey chip buttons, the coal main action). Everything here is scoped to the page, so
+ * the same form in Settings keeps the Settings look.
+ */
 
-.agent-setup .ds-page-head p { max-width: 60ch; }
+.setup-entry {
+  position: relative;
+  min-height: 100dvh;
+  background: var(--ds-paper);
+  color: var(--ds-ink);
+  font-family: Figtree, system-ui, sans-serif;
+}
+/* The page scrolls past the boat, so its layer stays behind the cards. */
+.setup-entry .ds-sea.flow-calm-boat-layer { z-index: 0; }
+
+.setup-main {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: min(100% - 32px, 720px);
+  margin: 0 auto;
+  padding: clamp(16px, 5vh, 48px) 0 160px;
+}
+.setup-main:focus { outline: none; }
+.setup-head { text-align: center; }
+.setup-head h1 {
+  margin: 0;
+  font-family: Figtree, system-ui, sans-serif;
+  font-size: clamp(2.125rem, 4.4vw, 2.875rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.setup-head p {
+  max-width: 520px;
+  margin: 12px auto 0;
+  color: var(--ds-neutral);
+  font-size: 17px;
+  line-height: 1.5;
+  letter-spacing: -0.006em;
+  text-wrap: balance;
+}
+.setup-skeleton { height: 420px; margin-top: 32px; border-radius: 16px; }
+.setup-main > .ds-warn { margin-top: 32px; }
+
+/* The cards. */
+.setup-entry .settings-agents { gap: 14px; margin-top: 32px; counter-reset: setup-step; }
+.setup-entry .ds-panel {
+  border: 1px solid var(--chat-edge);
+  border-radius: 16px;
+  background: var(--ds-paper);
+  box-shadow: var(--chat-card-shadow);
+}
+.setup-entry .ds-section { gap: 16px; padding: 20px; }
+.setup-entry .ds-section-title { gap: 10px; }
+/* Each card's title, with its step number on a small grey pebble and its tag as a quiet pill. */
+.setup-entry .ds-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--chat-ink);
+  font-family: Figtree, system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.setup-entry .ds-section h3::before {
+  counter-increment: setup-step;
+  content: counter(setup-step);
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--chat-field);
+  box-shadow: var(--chat-field-inset);
+  color: var(--chat-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.setup-entry .ds-section h3 small {
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--chat-neutral-fill);
+  color: var(--chat-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.setup-entry .ds-lead { margin: -10px 0 0 34px; color: var(--chat-muted); font-size: 14px; line-height: 1.5; }
+.setup-entry .ds-lead .ds-quiet { font-size: inherit; font-weight: 600; }
+
+/* Fields: a semibold label over the composer's warm grey well. The model picker's own controls get the same well. */
+.setup-entry .ds-two { gap: 14px 12px; }
+.setup-entry .ds-field { gap: 7px; }
+.setup-entry .ds-field > label { color: var(--chat-ink); font-size: 14px; font-weight: 600; }
+.setup-entry .ds-field > small { color: var(--chat-faint); font-size: 12.5px; font-weight: 500; }
+.setup-entry :is(.ds-input, [data-slot="input"], [data-slot="native-select"]) {
+  box-sizing: border-box;
+  height: 43px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--chat-field);
+  box-shadow: var(--chat-field-inset);
+  color: var(--chat-ink);
+  font: inherit;
+  font-size: 15px;
+}
+.setup-entry [data-slot="native-select"] { padding-right: 36px; cursor: pointer; }
+/* The kit's own selects (reasoning, speed) drop the browser's arrow for the picker's chevron, so every value lines up. */
+.setup-entry select.ds-input {
+  padding-right: 36px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7680' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.setup-entry :is(.ds-input, [data-slot="input"])::placeholder { color: var(--chat-faint); }
+.setup-entry [data-slot="native-select-icon"] { color: var(--chat-muted); }
+.setup-entry .model-refresh { color: var(--chat-accent); font-size: 13px; font-weight: 600; }
+
+/* The browser card's buttons: the Setup tab's small grey chips. */
+.setup-entry .ds-section .ds-cushion[data-tone="white"] {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--chat-field);
+  box-shadow: none;
+  color: var(--chat-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.setup-entry .ds-section .ds-cushion[data-tone="white"]:hover:not(:disabled) { background: var(--chat-neutral-tile); }
+.setup-entry .ds-box { border-radius: 12px; background: var(--chat-subtle); box-shadow: none; }
+
+/* The way on: a reminder at the left, the coal action at the right. */
+.setup-entry .ds-savebar { justify-content: space-between; margin-top: 6px; }
+.setup-entry .ds-savebar > .ds-cushion { height: 44px; margin-left: auto; padding: 0 20px; border-radius: 10px; font-size: 15px; font-weight: 600; }
+.setup-entry .setup-later { color: var(--chat-muted); font-size: 13px; font-weight: 500; }
+
+@media (max-width: 640px) {
+  .setup-entry .ds-section-title { flex-wrap: wrap; }
+  .setup-entry .ds-two { grid-template-columns: minmax(0, 1fr); }
+  .setup-entry .ds-lead { margin-left: 0; }
+  .setup-entry .ds-savebar { flex-wrap: wrap; }
+  .setup-entry .ds-savebar > .ds-cushion { width: 100%; }
+}

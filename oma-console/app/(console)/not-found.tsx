@@ -14,7 +14,7 @@ export default function ConsoleNotFound() {
           <p>Check the address or return to your campaigns.</p>
         </div>
       </header>
-      <div><Cushion asChild><Link href="/dashboard"><ArrowLeft size={17} strokeWidth={2.6} aria-hidden="true" />Back to campaigns</Link></Cushion></div>
+      <div><Cushion asChild><Link href="/campaigns"><ArrowLeft size={17} strokeWidth={2.6} aria-hidden="true" />Back to campaigns</Link></Cushion></div>
     </section>
   );
 }

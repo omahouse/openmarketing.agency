@@ -102,7 +102,7 @@ Open **Settings → Default and maintenance agents** to change the model or prov
 
 Open **Settings → Channels** to link your personal WhatsApp account or connect Telegram, Discord, or Slack for direct chats. Each connection has a setup guide. [Channel setup instructions](../oma-console/README.md#messaging-channels)
 
-Use [Campaigns](http://localhost:3000/dashboard) to open a campaign. Its **Progress** tab shows Kanban tasks by status, with assignees, blockers, run attempts, and results. It also shows scheduled jobs with their latest and next runs, plus recent publication statuses. Expand a task to see recorded events. Progress refreshes about every 12 seconds while the tab is visible. The campaign list shows the saved lifecycle and Kanban counts on page load.
+Use [Campaigns](http://localhost:3000/campaigns) to open a campaign. Its **Progress** tab shows Kanban tasks by status, with assignees, blockers, run attempts, and results. It also shows scheduled jobs with their latest and next runs, plus recent publication statuses. Expand a task to see recorded events. Progress refreshes about every 12 seconds while the tab is visible. The campaign list shows the saved lifecycle and Kanban counts on page load.
 
 Select **Edit schedule** beside a job in **Progress → Scheduled jobs** or **Agents → Scheduled work**. Choose a calendar schedule, an interval, a one-time run, or a custom expression. You can set a timezone and limit the number of runs for recurring work. Saving pauses a running campaign, saves and syncs the change, then resumes the campaign once sync succeeds. If sync fails, the campaign stays paused. An already-paused campaign syncs and stays paused. Draft campaigns save changes for first start, when recurring jobs may run once immediately.
 

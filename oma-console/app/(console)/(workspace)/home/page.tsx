@@ -24,12 +24,12 @@ export const metadata: Metadata = { title: "Home" };
 
 /**
  * Where someone without a confirmed plan belongs: the research or the plan to review. Before research begins, the
- * onboarding page knows the rest: the dashboard when setup was skipped, or the progress screen while its run starts.
+ * onboarding page knows the rest: Campaigns when setup was skipped, or the progress screen while its run starts.
  * Never Home itself, so this can't loop.
  */
 function unconfirmedHome(phase: OnboardingPhase) {
   if (phase === "researching" || phase === "review") return phaseHome[phase];
-  return phase === "starting" ? "/onboarding" : "/dashboard";
+  return phase === "starting" ? "/onboarding" : "/campaigns";
 }
 
 export default function Page() {

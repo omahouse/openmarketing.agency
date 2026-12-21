@@ -31,16 +31,24 @@
 }
 .flow-bar-link:hover { color: var(--ds-ink); }
 
-/* Shared by the plan screens: the way out at the top left, a thought's typing dots, and a small spinner. */
+/* Shared by the plan screens: the way out at the top left, a thought's typing dots, and a small spinner. The way out
+   is a button in a form (it remembers the choice), laid out as if the form weren't there. */
+.flow-topbar-out { display: contents; }
 .flow-topbar-close {
   display: inline-grid;
   place-items: center;
   width: 48px;
   height: 48px;
+  padding: 0;
+  border: 0;
   border-radius: 6px;
+  background: none;
   color: var(--ds-label);
+  cursor: pointer;
 }
 .flow-topbar-close:hover { background: rgba(0, 0, 0, 0.05); color: var(--ds-ink); }
+/* A link-looking button inside a line of text (Answer in Chat). */
+.flow-link-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .flow-typing { display: inline-flex; flex: none; gap: 3px; padding-bottom: 6px; }
 .flow-typing i { width: 4px; height: 4px; border-radius: 50%; background: var(--ds-warm); animation: flow-typing 1.2s ease-in-out infinite; }
 .flow-typing i:nth-child(2) { animation-delay: 0.15s; }

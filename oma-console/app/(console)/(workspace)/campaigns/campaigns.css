@@ -33,7 +33,7 @@
 .camp-new-button svg { width: 16px; height: 16px; }
 .camp-new-button:hover { color: #fff; filter: drop-shadow(0 3px 4px #1f334038) brightness(1.15); }
 
-.camp-page > .onboarding-banner, .camp-page > .campaign-setup { margin-top: 24px; }
+.camp-page > .campaign-setup { margin-top: 24px; }
 
 .camp-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
 /* Filters: segments in the warm pressed track the campaign page's tabs use, the open one raised in white. */

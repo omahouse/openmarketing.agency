@@ -1,105 +1,134 @@
-/* Account entry and standalone pages: the harbour scene, a white card, and the workflow as glass pills. */
+/*
+ * Account entry and standalone pages, in the onboarding look: a white page over the sea (the start screen's water,
+ * boat and lighthouse), a centred Figtree welcome, and one white card with a hairline holding the form. Fields are the
+ * composer's warm pressed-in grey; the one action is the coal button of the onboarding screens.
+ */
 
-.auth-scene { display: flex; flex-direction: column; min-height: 100dvh; color: var(--ds-ink); font-family: Figtree, system-ui, sans-serif; }
-.auth-scene h1, .auth-scene h2 { font-family: var(--ds-display); }
-.auth-bar { position: relative; z-index: 3; display: flex; align-items: center; padding: 20px clamp(16px, 3vw, 40px); }
+.auth-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--ds-paper);
+  color: var(--ds-ink);
+  font-family: Figtree, system-ui, sans-serif;
+}
+.auth-bar { position: relative; z-index: 2; display: flex; align-items: center; padding: 14px clamp(16px, 3vw, 40px); }
 .auth-main {
   position: relative;
-  z-index: 3;
+  z-index: 1;
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
-  padding: clamp(8px, 5vh, 56px) 16px 48px;
+  width: min(100% - 32px, 1342px);
+  margin: 0 auto;
+  padding: clamp(24px, 8vh, 88px) 0 260px;
+  text-align: center;
 }
 .auth-main:focus { outline: none; }
-.auth-card {
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 440px);
-  padding: 30px 30px 24px;
-  border-radius: 28px;
-  box-sizing: border-box;
-  background: #fff;
-  box-shadow: 0 40px 80px -40px rgba(10, 37, 48, 0.45), var(--harbor-card-shadow);
-}
-.auth-card h1 { margin: 0; font-size: clamp(30px, 4vw, 36px); font-weight: 800; line-height: 1.02; letter-spacing: -0.04em; text-wrap: balance; }
-.auth-lead, .auth-card > h1 + p { margin: 10px 0 0; color: var(--ds-body); font-size: 15px; line-height: 1.5; }
-.auth-card > .ds-cushion { align-self: flex-start; margin-top: 22px; }
-.auth-note { margin: 22px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--ds-well); box-shadow: var(--harbor-well-shadow); color: var(--ds-body); font-size: 14px; line-height: 1.5; }
-.auth-note code { font-size: 13px; }
 
-.auth-form { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
-.auth-form .ds-input { height: 48px; font-size: 16px; }
+/* The start screen's welcome, a size down so the card sits above the water. */
+.auth-head h1 {
+  max-width: 640px;
+  margin: 0;
+  font-family: Figtree, system-ui, sans-serif;
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  font-weight: 600;
+  line-height: 0.983;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.auth-head p {
+  max-width: 480px;
+  margin: 14px auto 0;
+  color: var(--ds-neutral);
+  font-size: 18px;
+  line-height: 1.5;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
+}
+
+/* The card: white, a hairline, the chat cards' soft lift. */
+.auth-card {
+  box-sizing: border-box;
+  width: min(100%, 400px);
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid var(--chat-edge);
+  border-radius: 20px;
+  background: var(--ds-paper);
+  box-shadow: var(--chat-card-shadow);
+  text-align: start;
+}
+
+.auth-form { display: flex; flex-direction: column; gap: 14px; }
+.auth-form .ds-field { gap: 7px; }
+.auth-form .ds-field > label { color: var(--chat-ink); font-size: 14px; font-weight: 600; }
+.auth-form .ds-input {
+  height: 44px;
+  border-radius: 10px;
+  background: var(--chat-field);
+  box-shadow: var(--chat-field-inset);
+  color: var(--chat-ink);
+  font-size: 15px;
+}
+.auth-form .ds-input::placeholder { color: var(--chat-faint); }
 .auth-form > .ds-problem { margin: 0; }
-.auth-submit.ds-cushion { justify-content: space-between; width: 100%; height: 50px; margin-top: 4px; padding: 0 18px; font-size: 15px; }
+.auth-submit.ds-cushion { gap: 8px; width: 100%; height: 44px; margin-top: 6px; padding: 0 16px; border-radius: 10px; font-size: 15px; font-weight: 600; }
 
 .password-input { position: relative; }
-.password-input .ds-input { width: 100%; padding-right: 50px; }
+.password-input .ds-input { width: 100%; padding-right: 48px; }
 .password-input button {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 3px;
+  right: 3px;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border: 0;
   padding: 0;
-  border-radius: 11px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--ds-muted);
+  color: var(--chat-muted);
   cursor: pointer;
 }
-.password-input button:hover { color: var(--ds-ink); }
-.password-input button:focus-visible { outline: 2px solid var(--ds-link); outline-offset: -2px; }
-.password-rules { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--ds-faint); font-size: 12.5px; font-weight: 600; }
+.password-input button:hover { color: var(--chat-ink); }
+.password-input button:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: -2px; }
+.password-rules { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--chat-faint); font-size: 12.5px; font-weight: 500; }
 .password-rules li { display: flex; align-items: center; gap: 7px; }
-.password-rules li.met { color: #1f6b45; }
+.password-rules li.met { color: var(--chat-positive); }
 
+/* The card's foot: the way to the other form, under a hairline. */
 .auth-switch {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  margin: 22px 0 0;
-  padding-top: 16px;
-  border-top: 1px solid #eeeae4;
-  color: var(--ds-body);
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--chat-row);
+  color: var(--ds-neutral);
   font-size: 14px;
 }
-.auth-switch a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; color: var(--ds-link); font-weight: 800; }
+.auth-switch a { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; color: var(--chat-ink); font-weight: 600; }
 .auth-switch a:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* A message in place of the form (registration closed): a soft grey well. */
+.auth-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--chat-subtle); color: var(--ds-neutral); font-size: 14px; line-height: 1.5; }
+.auth-note code { font-size: 13px; }
 
-.auth-workflow { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.auth-workflow li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px 8px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 6px 14px -10px rgba(10, 37, 48, 0.5);
-}
-.auth-workflow li > div { display: flex; flex-direction: column; }
-.auth-workflow strong { font-size: 13px; font-weight: 800; }
-.auth-workflow li > div > span { color: var(--ds-muted); font-size: 12px; }
-.auth-workflow-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, var(--harbor-top) 0%, var(--harbor) 60%, var(--harbor-deep) 100%);
-  box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.08), inset 0 2px 3px rgba(255, 255, 255, 0.55);
-  color: var(--ds-ink);
-}
+/* A standalone message (page not found): its own heading inside the card. */
+.auth-message { margin-top: clamp(0px, 6vh, 56px); }
+.auth-message h1 { margin: 0; font-family: Figtree, system-ui, sans-serif; font-size: 28px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+.auth-message h1 + p { margin: 8px 0 0; color: var(--ds-neutral); font-size: 15px; line-height: 1.5; }
+.auth-message > .ds-cushion { margin-top: 20px; }
+
+/* The boat waits on the water at the left, where the start screen moors it. */
+.auth-boat { left: calc(148.96 * var(--u)); top: calc(279.49 * var(--u)); }
 
 @media (max-width: 520px) {
-  .auth-card { padding: 24px 20px 18px; border-radius: 24px; }
-  .auth-workflow { display: none; }
+  .auth-card { padding: 20px 18px; border-radius: 18px; }
+  .auth-head p { font-size: 16px; }
 }

@@ -57,7 +57,7 @@ export async function syncCompletedCampaignChat(id: string, handle: string, prev
     return { error: error instanceof WorkspaceRequestError ? error.message : "Couldn’t sync the agent’s changes. Open Agents to retry." };
   } finally {
     revalidatePath("/campaigns/" + id);
-    revalidatePath("/dashboard");
+    revalidatePath("/campaigns");
   }
 }
 

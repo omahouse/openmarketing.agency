@@ -32,9 +32,20 @@ export function OnboardingBanner({ campaignNames = {}, onProgress }: {
   /** Called with each update, so the campaign list can mark the campaigns still being prepared. */
   onProgress?: (progress: OnboardingProgress) => void;
 }) {
+  const { progress, launchSeen } = useOnboardingProgress(true, onProgress);
+  const [dismissed, setDismissed] = useState(false);
+
+  if (!progress || dismissed || (progress.phase === "saved" && !launchSeen)) return null;
+  return <OnboardingStatus progress={progress} campaignNames={campaignNames} onDismiss={() => setDismissed(true)} />;
+}
+
+/**
+ * Follows onboarding while `active`, polling until the campaigns are saved, and refreshes the page when campaigns it
+ * watched being set up finish installing. `launchSeen` says whether this page saw them being set up.
+ */
+export function useOnboardingProgress(active: boolean, onProgress?: (progress: OnboardingProgress) => void) {
   const router = useRouter();
   const [progress, setProgress] = useState<OnboardingProgress>();
-  const [dismissed, setDismissed] = useState(false);
   // Completion is news only to someone who watched the campaigns being set up.
   const sawLaunch = useRef(false);
   const [launchSeen, setLaunchSeen] = useState(false);
@@ -42,6 +53,7 @@ export function OnboardingBanner({ campaignNames = {}, onProgress }: {
   useEffect(() => { report.current = onProgress; }, [onProgress]);
 
   useEffect(() => {
+    if (!active) return;
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
@@ -80,10 +92,9 @@ export function OnboardingBanner({ campaignNames = {}, onProgress }: {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", resume);
     };
-  }, [router]);
+  }, [active, router]);
 
-  if (!progress || dismissed || (progress.phase === "saved" && !launchSeen)) return null;
-  return <OnboardingStatus progress={progress} campaignNames={campaignNames} onDismiss={() => setDismissed(true)} />;
+  return { progress, launchSeen };
 }
 
 /** The banner for one onboarding update, apart from the polling so it renders on its own. */

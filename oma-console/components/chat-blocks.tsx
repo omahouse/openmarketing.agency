@@ -128,7 +128,7 @@ export function SetupProgress() {
         })}
       </ul>
       {setup.problem && <p className="cb-foot ds-problem" role="alert">
-        Setup stopped on one step. <Link className="ds-quiet-link" href="/dashboard">See it in Campaigns</Link>
+        Setup stopped on one step. <Link className="ds-quiet-link" href="/campaigns">See it in Campaigns</Link>
       </p>}
     </section>
   );
@@ -614,7 +614,7 @@ export function PlaceMap({ places }: { places: Place[] }) {
   const data = useBlockData();
   const focus = data && focusCampaign(data.session.campaigns);
   const href = (place: Place) => place === "approvals" ? "/approvals" : place === "calendar" ? "/calendar"
-    : place === "assets" ? "/previews" : place === "brand" ? "/brand" : focus ? campaignPath(focus.id, "analytics") : "/dashboard";
+    : place === "assets" ? "/previews" : place === "brand" ? "/brand" : focus ? campaignPath(focus.id, "analytics") : "/campaigns";
   return (
     <nav className="cb-places" aria-label="Places in OMA" data-count={places.length}>
       {places.map((place) => {
