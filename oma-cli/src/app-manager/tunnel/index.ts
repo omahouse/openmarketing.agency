@@ -40,6 +40,20 @@ async function inspect(ctx: Context, id: string, run: Runner) {
 export async function removeTunnel(ctx: Context, id: string, run: Runner = docker) {
   if (await inspect(ctx, id, run)) await run(ctx, ['rm', '-f', tunnelName(id, ctx)]);
 }
+/** Stop an app's Quick Tunnel and forget its temporary URL, so a lasting alias can take its place. */
+export async function clearQuickTunnel(ctx: Context, id: string) {
+  return mutate(ctx, planFor('tunnel-clear', [id], [`Stop the temporary public address of ${id}`]), { app: id }, async () => {
+    await removeTunnel(ctx, id);
+    const app = await ctx.app(id);
+    if (!app.tunnel) return { app: id };
+    delete app.tunnel;
+    await ctx.saveApp(app);
+    const { renderRoutes } = await import('../routing');
+    await renderRoutes(ctx, app);
+    await syncRoutes(ctx);
+    return { app: id };
+  });
+}
 export async function stopQuickTunnel(ctx: Context, id: string) {
   const container = await inspect(ctx, id, docker);
   if (container?.State?.Running) await docker(ctx, ['stop', '--time', '-1', container.Id], { timeout: 0 });

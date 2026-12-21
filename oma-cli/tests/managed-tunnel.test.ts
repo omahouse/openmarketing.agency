@@ -301,3 +301,38 @@ test.each([earlier, undefined])('failed local setup restores the prior YAML stat
     for (const mock of [preflight, ensure, publish, status, localStatus, prepare, disable, lifecycle]) mock.mockRestore();
   }
 }));
+
+test('the domain comes from --domain or the only zone, and names come from a list, then the app id', async () => {
+  const { pickZone, pickAppHost } = await import('../src/managed-tunnel');
+  const zones = [{ id: zoneId, name: 'example.test', accountId }, { id: 'c'.repeat(32), name: 'other.test', accountId }];
+  expect(await pickZone(zones, 'other.test')).toEqual(zones[1]);
+  expect(await pickZone(zones.slice(0, 1), undefined)).toEqual(zones[0]);
+  await expect(pickZone(zones, 'missing.test')).rejects.toThrow('example.test, other.test');
+  await expect(pickZone([], undefined)).rejects.toThrow('no active domain');
+  // Without a terminal, several zones need --domain.
+  await expect(pickZone(zones, undefined)).rejects.toThrow('--domain');
+
+  const app = (id: string) => ({ id }) as Parameters<typeof pickAppHost>[0];
+  const taken = new Set(['news.example.test']);
+  const claimed = new Set(['oma.example.test', 'blog.example.test']);
+  const isTaken = async (host: string) => taken.has(host);
+  expect(await pickAppHost(app('listmonk'), 'example.test', claimed, isTaken)).toBe('listmonk.example.test');
+  expect(await pickAppHost(app('umami'), 'example.test', claimed, isTaken)).toBe('stats.example.test');
+  expect(await pickAppHost(app('wordpress'), 'example.test', claimed, isTaken)).toBe('wordpress.example.test');
+  expect(claimed.has('stats.example.test')).toBe(true);
+  taken.add('openscreen.example.test');
+  expect(await pickAppHost(app('openscreen'), 'example.test', claimed, isTaken)).toBe('openscreen-oma.example.test');
+  taken.add('openscreen-oma.example.test');
+  claimed.delete('openscreen-oma.example.test');
+  await expect(pickAppHost(app('openscreen'), 'example.test', claimed, isTaken)).rejects.toThrow('Apps → Domains');
+});
+
+test('an app install publishes nothing without a configured tunnel and a kept token', () => fixture(async ({ root, oma }) => {
+  const { publishInstalledApp, apiTokenPath } = await import('../src/managed-tunnel');
+  // The fixture's tunnel is only pending.
+  expect(await publishInstalledApp(root, 'listmonk')).toBeUndefined();
+  const state = JSON.parse(readFileSync(join(oma, 'managed-tunnel.json'), 'utf8'));
+  writeFileSync(join(oma, 'managed-tunnel.json'), JSON.stringify({ ...state, phase: 'configured' }), { mode: 0o600 });
+  expect(existsSync(apiTokenPath(oma))).toBe(false);
+  expect(await publishInstalledApp(root, 'listmonk')).toBeUndefined();
+}));

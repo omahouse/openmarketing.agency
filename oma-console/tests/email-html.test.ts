@@ -42,8 +42,12 @@ test("draws an HTML newsletter in a frame where nothing runs, and lists it by it
   const preview = renderToStaticMarkup(createElement(NativePreview, { item: newsletter(html, "Canva replaces its AI tools") }));
   assert.match(preview, /<iframe class="np-email-html" title="The email" sandbox="allow-same-origin" referrerPolicy="no-referrer" srcDoc="/);
   assert.doesNotMatch(preview, /allow-scripts/);
-  assert.match(preview, /<b>Canva replaces its AI tools<\/b> – Cora rolls out today &amp; keeps everything editable\./, "the inbox line has words, not tags");
+  assert.match(preview, /<span class="np-inbox-from">Presentation Pulse<\/span><span class="np-inbox-subject"><b>Canva replaces its AI tools<\/b><span class="np-inbox-snippet"> - Cora rolls out today &amp; keeps everything editable\./,
+    "the Gmail row shows the sender, the subject and the first words, not tags");
   assert.doesNotMatch(preview.replace(/srcDoc="[^"]*"/, ""), /&lt;!-- PRESENTATION PULSE|&lt;table/, "outside the frame, the markup is never shown as text");
+
+  const untitled = renderToStaticMarkup(createElement(NativePreview, { item: newsletter(html) }));
+  assert.match(untitled, /<b>\(no subject\)<\/b>/, "as Gmail does, an email without a subject says so");
 
   const markdown = renderToStaticMarkup(createElement(NativePreview, { item: newsletter("## Setup\n\nRun it **locally**.", "Local LLM") }));
   assert.doesNotMatch(markdown, /<iframe/);

@@ -1,0 +1,139 @@
+---
+title: Ingress and domains
+description: Give your Console and hosted apps their own domain names, publish them, and check that they work.
+---
+
+OMA routes all browser traffic through one Traefik router. This page covers app domains, how to publish each name in your hosting mode, and how to check that a public address works. To choose the mode itself, see [Hosting modes](/docs/user/hosting-modes).
+
+## How routing works
+
+Every app you install gets a private address on the host, made from the app ID and the Console port. With the default port, WordPress is at `http://wordpress.localhost:3000` and the Console is at `http://localhost:3000`. These addresses stay the same in every hosting mode.
+
+For public access, you add a domain to an app, for example `cms.example.com` for WordPress. Traefik matches exact hostnames only. In a public mode, it sends `console.example.com` to the Console and `cms.example.com` to WordPress, and refuses any other name.
+
+Public listeners never serve:
+
+- generated app addresses such as `wordpress.localhost`
+- private app routes, such as OpenScreen
+- the private Agent APIs
+- the private recovery address
+
+**Private only** mode has no public listener at all.
+
+Saving a domain in OMA does not create a DNS record, set up an edge route or get a certificate. You still need to publish the name. See [Publish the hostname](#publish-the-hostname).
+
+## Add a domain to an app
+
+In the Console, open **Apps**, select **Domains** on the app's card, and choose **Add domain**. Select **Remove** next to a domain to remove it.
+
+From the host:
+
+```sh
+oma apps domain add wordpress cms.example.com
+oma apps domain list wordpress
+oma apps domain remove wordpress cms.example.com
+```
+
+Apps with more than one public route take `--route NAME`. Private routes cannot get a public domain. You can also add a domain when you install an app, with `oma apps install wordpress --domain cms.example.com`.
+
+A hostname can belong to only one app at a time.
+
+### The first domain becomes the app's main URL
+
+For apps that store their own public URL, such as WordPress, Ghost, Listmonk and Shlink, the first domain on a route becomes the app's main (canonical) URL. Other domains still reach the app, but the app may redirect them to the main one.
+
+- If you remove the first domain, the next one becomes the main URL. With no domains left, the app goes back to its generated address.
+- The app must be running to change its main URL. Start a stopped app first; the domain command does not start it.
+- If you have set up app backups, OMA backs up the app before it changes the app's URL. See [Data and backups](/docs/user/data-and-backups).
+- An app that already uses a temporary Quick Tunnel keeps the tunnel URL as its main URL. See [Temporary public URL](#temporary-public-url).
+
+### Refresh an app's saved URL
+
+Changing the hosting mode does not rewrite a URL that an app has already saved. If an app still shows an old address, start it and run:
+
+```sh
+oma apps domain refresh wordpress
+```
+
+This updates the saved URL from the current routing and leaves the domains as they are.
+
+After an upgrade that changed the generated app addresses, stop OMA, run `oma reconfigure`, then start OMA. Reconfigure prepares the change, and the next start checks each app's new route and rolls the change back if the check fails. Apps you stopped yourself keep the old address until you start them.
+
+## Publish the hostname
+
+After you add a domain in OMA, make it reachable. What to do depends on your hosting mode.
+
+| Mode | What you do for each hostname |
+| --- | --- |
+| **Direct HTTPS** | Point a DNS record at the server. Traefik gets the certificate. |
+| **External reverse proxy** | Point DNS at your proxy, set up TLS and a route there, and keep the original `Host` header when forwarding. |
+| **Tunnel — your Cloudflare** | Add a **Published application** route in your Cloudflare tunnel (see below). Cloudflare creates the DNS record. |
+| **Managed tunnel** | Run `oma console provision` on the host. The controller publishes the name. See [Managed tunnel](/docs/user/managed-tunnel#publish-app-domains). |
+| **Public HTTP** | Point DNS at the same IPv4 address and use the Console's HTTP port in the URL. Traffic is not encrypted. |
+
+### Your Cloudflare tunnel
+
+For each app domain, open your tunnel in Cloudflare and choose **Routes → Add route → Published application**:
+
+- **Full hostname:** the exact domain you added in OMA
+- **Path:** empty
+- **Service:** HTTP, `http://oma-tunnel-origin:8093` (the same as the Console)
+- **HTTP Host Header:** not set
+
+Cloudflare creates the DNS record when you save. A wildcard route and DNS record in the same zone can cover several domains, but Traefik still accepts only the exact domains you added in OMA.
+
+## Confirm public access
+
+When a hostname is published, check it from another network:
+
+1. Open the exact URL.
+2. Check that it shows the right Console or app.
+3. For HTTPS, check that the certificate is valid.
+4. For Public HTTP, check from an allowed client.
+
+Then select **Confirm public access**: in **Settings → Hosting** for the Console, or next to the domain in the app's **Domains** dialog. A confirmation is a one-time check. OMA does not keep monitoring the address. Private only mode and private routes need no confirmation.
+
+### Check automatically with a verifier
+
+OMA can run the check for you if you run a small verifier service on another machine with internet access. OMA has no hosted verifier and uses no third-party service.
+
+1. On the verifier machine, write a random token to a file only its owner can read, for example with `openssl rand -hex 32`.
+2. From a checkout of the same OMA version, run the verifier as an unprivileged user:
+
+   ```sh
+   OMA_PUBLIC_VERIFIER_TOKEN_FILE=/path/to/token bun run oma-cli/src/public-access-verifier.ts
+   ```
+
+   It listens on `127.0.0.1:8787`. Set `OMA_PUBLIC_VERIFIER_PORT` to use another port. Publish only `POST /v1/check` behind an HTTPS proxy with a trusted certificate, and keep the token out of proxy logs.
+3. On the OMA host, create `.oma/public-access-verifier.json` in the install folder. Make it mode `0600` and owned by the account that runs OMA:
+
+   ```json
+   {"origin":"https://verifier.example.com","token":"<the same 64 hex characters>"}
+   ```
+
+   Use an HTTPS origin with no path and no trailing slash.
+
+The running stack then checks unconfirmed public addresses in the background, about 30 seconds after each pass ends. Results show in **Settings → Hosting**, the app **Domains** dialog and `oma hosting status`. Delete the file to stop the checks; past results stay.
+
+The verifier requests each address without credentials and does not follow redirects. Keep the `X-OMA-Public-Identity` response header intact at your edge, and do not cache requests that carry the `_oma_verify` query parameter. If a route needs a login or the check stays pending, confirm it by hand. The verifier's source is in [`oma-cli/src/public-access-verifier.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/public-access-verifier.ts).
+
+## Temporary public URL
+
+To share one app quickly without a domain, create a Cloudflare Quick Tunnel:
+
+```sh
+oma apps tunnel wordpress
+```
+
+The app must be running. OMA backs up the app (if app backups are set up), sets the `trycloudflare.com` URL as its public URL and checks the app. The URL lasts only while the tunnel runs. A full `oma stop`, a reboot or a Docker restart ends it; run the command again for a new URL. Quick Tunnels are separate from the named tunnels in [Hosting modes](/docs/user/hosting-modes). Private apps such as OpenScreen cannot be tunnelled.
+
+## Ports
+
+| Setting | Default | What it is |
+| --- | --- | --- |
+| `ports.console` | `3000` | Loopback port for the private Console and generated app addresses |
+| `ingress.httpPort` | `ports.console` in Private only, `80` in Direct HTTPS, otherwise `8080` | Traefik's HTTP listener |
+| `ingress.httpsPort` | `443` | HTTPS port in Direct HTTPS |
+| `ingress.privatePort` | `8090` | Loopback-only listener for private app routes |
+
+If you run more than one OMA stack on a host, give each one its own ports. See [Config reference](/docs/user/config-reference).

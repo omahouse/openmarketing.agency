@@ -15,6 +15,8 @@ export type CloudflareOwnership = {
   ingressPending?: TunnelRule[];
 };
 
+export type CloudflareZone = { id: string; name: string; accountId: string };
+
 const api = 'https://api.cloudflare.com/client/v4';
 const requestTimeoutMs = 15_000;
 const identifier = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{32}$/.test(value);
@@ -164,6 +166,23 @@ export class CloudflareTunnel {
       throw new Error(`Cloudflare DNS conflict at ${host}: record is unowned, changed, or ambiguous. Inspect it before retrying.`);
     }
     return record;
+  }
+
+  /** The active zones this token can read, so the owner picks a domain by its name, not by IDs. */
+  async zones(): Promise<CloudflareZone[]> {
+    const records = await this.list('list zones', '/zones', { status: 'active' });
+    return records.flatMap(record => {
+      const name = typeof record.name === 'string' ? dnsName(record.name) : '';
+      const accountId = object(record.account) ? record.account.id : undefined;
+      return identifier(record.id) && identifier(accountId) && fqdn(name) && record.status === 'active'
+        ? [{ id: record.id, name, accountId }] : [];
+    }).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** True when the name has any record OMA does not own (a CNAME cannot share its name), so OMA picks another name. */
+  async taken(state: CloudflareOwnership, host: string) {
+    const records = await this.list('list DNS records', dnsList(state), { 'name.exact': host });
+    return records.some(record => typeof record.name === 'string' && dnsName(record.name) === host && record.comment !== comment(state));
   }
 
   async ensure(state: CloudflareOwnership, checkpoint: () => Promise<void>): Promise<string> {

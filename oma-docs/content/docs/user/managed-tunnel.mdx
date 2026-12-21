@@ -1,0 +1,153 @@
+---
+title: Managed tunnel
+description: Connect OMA to a hosting controller that gives it a fixed public address through a Cloudflare tunnel, or run a tunnel with your own Cloudflare API token.
+---
+
+In managed tunnel mode, a hosting controller run by your hosting provider owns the Cloudflare tunnel. It reserves your installation, gives it a fixed Console address and publishes that address and your app domains. Your server needs no public IP and no open inbound ports.
+
+If you run your own Cloudflare tunnel instead, use **Tunnel — your Cloudflare** in [Hosting modes](/docs/user/hosting-modes#tunnel-your-cloudflare).
+
+## What you need
+
+- OMA running in **Private only** mode, with an owner account. You cannot enroll from another mode; switch to Private only first.
+- From your hosting provider:
+  - the controller's HTTPS **provisioning URL** (this is the controller's address, not your Console address)
+  - your reserved **installation ID**
+  - a short-lived, **one-time enrollment token**
+
+Both the Console and the CLI work. Use either one.
+
+## Set it up in the Console
+
+1. On the host, pin the controller you trust in `.oma/config.yaml`:
+
+   ```yaml
+   hosting:
+     trustedProvisioningUrl: https://hosting.example.com
+   ```
+
+   The Console only enrolls with this exact HTTPS origin. Hosting reads the file each time you make a change, so no restart is needed. On an administrator-managed install, the file is owned by root.
+2. In **Settings → Hosting**, choose **Managed tunnel — hosting controller**.
+3. Check the **Provisioning URL** and enter the **Installation ID**. Review the change.
+4. Enter the **One-time enrollment token** and apply.
+
+OMA saves the enrollment, starts the connector and asks the controller to publish your Console address. Once it is live, **Settings → Hosting** shows the Console URL as **Managed by OMA**.
+
+If the page shows **Resume provisioning**, select it. You do not need a new token.
+
+## Set it up from the CLI
+
+The CLI does not need `trustedProvisioningUrl`, so check the provisioning URL carefully before you send the token. Preview first:
+
+```sh
+oma hosting setup --mode managed-tunnel --provisioning-url https://hosting.example.com \
+  --installation-id INSTALLATION_ID --plan
+```
+
+Then apply, passing the token on standard input from a secure source. Never put it on the command line.
+
+```sh
+oma hosting setup --mode managed-tunnel \
+  --provisioning-url https://hosting.example.com \
+  --installation-id INSTALLATION_ID --enrollment-token-stdin --apply
+```
+
+Apply enrolls the installation, starts the connector and asks the controller to publish the Console. It waits for the change to be active on the host, not for DNS or TLS.
+
+On an administrator-managed install, run `sudo -v` first and then use `sudo -n /usr/local/bin/oma`, so `sudo` cannot prompt for a password while the token is being read.
+
+## If setup is pending
+
+A `pending` result does not mean the URL is live. DNS or the certificate may still be on its way. Continue with the same reservation and saved credentials:
+
+```sh
+oma hosting setup --mode managed-tunnel --resume
+```
+
+Do not enroll again because DNS or TLS is pending. Check progress with `oma hosting status`.
+
+## What is locked after enrollment
+
+The mode and Console address are locked as soon as enrollment succeeds. This happens before the connector starts and before the public URL exists. A failed setup or a disconnected connector does not unlock them.
+
+- You cannot switch to another hosting mode from OMA. Leaving managed hosting needs a disconnect or migration done by your hosting provider.
+- The private recovery address on the host still works.
+
+## Publish app domains
+
+The controller can publish your app domains on the same tunnel.
+
+1. Add the domain to the app. See [Ingress and domains](/docs/user/ingress-and-domains#add-a-domain-to-an-app).
+2. Run this on the host:
+
+   ```sh
+   oma console provision
+   ```
+
+Run it again after you add more domains, or if DNS or TLS is still pending. Provisioning can briefly restart the local stack, so keep SSH open. App publishing needs a controller that supports it. Older controllers can publish only the Console.
+
+Removing a domain in OMA stops local routing for it. Removing the Cloudflare route and DNS record is up to the controller.
+
+## Keep the connector running
+
+`oma start` and `oma stop` start and stop the connector with the rest of OMA. OMA does not start at boot unless you turn on [auto-start](/docs/user/auto-start).
+
+If the connector is down and no public address answers, OMA opens a tunnel incident. See [Incidents and maintenance](/docs/user/incidents-and-maintenance#tunnel-checks). To start the connector by hand:
+
+```sh
+oma tunnel start
+```
+
+This starts the enrolled connector only. It does not publish anything.
+
+## Where enrollment is stored
+
+| File | What it holds |
+| --- | --- |
+| `.oma/cloud/enrollment.json` | The enrollment record (not secret) |
+| `.oma/cloud/installation-token` | The installation's token for later requests to the controller (owner-only) |
+| `.oma/managed-tunnel/connector-token` | The connector token (owner-only) |
+
+The controller's Cloudflare management credential never reaches your server.
+
+For the controller side and the step-by-step commands a hosting provider runs over SSH (`oma hosting enroll`, `oma tunnel start`, `oma register`, `oma console provision`), see [Hosting controller](/docs/developer/hosting-controller).
+
+## Run a tunnel with your own Cloudflare API token
+
+There is also an older workflow for installations that are **not** enrolled with a controller. OMA uses a Cloudflare API token to create the tunnel, routes and DNS records in one zone for you. It is separate from **Tunnel — your Cloudflare** in **Settings → Hosting**, which needs only a connector token.
+
+### Before you start
+
+- Create the owner account privately. OMA refuses to publish while web sign-up is open. Pass `--close-registration` to close it, unless `console.registrationEnabled` is already `false`.
+- Add the domain of each app you want to publish. Include the first (main) domain of a route when you publish any of its domains.
+- Use an active Cloudflare zone, and set Cloudflare to redirect HTTP to HTTPS for your hostnames. OMA does not change registrar nameservers or zone-wide TLS settings.
+- Create a Cloudflare API token with **Account → Cloudflare Tunnel → Edit** on the account, and **Zone → DNS → Edit** and **Zone → Zone → Read** on the zone. Note the account ID and zone ID. Do not use a Global API Key.
+
+### Create and publish
+
+Preview from the install folder:
+
+```sh
+oma tunnel setup --account-id ACCOUNT_ID --zone-id ZONE_ID \
+  --console https://console.example.com \
+  --publish cms.example.com --close-registration --plan
+```
+
+Run it again with `--apply` instead of `--plan` to make the changes. `oma ingress setup tunnel` takes the same options. Repeat `--publish` for each app domain; leave it out to publish only the Console.
+
+OMA asks for the API token at a hidden prompt. For scripts, use `--api-token-stdin` or `--api-token-file PATH`. Never put the token in `.oma/config.yaml` or on the command line. OMA keeps only the connector token, and normal start, stop and status do not need the API token.
+
+Setup can stop and restart the stack. OMA checks ownership and DNS conflicts in Cloudflare before writing anything.
+
+### Day-to-day commands
+
+| Task | Command |
+| --- | --- |
+| Check the connector and each hostname's DNS, TLS, redirect and route | `oma tunnel status` |
+| Publish another app domain | `oma tunnel sync --publish HOST --plan`, then `--apply` |
+| Unpublish an app domain | `oma tunnel sync --unpublish HOST --apply` |
+| Stop the connector and keep it off | `oma tunnel disable --apply` |
+
+Unpublishing removes the Cloudflare route and DNS record that OMA created. It does not remove the domain from the app. `oma tunnel disable` leaves the Cloudflare tunnel and DNS objects in place; run setup again with the same account, zone and Console URL to turn it back on.
+
+This workflow is meant for an installation that starts in Private only mode. It does not migrate an existing Direct HTTPS or external proxy setup.

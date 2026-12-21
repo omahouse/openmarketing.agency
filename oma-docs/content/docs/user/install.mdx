@@ -1,0 +1,266 @@
+---
+title: Install
+description: Host requirements, ways to get the oma CLI, and how to install and start an OMA stack.
+---
+
+Installing OMA has two parts:
+
+1. Get the `oma` command-line tool (the CLI).
+2. Use the CLI to install the OMA stack (the Agent and the Console) in a folder of its own.
+
+The CLI and the stack have separate versions and separate upgrade commands. See [Upgrade](/docs/user/upgrade).
+
+## Requirements
+
+### Host
+
+- Linux or macOS, on amd64 or arm64.
+- A local, rootful Docker Engine with Compose v2. Rootless Docker and remote Docker contexts are not supported. OMA does not install Docker, create accounts, or grant Docker access.
+- Your account must be able to use Docker without `sudo`. Check with:
+
+  ```sh
+  docker info
+  docker compose version
+  ```
+
+- An API key for a model provider. You enter it in the Console after the install, not on the command line.
+
+### Linux
+
+- Docker Engine from [Docker's apt or dnf repository](https://docs.docker.com/engine/install/), with the CLI at `/usr/bin/docker` and the socket at `/var/run/docker.sock`.
+- These are not supported: snap-packaged Docker, Docker Desktop for Linux, rootless Docker, and Podman. If the Docker check fails, OMA names the one it finds and what to change.
+- Python 3.12 or later. OMA looks for `python3.14`, `python3.13`, `python3.12` and then `python3` on your `PATH`, and uses the first one that is 3.12 or later. On Debian 12, for example, plain `python3` is 3.11, so install `python3.12` next to it.
+
+### macOS
+
+macOS needs Docker Desktop or a local Docker VM such as Colima, with Docker Engine 28 or later. See [macOS](/docs/user/macos) for the full list.
+
+## Use a dedicated account
+
+The Agent runs shell commands, browses, and installs tools and plugins as the account that installed OMA. Under your everyday login, it can read everything that account can read: SSH keys, cloud credentials, browser profiles and other projects.
+
+Install OMA under a separate, non-admin account. This limits what the Agent can read through normal file permissions.
+
+On Linux, create the account, give it Docker access, and switch to it:
+
+```sh
+sudo useradd --create-home --shell /bin/bash oma
+sudo usermod -aG docker oma
+sudo -iu oma
+```
+
+Then do the rest of this page as that account, with the project folder in its home.
+
+- Don't add the account to `sudo` or `wheel`.
+- Don't copy your own SSH keys or cloud credentials into it. Give OMA only the credentials it needs, through the Console.
+
+On macOS, create a separate Standard (non-administrator) user. Sign in as that user to set up Docker Desktop or Colima and to install OMA. Keep the project in that user's home.
+
+<Callout type="warn">
+  A separate account is not a security boundary. On Linux, membership in the `docker` group is still root-equivalent on the host. For stronger isolation, run OMA on a dedicated VM or server that holds no personal files and no other workloads.
+</Callout>
+
+## Get the CLI
+
+Use any one of these. They all install the same `oma` binary.
+
+**From npm.** The `oma` command these install is a small Node.js launcher, so you need Node.js 18 or later on `PATH`, even with Bun:
+
+```sh title="npm"
+npm install -g openmarketing.agency
+```
+
+```sh title="pnpm"
+pnpm add -g openmarketing.agency
+```
+
+```sh title="Yarn 1 (classic)"
+yarn global add openmarketing.agency
+```
+
+```sh title="Bun"
+bun add -g openmarketing.agency
+```
+
+```sh title="Deno (no Node.js needed)"
+deno install -g -A -n oma npm:openmarketing.agency
+```
+
+Yarn 2 and later have no global installs; use one of the others. pnpm needs its global bin folder on `PATH` first: run `pnpm setup` once if `pnpm add -g` says it is not.
+
+**From PyPI.** These install the binary directly, with no Python wrapper:
+
+```sh title="pipx"
+pipx install openmarketing.agency
+```
+
+```sh title="uv"
+uv tool install openmarketing.agency
+```
+
+```sh title="pip (inside a virtual environment)"
+pip install openmarketing.agency
+```
+
+Prefer pipx or uv: they keep `oma` in its own environment and put it on your `PATH`. Many systems refuse a plain `pip install` into the system Python; with pip, use a virtual environment.
+
+**As a standalone download.** See [Download a standalone release](#download-a-standalone-release) below. This is the only install that `oma cli upgrade` and `oma cli uninstall` manage.
+
+If you install with a package manager, upgrade the CLI with the same tool. See [Upgrade the CLI](/docs/user/upgrade#upgrade-the-cli).
+
+Check the install:
+
+```sh
+oma --version
+```
+
+### Download a standalone release
+
+1. Find a version in the [CLI release index](https://release.openmarketing.agency/oma-cli/versions/releases.json).
+2. From `https://release.openmarketing.agency/oma-cli/versions/X.Y.Z/`, download `SHA256SUMS` and the archive for your platform: `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz`, where `<os>` is `linux` or `darwin` and `<arch>` is `amd64` or `arm64`.
+3. Check the archive against `SHA256SUMS`, then extract it. For example, on Linux amd64:
+
+   ```sh
+   grep ' oma-cli-vX.Y.Z-linux-amd64.tar.gz$' SHA256SUMS | sha256sum -c -
+   tar -xzf oma-cli-vX.Y.Z-linux-amd64.tar.gz
+   ```
+
+   On macOS, use `shasum -a 256 -c -` in place of `sha256sum -c -`.
+
+4. Install the binary for your account, without `sudo`:
+
+   ```sh
+   ./oma cli install
+   ```
+
+   This puts `oma` at `~/.local/bin/oma`. Installing the CLI does not need Docker.
+
+5. If `~/.local/bin` is not on your `PATH`, the installer says so. It does not edit your shell files. Add this line to your Bash or Zsh startup file, or run `~/.local/bin/oma` directly:
+
+   ```sh
+   export PATH="$HOME/.local/bin:$PATH"
+   ```
+
+## Install the stack
+
+<Steps>
+<Step>
+
+### Create a project folder
+
+Create a folder for this installation, owned by your account:
+
+```sh
+mkdir -p ~/oma && cd ~/oma
+```
+
+The folder must be owned by you and not writable by group or others. Its parent folders must be owned by you or by root. If not, OMA stops with `Unsafe OMA project directory`.
+
+</Step>
+<Step>
+
+### Install
+
+```sh
+oma install
+```
+
+This checks Docker, downloads the latest stack release for your platform from `https://release.openmarketing.agency`, checks its SHA-256, loads the Console image into Docker, and prepares the services. It does not start them. When it finishes, it prints `OMA X.Y.Z installed. Run oma start.`
+
+To install a specific version, pass it: `oma install X.Y.Z`. To see the versions for your platform, run `oma versions`.
+
+</Step>
+<Step>
+
+### Start and check
+
+```sh
+oma start
+oma status
+```
+
+`oma start` starts the Agent's Gateway, Kanban and Workspace services, checks that they are ready, then starts the Console. The supervisor keeps running after the command returns.
+
+`oma status` shows the stack version and the state of each service.
+
+</Step>
+<Step>
+
+### Open the Console
+
+Open `http://localhost:3000` and create your account. The [quickstart](/docs/user/quickstart#set-up-in-the-console) covers the first-run steps.
+
+</Step>
+</Steps>
+
+After the install:
+
+- Run every stack command (`oma start`, `oma stop`, `oma status` and so on) from the project folder, as the same account, without `sudo`.
+- `oma cli` commands work from any folder.
+- OMA keeps its files in the project's private `.oma` folder. See [Data and backups](/docs/user/data-and-backups).
+- Optional settings go in `.oma/config.yaml`. See [Config reference](/docs/user/config-reference).
+- To start OMA after a reboot, see [Auto-start](/docs/user/auto-start).
+
+### Ports
+
+OMA uses these ports by default. In the default local mode, they listen on loopback only. Change them in `.oma/config.yaml`.
+
+| Port | Service | Setting |
+| --- | --- | --- |
+| `3000` | Console | `ports.console` |
+| `13000` | Private Console backend | `ports.consoleBackend` |
+| `18642` | Agent Gateway | `ports.gateway` |
+| `18643` | Workspace API | `ports.workspace` |
+| `19119` | Kanban dashboard | `ports.dashboard` |
+| `8644` | App manager | `ports.appManager` |
+| `8090` | Private app listener | `ingress.privatePort` |
+| `9377` and `9378` | Camofox browser and its screen (optional) | `ports.camofox` |
+
+All ports must be different. Each project folder is a separate installation. To run more than one on the same host, give each one its own ports. After you edit `.oma/config.yaml`, run `oma stop`, `oma reconfigure`, then `oma start`.
+
+## Install offline
+
+For a host without internet access, use an offline bundle.
+
+1. On a connected machine, download the stack bundle for the target OS and architecture, `oma-vX.Y.Z-<os>-<arch>.tar.gz`, and its `.sha256` file. The stack's [GitHub Release](https://github.com/openmarketing-agency/openmarketing.agency/releases) links to both.
+2. Copy both files, and a CLI binary that supports bundles, to the offline host from a trusted source. The checksum checks integrity. It is not a signature.
+3. On the offline host, load these images into Docker under their exact digest references, because the bundle does not contain them:
+   - the pinned Traefik and BusyBox helper images listed in [`images.ts`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-cli/src/app-manager/docker/images.ts)
+   - the Camofox image, if you use Camofox
+   - any catalog app you want to install
+4. Keep the bundle and its `.sha256` file in the same folder, then run from the project folder:
+
+   ```sh
+   oma install --bundle /path/to/oma-vX.Y.Z-linux-amd64.tar.gz
+   ```
+
+The CLI checks the archive, the CPU architecture and the loaded Console image before it applies the bundle. To upgrade offline, see [Upgrade](/docs/user/upgrade#upgrade-offline).
+
+## Administrator-managed installs
+
+Existing administrator-managed installations are owned by root, by default under `/opt/oma`, and use a system CLI with `sudo`. They still work. The user-owned setup above is the default for new installs.
+
+- Install the system CLI from the checked archive with `sudo ./oma cli install`. This puts a root-owned binary at `/usr/local/bin/oma`.
+- Always call it as `sudo /usr/local/bin/oma`, so you don't run a user copy by mistake.
+- Stack commands default to `/opt/oma`, unless you run them from another root-owned folder whose parents are root-owned and not writable by group or others.
+- For a new administrator-managed install, run `sudo /usr/local/bin/oma install` from the non-root account the Agent should run as, not from a root login. That account must already be able to use Docker without `sudo`.
+
+Don't run a user-owned stack with `sudo`. OMA refuses with `This OMA installation belongs to a regular user. Run stack commands as that user without sudo.`
+
+## Uninstall
+
+To remove the stack, run this from the project folder:
+
+```sh
+oma uninstall
+```
+
+This stops the Agent, Console, ingress, tunnel connector and apps, and removes the core containers. It keeps:
+
+- all data in `.oma`
+- app containers, volumes and images
+- DNS records
+
+It also renames `.oma/oma-native-stack.json` to `.oma/oma-native-stack.uninstalled.json`, so a later install can't reuse the old data by accident. To bring the same installation back, rename the file to its old name, then run `oma reconfigure` and `oma start`.
+
+To remove a standalone CLI, run `~/.local/bin/oma cli uninstall`. It removes only the binary and does not touch the stack. Uninstall the stack first. For a package-manager install (npm, pnpm, Yarn, Bun, Deno, pipx, uv or pip), remove the CLI with that tool.

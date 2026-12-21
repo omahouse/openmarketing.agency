@@ -102,13 +102,14 @@ def _orchestrator_campaign(campaign_id: str | None, refusal: str) -> tuple[Path,
 
 
 def _activity(args) -> dict:
-    from .watchers import remove_watcher, run_due, save_watcher, skip_watcher, try_watcher, watcher_status
+    from .watchers import remove_watcher, run_due, save_watcher, skip_watcher, try_watcher, wait_watcher, watcher_status
 
     home, campaign_id = _orchestrator_campaign(args.id, "Only the campaign's orchestrator manages its activity watchers.")
     actions = {
         "activity-watcher-save": lambda: save_watcher(home, campaign_id, args.tool, _stdin_code(), args.every),
         "activity-watcher-test": lambda: try_watcher(home, campaign_id, args.tool),
         "activity-watcher-skip": lambda: skip_watcher(home, campaign_id, args.tool, args.reason),
+        "activity-watcher-wait": lambda: wait_watcher(home, campaign_id, args.tool, args.until, args.reason),
         "activity-watcher-remove": lambda: remove_watcher(home, campaign_id, args.tool),
         "activity-watchers": lambda: watcher_status(home, campaign_id),
         "activity-check": lambda: run_due(home, campaign_id, force=True) or {
@@ -501,6 +502,7 @@ def main(argv=None) -> int:
     for verb, text in (("activity-watcher-save", "Save a connected tool's activity watcher code from stdin"),
                        ("activity-watcher-test", "Replay, quiet-run and format-check a tool's activity watcher"),
                        ("activity-watcher-skip", "Record that a connected tool has no activity to watch"),
+                       ("activity-watcher-wait", "Record that a tool's provider is out until a reset time"),
                        ("activity-watcher-remove", "Remove a tool's activity watcher")):
         watcher = commands.add_parser(verb, help=text)
         watcher.add_argument("id")
@@ -509,6 +511,9 @@ def main(argv=None) -> int:
             watcher.add_argument("--every", type=int, help="Minutes between checks (5-60, default 10)")
         if verb == "activity-watcher-skip":
             watcher.add_argument("--reason", required=True, help="Why the tool has nothing to watch")
+        if verb == "activity-watcher-wait":
+            watcher.add_argument("--until", required=True, help="When the provider resets (ISO 8601 with a UTC offset)")
+            watcher.add_argument("--reason", required=True, help="What ran out, such as the daily API quota")
     commands.add_parser("activity-watchers", help="List the campaign's activity watchers and their state").add_argument("id")
     commands.add_parser("activity-check", help="Run the campaign's tested activity watchers now").add_argument("id")
     breakdown = commands.add_parser("analytics-breakdown", help="Read a saved campaign analytics breakdown")

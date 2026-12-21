@@ -139,13 +139,15 @@ Each campaign type is a **play**: a tested routine with its own roles, schedule,
 
 <img src="oma-console/public/design-system/objects/wheel.webp" height="96" align="right" alt="">
 
-Each campaign has one setting: what needs your OK. Set it to **Nothing**, and the campaign runs on full autopilot. You can change the setting at any time.
+Each campaign has one setting for what waits for you. Set it to **Yolo**, and the campaign runs on full autopilot. You can change the setting at any time.
 
-| What needs your OK | What happens |
+| Mode | What happens |
 |---|---|
-| **Nothing** | The campaign posts by itself. You can see everything in the Calendar. |
-| **Only the bigger things** | Replies go out by themselves. Posts, emails and pages wait for you. |
-| **Everything** | Nothing goes out until you approve it. |
+| **Approve** | The default. Agents draft each post, email or page, and you review it before it goes out. Turn on **Send replies without review** to let replies go out by themselves. |
+| **Control** | Only what you approve goes out. Scheduled work is paused. |
+| **Yolo** | New drafts are approved by themselves. You can see everything in the Calendar. |
+
+Some things wait for you in every mode: product launches, directory terms, and pull requests on your site.
 
 The Console shows what each campaign does:
 
@@ -218,9 +220,9 @@ OMA can install these open-source apps on your server, connect them to your camp
 - **Pinned versions.** Each app version is fixed in the catalog, and a check runs after each install.
 - **Your own domain**, for example `blog.example.com`.
 - **Backups** of app data with `oma apps backup`.
-- **Restarts.** Apps start again with OMA after a reboot. If an app stops, OMA starts it again.
+- **Restarts.** Apps start again with OMA after a reboot, and Docker restarts an app that crashes. When an app keeps failing, OMA opens an incident; the optional Maintenance agent can try to fix it.
 
-If you already have a blog or a newsletter, connect it in **Campaign → Tools**, and OMA uses it.
+If you already have a blog or a newsletter, connect it in the campaign's **Setup → Connections**, and OMA uses it.
 
 <br>
 
@@ -326,33 +328,101 @@ For the full flows, see the [architecture guide](docs/architecture.md).
 
 ## ⚡ Quick start
 
-You need a Linux server (amd64) with **Docker Engine** and **Compose v2**, and an API key for a model. Get the CLI from the [release index](oma-cli/README.md#install-and-manage).
+You need a Linux or macOS machine (amd64 or arm64) with **Docker Engine** and **Compose v2**, and an API key for a model.
+
+### 1. Get the OMA CLI
+
+Use any one of these. They all install the same `oma` binary.
+
+**From npm.** These need Node.js 18 or later on `PATH`, except Deno.
+
+npm
 
 ```sh
-# 1. Download the OMA CLI for your platform, check its SHA256, then:
-./oma cli install
-export PATH="$HOME/.local/bin:$PATH"
+npm install -g openmarketing.agency
+```
 
-# 2. Install and start OMA in a folder of its own
+pnpm
+
+```sh
+pnpm add -g openmarketing.agency
+```
+
+Yarn 1 (classic)
+
+```sh
+yarn global add openmarketing.agency
+```
+
+Bun
+
+```sh
+bun add -g openmarketing.agency
+```
+
+Deno
+
+```sh
+deno install -g -A -n oma npm:openmarketing.agency
+```
+
+**From PyPI.**
+
+pipx
+
+```sh
+pipx install openmarketing.agency
+```
+
+uv
+
+```sh
+uv tool install openmarketing.agency
+```
+
+pip, inside a virtual environment
+
+```sh
+pip install openmarketing.agency
+```
+
+**As a standalone download.** Pick a version from the [release index](oma-cli/README.md#install-and-manage), download the archive for your OS and its `SHA256SUMS`, check the checksum, extract it, then run:
+
+```sh
+./oma cli install
+```
+
+### 2. Install and start OMA
+
+In a folder of its own:
+
+```sh
 mkdir -p ~/oma && cd ~/oma
 oma install
 oma start
 ```
 
-Then open **http://localhost:3000**:
+### 3. Open the Console
+
+Open **http://localhost:3000**:
 
 1. Create your account.
-2. Add your model key.
+2. Set up the agents: your model provider, model and API key.
 3. Paste your website or GitHub repo. OMA starts its research.
+4. Review the plan and confirm it.
 
 > [!IMPORTANT]
 > Docker access is root access on the host. Run OMA under a [dedicated account](oma-cli/README.md#run-oma-under-a-dedicated-account), not your everyday login.
 
-Downloads, checksums, macOS, upgrades, a public address and build-from-source steps are in the **[self-hosting guide](docs/self-hosting.md)**.
+macOS settings, upgrades, a public address and build-from-source steps are in the **[self-hosting guide](docs/self-hosting.md)**.
 
 <br>
 
 ## 📚 Docs
+
+The full documentation is the docs site in [`oma-docs/`](oma-docs/): a **user guide** (install, public access, campaigns, apps, every `oma` command and setting) and a **developer guide** (architecture, dev setup, tests, plays and releases). To read it locally, run `make docs-dev` and open http://localhost:3100.
+
+These guides are also in the repository as Markdown:
 
 | Guide | What is in it |
 |---|---|

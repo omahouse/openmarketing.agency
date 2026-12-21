@@ -146,11 +146,21 @@ OMA's own Chromium (`CHROME_PATH`), never an installed browser. After approval, 
 This campaign has no social tools. Posts on the brand's social accounts are the brand's social campaigns' work: the
 orchestrator asks them with `oma-campaign-comms` (load it with `skill_view`), gives the facts and the times, and
 each writes and approves its own posts. A message is never an order.
-- **Find them (day 2):** `campaigns`, then `campaign-state` for each campaign whose `lifecycle_state` is `resumed`
-  (running), not this one. A social campaign is one with a connected X, Instagram, LinkedIn, Facebook, Threads,
-  TikTok or YouTube in its `tools`. Record each one's id and connected tools in `<saves>/social-campaigns.md`, and
-  whether it has YouTube. Paused and stopped campaigns are skipped. None found: the review says so once, the launch goes on
-  without social posts, and no card asks; check again at each review.
+- **Find them at every review, from day 2:** `campaigns`, then `campaign-state` for each campaign whose
+  `lifecycle_state` is `resumed` (running), not this one, whatever its name. A social campaign is one that can post
+  for the brand: a connected X, LinkedIn, Instagram, Facebook, Threads, TikTok, YouTube, Pinterest, Bluesky,
+  Mastodon, Reddit, Hacker News, Discord or Telegram tool (or another social or community posting tool) in its
+  `tools`. Keep `<saves>/social-campaigns.md` current: each one's id, its connected social tools, whether it has
+  YouTube, the step of its last ask and its answer. A campaign that starts, resumes or connects a social tool after
+  day 2 gets the ask for the current step at the next review, carrying everything the earlier asks gave so it can
+  catch up (the day, the times, the link, the media); a paused or stopped one is marked so and asked nothing until
+  it runs again. None found: the review says so once, the launch goes on without social posts, and no card asks.
+- **Communities have their own rules.** A campaign whose social tools are only communities (Reddit, Hacker News,
+  Discord, Telegram, a forum) gets the same asks, and the launch-day ask adds that the community's own rules come
+  first: post only where the brand already takes part and the community allows a launch post, at most one honest
+  "we launched" post per community, no vote ask anywhere. Hacker News takes no generated or automated post, so that
+  campaign prepares the facts for the maker instead. A listening or reply campaign mentions the launch only in a
+  reply where it answers the thread's question.
 - **First ask (day 2), to each:** the launch day and the post times (below), what's coming (the film, its 9:16 cut,
   the gallery), and two questions: its accounts' followers and median engagements over their last 10 posts, for
   `plan.py`'s `reach.channels`, and whether it will post for the launch. `plan.py` runs on what it has; the reach
@@ -164,7 +174,7 @@ each writes and approves its own posts. A message is never an order.
   the one thing the maker wants feedback on; the media it may use (the film's YouTube link, the 9:16 cut, the
   gallery); and that no post asks for votes. This campaign writes none of the posts' words. The reply says what it
   will post, on which account and at what time; it goes into `<saves>/social-campaigns.md` and `ready.py`'s
-  `social` input.
+  `social` input, one entry per social campaign.
 - **Keep them current:** a share when the day, a time, the link or the media change; on launch day what the
   comments taught by wave 3; the results in the follow-up week.
 - One ask to a campaign may be open at a time, so each ask carries everything for that step. While one is still
@@ -204,9 +214,9 @@ exact place), linked from one blocked card (`kind: needs_input`) whose first lin
 | Kit (preview name) | `title` | When |
 |---|---|---|
 | `profile-kit` | none (a profile kit) | Day 2, with every image as a download |
-| `ph-forum-thread` | Your Forums thread | Launch week, once the launch is scheduled: the drafted thread with Copy, and Open Forums |
+| `ph-forum-thread` | Your Forums thread | Launch week, once the launch is scheduled: the drafted thread with Copy, and Open Forums; the card asks the maker to answer with the thread's link once it is posted |
 | `ph-daily-picks` | Today's launches to comment on | Daily, from `maker-picks`; one standing card links the preview without a version, closed on launch day |
-| `ph-reply-notes` | Reply notes | Every read with new comments, on launch day and after; 20 comments a card at most, questions first |
+| `ph-reply-notes` | Reply notes | Every read with new replies in the maker's Forums thread (from its posting) or new launch comments (on launch day and after); 20 a card at most, questions first |
 
 The first comment is not a kit: it is the launch page's `first_comment`, drafted by the writer, shown in Approvals
 where the maker reads it in place, edits it and approves the page. Never open a card asking the maker to write it;
@@ -217,6 +227,16 @@ to get it, and one question a stranger can answer; 150 to 250 words, plain words
 complete as drafted: no placeholder or note to the maker in it, and no made-up story when the maker gave none.
 The Forums thread follows the same rule: a complete title and body with its own specific question, ready to post,
 with nothing in brackets for the maker to fill in.
+
+People who answer the Forums thread before launch day are the launch's first supporters, so their replies get
+answers like launch comments do. When the maker answers the Forums card with the thread's link, the orchestrator
+records it in `<saves>/social-campaigns.md` under "Forums thread" and settles the card. From then until the end of
+the follow-up week, the researcher reads the thread logged out (the web tools, or the agent browser when Product
+Hunt's check blocks them) once a day in `maker-picks`, and with each launch-page read on launch day. Each reply
+new since the last read gets a finished `maker-notes` `reply` note with that reply's own link, on the reply-notes
+cards (`ph-reply-notes`) with the launch's comments from launch day on. A thread
+with no new replies opens no card. A maker who never posts the thread is asked nothing more; the review notes it
+once.
 
 The profile kit carries its images as files in the preview, so the maker downloads them instead of making them:
 the product logo and the 240 x 240 thumbnail (`ph-gallery`'s thumbnail), the gallery images in order (the first

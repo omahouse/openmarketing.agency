@@ -1,0 +1,94 @@
+---
+title: Developer guide
+description: Start here to build, change, test and release Open Marketing Agency from its source repository.
+---
+
+This guide is for people who change OMA itself. If you only want to install and use OMA, read the [user guide](/docs/user) instead.
+
+OMA lives in one Git repository, [openmarketing-agency/openmarketing.agency](https://github.com/openmarketing-agency/openmarketing.agency). It holds the CLI, the web Console, the agent, the CAPTCHA solver, the build and release tooling, the npm and PyPI packages, and this docs site.
+
+## The parts
+
+| Folder | What it is | Language and tools |
+| --- | --- | --- |
+| `oma-cli/` | The `oma` command. It installs, starts, supervises and upgrades the stack, generates its Docker Compose files, and manages catalog apps. | TypeScript, compiled to one binary with Bun |
+| `oma-console/` | The web Console and its API: chat, approvals, campaigns, settings. It runs in Docker and keeps account data in SQLite. | Next.js, Node.js 24, npm |
+| `oma-agent/` | The OMA Agent, a fork of [Hermes Agent](https://github.com/NousResearch/hermes-agent). It runs as native processes on the host and serves the Gateway, Workspace and Kanban APIs. It also holds the plays and skills in `oma-bundle/`. | Python 3.14, uv |
+| `oma-captcha/` | The CAPTCHA solver that campaign agents call from their terminal. It works in OMA's Camofox browser. | Python, uv; a small Node plugin |
+| `oma/` | Build and release tooling: version pins, image and archive builds, release publishing, the `make dev` launcher and the Docker cleanup script. | Bash, Bun, Python |
+| `packages/` | Builders for the `openmarketing.agency` npm and PyPI packages, which ship the compiled `oma` binary. | Node.js, Python |
+| `oma-docs/` | This documentation site. | Fumadocs on Next.js, Bun |
+| `tests/` | Cross-part tests: stack packaging checks, native runtime tests and smoke scripts, and an OpenScreen benchmark. | Bun, Python, Bash |
+
+[Repository layout](/docs/developer/repository-layout) lists the important files in each folder. [Architecture](/docs/developer/architecture) shows how the parts talk to each other at run time.
+
+## What you need
+
+To run the full stack from the checkout you need:
+
+- macOS or Linux. `make dev` and the other dev targets stop on any other system.
+- Git.
+- [Bun](https://bun.sh). It builds the CLI and runs the build scripts. CI uses Bun 1.4.4.
+- [uv](https://docs.astral.sh/uv/). `make dev-install` uses it to build the Agent with Python 3.14. You do not need to install Python 3.14 yourself.
+- `python3` on your `PATH`. `make dev` uses it for its terminal launcher.
+- Docker with Compose and Buildx. On macOS, the Docker engine must let containers reach a listener on the Mac's loopback through `host.docker.internal` (verified with Colima).
+
+For Console-only work you need Docker, or Node.js 24 and npm. For Agent-only work, follow the setup in [`oma-agent/CONTRIBUTING.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/CONTRIBUTING.md).
+
+<Callout type="warn">
+Use a separate checkout directory and test credentials for development. The dev stack runs as your login user and keeps its data in `.oma/` at the repository root.
+</Callout>
+
+## Where to start
+
+<Cards>
+  <Card title="Set up the dev environment" href="/docs/developer/dev-environment">
+    Build the CLI and Agent, then run the full stack with live reload.
+  </Card>
+  <Card title="Run the tests" href="/docs/developer/testing">
+    The checks each part runs locally and in CI.
+  </Card>
+  <Card title="Architecture" href="/docs/developer/architecture">
+    The Console, the Agent and their APIs, and where data lives.
+  </Card>
+  <Card title="Write a play" href="/docs/developer/writing-plays">
+    Add or change a campaign type.
+  </Card>
+</Cards>
+
+Then read the page for the part you change: [CLI](/docs/developer/cli-development), [Console](/docs/developer/console-development) or [Agent](/docs/developer/agent-development). To ship a change, see [Releases](/docs/developer/releases) and [Packages](/docs/developer/packages). To change these docs, see [Docs site](/docs/developer/docs-site).
+
+## Rules for contributors
+
+These rules come from the root [`AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/AGENTS.md). They apply to people and to coding agents.
+
+### Keep built behaviour as it is
+
+Some behaviour was built on purpose and tested on real sites, even if it looks risky or odd. Examples are the CAPTCHA solver (`oma-captcha/` and the agents that use it), browser automation that signs in and fills forms for the owner, and the publishing and approval flows.
+
+- Change only what your task asks for. Do not remove, turn off, weaken or rewrite other behaviour because you think it is unsafe, against a site's rules or bad practice.
+- If you think a built behaviour is a problem, say so in your pull request description and leave the code as it is. The owner decides.
+- Before you change code that looks wrong, find out why it is there:
+
+```sh
+git log -p -S "<symbol>"
+```
+
+### Merge conflicts
+
+- Keep both sides. When `main` and your branch add code in the same place, keep both additions, unless one replaces the other on purpose.
+- After you resolve a conflict, build and test what both sides touched before you push. For the CLI:
+
+```sh
+cd oma-cli && bunx tsc --noEmit -p . && bun test
+```
+
+### Read the area's rules
+
+Each part can add its own rules. Read them before you edit:
+
+- [`oma-agent/AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/AGENTS.md) covers Agent design rules, code shape, dependency pins and tests. It routes to more `AGENTS.md` files in its subfolders.
+- [`oma-console/AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-console/AGENTS.md) warns that the Console uses a Next.js version with breaking changes. Read the guide in `oma-console/node_modules/next/dist/docs/` before you write Console code. `next dev` re-adds this file's block if you remove it.
+- [`oma-docs/AGENTS.md`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-docs/AGENTS.md) points to the Fumadocs docs.
+
+`CLAUDE.md` at the root only includes `AGENTS.md`, so Claude Code reads the same rules.

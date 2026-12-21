@@ -1,0 +1,208 @@
+---
+title: Hosting modes
+description: Choose how people reach your OMA Console from outside the host, and switch between modes safely.
+---
+
+A fresh install is private: the Console is only on the host, at `http://localhost:3000`. A hosting mode decides how the Console and your app domains are reached from other machines. You set it in **Settings → Hosting** or with `oma hosting setup`.
+
+The mode covers the whole installation. Domains for single apps are set separately, on each app. See [Ingress and domains](/docs/user/ingress-and-domains).
+
+## How hosting works
+
+OMA runs one Traefik router for the Console and for your apps. In every public mode, Traefik answers only for the Console address you set and for the exact domains you add to apps. It never exposes generated app addresses such as `http://wordpress.localhost:3000`, the private Agent APIs or the private recovery address.
+
+Your private addresses do not change when you switch modes. The Console stays at `http://localhost:3000` (or the port in `ports.console`) on the host, and generated app addresses stay the same. Only the public listener changes.
+
+Saving a hostname in OMA sets up routing on the host. It does not create a DNS record or publish the name at your edge. You do that yourself, except in the two tunnel modes, where Cloudflare or the hosting controller creates the record.
+
+## Choose a mode
+
+| Mode | Use it when | HTTPS ends at | Who sets up the public hostname | Where you set it up |
+| --- | --- | --- | --- | --- |
+| **Private only** (`local`) | You reach OMA from the host or through SSH | Nowhere (private HTTP) | Nobody; there is none | Console or CLI |
+| **Direct HTTPS** (`direct`) | The server has a public IP and can open ports `80` and `443` | OMA's Traefik, with a Let's Encrypt certificate | You point DNS at the server | Console or CLI |
+| **External reverse proxy** (`external`) | You already run a proxy or load balancer | Your proxy | You set up DNS, TLS and forwarding at your proxy | Console or CLI |
+| **Tunnel — your Cloudflare** (`tunnel`) | The server has no public IP, and you use Cloudflare | Cloudflare | You add a route in your Cloudflare tunnel | Console or CLI |
+| **Managed tunnel — hosting controller** (`managed-tunnel`) | A hosting provider runs OMA for you | Cloudflare | The hosting controller | Console or CLI |
+| **Public HTTP** (`public-http`) | Short-term access by IP address from a few allowed clients | Nowhere (unencrypted) | Nobody; clients use the IP address | Host CLI only |
+
+The two tunnel modes need no public IP and no open inbound ports. The connector makes an outbound connection to Cloudflare.
+
+## Before you start
+
+- **Create the owner account privately first.** Start OMA in Private only mode. Then create the first owner in the Console at `http://localhost:3000` (through SSH port forwarding if you are remote) or with `oma register --email you@example.com`. Every public mode closes web sign-up.
+- **Preview, then apply.** `oma hosting setup` only previews by default. Add `--apply` to make the change. In the Console, choose **Review change**, then apply.
+- **Keep a private way in.** Applying can restart the Console. Keep SSH or another private path open until the new address works.
+- **Run commands from the install folder,** as the account that installed OMA, without `sudo`. On an administrator-managed install, use `sudo /usr/local/bin/oma` instead of `oma` and run it from `/opt/oma` or your custom install folder.
+
+The CLI waits up to five minutes for the change to be active on the host. It does not wait for DNS, certificates or the public URL to work. If the command times out or you press Ctrl+C, the change keeps going in the background. Check it with `oma hosting status`.
+
+The same modes work in a source checkout. See [Dev environment](/docs/developer/dev-environment).
+
+## Private only
+
+The Console and apps listen on loopback only. No hostname, certificate or DNS record is needed. This is the default on a fresh install.
+
+To return to Private only from another mode, choose **Private only** in **Settings → Hosting** and apply, or run:
+
+```sh
+oma hosting setup --mode local --plan
+oma hosting setup --mode local --apply
+```
+
+Going back to Private only removes the public listener. It does not delete saved app domains, and it does not remove DNS records or edge routes you made elsewhere.
+
+## Direct HTTPS
+
+Traefik becomes the public HTTPS server. It listens on port `80` for the Let's Encrypt HTTP-01 check and on `443` for HTTPS.
+
+1. Point an `A` record for each hostname at the server's public IP (on EC2, the Elastic IP). Add an `AAAA` record only if IPv6 really reaches the server.
+2. Allow inbound TCP `80` and `443`. Keep the recovery and Agent ports closed.
+3. In **Settings → Hosting**, choose **Direct HTTPS**. Enter the **Console URL** (for example `https://console.example.com`, with no path) and an **ACME contact email**. Review and apply.
+
+Or from the host:
+
+```sh
+oma hosting setup --mode direct --console https://console.example.com \
+  --acme-email ops@example.com --plan
+oma hosting setup --mode direct --console https://console.example.com \
+  --acme-email ops@example.com --apply
+```
+
+The bind address defaults to `0.0.0.0` and the HTTP port to `80`. You can change them with `--bind-address` and `--http-port`, but Let's Encrypt must still reach the server on public port `80`. OMA does not change your DNS or firewall.
+
+On macOS, the Docker VM must forward ports `80` and `443` to an interface other machines can reach. A loopback-only forward is not public. See [macOS](/docs/user/macos).
+
+## External reverse proxy
+
+Your proxy handles public TLS and forwards plain HTTP to OMA's Traefik. The default origin listener is `127.0.0.1:8080`.
+
+1. In **Settings → Hosting**, choose **External reverse proxy**.
+2. Enter the public **Console URL** and the **Trusted proxy IPs or CIDRs**. Use the address that Traefik actually sees as the connection source, not a value from `X-Forwarded-For`. You can enter up to 32 entries. `/0` is not allowed.
+3. Under the advanced options, set the bind address and HTTP port if needed. Keep the listener on loopback for a proxy on the same host. For a remote proxy, use a private interface and allow only the proxy through the firewall.
+4. Review and apply.
+5. At your proxy, set up DNS and TLS for every name, redirect HTTP to HTTPS, and keep the original `Host` header when forwarding.
+
+Or from the host (repeat `--trusted-proxy` for more peers):
+
+```sh
+oma hosting setup --mode external --console https://console.example.com \
+  --trusted-proxy 192.0.2.10/32 --bind-address 10.0.1.5 --http-port 8080 --plan
+oma hosting setup --mode external --console https://console.example.com \
+  --trusted-proxy 192.0.2.10/32 --bind-address 10.0.1.5 --http-port 8080 --apply
+```
+
+## Tunnel: your Cloudflare
+
+Cloudflare ends TLS and reaches OMA through an outbound `cloudflared` connector that OMA runs. You own the Cloudflare tunnel and choose which hostnames to publish. The server needs no public IP and no open ports.
+
+The connector sends traffic to OMA's private origin, `http://oma-tunnel-origin:8093`.
+
+<Steps>
+<Step>
+
+**Create the tunnel.** In **Settings → Hosting**, choose **Tunnel — your Cloudflare**. You can start from any mode that is not a tunnel. Select **Open Cloudflare Tunnels** to create or open a remotely managed tunnel. Choose **Docker** and copy the command Cloudflare shows. Do not run it yourself.
+
+</Step>
+<Step>
+
+**Connect.** Paste the Docker command or just its token into OMA and connect. OMA reads the token from the command without running it and starts its own connector. While no hostname is applied, your current mode stays in place and the connector publishes nothing.
+
+</Step>
+<Step>
+
+**Set the Console address.** Pick an unused hostname in an active Cloudflare zone, for example `console.example.com`. Enter `https://console.example.com`, review and apply.
+
+</Step>
+<Step>
+
+**Publish the hostname in Cloudflare.** Open the tunnel and choose **Routes → Add route → Published application**. Choose the zone and subdomain so **Full hostname** matches OMA. Leave **Path** empty and do not set an HTTP Host Header. Set the service to HTTP, `http://oma-tunnel-origin:8093`, not localhost and not the public URL. Cloudflare creates the DNS record when you save. If a record already exists for that name, check it or pick another name. Do not add a second record.
+
+</Step>
+<Step>
+
+**Check it.** Open the public URL from another network and confirm you see your Console with a valid certificate. Then select **Confirm public access**. See [Confirm public access](/docs/user/ingress-and-domains#confirm-public-access).
+
+</Step>
+</Steps>
+
+From the host, `--apply` starts the connector. Do not run `oma tunnel start` as well. Pass the connector token on standard input from a secure source, not on the command line. If you already connected in **Settings → Hosting**, you can leave out `--connector-token-stdin`.
+
+```sh
+oma hosting setup --mode tunnel --console https://console.example.com --plan
+oma hosting setup --mode tunnel \
+  --console https://console.example.com --connector-token-stdin --apply
+```
+
+The connector token only runs the connector. It cannot manage Cloudflare routes or DNS.
+
+To publish an app through the same tunnel, see [Ingress and domains](/docs/user/ingress-and-domains#publish-the-hostname).
+
+**To leave the tunnel,** choose another mode and apply. OMA stops its connector once the new mode is ready. There is no separate disable step. Your Cloudflare tunnel, routes and DNS records stay in Cloudflare until you remove them.
+
+## Managed tunnel
+
+A hosting controller owns the tunnel, gives the installation a fixed Console address, and publishes it for you. You start from Private only and enroll with a one-time token. After enrollment, the mode and Console address are locked.
+
+See [Managed tunnel](/docs/user/managed-tunnel) for setup.
+
+## Public HTTP
+
+Use this only for short-term access from a restricted network when you have just an IPv4 address.
+
+<Callout type="warn">
+Public HTTP is not encrypted. Passwords and session cookies cross the network in clear text. Allow only known client addresses, and use HTTPS or SSH forwarding for regular access.
+</Callout>
+
+Create the owner privately first. Then, on the host, use the IPv4 address clients will use (on EC2, the public or Elastic IP):
+
+```sh
+oma hosting setup --mode public-http --console http://203.0.113.10:8080 --plan
+oma hosting setup --mode public-http --console http://203.0.113.10:8080 --apply
+```
+
+- This mode is only available from the host CLI.
+- The first setup needs `--console`. Later runs can reuse the saved URL.
+- The public port cannot be the same as the private Console port. `oma hosting status` shows the private recovery URL.
+- The same port also serves app domains you add, not generated app addresses. Point each app domain at the same IP and include the port in its URL when it is not `80`, for example `http://cms.example.com:8080`.
+- OMA does not change firewall rules. On EC2, allow inbound TCP `8080` only from the client IPs that need it.
+
+To turn it off, run `oma hosting setup --mode local --apply` and remove the inbound rule.
+
+## Check the current mode
+
+```sh
+oma hosting status
+```
+
+Add `--output json` for scripts. The Console shows the same information in **Settings → Hosting**.
+
+## Stop edits from the Console
+
+You can make **Settings → Hosting** and the app **Domains** dialog read-only. Run these on the host:
+
+```sh
+oma console set settings.hosting false
+oma console set apps.domains false
+```
+
+Use `true` to allow edits again. Both are allowed when unset. Refresh the Console page to see the change. Current URLs, routes and connectors keep working, and the host commands still work.
+
+## Sign-in protection
+
+Every public mode exposes the Console sign-in page. OMA limits it:
+
+- Each client address gets 10 failed sign-ins per 15 minutes. After that, sign-in returns `429` until the window passes, even with the right password.
+- Failed sign-ins from all non-loopback addresses together are capped at 100 per 15 minutes.
+- At most two password checks run at a time. Extra requests get `429`.
+
+Behind an external proxy or a tunnel, every public request comes from the proxy or connector, so all public sign-ins share one budget. Sign-ins from loopback, such as the private recovery URL through SSH forwarding, have their own budget and go first. A public attack cannot lock you out of private recovery. The counters reset when the Console restarts.
+
+If you lose the owner password, see [Data and backups](/docs/user/data-and-backups).
+
+## Switch safely
+
+- **Preview changes nothing.** It shows the new Console address, the DNS work and the saved app domains that may be affected.
+- **Apply can restart the Console.** HTTPS modes use secure cookies. If the hostname changes, sign in again on the new address.
+- **Applied is not the same as live.** Check DNS and the certificate, and open each hostname from another network. A healthy connector or listener does not prove the public URL works.
+- **Check saved app domains first.** Hosting does not add or remove app domains. A saved domain that already has DNS and an edge route, including a wildcard, can become reachable after you switch.
