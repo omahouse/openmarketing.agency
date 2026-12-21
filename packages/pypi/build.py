@@ -79,8 +79,7 @@ def record_hash(data: bytes):
     return f"sha256={digest}"
 
 
-def metadata(version: str):
-    readme = (PACKAGES / "package-readme.md").read_text()
+def metadata(version: str, readme: str):
     headers = [
         ("Metadata-Version", "2.4"),
         ("Name", NAME),
@@ -103,7 +102,7 @@ def metadata(version: str):
     return "".join(f"{key}: {value}\n" for key, value in headers) + "\n" + readme
 
 
-def build_wheel(version: str, binary: Path, target, out: Path):
+def build_wheel(version: str, binary: Path, target, out: Path, readme: str):
     data = binary.read_bytes()
     check_tag(data, target)
     tags = target["wheel"]
@@ -114,7 +113,7 @@ def build_wheel(version: str, binary: Path, target, out: Path):
         (f"{DIST}-{version}.data/scripts/oma", data, 0o755),
         (f"{info}/licenses/LICENSE", (CLI / "LICENSE").read_bytes(), 0o644),
         (f"{info}/licenses/LICENSE.omactl", (CLI / "LICENSE.omactl").read_bytes(), 0o644),
-        (f"{info}/METADATA", metadata(version).encode(), 0o644),
+        (f"{info}/METADATA", metadata(version, readme).encode(), 0o644),
         (f"{info}/WHEEL", wheel_meta.encode(), 0o644),
     ]
     record = "".join(f"{path},{record_hash(content)},{len(content)}\n" for path, content, _ in files)
@@ -136,6 +135,8 @@ def main():
     parser.add_argument("--bin-dir", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--platform", action="append", help="Build only this platform (repeatable).")
+    parser.add_argument("--readme", type=Path, default=PACKAGES / "package-readme.md",
+                        help="README to ship, such as one rendered by packages/readme.py (default: the source).")
     args = parser.parse_args()
     if not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
         parser.error("--version must be a stable X.Y.Z version.")
@@ -147,11 +148,12 @@ def main():
         parser.error(f"unknown platform: {', '.join(unknown)}")
     args.out.mkdir(parents=True, exist_ok=True)
     try:
+        readme = args.readme.read_text()
         for item in selected:
             binary = args.bin_dir / item / "oma"
             if not binary.is_file():
                 raise ValueError(f"missing {binary}")
-            print(build_wheel(args.version, binary, by_id[item], args.out))
+            print(build_wheel(args.version, binary, by_id[item], args.out, readme))
     except (OSError, ValueError, struct.error) as exc:
         sys.exit(f"build.py: {exc}")
 

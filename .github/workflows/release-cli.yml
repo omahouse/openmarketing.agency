@@ -2,6 +2,7 @@ name: Release OMA CLI
 
 # One build of the four native binaries feeds every CLI channel: the GitHub Release
 # and R2 index, npm (openmarketing.agency and its platform packages), and PyPI wheels.
+# The readme job uploads the package README's images to R2 before npm and PyPI publish.
 # The publish jobs are independent, so one channel's failure can be rerun on its own.
 # A manual run builds, tests and checks the packages without publishing.
 
@@ -104,8 +105,34 @@ jobs:
             "${notes_args[@]}" \
             "$GITHUB_REF_NAME"-{linux,darwin}-{amd64,arm64}.tar.gz SHA256SUMS
 
+  readme:
+    if: github.repository == 'openmarketing-agency/openmarketing.agency' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Render the package README and upload its images to R2
+        env:
+          R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || secrets.R2_PUBLIC_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/readme"
+          # A manual run renders the README without uploading, as it publishes nothing.
+          upload=(); if [ "$GITHUB_EVENT_NAME" = push ]; then upload=(--upload); fi
+          python3 packages/readme.py --out "$RUNNER_TEMP/readme/README.md" "${upload[@]}"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: package-readme
+          path: ${{ runner.temp }}/readme/README.md
+          if-no-files-found: error
+
   npm:
-    needs: build
+    needs: [build, readme]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -124,6 +151,10 @@ jobs:
           pattern: cli-*
           merge-multiple: true
           path: ${{ runner.temp }}/archives
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: package-readme
+          path: ${{ runner.temp }}/readme
       - name: Build the npm packages
         run: |
           version=$(node -p 'require("./oma-cli/package.json").version')
@@ -131,7 +162,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/bin/$platform"
             tar -xzf "$RUNNER_TEMP/archives/oma-cli-v$version-$platform.tar.gz" -C "$RUNNER_TEMP/bin/$platform" oma
           done
-          node packages/npm/build.mjs --version "$version" --bin-dir "$RUNNER_TEMP/bin" --out "$RUNNER_TEMP/npm"
+          node packages/npm/build.mjs --version "$version" --bin-dir "$RUNNER_TEMP/bin" --out "$RUNNER_TEMP/npm" --readme "$RUNNER_TEMP/readme/README.md"
       - name: Install the packed package and run oma
         run: |
           version=$(node -p 'require("./oma-cli/package.json").version')
@@ -163,7 +194,7 @@ jobs:
           done
 
   pypi:
-    needs: build
+    needs: [build, readme]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -181,6 +212,10 @@ jobs:
           pattern: cli-*
           merge-multiple: true
           path: ${{ runner.temp }}/archives
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: package-readme
+          path: ${{ runner.temp }}/readme
       - name: Build the wheels
         run: |
           version=$(python3 -c 'import json; print(json.load(open("oma-cli/package.json"))["version"])')
@@ -188,7 +223,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/bin/$platform"
             tar -xzf "$RUNNER_TEMP/archives/oma-cli-v$version-$platform.tar.gz" -C "$RUNNER_TEMP/bin/$platform" oma
           done
-          python3 packages/pypi/build.py --version "$version" --bin-dir "$RUNNER_TEMP/bin" --out "$RUNNER_TEMP/dist"
+          python3 packages/pypi/build.py --version "$version" --bin-dir "$RUNNER_TEMP/bin" --out "$RUNNER_TEMP/dist" --readme "$RUNNER_TEMP/readme/README.md"
       - name: Check the wheels and run oma from an install
         run: |
           version=$(python3 -c 'import json; print(json.load(open("oma-cli/package.json"))["version"])')

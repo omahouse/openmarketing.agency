@@ -12,7 +12,8 @@ The source is in [`packages/`](https://github.com/openmarketing-agency/openmarke
 | Path | Purpose |
 | --- | --- |
 | `platforms.json` | The four release platforms, with their npm `os` and `cpu` values and their wheel tags. |
-| `package-readme.md` | The README shown on npm and PyPI. |
+| `package-readme.md` | The README shown on npm and PyPI. Images use their path in this repository; `readme.py` serves them from R2. |
+| `readme.py` | Renders `package-readme.md` with each image at a content-addressed R2 URL under `oma-cli/readme/`, and with `--upload` uploads the images first. |
 | `npm/build.mjs` | Builds the main npm package and one platform package per platform. |
 | `npm/oma/` | Template for the main npm package. `bin/oma.js` finds the platform package and runs its binary. |
 | `pypi/build.py` | Builds one wheel per platform. |
@@ -67,6 +68,8 @@ Replace `0.2.10` with the current `oma-cli/package.json` version and `darwin-arm
 ## Publishing
 
 Pushing an `oma-cli-vX.Y.Z` tag runs `release-cli.yml`, which publishes the GitHub Release, npm and PyPI from one build. See [Releases](/docs/developer/releases) for the tag and version rules.
+
+The `readme` job renders the package README with `packages/readme.py`. On a tag push it first uploads the README's images to R2 under `oma-cli/readme/`, named by content hash, so the README of every published version keeps its images. Both packages ship this rendered README.
 
 The `npm` and `pypi` jobs:
 

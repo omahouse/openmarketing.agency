@@ -5,7 +5,8 @@ This directory builds the `oma` command (the compiled [oma-cli](../oma-cli/)) as
 | Path | Purpose |
 | --- | --- |
 | `platforms.json` | Release platforms, their npm `os`/`cpu` values, and their wheel tags. |
-| `package-readme.md` | README shown on npm and PyPI. |
+| `package-readme.md` | README shown on npm and PyPI. Images use their path in this repository; `readme.py` serves them from R2. |
+| `readme.py` | Renders `package-readme.md` with each image at a content-addressed R2 URL under `oma-cli/readme/`; `--upload` uploads the images first (release CI). |
 | `npm/build.mjs` | Builds `openmarketing.agency` plus one `openmarketing.agency-<os>-<cpu>` package per platform. |
 | `npm/oma/` | The main npm package: `bin/oma.js` finds the platform package npm installed and runs its binary. |
 | `pypi/build.py` | Builds one `py3-none-<platform>` wheel per platform. The binary installs as the `oma` script, with no Python wrapper. |
@@ -17,6 +18,12 @@ make build-cli
 mkdir -p /tmp/oma-bin/darwin-arm64 && cp oma-cli/dist/oma /tmp/oma-bin/darwin-arm64/
 node packages/npm/build.mjs --version 0.2.10 --bin-dir /tmp/oma-bin --out /tmp/oma-npm --platform darwin-arm64
 python3 packages/pypi/build.py --version 0.2.10 --bin-dir /tmp/oma-bin --out /tmp/oma-wheels --platform darwin-arm64
+```
+
+Without `--readme`, both builders ship `package-readme.md` as is, with repository image paths. To ship what a release ships, render it first and pass `--readme /tmp/README.md` to each builder:
+
+```sh
+python3 packages/readme.py --out /tmp/README.md
 ```
 
 ## Releasing
