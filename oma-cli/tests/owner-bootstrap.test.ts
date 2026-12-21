@@ -11,7 +11,7 @@ const password = 'test-stdin-only\n\\"owner\'password';
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
-function dockerFixture(reply: string, ids = `${id}\n`, exit = 0) {
+function dockerFixture(reply: string, ids = `${id}\n`, exit = 0, legacy = false) {
   const dir = mkdtempSync(join(tmpdir(), 'oma-owner-'));
   dirs.push(dir);
   const binary = join(dir, 'docker');
@@ -23,6 +23,7 @@ const row = {args, input, containsSecretInEnv: Object.values(process.env).some(v
 const {appendFileSync} = await import('node:fs');
 appendFileSync(process.env.TRACE, JSON.stringify(row) + '\\n');
 if (args[0] === 'ps') process.stdout.write(process.env.IDS);
+else if (process.env.LEGACY && args.at(-1).startsWith('mcp-')) process.exitCode = 1;
 else {
   process.stdout.write(process.env.REPLY);
   if (+process.env.EXIT) process.stderr.write('unsafe diagnostic: ' + input);
@@ -31,7 +32,7 @@ else {
 `, { mode: 0o700 });
   return {
     dir,
-    client: consoleOwnerBootstrap(dir, { binary, env: { TRACE: trace, IDS: ids, REPLY: reply, EXIT: String(exit) } }),
+    client: consoleOwnerBootstrap(dir, { binary, env: { TRACE: trace, IDS: ids, REPLY: reply, EXIT: String(exit), ...(legacy ? { LEGACY: '1' } : {}) } }),
     calls: () => readFileSync(trace, 'utf8').trim().split('\n').map(line => JSON.parse(line)),
   };
 }
@@ -117,5 +118,15 @@ test('the MCP server switch sends no input and maps each reply', async () => {
   expect(off.calls().at(-1).args.at(-1)).toBe('mcp-disable');
   await expect(off.client.mcpServer()).resolves.toBe(false);
   expect(off.calls().at(-1).args.at(-1)).toBe('mcp-status');
-  await expect(dockerFixture('oma-owner-bootstrap-v1:ready\n').client.mcpServer()).rejects.toThrow('upgrade OMA');
+  await expect(dockerFixture('oma-owner-bootstrap-v1:ready\n').client.mcpServer()).rejects.toThrow('has no MCP server');
+});
+
+test('a Console image without the MCP server says to upgrade the stack; other failures keep their errors', async () => {
+  const legacy = dockerFixture('oma-owner-bootstrap-v1:ready\n', `${id}\n`, 0, true);
+  const error = 'The installed OMA stack has no MCP server. Upgrade the stack to 0.2.27 or later: oma updates shows the latest release, oma upgrade installs it.';
+  await expect(legacy.client.mcpServer('enable')).rejects.toThrow(error);
+  expect(legacy.calls().filter((call: { args: string[] }) => call.args[0] === 'exec').map((call: { args: string[] }) => call.args.at(-1))).toEqual(['mcp-enable', 'status']);
+  await expect(legacy.client.mcpServer()).rejects.toThrow(error);
+  await expect(dockerFixture('', `${id}\n`, 1).client.mcpServer()).rejects.toThrow('Could not run private Console owner bootstrap.');
+  await expect(dockerFixture('oma-owner-bootstrap-v1:mcp-on\n', '').client.mcpServer()).rejects.toThrow('exactly one running Console');
 });

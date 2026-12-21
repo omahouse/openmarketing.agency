@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, closeSync, constants, copyFileSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, constants, copyFileSync, fstatSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { cliAsset, extract, hostNativePlatform, releaseUrl, sha256 } from './release';
 import { progress, warning } from './progress';
 
@@ -84,9 +84,36 @@ export async function installCli() {
   return { changed: true, executable: cliPath };
 }
 
+const omaPackage = 'openmarketing.agency';
+
+/** The upgrade command for an oma that a package manager installed at this (resolved) path, if any. */
+export function packageManagerUpgrade(executable: string, exists: (path: string) => boolean = existsSync): string | undefined {
+  const path = executable.replace(/\\/g, '/');
+  // Deno keeps npm packages in its cache (DENO_DIR/npm/...) or in node_modules/.deno.
+  if (/\/(\.?deno)\/npm\//.test(path) || path.includes('/node_modules/.deno/')) return `deno install -g -A -f -n oma npm:${omaPackage}@latest`;
+  if (path.includes('/node_modules/')) {
+    if (path.includes('/.bun/')) return `bun add -g ${omaPackage}@latest`;
+    if (path.includes('/pnpm/')) return `pnpm add -g ${omaPackage}@latest`;
+    if (/\/\.?yarn\//.test(path) || path.includes('/.config/yarn/')) return `yarn global add ${omaPackage}@latest`;
+    return `npm install -g ${omaPackage}@latest`;
+  }
+  if (path.includes('/pipx/venvs/')) return `pipx upgrade ${omaPackage}`;
+  if (path.includes('/uv/tools/')) return `uv tool upgrade ${omaPackage}`;
+  if (exists(join(dirname(dirname(path)), 'pyvenv.cfg'))) return `pip install --upgrade ${omaPackage}`;
+  return undefined;
+}
+
 export function managedCliForUpgrade() {
   const { uid, bin, executable: cliPath, sudo } = installPath();
-  if (realpathSync(process.execPath) !== cliPath) throw new Error(`Run ${sudo}${cliPath} cli upgrade, or install it first with ${sudo}./oma cli install.`);
+  const running = realpathSync(process.execPath);
+  if (running !== cliPath) {
+    const upgrade = packageManagerUpgrade(running);
+    if (upgrade) throw new Error(`This oma was installed by a package manager. Upgrade it with: ${upgrade}`);
+    if (!existsSync(cliPath)) {
+      throw new Error(`oma cli upgrade only replaces a copy installed with oma cli install, and there is none at ${cliPath}. If a package manager installed this oma, upgrade it with that manager (for example npm install -g ${omaPackage}@latest or pipx upgrade ${omaPackage}); otherwise run ${sudo}${running} cli install first.`);
+    }
+    throw new Error(`Run ${sudo}${cliPath} cli upgrade, or install it first with ${sudo}./oma cli install.`);
+  }
   safe(cliPath, uid, true);
   return { uid, bin, cliPath };
 }

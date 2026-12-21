@@ -82,7 +82,7 @@ export function mcpText(endpoint: McpEndpoint): string {
   return [
     `OMA MCP endpoint: ${endpoint.url}`,
     'Transport: Streamable HTTP. Send the key as: Authorization: Bearer <YOUR_KEY>',
-    'The server is off until you turn it on: oma mcp enable (oma mcp status shows which).',
+    'The server is off by default. Turn it on with oma mcp enable; oma mcp status shows whether it is on.',
     '',
     `Create a key in Console: Settings → AI clients (${endpoint.keySettingsUrl}). Console shows it once.`,
     'Scopes: oma:read (read tools only) or oma:read + oma:write (every tool). Revoke a leaked key there.',

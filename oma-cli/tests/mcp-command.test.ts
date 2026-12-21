@@ -86,5 +86,6 @@ test('status, enable and disable say whether clients can connect and how to chan
   const endpoint = mcpEndpoint(cwd);
   expect(mcpStateText(true, endpoint)).toBe('The MCP server is on at https://console.example.com/mcp. AI clients connect with a key from Settings → AI clients (https://console.example.com/settings/mcp).');
   expect(mcpStateText(false, endpoint)).toContain('oma mcp enable');
-  expect(mcpText(endpoint)).toContain('off until you turn it on: oma mcp enable');
+  expect(mcpText(endpoint)).toContain('The server is off by default. Turn it on with oma mcp enable; oma mcp status shows whether it is on.');
+  expect(mcpText(endpoint)).not.toContain('off until you turn it on');
 }, 'console:\n  url: https://console.example.com\n'));
