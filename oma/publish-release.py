@@ -185,7 +185,9 @@ def upload_asset(bucket, endpoint, key, path, *, digest=None):
 
 def require_public(base, key, size):
     url = f"{base}/{key}"
-    with urlopen(Request(url, method="HEAD", headers={"Cache-Control": "no-cache"}), timeout=30) as response:
+    # Cloudflare answers 403 to urllib's default User-Agent (Python-urllib) for image objects.
+    headers = {"Cache-Control": "no-cache", "User-Agent": "oma-release-publisher"}
+    with urlopen(Request(url, method="HEAD", headers=headers), timeout=30) as response:
         if response.status != 200 or response.geturl() != url or response.headers.get("Content-Length") != str(size):
             raise ValueError(f"R2 public endpoint did not serve the expected object: {key}")
 

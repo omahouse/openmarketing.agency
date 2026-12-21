@@ -218,6 +218,20 @@ class StackPublishTests(unittest.TestCase):
                 self.assertEqual(call.args[1], "put-object")
                 self.assertNotIn(STACK_INDEX, call.args)
 
+    def test_public_check_does_not_identify_as_python_urllib(self):
+        # Cloudflare answers 403 to urllib's default User-Agent for the README images.
+        seen = []
+
+        def public(request, *, timeout):
+            seen.append(request.get_header("User-agent"))
+            return PublicObject(request.full_url, 1)
+
+        with patch.object(publisher, "urlopen", side_effect=public):
+            publisher.require_public(PUBLIC_BASE, "oma-cli/readme/a.webp", 1)
+        self.assertEqual(len(seen), 1)
+        self.assertTrue(seen[0])
+        self.assertNotIn("Python-urllib", seen[0])
+
 
 class PublicObject:
     status = 200
