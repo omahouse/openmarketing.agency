@@ -177,14 +177,15 @@ test("shows what needs the reviewer: missing tools, then one deck with the listi
   const drafts = render([blog, xReply, redditReply]);
   assert.match(drafts, /<article class="apx-card" data-state="approval"[^>]*aria-label="Reddit · [^"]+"><header class="apx-meta">[^]*?<strong>Reddit<\/strong><span class="apx-where">[^<]+<\/span><span class="apx-status" data-state="approval"><i aria-hidden="true"><\/i>Needs approval<\/span><span class="cmp-pager">[^]*?<span>1 of 3<\/span>/,
     "the reply in r/selfhosted leads, on the same card as in Approvals, under who it goes out as");
-  // The reply is drawn as Reddit shows it: under the thread, in its community, from the account's handle.
-  assert.match(drafts, /aria-label="Preview on Reddit"[^]*<strong>r\/selfhosted<\/strong><br\/><span class="np-rd-author">kdelta<\/span>/);
-  assert.match(drafts, /<strong>presentonai<\/strong> · your reply/);
+  // Compact on the Overview: what the reply answers, then its words; the whole of it is a click away, in Approvals.
+  assert.match(drafts, /<div class="apx-glance"><div><small>Reply in r\/selfhosted<\/small><p>[^<]+<\/p><\/div><\/div>/);
+  assert.doesNotMatch(drafts, /aria-label="Preview on Reddit"/, "no full preview on the compact card");
+  assert.match(drafts, /<a class="apx-text" href="\/approvals\/launch\/p-reddit">View in Approvals<\/a>/);
   assert.match(drafts, /<a class="apx-soft" href="\/campaigns\/launch\/drafts\/p-reddit">Edit<\/a>/,
     "Edit opens the draft's own editor");
   assert.match(drafts, /<input type="hidden" name="operation" value="approve"\/><input type="hidden" name="revision" value="3"\/>/);
-  assert.match(drafts, />Edit<\/a><button type="button" class="apx-soft"><svg[^]*?<\/svg>Skip<\/button><form/,
-    "Skip sits with Edit, before Approve");
+  assert.match(drafts, /<button type="button" class="apx-text"><svg[^]*?<\/svg>Skip<\/button><a class="apx-soft" href="\/campaigns\/launch\/drafts\/p-reddit">Edit<\/a><form/,
+    "Skip sits quietly before Edit, then Approve");
   assert.doesNotMatch(drafts, /Remade after/);
   assert.match(render([{ ...redditReply, remadeAfter: { why: ["weak_facts"], note: "" } }]),
     /<p class="cmp-note">Remade after your skip: Wrong or weak facts<\/p><footer class="apx-foot">/,
@@ -389,8 +390,9 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   assert.match(html, /<div class="cmp-deck">[^]*?<strong>Pia<\/strong>[^]*?<span>1 of 4<\/span>/,
     "what holds things up comes first: the task, then the held listing, the listing to check and the draft");
   assert.match(html, /<strong>Pia<\/strong><span>asks you · 3 h<\/span><span class="cmp-pager">/, "how long the task has waited");
-  assert.match(html, /<h3 id="[^"]+" class="cmp-bq-h">Write the comparison page<\/h3><div class="cmp-bq-wait"><b>WAITING ON YOU<\/b><div class="doc-prose cmp-bq-md"><p>I need the brand&#x27;s pricing page URL before I can write the comparison\.<\/p><\/div><\/div><details class="cmp-bq-thread"><summary>Task and comments \(5\)<svg/,
-    "the title and plain summary up front, then the thread folded away, counting the comments left out");
+  assert.match(html, /<h3 id="[^"]+" class="cmp-bq-h">Write the comparison page<\/h3><div class="cmp-bq-wait"><b>WAITING ON YOU<\/b><div class="doc-prose cmp-bq-md"><p>I need the brand&#x27;s pricing page URL before I can write the comparison\.<\/p><\/div><\/div>[^]*?<div class="cmp-bq-foot"><details class="cmp-bq-thread"><summary>Task and comments \(5\)<svg/,
+    "the title and plain summary up front, then the thread folded away in the foot, counting the comments left out");
+  assert.match(html, /<a class="cmp-link" href="\/approvals\?task=[^"]+">View in Approvals<\/a>/, "the blocker opens in Approvals too");
   assert.doesNotMatch(html, /cmp-bq-latest|>Latest</, "the thread replaces the Latest line");
   const thread = html.match(/<details class="cmp-bq-thread">[^]*?<\/details>/)?.[0] ?? "";
   assert.match(thread, /<h4>Task<\/h4><p class="kanban-summary doc-compact task-detail-text">Write the Gamma comparison page\.<\/p><div class="doc-prose doc-compact task-detail-text"><p>Write a <strong>comparison page<\/strong> against <a href="https:\/\/gamma\.app"/,
@@ -452,7 +454,7 @@ test("Ask for changes hands the draft to the chat beside the page", () => {
   assert.doesNotMatch(without, /cmp-chat|Ask for changes/, "no chat beside the page, no Ask for changes to send nowhere");
   const html = render([redditReply], [], undefined, () => {});
   assert.doesNotMatch(html, /cmp-chat|ask-the-agents/, "the campaign's chat is the console's own, beside the page");
-  assert.match(html, /<button type="button" class="apx-soft">Ask for changes<\/button>/);
+  assert.match(html, /<button type="button" class="apx-text">Ask for changes<\/button>/);
 
   const about = draftAbout(redditReply, 3);
   assert.equal(about.label, "Reply in r/selfhosted");

@@ -26,7 +26,7 @@ import { PublicationNote } from "@/components/publication-note";
 import { RunView } from "@/components/campaign-run-view";
 import { ToolSyncFailed } from "@/components/campaign-tool-sync";
 import { PlatformMark } from "@/components/native-preview";
-import { PostBody, PostNote, PostShell, postPreview } from "@/components/post-shell";
+import { PostGlance, PostNote, PostShell, postPreview } from "@/components/post-shell";
 import { publicationWhen } from "@/app/(console)/(workspace)/approvals/queue";
 import { SkipDraft } from "@/components/skip-draft";
 import { remadeLine } from "@/lib/skip-reasons";
@@ -39,7 +39,7 @@ import {
   publicationIssues, shortWhen, teamStateParts, waitedFor, waitingForYou, wentOutToday,
   type ActivityRow, type CampaignBlocker, type ListingAsk, type PublicationIssue, type ScheduledRun,
 } from "@/lib/campaign-overview";
-import { approvalPath, approvalsPath, campaignPath, draftEditorPath, taskPath } from "@/lib/console-links";
+import { approvalPath, approvalsPath, blockedTaskPath, campaignPath, draftEditorPath, taskPath } from "@/lib/console-links";
 import { draftAboutPrefix } from "@/lib/draft-chat";
 import { answersSomeone, draftShape, sendVerb } from "@/lib/draft-identity";
 import { agentRole } from "@/lib/onboarding-progress";
@@ -418,7 +418,7 @@ function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
   const questions = stopped ? [] : block?.questions ?? [];
   const since = block?.at ? waitedFor(block.at) : "";
   // Folded, a long card previews plain words; opened, or when short, the agent's Markdown shows its links, bold and steps.
-  const long = summary.length > 220;
+  const long = summary.length > 140;
   const folded = long && !open;
 
   async function settle(key: string, send: () => Promise<{ error?: string; message?: string }>, done: string, heading = "Answered") {
@@ -462,11 +462,6 @@ function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
           {long && <button type="button" className="cmp-bq-more" onClick={() => setOpen(!open)}>
             {open ? "Show less" : "Show all"}</button>}
         </div>
-        {/* The task as written and its whole thread, folded: each comment's summary and its full text. */}
-        <details className="cmp-bq-thread">
-          <summary>Task and comments ({threadSize(blocker)})<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary>
-          <TaskThread thread={blocker} href={taskPath(board, id)} />
-        </details>
         {stopped && <div className="cmp-dcard-actions">
           <span className="cmp-dcard-buttons">
             <Cushion type="button" tone="navy" className="cmp-act" disabled={Boolean(busy)} onClick={() => void answer("retry", { body: retryNote })}>
@@ -507,8 +502,15 @@ function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
             <Send size={16} strokeWidth={2.4} aria-hidden="true" /></button>
         </form>
         {error && <p className="cmp-problem" role="alert">{error}</p>}
+        {/* Compact: the task's thread, its technical details and its page are one row of quiet links. */}
         <div className="cmp-bq-foot">
+          {/* The task as written and its whole thread, folded: each comment's summary and its full text. */}
+          <details className="cmp-bq-thread">
+            <summary>Task and comments ({threadSize(blocker)})<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary>
+            <TaskThread thread={blocker} href={taskPath(board, id)} />
+          </details>
           <details className="cmp-bq-tech"><summary>Technical details<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary><pre>{tech}</pre></details>
+          <Link className="cmp-link" href={blockedTaskPath(board, id)}>View in Approvals</Link>
           <Link className="cmp-link" href={taskPath(board, id)}>Open task</Link>
         </div>
       </div>
@@ -581,10 +583,11 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
   // The same card as on the Approvals board, with this page's actions in its foot.
   const { shown, note } = postPreview(item);
   return (
-    <PostShell state={item.needsConnection ? "blocked" : "approval"} live label={`${platformName(item.platform)} · ${account}`}
+    <PostShell compact state={item.needsConnection ? "blocked" : "approval"} live label={`${platformName(item.platform)} · ${account}`}
       mark={<PlatformMark platform={item.platform} size={14} />} name={platformName(item.platform)} where={account}
-      status={item.needsConnection ? "Blocked" : "Needs approval"} pager={pager}
-      body={<PostBody item={shown} />} note={note && <PostNote>{note}</PostNote>}
+      status={item.needsConnection ? "Blocked" : "Needs approval"} pager={pager} onOpen={() => router.push(review)}
+      body={<PostGlance item={shown} context={answersSomeone(draftShape(item)) ? draftLabels(item).title : undefined} />}
+      note={note && <PostNote>{note}</PostNote>}
       extra={<>
         {item.remadeAfter && <p className="cmp-note">{remadeLine(item.remadeAfter)}</p>}
         {person && <p className="cmp-note">{youPostWhy(item)}{youPostConnectHref(item, campaignId)
@@ -594,11 +597,12 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
       error={result.error && !pending ? result.error : undefined}
       buttons={<>
         {/* The draft's own editor: its words changed in place, beside a chat with the agent that wrote it. */}
-        <Link className="apx-soft" href={draftEditorPath(campaignId, item.id)}>Edit</Link>
-        {onAsk && <button type="button" className="apx-soft" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</button>}
+        <Link className="apx-text" href={review}>View in Approvals</Link>
+        {onAsk && <button type="button" className="apx-text" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</button>}
         {!approved && <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
-          remade: Boolean(item.remadeAfter) }} className="apx-soft" send={(form) => update(campaignId, item.id, {}, form)}
+          remade: Boolean(item.remadeAfter) }} className="apx-text" send={(form) => update(campaignId, item.id, {}, form)}
           onDone={(message) => { onSkipped(message); router.refresh(); }} />}
+        <Link className="apx-soft" href={draftEditorPath(campaignId, item.id)}>Edit</Link>
         {missed !== null && <Link className="apx-soft" href={review}>Pick a new time</Link>}
         {item.needsConnection
           ? <ConnectToApprove item={item} campaignId={campaignId} className="apx-ink" />

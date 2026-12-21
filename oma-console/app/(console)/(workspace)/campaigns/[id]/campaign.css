@@ -1921,3 +1921,22 @@ button.agc-face { padding: 0; cursor: pointer; }
 .cmp-deck > .apx-card { z-index: 1; margin-top: 7px; animation: cmp-deal 0.45s var(--soft) backwards; }
 .apx-card .cmp-pager > span { padding: 0 4px; color: #6b7680; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .apx-card > .cmp-note { margin: 0; }
+
+/* Compact on the Overview: the blocker and the draft are short cards beside the page, their whole story one click away. */
+.cmp-bq { gap: 10px; }
+.cmp-bq-h { display: -webkit-box; overflow: hidden; font-size: 15px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cmp-bq-wait { gap: 4px; padding: 10px 12px; border-radius: 10px; }
+.cmp-bq-wait .cmp-bq-p, .cmp-bq-wait .cmp-bq-md.doc-prose { font-size: 13px; line-height: 1.5; }
+.cmp-bq-wait .cmp-bq-p { -webkit-line-clamp: 3; }
+.cmp-bq-c { gap: 6px; }
+.cmp-bq-o { gap: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; }
+.cmp-bq-i { width: 24px; height: 24px; border-radius: 7px; font-size: 12px; }
+.cmp-bq-o strong { font-size: 13px; line-height: 1.35; }
+.cmp-bq-o em { font-size: 11.5px; }
+.cmp-bq-ask { padding: 4px 4px 4px 10px; border-radius: 10px; }
+.cmp-bq-ask input { font-size: 13px; }
+.cmp-bq-foot { justify-content: flex-start; gap: 4px 14px; }
+.cmp-bq-foot > :is(.cmp-bq-thread, .cmp-bq-tech) { flex: none; min-width: 0; }
+.cmp-bq-foot > details[open] { order: 1; flex-basis: 100%; }
+.cmp-bq-foot .cmp-link:first-of-type { margin-left: auto; }
+.cmp-bq .cmp-act.ds-cushion { height: 30px; padding: 0 12px; border-radius: 8px; }
