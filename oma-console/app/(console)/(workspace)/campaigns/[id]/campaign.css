@@ -1442,11 +1442,11 @@ a.cmp-tile:hover { border-color: #dedad3; }
 .agc-head { display: flex; flex-direction: column; gap: 4px; }
 .agc-title { margin: 0; color: #14232e; font-size: 16px; font-weight: 600; line-height: 21px; }
 .agc-head > p { margin: 0; color: #6b7680; font-size: 13.5px; line-height: 19px; }
-.agc-grid { display: grid; grid-template-columns: repeat(auto-fill, 220px); gap: 16px; margin: 20px 0 24px; padding: 0; list-style: none; }
+.agc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 16px; margin: 20px 0 24px; padding: 0; list-style: none; }
 .agc {
   --agc-accent: #6b7680; --agc-ink: #6b7680;
   position: relative;
-  width: 220px;
+  min-width: 0;
   height: 344px;
   perspective: 1200px;
   transition: translate 0.2s ease;
