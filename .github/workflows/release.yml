@@ -20,8 +20,68 @@ jobs:
     if: github.repository == 'useoma/openmarketing.agency' && !github.event.deleted
     uses: ./.github/workflows/native-darwin.yml
 
-  build:
-    needs: darwin-build
+  # Builds the Linux Agent and the Console image at the same time as darwin-build builds the macOS Agent.
+  linux-build:
+    if: github.repository == 'useoma/openmarketing.agency' && !github.event.deleted
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - name: Set up Docker for native packaging
+        run: bash tests/runtime/setup-native-docker.sh
+      - name: Build and verify the Linux Agent and the Console image
+        env:
+          OMA_R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || secrets.R2_PUBLIC_URL }}
+        run: |
+          bash oma/build.sh check "$GITHUB_REF_NAME"
+          version=${GITHUB_REF_NAME#v}
+          out="$RUNNER_TEMP/linux-build"
+          agents="$out/native-agents"
+          asset="oma-agent-v$version-linux-$ARCH.tar.gz"
+          console=$(bun -p 'require("./oma-cli/src/release").bundledConsoleRef(process.env.GITHUB_REF_NAME.slice(1))')
+          # The Console image does not depend on the native Agent, so build both at once.
+          console_log="$RUNNER_TEMP/console-build.log"
+          OMA_CONSOLE_IMAGE="$console" OMA_BUILD_PLATFORM="linux/$ARCH" bash oma/build.sh console > "$console_log" 2>&1 &
+          console_build=$!
+          bash oma/build-native-agent.sh "$version" "$agents"
+          (cd "$agents" && sha256sum --check --strict "$asset.sha256")
+          bash tests/runtime/native-artifact.sh "$agents/$asset"
+          console_status=0
+          wait "$console_build" || console_status=$?
+          echo '::group::Console image build'
+          cat "$console_log"
+          echo '::endgroup::'
+          if (( console_status != 0 )); then
+            printf 'Console image build failed (exit %s)\n' "$console_status" >&2
+            exit "$console_status"
+          fi
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$console")" = "linux/$ARCH"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$console")" = "$GITHUB_SHA"
+          # The bundle job loads this image, so it packages the Console built and checked here.
+          docker save --platform "linux/$ARCH" -o "$out/console-image.tar" "$console"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: oma-linux-build-${{ matrix.arch }}
+          path: ${{ runner.temp }}/linux-build/
+          if-no-files-found: error
+          compression-level: 0
+
+  # Pairs each architecture's Linux build with its macOS Agent; the only step that waits for both.
+  bundle:
+    needs: [darwin-build, linux-build]
     strategy:
       fail-fast: false
       matrix:
@@ -43,37 +103,26 @@ jobs:
         with:
           name: oma-agent-darwin-${{ matrix.arch }}
           path: ${{ runner.temp }}/native-agents
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: oma-linux-build-${{ matrix.arch }}
+          path: ${{ runner.temp }}/linux-build
       - name: Set up Docker for native packaging
         run: |
           bash tests/runtime/setup-native-docker.sh
           # Multi-core gzip for the release archives; the packagers fall back to gzip without it.
           sudo apt-get install -y --no-install-recommends pigz
-      - name: Build and verify the Linux and Darwin stack bundles
+      - name: Package and verify the Linux and Darwin stack bundles
         env:
           OMA_R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL || secrets.R2_PUBLIC_URL }}
         run: |
-          bash oma/build.sh check "$GITHUB_REF_NAME"
           version=${GITHUB_REF_NAME#v}
           agents="$RUNNER_TEMP/native-agents"
           bundles="$RUNNER_TEMP/native-bundles"
-          asset="oma-agent-v$version-linux-$ARCH.tar.gz"
           console=$(bun -p 'require("./oma-cli/src/release").bundledConsoleRef(process.env.GITHUB_REF_NAME.slice(1))')
-          # The Console image does not depend on the native Agent, so build both at once.
-          console_log="$RUNNER_TEMP/console-build.log"
-          OMA_CONSOLE_IMAGE="$console" OMA_BUILD_PLATFORM="linux/$ARCH" bash oma/build.sh console > "$console_log" 2>&1 &
-          console_build=$!
-          bash oma/build-native-agent.sh "$version" "$agents"
-          (cd "$agents" && sha256sum --check --strict "$asset.sha256")
-          bash tests/runtime/native-artifact.sh "$agents/$asset"
-          console_status=0
-          wait "$console_build" || console_status=$?
-          echo '::group::Console image build'
-          cat "$console_log"
-          echo '::endgroup::'
-          if (( console_status != 0 )); then
-            printf 'Console image build failed (exit %s)\n' "$console_status" >&2
-            exit "$console_status"
-          fi
+          mv -- "$RUNNER_TEMP/linux-build/native-agents/oma-agent-v$version-linux-$ARCH.tar.gz"{,.sha256} "$agents/"
+          docker load -i "$RUNNER_TEMP/linux-build/console-image.tar"
+          rm -- "$RUNNER_TEMP/linux-build/console-image.tar"
           test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$console")" = "linux/$ARCH"
           test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$console")" = "$GITHUB_SHA"
           bun oma/package.ts bundle-pair "$version" "$bundles" --agent-dir "$agents" --platform "linux/$ARCH"
@@ -95,7 +144,7 @@ jobs:
           compression-level: 0
 
   release:
-    needs: build
+    needs: bundle
     runs-on: ubuntu-24.04
     permissions:
       contents: write

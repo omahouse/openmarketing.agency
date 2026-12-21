@@ -73,8 +73,9 @@ git push origin vX.Y.Z
 The tag runs [`release.yml`](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/release.yml):
 
 1. **darwin-build** calls `native-darwin.yml`, which builds the native macOS Agent on `macos-15-intel` (amd64) and `macos-15` (arm64).
-2. **build** runs on `ubuntu-24.04` (amd64) and `ubuntu-24.04-arm` (arm64). For each architecture it checks the pins, builds the Console image and the Linux Agent, and runs `bun oma/package.ts bundle-pair`. That writes the Linux and macOS bundles for the architecture, sharing one Console image. It then builds the CLI and runs a smoke install from the new Linux bundle (`tests/runtime/smoke-native.sh`).
-3. **release** uploads the bundles to R2 with `python3 oma/publish-release.py stack X.Y.Z DIR`, then creates the GitHub Release. The release notes link to the R2 bundles and their `.sha256` files instead of attaching them.
+2. **linux-build** runs at the same time on `ubuntu-24.04` (amd64) and `ubuntu-24.04-arm` (arm64). For each architecture it checks the pins and builds the Console image and the Linux Agent, then saves both as an artifact.
+3. **bundle** waits for both builds. For each architecture it loads that Console image and runs `bun oma/package.ts bundle-pair`, which writes the Linux and macOS bundles for the architecture, sharing one Console image. It then builds the CLI and runs a smoke install from the new Linux bundle (`tests/runtime/smoke-native.sh`).
+4. **release** uploads the bundles to R2 with `python3 oma/publish-release.py stack X.Y.Z DIR`, then creates the GitHub Release. The release notes link to the R2 bundles and their `.sha256` files instead of attaching them.
 
 ## Cut a CLI release
 
