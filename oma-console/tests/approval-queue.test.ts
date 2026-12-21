@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
 import { test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createElement, useContext, type ReactElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   approveLabel, approvedLine, approvesOnCard, boardTabs, cardWhen, headLine, heldOnReviewer, missedTimeLine, plainWords, queueRows,
   replyItems, rowSummary, rowTimes, sameTimeAhead, taskKey, type Row,
 } from "../app/(console)/(workspace)/approvals/queue";
-import { CampaignChatContext } from "../components/campaign-chat-context";
+import { AskOmaContext } from "../components/ask-oma";
 import { missedTime } from "../lib/campaign-overview";
 import { draftEditorPath } from "../lib/console-links";
 import { draftAboutPrefix, draftThreadId } from "../lib/draft-chat";
@@ -476,48 +476,56 @@ test("names what each draft is, and gives it its own editor and chat thread", ()
   assert.equal(draftEditorPath("launch", "x1", "approvals"), "/campaigns/launch/drafts/x1?from=approvals");
 });
 
-/** What the editor tells its chat panel, written out so the test can read it. */
-function ChatProbe() {
-  const panel = useContext(CampaignChatContext);
-  return createElement("output", null, JSON.stringify({ heading: panel?.heading, subheading: panel?.subheading, intro: panel?.intro,
-    suggestions: panel?.suggestions, placeholder: panel?.placeholder, about: panel?.about?.label, fixed: panel?.fixed }));
-}
-
-test("the draft editor draws the draft to change in place, with its checks and a chat with the agent that wrote it", () => {
-  const editor = (item: CampaignPublication, from: "approvals" | "overview" = "approvals") => render(createElement(DraftEditor, {
-    campaign: { id: "launch", name: "Product Launch" }, item, from, author: { name: "Responder", role: "responder" }, chat: createElement(ChatProbe),
-  }));
+test("the draft editor puts the words in a box beside the draft, with OMA's rewrites and when it goes out", () => {
+  const ask = () => undefined;
+  const editor = (item: CampaignPublication, from: "approvals" | "overview" = "approvals", withChat = true) => render(
+    createElement(AskOmaContext.Provider, { value: withChat ? ask : null }, createElement(DraftEditor, {
+      campaign: { id: "launch", name: "Product Launch" }, item, from, author: { name: "Responder", role: "responder" },
+    })));
   const html = editor(xReply);
-  assert.match(html, /<a href="\/campaigns">Campaigns<\/a>[^]*<a href="\/campaigns\/launch">Product Launch<\/a>[^]*Edit draft/);
-  assert.match(html, /href="\/approvals\/launch\/x1"><svg[^]*?<\/svg>Approvals<\/a>/, "back to where the reviewer came from");
-  assert.match(html, /<h1>Reply to @dana_ships <span class="de-pill" data-status="pending_approval">Waiting for you<\/span><\/h1><p>X · reply to a post · by Responder<\/p>/);
-  assert.match(html, /Click your reply to change it/);
-  assert.match(html, /role="button" tabindex="0" aria-label="Change [^"]+" title="Click to change"/, "the reply's words change in place");
-  assert.match(html, /<span class="de-count">Reply 43 \/ 280<\/span>/);
-  assert.match(html, /Under 280 characters<\/span>/);
-  assert.match(html, /One link<\/span>/);
+  assert.match(html, /<a class="de-back" aria-label="Back to Approvals" href="\/approvals">[^]*<a href="\/approvals">Approvals<\/a>[^]*Edit reply<\/span>/);
+  assert.match(html, /<a class="de-cancel" href="\/approvals">Cancel<\/a><button type="button" class="de-save" disabled="">Save changes<\/button>/,
+    "nothing to save until the words change");
+  assert.match(html, /<strong>X<\/strong><i class="de-dot" data-tint="[a-z]+" aria-hidden="true"><\/i><span>Product Launch<\/span><\/p><h1>Edit reply<\/h1>/);
+  assert.match(html, /Change the words before it goes out\. Nothing posts until you approve it\./);
+  assert.match(html, /<textarea[^>]*>Self-hosting guide: https:\/\/presenton\.ai\/docs\/self-host\/a-very-long-path<\/textarea>/);
+  assert.match(html, /<span>43 \/ 280<\/span>/);
+  assert.match(html, /Restore OMA’s version/);
+  assert.match(html, /Ask OMA to rewrite[^]*>Shorter<[^]*>More casual<[^]*>Leave out the link</);
+  assert.match(html, /placeholder="Tell OMA what to change…"/);
+  assert.match(html, /<span>Dana asked for exactly this, so naming Presenton fits\.<\/span>/);
   assert.match(html, /Says it’s our account<\/span>/);
-  assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Approve<\/button>/);
-  assert.doesNotMatch(html, />Save</, "nothing to save until the words change");
-
-  const panel = JSON.parse(html.match(/<output>([^<]*)<\/output>/)?.[1].replaceAll("&quot;", "\"") ?? "{}");
-  assert.deepEqual(panel, {
-    heading: "Edit with Responder", subheading: "Changes show up in the reply",
-    intro: { title: "Why Responder wrote it", text: "Dana asked for exactly this, so naming Presenton fits.", from: { name: "Responder", role: "responder" } },
-    suggestions: ["Make it shorter", "Make it more casual", "Leave out the link"], placeholder: "Tell Responder what to change",
-    about: "Reply to @dana_ships", fixed: true,
-  });
+  assert.match(html, /role="button" tabindex="0" aria-label="Change [^"]+" title="Click to change"/, "the preview's words still change in place");
+  assert.doesNotMatch(html, /de-pill|role="tablist"|Add hashtag/, "a reply waiting for approval has no pill, media or hashtags");
+  assert.doesNotMatch(editor(xReply, "approvals", false), /Ask OMA to rewrite|Tell OMA what to change/, "no chat beside the page, nothing to ask");
 
   // A listing is changed field by field, in the form its directory asks for.
   const listing = editor(publication("l1", "pending_approval", "Open-source AI presentations", { platform: "toolfound-mcp", kind: "directory-listing",
     content: { title: "Presenton", text: "Open-source AI presentations", media: [] } }));
-  assert.match(listing, /<svg[^]*?<\/svg>Change the listing’s fields<\/button>/);
-  assert.doesNotMatch(listing, /Click any text|role="button" tabindex="0"/);
+  assert.match(listing, />Change the listing’s fields<\/button>/);
+  assert.doesNotMatch(listing, /<textarea|role="button" tabindex="0"/);
 
   const posted = editor({ ...xReply, status: "published" }, "overview");
-  assert.match(posted, /href="\/campaigns\/launch"><svg[^]*?<\/svg>Overview<\/a>/);
+  assert.match(posted, /<a href="\/campaigns\/launch">Product Launch<\/a>/);
   assert.match(posted, /data-status="published">Went out</);
-  assert.doesNotMatch(posted, /Click your reply|>Approve</, "what went out can't be changed");
+  assert.doesNotMatch(posted, /<textarea|Save changes|Click to change/, "what went out can't be changed");
+});
+
+test("an Instagram carousel's editor shows its hashtags as chips and its slides to pick from", () => {
+  const slide = (n: number) => ({ assetId: `ig-${n}`, kind: "image" as const, url: `/preview-files/t/0${n}.jpg`, alt: `Slide ${n}` });
+  const post = publication("ig", "pending_approval", "One invitation. Two venues.\n\n#weddingguest #kathmandu", { platform: "instagram",
+    content: { text: "One invitation. Two venues.\n\n#weddingguest #kathmandu", media: [1, 2, 3, 4].map(slide) } });
+  const html = render(createElement(AskOmaContext.Provider, { value: () => undefined }, createElement(DraftEditor, {
+    campaign: { id: "social", name: "Social & community" }, item: post, from: "approvals", author: { name: "Writer", role: "writer" },
+  })));
+  assert.match(html, /<h1>Edit post<\/h1>/);
+  assert.match(html, /role="tablist" aria-label="What to change">[^]*aria-selected="true"[^>]*>Caption<\/button>[^]*aria-selected="false"[^>]*>Media<\/button>/);
+  assert.match(html, /<textarea[^>]*>One invitation\. Two venues\.<\/textarea>/, "the hashtags leave the box for their chips");
+  assert.match(html, /<span class="de-tag">#weddingguest<button type="button" aria-label="Remove #weddingguest">/);
+  assert.match(html, /<span class="de-tag">#kathmandu</);
+  assert.match(html, />\+ Add hashtag<\/button>/);
+  assert.match(html, /<span>2 of 30 hashtags<\/span>/);
+  assert.match(html, /<span class="np-slides-count" aria-hidden="true">1\/4<\/span>/);
 });
 
 test("a Reel shows as a playable vertical video, and a carousel can mix pictures and videos", () => {

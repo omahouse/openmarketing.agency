@@ -13,10 +13,12 @@ import { BadgeCheck, CircleAlert, Clock } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { NativePreview, PlatformMark, characterBudget } from "@/components/native-preview";
+import { canEditCopy } from "@/components/publication-editor";
 import { SkipDraft } from "@/components/skip-draft";
 import { agentDisplayName } from "@/lib/agent-name";
 import { campaignTone } from "@/lib/campaign-tone";
 import { connectToApprove } from "@/lib/connect-to-approve";
+import { draftEditorPath } from "@/lib/console-links";
 import { draftPlace, threadBreak } from "@/lib/draft-identity";
 import { platformName, sentListing } from "@/lib/publication-labels";
 
@@ -119,7 +121,9 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
         {when && <><Clock size={13} strokeWidth={1.8} aria-hidden="true" /><span suppressHydrationWarning>{when}</span></>}
         <span className="apx-buttons">
           {state === "approval" && <>
-            <button type="button" className="apx-soft" onClick={onOpen}>Edit</button>
+            {item && row.type !== "task" && canEditCopy(item)
+              ? <Link className="apx-soft" href={draftEditorPath(row.entry.campaignId, item.id, "approvals")}>Edit</Link>
+              : <button type="button" className="apx-soft" onClick={onOpen}>Edit</button>}
             {direct ? <button type="button" className="apx-ink" disabled={busy} onClick={approve}>{busy ? "Approving…" : "Approve"}</button>
               : <button type="button" className="apx-ink" onClick={onOpen}>Approve</button>}
           </>}

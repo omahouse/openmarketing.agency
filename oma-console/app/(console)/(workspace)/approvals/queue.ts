@@ -321,12 +321,17 @@ export function cardWhen(row: Row, now: number, format: (at: Date) => string = (
     const since = waitingSince(row);
     return since ? `Waiting ${spelledWait(since, now)}` : "";
   }
-  const item = row.entry.publication;
+  return publicationWhen(row.entry.publication, now, row.type === "issue", format);
+}
+
+/** When a draft goes out, as its card and its editor say it; `issue` for one that is blocked on a delivery problem. */
+export function publicationWhen(item: CampaignPublication, now: number, issue = false,
+  format: (at: Date) => string = (at) => dayTime.format(at).replace(",", "")) {
   const by = item.delivery === "person" ? time(item.postBy) : null;
-  if (by !== null && row.type === "draft") return by > now ? `Post it by ${format(new Date(by))}` : "Its thread may have gone cold";
+  if (by !== null && !issue) return by > now ? `Post it by ${format(new Date(by))}` : "Its thread may have gone cold";
   const at = item.delivery === "person" ? null : time(item.scheduledAt);
   if (at === null) return item.status === "pending_approval" ? "Goes out when you approve it" : "";
-  if (at <= now && (row.type === "issue" || item.status === "pending_approval")) return `Was due ${format(new Date(at))}`;
+  if (at <= now && (issue || item.status === "pending_approval")) return `Was due ${format(new Date(at))}`;
   return `${livePageEdit(item) ? "Changes the page" : "Goes live"} ${format(new Date(at))}`;
 }
 

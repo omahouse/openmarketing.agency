@@ -31,6 +31,8 @@ export type ConversationParams = Promise<{ chat?: string | string[]; setup?: str
 type Props = {
   searchParams?: ConversationParams;
   campaignParams?: Promise<{ id: string }>;
+  /** The chat to open when the address names none, such as a draft's own thread beside its editor. */
+  thread?: Promise<string | undefined>;
 };
 
 export function Conversation(props: Props) {
@@ -41,12 +43,12 @@ export function Conversation(props: Props) {
   );
 }
 
-async function LoadConversation({ searchParams, campaignParams }: Props) {
+async function LoadConversation({ searchParams, campaignParams, thread }: Props) {
   const user = await requireUser();
   requireAgentSetup(user.id);
   const query = await searchParams;
   const campaignId = campaignParams ? workspaceId.safeParse((await campaignParams).id).data : undefined;
-  const chat = query?.chat ?? (!campaignParams && query?.setup === "1" ? "setup" : undefined);
+  const chat = query?.chat ?? (await thread) ?? (!campaignParams && query?.setup === "1" ? "setup" : undefined);
   const [status, history, asset, channels] = await Promise.all([
     agentStatus("default"),
     loadChatHistory(user.id, campaignId, chat),

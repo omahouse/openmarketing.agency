@@ -247,10 +247,9 @@ function answerless(item: CalendarPublication): CalendarPublication {
 test("the draft page says who posts it, and once approved shows the steps to post it", () => {
   const editor = (item: CampaignPublication) => render(createElement(DraftEditor, {
     campaign: { id: "demo", name: "Buying intent" }, item, from: "approvals", author: { name: "Responder", role: "responder" },
-    chat: createElement("output"),
   }));
   const pending = editor(answer("pending_approval"));
-  assert.match(pending, /<span class="de-pill" data-status="pending_approval">Waiting for you<\/span>/);
+  assert.doesNotMatch(pending, /de-pill/, "a draft waiting for approval needs no pill");
   assert.match(pending, /You post this one from your own account once you approve it\. OMA doesn’t post it\./);
 
   const ready = editor(answer("approved"));

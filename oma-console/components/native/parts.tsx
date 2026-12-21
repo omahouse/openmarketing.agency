@@ -177,12 +177,20 @@ export function usePictureSize(url: string | undefined) {
   return usePictureSizes([url])[0];
 }
 
-/** The post's pictures and videos one at a time, in its order, with "2/5" and arrows to the one before and the next. */
-export function Slides({ item, className, style, start = 0, children }: {
-  item: Item; className?: string; style?: CSSProperties; start?: number; children?: ReactNode;
+/** The slide an editor beside the preview has picked, and how a step in the preview picks another. */
+export type PickedSlide = { index: number; pick: (index: number) => void };
+
+/**
+ * The post's pictures and videos one at a time, in its order, with "2/5" and arrows to the one before and the next.
+ * With `picked`, the slide shown is the editor's, and stepping through the slides picks them there too.
+ */
+export function Slides({ item, className, style, start = 0, picked, children }: {
+  item: Item; className?: string; style?: CSSProperties; start?: number; picked?: PickedSlide; children?: ReactNode;
 }) {
   const shown = visuals(item);
-  const [at, setAt] = useState(start);
+  const [own, setOwn] = useState(start);
+  const at = picked ? picked.index : own;
+  const setAt = picked ? picked.pick : setOwn;
   const index = Math.min(at, Math.max(0, shown.length - 1));
   const picture = shown[index];
   if (!picture) return null;

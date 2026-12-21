@@ -5,7 +5,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties, type Ref } from "react";
 import Link from "next/link";
-import { FileText, Maximize2, Minimize2, Paperclip, Pencil, Plus, RefreshCw, Send, X } from "lucide-react";
+import { FileText, Hash, Maximize2, Minimize2, Paperclip, Pencil, Plus, RefreshCw, Send, X } from "lucide-react";
 
 import {
   answerChatPrompt, readChatTurn, readOlderChatMessages, readReplyBlocks, readReplyPublication, readReplyTask, sendChatMessage, steerChatMessage, syncCompletedCampaignChat,
@@ -203,12 +203,22 @@ export function HermesChat({
   useEffect(() => { if (listing) historySearch.current?.focus(); }, [listing]);
   const [editing, setEditing] = useState(() => asset ?? (panel?.about && { label: panel.about.label, prefix: panel.about.prefix }));
   const [seenAbout, setSeenAbout] = useState(panel?.about?.key);
+  // Words a page asked to send at once, such as a request chip in the draft editor: sent once this render is on screen.
+  const [queued, setQueued] = useState<string>();
   if (panel?.about && panel.about.key !== seenAbout) {
     setSeenAbout(panel.about.key);
     setEditing({ label: panel.about.label, prefix: panel.about.prefix });
     // Words a page handed over with it, such as the calendar's "How should OMA unblock this?", wait in the box.
-    if (panel.about.text) setDraft(panel.about.text);
+    if (panel.about.text) {
+      if (panel.about.send) setQueued(panel.about.text);
+      else setDraft(panel.about.text);
+    }
   }
+  // What an editor beside the chat works on stays on its chip after each message, until the person removes it.
+  const held = panel?.editing;
+  const heldKey = held && held.label + "\n" + held.prefix;
+  const [dropped, setDropped] = useState<string>();
+  const chip = editing ?? (held && dropped !== heldKey ? held : undefined);
   const compact = Boolean(panel && !panel.expanded);
   const latestDraft = useRef<string | undefined>(undefined);
   const [older, setOlder] = useState<ChatMessage[]>([]);
@@ -432,7 +442,7 @@ export function HermesChat({
       window.history.replaceState(null, "", url);
     }
     const turn = retry && pending ? pending
-      : { id: crypto.randomUUID(), text: editing && !retry ? `${editing.prefix}\n\n${text}` : text };
+      : { id: crypto.randomUUID(), text: chip && !retry ? `${chip.prefix}\n\n${text}` : text };
     setEditing(undefined);
     setPending(turn);
     setMessage("");
@@ -472,6 +482,19 @@ export function HermesChat({
     const text = withAttachments(message.trim(), attached);
     if (text && !uploading) void send(text);
   }
+
+  // A page's request goes out as a message of its own; when the chat can't send yet, it waits in the box instead.
+  useEffect(() => {
+    if (queued === undefined) return;
+    const timer = window.setTimeout(() => {
+      setQueued(undefined);
+      if (canSend && !handle && !uploading) void send(queued);
+      else setMessage(queued);
+    });
+    return () => window.clearTimeout(timer);
+    // Only a new request starts this; `send` reads the rest when it runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued]);
 
   function attach(list: FileList | File[]) {
     const room = maxAttachments - files.length;
@@ -602,6 +625,7 @@ export function HermesChat({
         {summary}
         <ReplyBlocksProvider ask={ask} read={readReplyBlocks} readPublication={readReplyPublication} readTask={readReplyTask} version={messages.length}>
         <div className="runtime-messages" ref={transcript} role="log" aria-label="Conversation">
+          {held && <p className="chat-editing-line"><span>{held.line}</span></p>}
           {notices}
           {offset != null && <Cushion type="button" size="sm" className="runtime-load-older" disabled={loadingOlder}
             onClick={() => void loadOlder()}>{loadingOlder ? "Loading…" : "Load older messages"}</Cushion>}
@@ -682,8 +706,14 @@ export function HermesChat({
           return result.ok ? undefined : result.message;
         }} />}
         {/* The chat's own scope, such as its campaign, while nothing narrower is named. */}
-        {!editing && panel?.scope && <p className="chat-scope"><OmaIcon name="railCampaigns" /><strong>{panel.scope}</strong></p>}
-        {editing && (panel
+        {!chip && panel?.scope && <p className="chat-scope"><OmaIcon name="railCampaigns" /><strong>{panel.scope}</strong></p>}
+        {/* What an editor beside the chat works on, such as the caption: a quiet chip that stays after each message. */}
+        {chip && held && chip.label === held.label
+          ? <p className="chat-editing-asset chat-about chat-held"><Hash size={13} strokeWidth={2.2} aria-hidden="true" /><strong>{chip.label}</strong>
+            <button type="button" onClick={() => { setEditing(undefined); setDropped(heldKey); }} aria-label={`Stop asking about the ${chip.label.toLowerCase()}`}>
+              <X size={13} aria-hidden="true" /></button>
+          </p>
+          : editing && (panel
           ? <p className="chat-editing-asset chat-about">About: <strong>{editing.label}</strong>
             <button type="button" onClick={() => setEditing(undefined)} aria-label="Remove"><X size={13} aria-hidden="true" /></button>
           </p>
@@ -758,7 +788,7 @@ export function HermesChat({
                 attach(event.clipboardData.files);
               }}
               placeholder={handle ? "Steer this turn…" : side?.mode === "page" ? "Ask anything, or tell me what to change"
-                : panel?.placeholder ?? (editing ? "What should change?" : `Ask ${panel?.agentName ?? (panel ? "the agents" : agentName)} anything`)}
+                : panel?.placeholder ?? (held ? "Tell OMA what to change…" : editing ? "What should change?" : `Ask ${panel?.agentName ?? (panel ? "the agents" : agentName)} anything`)}
               maxLength={maxChatMessageLength} rows={side ? (side.mode === "page" ? 2 : 1) : compact ? 2 : panel?.page ? 1 : panel ? 3 : 1}
               required={!attached.length} disabled={navigating} autoFocus={Boolean(editing)} />
             <Cushion className="chat-compose-send" tone={canSend && !uploading && (message.trim() || attached.length) ? "navy" : "idle"}

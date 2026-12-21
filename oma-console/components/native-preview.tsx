@@ -18,13 +18,13 @@ import { PageEditLook } from "./native/page-edit";
 import { livePageEdit } from "@/lib/page-edit";
 import { BlogLook, EmailLook, GenericLook, ListingLook, PinterestLook, ProfileLook, ReviewReplyLook } from "./native/pages";
 import { PullRequestLook } from "./native/pull-request";
-import { linkPattern, type DraftEdit, type Item } from "./native/parts";
+import { linkPattern, type DraftEdit, type Item, type PickedSlide } from "./native/parts";
 import { RedditLook } from "./native/reddit";
 import { ChatLook, HackerNewsLook } from "./native/talk";
 import { VideoLook } from "./native/video";
 
 export { PlatformMark } from "./native/mark";
-export type { DraftEdit } from "./native/parts";
+export type { DraftEdit, PickedSlide } from "./native/parts";
 
 const submissions = new Set(["directory-listing", "product-launch"]);
 
@@ -60,7 +60,7 @@ export function titleBudget({ platform, kind, content }: Pick<Item, "platform" |
   return { used, limit, over: used > limit };
 }
 
-const looks: Record<string, (props: { item: Item; edit?: DraftEdit; full?: boolean }) => ReactNode> = {
+const looks: Record<string, (props: { item: Item; edit?: DraftEdit; full?: boolean; slide?: PickedSlide }) => ReactNode> = {
   x: MicroblogLook, twitter: MicroblogLook, threads: MicroblogLook, bluesky: MicroblogLook, mastodon: MicroblogLook,
   reddit: RedditLook,
   linkedin: (props) => <FeedLook {...props} app="linkedin" />, facebook: (props) => <FeedLook {...props} app="facebook" />,
@@ -88,9 +88,9 @@ export function editsInPlace(item: Pick<Item, "platform" | "kind">) {
 
 /**
  * The draft the way it will look where it goes out. With `edit`, its words can be clicked and changed; `full` draws
- * the platform's own bars around it, as the draft editor does.
+ * the platform's own bars around it, as the draft editor does; `slide` opens a carousel on the slide the editor picked.
  */
-export function NativePreview({ item, edit, full }: { item: Item; edit?: DraftEdit; full?: boolean }) {
+export function NativePreview({ item, edit, full, slide }: { item: Item; edit?: DraftEdit; full?: boolean; slide?: PickedSlide }) {
   const kind = previewKind(item);
   if (item.kind === "product-launch") return <LaunchPreview item={item} />;
   if (kind === "listing") return <ListingLook item={item} />;
@@ -100,5 +100,5 @@ export function NativePreview({ item, edit, full }: { item: Item; edit?: DraftEd
   if (kind === "blog") return livePageEdit(item) ? <PageEditLook item={item} edit={edit} /> : <BlogLook item={item} edit={edit} />;
   if (draftShape(item) === "review-reply") return <ReviewReplyLook item={item} edit={edit} />;
   const Look = looks[kind] ?? GenericLook;
-  return <Look item={item} edit={edit} full={full} />;
+  return <Look item={item} edit={edit} full={full} slide={slide} />;
 }

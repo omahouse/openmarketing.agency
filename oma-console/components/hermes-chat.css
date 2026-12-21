@@ -459,6 +459,8 @@
   border-top: 1px solid #eeeae4;
 }
 .runtime-chat[data-panel] .runtime-messages > :first-child { margin-top: auto; }
+/* An editor's line stays at the top of the transcript; what follows keeps to the bottom. */
+.runtime-chat[data-panel] .runtime-messages > .chat-editing-line:first-child { margin-top: 0; margin-bottom: auto; }
 /* No messages yet: a small, quiet prompt at the bottom of the card, over the composer. */
 .runtime-chat[data-panel] .runtime-conversation-empty { gap: 8px; max-width: 250px; margin: auto auto 6px; }
 .runtime-chat[data-panel] .runtime-conversation-empty h3 { font-size: 16px; letter-spacing: -0.01em; }
@@ -542,6 +544,21 @@
 }
 .chat-scope svg { flex: none; width: 14px; height: 14px; }
 .chat-scope strong { min-width: 0; overflow: hidden; font-weight: inherit; text-overflow: ellipsis; }
+/* What an editor beside the chat works on, such as the caption: the same pale blue chip, a # before its name. */
+.runtime-chat .chat-editing-asset.chat-about.chat-held {
+  display: inline-flex; align-self: flex-start; gap: 5px; box-sizing: border-box; max-width: calc(100% - 36px); height: 22px;
+  margin: 0 18px 10px; padding: 0 3px 0 7px; border-radius: 6px; background: #f2f6f9; color: #276392; font-size: 13px; font-weight: 500;
+}
+.runtime-chat .chat-editing-asset.chat-about.chat-held strong { color: inherit; font-weight: inherit; }
+.runtime-chat .chat-editing-asset.chat-about.chat-held svg { flex: none; }
+.runtime-chat .chat-editing-asset.chat-about.chat-held button {
+  width: 18px; height: 18px; margin: 0; padding: 0; border-radius: 4px; background: none; color: inherit;
+}
+.runtime-chat .chat-editing-asset.chat-about.chat-held button:hover { background: #e3edf4; }
+/* Over the transcript, what the editor beside it works on: a small grey line between two rules. */
+.chat-editing-line { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: #9aa3aa; font-size: 11px; line-height: 14px; }
+.chat-editing-line::before, .chat-editing-line::after { content: ""; flex: 1; height: 1px; background: #ece9e4; }
+.chat-editing-line span { flex: none; max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The draft "Ask for changes" is about, as a lemon chip over the composer. */
 .runtime-chat[data-panel] .chat-about {
   display: inline-flex;

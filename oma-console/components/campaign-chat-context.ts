@@ -16,6 +16,8 @@ export type ChatAbout = {
   key: number;
   /** Words put in the box with it, such as what the owner typed in the calendar's "How should OMA unblock this?". */
   text?: string;
+  /** Send `text` at once rather than leave it in the box. */
+  send?: boolean;
 };
 
 export type CampaignChat = {
@@ -61,6 +63,12 @@ export type CampaignChat = {
   side?: { mode: "panel" | "page"; page?: string; name?: string; expandHref?: string; close?: () => void };
   /** What the whole chat is about, such as the campaign whose page it sits beside, on a chip over its box. */
   scope?: string;
+  /**
+   * What an editor beside the chat is working on while it is open: a line over the transcript ("Editing caption · Post
+   * on Instagram") and a chip over the box ("Caption") that stays after each message, its words sent ahead of the
+   * person's own.
+   */
+  editing?: { line: string; label: string; prefix: string };
 };
 
 export const CampaignChatContext = createContext<CampaignChat | null>(null);

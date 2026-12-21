@@ -1,8 +1,12 @@
-/** A draft's editor holds its own chat with the agent that wrote it, so the side panel stays empty here. */
+/** Beside a draft's editor: the campaign's chat, open on the draft's own thread, so what the reviewer asks reaches its agents. */
 
-// The shell leaves this slot out on the editor's route, so there is nothing here to check for instant navigation.
-export const instant = false;
+import { Conversation, type ConversationParams } from "@/app/(console)/@conversation/conversation";
+import { draftThreadId } from "@/lib/draft-chat";
 
-export default function DraftConversationPage() {
-  return null;
+export default function DraftConversationPage({ params, searchParams }: {
+  params: Promise<{ id: string; publication: string }>;
+  searchParams: ConversationParams;
+}) {
+  return <Conversation searchParams={searchParams} campaignParams={params}
+    thread={params.then(({ publication }) => draftThreadId(publication))} />;
 }

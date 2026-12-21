@@ -1,30 +1,32 @@
 /**
- * A draft's own editor: the post, comment or reply drawn the way its platform shows it, with every word clickable to
- * change in place, the checks it passes, and a chat with the agent that wrote it. Approve saves the reviewer's words
- * first when they changed any.
+ * A draft's own editor, beside the campaign's chat: on the left its words (or, for a carousel, its slides) with OMA's
+ * rewrite requests; on the right the draft the way its platform shows it, and when it goes out. Saving makes the words
+ * the next revision, still waiting for approval, so the Approve that follows covers exactly these words.
  */
 
 "use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState, useTransition, type ReactNode } from "react";
-import { ArrowLeft, Check, Pencil, RotateCcw, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowLeft, ArrowUp, AtSign, BadgeCheck, Check, Clock, Hash, Plus, Smile, X } from "lucide-react";
 
+import { publicationWhen } from "@/app/(console)/(workspace)/approvals/queue";
 import { YouPost } from "@/app/(console)/(workspace)/approvals/you-post";
-import { ConnectToApprove } from "@/components/connect-to-approve";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
-import { CampaignChatContext, type CampaignChat } from "@/components/campaign-chat-context";
-import { NativePreview, PlatformMark, characterBudget, editsInPlace, titleBudget } from "@/components/native-preview";
-import { linkPattern } from "@/components/native/parts";
+import { useAskOma, useChatEditing, useChatScope } from "@/components/ask-oma";
+import { NativePreview, PlatformMark, characterBudget, titleBudget } from "@/components/native-preview";
+import { Visual, visuals } from "@/components/native/parts";
 import { PublicationEditor, canEditCopy } from "@/components/publication-editor";
 import { useNow } from "@/components/use-now";
-import { approvalPath, approvalsPath, campaignPath } from "@/lib/console-links";
+import { cleanTag, hashtagCount, hashtagLimits, joinTags, splitTags } from "@/lib/caption-tags";
+import { campaignTone } from "@/lib/campaign-tone";
+import { approvalsPath, campaignPath } from "@/lib/console-links";
 import { draftAboutPrefix } from "@/lib/draft-chat";
-import { draftHeadline, draftShape, shapeLabel, shapeWord, type DraftShape } from "@/lib/draft-identity";
+import { draftShape, shapeLabel, shapeWord, type DraftShape } from "@/lib/draft-identity";
 import { platformName, sentListing } from "@/lib/publication-labels";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
-import { approveWord, personPosts, readyToPost, youPostApproved, youPostStatus, youPostWhy, youPosted } from "@/lib/you-post";
+import { personPosts, readyToPost, youPostStatus, youPostWhy, youPosted } from "@/lib/you-post";
 
 const numbers = new Intl.NumberFormat("en");
 const statusLabels: Partial<Record<string, string>> = {
@@ -37,63 +39,72 @@ export const statusLabel = (item: Pick<CampaignPublication, "status" | "delivery
   (personPosts(item) && youPostStatus(item.status)) || (sentListing(item) && "Sent · in review")
   || (statusLabels[item.status] ?? item.status);
 
-/** Requests that suit what the draft is, to start the chat from. */
-const suggestionsFor: Partial<Record<DraftShape, string[]>> = {
-  comment: ["Make it shorter", "Make it more casual", "Leave out the link"],
-  reply: ["Make it shorter", "Make it more casual", "Leave out the link"],
-  message: ["Make it shorter", "Make it friendlier"],
-  "review-reply": ["Make it warmer", "Make it shorter"],
-  thread: ["Use fewer posts", "Make the first post punchier"],
-  newsletter: ["Write a better subject line", "Make it shorter"],
-  article: ["Tighten the intro", "Add a summary at the top"],
-  video: ["Write a better title", "Shorten the description"],
+/** Rewrites OMA can make to the words, as short chips and the request each one sends. */
+type Request = { label: string; ask: string };
+const rewritesFor: Partial<Record<DraftShape, Request[]>> = {
+  comment: [{ label: "Shorter", ask: "Make it shorter" }, { label: "More casual", ask: "Make it more casual" }, { label: "Leave out the link", ask: "Leave out the link" }],
+  reply: [{ label: "Shorter", ask: "Make it shorter" }, { label: "More casual", ask: "Make it more casual" }, { label: "Leave out the link", ask: "Leave out the link" }],
+  message: [{ label: "Shorter", ask: "Make it shorter" }, { label: "Friendlier", ask: "Make it friendlier" }],
+  "review-reply": [{ label: "Warmer", ask: "Make it warmer" }, { label: "Shorter", ask: "Make it shorter" }],
+  thread: [{ label: "Fewer posts", ask: "Use fewer posts" }, { label: "Punchier opener", ask: "Make the first post punchier" }, { label: "Add a call to action", ask: "Add a call to action" }],
+  newsletter: [{ label: "Better subject line", ask: "Write a better subject line" }, { label: "Shorter", ask: "Make it shorter" }],
+  article: [{ label: "Tighter intro", ask: "Tighten the intro" }, { label: "Add a summary", ask: "Add a summary at the top" }],
+  video: [{ label: "Better title", ask: "Write a better title" }, { label: "Shorter description", ask: "Shorten the description" }],
 };
-const postSuggestions = ["Make it punchier", "Make it shorter", "End with a question"];
+const postRewrites: Request[] = [{ label: "Shorter", ask: "Make it shorter" }, { label: "Warmer tone", ask: "Make the tone warmer" },
+  { label: "Add a call to action", ask: "Add a call to action" }, { label: "End with a question", ask: "End it with a question" }];
+/** Changes OMA can make to one slide's graphic; `{slide}` is the slide's name, such as "slide 2". */
+const slideRequests: Request[] = [{ label: "New colors", ask: "Try new colors on {slide}" }, { label: "Swap photo", ask: "Swap the photo on {slide}" },
+  { label: "Bigger headline", ask: "Make the headline on {slide} bigger" }, { label: "On brand", ask: "Make {slide} more on brand" }];
 
-/** What clicking changes, for the hint above the draft. */
-function hintFor(shape: DraftShape) {
-  if (shape === "newsletter") return "Click any text in the email to change it";
-  if (shape === "article") return "Click the title or the article to change it";
-  if (shape === "video") return "Click the title or the description to change it";
-  if (shape === "comment" || shape === "reply" || shape === "message" || shape === "review-reply") return "Click your reply to change it";
-  return `Click any text in the ${shape === "thread" ? "thread" : "post"} to change it`;
+/** Platforms whose posts carry hashtags at the end of their words, shown as chips. */
+const tagged = new Set(["instagram", "tiktok", "x", "twitter", "threads", "linkedin", "facebook", "pinterest", "bluesky", "mastodon", "youtube"]);
+const emoji = ["✨", "👇", "🔥", "💛", "🙌", "👀", "🎉", "📍", "✅", "💬", "🧵", "👗"];
+
+/** "Caption" on the platforms that call a post's words that; otherwise what the draft is: "Post", "Reply", "Thread". */
+function wordsName(item: CampaignPublication, shape: DraftShape) {
+  if ((shape === "post" || shape === "carousel" || shape === "video") && ["instagram", "tiktok", "pinterest", "facebook"].includes(item.platform)) return "Caption";
+  const word = shape === "carousel" ? "post" : shapeWord(item);
+  return word[0].toUpperCase() + word.slice(1);
 }
 
-/** The checks anyone can see from the words: the length the platform allows, and the links. */
-function plainChecks(item: CampaignPublication) {
-  const checks: { label: string; bad?: boolean }[] = [];
-  const budget = characterBudget(item);
-  if (budget) checks.push(budget.over
-    ? { label: `${numbers.format(Math.max(...budget.parts) - budget.limit)} characters over the limit`, bad: true }
-    : { label: `Under ${numbers.format(budget.limit)} characters` });
-  const titles = titleBudget(item);
-  if (titles?.over) checks.push({ label: `Title is ${titles.used - titles.limit} characters too long`, bad: true });
-  if (item.platform !== "email" && item.platform !== "listmonk") {
-    const links = item.content.text.match(linkPattern)?.length ?? 0;
-    checks.push({ label: links === 0 ? "No links" : links === 1 ? "One link" : `${links} links` });
-  }
-  return checks;
+/** The first sentence of OMA's reason, for the note under the box. */
+const firstSentence = (text: string) => /^.+?[.!?](?=\s|$)/s.exec(text.trim())?.[0] ?? text.trim();
+
+/** Old names some systems still give a zone, as the city is called now. */
+const renamed: Record<string, string> = { Katmandu: "Kathmandu", Calcutta: "Kolkata", Saigon: "Ho Chi Minh City", Kiev: "Kyiv", Rangoon: "Yangon" };
+
+/** "Kathmandu time": the reader's own time zone, by its city. */
+function zoneName() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const city = zone?.split("/").pop()?.replace(/_/g, " ");
+  return city && city !== "UTC" ? `${renamed[city] ?? city} time` : "";
 }
 
-export function DraftEditor({ campaign, item, from, author, chat }: {
+export function DraftEditor({ campaign, item, from, author }: {
   campaign: { id: string; name: string };
   item: CampaignPublication;
   /** Where the back button returns to. */
   from: "approvals" | "overview";
   /** The agent that wrote the draft, by name and role. */
   author: { name: string; role: string };
-  /** The draft's own chat thread with the campaign's agents. */
-  chat: ReactNode;
 }) {
   const router = useRouter();
-  const [text, setText] = useState(item.content.text);
+  const ask = useAskOma();
+  const shape = draftShape(item);
+  // The words as two parts: what is written, and the run of hashtags at the end, which shows as chips.
+  const [parts, setParts] = useState(() => splitTags(item.content.text));
+  const text = joinTags(parts.body, parts.tags, parts.joiner);
+  const setText = (next: string) => setParts(splitTags(next));
   const [title, setTitle] = useState(item.content.title ?? "");
-  const [account, setAccount] = useState("");
+  const [tab, setTab] = useState<"words" | "media">("words");
+  const [slide, setSlide] = useState(0);
+  const [request, setRequest] = useState("");
+  const [adding, setAdding] = useState<string>();
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  // Approved here: the draft waits on nobody now, whatever the page still holds.
-  const [done, setDone] = useState(false);
   // A listing or launch is changed field by field, in its own form.
   const [fields, setFields] = useState(false);
   // A new revision comes from the reviewer's own save or from the agents; the words on the page become it.
@@ -101,29 +112,46 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
   const [saving, setSaving] = useState(false);
   if (seen !== item.revision) {
     setSeen(item.revision);
-    setText(item.content.text);
+    setParts(splitTags(item.content.text));
     setTitle(item.content.title ?? "");
     setFields(false);
     if (!saving) setNotice(`${author.name} wrote a new version.`);
     setSaving(false);
   }
-  const accountId = useId();
-  const shape = draftShape(item);
-  const pending = item.status === "pending_approval" && !done;
+  const box = useRef<HTMLTextAreaElement>(null);
+  const tagInput = useRef<HTMLInputElement>(null);
+  const ids = { tabs: useId(), title: useId(), words: useId() };
+  const pending = item.status === "pending_approval";
   const person = personPosts(item);
-  // Approved, it waits for the owner to post it: the steps to post it, and its words stay open to correct until then.
   const ready = readyToPost(item);
   const now = useNow();
-  const editable = canEditCopy(item) && (!done || ready);
-  const inPlace = editsInPlace(item);
+  const editable = canEditCopy(item);
+  const submission = item.kind === "directory-listing" || item.kind === "product-launch";
   const dirty = text !== item.content.text || title !== (item.content.title ?? "");
   const shown = useMemo(() => ({ ...item, content: { ...item.content, text, ...(title || item.content.title ? { title } : {}) } }), [item, text, title]);
   const budget = characterBudget(shown);
   const titles = titleBudget(shown);
-  const choosing = pending && item.accountChoice === "choose";
-  // Once the draft is approved, Approvals opens on what waits next rather than on this draft.
-  const back = from === "approvals" ? { href: done ? approvalsPath() : approvalPath(campaign.id, item.id), label: "Approvals" }
-    : { href: campaignPath(campaign.id), label: "Overview" };
+  const slides = visuals(item);
+  const media = slides.length > 0 && !submission;
+  const name = wordsName(item, shape);
+  const tagLimit = hashtagLimits[item.platform];
+  const tags = hashtagCount(text);
+  const showTags = tagged.has(item.platform) && !submission && ["post", "carousel", "thread", "video"].includes(shape);
+  const picking = tab === "media" && media;
+  const slideName = slides.length > 1 ? `slide ${slide + 1}` : "the image";
+  const back = from === "approvals" ? { href: approvalsPath(), label: "Approvals" } : { href: campaignPath(campaign.id), label: campaign.name };
+  const verb = shape === "carousel" ? "post" : shapeWord(item);
+  const when = now === null ? "" : publicationWhen(item, now);
+  const zone = useMemo(() => (now === null ? "" : zoneName()), [now]);
+
+  // The chat beside the editor works on what the left side shows: the words, or the slide picked.
+  const about = draftAboutPrefix(item);
+  const prefix = picking ? about.replace(/\nWhat should change:\]$/, `\n(Only ${slideName} of the post’s media.)\nWhat should change:]`) : about;
+  const label = picking ? (slides.length > 1 ? `Slide ${slide + 1}` : "Image") : name;
+  useChatScope(campaign.name);
+  useChatEditing(editable && !fields ? {
+    line: `Editing ${label.toLowerCase()} · ${shapeLabel(item)} on ${platformName(item.platform)}`, label, prefix,
+  } : undefined);
 
   // Leaving with changed words asks first, as any editor does.
   useEffect(() => {
@@ -134,30 +162,31 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
   }, [dirty]);
 
   /** "I posted it" or a skip, from the steps to post it. A skipped draft is gone, so the page goes back. */
-  function tell(fields: Record<string, string>) {
+  function tell(sent: Record<string, string>) {
     const form = new FormData();
     for (const [key, value] of Object.entries({ revision: String(item.revision), schedule_version: String(item.scheduleVersion),
-      status: item.status, ...fields })) form.set(key, value);
+      status: item.status, ...sent })) form.set(key, value);
     setError("");
     setNotice("");
     start(async () => {
       const outcome = await updateCampaignPublicationAction(campaign.id, item.id, {}, form)
         .catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
       if (outcome.error) return setError(outcome.error);
-      if (fields.operation === "delete") return router.push(from === "approvals" ? approvalsPath() : campaignPath(campaign.id));
+      if (sent.operation === "delete") return router.push(back.href);
       setNotice(`${youPosted()} ${(outcome.message ?? "").replace(/^Thanks\. /, "")}`.trim());
       router.refresh();
     });
   }
 
-  function run(operation: "approve" | "edit" | "edit-approve") {
+  /** Save changes: the words become the next revision, and the page goes back to where it came from. */
+  function save() {
     const form = new FormData();
-    const sent: Record<string, string> = { operation, revision: String(item.revision), schedule_version: String(item.scheduleVersion), status: item.status,
-      ...(operation !== "approve" && { text, ...(title || item.content.title ? { title } : {}) }), ...(choosing && account && { account_id: account }) };
+    const sent: Record<string, string> = { operation: "edit", revision: String(item.revision), schedule_version: String(item.scheduleVersion),
+      status: item.status, text, ...(title || item.content.title ? { title } : {}) };
     for (const [key, value] of Object.entries(sent)) form.set(key, value);
     setError("");
     setNotice("");
-    if (operation !== "approve") setSaving(true);
+    setSaving(true);
     start(async () => {
       const outcome = await updateCampaignPublicationAction(campaign.id, item.id, {}, form)
         .catch(() => ({ error: "Couldn’t reach OMA. Try again.", message: undefined }));
@@ -165,101 +194,193 @@ export function DraftEditor({ campaign, item, from, author, chat }: {
         setSaving(false);
         return setError(outcome.error);
       }
-      if (operation === "edit") setNotice(pending ? "Saved. Approve it when it reads right." : "Saved. Post these words from your account.");
-      else {
-        setDone(true);
-        setNotice(person ? youPostApproved : "Approved. The publisher takes it from here.");
-      }
+      router.push(back.href);
       router.refresh();
     });
   }
 
-  // The chat names the draft only while it waits for approval: after that there is nothing left to change.
-  const panel = useMemo<CampaignChat>(() => {
-    const agent = author.role === "lead" ? "the team lead" : author.name;
-    const why = item.rationale ? { title: `Why ${author.name} wrote it`, text: item.rationale, from: { name: author.name, role: author.role } } : undefined;
-    return pending ? {
-      crew: [author.role], expanded: false, toggleExpanded: () => undefined, fixed: true,
-      heading: `Edit with ${agent}`, subheading: `Changes show up in the ${shapeWord(item)}`,
-      about: { key: item.revision, label: draftHeadline(item), prefix: draftAboutPrefix(item) },
-      intro: why ?? { title: `Ask ${agent} for changes`, text: "Say what should change. The new version shows up here and in Approvals." },
-      suggestions: suggestionsFor[shape] ?? postSuggestions, placeholder: `Tell ${agent} what to change`,
-    } : {
-      crew: [author.role], expanded: false, toggleExpanded: () => undefined, fixed: true, heading: `Ask ${agent}`,
-      intro: why ?? { title: `Ask ${agent}`, text: `Ask how the ${shapeWord(item)} did, or for the next one.` },
-      placeholder: `Ask ${agent} about this ${shapeWord(item)}`,
-    };
-  }, [author.name, author.role, item, pending, shape]);
+  /** Hands a request to the chat beside the page, which sends it at once about what the left side shows. */
+  function send(words: string) {
+    const said = words.trim();
+    if (!said || !ask) return;
+    ask({ label, prefix, text: said, send: true });
+  }
 
-  const checks = plainChecks(shown);
+  function submitRequest(event: FormEvent) {
+    event.preventDefault();
+    send(request);
+    setRequest("");
+  }
+
+  /** Puts words where the cursor is in the box, and keeps the cursor after them. */
+  function insert(words: string) {
+    const field = box.current;
+    const at = field ? [field.selectionStart, field.selectionEnd] : [parts.body.length, parts.body.length];
+    const body = parts.body.slice(0, at[0]) + words + parts.body.slice(at[1]);
+    setParts({ ...parts, body });
+    requestAnimationFrame(() => {
+      field?.focus();
+      field?.setSelectionRange(at[0] + words.length, at[0] + words.length);
+    });
+  }
+
+  function addTag() {
+    const tag = cleanTag(adding ?? "");
+    setAdding(undefined);
+    if (!tag || parts.tags.some((known) => known.toLowerCase() === tag.toLowerCase())) return;
+    setParts({ ...parts, tags: [...parts.tags, tag], joiner: parts.tags.length ? parts.joiner : "\n\n" });
+  }
+
+  function tagKey(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" || event.key === " " || event.key === ",") {
+      event.preventDefault();
+      addTag();
+    } else if (event.key === "Escape") setAdding(undefined);
+  }
+
+  function startTag() {
+    setAdding("");
+    requestAnimationFrame(() => tagInput.current?.focus());
+  }
+
+  const atLimit = tagLimit !== undefined && tags >= tagLimit;
+  const tabbed = media && editable && !fields;
+  const subtitle = !editable ? `${statusLabel(item)}. ${shapeLabel(item)} on ${platformName(item.platform)}.`
+    : picking ? "Type changes to the caption, or ask OMA to redo the graphics. Nothing posts until you approve it."
+      : ready ? "Change the words before you post it from your account."
+        : pending ? "Change the words before it goes out. Nothing posts until you approve it."
+          : "Change the words before it goes out.";
+
   return (
     <div className="de">
-      <nav className="de-crumbs" aria-label="Breadcrumb">
-        <Link href="/campaigns">Campaigns</Link><span aria-hidden="true">/</span>
-        <Link href={campaignPath(campaign.id)}>{campaign.name}</Link><span aria-hidden="true">/</span><span aria-current="page">Edit draft</span>
-      </nav>
-      <header className="de-head">
-        <Link className="cb wh sm q-cush" href={back.href}><ArrowLeft size={15} strokeWidth={2.4} aria-hidden="true" />{back.label}</Link>
-        <span className="de-logo"><PlatformMark platform={item.platform} size={26} /></span>
-        <div className="de-title">
-          <h1>{draftHeadline(item)} <span className="de-pill" data-status={item.status}>{statusLabel(item)}</span></h1>
-          <p>{platformName(item.platform)} · {shapeLabel(item).toLowerCase()} · by {author.name}</p>
-        </div>
-        {!pending && editable && dirty && <div className="de-acts">
-          <button type="button" className="qb" disabled={busy}
-            onClick={() => { setText(item.content.text); setTitle(item.content.title ?? ""); }}>
-            <RotateCcw size={14} aria-hidden="true" />Undo changes</button>
-          <button type="button" className="cb pri q-cush" disabled={busy || !text.trim()} onClick={() => run("edit")}>
-            {busy ? "Saving…" : "Save"}</button>
-        </div>}
-        {pending && !fields && <div className="de-acts">
-          {dirty && <button type="button" className="qb" disabled={busy}
-            onClick={() => { setText(item.content.text); setTitle(item.content.title ?? ""); }}>
-            <RotateCcw size={14} aria-hidden="true" />Undo changes</button>}
-          {dirty && <button type="button" className="cb wh q-cush" disabled={busy || !text.trim()} onClick={() => run("edit")}>Save</button>}
-          {item.needsConnection ? <ConnectToApprove item={item} campaignId={campaign.id} className="cb wh q-cush" />
-            : <button type="button" className="cb pri q-cush" disabled={busy || !text.trim() || (choosing && !account)}
-            onClick={() => run(dirty ? "edit-approve" : "approve")}>
-            <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? (dirty ? "Saving…" : "Approving…") : dirty ? "Save and approve" : approveWord(item)}</button>}
+      <header className="de-top">
+        <nav className="de-crumbs" aria-label="Breadcrumb">
+          <Link className="de-back" href={back.href} aria-label={`Back to ${back.label}`}><ArrowLeft size={16} strokeWidth={2.2} aria-hidden="true" /></Link>
+          <Link href={back.href}>{back.label}</Link><span aria-hidden="true">/</span>
+          <span aria-current="page">{editable ? "Edit" : "View"} {verb}</span>
+        </nav>
+        {editable && !fields && <div className="de-acts">
+          <Link className="de-cancel" href={back.href}>Cancel</Link>
+          <button type="button" className="de-save" disabled={busy || !dirty || !text.trim() || budget?.over || titles?.over} onClick={save}>
+            {saving ? "Saving…" : "Save changes"}</button>
         </div>}
       </header>
-      <div className="de-main">
-        {choosing && !fields && <p className="de-account">
-          <label htmlFor={accountId}>Post from</label>
-          <select className="ds-input" id={accountId} value={account} required disabled={busy} onChange={(event) => setAccount(event.target.value)}>
-            <option value="" disabled>Choose a connected account</option>
-            {item.accountOptions.map((option) => <option key={option.id} value={option.id}>
-              {[option.displayName, option.handle && `@${option.handle.replace(/^@/, "")}`].filter(Boolean).join(" · ") || option.id}
-            </option>)}
-          </select>
-        </p>}
-        {pending && person && <p className="ap-note">{youPostWhy(item)}</p>}
-        {error && <p className="ds-problem" role="alert">{error}</p>}
-        {notice && <p className="flash" role="status"><Check size={18} strokeWidth={2.6} aria-hidden="true" />{notice}
-          {done && <Link href={back.href}>Back to {back.label}</Link>}</p>}
 
-        {editable && inPlace && <p className="de-hint"><Pencil size={13} strokeWidth={2.4} aria-hidden="true" />{hintFor(shape)}</p>}
-        {editable && !inPlace && !fields && <button type="button" className="de-hint" disabled={busy} onClick={() => { setNotice(""); setFields(true); }}>
-          <Pencil size={13} strokeWidth={2.4} aria-hidden="true" />Change the {shape === "launch" ? "launch" : "listing"}’s fields</button>}
-        <div className="de-stage" data-shape={shape}>
-          {fields
+      <div className="de-intro">
+        <p className="de-where">
+          <PlatformMark platform={item.platform} size={14} /><strong>{platformName(item.platform)}</strong>
+          <i className="de-dot" data-tint={campaignTone(campaign)} aria-hidden="true" /><span>{campaign.name}</span>
+          {!pending && <span className="de-pill" data-status={item.status}>{statusLabel(item)}</span>}
+        </p>
+        <h1>{editable ? "Edit" : "View"} {verb}</h1>
+        <p className="de-lede">{subtitle}</p>
+      </div>
+
+      {error && <p className="ds-problem" role="alert">{error}</p>}
+      {notice && <p className="flash" role="status"><Check size={18} strokeWidth={2.6} aria-hidden="true" />{notice}</p>}
+      {pending && person && <p className="ap-note">{youPostWhy(item)}</p>}
+
+      <div className="de-body" data-solo={!editable || undefined}>
+        {editable && <section className="de-card" aria-label={fields ? "Fields" : name}>
+          {fields || submission ? (fields
             ? <PublicationEditor key={item.revision} campaignId={campaign.id} item={item} update={updateCampaignPublicationAction}
               onSaved={(message) => { setSaving(true); setFields(false); setNotice(message); router.refresh(); }} onCancel={() => setFields(false)} />
-            : <NativePreview item={shown} full edit={editable && inPlace ? { setText, setTitle } : undefined} />}
+            : <div className="de-fields">
+              <p>A {shape === "launch" ? "launch" : "listing"} is changed field by field, the way its form asks for it.</p>
+              <button type="button" className="de-chip" disabled={busy} onClick={() => { setNotice(""); setFields(true); }}>
+                Change the {shape === "launch" ? "launch" : "listing"}’s fields</button>
+            </div>) : <>
+            {tabbed && <div className="de-tabs" role="tablist" aria-label="What to change">
+              <button type="button" role="tab" id={`${ids.tabs}-words`} aria-selected={tab === "words"} onClick={() => setTab("words")}>{name}</button>
+              <button type="button" role="tab" id={`${ids.tabs}-media`} aria-selected={tab === "media"} onClick={() => setTab("media")}>Media</button>
+            </div>}
+
+            {tab === "words" || !media ? <div className="de-panel" role={tabbed ? "tabpanel" : undefined} aria-labelledby={tabbed ? `${ids.tabs}-words` : undefined}>
+              <div className="de-label">
+                <label htmlFor={ids.words}>{name}</label>
+                <button type="button" className="de-restore" disabled={!dirty || busy}
+                  onClick={() => { setParts(splitTags(item.content.text)); setTitle(item.content.title ?? ""); }}>Restore OMA’s version</button>
+              </div>
+              {(titles || item.content.title) && <input id={ids.title} className="de-title-input" aria-label="Title" value={title}
+                placeholder="Title" onChange={(event) => setTitle(event.target.value)} />}
+              <div className="de-box">
+                <textarea id={ids.words} ref={box} value={parts.body} rows={5}
+                  onChange={(event) => setParts({ ...parts, body: event.target.value })} />
+                {showTags && <div className="de-tags">
+                  {parts.tags.map((tag, index) => <span key={tag + index} className="de-tag">{tag}
+                    <button type="button" aria-label={`Remove ${tag}`}
+                      onClick={() => setParts({ ...parts, tags: parts.tags.filter((_, at) => at !== index) })}><X size={12} strokeWidth={2.4} aria-hidden="true" /></button>
+                  </span>)}
+                  {adding !== undefined
+                    ? <input ref={tagInput} className="de-tag-input" aria-label="New hashtag" value={adding} placeholder="#hashtag"
+                      onChange={(event) => setAdding(event.target.value)} onKeyDown={tagKey} onBlur={addTag} />
+                    : <button type="button" className="de-tag-add" disabled={atLimit} onClick={startTag}>+ Add hashtag</button>}
+                </div>}
+                <div className="de-tools">
+                  <span className="de-emoji">
+                    <button type="button" aria-label="Add an emoji" aria-expanded={emojiOpen} onClick={() => setEmojiOpen(!emojiOpen)}>
+                      <Smile size={17} strokeWidth={1.8} aria-hidden="true" /></button>
+                    {emojiOpen && <span className="de-emoji-list" role="group" aria-label="Emoji">
+                      {emoji.map((mark) => <button key={mark} type="button" onClick={() => { insert(mark); setEmojiOpen(false); }}>{mark}</button>)}
+                    </span>}
+                  </span>
+                  {showTags && <button type="button" aria-label="Add a hashtag" disabled={atLimit} onClick={startTag}>
+                    <Hash size={17} strokeWidth={1.8} aria-hidden="true" /></button>}
+                  <button type="button" aria-label="Mention someone" onClick={() => insert("@")}><AtSign size={17} strokeWidth={1.8} aria-hidden="true" /></button>
+                  <span className="de-counts">
+                    {showTags && tagLimit !== undefined && <span data-over={tags > tagLimit || undefined}>{tags} of {tagLimit} hashtags</span>}
+                    {showTags && tagLimit !== undefined && budget && <i aria-hidden="true">•</i>}
+                    {budget && <span data-over={budget.over || undefined}>{numbers.format(budget.used)} / {numbers.format(budget.limit)}</span>}
+                    {titles && <span data-over={titles.over || undefined}>Title {titles.used} / {titles.limit}</span>}
+                  </span>
+                </div>
+              </div>
+              {ask && <Requests title="Ask OMA to rewrite" requests={rewritesFor[shape] ?? postRewrites} send={send} slideName={slideName} />}
+            </div>
+
+              : <div className="de-panel" role="tabpanel" aria-labelledby={`${ids.tabs}-media`}>
+                <div className="de-label">
+                  <span>{slides.length > 1 ? "Slides" : "Image"}{slides.length > 1 && <small> · pick one to change</small>}</span>
+                </div>
+                <div className="de-slides" role="radiogroup" aria-label="Slides">
+                  {slides.map((picture, index) => <button key={picture.assetId + picture.url} type="button" role="radio" aria-checked={slide === index}
+                    className="de-slide" onClick={() => setSlide(index)} aria-label={`Slide ${index + 1}`}>
+                    <span className="de-thumb"><Visual media={picture} /></span><span className="de-num">{index + 1}</span>
+                  </button>)}
+                  {ask && <button type="button" className="de-slide de-slide-add" onClick={() => send("Add one more slide to the carousel")}>
+                    <span className="de-thumb"><Plus size={20} strokeWidth={1.6} aria-hidden="true" /></span><span className="de-num">Add</span></button>}
+                </div>
+                {ask && <Requests title={`Ask OMA to change ${slideName}`} requests={slideRequests} send={send} slideName={slideName} />}
+              </div>}
+
+            {ask && <form className="de-ask" onSubmit={submitRequest}>
+              <input aria-label={picking ? `Tell OMA how ${slideName} should look` : "Tell OMA what to change"} value={request}
+                placeholder={picking ? `Tell OMA how ${slideName} should look…` : "Tell OMA what to change…"} onChange={(event) => setRequest(event.target.value)} />
+              <button type="submit" aria-label="Send to OMA" disabled={!request.trim()}><ArrowUp size={17} strokeWidth={2.2} aria-hidden="true" /></button>
+            </form>}
+            {item.rationale && tab === "words" && <p className="de-why"><BadgeCheck size={14} strokeWidth={1.8} aria-hidden="true" /><span>{firstSentence(item.rationale)}</span></p>}
+          </>}
+        </section>}
+
+        <div className="de-stage" data-shape={shape} data-picking={picking || undefined}>
+          <NativePreview item={shown} full edit={editable && !fields ? { setText, setTitle } : undefined}
+            slide={media ? { index: slide, pick: (index) => { setSlide(index); if (editable) setTab("media"); } } : undefined} />
+          {(when || zone) && <p className="de-when" suppressHydrationWarning><Clock size={13} strokeWidth={1.8} aria-hidden="true" />
+            {[when, when && zone].filter(Boolean).join(" · ")}</p>}
+          {!dirty && item.checks.length > 0 && <div className="de-checks" aria-label="Checks">
+            {item.checks.map((check) => <span className="nck" key={check}><Check size={13} strokeWidth={3} aria-hidden="true" />{check}</span>)}
+          </div>}
+          {ready && <YouPost item={item} text={text} busy={busy} dirty={dirty} now={now} run={tell} />}
         </div>
-        <div className="de-checks" aria-label="Checks">
-          {budget && <span className="de-count" data-over={budget.over || undefined}>
-            {shapeWord(item)[0].toUpperCase() + shapeWord(item).slice(1)} {numbers.format(budget.used)} / {numbers.format(budget.limit)}</span>}
-          {titles && <span className="de-count" data-over={titles.over || undefined}>Title {titles.used} / {titles.limit}</span>}
-          {checks.map(({ label, bad }) => <span className="nck" data-bad={bad || undefined} key={label}>
-            {bad ? <TriangleAlert size={13} strokeWidth={2.6} aria-hidden="true" /> : <Check size={13} strokeWidth={3} aria-hidden="true" />}{label}</span>)}
-          {!dirty && item.checks.map((check) => <span className="nck" key={check}><Check size={13} strokeWidth={3} aria-hidden="true" />{check}</span>)}
-        </div>
-        {ready && <YouPost item={item} text={text} busy={busy} dirty={dirty} now={now} run={tell} />}
       </div>
-      <aside className="de-chat" aria-label={`Edit with ${author.name}`}>
-        <CampaignChatContext.Provider value={panel}>{chat}</CampaignChatContext.Provider>
-      </aside>
     </div>
   );
+}
+
+function Requests({ title, requests, send, slideName }: { title: string; requests: Request[]; send: (words: string) => void; slideName: string }) {
+  return <div className="de-requests">
+    <p>{title}</p>
+    <div>{requests.map(({ label, ask }) => <button key={label} type="button" className="de-chip"
+      onClick={() => send(ask.replace("{slide}", slideName))}>{label}</button>)}</div>
+  </div>;
 }

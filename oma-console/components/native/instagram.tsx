@@ -10,13 +10,13 @@ import { Bookmark, Camera, Heart, MessageCircle, MoreHorizontal, Send } from "lu
 
 import { draftShape, personName } from "@/lib/draft-identity";
 import { instagramFrame } from "@/lib/picture-frame";
-import { Face, OtherFace, Rich, Slides, Words, count, useAgo, usePictureSize, visuals, who, type DraftEdit, type Item, type TheirPost } from "./parts";
+import { Face, OtherFace, Rich, Slides, Words, count, useAgo, usePictureSize, visuals, who, type DraftEdit, type Item, type PickedSlide, type TheirPost } from "./parts";
 
 /**
  * The post's pictures in Instagram's frame: the first picture's own shape, kept between 4:5 and 1.91:1, which the other
  * slides take too. Until the first picture is measured, each one shows at its own shape.
  */
-function Photos({ item }: { item: Item }) {
+function Photos({ item, slide }: { item: Item; slide?: PickedSlide }) {
   const shown = visuals(item);
   const size = usePictureSize(shown[0]?.kind === "image" ? shown[0].url : undefined);
   const ratio = size && instagramFrame(...size);
@@ -24,7 +24,7 @@ function Photos({ item }: { item: Item }) {
     return <div className="np-ig-photo np-ig-empty"><Camera size={28} aria-hidden="true" /><span>
       {item.content.media.length ? "The media has no preview yet" : "Instagram posts need an image or a video"}</span></div>;
   }
-  return <Slides item={item} className="np-ig-photo" style={ratio ? { "--np-ig-ratio": ratio } as CSSProperties : undefined}>
+  return <Slides item={item} picked={slide} className="np-ig-photo" style={ratio ? { "--np-ig-ratio": ratio } as CSSProperties : undefined}>
     {shown.length === 1 && shown[0].kind === "video" && <span className="np-slides-count" aria-hidden="true">Reel</span>}
   </Slides>;
 }
@@ -64,7 +64,7 @@ function Comment({ face, name, when, children, ours }: { face: ReactNode; name: 
   </div>;
 }
 
-export function InstagramLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
+export function InstagramLook({ item, edit, slide }: { item: Item; edit?: DraftEdit; slide?: PickedSlide }) {
   const { target, content } = item;
   const shape = draftShape(item);
   const { name, handle } = who(item);
@@ -76,8 +76,8 @@ export function InstagramLook({ item, edit }: { item: Item; edit?: DraftEdit }) 
         <span className="np-ig-ring"><Face item={item} size={32} /></span>
         <strong>{user}</strong><MoreHorizontal size={18} aria-hidden="true" className="np-ig-more" />
       </header>
-      <Photos item={item} />
-      <Acts dots={visuals(item).length} />
+      <Photos item={item} slide={slide} />
+      <Acts dots={visuals(item).length} at={slide?.index} />
       <div className="np-ig-caption">
         <strong>{user}</strong>{" "}
         <Words className="np-ig-words" value={content.text} edit={edit} label="the caption" />
