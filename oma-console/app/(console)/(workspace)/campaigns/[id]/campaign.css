@@ -630,6 +630,20 @@ a.cmp-tile:hover { border-color: #dedad3; }
 .cmp-caught-head strong { color: var(--ds-ink); font-family: var(--ds-display); font-size: 20px; font-weight: 800; }
 .cmp-caught-head span { font-size: 14px; line-height: 1.45; }
 
+/* Nothing waits: the Overview's own card, a small green tick, the line, then what went out and what comes next. */
+.cmp-clear { gap: 12px; }
+.cmp-clear-head { display: flex; align-items: center; gap: 12px; }
+.cmp-clear-tile { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #e3f2e7; color: #3f9a5c; }
+.cmp-clear-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cmp-clear-head strong { color: #14232e; font-size: 14px; font-weight: 600; line-height: 19px; }
+.cmp-clear-head > div > span { color: #6b7680; font-size: 12.5px; line-height: 17px; }
+.cmp-clear .cmp-glance { padding-top: 10px; border-top: 1px solid #f1eee9; }
+.cmp-clear .cmp-glance-h { color: #9aa3aa; font-size: 11px; font-weight: 600; }
+.cmp-clear .cmp-glance-list li { padding: 8px 0; font-size: 13px; }
+.cmp-clear .cmp-glance-what { font-weight: 500; }
+.cmp-clear .cmp-glance-what strong { font-weight: 600; }
+.cmp-clear .cmp-glance-when { color: #9aa3aa; font-size: 12px; }
+
 /* With nothing waiting: what went out today, what comes next, or a new campaign's first run. */
 .cmp-glance { display: flex; flex-direction: column; }
 .cmp-glance-h {

@@ -660,10 +660,9 @@ function NothingWaiting({ campaignId, publications, agents, activity, progress, 
   const out = now ? wentOutToday(publications, now) : [];
   const next = now ? comingUp(publications, runs, agents, now) : [];
   return (
-    <div className="cmp-caught ds-pop">
-      <div className="cmp-caught-head">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="ds-bob" src={objects.bottle.src ?? undefined} alt="" aria-hidden="true" />
+    <div className="cmp-card cmp-clear" role="status">
+      <div className="cmp-clear-head">
+        <span className="cmp-clear-tile" aria-hidden="true"><Check size={15} strokeWidth={2.4} /></span>
         <div><strong>All caught up</strong><span>Nothing needs you right now. New drafts show up here as soon as the agents write them.</span></div>
       </div>
       {out.length > 0 && (
