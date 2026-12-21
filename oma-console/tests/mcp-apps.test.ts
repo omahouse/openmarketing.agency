@@ -153,14 +153,14 @@ test("a read-only key gets widgets that know it can't write, and the widget's wr
   await client.close();
 });
 
-test("the asset gallery may load pictures from the Console's own address, and nothing else", () => {
+test("widgets may load pictures from the Console's own address, and nothing else", () => {
   assert.equal(consoleOrigin({ OMA_APP_URL: "https://oma.example.com/some/path" }), "https://oma.example.com");
   assert.equal(consoleOrigin({ OMA_APP_URL: "javascript:alert(1)" }), undefined);
   assert.equal(consoleOrigin({}), undefined);
   assert.deepEqual(widgetResourceMeta("assets", { consoleOrigin: "https://oma.example.com" }).ui.csp,
     { connectDomains: [], resourceDomains: ["https://oma.example.com"], frameDomains: [], baseUriDomains: [] });
   assert.equal(widgetResourceMeta("assets", {}).ui.csp, undefined);
-  assert.equal(widgetResourceMeta("publication", { consoleOrigin: "https://oma.example.com" }).ui.csp, undefined);
+  assert.deepEqual(widgetResourceMeta("calendar", { consoleOrigin: "https://oma.example.com" }).ui.csp?.resourceDomains, ["https://oma.example.com"]);
   const html = widgetHtml("assets", { canWrite: true, consoleOrigin: "https://oma.example.com</script><script>alert(1)//" });
   assert.ok(!html.includes("</script><script>alert(1)"));
 });

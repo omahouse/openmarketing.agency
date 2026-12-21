@@ -10,6 +10,7 @@
     "dev-environment",
     "cli-development",
     "console-development",
+    "mcp",
     "agent-development",
     "testing",
     "---Extend---",
