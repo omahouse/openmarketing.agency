@@ -1,0 +1,29 @@
+{
+  "name": "openmarketing.agency",
+  "version": "0.0.0",
+  "description": "The oma command for installing and running Open Marketing Agency (OMA).",
+  "license": "Apache-2.0",
+  "homepage": "https://openmarketing.agency",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openmarketing-agency/openmarketing.agency.git",
+    "directory": "packages/npm/oma"
+  },
+  "bin": {
+    "oma": "bin/oma.js"
+  },
+  "files": [
+    "bin/oma.js"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ]
+}

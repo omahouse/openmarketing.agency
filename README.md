@@ -326,7 +326,7 @@ For the full flows, see the [architecture guide](docs/architecture.md).
 
 ## ⚡ Quick start
 
-You need a Linux server (amd64) with **Docker Engine** and **Compose v2**, and an API key for a model. Get the CLI from the [release index](oma-cli/README.md#install-and-manage).
+You need a Linux server (amd64) with **Docker Engine** and **Compose v2**, and an API key for a model. Get the CLI from the [release index](oma-cli/README.md#install-and-manage), or install it with `npm install -g openmarketing.agency` or `pipx install openmarketing.agency`.
 
 ```sh
 # 1. Download the OMA CLI for your platform, check its SHA256, then:
