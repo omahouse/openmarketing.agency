@@ -110,8 +110,13 @@ export function toolsFor(principal: McpPrincipal, tools: ConsoleTool[] = allTool
   return tools.filter((tool) => tool.access === "read" ? principal.scopes.includes("oma:read") : principal.scopes.includes("oma:write"));
 }
 
+/** The stack release baked into the Console image as OMA_VERSION; "dev" when the Console runs from a checkout. */
+export function mcpServerVersion(env: NodeJS.ProcessEnv = process.env): string {
+  return env.OMA_VERSION?.trim() || "dev";
+}
+
 export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = allTools()): McpServer {
-  const server = new McpServer({ name: "oma", title: "Open Marketing Agency", version: process.env.OMA_VERSION || "0.0.0" },
+  const server = new McpServer({ name: "oma", title: "Open Marketing Agency", version: mcpServerVersion() },
     { instructions: INSTRUCTIONS, capabilities: { tools: { listChanged: false } } });
   for (const tool of toolsFor(principal, tools)) {
     server.registerTool(tool.name, {

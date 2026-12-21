@@ -53,6 +53,7 @@ build_console() {
     shift
     docker buildx build --platform "$OMA_BUILD_PLATFORM" --target "$target" "$@" \
         --build-arg "NODE_IMAGE=$OMA_NODE_IMAGE" --build-arg "CONSOLE_VERSION=$OMA_CONSOLE_VERSION" \
+        --build-arg "OMA_VERSION=$OMA_STACK_VERSION" \
         --label "org.opencontainers.image.version=$OMA_STACK_VERSION" \
         --label "org.opencontainers.image.revision=$OMA_SOURCE_REVISION" \
         --tag "$OMA_CONSOLE_IMAGE" --output "$OMA_IMAGE_OUTPUT" oma-console
