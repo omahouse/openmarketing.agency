@@ -5,7 +5,7 @@ description: Talk to OMA and get its alerts in WhatsApp, Telegram, Discord or Sl
 
 You can talk to OMA from WhatsApp, Telegram, Discord or Slack, the same way you chat in **Home**. OMA also sends alerts there when something needs you, and you can approve drafts from the chat.
 
-Set up channels in **Settings → Channels**. Expand a channel and select **Setup guide** for the steps in the Console. Each channel only answers the people you allow.
+Set up channels in **Channels**, the **@** in the Console's side rail. It shows your four chat apps round OMA, with a tick on each connected one. Select an app to connect or manage it; its dialog has the short steps, and **Full setup guide** has all of them. Each channel only answers the people you allow.
 
 OMA stores the bot tokens and the WhatsApp link with your agent, on your server. When a credential is already saved, leave its field blank to keep it.
 
@@ -13,7 +13,7 @@ OMA stores the bot tokens and the WhatsApp link with your agent, on your server.
 
 1. In Telegram, send `/newbot` to [BotFather](https://t.me/BotFather) and follow its prompts. It gives you a bot token.
 2. Find your numeric Telegram user ID, for example with [userinfobot](https://t.me/userinfobot).
-3. In **Settings → Channels → Telegram**, enter the **Bot token** and your ID in **Allowed Telegram user IDs**. Separate several IDs with commas.
+3. In **Channels**, select **Telegram** and enter the **Bot token** and your ID in **Allowed Telegram user IDs**. Separate several IDs with commas.
 4. Select **Connect Telegram** and wait for **Connected**.
 5. Open your bot in Telegram, tap **Start**, and send a message.
 
@@ -21,13 +21,13 @@ OMA stores the bot tokens and the WhatsApp link with your agent, on your server.
 
 OMA links your own WhatsApp account as a linked device and replies in your **Message yourself** chat. This uses an unofficial bridge. Read the [WhatsApp limits](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/whatsapp) before you use it.
 
-1. On a screen you can scan with your phone, open **Settings → Channels → WhatsApp** and select **Link WhatsApp**.
+1. On a screen you can scan with your phone, open **Channels** and select **WhatsApp**. OMA shows a QR code.
 2. On your phone, open WhatsApp: **Settings** on iPhone, or the three-dot menu on Android. Tap **Linked devices → Link a device** and scan the QR code.
-3. When OMA confirms the link, select **Save connection**.
-4. Wait up to 30 seconds, select **Refresh status**, and look for **Connected**.
+3. Select **Save connection**, before or after you scan. OMA waits for WhatsApp to accept the scan, which takes up to 30 seconds, and then says **WhatsApp connected**.
+4. Look for the tick on WhatsApp's tile. If it isn't there yet, select **Refresh status**.
 5. In WhatsApp, start a chat with yourself (**Message yourself**) and send `Hello`.
 
-If the QR code expires, select **Link WhatsApp** again. If WhatsApp unlinked the device, select **Relink WhatsApp**.
+If the QR code expires, select **Show a new code**. If WhatsApp unlinked the device, select **Relink WhatsApp**.
 
 ## Connect Discord
 
@@ -40,7 +40,7 @@ You need a Discord server that you own or manage.
 5. In **Default Install Settings → Guild Install**, add the `bot` and `applications.commands` scopes. Select **View Channels**, **Send Messages**, **Read Message History**, **Embed Links** and **Attach Files**. Save, and copy the install link.
 6. Open the install link, select **Add to Server**, choose your server, and select **Continue → Authorize**.
 7. In the Discord app, open **User Settings → Advanced** and turn on **Developer Mode**. Right-click your profile and choose **Copy User ID**.
-8. In **Settings → Channels → Discord**, enter the **Discord bot token** and your ID in **Allowed Discord user IDs**. Select **Connect Discord**.
+8. In **Channels**, select **Discord** and enter the **Discord bot token** and your ID in **Allowed Discord user IDs**. Select **Connect Discord**.
 9. Select **Refresh status** and look for **Connected**. In Discord, open the member list of your server, select the bot, and choose **Message**. Send `Hello`.
 
 In a server channel, mention the bot, for example `@YourBot hello`. It usually replies in a thread. Give it **Create Public Threads** and **Send Messages in Threads** in that channel.
@@ -51,7 +51,7 @@ If the status says **Enable bot intents**, turn on both intents from step 2. If 
 
 1. Create a Slack app and get its two tokens, an `xapp-` app-level token and an `xoxb-` bot token. Follow [Create a Slack app](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack#create-a-slack-app-and-get-tokens).
 2. In Slack, select your profile picture, then **Profile → More (⋯) → Copy member ID**.
-3. In **Settings → Channels → Slack**, enter **App-Level Token (xapp-)**, **Bot User OAuth Token (xoxb-)** and your ID in **Allowed Slack member IDs**.
+3. In **Channels**, select **Slack** and enter the **App-Level Token** (`xapp-`), the **Bot User OAuth Token** (`xoxb-`) and your ID in **Allowed Slack member IDs**.
 4. Select **Connect Slack**. Wait up to 30 seconds, select **Refresh status**, and look for **Connected**.
 5. In Slack, open your app under **Apps → Messages** and send `Hello`.
 
@@ -59,7 +59,7 @@ If the app stays silent, check that `message.im` is listed under **Event Subscri
 
 ## Disconnect a channel
 
-Select **Disconnect** on a channel to stop it, for example **Disconnect Discord**. Select **Reconnect** to start it again with the saved setup. OMA checks for changes every 30 seconds.
+Select a connected channel and choose **Disconnect** to stop it, for example **Disconnect Discord**. Select **Reconnect** to start it again with the saved setup. OMA checks for changes every 30 seconds.
 
 To remove OMA from your WhatsApp account, use **Linked devices** in WhatsApp on your phone.
 
