@@ -76,21 +76,9 @@ export const objects = {
 export type ObjectName = keyof typeof objects;
 
 /** The agents' faces, each on its own colour. */
-export const crew = {
-  lead: { art: art("/design-system/crew/lead.webp", "987382d20b6e7344428ac64d05f699b7", true), tone: "lemon" },
-  researcher: { art: art("/design-system/crew/researcher.webp", "e8ac7320a3a09fb7e7b947c1786340d7", true), tone: "sky" },
-  seo: { art: art("/design-system/crew/seo.webp", "4cee76572cc36b31000ff7c510793839", true), tone: "sky" },
-  writer: { art: art("/design-system/crew/writer.webp", "3453d36afa83517bccf01f3455b6e8bb", true), tone: "mint" },
-  publisher: { art: art("/design-system/crew/publisher.webp", "8a3138e52536ff6a9968dcd7c0b92796", true), tone: "peach" },
-  outreach: { art: art("/design-system/crew/outreach.webp", "d11a46b6fa42ddcff84c2d35cd34b8a6", true), tone: "peach" },
-  social: { art: art("/design-system/crew/social.webp", "81585477b39f85931bef115096415a23", true), tone: "lemon" },
-  video: { art: art("/design-system/crew/video.webp", "a5c55a89787ef24aadc4630a02718ed7", true), tone: "lilac" },
-} satisfies Record<string, { art: Art; tone: HarborTone }>;
-export type CrewName = keyof typeof crew;
-
 /**
- * The agents as the handoff draws them on campaign cards: six bare mascots, cut from the frame's agent strip. Unlike
- * the crew faces they carry no colour of their own and stand without a frame (see `AgentTeam`).
+ * The agents as the handoff draws them on campaign cards: six bare mascots, cut from the frame's agent strip. They carry
+ * no colour of their own: bare on campaign cards (see `AgentTeam`), in a round grey well elsewhere (`CrewAvatar`).
  */
 export const agents = {
   blob: art("/design-system/agents/blob.webp", "figma:447:13684", true),
@@ -102,15 +90,6 @@ export const agents = {
   puff: art("/design-system/agents/puff.webp", "figma:1410:1290", true),
 } satisfies Record<string, Art>;
 export type AgentName = keyof typeof agents;
-
-/** Whole-body versions of some crew faces, for where an agent stands on its own. Faces without one use the round face. */
-export const figures = {
-  lead: art("/design-system/figures/lead.webp", "9b9a4d51f13198b787f024d6ac06b31b", true),
-  researcher: art("/design-system/figures/researcher.webp", "a00c538eba947eadc114d0fe9f250f0a", true),
-  social: art("/design-system/figures/social.webp", "6600344ef774e9b68f6e6c5fe175538e", true),
-  writer: art("/design-system/figures/writer.webp", "444bf8ade5294f56d1e170a783640489", true),
-  publisher: art("/design-system/figures/publisher.webp", "01317db3c52ae550e9219ace477abd62", true),
-} satisfies Partial<Record<CrewName, Art>>;
 
 /**
  * The chat apps people talk to OMA through, as the Channels map draws them: each app's mark in its colour (`on`), and

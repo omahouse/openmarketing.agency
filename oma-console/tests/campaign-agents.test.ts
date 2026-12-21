@@ -37,11 +37,13 @@ test("names the coordinator Team lead and other agents by role", () => {
   assert.equal(agentLabel("bil__seo-specialist", orchestrator), "SEO specialist");
 });
 
-test("gives each role its face by whole words, so a researcher isn't taken for search work", () => {
-  assert.equal(crewFace("Researcher"), "researcher");
-  assert.equal(crewFace("AI search specialist"), "seo");
-  assert.equal(crewFace("Partner outreach"), "outreach");
-  assert.equal(crewFace("Art director"), "video");
+test("gives each role its mascot by whole words, so a researcher isn't taken for search work", () => {
+  assert.equal(crewFace("Researcher"), "stone");
+  assert.equal(crewFace("AI search specialist"), "clover");
+  assert.equal(crewFace("Partner outreach"), "flower");
+  assert.equal(crewFace("Art director"), "flower");
+  assert.equal(crewFace("Founder Posts Orchestrator"), "blob");
+  assert.equal(crewFace("Founder Posts Writer"), "cloud");
 });
 
 test("orders the team the way work passes through it, with approval before publishing", () => {

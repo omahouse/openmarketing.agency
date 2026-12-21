@@ -1,8 +1,8 @@
 /** The design system's React parts. Its styles load globally from design-system.css. */
 
 export {
-  agents, crew, figures, findings, logos, mascots, messagingMarks, objects, scenes, type AgentName, type Art, type HarborTone,
-  type CrewName, type FindingArt, type MessagingApp, type ObjectName, type SceneName,
+  agents, findings, logos, mascots, messagingMarks, objects, scenes, type AgentName, type Art, type HarborTone,
+  type FindingArt, type MessagingApp, type ObjectName, type SceneName,
 } from "./art";
 export { ChannelChip, ChannelMark } from "./channel-chip";
 export { HarborWord } from "./harbor-word";

@@ -297,12 +297,15 @@ a.ds-step:hover { background: rgba(255, 255, 255, 0.85); color: var(--ds-ink); }
   width: var(--avatar-size, 30px);
   height: var(--avatar-size, 30px);
   overflow: hidden;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, var(--harbor-top) 0%, var(--harbor) 52%, var(--harbor-deep) 100%);
-  box-shadow: 0 0 0 2px #fff, 0 4px 8px -4px rgba(10, 37, 48, 0.35);
+  background: #f4f2ee;
+  box-shadow: 0 0 0 2px #fff;
 }
-.ds-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* A whole-body crew figure standing on the page, with a soft shadow under it. */
+/* The mascot fills about three quarters of its well, as in Settings → Agents. */
+.ds-avatar img { display: block; width: 73%; height: 73%; object-fit: contain; }
+/* An agent's mascot standing on the page, with a soft shadow under it. */
 .ds-figure { display: block; flex: none; width: auto; filter: drop-shadow(0 8px 6px rgba(10, 37, 48, 0.18)); }
 .ds-crew { display: inline-flex; flex: none; align-items: center; }
 .ds-crew > .ds-avatar + .ds-avatar { margin-left: calc(var(--avatar-size, 30px) * -0.26); }

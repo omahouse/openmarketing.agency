@@ -4,29 +4,33 @@ import type { CSSProperties } from "react";
 
 import { cn } from "@/lib/utils";
 
-import { agents, crew, figures, type AgentName, type CrewName } from "./art";
+import { agents, type AgentName } from "./art";
 
-const faces = Object.keys(crew) as CrewName[];
-
-// The first pattern that matches a role names its face.
-const roleFaces: [RegExp, CrewName][] = [
-  [/lead|orchestrat|manager of/i, "lead"],
-  [/video|film|design|creative|visual|\bart\b/i, "video"],
-  [/social|community/i, "social"],
-  [/outreach|\bpr\b|partner|link build|backlink/i, "outreach"],
+// The mascot each kind of agent takes. The lead is always the blob; anything unknown takes a steady pick of the rest.
+const agentKinds: [RegExp, AgentName][] = [
+  [/lead|orchestrat|coordinat|manager of/i, "blob"],
+  [/research|scout|analy|insight|monitor|listen/i, "stone"],
+  [/writ|copy|content|editor|blog|pitch/i, "cloud"],
+  [/publish|schedul|distribut|send/i, "ball"],
   // Whole words, so a "researcher" is not mistaken for search work.
-  [/seo|\bsearch|\bgeo\b|technical|audit|optimi[sz]/i, "seo"],
-  [/writ|copy|content|editor|blog/i, "writer"],
-  [/publish|schedul|distribut/i, "publisher"],
-  [/research|analy|insight/i, "researcher"],
+  [/seo|\bsearch|\bgeo\b|technical|audit|optimi[sz]/i, "clover"],
+  [/outreach|\bpr\b|partner|link|social|community|video|film|design|creative|visual|\bart\b/i, "flower"],
 ];
+const agentOrder = Object.keys(agents) as AgentName[];
+const kindOf = (role: string) => {
+  const last = role.trim().split(/[\s_-]+/).at(-1) ?? role;
+  return (agentKinds.find(([pattern]) => pattern.test(last)) ?? agentKinds.find(([pattern]) => pattern.test(role)))?.[1];
+};
 
-/** The face for an agent role, such as "SEO specialist". Unknown roles always get the same face as before. */
-export function crewFace(role: string): CrewName {
-  const known = roleFaces.find(([pattern]) => pattern.test(role));
-  if (known) return known[1];
+/**
+ * The mascot for an agent role, such as "SEO specialist", the same one a campaign's Agents page gives it. A role is
+ * judged by its last word first, so an "outreach researcher" is a researcher. Unknown roles always get the same one.
+ */
+export function crewFace(role: string): AgentName {
+  const known = kindOf(role);
+  if (known) return known;
   const hash = [...role].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7);
-  return faces[hash % faces.length];
+  return agentOrder[hash % agentOrder.length];
 }
 
 const acronyms = /\b(seo|geo|pr|ai|ux|ui|cms|crm)\b/gi;
@@ -36,26 +40,24 @@ export function roleLabel(role: string) {
   return role.replace(acronyms, (word) => word.toUpperCase());
 }
 
+/** An agent as its mascot in a round grey well, as Settings and a campaign's Agents page draw it. */
 export function CrewAvatar({ role, size = 30, className, title }: { role: string; size?: number; className?: string; title?: string }) {
-  const face = crew[crewFace(role)];
+  const face = agents[crewFace(role)];
   return (
-    <span className={cn("ds-avatar", className)} data-tint={face.tone} title={title ?? roleLabel(role)}
+    <span className={cn("ds-avatar", className)} title={title ?? roleLabel(role)}
       style={{ "--avatar-size": `${size}px` } as CSSProperties}>
       {/* Small decorative pictures from public/; next/image would add nothing here. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={face.art.src ?? undefined} alt="" />
+      <img src={face.src ?? undefined} alt="" />
     </span>
   );
 }
 
-/** An agent's whole-body figure, or its round face when it has none. */
+/** An agent's mascot standing on its own, without the well. */
 export function CrewFigure({ role, height, className }: { role: string; height: number; className?: string }) {
-  const name = crewFace(role);
-  const figure = (figures as Partial<Record<CrewName, { src: string | null }>>)[name];
-  if (!figure?.src) return <CrewAvatar role={role} size={Math.round(height * 0.8)} className={className} title="" />;
   // A decorative picture from public/; next/image would add nothing here.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className={cn("ds-figure", className)} src={figure.src} alt="" style={{ height }} />;
+  return <img className={cn("ds-figure", className)} src={agents[crewFace(role)].src ?? undefined} alt="" style={{ height }} />;
 }
 
 /** A team as overlapping faces. Pass roles with the lead first. */
@@ -68,17 +70,6 @@ export function CrewStack({ roles, size = 30, label }: { roles: string[]; size?:
   );
 }
 
-// The mascot each kind of agent takes. The lead is always the blob; anything unknown takes the first one still free.
-const agentKinds: [RegExp, AgentName][] = [
-  [/lead|orchestrat|coordinat/i, "blob"],
-  [/research|scout|analy|insight|monitor|listen/i, "stone"],
-  [/writ|copy|content|editor|blog|pitch/i, "cloud"],
-  [/publish|schedul|distribut|send/i, "ball"],
-  [/seo|\bsearch|\bgeo\b|technical|audit|optimi[sz]/i, "clover"],
-  [/outreach|\bpr\b|partner|link|social|community|video|design|creative/i, "flower"],
-];
-const agentOrder = Object.keys(agents) as AgentName[];
-
 /**
  * A campaign's agents as mascots, the lead first, no two alike. A role is judged by its last word first, so an
  * "outreach researcher" is a researcher and a "pitch writer" a writer, then by the whole of it.
@@ -86,9 +77,7 @@ const agentOrder = Object.keys(agents) as AgentName[];
 export function teamAgents(team: { role: string; lead: boolean }[]): AgentName[] {
   const taken = new Set<AgentName>();
   return team.map(({ role, lead }) => {
-    const last = role.trim().split(/[\s_-]+/).at(-1) ?? role;
-    const kind = lead ? "blob"
-      : (agentKinds.find(([pattern]) => pattern.test(last)) ?? agentKinds.find(([pattern]) => pattern.test(role)))?.[1];
+    const kind = lead ? "blob" : kindOf(role);
     const name = kind && !taken.has(kind) ? kind : agentOrder.find((other) => !taken.has(other)) ?? agentOrder[0];
     taken.add(name);
     return name;
