@@ -132,7 +132,7 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
   onDone: (message: string) => void;
 }) {
   const { campaignId, publication } = entry;
-  const { id, revision, status, scheduleVersion, content, rationale, checks } = publication;
+  const { id, revision, status, scheduleVersion, content, rationale } = publication;
   // The browser's minute, once the page runs there; times that depend on it wait for it.
   const now = useNow();
   const [why, setWhy] = useState(false);
@@ -231,11 +231,10 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     {editable && <p className="ap-hint"><Pencil size={13} strokeWidth={2.4} aria-hidden="true" />Click the text to correct it</p>}
     <NativePreview item={shown} edit={editable ? { setText, setTitle } : undefined} />
 
-    {(checks.length > 0 || budget || titles) && <div className="nchecks" aria-label="Checks">
+    {(budget || titles) && <div className="nchecks" aria-label="Length">
       {budget && <span className="nck" data-bad={budget.over || undefined}>
         {numbers.format(budget.used)} / {numbers.format(budget.limit)} characters</span>}
       {titles && <span className="nck" data-bad={titles.over || undefined}>Title {titles.used} / {titles.limit}</span>}
-      {checks.map((check) => <span className="nck" key={check}><Check size={13} strokeWidth={3} aria-hidden="true" />{check}</span>)}
     </div>}
     {budget?.over && <p role="status" className="ds-problem">
       {platformName(publication.platform)} allows {numbers.format(budget.limit)} characters and this is {numbers.format(budget.used)}.

@@ -220,7 +220,7 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   assert.match(html, /<b>Responder<\/b>/, "and which agent wrote it");
   assert.match(html, /aria-label="Preview on X"/);
   assert.match(html, /<span class="nck">43 \/ 280 characters<\/span>/, "X counts a link as 23 characters");
-  assert.match(html, /<span class="nck"><svg[^]*?<\/svg>Says it’s our account<\/span>/);
+  assert.doesNotMatch(html, /Says it’s our account/, "the review leaves out OMA's checks");
   assert.match(html, />Why this one\?<\/button>/);
   assert.match(html, /href="\/campaigns\/launch\/drafts\/x1\?from=approvals"><svg[^]*?<\/svg>Edit<\/a>/);
   assert.match(html, /aria-expanded="false"><svg[^]*?<\/svg>Ask for changes<\/button>/);
