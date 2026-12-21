@@ -35,7 +35,7 @@
 
 ## 💡 Why we built Open Marketing Agency
 
-Building a product and marketing it are two full-time jobs. Most small teams only have people for the first one.
+Building a product and marketing it are two full-time jobs. Most small teams and solopreneurs only have time and resource for the first one.
 
 The usual options did not fit us. An agency is expensive, and you cannot see how it does the work. Marketing tools help you write a post when you ask, but you still decide what to write, where to post it, when to post it, and whether it worked.
 
