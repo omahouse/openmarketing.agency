@@ -24,7 +24,7 @@ time_to_signal: The existing-listing check and the first five listings in Approv
 requires:
   - {channel: directories, mode: write, fallback: none, note: "The catalog's directories and the ones the web search finds: the publisher submits through a directory's own API route where OMA has one, and fills its submit form in the agent browser everywhere else, with one account OMA keeps for each directory on the brand's inbox."}
   - {channel: inbox, mode: read, fallback: none, note: "The brand's Gmail, connected once in Campaign → Tools (an address on the product's own domain is best), or an IMAP inbox saved once: sign-up confirmations, one-time codes, password resets and editors' mail."}
-  - {channel: github, mode: write, fallback: none, optional: true, note: "The repository that deploys the product site: one pull request with every badge the badge directories ask for (when the owner's badge choice is GitHub, which adds it to the campaign's tools), and, only when the site serves no images, one with the listing images; both saved for approval."}
+  - {channel: github, mode: write, fallback: assisted, note: "The repository that deploys the product site, in the campaign's tools from the start like the inbox: one pull request with every badge the badge directories ask for, a change a directory needs on the site (such as letting its preview frame the page), and, only when the site serves no images, one with the listing images; each saved for approval. Without it, the owner adds each badge from its listing's card."}
   - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups by referring host, for the weekly report."}
 
 roster:
