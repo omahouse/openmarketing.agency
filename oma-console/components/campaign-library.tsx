@@ -8,7 +8,7 @@ import { ArrowRight, Bot, ClipboardList, Info, Link2 } from "lucide-react";
 
 import type { changeCampaignRunAction } from "@/app/actions/workspace";
 import { campaignWord } from "@/app/onboarding/campaign-look";
-import { CrewStack, Cushion } from "@/components/design-system";
+import { Cushion, agents as mascots, teamAgents } from "@/components/design-system";
 import { OmaIcon } from "@/components/oma-icons";
 import { OnboardingBanner } from "@/components/onboarding-banner";
 import { SearchField } from "@/components/search-field";
@@ -98,7 +98,7 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
                 {tabs.map(({ id, label, count }) => (
                   <button key={id} type="button" role="tab" aria-selected={filter === id} aria-controls="campaign-cards"
                     data-empty={count === 0 || undefined} onClick={() => setFilter(id)}>
-                    {label} {count}
+                    {label}<span className="camp-count">{count}</span>
                   </button>
                 ))}
               </div>
@@ -149,6 +149,17 @@ export function draftCampaigns(progress: OnboardingProgress | undefined) {
   return drafts;
 }
 
+/** The campaign's first three agents as their mascots, overlapping, as the design draws a card's team. */
+function MascotStack({ team }: { team: string[] }) {
+  const faces = teamAgents(team.map((role, index) => ({ role, lead: index === 0 && /lead|orchestr/i.test(role) })));
+  return (
+    <span className="camp-mascots" role="img" aria-label={team.join(", ")} title={team.join(", ")}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- mascots from public/ */}
+      {faces.slice(0, 3).map((face, index) => <img key={index} src={mascots[face].src ?? undefined} alt="" width={26} height={26} />)}
+    </span>
+  );
+}
+
 function CampaignCard({ campaign, changeRun, draft }: { campaign: SavedCampaignSummary; changeRun?: ChangeRun; draft?: Draft }) {
   const { id, name, description, notice, agentCount, team, channels = [], status, kanban } = campaign;
   const tone = campaignTone(campaign);
@@ -182,7 +193,7 @@ function CampaignCard({ campaign, changeRun, draft }: { campaign: SavedCampaignS
             </div>
             <div className="camp-group">
               <span className="camp-label">AGENTS</span>
-              {team?.length ? <span className="camp-team"><CrewStack roles={team.slice(0, 3)} label={team.join(", ")} />
+              {team?.length ? <span className="camp-team"><MascotStack team={team} />
                 <span className="sr-only">{team.length} {team.length === 1 ? "agent" : "agents"}</span></span>
                 : <span className="camp-crew">{agentCount === 0 ? "No agents yet" : `${agentCount} ${agentCount === 1 ? "agent" : "agents"}`}</span>}
             </div>

@@ -36,15 +36,20 @@
 .camp-page > .onboarding-banner, .camp-page > .campaign-setup { margin-top: 24px; }
 
 .camp-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
-.camp-tabs { display: flex; }
-.camp-tabs button {
-  height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: #6e6e74; font: inherit;
-  font-size: 14px; font-weight: 500; cursor: pointer;
+/* Filters: segments in the warm pressed track the campaign page's tabs use, the open one raised in white. */
+.camp-tabs {
+  display: inline-flex; gap: 2px; padding: 4px; border-radius: 14px; background: #f4f2ee;
+  box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
 }
-.camp-tabs button[aria-selected="true"] { border-bottom-color: #276392; color: #18181b; }
-.camp-tabs button[data-empty]:not([aria-selected="true"]) { opacity: 0.4; }
-.camp-tabs button:hover { color: #18181b; }
-.camp-tabs button:focus-visible { outline: 2px solid #276392; outline-offset: -2px; border-radius: 6px; }
+.camp-tabs button {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border: 0; border-radius: 10px; background: none;
+  color: #6b7680; font: inherit; font-size: 13px; font-weight: 500; line-height: 16px; white-space: nowrap; cursor: pointer;
+}
+.camp-tabs button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px #1a1a2114; color: #14232e; font-weight: 600; }
+.camp-tabs button:hover { color: #14232e; }
+.camp-tabs button:focus-visible { outline: 2px solid #276392; outline-offset: 1px; }
+.camp-count { padding: 1px 6px; border-radius: 99px; background: #efece6; color: #6b7680; font-size: 11px; font-weight: 600; line-height: 13px; }
+.camp-tabs button[aria-selected="true"] .camp-count { background: #14232e; color: #fff; }
 /* The shared search field (SearchField), at the design's width. */
 .camp-search { flex: none; width: 223px; }
 
@@ -103,6 +108,9 @@
 .camp-channels img { width: 24px; height: 24px; border-radius: 6px; }
 .camp-slot { width: 24px; height: 24px; box-sizing: border-box; border: 1px dashed #bfbab2; border-radius: 7px; background: #efece6; }
 .camp-team { display: inline-flex; align-items: center; min-height: 28px; }
+.camp-mascots { display: inline-flex; align-items: center; }
+.camp-mascots img { width: 26px; height: 26px; object-fit: contain; filter: drop-shadow(0 2px 2px #1b1b2224); }
+.camp-mascots img + img { margin-left: -5px; }
 .camp-crew, .camp-note { color: #6e6e73; font-size: 12px; }
 
 /* Where it stands, at the card's foot. */

@@ -75,15 +75,16 @@ test("shows a campaign's crew as its agents' faces and a count", () => {
   const html = renderLibrary({
     saved: [{ ...summary, id: "authority", name: "Authority", agentCount: 3, team: ["Team lead", "Outreach researcher", "Publisher"] }],
   });
-  assert.match(html, /<span class="camp-team"><span class="ds-crew"[^>]*role="img" aria-label="Team lead, Outreach researcher, Publisher"/);
-  assert.equal(html.match(/class="ds-avatar"/g)?.length, 3);
+  assert.match(html, /<span class="camp-team"><span class="camp-mascots" role="img" aria-label="Team lead, Outreach researcher, Publisher"/);
+  // The lead is the blob; the others take their own mascots.
+  assert.deepEqual([...html.matchAll(/<img src="\/design-system\/agents\/(\w+)\.webp"/g)].map(([, face]) => face), ["blob", "stone", "ball"]);
   assert.match(html, /<span class="sr-only">3 agents<\/span><\/span>/);
   assert.doesNotMatch(html, /<details|Team lead, Outreach researcher \+1/);
 
   const bigger = renderLibrary({
     saved: [{ ...summary, id: "content", name: "Content", agentCount: 5, team: ["Team lead", "Researcher", "Writer", "GEO analyst", "Publisher"] }],
   });
-  assert.equal(bigger.match(/class="ds-avatar"/g)?.length, 3);
+  assert.equal(bigger.match(/<img src="\/design-system\/agents\//g)?.length, 3, "three mascots at most");
   assert.match(bigger, /<span class="sr-only">5 agents<\/span>/);
 });
 
@@ -111,7 +112,7 @@ test("filters by running and paused, and resumes a paused campaign", () => {
       { ...summary, id: "c", name: "C", status: "Draft", installed: false },
     ],
   });
-  assert.match(html, /aria-selected="true"[^>]*>My campaign 3<\/button>.*>Running 1<\/button>.*>Paused 2<\/button>/);
+  assert.match(html, /aria-selected="true"[^>]*>My campaign<span class="camp-count">3<\/span><\/button>.*>Running<span class="camp-count">1<\/span><\/button>.*>Paused<span class="camp-count">2<\/span><\/button>/);
   assert.match(html, /name="revision" value="r2".*name="state" value="resumed".*Resume<svg[^]*?<\/svg><\/button>/);
   assert.match(html, />No tasks yet</);
   // Without a configuration revision the card can't change the run state; it only opens.
