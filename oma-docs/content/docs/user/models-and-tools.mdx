@@ -72,17 +72,17 @@ OMA does not connect a tool by itself. If an account is already connected in ano
 
 ## Add your own MCP servers
 
-Use **Settings → External MCP** to add your own MCP server.
+Use **Settings → External MCP** to add your own MCP server. Your servers show as sockets round OMA's face; an empty socket or **Add a service** opens the form.
 
 1. Enter a **Name**. This name shows in each campaign's tool list.
 2. Enter the **MCP URL**. It must be a public HTTPS address on port 443, with no query string or password in it.
-3. Under **Authentication**, choose headers (an API key or token, or none) or OAuth sign-in with the service.
-4. Select **Add External MCP**. For OAuth, then select **Authorize**.
-5. Select **Test discovery** to check the server. This lists its tools and never calls one.
+3. Under **How it signs in**, choose **API key or none** (add a header with **Add header** if it needs one) or **Sign in with OAuth**.
+4. Select **Add service**. For OAuth, then select **Sign in** on its socket.
+5. Select **Test it** to check the server. This lists its tools and never calls one.
 
-The default agent gets every External MCP you add. To give one to a campaign, choose it by name in the campaign's **Setup → Connections**.
+Hover a socket to see whether the server works and how many tools it has. The default agent gets every External MCP you add. To give one to a campaign, choose it by name in the campaign's **Setup → Connections**.
 
-Select **Revoke** to remove a server. Campaigns that use it lose access.
+Select **Manage**, then **Revoke**, to remove a server. Campaigns that use it lose access.
 
 <Callout type="warn">
 Agents can call an External MCP's tools with the permissions of the account behind it. Writes through an MCP server do not go through OMA's publication approval.
