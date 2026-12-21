@@ -35,8 +35,6 @@ const widgets = {
 export type WidgetName = keyof typeof widgets;
 export const widgetNames = Object.keys(widgets) as WidgetName[];
 
-/** Widgets whose pictures load from the Console's own address. */
-const loadsConsolePictures = new Set<WidgetName>(["assets"]);
 
 export function widgetUri(name: WidgetName) {
   return `ui://oma/${name}`;
@@ -61,13 +59,17 @@ export function consoleOrigin(env: Record<string, string | undefined> = process.
   return url && (url.protocol === "https:" || url.protocol === "http:") ? url.origin : undefined;
 }
 
-/** The resource's `_meta.ui`: a visible border, and the Console origin as the one resource domain where pictures load. */
-export function widgetResourceMeta(name: WidgetName, config: Pick<WidgetConfig, "consoleOrigin">) {
-  const pictures = loadsConsolePictures.has(name) && config.consoleOrigin;
+/**
+ * The resource's `_meta.ui`: a visible border, and the Console origin as the one resource domain. Widgets load the
+ * Console's own pictures and fonts from it (platform tiles under `/design-system/`, asset previews), as the Console's
+ * screens do; without OMA_APP_URL they draw without them.
+ */
+export function widgetResourceMeta(_name: WidgetName, config: Pick<WidgetConfig, "consoleOrigin">) {
+  const origin = config.consoleOrigin;
   return {
     ui: {
       prefersBorder: true,
-      ...(pictures && { csp: { connectDomains: [], resourceDomains: [config.consoleOrigin], frameDomains: [], baseUriDomains: [] } }),
+      ...(origin && { csp: { connectDomains: [], resourceDomains: [origin], frameDomains: [], baseUriDomains: [] } }),
     },
   };
 }
