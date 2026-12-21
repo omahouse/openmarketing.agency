@@ -23,6 +23,7 @@ import { draftPlace, threadBreak } from "@/lib/draft-identity";
 import { platformName, sentListing } from "@/lib/publication-labels";
 
 import { approvedLine, approvesOnCard, blockedLine, cardState, cardWhen, fixLabel, isSubmission, type Row } from "./queue";
+import { TaskAnswer } from "./task-answer";
 
 const stateWords = { approval: "Needs approval", blocked: "Blocked", ready: "Ready to post", linked: "" } as const;
 const statusWords: Partial<Record<string, string>> = { approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out" };
@@ -82,7 +83,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
   const direct = item !== null && now !== null && state === "approval" && approvesOnCard(item, now) && !budget?.over;
 
   function open(event: MouseEvent | KeyboardEvent) {
-    if ((event.target as Element).closest("a, button, input, textarea, select, [role='dialog']")) return;
+    if ((event.target as Element).closest("a, button, input, textarea, select, label, form, [role='dialog']")) return;
     if (event.type === "keydown" && (event as KeyboardEvent).key !== "Enter" && (event as KeyboardEvent).key !== " ") return;
     event.preventDefault();
     (onAsk ?? onOpen)();
@@ -117,6 +118,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
         ? <div className="apx-task"><h3>{row.task.title}</h3></div>
         : <div className="apx-preview"><NativePreview item={shown!} /></div>}
       {note}
+      {row.type === "task" && <TaskAnswer task={row.task} onDone={onDone} />}
       <footer className="apx-foot">
         {when && <><Clock size={13} strokeWidth={1.8} aria-hidden="true" /><span suppressHydrationWarning>{when}</span></>}
         <span className="apx-buttons">

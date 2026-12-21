@@ -122,6 +122,28 @@
 }
 .apx-note > svg { flex: none; margin-top: 1px; }
 .apx-note[data-tone="red"] { background: #fdeeee; color: #c4272d; }
+/* Answering a blocked task on its card: the offered answers as soft pills, then one field with a round send button. */
+.apx-answer { display: flex; flex-direction: column; gap: 8px; }
+.apx-answer > .ds-problem { margin: 0; font-size: 12px; }
+.apx-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.apx-choice {
+  padding: 6px 12px; border: 1px solid #e8e4dc; border-radius: 999px; background: #fff; color: #14232e;
+  font: inherit; font-size: 12px; font-weight: 600; line-height: 16px; text-align: left; cursor: pointer;
+}
+.apx-choice:hover { border-color: #d6d1c7; background: #f7f5f1; }
+.apx-choice:disabled { cursor: default; opacity: 0.55; }
+.apx-say {
+  display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid #e8e4dc; border-radius: 12px; background: #fff;
+}
+.apx-say:focus-within { border-color: #c9d6e2; box-shadow: 0 0 0 3px #eef3f8; }
+.apx-say input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; outline: none; background: transparent; color: #14232e; font: inherit; font-size: 13px; }
+.apx-say input::placeholder { color: #9aa3aa; }
+.apx-say button {
+  display: grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--apx-ink); color: #fff; cursor: pointer;
+}
+.apx-say button:disabled { cursor: default; opacity: 0.35; }
+.apx-answer .bqf { gap: 10px; }
 .apx-foot { display: flex; align-items: center; gap: 6px; min-width: 0; color: #9aa3aa; }
 .apx-foot > svg { flex: none; }
 .apx-foot > span:not(.apx-buttons) { flex: 1 0 0; min-width: 0; overflow: hidden; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }

@@ -97,6 +97,13 @@ test("puts blockers on the board as red cards, oldest first, and answers a task 
   assert.match(board, /Pick a logo for t1[^]*X refused the post: it repeats an earlier one\./, "oldest first: the task stopped before the post failed");
   assert.match(board, />Answer<\/button>[^]*>See what happened<\/button>/, "each card's button names what fixes it");
   assert.doesNotMatch(board, /role="dialog"/, "nothing opens until the reviewer picks it");
+  // The card takes the answer itself: the offered answers as buttons, then a field for the person's own.
+  assert.match(board, new RegExp(/<div class="apx-answer"><div class="apx-choices" role="group" aria-label="Answers the agent offered">/.source
+    + /<button type="button" class="apx-choice">Use the blue logo<\/button><button type="button" class="apx-choice">Use the green logo<\/button>/.source));
+  assert.match(board, /<form class="apx-say">[^]*?placeholder="Or type your own answer…"[^]*?aria-label="Send the answer" disabled=""/);
+  const open = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [blockedTask("t4", "2035-01-01T06:00:00+00:00", [])] } }));
+  assert.match(open, /placeholder="Type your answer…"/, "a question with no answers offered gets a field");
+  assert.doesNotMatch(open, /apx-choices/);
 
   // The task opened from its link: its question, and each answer as a card to choose.
   const html = render(createElement(ApprovalQueue, { groups, blocked, focusTask: "campaign-launch/t1" }));
