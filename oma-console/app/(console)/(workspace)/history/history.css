@@ -1,85 +1,121 @@
-/* History on the kit: the Calendar's heading and campaign pills, then one white card per day with a row per event. */
+/*
+ * History, drawn like the Approvals board: the same title with its sidebar icon, what to show as tabs with the
+ * campaign and who did it at the right, then a white card per day with a row per event.
+ */
 
 .history-page {
-  display: grid;
-  gap: 18px;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 980px;
-  margin-inline: auto;
-  padding: 40px 48px 72px;
-  color: var(--ds-ink);
-  line-height: normal;
+  --history-ink: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%);
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1029px; margin-inline: auto;
+  padding: 56px 49px 72px; color: #14232e; font-family: var(--font); line-height: normal;
 }
 
-.history-heading h1 { margin: 0; font-family: var(--ds-display); font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
-.history-heading p { margin: 8px 0 0; color: var(--ds-muted); font-size: 16px; }
-
-/* Filters: one labelled box each (Campaign, Done by, Show), so two groups never read as one row of pills. */
-.history-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; }
-.history-filter { display: grid; gap: 6px; min-width: 0; }
-.history-filter > span { color: var(--ds-muted); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.history-filter select.ds-input { width: auto; min-width: 200px; max-width: min(80vw, 300px); height: 40px; }
-/* A segmented control: the choices sit in one well, the chosen one raised in white. */
-.history-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--ds-well); box-shadow: var(--harbor-well-shadow); }
-.history-seg button {
-  display: inline-flex;
-  align-items: center;
-  height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ds-body);
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 800;
-  cursor: pointer;
+.history-heading { display: flex; flex-direction: column; gap: 4px; }
+.history-heading h1 {
+  display: flex; align-items: center; gap: 8px; margin: 0; color: #1f1f1f; font-size: 22px; font-weight: 500; letter-spacing: -0.015em;
 }
-.history-seg button:hover { color: var(--ds-ink); }
-.history-seg button[aria-pressed="true"] {
-  background: #fff;
-  box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.06), 0 4px 8px -6px rgba(10, 37, 48, 0.3), 0 0 0 1px rgba(10, 37, 48, 0.06);
-  color: var(--ds-ink);
+.history-heading p { margin: 0; color: #6e6e74; font-size: 16px; line-height: 20px; }
+
+/* What to show as tabs under a hairline; the campaign and who did it at the right. */
+.history-filters {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px;
+  border-bottom: 1px solid #ece9e4;
 }
-.history-seg button:focus-visible { outline: 2px solid var(--ds-link); outline-offset: 2px; }
+.history-filter { display: flex; min-width: 0; }
+.history-show .history-seg { display: flex; }
+.history-show button {
+  height: 40px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: #6e6e74;
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.history-show button[aria-pressed="true"] { border-bottom-color: #276392; color: #18181b; }
+.history-show button:hover { color: #18181b; }
+.history-show button:focus-visible { outline: 2px solid #276392; outline-offset: -2px; border-radius: 6px; }
+.history-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-bottom: 6px; }
+/* The campaign filter: its name and a chevron, with the native select laid over them to choose. */
+.history-campaign {
+  position: relative; align-items: center; gap: 6px; height: 32px; color: #14232e; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.history-campaign-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-campaign select.ds-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; opacity: 0; font: inherit; cursor: pointer;
+}
+.history-campaign > svg:last-child { color: #6b7680; }
+.history-campaign:focus-within { outline: 2px solid #276392; outline-offset: 2px; border-radius: 6px; }
+/* Who did it: a warm well with the chosen one raised in white. */
+.history-who .history-seg {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: #f4f2ee;
+  box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
+}
+.history-who button {
+  display: inline-flex; align-items: center; height: 27px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: #6e6e74;
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.history-who button[aria-pressed="true"] { background: #fff; color: #18181b; box-shadow: 0 1px 2px #1b1b220f, 0 2px 6px #1b1b2214; }
+.history-who button:focus-visible { outline: 2px solid #276392; outline-offset: 1px; }
 
-.history-note, .history-empty, .history-notice { margin: 0; color: var(--ds-muted); font-size: 14.5px; }
-.history-notice { color: var(--ds-ink); font-weight: 700; }
-.history-empty { padding: 28px 0; font-size: 16px; text-align: center; }
+.history-note, .history-empty { margin: 0; color: #6e6e74; font-size: 14px; }
+.history-notice {
+  display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 12px; background: #e3f2e7; color: #245a40;
+  font-size: 13.5px; font-weight: 600;
+}
+.history-notice svg { flex: none; color: #2f7a45; }
+.history-empty { padding: 40px 0; text-align: center; }
 
-.history-day { display: grid; gap: 8px; }
-.history-day h2 { margin: 6px 0 0; color: var(--ds-muted); font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+/* A day: its name and count, then one white card of rows. */
+.history-day { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.history-day h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: #14232e; font-size: 14px; font-weight: 600; }
+.history-day h2 em {
+  padding: 1px 7px; border-radius: 999px; background: #f4f2ee; color: #6b7680; font-size: 11px; font-style: normal; font-weight: 600;
+}
 .history-day ol {
-  display: grid;
-  margin: 0;
-  padding: 4px 0;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.07), 0 10px 24px -18px rgba(10, 37, 48, 0.35);
-  list-style: none;
+  display: flex; flex-direction: column; margin: 0; padding: 0 16px; border: 1px solid #ece9e4; border-radius: 14px; background: #fff;
+  box-shadow: 0 1px 2px #1b1b220f; list-style: none;
 }
 
-.history-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 18px; }
-.history-row + .history-row { border-top: 1px solid rgba(10, 37, 48, 0.07); }
-.history-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ds-well); color: var(--ds-body); }
-.history-icon svg { width: 17px; height: 17px; stroke-width: 2.3; }
-.history-row[data-tone="good"] .history-icon { background: #e3f4ea; color: #1b7a43; }
-.history-row[data-tone="bad"] .history-icon { background: #fbe7e4; color: #b3261e; }
-.history-text { display: grid; gap: 3px; min-width: 0; }
+.history-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 0; }
+.history-row + .history-row { border-top: 1px solid #f1eee9; }
+/* The platform's tile, with a badge for what happened: green when it went out, red when it didn't, grey otherwise. */
+.history-icon {
+  position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 36px;
+  border: 1px solid #ece9e4; border-radius: 10px; background: #fff; color: #46576b;
+}
+.history-badge {
+  position: absolute; right: -5px; bottom: -5px; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+  border: 2px solid #fff; border-radius: 50%; background: #8a96a3; color: #fff;
+}
+.history-badge svg { width: 10px; height: 10px; stroke-width: 2.6; }
+.history-row[data-tone="good"] .history-badge { background: #3f9a5c; }
+.history-row[data-tone="bad"] .history-badge { background: #c4272d; }
+.history-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-top: 1px; }
 .history-text p { margin: 0; overflow-wrap: anywhere; }
-.history-text > p:first-child { color: var(--ds-body); font-size: 15.5px; line-height: 1.4; }
-.history-text b { color: var(--ds-ink); font-weight: 800; }
-.history-detail { color: var(--ds-body); font-size: 14px; line-height: 1.45; display: -webkit-box; overflow: hidden;
-  -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.history-meta { color: var(--ds-muted); font-size: 13px; font-weight: 700; }
-.history-text > .ds-oma-note { margin: 2px 0; }
-.history-act { display: flex; align-items: center; gap: 8px; }
-.history-more { justify-self: center; }
+.history-text > p:first-child { color: #3e4d53; font-size: 14px; line-height: 1.45; }
+.history-text b { color: #14232e; font-weight: 600; }
+.history-detail {
+  display: -webkit-box; overflow: hidden; color: #6b7680; font-size: 13px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.history-detail a { color: #1f6f82; font-weight: 600; }
+.history-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #9aa3aa; font-size: 12px; }
+.history-dot { flex: none; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: var(--harbor-dot, #aea28c); }
+.history-text > .ds-oma-note { margin: 4px 0 2px; }
+.history-act { display: flex; align-items: center; gap: 8px; padding-top: 2px; }
+
+/* The row's one action and Show older: flat buttons like the Approvals cards'. */
+.history-btn {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border: 0;
+  border-radius: 8px; background: #f7f5f1; color: #14232e; font: inherit; font-size: 13px; font-weight: 500; text-decoration: none;
+  white-space: nowrap; cursor: pointer;
+}
+.history-btn svg { width: 14px; height: 14px; }
+.history-btn:hover:not(:disabled) { background: #efece6; }
+.history-btn[data-tone="ink"] { background: var(--history-ink); color: #fff; filter: drop-shadow(0 3px 4px #1f334038); }
+.history-btn[data-tone="ink"]:hover { background: var(--history-ink); filter: drop-shadow(0 3px 4px #1f334038) brightness(1.15); }
+.history-btn:disabled { cursor: default; opacity: 0.55; }
+.history-btn:focus-visible { outline: 2px solid #276392; outline-offset: 2px; }
+.history-more { align-self: center; margin-top: 8px; }
 
 @media (max-width: 720px) {
-  .history-page { padding: 24px 16px 56px; }
-  .history-heading h1 { font-size: 34px; }
-  .history-row { grid-template-columns: 30px minmax(0, 1fr); }
+  .history-page { padding: 28px 18px 56px; }
+  .history-filters { align-items: flex-start; }
+  .history-tools { width: 100%; }
+  .history-row { grid-template-columns: 36px minmax(0, 1fr); }
   .history-act { grid-column: 2; }
 }
