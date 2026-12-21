@@ -85,10 +85,11 @@ const thumbnailOf = (paths: string[]) => paths.filter((path) => imageFile.test(p
 
 export type AssetLibrary = { assets: LibraryAsset[]; campaigns: { id: string; name: string }[]; error?: string };
 
-export async function loadAssetLibrary(): Promise<AssetLibrary> {
+/** Every asset agents made, or only one campaign's when it is named, as the campaign's Assets tab lists them. */
+export async function loadAssetLibrary(campaign?: string): Promise<AssetLibrary> {
   let previews: Preview[];
   try {
-    previews = await listPreviews();
+    previews = await listPreviews(campaign);
   } catch (error) {
     if (error instanceof WorkspaceRequestError) return { assets: [], campaigns: [], error: error.message };
     throw error;

@@ -10,6 +10,7 @@ import { campaignWord } from "@/app/onboarding/campaign-look";
 import { campaignTone } from "@/lib/campaign-tone";
 import { CampaignDetail } from "@/components/campaign-detail";
 import { CampaignInstructions } from "@/components/campaign-instructions";
+import { CampaignAssets } from "@/components/campaign-assets";
 import { CampaignOverviewPanel } from "@/components/campaign-overview";
 import { CampaignAgentsPanel } from "@/components/campaign-agents";
 import { CampaignPlan } from "@/components/campaign-plan";
@@ -22,6 +23,8 @@ import { listingAsk, publicationIssues, unseenBlockers, waitingForYou } from "@/
 import { appLoginProblem, needsAppLogin, needsBadgeChoice, needsConnectStep, unconnectedTools } from "@/lib/campaign-tools-view";
 import { campaignPath } from "@/lib/console-links";
 import { listCampaignPublications, type CampaignPublication } from "@/lib/server/agent-publications";
+import { loadAssetLibrary } from "@/lib/server/asset-library";
+import { listPreviews } from "@/lib/server/previews";
 import { readDocumentLayout } from "@/lib/server/document-layout";
 import { planLayoutMessage } from "@/lib/plan-layout";
 import { readCampaignBlockers } from "@/lib/server/campaign-blockers";
@@ -37,6 +40,7 @@ import "@/components/campaign-pages.css";
 import "@/components/composio-wallet-note.css";
 import "@/components/publication-editor.css";
 import "@/components/native-preview.css";
+import "../../previews/previews.css";
 import "@/components/plan-flow.css";
 import "@/components/plan-page.css";
 import "@/components/workspace-document.css";
@@ -88,10 +92,13 @@ async function Detail({ params, searchParams }: Props) {
     badges: needsBadgeChoice(saved.configuration),
   })) redirect(`/campaigns/${id}/connect`);
 
-  const [kanban, published, found, instructions] = await Promise.all([
+  const [kanban, published, found, instructions, library, assetCount] = await Promise.all([
     readCampaignKanbanStatus(saved), readPublications(saved.id), readCampaignBlockers(saved),
     // Read only while its tab is open: the other tabs don't show the text.
-    view === "instructions" ? readInstructions(saved.id) : undefined]);
+    view === "instructions" ? readInstructions(saved.id) : undefined,
+    // The assets themselves load only on their tab; the other tabs need only their count for the tab's badge.
+    view === "assets" ? loadAssetLibrary(saved.id) : undefined,
+    view === "assets" ? undefined : listPreviews(saved.id).then((previews) => previews.length, () => undefined)]);
   // A blocked delivery card whose publication the Overview lists already is that one problem, shown once.
   const blockers = { ...found, items: unseenBlockers(found.items, publicationIssues(published.items)) };
   const agents = campaignAgentIds(records, saved);
@@ -140,6 +147,8 @@ async function Detail({ params, searchParams }: Props) {
         campaignId={saved.id} instructions={instructions.saved} error={instructions.error}
         team={[...agents.filter((agent) => agent === saved.orchestrator), ...agents.filter((agent) => agent !== saved.orchestrator)]
           .map((agent) => ({ name: agentNames[agent], role: agentRole(agent), lead: agent === saved.orchestrator }))} />}
+      assets={library && <CampaignAssets assets={library.assets} error={library.error} />}
+      assetCount={library ? library.assets.length : assetCount}
       tone={tone}
       waiting={attention}
       tools={tools}

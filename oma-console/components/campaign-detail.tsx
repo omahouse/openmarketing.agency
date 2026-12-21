@@ -26,7 +26,7 @@ import { parseTaskGroup } from "@/lib/campaign-task-groups";
 import type { CampaignKanbanStatus, CampaignToolConnections, SavedCampaign } from "@/lib/server/agent-workspace";
 
 // The URL names stay as they were, so links the agent builds (?view=overview for the plan) keep working.
-const views = ["progress", "overview", "instructions", "analytics", "agents", "tools", "settings", "activity", "tasks"] as const;
+const views = ["progress", "overview", "instructions", "analytics", "assets", "agents", "tools", "settings", "activity", "tasks"] as const;
 type View = typeof views[number];
 
 const tabs: { label: string; view: View; also?: View[] }[] = [
@@ -34,6 +34,7 @@ const tabs: { label: string; view: View; also?: View[] }[] = [
   { label: "Plan", view: "overview" },
   { label: "Instructions", view: "instructions" },
   { label: "Results", view: "analytics" },
+  { label: "Assets", view: "assets" },
   { label: "Agents", view: "agents" },
   { label: "Setup", view: "tools", also: ["settings"] },
 ];
@@ -45,6 +46,8 @@ export function CampaignDetail({
   dashboard,
   agents,
   instructions,
+  assets,
+  assetCount,
   agentNames,
   tone,
   waiting,
@@ -59,6 +62,10 @@ export function CampaignDetail({
   agents: ReactNode;
   /** The Instructions tab: the owner's standing instructions, read only while the tab is open. */
   instructions?: ReactNode;
+  /** The Assets tab: what the agents made for this campaign, read only while the tab is open. */
+  assets?: ReactNode;
+  /** How many assets the campaign has, shown on the Assets tab; unknown when they couldn't be listed. */
+  assetCount?: number;
   agentNames: Record<string, string>;
   /** The campaign's colour, the same as its card on Campaigns. */
   tone: HarborTone;
@@ -177,6 +184,7 @@ export function CampaignDetail({
               <Link key={id} {...viewLink(id)} className="cmp-tab" aria-current={current ? "page" : undefined}>
                 {label}
                 {id === "progress" && waiting > 0 && <span className="cmp-badge" aria-label={`${waiting} need you`}>{waiting}</span>}
+                {id === "assets" && Boolean(assetCount) && <span className="cmp-badge" aria-label={`${assetCount} made`}>{assetCount}</span>}
               </Link>
             );
           })}
@@ -202,6 +210,7 @@ export function CampaignDetail({
         <WorkspaceAnalytics key={campaign.id} id={campaign.id} />
         <CampaignWork key={"work:" + campaign.id} campaign={campaign.id} />
       </>}
+      {view === "assets" && assets}
       {view === "agents" && <>
         {agents}
         {configuration && !query.get("agent") && <CampaignAgentSync campaignId={campaign.id} revision={configuration.revision} />}
