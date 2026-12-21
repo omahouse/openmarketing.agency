@@ -365,26 +365,46 @@
 .ap-te .cb { margin-top: 6px; }
 
 /* Nothing waits anywhere: what went out today and what comes next. */
-.cu { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: 24px; background: #fff;
-  box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.07), 0 28px 44px -30px rgba(10, 37, 48, 0.5); }
-.cu-hd { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 18px; background: linear-gradient(180deg, #d3f3df 0%, #aee6c4 55%); color: #245a40; }
-.cu-hd img { flex: none; width: auto; height: 70px; }
-.cu-hd div { display: flex; flex-direction: column; gap: 3px; }
-.cu-hd strong { color: var(--ds-ink); font-family: var(--ds-display); font-size: 22px; font-weight: 800; }
-.cu-hd span { font-size: 14.5px; line-height: 1.45; }
-.cu-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.cu-sec h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--ds-muted); font-size: 13px; font-weight: 800; letter-spacing: 0.06em;
-  text-transform: uppercase; }
-.cu-sec ul { margin: 0; padding: 0; list-style: none; }
-.cu-r { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid #f1eee9; font-size: 14px; }
+/* All caught up: a calm sea saying so, then what went out today and what comes next as two white cards. */
+.cu { display: flex; flex-direction: column; gap: 16px; }
+.cu-sea {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 180px; padding: 24px;
+  border: 1px solid #ece9e4; border-radius: 14px; background: linear-gradient(180deg, #f4fbfd 0%, #d3ebf3 100%); text-align: center;
+}
+.cu-sea strong { color: #14232e; font-size: 17px; font-weight: 600; }
+.cu-sea span { max-width: 460px; color: #46606a; font-size: 13px; line-height: 1.45; }
+.cu-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.cu-card {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 16px 16px 8px; border: 1px solid #ece9e4; border-radius: 14px;
+  background: #fff; box-shadow: 0 1px 2px #1b1b220f;
+}
+.cu-top { display: flex; align-items: center; gap: 10px; padding-bottom: 4px; }
+.cu-top h3 { flex: 1; margin: 0; color: #14232e; font-size: 15px; font-weight: 600; }
+.cu-glyph {
+  display: flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px;
+  background: #f4f2ee; color: #46576b;
+}
+.cu-glyph[data-tone="good"] { background: #e3f2e7; color: #2f7a45; }
+.cu-count {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; background: #f4f2ee; color: #6b7680;
+  font-size: 11px; font-style: normal; font-weight: 600;
+}
+.cu-card ul { margin: 0; padding: 0; list-style: none; }
+.cu-r { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid #f1eee9; }
 .cu-r:first-child { border-top: 0; }
-.cu-r .t { flex: 1; min-width: 0; font-weight: 700; }
+.cu-mark {
+  display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; box-sizing: border-box;
+  border: 1px solid #ece9e4; border-radius: 9px; background: #fff;
+}
+.cu-r .t { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding-top: 1px; color: #14232e; font-size: 13.5px;
+  font-weight: 600; line-height: 1.35; }
 .cu-r .t a { color: inherit; text-decoration: none; }
-.cu-r .t a:hover { text-decoration: underline; }
-.cu-r .t small { display: block; color: var(--ds-faint); font-size: 12px; font-weight: 600; }
-.cu-r .t > .ds-oma-note { margin-top: 6px; }
-.cu-r .m { color: var(--ds-faint); font-size: 13px; white-space: nowrap; }
-.cu-none { margin: 0; padding: 10px 4px; color: var(--ds-faint); font-size: 14px; }
+.cu-r .t a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.cu-r .t small { display: flex; align-items: center; gap: 6px; color: #6b7680; font-size: 12px; font-weight: 500; }
+.cu-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--harbor-dot, #aea28c); }
+.cu-r .t > .ds-oma-note { margin-top: 6px; font-weight: 400; }
+.cu-r .m { flex: none; padding-top: 2px; color: #9aa3aa; font-size: 12px; white-space: nowrap; }
+.cu-none { margin: 0; padding: 6px 0 10px; color: #9aa3aa; font-size: 13px; }
 
 @container (max-width: 880px) {
   .ap-g { grid-template-columns: minmax(0, 1fr); }

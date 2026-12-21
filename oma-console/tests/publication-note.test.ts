@@ -138,7 +138,7 @@ test("the Console reads the note from what went out: the post list, the calendar
   assert.equal(out.note, note, "the campaign page's \"Went out today\" carries it");
   assert.equal("note" in plain, false);
   const caught = render(createElement(CaughtUp, { groups: [{ id: "demo", name: "Demo", items: publications, skipped: 0 }] }));
-  assert.match(caught, /<small>Demo<\/small><span class="ds-oma-note">.*<b>Note from OMA:<\/b> LinkedIn refused the PDF, so the 6 pages went out as pictures\.<\/span><\/span><\/span>/,
+  assert.match(caught, /<small><i class="cu-dot"[^>]*><\/i>Demo<\/small><span class="ds-oma-note">.*<b>Note from OMA:<\/b> LinkedIn refused the PDF, so the 6 pages went out as pictures\.<\/span><\/span><\/span>/,
     "Approvals' \"Went out today\" shows it under the post");
   assert.equal(caught.match(/Note from OMA/g)?.length, 1, "only the post with a note in plain words");
 
