@@ -21,7 +21,7 @@ This Next.js version has breaking changes from older releases. Before you write 
 | `app/apps`, `app/incidents`, `app/external-mcps` | Catalog apps, incidents and Maintenance, and external MCP servers. Blocked tasks are answered in Approvals. |
 | `app/api/` | Route handlers the Console's own pages call. They check the session through `lib/dal.ts`. |
 | `app/api/v1/[...segments]` | The versioned bearer-token API for external clients. |
-| `app/mcp/route.ts`, `lib/server/mcp/` | OMA's own MCP server for AI clients, and its tool registry. See [The MCP server](#the-mcp-server). |
+| `app/mcp/route.ts`, `lib/server/mcp/` | OMA's own MCP server for AI clients, its tool registry and its MCP Apps widgets. See [The MCP server](#the-mcp-server). |
 | `app/docs`, `app/openapi.json`, `app/openapi.yaml` | The API reference (Swagger UI) and its OpenAPI document. |
 | `app/health`, `app/health/ready` | Health probes. |
 | `app/preview-files`, `app/static` | Sandboxed previews (signed link token) and files agents publish for anyone with the link. |
@@ -53,10 +53,11 @@ The Console serves an MCP server at `/mcp` (`app/mcp/route.ts`), so AI clients c
 
 | Path | What it holds |
 | --- | --- |
-| `lib/server/mcp/server.ts` | Request handling: browser `Origin` check (403), key check (401 with `WWW-Authenticate`), `POST` only (405), 300 calls per minute per key (429). It builds a server per request with only the tools the key's scopes allow. |
+| `lib/server/mcp/server.ts` | Request handling: browser `Origin` check (403), key check (401 with `WWW-Authenticate`), `POST` only (405), 300 calls per minute per key (429). It builds a server per request with only the tools the key's scopes allow, declares the MCP Apps extension (`io.modelcontextprotocol/ui`) and registers the widgets those tools use. |
 | `lib/server/mcp/keys.ts` | Key creation, verification and revocation. Only a SHA-256 digest of each secret is stored. |
 | `lib/server/mcp/registry.ts` | `defineTool`, the `ToolArea` type and helpers for calling Console code as the owner. |
 | `lib/server/mcp/tools/*.ts` | One file per Console area (`chat`, `campaigns`, `approvals`, `workspace`, `settings`, `onboarding`). `tools/index.ts` joins them. |
+| `lib/server/mcp/apps/` | MCP Apps widgets. `index.ts` lists them, serves each as `ui://oma/<widget>` and sets the one resource origin (`OMA_APP_URL`, asset pictures only). `runtime.ts` is the runtime every widget inlines. `widgets/*.ts` holds one widget per file. |
 
 Keys are managed only by the signed-in owner through `/api/settings/mcp-keys`. No MCP tool creates or revokes keys, so a leaked key can't mint more keys or lock the owner out.
 
@@ -96,8 +97,35 @@ A pattern ending in `**` matches every id that starts with it.
 So when you add a Console feature, add a tool for it in the same change, or exclude it with a reason. Run the test from `oma-console/`:
 
 ```sh
-node --import tsx --test tests/mcp-parity.test.ts tests/mcp-server.test.ts
+node --import tsx --test tests/mcp-parity.test.ts tests/mcp-server.test.ts tests/mcp-apps.test.ts
 ```
+
+### Widgets (MCP Apps)
+
+A tool shows a widget in MCP Apps hosts when it sets `app` to a widget name from `lib/server/mcp/apps/index.ts` (`publication`, `campaigns`, `analytics`, `calendar`, `tasks`, `assets` or `tool-connections`). The server then links the tool to `ui://oma/<widget>` in `_meta.ui.resourceUri` and also returns its result as `structuredContent` (an array becomes `{ items }`). The text content doesn't change, so clients without MCP Apps work as before. `appVisibility` sets `_meta.ui.visibility`; `["app"]` hides a helper tool from the model while widgets can still call it.
+
+Each widget is self-contained: the runtime from `runtime.ts` and the widget's own script and styles are inlined, with no external code. The page is built per request with `canWrite`, so a widget hides elements with the `oma-write` class for a read-only key. Write calls from a widget still go through the key's scopes. To add a widget, add a file under `widgets/`, list it in `index.ts`, and name it in the tools' `app`. `tests/mcp-apps.test.ts` checks the tool-to-widget map and that every tool a widget calls exists. For what users see, see [Widgets](/docs/user/mcp-clients#widgets).
+
+### MCP Apps in Console chat
+
+The Console chat is also an MCP Apps host, for tools the agent calls on its own MCP servers. The agent keeps an app record per tool call and serves it on `/v1/mcp-apps/`; `oma-agent/website/docs/user-guide/features/api-server.md` describes that API under "MCP Apps". On the Console side:
+
+| Path | What it holds |
+| --- | --- |
+| `app/api/chat/mcp-apps/` | Routes for the signed-in user that proxy the agent's record, lookup, `tools/call` and `resources/read`. POSTs must be same-origin JSON. |
+| `lib/server/mcp-apps.ts` | The client for the agent's `/v1/mcp-apps/` routes. |
+| `lib/mcp-app-host.ts` | The view's Content Security Policy, host context and theme, and the JSON-RPC bridge that answers the view. |
+| `components/mcp-app-frame.tsx` | The sandboxed iframe, the owner's confirmations, sizing and full screen. |
+| `lib/mcp-app-context.ts` | Model context a view adds with `ui/update-model-context`, attached to the owner's next message. |
+| `components/hermes-chat.tsx` | Places each view under its tool step, live and in history. |
+
+Run its tests from `oma-console/`:
+
+```sh
+node --import tsx --test tests/chat-mcp-app-host.test.ts tests/chat-mcp-app-server.test.ts
+```
+
+The user-facing behaviour is in [Apps in the chat](/docs/user/console#apps-in-the-chat).
 
 ## Run the Console in development
 

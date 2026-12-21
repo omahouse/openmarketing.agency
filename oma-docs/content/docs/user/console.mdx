@@ -29,6 +29,20 @@ Home is a chat with OMA. Ask about results, or tell the team what to change in p
 
 While your first campaign gets ready, Home also shows the setup steps, such as **Step 4 of 5 · your ground rules**.
 
+### Apps in the chat
+
+Some MCP servers give their tools an app: an interactive view of the result, defined by the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) standard. When an agent calls such a tool from one of its connected servers, for example a Composio app or an app OMA manages on your host, the chat shows the app under that step. The agent itself still gets only the tool's text answer.
+
+- The app runs in a sandboxed frame, labeled with the tool's name and the server it comes from. Select the full-screen button to make it bigger, and press Escape or select it again to go back.
+- Before an app runs a tool that may change something, the Console asks **Let this app make a change?**. Select **Allow** or **Cancel**. Before it opens a page in a new tab, it asks **Open this link?** and shows the address. Tools the server marks as read-only run without asking.
+- An app can only call tools on its own server, and only the tools that server lets apps call.
+- An app can send a message to the agent for you, the same as if you had typed it. It can't while the agent is replying or a file is uploading.
+- An app can also add what it shows to your next message. A note above the message box then says that your next message tells the agent what an app showed; select its X to leave that out. In the transcript, the message you sent says **With what an app showed**.
+
+Apps stay in the chat history. The agent keeps each app for 30 days, and only the newest 2,000; older steps show no app. Tools from your [External MCP](/docs/user/models-and-tools#add-your-own-mcp-servers) servers don't show apps yet, only their text answers.
+
+To see OMA's own tools as widgets in another AI client, see [Connect OMA to AI clients](/docs/user/mcp-clients#widgets).
+
 ## Campaigns
 
 **Campaigns** lists your campaigns as cards. Filter them with **Running** and **Paused**. Select **New campaign** to describe a new one in the chat.
