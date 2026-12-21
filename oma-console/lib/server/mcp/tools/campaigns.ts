@@ -153,8 +153,7 @@ const listCampaigns = defineTool({
         ({ integrations }) => integrations?.map(({ id: tool, name, composio }) => ({ id: tool, name, composio })) ?? [], () => [],
       ))),
     ]);
-    const published = new Map<string, string[]>();
-    for (const { campaignId: id, platform } of calendar.publications) published.set(id, [...published.get(id) ?? [], platform]);
+    const published = Map.groupBy(calendar.publications, ({ campaignId: id }) => id);
     const campaigns = await Promise.all(records.campaigns.map(async (campaign, index) => {
       const playbook = records.playbooks.find((item) => item.id === campaign.playbookId);
       const brand = records.brands.find((item) => item.id === playbook?.brandId);
