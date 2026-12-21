@@ -6,6 +6,8 @@ The `oma` binary runs on the host, supervises the native Agent itself, and keeps
 
 Use the [CLI release index](https://release.openmarketing.agency/oma-cli/versions/releases.json) to find a version. Download the archive matching your OS and architecture and `SHA256SUMS` from `https://release.openmarketing.agency/oma-cli/versions/X.Y.Z/`. Verify the matching checksum, extract the archive, then run `./oma cli install` without `sudo` to install `~/.local/bin/oma`. Installing the CLI doesn't need Docker. If the directory isn't on `PATH`, add `export PATH="$HOME/.local/bin:$PATH"` to your Bash or Zsh startup file, or run `~/.local/bin/oma` directly. The installer does not edit shell files. Older Linux-only releases do not provide macOS artifacts.
 
+The same CLI is also on npm and PyPI as `openmarketing.agency`. `npm install -g openmarketing.agency`, `pipx install openmarketing.agency`, or `uv tool install openmarketing.agency` puts `oma` on PATH. Upgrade those installs with the same package manager. `oma cli upgrade` and `oma cli uninstall` manage only the standalone copy in `~/.local/bin`.
+
 Install Docker Engine and Compose v2 separately and check `docker info` and `docker compose version` without `sudo`. Create or select a project directory owned by your account and not writable by group or others. Run `oma install` from that directory, then `oma start` and `oma status`. `oma install` prepares the stack but does not start it. Run future stack commands from the same directory as the same account, without `sudo`. The CLI's own `oma cli` commands are independent of the stack directory.
 
 | Stack commands | CLI commands |
@@ -123,7 +125,7 @@ The full dev stack uses the same [Hosting modes](../docs/hosting-modes.md) as an
 
 Camofox is off by default. To enable it, open **Apps → Camofox** in the full dev Console. It requires Docker Engine 28 or later and listens only on loopback (`OMA_CAMOFOX_PORT`, default `9377`). Enabling or disabling it briefly restarts Agent services. Stopping the stack or running `make dev-clean` keeps the setting for the next start; disable it in Apps to turn it off persistently.
 
-A stack tag `vX.Y.Z` must match `oma/versions.yaml`; a CLI tag `oma-cli-vX.Y.Z` must match `oma-cli/package.json`. Both release workflows and CI (including the manual native preflight) are temporarily Linux amd64 only:
+A stack tag `vX.Y.Z` must match `oma/versions.yaml`; a CLI tag `oma-cli-vX.Y.Z` must match `oma-cli/package.json`. Both release workflows build Linux and macOS on amd64 and arm64. CI, including the manual native preflight, is still temporarily Linux amd64 only:
 
 | Channel | R2 index | Version directory in `R2_BUCKET` |
 | --- | --- | --- |
@@ -135,3 +137,5 @@ The stack's [GitHub Release](https://github.com/openmarketing-agency/openmarketi
 Older Linux amd64 CLI binaries cannot auto-discover a platform-specific release. Download the new archive and `SHA256SUMS` from its GitHub Release, verify and extract it, then use `oma cli uninstall` followed by `./oma cli install` with the same account and privileges as before. This replaces only the CLI, not the stack. Later updates can use `oma cli upgrade` again.
 
 Configure `R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` as Actions secrets. The R2 credentials need Object Read & Write permission on the release bucket. Set `R2_ACCOUNT_ID` and `R2_PUBLIC_URL` as Actions variables or secrets. For official releases, set `R2_PUBLIC_URL` to `https://release.openmarketing.agency`, not the S3 API endpoint, and allow index revalidation rather than forcing a CDN TTL. Tagged builds embed the configured URL in `oma`. Source tools and local builds also default to this domain; use `OMA_R2_PUBLIC_URL` only when intentionally targeting another HTTPS release base with a build that has no embedded URL. Offline bundles need no R2 configuration on the target host.
+
+A CLI tag also runs `release-npm.yml` and `release-pypi.yml`, which publish the same binaries as the `openmarketing.agency` npm and PyPI packages. See [packages](../packages/README.md) for registry setup.
