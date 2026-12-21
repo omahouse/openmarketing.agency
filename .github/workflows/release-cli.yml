@@ -4,11 +4,11 @@ name: Release OMA CLI
 # and R2 index, npm (openmarketing.agency and its platform packages), and PyPI wheels.
 # The readme job uploads the package README's images to R2 before npm and PyPI publish.
 # The publish jobs are independent, so one channel's failure can be rerun on its own.
-# A manual run builds, tests and checks the packages without publishing.
+# It runs only when started by hand. Run on a CLI tag, it publishes:
+#   gh workflow run release-cli.yml --ref oma-cli-vX.Y.Z
+# Run on a branch, it builds, tests and checks the packages without publishing. Pushing a tag starts nothing.
 
 on:
-  push:
-    tags: ['oma-cli-v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'useoma/openmarketing.agency' && !github.event.deleted
+    if: github.repository == 'useoma/openmarketing.agency'
     strategy:
       matrix:
         include:
@@ -62,7 +62,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push'
+    if: startsWith(github.ref, 'refs/tags/oma-cli-v')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -106,7 +106,7 @@ jobs:
             "$GITHUB_REF_NAME"-{linux,darwin}-{amd64,arm64}.tar.gz SHA256SUMS
 
   readme:
-    if: github.repository == 'useoma/openmarketing.agency' && !github.event.deleted
+    if: github.repository == 'useoma/openmarketing.agency'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -122,8 +122,8 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           mkdir -p "$RUNNER_TEMP/readme"
-          # A manual run renders the README without uploading, as it publishes nothing.
-          upload=(); if [ "$GITHUB_EVENT_NAME" = push ]; then upload=(--upload); fi
+          # A run on a branch renders the README without uploading, as it publishes nothing.
+          upload=(); if [[ $GITHUB_REF == refs/tags/oma-cli-v* ]]; then upload=(--upload); fi
           python3 packages/readme.py --out "$RUNNER_TEMP/readme/README.md" "${upload[@]}"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -174,7 +174,7 @@ jobs:
             "$packs/openmarketing.agency-$version.tgz" "$packs/openmarketing.agency-linux-x64-$version.tgz"
           test "$("$RUNNER_TEMP/global/bin/oma" --version)" = "$version"
       - name: Publish to npm
-        if: github.event_name == 'push'
+        if: startsWith(github.ref, 'refs/tags/oma-cli-v')
         env:
           # Optional. Without it, npm uses trusted publishing through GitHub OIDC.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -232,6 +232,6 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/venv" --no-index --find-links "$RUNNER_TEMP/dist" openmarketing.agency
           test "$("$RUNNER_TEMP/venv/bin/oma" --version)" = "$version"
       - name: Publish to PyPI
-        if: github.event_name == 'push'
+        if: startsWith(github.ref, 'refs/tags/oma-cli-v')
         # --check-url skips wheels already on PyPI, so a rerun finishes a partial upload.
         run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ "$RUNNER_TEMP"/dist/*.whl
