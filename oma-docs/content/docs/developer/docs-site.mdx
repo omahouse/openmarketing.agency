@@ -27,6 +27,26 @@ From `oma-docs/`, the package scripts are:
 
 `next.config.mjs` sets `output: 'export'`, which is what makes the build static.
 
+## Deploy
+
+The [OMA Docs workflow](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/.github/workflows/docs.yml) builds the site and deploys `out/` to Cloudflare Pages with Wrangler:
+
+| Trigger | What happens |
+| --- | --- |
+| Pull request that changes `oma-docs/` | Runs `types:check` and `build`. Nothing is deployed. |
+| Push to `main` that changes `oma-docs/` | Builds and deploys to production. |
+| Manual run (**Run workflow**) | Builds and deploys the chosen branch. Any branch other than `main` gets a preview deployment. |
+
+The deploy job needs these repository settings:
+
+| Setting | Kind | Value |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Secret | An API token with the **Account › Cloudflare Pages › Edit** permission. |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable or secret | The Cloudflare account ID. If it is not set, `R2_ACCOUNT_ID` is used. |
+| `CLOUDFLARE_PAGES_PROJECT` | Secret or variable, optional | The Pages project name. Defaults to `oma-docs`. |
+
+If the Pages project does not exist, the first deploy creates it, with `main` as its production branch.
+
 ## Where things are
 
 | Path | What it is |

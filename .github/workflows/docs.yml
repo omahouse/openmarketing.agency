@@ -1,0 +1,104 @@
+# Build the documentation site (oma-docs) and deploy it to Cloudflare Pages.
+#
+# Pull requests that touch the docs only build them. A push to main deploys to production; a manual
+# run deploys the branch it runs on (a preview deployment unless that branch is main).
+#
+# Needs the repository secret CLOUDFLARE_API_TOKEN (permission: Account > Cloudflare Pages > Edit).
+# The account ID comes from CLOUDFLARE_ACCOUNT_ID (variable or secret), falling back to R2_ACCOUNT_ID.
+# The Pages project name comes from CLOUDFLARE_PAGES_PROJECT (secret or variable) and defaults to oma-docs.
+name: OMA Docs
+
+on:
+  pull_request:
+    paths:
+      - oma-docs/**
+      - .github/workflows/docs.yml
+  push:
+    branches: [main]
+    paths:
+      - oma-docs/**
+      - .github/workflows/docs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: oma-docs
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - run: bun install --frozen-lockfile
+      - run: bun run types:check
+      - run: bun run build
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: github.event_name != 'pull_request'
+        with:
+          name: oma-docs-site
+          path: oma-docs/out/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.repository == 'openmarketing-agency/openmarketing.agency'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'docs-production' || 'docs-preview' }}
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID || vars.R2_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+      PAGES_PROJECT: ${{ secrets.CLOUDFLARE_PAGES_PROJECT || vars.CLOUDFLARE_PAGES_PROJECT || 'oma-docs' }}
+      WRANGLER: wrangler@4.176.0
+    steps:
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.4'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: oma-docs-site
+          path: out
+      - name: Check Cloudflare credentials
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID)."
+            exit 1
+          fi
+      - name: Create the Pages project if it does not exist
+        run: |
+          if bunx "$WRANGLER" pages project list | grep -qE "(^|[│| ])${PAGES_PROJECT}([│| ]|$)"; then
+            echo "Pages project $PAGES_PROJECT exists."
+          else
+            bunx "$WRANGLER" pages project create "$PAGES_PROJECT" --production-branch main
+          fi
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        env:
+          BRANCH: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          bunx "$WRANGLER" pages deploy out \
+            --project-name "$PAGES_PROJECT" \
+            --branch "$BRANCH" \
+            --commit-hash "$COMMIT_SHA" \
+            --commit-dirty=false | tee "$RUNNER_TEMP/deploy.log"
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.pages\.dev' "$RUNNER_TEMP/deploy.log" | tail -n 1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed to ${url:-Cloudflare Pages}" >> "$GITHUB_STEP_SUMMARY"
