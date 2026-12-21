@@ -419,17 +419,24 @@ def _read_private(path: Path, *, provision_input: bool = False, limit: int = _MA
         raise ConnectionError("The app credential store is not readable by the trusted workspace.") from None
 
 
+class _MovedCredential(ConnectionError):
+    """The saved credential was issued for an earlier address of this same deployment."""
+
+
 def _stored_payload(path: Path, url: str) -> dict | None:
     raw = _read_private(path)
     if raw is None:
         return None
     try:
         data = json.loads(raw)
-        if not isinstance(data, dict) or data.pop("url", None) != url:
+        if not isinstance(data, dict):
             raise ValueError
-        return data
+        saved = data.pop("url", None)
     except (ValueError, RecursionError):
         raise ConnectionError("The saved app credential is invalid or belongs to a different site URL.") from None
+    if saved != url:
+        raise _MovedCredential("The saved app credential is invalid or belongs to a different site URL.")
+    return data
 
 
 def _stored_credentials(path: Path, url: str) -> WordPressCredentials | None:
@@ -456,6 +463,16 @@ def _read_credential_for_app(home: Path, binding: Mapping, url: str) -> ManagedC
         return _parse_listmonk_credentials(payload) if payload is not None else None
     except ValueError:
         raise ConnectionError("The saved Listmonk credential is invalid.") from None
+
+
+def _credential_at_new_address(home: Path, binding: Mapping, url: str) -> ManagedCredentials | None:
+    """The saved credential of a host-issued app, or None once the host moved the deployment to a new address (a
+    tunnel, a domain): Connect then asks the host for a fresh one, and the old one is never sent to the new address.
+    """
+    try:
+        return _read_credential_for_app(home, binding, url)
+    except _MovedCredential:
+        return None
 
 
 def _stored_ghost_credentials(payload: dict | None) -> GhostCredentials | None:
@@ -537,7 +554,7 @@ def preflight_ghost(home: Path, binding: Mapping, check_current: Callable[[], No
         if _managed_target(checked, "ghost", "Ghost")[1]["url"] != url:
             raise ConnectionError("The Ghost site URL changed during Connect. Reload its tools and retry.")
 
-    credentials = _read_credential_for_app(home, checked, url)
+    credentials = _credential_at_new_address(home, checked, url)
     if credentials is not None:
         try:
             with GhostPosts(url, credentials.admin_api_key) as posts:
@@ -611,7 +628,7 @@ def _probe_listmonk(url: str, credential: ListmonkCredentials) -> bool:
 def preflight_listmonk(home: Path, binding: Mapping, check_current: Callable[[], None]) -> tuple[str, ListmonkCredentials | None]:
     checked, target = _managed_target(binding, "listmonk", "Listmonk")
     url = target["url"]
-    previous = _read_credential_for_app(home, checked, url)
+    previous = _credential_at_new_address(home, checked, url)
     if isinstance(previous, ListmonkCredentials) and _probe_listmonk(url, previous):
         fresh = None
     else:
@@ -657,7 +674,7 @@ def preflight_shlink(home: Path, binding: Mapping, check_current: Callable[[], N
         if _managed_target(checked, "shlink", "Shlink")[1]["url"] != url:
             raise ConnectionError("The Shlink URL changed during Connect. Reload its tools and retry.")
 
-    previous = _read_credential_for_app(home, checked, url)
+    previous = _credential_at_new_address(home, checked, url)
     if isinstance(previous, ShlinkCredentials) and _probe_shlink(url, previous):
         recheck()
         return url, None
