@@ -9,22 +9,22 @@ OMA uses your own model key and your own tool accounts. Keys are stored in the a
 
 You pick a model the first time you sign in. To change it later, open **Settings → Agents**.
 
-The panel **Default and maintenance agents** shows the model each built-in agent uses. The default agent does the work. The maintenance agent works on host problems in the background. Both use the model you set here, and every campaign uses it unless you give the campaign its own.
+Three tiles at the top show what each agent runs on now: **Default**, **Maintenance** and **Browser**. The default agent does the work. The maintenance agent works on host problems in the background. Both use the model you set here, and every campaign uses it unless you give the campaign its own.
 
-Under **Model**, set:
+Below the tiles, a menu on the left opens **Model**, **Composio tools**, **Agent browser** and **Time zone**. In **Model**, set:
 
 - **Provider**: the list comes from your OMA Agent. It includes providers such as OpenRouter, custom OpenAI-compatible endpoints, and providers that use an account sign-in instead of a key.
-- **Model ID**: pick a model from the list, or choose **Other model ID…** and type one. **Refresh models** reloads the list.
+- **Model**: pick a model from the list, or choose **Other model ID…** and type one. **Refresh models** reloads the list.
 - **Provider base URL**: shown when the provider needs it, for example a custom endpoint. Leave it blank for the provider's standard endpoint.
-- **Provider API key**: leave it blank to keep the saved key.
-- **Reasoning effort**: from **None** up to **Ultra**, or **Provider default**.
-- **Speed**: **Standard**, or a faster tier if the model offers one. Faster speeds cost more per token.
+- **Thinking effort**: from **None** up to **Ultra**, or **Provider default**.
+- **Speed**: **Standard**, or a faster speed if the model offers one, such as **Fast**, **Auto** or **Cold start**. Faster speeds cost more per token.
+- **API key**: leave it blank to keep the saved key.
 
 Select **Save changes**. OMA syncs both agents and shows **Saved to both agents**.
 
 ### Use a Claude subscription
 
-If you pick Anthropic, you can use your Claude Pro or Max plan instead of an API key. This needs extra usage credits on your Claude plan.
+If you pick Anthropic, you can use your Claude Pro or Max plan instead of an API key. This needs extra usage credits on your Claude plan. Under **Already pay for Claude?**, select **Set it up** for the steps.
 
 1. Install Claude Code on your computer.
 2. Run `claude setup-token` and sign in.
@@ -44,7 +44,7 @@ To go back, select **Use the workspace model**.
 
 [Composio](https://composio.dev) lets the agents use apps such as Gmail, Search Console, LinkedIn, X, Reddit and YouTube. It is optional. Skip it if you only use apps on your own host or your own MCP servers.
 
-1. Open **Settings → Agents** and find **Composio tools**.
+1. Open **Settings → Agents** and select **Composio tools**.
 2. Enter your **Composio API key**. It starts with `ak_` or `ck_`.
 3. Enter the **MCP endpoint**, for example `https://connect.composio.dev/mcp`.
 4. Select **Save changes**.
@@ -96,8 +96,8 @@ For sites with no API, the agents use a browser to sign in, fill in forms and re
 
 To turn it on in the Console:
 
-1. Open **Settings → Agents** and find **Agent browser**.
-2. Select **Turn on the browser**.
+1. Open **Settings → Agents** and select **Agent browser**.
+2. Turn on the switch next to the title.
 3. Read the steps OMA will take, then select **Confirm**.
 
 Running agent work may stop while the services restart.
