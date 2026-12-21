@@ -213,6 +213,12 @@ test("someone without a confirmed plan goes back to their step, and a confirmed 
     assert.match(html, /^<main><p>the campaign column<\/p><\/main><aside><div class="hm">[^]*<h1>You’re all set<\/h1>[^]*the workspace chat/);
     assert.doesNotMatch(html, /Getting started/);
   });
+  await t.test("every campaign set up, steps still open: the campaign column, not the feed", async (t) => {
+    const { to, html } = await homePage(t, session({ setup: setUp, campaigns: [pulse, listening, { ...tutorials, state: "ready" }] }));
+    assert.equal(to, null);
+    assert.match(html, /^<main><p>the campaign column<\/p><\/main><aside><div class="hm">/);
+    assert.doesNotMatch(html, /hm-side|All set up/);
+  });
   await t.test("setup skipped: the chat, without reading a session there isn't", async (t) => {
     const { to, html, marked } = await homePage(t, session({ confirmed: false, phase: "starting" }), { skipped: true });
     assert.equal(to, null);

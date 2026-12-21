@@ -190,6 +190,11 @@ export function sessionDone(state: FirstSessionState) {
   return state.confirmed && (state.finished || checklist(state).every(({ state: item }) => item === "done"));
 }
 
+/** Every campaign is set up, as the "Campaigns set up" step says: Home's column shows what each campaign is doing. */
+export function campaignsSetUp(state: FirstSessionState) {
+  return checklist(state).some(({ key, state: item }) => key === "setup" && item === "done");
+}
+
 /** A first-session step that waits for the person, as an empty page names it. */
 export type OpenStep = Pick<ChecklistItem, "key" | "label">;
 
