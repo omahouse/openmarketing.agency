@@ -256,45 +256,22 @@ OMA does not connect a tool by itself. If an account is already connected in ano
 
 Each campaign runs as a small team of AI agents. Each agent has a role, its own model settings, tools and skills. The team lead splits the work into cards on the campaign's task board, and the specialists do the cards. An analyst reads the campaign's numbers every six hours.
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/assets/readme/agents/blob.webp" width="72" alt=""></td>
-    <td align="center"><img src="docs/assets/readme/agents/stone.webp" width="72" alt=""></td>
-    <td align="center"><img src="docs/assets/readme/agents/cloud.webp" width="72" alt=""></td>
-    <td align="center"><img src="docs/assets/readme/agents/ball.webp" width="72" alt=""></td>
-    <td align="center"><img src="docs/assets/readme/agents/clover.webp" width="72" alt=""></td>
-    <td align="center"><img src="docs/assets/readme/agents/flower.webp" width="72" alt=""></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/assets/readme/agents/blob.webp" width="64" alt="">&nbsp;&nbsp;
+  <img src="docs/assets/readme/agents/stone.webp" width="64" alt="">&nbsp;&nbsp;
+  <img src="docs/assets/readme/agents/cloud.webp" width="64" alt="">&nbsp;&nbsp;
+  <img src="docs/assets/readme/agents/ball.webp" width="64" alt="">&nbsp;&nbsp;
+  <img src="docs/assets/readme/agents/clover.webp" width="64" alt="">&nbsp;&nbsp;
+  <img src="docs/assets/readme/agents/flower.webp" width="64" alt="">
+</p>
 
-```mermaid
-flowchart TB
-    You(["You · Console, WhatsApp, Telegram, Discord or Slack"])
-    Console["Console · Next.js in Docker"]
-    subgraph Agent["OMA Agent · native process"]
-        direction LR
-        Board["Task board<br/>one per campaign"] --> Roles["Agent profiles<br/>team lead and specialists"]
-    end
-    Tools["Tools<br/>Composio · MCP · hosted apps · browser"]
-    Model["Your model provider"]
-    Pubs["Publications<br/>one revision per draft"]
-    Channels(["Your channels"])
+**How a piece of work flows**
 
-    You --> Console
-    Console -->|Workspace API| Agent
-    Roles --> Tools
-    Roles --> Model
-    Roles --> Pubs
-    Pubs -->|approved revision| Channels
-
-    classDef person fill:#276392,stroke:#276392,color:#ffffff
-    classDef part fill:#eaf5f9,stroke:#59b7d0,color:#0f2a40
-    classDef out fill:#e6f5ec,stroke:#009c3e,color:#0f2a40
-    class You,Channels person
-    class Console,Board,Roles,Tools,Model part
-    class Pubs out
-    style Agent fill:#ffffff,stroke:#276392,stroke-dasharray:4 3,color:#0f2a40
-```
+1. **You** ask in the Console or a chat app: WhatsApp, Telegram, Discord or Slack.
+2. The **Console** passes it to the **OMA Agent** over the Workspace API.
+3. The **team lead** puts cards on the campaign's task board. The **specialists** do them with your **model** and **tools**: Composio, MCP, hosted apps and a browser.
+4. Each draft is a **publication** with one revision, and **you approve** it.
+5. The publisher posts that exact revision to **your channels** and saves its URL.
 
 | Part | What it does |
 |---|---|
