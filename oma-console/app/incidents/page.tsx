@@ -1,12 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ConsoleShell } from "@/components/console-shell";
-import { IncidentDetails, IncidentRow, MaintenanceTasksPanel } from "@/components/incidents-view";
+import { CalmSea, IncidentDetails, IncidentRow, MaintenanceTasksPanel } from "@/components/incidents-view";
 import { MaintenanceChat } from "@/components/maintenance-chat";
 import { MaintenanceToggle } from "@/components/maintenance-toggle";
 import { SettingsPage } from "@/components/settings-navigation";
 import { Loading } from "@/components/ui";
-import { Cushion } from "@/components/design-system";
 import { requireUser } from "@/lib/dal";
 import { incidentCursor, incidentId, incidentState } from "@/lib/incidents";
 import { ApiError } from "@/lib/server/common/api-error";
@@ -29,43 +28,47 @@ function href(selection: Selection, anchor?: string) {
 }
 
 function HostUnavailable() {
-  return <p role="status" className="incidents-note">The host incident journal is unavailable. On the host, run <code>sudo oma incidents list --output json</code>.</p>;
+  return <p role="status" className="inc-note">The host incident journal is unavailable. On the host, run <code>sudo oma incidents list --output json</code>.</p>;
 }
 
-async function Journal({ selection }: { selection: Selection }) {
+const filters = [{ state: undefined, label: "All" }, { state: "open", label: "Open" }, { state: "recovered", label: "Recovered" }] as const;
+
+async function Journal({ selection, chat }: { selection: Selection; chat: boolean }) {
   const params = new URLSearchParams();
   if (selection.state) params.set("state", selection.state);
   if (selection.cursor) params.set("cursor", selection.cursor);
   const page = await readIncidentPage(params).catch(() => null);
-  return <section className="incidents-card" aria-labelledby="host-incidents-title">
-    <div className="incidents-section-heading"><h2 id="host-incidents-title">Host incidents</h2>
-      <form action="/incidents" className="incidents-filter">
-        {selection.discussion && <input type="hidden" name="discussion" value={selection.discussion} />}
-        <select className="ds-input" name="state" aria-label="Filter incidents by health" defaultValue={selection.state ?? ""} key={selection.state}>
-          <option value="">All states</option><option value="open">Open</option><option value="recovered">Recovered</option>
-        </select>
-        <Cushion type="submit" size="control">Apply</Cushion>
-      </form>
+  // Counts are shown only when this page holds the whole journal.
+  const whole = page && !selection.state && !selection.cursor && !page.next_cursor;
+  const count = (state?: string) => whole && state ? page.incidents.filter((incident) => incident.state === state).length : 0;
+  return <section className="inc-card inc-journal" aria-labelledby="host-incidents-title">
+    <div className="inc-card-top"><h2 id="host-incidents-title">Host incidents</h2>
+      <nav className="inc-filter" aria-label="Filter incidents by health">
+        {filters.map(({ state, label }) => <Link key={label} href={href({ discussion: selection.discussion, state })}
+          aria-current={selection.state === state ? "page" : undefined}>{label}{count(state) > 0 && <small>{count(state)}</small>}</Link>)}
+      </nav>
     </div>
     {!page ? <HostUnavailable /> : <>
-      {!page.incidents.length ? <p>{selection.state ? `No ${selection.state} incidents on this page.` : "No incidents on this page."}</p>
-        : <ul className="incident-list">
+      {!page.incidents.length ? <CalmSea title={selection.state === "open" ? "Nothing open" : selection.state ? "Nothing recovered yet" : "Smooth sailing"}>
+        {selection.cursor ? "No more incidents." : "If something breaks on your server, you’ll see it here."}</CalmSea>
+        : <ul className="inc-list">
           {page.incidents.map((incident) => <IncidentRow key={incident.id} incident={incident}
-            href={href({ ...selection, incident: incident.id }, "incident-detail")} selected={incident.id === selection.incident} />)}
+            href={href({ ...selection, incident: incident.id }, "incident-detail")} selected={incident.id === selection.incident}
+            discussHref={chat ? href({ ...selection, discussion: incident.id }, "maintenance-chat") : undefined} />)}
         </ul>}
-      <nav className="incident-actions" aria-label="Incident pages">
-        {selection.cursor && <Cushion asChild size="control"><Link href={href({ ...selection, cursor: undefined })}>First page</Link></Cushion>}
-        {page.next_cursor && <Cushion asChild size="control"><Link href={href({ ...selection, cursor: page.next_cursor, incident: undefined })}>Next page</Link></Cushion>}
-      </nav>
+      {(selection.cursor || page.next_cursor) && <nav className="inc-actions" aria-label="Incident pages">
+        {selection.cursor && <Link className="inc-soft" href={href({ ...selection, cursor: undefined })}>First page</Link>}
+        {page.next_cursor && <Link className="inc-soft" href={href({ ...selection, cursor: page.next_cursor, incident: undefined })}>Next page</Link>}
+      </nav>}
     </>}
   </section>;
 }
 
 async function Detail({ id, selection, chat }: { id: string; selection: Selection; chat: boolean }) {
   const result = await readIncident(id).then((incident) => ({ incident }), (error: unknown) => ({ missing: error instanceof ApiError && error.status === 404 }));
-  return <section className="incidents-card" id="incident-detail" aria-labelledby="incident-detail-title">
-    <div className="incidents-section-heading"><h2 id="incident-detail-title">Incident details</h2>
-      <Link className="incident-link" href={href({ ...selection, incident: undefined })}>Close details</Link>
+  return <section className="inc-card inc-detail" id="incident-detail" aria-labelledby="incident-detail-title">
+    <div className="inc-card-top"><h2 id="incident-detail-title">Incident details</h2>
+      <Link className="inc-link" href={href({ ...selection, incident: undefined })}>Close details</Link>
     </div>
     {"incident" in result ? <IncidentDetails incident={result.incident}
       discussHref={chat ? href({ ...selection, discussion: result.incident.id }, "maintenance-chat") : undefined} />
@@ -74,7 +77,13 @@ async function Detail({ id, selection, chat }: { id: string; selection: Selectio
 }
 
 async function Board() {
-  return <section className="incidents-card"><MaintenanceTasksPanel result={await maintenanceTasks()} /></section>;
+  return <section className="inc-card inc-tasks"><MaintenanceTasksPanel result={await maintenanceTasks()} /></section>;
+}
+
+/** The Maintenance card asks the journal whether anything is open, so it can say what it is doing. */
+async function Agent({ enabled }: { enabled: boolean | null }) {
+  const open = enabled ? await readIncidentPage(new URLSearchParams({ state: "open" })).then((page) => page.incidents.length > 0, () => false) : false;
+  return <MaintenanceToggle enabled={enabled} openIncidents={open} />;
 }
 
 async function SignedInIncidents({ searchParams }: Props) {
@@ -89,20 +98,20 @@ async function SignedInIncidents({ searchParams }: Props) {
   const chat = maintenance?.enabled === true;
   return <ConsoleShell email={user.email}>
     <SettingsPage current="incidents" className="incidents-page">
-      <div className="incidents-layout" data-chat={chat ? "on" : "off"}>
-        <div className="incidents-stack">
-          <MaintenanceToggle enabled={maintenance?.enabled ?? null} />
-          {selection.incident && <Suspense key={selection.incident} fallback={<Loading label="Loading incident details…" />}>
-            <Detail id={selection.incident} selection={selection} chat={chat} />
-          </Suspense>}
-          <Suspense key={`${selection.state ?? "all"}/${selection.cursor ?? "first"}`} fallback={<Loading label="Loading host incidents…" />}>
-            <Journal selection={selection} />
-          </Suspense>
-          <Suspense fallback={<Loading label="Loading Maintenance board…" />}><Board /></Suspense>
-        </div>
-        {chat && <MaintenanceChat key={selection.discussion ?? "general"} incidentId={selection.discussion}
-          generalHref={href({ ...selection, discussion: undefined }, "maintenance-chat")} />}
+      {selection.incident && <Suspense key={selection.incident} fallback={<Loading label="Loading incident details…" />}>
+        <Detail id={selection.incident} selection={selection} chat={chat} />
+      </Suspense>}
+      <div className="inc-row">
+        <Suspense key={`${selection.state ?? "all"}/${selection.cursor ?? "first"}`} fallback={<Loading label="Loading host incidents…" />}>
+          <Journal selection={selection} chat={chat} />
+        </Suspense>
+        <Suspense fallback={<MaintenanceToggle enabled={maintenance?.enabled ?? null} />}>
+          <Agent enabled={maintenance?.enabled ?? null} />
+        </Suspense>
       </div>
+      <Suspense fallback={<Loading label="Loading Maintenance board…" />}><Board /></Suspense>
+      {chat && <MaintenanceChat key={selection.discussion ?? "general"} incidentId={selection.discussion}
+        generalHref={href({ ...selection, discussion: undefined }, "maintenance-chat")} />}
     </SettingsPage>
   </ConsoleShell>;
 }

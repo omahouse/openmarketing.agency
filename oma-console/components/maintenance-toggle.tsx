@@ -2,10 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Cushion } from "@/components/design-system";
+import Link from "next/link";
+import { agents } from "@/components/design-system";
+import { maintenanceBoard } from "@/lib/incidents";
+import { taskHref } from "@/lib/tasks";
 
-/** Switches whether the host assigns incidents to the Maintenance agent. Monitoring continues either way. */
-export function MaintenanceToggle({ enabled }: { enabled: boolean | null }) {
+/**
+ * The Maintenance agent's card: on or off duty, and the switch. On duty, the host assigns incidents to it; monitoring
+ * continues either way.
+ */
+export function MaintenanceToggle({ enabled, openIncidents = false }: { enabled: boolean | null; openIncidents?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [refreshing, startRefresh] = useTransition();
@@ -31,23 +37,22 @@ export function MaintenanceToggle({ enabled }: { enabled: boolean | null }) {
     } finally { setPending(false); }
   }
 
-  return <section className="incidents-card maintenance-toggle" aria-labelledby="maintenance-toggle-title">
-    <div className="incidents-section-heading">
-      <h2 id="maintenance-toggle-title">Maintenance agent</h2>
-      {enabled !== null && <span className="ds-status" data-tone={enabled ? "good" : undefined}>
-        <i aria-hidden="true" />{enabled ? "Enabled" : "Disabled"}
-      </span>}
+  return <section className="inc-card inc-agent" aria-labelledby="maintenance-toggle-title">
+    {/* eslint-disable-next-line @next/next/no-img-element -- the Maintenance agent's face from the design system */}
+    {enabled && agents.clover.src && <span className="inc-face" aria-hidden="true"><img src={agents.clover.src} alt="" /></span>}
+    <div className="inc-agent-name">
+      <h2 id="maintenance-toggle-title">Maintenance</h2>
+      {enabled !== null && <em className="inc-tag" data-tone={enabled ? "good" : undefined}>{enabled ? "On duty" : "Off duty"}</em>}
     </div>
-    <p>{enabled
-      ? "New incidents are assigned to the Maintenance agent, which works on them from its board."
-      : "Incidents are still monitored and recorded here, but nothing is assigned to the Maintenance agent."}</p>
-    {enabled === null ? <p role="status" className="incidents-note">
-      Couldn’t read the Maintenance setting from the host. On the host, run <code>oma maintenance status</code>.
-    </p> : <div className="incident-actions">
-      <Cushion type="button" size="control" tone={enabled ? undefined : "navy"} disabled={busy} onClick={change}>
-        {busy ? "Saving…" : enabled ? "Disable Maintenance" : "Enable Maintenance"}
-      </Cushion>
+    {enabled === null ? <p role="status">Couldn’t read the Maintenance setting from the host. On the host, run <code>oma maintenance status</code>.</p>
+      : <p>{enabled ? openIncidents ? "Working on the open incident now." : "Fixes problems on your server when they come up."
+        : "Problems still get recorded, but nobody is asked to fix them."}</p>}
+    {enabled !== null && <div className="inc-agent-actions">
+      {enabled ? <>
+        <Link className="inc-soft" prefetch={false} href={taskHref(maintenanceBoard)}>Open its board</Link>
+        <button type="button" className="inc-quiet" disabled={busy} onClick={change}>{busy ? "Saving…" : "Take it off duty"}</button>
+      </> : <button type="button" className="inc-primary" disabled={busy} onClick={change}>{busy ? "Saving…" : "Put it on duty"}</button>}
     </div>}
-    {error && <p role="alert" className="ds-problem">{error}</p>}
+    {error && <p role="alert" className="inc-problem">{error}</p>}
   </section>;
 }
