@@ -251,7 +251,7 @@ const d = {
   Split: noted(shared.Split, "What a Kpi's total is made of: up to 3 parts, one label and one value each."),
   States: noted(shared.States, "A Kpi's status per period: one dot each, null for no data."),
   TimeSeries: noted(shared.TimeSeries, "A number over days or weeks: labels are the days, one Series per line. type \"bar\" for counts per day, \"area\" for volumes. markers flag events such as a launch."),
-  Bars: noted(shared.Bars, "Numbers across items, such as visits per channel. Horizontal (the default) suits long labels."),
+  Bars: noted(shared.Bars, "Numbers across items, such as visits per channel. Horizontal (the default) suits long labels; \"vertical\" suits short ones such as the days of a week."),
   Series: noted(shared.Series, "One line or set of bars: its name and one value per label, null for a gap."),
   Reference: noted(shared.Reference, "A target line on a chart, such as Reference(\"Goal\", 40)."),
   Marker: noted(shared.Marker, "An event on a TimeSeries at one of its labels, such as Marker(\"Launch\", \"Nov 12\")."),

@@ -345,6 +345,25 @@
 /* Numbers and charts: the dashboard parts in Harbor's analytics theme, at the width of the reply. */
 .rb-chart { min-width: 0; }
 .rb-chart .openui-dashboard-dashboard { max-width: none; margin: 0; padding: 0; }
+/* Headline numbers in the chat: small tiles side by side on the chat's subtle grey, each its label, then its number with
+   the change beside it. The dashboard stacks them one per row at this width and frames them as a card; the chat does not. */
+.rb-chart .openui-dashboard-kpis { display: flex; flex-wrap: wrap; gap: 8px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.rb-chart .openui-dashboard-kpis .openui-dashboard-kpis-row { display: contents; }
+.rb-chart .openui-dashboard-kpis .openui-dashboard-kpi-cell { flex: 1 1 88px; min-width: 0; border: 0; }
+.rb-chart .openui-dashboard-kpis .openui-dashboard-kpi-cell .openui-dashboard-kpi {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 2px;
+  height: 100%; box-sizing: border-box; padding: 9px 12px 10px; border-radius: 10px; background: var(--chat-subtle);
+}
+.rb-chart .openui-dashboard-kpis .openui-dashboard-kpi-label {
+  flex-basis: 100%; min-width: 0; overflow: hidden; color: var(--chat-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap;
+}
+.rb-chart .openui-dashboard-kpis .openui-dashboard-kpi-main { margin: 0; }
+.rb-chart .openui-dashboard-kpis .openui-dashboard-kpi-value { color: var(--chat-ink); font-size: 16px; font-weight: 700; line-height: 22px; }
+.rb-chart .openui-dashboard-kpis .openui-dashboard-kpi-foot { margin: 0; font-size: 11.5px; font-weight: 600; }
+/* The tile names its change only: "vs 38" needs a line the tile hasn't got. */
+.rb-chart .openui-dashboard-kpis .openui-dashboard-kpi-foot > :not(.openui-dashboard-delta) { display: none; }
+/* A chart of one series needs no key: its title names it. */
+.rb-chart .openui-dashboard-chart .openui-dashboard-legend:has(> .openui-dashboard-legend-item:only-child) { display: none; }
 
 /* Videos and previews: a picture tile on the bar grey with a play mark, its caption quiet under it; two or more side by side. */
 .rb-card :is(.rb-video, .rb-asset) {
