@@ -1,0 +1,88 @@
+---
+title: Connect apps with Composio
+description: Connect Gmail, LinkedIn, Search Console and other third-party apps to your campaigns through Composio, with your own accounts or with Composio Instant.
+---
+
+OMA's agents reach third-party apps, such as Gmail, LinkedIn, Reddit, Google Search Console and HubSpot, through [Composio](https://composio.dev). Composio is the recommended way to connect them. For apps OMA runs on your own server, see [Apps](/docs/user/apps). For your own MCP servers, see [Add your own MCP servers](/docs/user/models-and-tools#add-your-own-mcp-servers).
+
+An app can run through Composio in two ways:
+
+| Way | What you do | Who pays | The tool shows |
+| --- | --- | --- | --- |
+| Your own account | Sign in to the app, for example your LinkedIn account, through Composio. | Calls don't spend your Composio wallet. | **Connected through Composio** |
+| Composio Instant | Nothing in the app. Composio runs it without a sign-in. | Each call is charged to your Composio wallet. | **Runs on Composio Instant · paid from your Composio wallet** |
+
+Instant works only for some apps, mostly data and search tools such as Semrush, Ahrefs, Firecrawl, SerpApi, Apollo and Hunter. Apps that post or send as you, such as Gmail, LinkedIn, Reddit and YouTube, need your own account.
+
+Both ways need a Composio account and a Composio API key saved in OMA.
+
+## Add your Composio key
+
+OMA asks for the key the first time you sign in, under **Composio tools** in **Set up your agents**. You can't finish agent setup without it. To change it later:
+
+1. Open **Settings → Agents** and select **Composio tools**.
+2. Enter your **Composio API key**. It starts with `ck_` or `ak_`. If a key is already saved, leave the field blank to keep it.
+3. Select **Save changes**. OMA shows **Saved to both agents**.
+
+**Open Composio** opens the Composio dashboard. OMA saves the key as `COMPOSIO_API_KEY` in the default agent's profile. Don't edit it there by hand. See [Environment variables](/docs/user/environment-variables).
+
+## Use your own accounts
+
+You sign in to each app from the campaign that needs it, on its **Setup → Connections** tab or on the **Connect these to start** page.
+
+1. On the app's row, select **Sign in with** and the app's name, for example **Sign in with LinkedIn**. Composio opens the app's sign-in in a new tab.
+2. Sign in to the account OMA should use.
+3. Come back to the Console. It checks again when you return to the tab. You can also select **I’ve signed in · Check again**.
+
+OMA makes the sign-in link with its own Composio key, so the account is saved where OMA looks for it, whichever Composio account your browser has open. If OMA can't get a link, Composio's Apps page opens instead. Choose the app there.
+
+Composio keeps one account per app. If you sign in to the same app twice, campaigns keep using the first account.
+
+Once an account is signed in, other campaigns can reuse it. OMA offers it as a choice, and you confirm. See [Connect a campaign's tools](/docs/user/models-and-tools#connect-a-campaigns-tools).
+
+## Use Composio Instant
+
+With Instant, you don't sign in to the app. Composio runs it and charges each call to your organization's prepaid Composio wallet. Calls stop when the credits run out.
+
+### Turn on Instant and add credits
+
+Instant apps do nothing until both of these are done in Composio:
+
+1. Turn on Instant for your Composio project. Composio leaves it off by default. The Console's **Turn on Instant** link opens the project settings.
+2. Add credits to your wallet. The Console's **Check wallet & add credits** link opens Composio billing.
+
+OMA can't read your wallet balance. Check it in Composio billing.
+
+### Add an Instant app to a campaign
+
+1. Open the campaign's **Setup** tab. Under **Connections**, select **Add tool**.
+2. Search for the app. Tick **Instant only** to show only Instant apps. They are marked **Instant · no account needed**.
+3. Select **Add**.
+4. On the app's row, select **Use** and the app's name, for example **Use Semrush**.
+
+Instant apps carry a note, **Paid from your Composio wallet.**, with the **Turn on Instant** and **Check wallet & add credits** links.
+
+If you sign in to your own account for an app that also supports Instant, OMA uses your account instead.
+
+## How a campaign gets access
+
+Your Composio key is saved once, for the default agent. A campaign's agents get the Composio connection only when at least one of the campaign's tools uses Composio.
+
+You choose where each tool comes from in the campaign's **Setup → Connections**. Composio is one of the choices, next to **OMA-managed (Local)** and **External MCP**. See [Connect a campaign's tools](/docs/user/models-and-tools#connect-a-campaigns-tools).
+
+When a tool has no source yet, and its Composio account is already signed in or it is an Instant app, OMA chooses Composio for it the next time it checks the campaign's tools. It never replaces a source you chose. For an Instant app, this means the campaign can spend wallet credits on it.
+
+## Apps that need your own credentials
+
+Composio has no one-click sign-in for some apps, such as X (Twitter). In the **Add tool** search they show **Needs your own credentials in Composio**. On the campaign, the app's button says **Add your own credentials** and opens Composio's guide for that app. Follow it to add your own credentials in Composio, or remove the app from the campaign.
+
+Some apps need no sign-in at all. They are ready as soon as your Composio key is saved.
+
+## If an app doesn't connect
+
+| What you see | What to do |
+| --- | --- |
+| **Add your Composio key in Settings to connect** and the app's name | Select **Open Settings** and [add your key](#add-your-composio-key). |
+| **Composio setup required** | The same: add your Composio key. |
+| **Another Composio connection check is running. Try again in a moment.** | Wait a moment, then check again. |
+| An Instant app does nothing | [Turn on Instant and add credits](#turn-on-instant-and-add-credits). |
