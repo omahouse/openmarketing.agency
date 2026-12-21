@@ -1,0 +1,168 @@
+---
+title: Writing plays
+description: How a bundled play is laid out, which fields the validator checks, and how to add or change one.
+---
+
+A play is a worked example of one marketing job for a made-up business: the team, what each role ships, the cadence, the approvals, and the rules for the craft. Campaigns use plays as references. The user-facing list of plays is on [Plays](/docs/user/plays).
+
+This page is for contributors who change the plays that ship with OMA.
+
+## Where plays live
+
+All paths below are under `oma-agent/oma-bundle/skills/`.
+
+| Path | What it holds |
+| --- | --- |
+| `oma/oma-campaigns/plays/<play-id>/` | One bundled play. The folder name is the play ID. |
+| `oma/oma-campaigns/plays/catalog.yaml` | Index of the bundled plays. Generated; do not edit by hand. |
+| `oma/oma-campaigns/plays/vocab.yaml` | Shared vocabulary: product types, stages, channels, toolsets, approvals, cadences. |
+| `oma/oma-campaigns/plays/README.md` | Short overview and the list of bundled plays. |
+| `oma/oma-campaigns/ideas/catalog.yaml` | Numbered campaign ideas. A play's `ideas` field points at these numbers. |
+| `oma/oma-campaigns/channels/<channel>.md` | Platform rules for each channel. Plays and functions read them; neither owns them. |
+| `oma/oma-campaigns/scripts/plays.py` | Lists, validates and copies plays, and regenerates the catalog. |
+| `functions/<function>/` | Content skills ("functions") that plays call: one asset each, with gates. |
+
+Plays designed for a real business on an installed instance are not stored here. They go in `oma/plays/<play-id>/` under the default Hermes home. A custom play cannot reuse the ID of a bundled play.
+
+## Files in a play folder
+
+Each bundled play has four files. Use [`seo-blog-engine`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-campaigns/plays/seo-blog-engine) as a worked example.
+
+| File | Purpose |
+| --- | --- |
+| `play.yaml` | The team, deliverables, jobs, limits, slots and kickoff tasks. Checked by `plays.py validate`. |
+| `rules.md` | The craft, the rhythm, the definition of done and the non-negotiables. Every role reads it. |
+| `example.md` | The play running for a made-up business, from the business to the first weeks. |
+| `functions.lock.yaml` | The function versions the play calls (see [Functions and pins](#functions-and-pins)). |
+
+### play.yaml
+
+The validator requires these top-level fields:
+
+`id`, `version`, `name`, `summary`, `fits`, `outcome`, `horizon`, `time_to_signal`, `requires`, `roster`, `deliverables`, `jobs`, `kpis`, `limits`, `slots`, `kickoff`, `plan`, `rules`.
+
+These are optional: `notice`, `tools`, `pairs_with`, `based_on`, `example`, `ideas`, `results`. Any other top-level field is an error.
+
+The main rules `plays.py validate` enforces:
+
+- `id` must equal the folder name and be a lowercase, hyphen-separated slug. `version` is an integer of 1 or more. Bump it when you change the play.
+- `horizon` is `ongoing` or a number of weeks such as `5w`.
+- `fits.product_types` and `fits.stages` use values from `vocab.yaml`.
+- `requires` lists each channel with `mode` (`read` or `write`), a `fallback` from `vocab.yaml` and a `note`. `research_only` is a fallback for reads only; `assisted` is for writes only.
+- `roster` must include an `orchestrator` and a `publisher`. Only the `publisher` may have `writes`, and it may not have the `browser` toolset. A role with `untrusted_input: true` may not have `terminal`. The role name `analyst` is reserved for OMA's own analytics collector.
+- Every channel in `requires` must be read or written by some role, and every write requirement must be in the publisher's `writes`.
+- Each role's `skills` are skill package IDs. The validator warns when one is not in the OMA bundle.
+- `deliverables` and `jobs` need an `owner` from the roster and a cadence that matches `cadence_pattern` in `vocab.yaml` (for example `2/week`, `per_event`, `daily`). `jobs` must include `campaign-review`, owned by the orchestrator.
+- A deliverable's `pace` names a limit in `limits` that ends in `_per_day`, `_per_week` or `_per_month`, and applies only to deliverables the owner approves.
+- Each placeholder in `outcome`, such as `{audience}`, needs a slot with that ID.
+- `kickoff` lists at least 2 tasks. A kickoff task's title becomes a card on the board, so it must not name a file, script or field.
+- `plan` has 2 to 6 steps.
+- `rules` and `example` must be files inside the play folder.
+- No `TODO` may remain in `play.yaml`, `rules.md` or `example.md`.
+
+The full set of checks is in [`scripts/plays.py`](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/oma-agent/oma-bundle/skills/oma/oma-campaigns/scripts/plays.py). When the validator and this page disagree, the validator wins.
+
+### rules.md and example.md
+
+`rules.md` must contain the headings `## Definition of done` and `## Non-negotiables`. The bundled plays also use sections such as "What good looks like", "Rhythm", "Measuring" and "If it does not work".
+
+`example.md` must contain `## Business`, `## Campaign` and `## Team`. Use a made-up business. Campaigns are told never to copy an example's business, names or numbers.
+
+## Functions and pins
+
+A function is a content skill that makes one kind of asset, such as an article or a listing. It lives in `oma-agent/oma-bundle/skills/functions/<name>/` with:
+
+- `SKILL.md`, whose frontmatter has `name`, `version`, `contract` and `description`.
+- `references/`, with the contract the function follows (for example `contract-3.md`).
+- `scripts/`, with the gate programs that check its output (for example `gates_article.py`).
+
+A play pins the version of each function it calls in `functions.lock.yaml`:
+
+```yaml
+play: seo-blog-engine
+play_version: 16
+claim_check: 1
+functions:
+  topic-pick: 6
+  article-write: 5
+  article-refresh: 6
+```
+
+Move a pin only after the new function version passes all its gates and the claim check. The header comment of each lock file says what else it needs, for example winning blind duels against the pinned version. `plays.py validate` does not read `functions.lock.yaml`; the campaign code in `oma-agent/hermes_cli/oma_campaigns/` does.
+
+## Shared vocabulary
+
+`vocab.yaml` defines the values plays may use. To add a channel, product type, stage, tool or toolset to the bundle, add it to `vocab.yaml`. A channel ID must be snake_case, have a `name`, and use a `write_policy` from the same file. If a new channel has platform rules, add `channels/<channel>.md` too.
+
+Do not change `vocab.yaml` on an installed instance. Instances add values in `oma/plays/vocab.yaml` under the default Hermes home, and those additions cannot redefine bundled values.
+
+## Add or change a bundled play
+
+`plays.py` needs Hermes's YAML parser, so run it with the `oma-agent` Python environment. See [Agent development](/docs/developer/agent-development) for setting that up. The commands below assume `oma-agent/.venv` exists.
+
+<Steps>
+<Step>
+
+### Create the folder
+
+Copy the closest existing play, or create `plays/<play-id>/` with `play.yaml`, `rules.md`, `example.md` and `functions.lock.yaml`. Use a new ID. For a changed play, raise `version` in `play.yaml` and `play_version` in `functions.lock.yaml`.
+
+</Step>
+<Step>
+
+### Validate
+
+From the skill folder:
+
+```sh
+cd oma-agent/oma-bundle/skills/oma/oma-campaigns
+../../../../.venv/bin/python scripts/plays.py validate
+```
+
+To check one play, pass its ID: `scripts/plays.py validate seo-blog-engine`. Without `--home`, the script also looks up the default Hermes home and checks the custom plays there. Pass `--home` with an empty folder to check only the bundled plays. A clean run ends with `OK: N plays, 0 errors, 0 warnings`.
+
+</Step>
+<Step>
+
+### Regenerate the catalog
+
+```sh
+../../../../.venv/bin/python scripts/plays.py catalog --write
+```
+
+This rewrites `plays/catalog.yaml` from the valid bundled plays. Without `--write`, `catalog` only reports whether the file is out of date. A full `validate` also fails when the catalog is stale.
+
+</Step>
+<Step>
+
+### Update the overview and run the tests
+
+Add the play to the table in `plays/README.md`. Then run the play tests from `oma-agent/`:
+
+```sh
+scripts/run_tests.sh tests/skills/test_oma_campaigns_skill.py tests/skills/test_oma_play_numbers.py tests/skills/test_play_results_sections.py
+```
+
+Use `scripts/run_tests.sh`, not bare `pytest`. See [Testing](/docs/developer/testing).
+
+</Step>
+</Steps>
+
+Also update the user page [Plays](/docs/user/plays) when you add, remove or rename a play.
+
+## Other plays.py commands
+
+| Command | Use |
+| --- | --- |
+| `list [--json]` | List bundled and custom plays. |
+| `show <play-id> [--json]` | Print a play's source, version and file paths. |
+| `new <play-id> --from <play-id>` | Copy a play into `oma/plays/` under the Hermes home to adapt it. Sets `version: 1` and `based_on`. |
+| `new <play-id> --blank` | Start a custom play from a skeleton with `TODO` placeholders. |
+| `ideas [--section S] [--play P] [--json]` | List the campaign ideas catalog. |
+| `jobs <campaign-id> --play PLAY --agent ID --sources TEXT` | Draft job declarations for a campaign's agents. |
+
+Every command accepts `--home PATH`. Exit codes: `0` ok, `1` problems found or the command failed, `2` usage error.
+
+## Background
+
+[docs/plays-as-modules.md](https://github.com/openmarketing-agency/openmarketing.agency/blob/main/docs/plays-as-modules.md) explains the idea behind plays and functions: a play is the module (roster, cadence, approvals) and a function is the asset craft with its gates. It is marked as a proposal and some of its details are out of date. Treat the play folders and `plays.py` as the current source.

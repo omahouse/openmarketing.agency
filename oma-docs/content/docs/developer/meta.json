@@ -1,0 +1,23 @@
+{
+  "title": "Developer guide",
+  "description": "Build, change and release OMA",
+  "root": true,
+  "pages": [
+    "index",
+    "repository-layout",
+    "architecture",
+    "---Work on OMA---",
+    "dev-environment",
+    "cli-development",
+    "console-development",
+    "agent-development",
+    "testing",
+    "---Extend---",
+    "writing-plays",
+    "hosting-controller",
+    "---Ship---",
+    "releases",
+    "packages",
+    "docs-site"
+  ]
+}
