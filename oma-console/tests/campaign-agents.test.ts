@@ -85,16 +85,18 @@ function render(props: Partial<ComponentProps<typeof CampaignAgentsPanel>> & { q
     }))));
 }
 
-test("lists the team as a flow and a table, and opens each agent from either", () => {
+test("lists the team as cards, lead first, each turning over to its week and opening the agent's page", () => {
   const html = render({});
-  assert.match(html, /How the work gets done/);
-  assert.match(html, /<strong>You approve<\/strong><span>4 waiting<\/span>/);
-  assert.match(html, /aria-label="Open Researcher’s activity" href="\/campaigns\/bil\?view=agents&amp;agent=bil__researcher"><img class="ds-figure ds-bob" src="\/design-system\/figures\/researcher\.webp"/);
-  assert.match(html, /<strong>Analyst<\/strong> does analyst work\./);
-  const rows = [...html.matchAll(/<span class="agt-who"><strong>([^<]+)<\/strong>/g)].map(([, name]) => name);
-  assert.deepEqual(rows, ["Team lead", "Researcher", "Writer", "Publisher", "Analyst", "Ghost"], "the lead first, then the saved order");
+  assert.match(html, /<h2 class="agc-title">Your agents<\/h2><p>Six agents run this campaign\. Tap a card to see what they did this week\.<\/p>/);
+  const cards = [...html.matchAll(/<b class="agc-name">([^<]+)<\/b>/g)].map(([, name]) => name);
+  assert.deepEqual(cards, ["Team lead", "Researcher", "Writer", "Publisher", "Analyst", "Ghost"], "the lead first, then the saved order");
+  assert.deepEqual([...html.matchAll(/<span class="agc-n">(\d+)<\/span>/g)].map(([, n]) => n), ["01", "02", "03", "04", "05", "06"]);
+  assert.match(html, /aria-label="Researcher: see their work"/);
+  assert.match(html, /<a class="agc-back-name" href="\/campaigns\/bil\?view=agents&amp;agent=bil__researcher">Researcher<\/a>/);
+  assert.match(html, /<span class="agc-role">Keeps the search list sharp\.<\/span>/);
   assert.match(html, /No profile is saved for this agent yet\./);
-  assert.match(html, /<span class="agt-runs">Every Monday at 09:08<\/span>/);
+  // The back's week is read only once a card is turned.
+  assert.doesNotMatch(html, /agc-work/);
 });
 
 test("an agent's page shows who it is, its schedule to edit and a way back", () => {
