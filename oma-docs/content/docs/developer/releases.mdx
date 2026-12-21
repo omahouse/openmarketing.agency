@@ -12,7 +12,7 @@ OMA has two release channels with separate versions and tags:
 
 Both channels cover Linux and macOS on amd64 and arm64. Users install and upgrade the two separately; see [Upgrade](/docs/user/upgrade).
 
-A merge into `main` is not a release, and pushing a tag does not start one either. A release workflow runs only when you start it by hand on its tag.
+A merge into `main` is not a release. Only a pushed tag publishes.
 
 ## Version pins
 
@@ -68,18 +68,9 @@ git push origin vX.Y.Z
 ```
 
 </Step>
-<Step>
-
-Start the release on the tag, from the **Run workflow** button of **Release native OMA stack** in GitHub Actions, or:
-
-```sh
-gh workflow run release.yml --ref vX.Y.Z
-```
-
-</Step>
 </Steps>
 
-A run on the tag runs [`release.yml`](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/release.yml):
+The tag runs [`release.yml`](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/release.yml):
 
 1. **darwin-build** calls `native-darwin.yml`, which builds the native macOS Agent on `macos-15-intel` (amd64) and `macos-15` (arm64).
 2. **linux-build** runs at the same time on `ubuntu-24.04` (amd64) and `ubuntu-24.04-arm` (arm64). For each architecture it checks the pins and builds the Console image and the Linux Agent, then saves both as an artifact.
@@ -109,18 +100,9 @@ git push origin oma-cli-vX.Y.Z
 ```
 
 </Step>
-<Step>
-
-Start the release on the tag, from the **Run workflow** button of **Release OMA CLI** in GitHub Actions, or:
-
-```sh
-gh workflow run release-cli.yml --ref oma-cli-vX.Y.Z
-```
-
-</Step>
 </Steps>
 
-A run on the tag runs [`release-cli.yml`](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/release-cli.yml), which builds on `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel` and `macos-15`. On each it checks the tag against `package.json`, runs `bun run typecheck` and `bun test`, builds `dist/oma`, checks `oma --version`, and packs `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` with `oma`, `LICENSE` and `LICENSE.omactl`. The release job writes `SHA256SUMS`, runs `python3 oma/publish-release.py cli X.Y.Z assets`, and creates a GitHub Release with `--latest=false`, so a CLI release never becomes the repository's Latest release. Its `npm` and `pypi` jobs publish the same binaries as the `openmarketing.agency` packages; see [Packages](/docs/developer/packages). The three publish jobs are independent, so a failed one can be rerun alone. A run on a branch instead of a tag builds and checks everything but publishes nothing.
+The tag runs [`release-cli.yml`](https://github.com/useoma/openmarketing.agency/blob/main/.github/workflows/release-cli.yml) builds on `ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel` and `macos-15`. On each it checks the tag against `package.json`, runs `bun run typecheck` and `bun test`, builds `dist/oma`, checks `oma --version`, and packs `oma-cli-vX.Y.Z-<os>-<arch>.tar.gz` with `oma`, `LICENSE` and `LICENSE.omactl`. The release job writes `SHA256SUMS`, runs `python3 oma/publish-release.py cli X.Y.Z assets`, and creates a GitHub Release with `--latest=false`, so a CLI release never becomes the repository's Latest release. Its `npm` and `pypi` jobs publish the same binaries as the `openmarketing.agency` packages; see [Packages](/docs/developer/packages). The three publish jobs are independent, so a failed one can be rerun alone.
 
 ## Where releases go
 
