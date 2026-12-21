@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Check, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import { Check, LockKeyhole, Route, Server, ShieldCheck, SquareTerminal, Unlock } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 
-import { Cushion, logos } from "@/components/design-system";
+import { Cushion, objects } from "@/components/design-system";
 import { usePublicAccessPolling } from "@/lib/public-access-polling";
 import { CloudflareDashboardLink } from "./cloudflare-dashboard-link";
 
@@ -13,9 +13,9 @@ const modeNames = {
   local: "Private only",
   "public-http": "Public HTTP",
   direct: "Direct HTTPS",
-  external: "External reverse proxy",
-  tunnel: "Tunnel — your Cloudflare",
-  "managed-tunnel": "Managed tunnel — hosting controller",
+  external: "Your own proxy",
+  tunnel: "Your Cloudflare tunnel",
+  "managed-tunnel": "Managed tunnel",
 } as const;
 
 const hostingInputMode = z.enum(["local", "direct", "external", "tunnel", "managed-tunnel"]);
@@ -142,98 +142,111 @@ export function resumeProvisioning(): Promise<HostingChange> {
   return requestHosting({ mode: "managed-tunnel", action: "resume" });
 }
 
-const setupCard = "ds-panel ds-section hosting-card";
+const setupCard = "hst-card hosting-card";
 const modeHelp: Record<HostingStatus["mode"], string> = {
-  local: "Access from this host or over SSH. Nothing is published.",
-  direct: "Point a domain to this server. OMA handles HTTPS.",
-  external: "Use an existing reverse proxy or load balancer for HTTPS.",
-  tunnel: "Connect your Cloudflare tunnel without opening inbound ports.",
-  "managed-tunnel": "Your hosting provider assigns and publishes the Console address.",
+  local: "From this server or over SSH. Nothing public.",
+  direct: "Point a domain here. OMA handles HTTPS.",
+  external: "Use the reverse proxy or load balancer you have.",
+  tunnel: "No inbound ports to open.",
+  "managed-tunnel": "Your hosting provider gives you the address.",
   "public-http": "Unencrypted access by IPv4. Enable this mode from the OMA CLI only.",
+};
+/** Each mode's icon, drawn on its own tint as the design does. */
+const modeIcons: Record<HostingStatus["mode"], string> = {
+  tunnel: "/design-system/hosting/cloud.svg", local: "/design-system/hosting/lock.svg", direct: "/design-system/hosting/globe.svg",
+  external: "/design-system/hosting/route.svg", "managed-tunnel": "/design-system/hosting/server.svg", "public-http": "/design-system/hosting/globe.svg",
 };
 type SetupStep = "choose" | "configure" | "review" | "finish";
 const setupSteps = [
   ["choose", "Choose mode"], ["configure", "Configure"], ["review", "Review"], ["finish", "Finish"],
 ] as const;
 
-/** One hosting mode as a choice card: its name and what it does. */
-function ModeOption({ mode, checked, disabled, current, onPick }: {
-  mode: HostingStatus["mode"]; checked: boolean; disabled?: boolean; current?: boolean; onPick?: () => void;
+/** A small status pill, as the design's Tag: green for good, amber for waiting on you, grey otherwise. */
+function Tag({ tone, children }: { tone?: "good" | "warn"; children: ReactNode }) {
+  return <em className="hst-tag" data-tone={tone}>{children}</em>;
+}
+
+/** One hosting mode as a choice card: its icon, its name and what it does. `tag` says why it can't be picked. */
+function ModeOption({ mode, checked, disabled, current, tag, onPick }: {
+  mode: HostingStatus["mode"]; checked: boolean; disabled?: boolean; current?: boolean; tag?: string; onPick?: () => void;
 }) {
-  const logo = mode === "tunnel" ? logos.cloudflare?.src : undefined;
-  return <label className="ds-option" aria-disabled={disabled || undefined}>
+  return <label className="hst-mode" aria-disabled={disabled || undefined} data-current={current || undefined} data-checked={checked || undefined}>
     <input type="radio" name="mode" value={mode} checked={checked} disabled={disabled} onChange={onPick}
       aria-describedby={checked ? "hosting-mode-hint" : undefined} />
-    {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG from the design system */}
-    <b>{logo && <img src={logo} alt="" />}{modeNames[mode]}{current && " (current)"}</b>
+    <span className="hst-mode-top">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG from the design system */}
+      <span className="hst-tile" data-mode={mode} aria-hidden="true"><img src={modeIcons[mode]} alt="" /></span>
+      {current ? <Tag tone="good">In use</Tag> : tag && <Tag>{tag}</Tag>}
+    </span>
+    <b>{modeNames[mode]}</b>
     <span id={checked ? "hosting-mode-hint" : undefined}>{modeHelp[mode]}</span>
   </label>;
 }
 
 function HostingSteps({ current }: { current: SetupStep }) {
   const active = setupSteps.findIndex(([step]) => step === current);
-  return <ol aria-label="Hosting setup steps" className="ds-stepper">
+  return <ol aria-label="Hosting setup steps" className="hst-steps">
     {setupSteps.map(([step, label], index) => <li key={step} aria-current={step === current ? "step" : undefined}
       data-state={index < active ? "done" : undefined}>
-      <i aria-hidden="true">{index < active ? <Check size={13} strokeWidth={3} /> : index + 1}</i><span>{label}</span>
+      <i aria-hidden="true">{index < active ? <Check size={12} strokeWidth={3} /> : index + 1}</i><span>{label}</span>
     </li>)}
   </ol>;
 }
-
-const sharedIngressHelp = "This public mode shares one Traefik listener for the Console hostname and exact aliases for public app routes. Private APIs and recovery are not exposed on that listener.";
 
 function ManagedAppPublication() {
   return <p>Managed provisioning asks the hosting controller to publish the assigned Console URL and configured app hostnames using the same private origin, <code>http://oma-tunnel-origin:8093</code>. App publication requires a compatible controller. After adding app domains, rerun <code>oma console provision</code> on the host.</p>;
 }
 
-function CloudflareRoute({ consoleUrl, origin, phase, focus }: { consoleUrl: string; origin?: string; phase: "waiting" | "ready"; focus: boolean }) {
-  const hostname = URL.parse(consoleUrl)?.hostname;
-  return <section className={setupCard} aria-labelledby="hosting-publish-title">
-    <div className="hosting-fields">
-      <h3 id="hosting-publish-title" tabIndex={-1} ref={focus ? focusHeading : undefined}>Publish the Console hostname</h3>
-      {phase === "waiting" && <p>Wait for the connector and hostname to be ready. Use <strong>Check status</strong> to continue.</p>}
-      {phase === "ready" && <p>The connector is ready. If you haven’t published this hostname yet, add the Cloudflare route below.</p>}
-    </div>
-    {phase !== "waiting" && <>
-      <ol>
-        <li>In Cloudflare, choose <strong>Routes → Add route → Published application</strong>.</li>
-        <li>Enter the route details:
-          <dl className="hosting-route">
-            {hostname && <><dt>Full hostname</dt><dd><code>{hostname}</code></dd></>}
-            <dt>Service URL</dt><dd>{origin ? <code>{origin}</code> : "Shown after applying"}</dd>
-            <dt>Path &amp; HTTP Host Header</dt><dd>Leave both blank.</dd>
-          </dl>
-        </li>
-        <li>Save the route. Cloudflare creates the DNS record automatically.</li>
-        {phase === "ready" && <li><strong>Verify public access.</strong> From another network, open the Console address. Check the expected Console and a valid HTTPS certificate before signing in.</li>}
-      </ol>
-      <div><CloudflareDashboardLink page="tunnels" /></div>
-      <details className="ds-details hosting-details">
-        <summary>Hostname, origin, and app alias details</summary>
-        <div className="hosting-fields">
-          <p>Select the Cloudflare zone and enter the part before it as Subdomain, such as <code>console</code> in the <code>example.com</code> zone. Leave the subdomain blank for the zone itself.</p>
-          <p>Use OMA’s peer-isolated HTTP origin, not localhost or the public HTTPS URL. Leave the HTTP Host Header override unset to preserve the original Host.</p>
-          <p>No manual DNS record or public server IP is needed. If the hostname conflicts with an existing record, review it or choose an unused hostname.</p>
-          <p>Publish each configured app alias on the same private origin. A same-zone wildcard can cover multiple aliases, but Traefik still matches only exact configured hostnames. Verify each alias separately.</p>
-        </div>
-      </details>
-    </>}
-  </section>;
+const sharedIngressHelp = "This public mode shares one Traefik listener for the Console hostname and exact aliases for public app routes. Private APIs and recovery are not exposed on that listener.";
+
+/** A numbered step in the publish dialog. */
+function Step({ n, children }: { n: number; children: ReactNode }) {
+  return <li><i aria-hidden="true">{n}</i><div>{children}</div></li>;
 }
 
+/** The Cloudflare route to add for a tunnel: the dialog behind "See the steps". */
+function CloudflareRoute({ consoleUrl, origin }: { consoleUrl: string; origin?: string }) {
+  const hostname = URL.parse(consoleUrl)?.hostname;
+  return <>
+    <ol className="hst-publish-steps">
+      <Step n={1}><p>Go to Routes → Add route → Published application.</p></Step>
+      <Step n={2}>
+        <p>Enter these details.</p>
+        <dl className="hosting-route">
+          {hostname && <><dt>Full hostname</dt><dd><code>{hostname}</code></dd></>}
+          <dt>Service URL</dt><dd>{origin ? <code>{origin}</code> : "Shown after applying"}</dd>
+          <dt>Path &amp; HTTP Host Header</dt><dd>Leave blank</dd>
+        </dl>
+      </Step>
+      <Step n={3}><p>Save. Cloudflare creates the DNS record for you.</p></Step>
+      <Step n={4}><p>Open the address on another network. Check it’s your Console, with a valid HTTPS certificate, before you sign in.</p></Step>
+    </ol>
+    <details className="hst-more">
+      <summary>Hostname, origin and app alias details</summary>
+      <div>
+        <p><strong>Hostname</strong>Select the Cloudflare zone and enter the part before it as Subdomain, such as <code>console</code> in the <code>example.com</code> zone. Leave the subdomain blank for the zone itself.</p>
+        <p><strong>Origin</strong>Use OMA’s peer-isolated HTTP origin, not localhost or the public HTTPS URL. Leave the HTTP Host Header override unset to preserve the original Host.</p>
+        <p><strong>DNS</strong>No manual DNS record or public server IP is needed. If the hostname conflicts with an existing record, review it or choose an unused hostname.</p>
+        <p><strong>App aliases</strong>Publish each configured app alias on the same private origin. A same-zone wildcard can cover multiple aliases, but Traefik still matches only exact configured hostnames. Verify each alias separately.</p>
+      </div>
+    </details>
+  </>;
+}
+
+/** The DNS records to add for Direct HTTPS or your own proxy: the dialog behind "See the steps". */
 function PublicDnsGuide({ mode, consoleUrl }: { mode: "direct" | "external"; consoleUrl: string }) {
   const hostname = URL.parse(consoleUrl)?.hostname;
   const direct = mode === "direct";
-  return <div className="hosting-fields">
-    <h3>Set up public DNS</h3>
-    <ol>
-      <li>Add an <strong>A record</strong> for the Console hostname: <code>{hostname}</code></li>
-      <li>Point it to {direct ? "your server’s public IPv4 address" : "your proxy’s public IPv4 address, not OMA’s private listener"}.</li>
-      <li>Add DNS for each app alias you want to publish.</li>
+  return <>
+    <ol className="hst-publish-steps">
+      <Step n={1}><p>Add an <strong>A record</strong> for the Console hostname: <code>{hostname}</code></p></Step>
+      <Step n={2}><p>Point it to {direct ? "your server’s public IPv4 address" : "your proxy’s public IPv4 address, not OMA’s private listener"}.</p></Step>
+      <Step n={3}><p>Add DNS for each app alias you want to publish.</p></Step>
+      <Step n={4}><p>From another network, check DNS, a valid HTTPS certificate and the expected Console before you sign in.</p></Step>
     </ol>
-    <details className="ds-details hosting-details">
+    <details className="hst-more">
       <summary>DNS and listener details</summary>
-      <div className="hosting-fields">
+      <div>
         {direct ? <>
           <p>Add an <strong>AAAA record</strong> only if IPv6 reaches the server. With Cloudflare, start with <strong>DNS only</strong>.</p>
           <p>Allow public TCP 80 for ACME and 443 for HTTPS. Keep private recovery ports closed.</p>
@@ -243,7 +256,7 @@ function PublicDnsGuide({ mode, consoleUrl }: { mode: "direct" | "external"; con
         </>}
       </div>
     </details>
-  </div>;
+  </>;
 }
 
 /** Connect-first progress while an untunneled mode is still applied. */
@@ -270,6 +283,66 @@ function checksPublicAccessAutomatically(status: HostingStatus) {
   return status.verificationEnabled === true && canConfirmPublicAccess(status) && status.transition?.state !== "applying";
 }
 
+type Stop = { name: string; detail: string; icon: ReactNode };
+type RouteLink = { label?: string; tone?: "good" | "warn" };
+
+/** Where a visitor comes from in this mode, and what stands between them and OMA. */
+function routeStops(status: HostingStatus): [Stop, Stop] {
+  // eslint-disable-next-line @next/next/no-img-element -- a small SVG from the design system
+  const big = (src: string) => <img src={src} alt="" width={32} height={32} />;
+  const icon = (Icon: typeof Route) => <Icon size={32} strokeWidth={1.6} aria-hidden="true" />;
+  const visitor = status.mode === "local"
+    ? { name: "Your computer", detail: "On the server or over SSH", icon: icon(SquareTerminal) }
+    : { name: "The internet", detail: "Anyone with the address", icon: big("/design-system/hosting/globe-lg.svg") };
+  const between: Record<HostingStatus["mode"], Stop> = {
+    tunnel: { name: "Cloudflare tunnel", detail: "No open ports", icon: big("/design-system/hosting/cloud-lg.svg") },
+    "managed-tunnel": { name: "Managed tunnel", detail: "Run by your hosting provider", icon: icon(Server) },
+    direct: { name: "Direct HTTPS", detail: "OMA gets the certificate", icon: icon(ShieldCheck) },
+    external: { name: "Your own proxy", detail: "Forwards to OMA", icon: icon(Route) },
+    "public-http": { name: "Plain HTTP", detail: "Not encrypted", icon: icon(Unlock) },
+    local: { name: "Private access", detail: "Nothing public", icon: icon(LockKeyhole) },
+  };
+  return [visitor, between[status.mode]];
+}
+
+/** The two links on the map: has anyone checked the address from outside, and is OMA's end of the route up. */
+function routeLinks(status: HostingStatus): [RouteLink, RouteLink] {
+  const { mode, publicAccess, transition, applied, connectorState } = status;
+  const outside: RouteLink = mode === "local" ? {} : publicAccess === "verified" ? { label: "Verified", tone: "good" }
+    : publicAccess === "confirmed" ? { label: "Checked", tone: "good" } : applied ? { label: "Not checked yet", tone: "warn" } : {};
+  const inside: RouteLink = transition?.state === "applying" ? { label: "Applying" } : transition?.state === "failed" ? { label: "Failed", tone: "warn" }
+    : !applied ? { label: "Pending", tone: "warn" }
+    : connectorState === "starting" ? { label: "Starting" }
+    : connectorState === "degraded" || connectorState === "unavailable" || connectorState === "missing" ? { label: "Not connected", tone: "warn" }
+    : { label: "Ready", tone: "good" };
+  return [outside, inside];
+}
+
+/** How a visitor reaches this Console, drawn as three stops with the state of each link between them. */
+function HostingRoute({ status }: { status: HostingStatus }) {
+  const [visitor, between] = routeStops(status);
+  const links = routeLinks(status);
+  const host = URL.parse(status.consoleUrl)?.host ?? status.consoleUrl;
+  const summary = [`${visitor.name} to ${between.name}${links[0].label ? `: ${links[0].label.toLowerCase()}` : ""}`,
+    `${between.name} to your OMA${links[1].label ? `: ${links[1].label.toLowerCase()}` : ""}`].join(". ");
+  return <div className="hst-map" role="img" aria-label={summary}>
+    {/* eslint-disable-next-line @next/next/no-img-element -- a decorative glow from the design system */}
+    <img className="hst-glow" src="/design-system/hosting/glow.svg" alt="" />
+    {links.map((link, index) => <span key={index} className="hst-line" data-at={index} data-tone={link.tone}>
+      {link.label && <Tag tone={link.tone}>{link.label}</Tag>}
+    </span>)}
+    {[visitor, between].map((stop, index) => <span key={stop.name} className="hst-stop" data-at={index}>
+      <span className="hst-stop-tile">{stop.icon}</span>
+      <b>{stop.name}</b><small>{stop.detail}</small>
+    </span>)}
+    <span className="hst-stop" data-at={2}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- OMA's face from the design system */}
+      <span className="hst-stop-tile hst-oma">{objects.omaMark.src && <img src={objects.omaMark.src} alt="" width={51} height={57} />}</span>
+      <b>Your OMA</b><small>{host}</small>
+    </span>
+  </div>;
+}
+
 function HostingStatusView({ status }: { status: HostingStatus }) {
   const { applied, consoleUrl, mode, transition, publicAccess } = status;
   const privateManaged = isPrivateManaged(status);
@@ -292,31 +365,32 @@ function HostingStatusView({ status }: { status: HostingStatus }) {
   const caution = connector === "retry" || !connector && transition?.state === "failed" && !controllerState;
 
   const tone = caution || controllerState === "failed" ? "warn" : publicAccess === "verified" || publicAccess === "confirmed" ||
-    label === "Private access verified" || label === "Applied" && mode === "local" ? "good" : waiting ? "busy" : undefined;
-  const logo = mode === "tunnel" || connector ? logos.cloudflare?.src : undefined;
+    label === "Private access verified" || label === "Live" || label === "Applied" && mode === "local" ? "good" : waiting ? undefined : "warn";
+  const routeWaiting = mode === "tunnel" && !isPublicAccessRecorded(status) && status.connectorState !== "disabled" && Boolean(status.origin) &&
+    !(applied && status.connectorState === "ready");
   const notes = [
     connector === "connected" && "The Console is still private. Set its public hostname next.",
     connector === "retry" && "The connector is not ready on the OMA host. No public hostname has been configured.",
     mode === "public-http" && "Public HTTP is unencrypted and can only be enabled from the OMA CLI. The Console and exact app aliases use the same port.",
     privateManaged && "The assigned Console URL is not published yet. Continue using private recovery.",
+    routeWaiting && "Wait for the connector and hostname to be ready, then use Check status. OMA shows the Cloudflare route to add next.",
     checksPublicAccessAutomatically(status) && "Checking automatically for public access.",
     !connector && transition?.message,
     waiting && "Check status again after the host is ready.",
   ].filter((note): note is string => Boolean(note));
 
-  return <div className="ds-facts" role="status">
-    <h3>Current hosting</h3>
-    <div className="ds-kv"><span>Mode</span><b>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG from the design system */}
-      {logo && <img src={logo} alt="" />}{modeNames[mode]}
-      <span className="ds-status" data-tone={tone} title={publicAccess === "verified" ? status.publicVerifiedAt : undefined}><i aria-hidden="true" />{label}</span>
-    </b></div>
-    <div className="ds-kv"><span>{privateManaged ? "Private recovery address" : "Console address"}</span><b>{consoleUrl}</b></div>
-    {!connector && status.connectorState && <div className="ds-kv"><span>Connector</span><b>{status.connectorState[0].toUpperCase() + status.connectorState.slice(1)}</b></div>}
-    {publicAccess === "verified" && <div className="ds-kv"><span>Last check</span><b>Verified automatically{verifiedOn(status.publicVerifiedAt)}</b></div>}
-    {publicAccess === "confirmed" && <div className="ds-kv"><span>Last check</span><b>Confirmed by an operator from another network</b></div>}
-    {controllerState && <div className="ds-kv"><span>Controller</span><b>Hosting controller: {controllerState}</b></div>}
-    {notes.map((note) => <p key={note} className="ds-note">{note}</p>)}
+  return <div className="hst-status" role="status">
+    <div className="hst-cells">
+      <div className="hst-cell" data-wide=""><span>Mode</span><b>{modeNames[mode]}</b>
+        <Tag tone={tone}>{label}</Tag>
+      </div>
+      <div className="hst-cell" data-wide=""><span>{privateManaged ? "Private recovery address" : "Address"}</span><b>{consoleUrl}</b></div>
+      {!connector && status.connectorState && <div className="hst-cell"><span>Connector</span><b>{status.connectorState[0].toUpperCase() + status.connectorState.slice(1)}</b></div>}
+      {publicAccess === "verified" && <div className="hst-cell" title={status.publicVerifiedAt}><span>Last check</span><b>Verified automatically{verifiedOn(status.publicVerifiedAt)}</b></div>}
+      {publicAccess === "confirmed" && <div className="hst-cell"><span>Last check</span><b>Confirmed by an operator from another network</b></div>}
+      {controllerState && <div className="hst-cell"><span>Controller</span><b>Hosting controller: {controllerState}</b></div>}
+    </div>
+    {notes.map((note) => <p key={note} className="hst-note">{note}</p>)}
   </div>;
 }
 
@@ -488,40 +562,41 @@ function editableMode(next: HostingStatus, keepTunnel = false): HostingStatus["m
 
 const readHostingStatus = (signal: AbortSignal) => requestHosting(undefined, signal);
 
-function HostingNextSteps({ status, expanded }: { status: HostingStatus; expanded: boolean }) {
-  const { mode, consoleUrl, applied, transition, connectorState } = status;
-  if (mode === "local") return expanded ? <p className={setupCard}>
-    {applied ? "Private access is configured. No DNS or public route is needed." : "Check status again once the host applies private access."}
-  </p> : null;
-  if (mode === "tunnel") return !isPublicAccessRecorded(status) && connectorState !== "disabled" && status.origin ?
-    <CloudflareRoute consoleUrl={consoleUrl} origin={status.origin} phase={applied && connectorState === "ready" ? "ready" : "waiting"} focus={expanded} /> : null;
-  if (mode === "managed-tunnel") return <details className="ds-details hosting-details">
+/** The steps that finish public setup for this mode, when there are any: shown in the "See the steps" dialog. */
+function publishSteps(status: HostingStatus) {
+  const { mode, consoleUrl, applied, connectorState } = status;
+  if (isPublicAccessRecorded(status)) return;
+  if (mode === "tunnel") return connectorState !== "disabled" && status.origin && applied && connectorState === "ready"
+    ? { title: "Publish your address", lead: "Four quick steps in Cloudflare. Skip to 4 if the route is already there.",
+      icon: "/design-system/hosting/cloud-md.svg", tint: "tunnel", link: "tunnels" as const,
+      body: <CloudflareRoute consoleUrl={consoleUrl} origin={status.origin} /> } : undefined;
+  if ((mode === "direct" || mode === "external") && applied) return {
+    title: "Point your domain here", lead: mode === "direct" ? "Add DNS for the Console, then check it from outside." : "Point DNS at your proxy, then check it from outside.",
+    icon: "/design-system/hosting/globe.svg", tint: mode, link: "dns" as const, body: <PublicDnsGuide mode={mode} consoleUrl={consoleUrl} /> };
+}
+
+/** Details for modes the host runs on its own; nothing to publish by hand. */
+function HostingNotes({ status }: { status: HostingStatus }) {
+  if (status.mode === "managed-tunnel") return <details className="hst-more">
     <summary>How the controller publishes domains</summary>
     <div><ManagedAppPublication /></div>
   </details>;
-  if (mode === "public-http") return <details className="ds-details hosting-details">
+  if (status.mode === "public-http") return <details className="hst-more">
     <summary>DNS for app aliases</summary>
-    <p>The Console’s IPv4 address does not need DNS. For an app alias, point DNS at that IPv4 address and use the Console’s public port.</p>
+    <div><p>The Console’s IPv4 address does not need DNS. For an app alias, point DNS at that IPv4 address and use the Console’s public port.</p></div>
   </details>;
-  if (!applied || isPublicAccessRecorded(status)) return null;
-  const steps = <div className="hosting-fields">
-    <PublicDnsGuide mode={mode} consoleUrl={consoleUrl} />
-    <CloudflareDashboardLink page="dns" />
-    {transition?.state !== "live" && <p>From another network, verify DNS, a valid HTTPS certificate, and the expected Console before signing in.</p>}
-  </div>;
-  return expanded ? <section className={setupCard} aria-label="Finish public setup">{steps}</section> :
-    <details className="ds-details hosting-details">
-      <summary>DNS and verification</summary>
-      <div>{steps}</div>
-    </details>;
+  if (status.mode === "local" && status.applied) return <p className="hst-note">Private access is configured. No DNS or public route is needed.</p>;
+  return null;
 }
 
 /** Private recovery: how to get back in if the public Console stops answering. */
 function PrivateRecovery() {
-  return <details className="ds-details">
-    <summary>Private recovery</summary>
-    <p>Keep SSH or local host access open. If the public Console stops responding, open the configured loopback Console from the host or over SSH port forwarding (default <code>http://localhost:3000</code>). Run <code>oma doctor</code> from the installation directory.</p>
-  </details>;
+  return <section className="hst-help-card" aria-labelledby="hosting-recovery">
+    {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG from the design system */}
+    <img src="/design-system/hosting/key.svg" alt="" width={20} height={20} />
+    <h3 id="hosting-recovery">Private recovery</h3>
+    <p>Keep SSH or local access open. If the public Console stops, open localhost:3000 (the default) on the server or over SSH port forwarding. Then run “oma doctor” in the install folder.</p>
+  </section>;
 }
 
 export function HostingEditor({ initial, children }: { initial: HostingStatus; children?: ReactNode }) {
@@ -660,53 +735,87 @@ export function HostingEditor({ initial, children }: { initial: HostingStatus; c
     }
   }
 
-  // The choose step carries these in its card; other steps show them in a card of their own.
-  const help = <>
-    <details className="ds-details">
-      <summary>App addresses</summary>
-      <p>Each app has its own domains. Go to <Link href="/apps">Apps</Link>, pick an app and open Domains.</p>
-    </details>
-    {status.mode !== "local" && <details className="ds-details">
-      <summary>What public hosting exposes</summary>
-      <p>{sharedIngressHelp}</p>
-    </details>}
-    {children}
-  </>;
+  const steps = editingDisabled ? undefined : publishSteps(status);
+  const confirmable = !editingDisabled && canConfirmPublicAccess(status) && !plan && !applying;
+  const dialog = useRef<HTMLDialogElement>(null);
+  // Like the Channels dialogs, the steps open centred over the page column rather than the whole window.
+  const openSteps = () => {
+    const node = dialog.current;
+    const box = node?.closest(".stg-page")?.getBoundingClientRect();
+    if (box) node?.style.setProperty("--hst-centre", `${box.left + box.width / 2}px`);
+    if (node && !node.open) node.showModal();
+  };
+  // Right after a change is applied, the steps to finish it open by themselves, once.
+  const finished = step === "finish";
+  const hasSteps = Boolean(steps);
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!finished) autoOpened.current = false;
+    else if (hasSteps && !autoOpened.current) {
+      autoOpened.current = true;
+      openSteps();
+    }
+  }, [finished, hasSteps]);
+  const confirmButton = <button type="button" className="hst-primary" disabled={!!busy || uncertain} onClick={() => {
+    dialog.current?.close();
+    void confirmPublicAccess();
+  }}>{busy === "confirm" ? "Recording…" : "Confirm public access"}</button>;
 
   return <div className="hosting">
-    <section aria-label="Current hosting" className="ds-panel ds-section">
-      <div className="hosting-current">
-        <HostingStatusView status={status} />
-        <div className="ds-row">
-          <Cushion type="button" size="xs" disabled={!!busy || !!plan} onClick={checkStatus}>
-            <RefreshCw size={14} strokeWidth={2.4} aria-hidden="true" />{busy === "check" ? "Checking…" : "Check status"}
-          </Cushion>
-          {canResume && <Cushion type="button" tone="navy" size="xs" disabled={!!busy || uncertain || applying} onClick={resume}>Resume provisioning</Cushion>}
+    <section aria-labelledby="hosting-reach-title" className="hst-card">
+      <div className="hst-card-top">
+        <div>
+          <h3 id="hosting-reach-title">How people reach your Console</h3>
+          <p>{status.mode === "local" ? "Only this server, or SSH to it, can open the Console." : "OMA doesn’t watch this from outside, so check again after any change."}</p>
+        </div>
+        <button type="button" className="hst-soft" disabled={!!busy || !!plan} onClick={checkStatus}>{busy === "check" ? "Checking…" : "Check status"}</button>
+        {canResume && <button type="button" className="hst-primary" disabled={!!busy || uncertain || applying} onClick={resume}>Resume provisioning</button>}
+      </div>
+      <HostingRoute status={status} />
+      <HostingStatusView status={status} />
+      {!editingDisabled && !plan && <HostingNotes status={status} />}
+      {(confirmable || steps && !plan) && <div className="hst-next">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG from the design system */}
+        <span className="hst-next-icon" aria-hidden="true"><img src="/design-system/hosting/shield.svg" alt="" width={18} height={18} /></span>
+        <div>
+          <strong id="hosting-confirm-public">{confirmable ? "One thing left: check it from outside" : "Finish publishing your address"}</strong>
+          <span>{status.mode === "public-http"
+            ? "From an allowed client outside this host, open the address and check that it reaches the expected Console. The connection is unencrypted."
+            : confirmable ? "Open the address on another network, like your phone’s data, and look for a valid HTTPS lock."
+            : "Add the route or DNS records, then check the address from another network."}</span>
+        </div>
+        {steps && <button type="button" className="hst-soft hst-outline" onClick={openSteps}>See the steps</button>}
+        {confirmable && confirmButton}
+      </div>}
+    </section>
+    {busy === "apply" && <p className="hst-saved" role="status">Applying hosting changes…</p>}
+    {error && <p className="hst-problem" role="alert">{error}</p>}
+    {uncertain && <p className="hst-note">Check status before retrying. If the Console is unreachable, use private recovery below.</p>}
+    {showWizard && step === "choose" && <section className="hst-card" aria-labelledby="hosting-choose-title">
+      <div className="hst-card-top">
+        <div>
+          <h3 id="hosting-choose-title">Change how the Console is reached</h3>
+          <p>Choose a way, then OMA takes you through three short steps.</p>
         </div>
       </div>
-      {status.mode !== "local" && <p className="ds-note">OMA doesn’t watch whether the address stays reachable from outside. Check it from another network after any change.</p>}
-    </section>
-    {busy === "apply" && <p className="ds-saved" role="status">Applying hosting changes…</p>}
-    {error && <p className="ds-warn" data-tone="bad" role="alert">{error}</p>}
-    {uncertain && <p className="ds-note">Check status before retrying. If the Console is unreachable, use private recovery below.</p>}
-    {(showWizard && step !== "choose" || step === "finish" || busy === "apply" && !!plan) && <HostingSteps current={plan ? "review" : step} />}
-    {showWizard && step === "choose" && <section className={setupCard} aria-labelledby="hosting-choose-title">
-      <h3 id="hosting-choose-title">Change how the Console is reached</h3>
       <HostingSteps current="choose" />
-      <div id="hosting-mode" role="radiogroup" aria-label="Hosting mode" className="ds-options">
+      <div id="hosting-mode" role="radiogroup" aria-label="Hosting mode" className="hst-modes">
         {status.mode === "public-http" && <ModeOption mode="public-http" checked disabled current />}
-        {(["local", "direct", "external", "tunnel", "managed-tunnel"] as const).map((value) => editableModes.includes(value)
+        {(["tunnel", "local", "direct", "external", "managed-tunnel"] as const).map((value) => editableModes.includes(value)
           ? <ModeOption key={value} mode={value} checked={mode === value} disabled={!!busy}
             onPick={() => { setMode(value); setError(undefined); }} />
-          : <ModeOption key={value} mode={value} checked={false} disabled current={status.mode === value} />)}
+          : <ModeOption key={value} mode={value} checked={false} disabled current={status.mode === value}
+            tag={value === "managed-tunnel" && managedBlocked === "private" ? "Needs Private first"
+              : (value === "tunnel" ? tunnelBlocked : managedBlocked) === "pending" ? "After the current change" : undefined} />)}
       </div>
-      {tunnelBlocked === "pending" ? <p className="ds-note">Wait for the current hosting to be applied before setting up a tunnel.</p> :
-        managedBlocked === "private" ? <p className="ds-note">Managed tunnel enrolls only a Private only installation. Switch to Private only first to use a hosting controller.</p> :
-        managedBlocked === "pending" && <p className="ds-note">Wait for private hosting to be applied before setting up a managed tunnel.</p>}
-      <div><Cushion type="button" tone="navy" size="control" disabled={!!busy || mode === "public-http"}
-        onClick={() => setStep("configure")}>Continue</Cushion></div>
-      {help}
+      <div className="hst-foot">
+        <p>{tunnelBlocked === "pending" ? "Wait for the current hosting to be applied before setting up a tunnel." :
+          managedBlocked === "private" ? "A managed tunnel only works from Private only. Switch to that first." :
+          managedBlocked === "pending" ? "Wait for private hosting to be applied before setting up a managed tunnel." : "Nothing changes until you review and apply."}</p>
+        <button type="button" className="hst-primary" disabled={!!busy || mode === "public-http"} onClick={() => setStep("configure")}>Continue</button>
+      </div>
     </section>}
+    {(showWizard && step !== "choose" || step === "finish" || busy === "apply" && !!plan) && <HostingSteps current={plan ? "review" : step} />}
     {showWizard && step === "configure" && mode !== "public-http" && <form method="post" onSubmit={submit} hidden={!!plan}>
       <fieldset className={setupCard} disabled={!!busy || !!plan}>
         <h3 tabIndex={-1} ref={plan ? undefined : focusHeading}>{modeNames[mode]}</h3>
@@ -714,33 +823,59 @@ export function HostingEditor({ initial, children }: { initial: HostingStatus; c
           <HostingModeFields key={`${mode}-${formVersion}`} mode={mode} status={status} />
           {mode === "tunnel" && connector === "starting" && <p className="ds-note">Use <strong>Check status</strong> before setting the Console URL.</p>}
         </div>
-        <div className="ds-row">
+        <div className="hst-foot">
+          <button type="button" className="hst-text" onClick={() => { setStep("choose"); setError(undefined); }}>Back</button>
           {needsConnect ? connector !== "starting" &&
-            <Cushion type="submit" tone="navy" size="control">{busy === "connect" ? "Connecting…" : connector === "retry" || error ? "Try connecting again" : "Connect tunnel"}</Cushion> :
-            <Cushion type="submit" tone="navy" size="control" disabled={!canPreview}>{busy === "plan" ? "Preparing review…" : "Review change"}</Cushion>}
-          <button type="button" className="ds-quiet" onClick={() => { setStep("choose"); setError(undefined); }}>Back</button>
+            <button type="submit" className="hst-primary">{busy === "connect" ? "Connecting…" : connector === "retry" || error ? "Try connecting again" : "Connect tunnel"}</button> :
+            <button type="submit" className="hst-primary" disabled={!canPreview}>{busy === "plan" ? "Preparing review…" : "Review change"}</button>}
         </div>
       </fieldset>
     </form>}
     {!editingDisabled && plan && busy !== "apply" && <HostingPlanReview result={plan.result} managedSetup={plan.inputs.mode === "managed-tunnel" ? plan.inputs : undefined}
       onApply={confirm} onEdit={() => setPlan(undefined)} />}
-    {!editingDisabled && (readOnly || !plan && step !== "configure") && <HostingNextSteps status={status} expanded={step === "finish"} />}
-    {!editingDisabled && canConfirmPublicAccess(status) && !plan && !applying && <section className={setupCard} aria-labelledby="hosting-confirm-public">
-      <h3 id="hosting-confirm-public">Verify the Console address</h3>
-      <p>{status.mode === "public-http"
-        ? "From an allowed client outside this host, open the address and check that it reaches the expected Console. The connection is unencrypted."
-        : "From another network, open the address and check that it reaches the expected Console with a valid HTTPS certificate before signing in."}</p>
-      <div><Cushion type="button" tone="navy" size="xs" disabled={!!busy || uncertain} onClick={confirmPublicAccess}>
-        {busy === "confirm" ? "Recording…" : "Confirm public access"}
-      </Cushion></div>
-    </section>}
-    {showWizard && step === "finish" && <div><Cushion type="button" size="xs" onClick={() => setStep("choose")}>Change hosting again</Cushion></div>}
-    {editingDisabled ? <p className="ds-note">The host operator has disabled Hosting changes in the Console.</p>
-      : status.mode === "tunnel" && readOnly ? <details className="ds-details hosting-details">
+    {showWizard && step === "finish" && <div><button type="button" className="hst-soft" onClick={() => setStep("choose")}>Change hosting again</button></div>}
+    {editingDisabled ? <p className="hst-note">The host operator has disabled Hosting changes in the Console.</p>
+      : status.mode === "tunnel" && readOnly ? <details className="hst-more">
       <summary>Switch away from this tunnel</summary>
-      <p>Disable the existing tunnel on the host (<code>oma tunnel disable --apply</code>), then check status from the private Console.</p>
-    </details> : readOnly && <p className="ds-note">The hosting provider manages this installation’s mode and Console address.</p>}
-    {!(showWizard && step === "choose") && <section className="ds-panel ds-section hosting-card" aria-label="Hosting help">{help}</section>}
+      <div><p>Disable the existing tunnel on the host (<code>oma tunnel disable --apply</code>), then check status from the private Console.</p></div>
+    </details> : readOnly && <p className="hst-note">The hosting provider manages this installation’s mode and Console address.</p>}
+    <div className="hst-help" aria-label="Hosting help" role="group">
+      <section className="hst-help-card" aria-labelledby="hosting-apps-help">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG from the design system */}
+        <img src="/design-system/hosting/link.svg" alt="" width={20} height={20} />
+        <h3 id="hosting-apps-help">App addresses</h3>
+        <p>Each app has its own domains. Go to <Link href="/apps">Apps</Link>, pick an app and open Domains.</p>
+      </section>
+      {status.mode !== "local" && <section className="hst-help-card" aria-labelledby="hosting-public-help">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG from the design system */}
+        <img src="/design-system/hosting/shield-help.svg" alt="" width={20} height={20} />
+        <h3 id="hosting-public-help">What’s public</h3>
+        <p>Only your Console address and the app addresses you set up. Private APIs and recovery stay private.</p>
+        <p className="hst-help-more">{sharedIngressHelp}</p>
+      </section>}
+      {children}
+    </div>
+    {steps && <dialog ref={dialog} className="hst-dialog" aria-labelledby="hosting-publish-title" onClick={(event) => {
+      if (event.target === event.currentTarget) event.currentTarget.close();
+    }}>
+      <div className="hst-dialog-head">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG from the design system */}
+        <span className="hst-tile" data-mode={steps.tint} aria-hidden="true"><img src={steps.icon} alt="" /></span>
+        <div>
+          <h2 id="hosting-publish-title">{steps.title}</h2>
+          <p>{steps.lead}</p>
+        </div>
+        <button type="button" className="hst-close" aria-label="Close" onClick={() => dialog.current?.close()}>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M14.2425 14.25L3.75 3.75M14.25 3.75L3.75 14.2425" stroke="currentColor" strokeWidth="1.125" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+      </div>
+      {steps.body}
+      <div className="hst-foot">
+        <p><CloudflareDashboardLink page={steps.link} plain /></p>
+        <button type="button" className="hst-text" onClick={() => dialog.current?.close()}>{confirmable ? "Not yet →" : "Close"}</button>
+        {confirmable && confirmButton}
+      </div>
+    </dialog>}
   </div>;
 }
 
@@ -764,11 +899,12 @@ export function HostingSettings() {
   }, [load.status]);
 
   return <section className="hosting" aria-label="Console hosting">
-    {load.status === "loading" && <p role="status" className="ds-note">Loading hosting settings…</p>}
-    {load.status === "unavailable" && <div className="ds-row">
-      <p className="ds-problem" role="alert">{load.error}</p>
-      <Cushion type="button" size="xs" onClick={() => setLoad({ status: "loading" })}>Retry</Cushion>
+    {load.status === "loading" && <p role="status" className="hst-note">Loading hosting settings…</p>}
+    {load.status === "unavailable" && <div className="hst-foot">
+      <p className="hst-problem" role="alert">{load.error}</p>
+      <button type="button" className="hst-soft" onClick={() => setLoad({ status: "loading" })}>Retry</button>
     </div>}
-    {load.status === "ready" ? <HostingEditor initial={load.hosting}><PrivateRecovery /></HostingEditor> : <PrivateRecovery />}
+    {load.status === "ready" ? <HostingEditor initial={load.hosting}><PrivateRecovery /></HostingEditor>
+      : <div className="hst-help" aria-label="Hosting help" role="group"><PrivateRecovery /></div>}
   </section>;
 }
