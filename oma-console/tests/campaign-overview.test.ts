@@ -180,7 +180,7 @@ test("shows what needs the reviewer: missing tools, then one deck with the listi
   // Compact on the Overview: what the reply answers, then its words; the whole of it is a click away, in Approvals.
   assert.match(drafts, /<div class="apx-glance"><div><small>Reply in r\/selfhosted<\/small><p>[^<]+<\/p><\/div><\/div>/);
   assert.doesNotMatch(drafts, /aria-label="Preview on Reddit"/, "no full preview on the compact card");
-  assert.match(drafts, /<a class="apx-text" href="\/approvals\/launch\/p-reddit">View in Approvals<\/a>/);
+  assert.match(drafts, /<a class="apx-text cmp-view" href="\/approvals\/launch\/p-reddit">View in Approvals<\/a>/);
   assert.match(drafts, /<a class="apx-soft" href="\/campaigns\/launch\/drafts\/p-reddit">Edit<\/a>/,
     "Edit opens the draft's own editor");
   assert.match(drafts, /<input type="hidden" name="operation" value="approve"\/><input type="hidden" name="revision" value="3"\/>/);
@@ -392,7 +392,7 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   assert.match(html, /<strong>Pia<\/strong><span>asks you · 3 h<\/span><span class="cmp-pager">/, "how long the task has waited");
   assert.match(html, /<h3 id="[^"]+" class="cmp-bq-h">Write the comparison page<\/h3><div class="cmp-bq-wait"><b>WAITING ON YOU<\/b><div class="doc-prose cmp-bq-md"><p>I need the brand&#x27;s pricing page URL before I can write the comparison\.<\/p><\/div><\/div>[^]*?<div class="cmp-bq-foot"><details class="cmp-bq-thread"><summary>Task and comments \(5\)<svg/,
     "the title and plain summary up front, then the thread folded away in the foot, counting the comments left out");
-  assert.match(html, /<a class="cmp-link" href="\/approvals\?task=[^"]+">View in Approvals<\/a>/, "the blocker opens in Approvals too");
+  assert.match(html, /<a class="cmp-link cmp-view" href="\/approvals\?task=[^"]+">View in Approvals<\/a>/, "the blocker opens in Approvals too");
   assert.doesNotMatch(html, /cmp-bq-latest|>Latest</, "the thread replaces the Latest line");
   const thread = html.match(/<details class="cmp-bq-thread">[^]*?<\/details>/)?.[0] ?? "";
   assert.match(thread, /<h4>Task<\/h4><p class="kanban-summary doc-compact task-detail-text">Write the Gamma comparison page\.<\/p><div class="doc-prose doc-compact task-detail-text"><p>Write a <strong>comparison page<\/strong> against <a href="https:\/\/gamma\.app"/,

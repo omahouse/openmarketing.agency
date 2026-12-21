@@ -510,7 +510,7 @@ function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
             <TaskThread thread={blocker} href={taskPath(board, id)} />
           </details>
           <details className="cmp-bq-tech"><summary>Technical details<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary><pre>{tech}</pre></details>
-          <Link className="cmp-link" href={blockedTaskPath(board, id)}>View in Approvals</Link>
+          <Link className="cmp-link cmp-view" href={blockedTaskPath(board, id)}>View in Approvals</Link>
           <Link className="cmp-link" href={taskPath(board, id)}>Open task</Link>
         </div>
       </div>
@@ -597,7 +597,7 @@ function DraftCard({ campaignId, item, pager, update, onDone, onAsk, onSkipped }
       error={result.error && !pending ? result.error : undefined}
       buttons={<>
         {/* The draft's own editor: its words changed in place, beside a chat with the agent that wrote it. */}
-        <Link className="apx-text" href={review}>View in Approvals</Link>
+        <Link className="apx-text cmp-view" href={review}>View in Approvals</Link>
         {onAsk && <button type="button" className="apx-text" disabled={pending || approved} onClick={() => onAsk(item)}>Ask for changes</button>}
         {!approved && <SkipDraft draft={{ id: item.id, revision: item.revision, platform: item.platform, media: item.content.media.length,
           remade: Boolean(item.remadeAfter) }} className="apx-text" send={(form) => update(campaignId, item.id, {}, form)}

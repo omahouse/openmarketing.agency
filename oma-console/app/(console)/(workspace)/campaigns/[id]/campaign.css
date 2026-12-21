@@ -1940,3 +1940,6 @@ button.agc-face { padding: 0; cursor: pointer; }
 .cmp-bq-foot > details[open] { order: 1; flex-basis: 100%; }
 .cmp-bq-foot .cmp-link:first-of-type { margin-left: auto; }
 .cmp-bq .cmp-act.ds-cushion { height: 30px; padding: 0 12px; border-radius: 8px; }
+
+/* View in Approvals reads as a link on both compact cards. */
+a.cmp-view { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
