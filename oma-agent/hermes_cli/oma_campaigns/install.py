@@ -417,7 +417,7 @@ CONSOLE_LINK_GUIDANCE = (
     "When you ask someone to do something in OMA or point them at a result, give the link to that exact screen, "
     "never just its name. Print it with `hermes --run-module hermes_cli.oma_workspace.links <kind> <IDs>`, which "
     "returns `{\"url\": ...}`: `approval <campaign> <publication ID>` for one approval, `approvals <campaign>` for "
-    "the campaign's queue, `task <board> <task ID>` for a Kanban card, `campaign <campaign> [view]` for a campaign tab "
+    "the campaign's queue, `blocked <board> <task ID>` for a Kanban card waiting on them, `campaign <campaign> [view]` for a campaign tab "
     "(`progress`, `overview` for its plan, `analytics`, `agents`, `tools` or `settings`), and `chat <chat ID>`. "
     "Saving a publication already returns its `approval_url`. Paste the URL as it is; don't build or shorten one.\n\n"
     "To show someone work to review, such as a template, page, report or image, publish it as a preview with "

@@ -34,19 +34,9 @@ def approvals_path(campaign_id: str | None = None) -> str:
     return "/approvals?" + urlencode({"campaign": campaign_id}) if campaign_id else "/approvals"
 
 
-def task_path(board: str, task_id: str) -> str:
-    """One Kanban card, open in the task board."""
-    return "/tasks?" + urlencode({"task": f"{board}/{task_id}"}) + "#task-detail"
-
-
 def blocked_task_path(board: str, task_id: str) -> str:
     """One blocked Kanban card, open in Approvals where a person answers it."""
     return "/approvals?" + urlencode({"task": f"{board}/{task_id}"})
-
-
-def task_run_path(board: str, task_id: str, run_id: int | str) -> str:
-    """One run of a Kanban card: what the agent thought and did."""
-    return f"/tasks/{_part(board)}/{_part(task_id)}/runs/{_part(str(run_id))}"
 
 
 def campaign_path(campaign_id: str, view: str | None = None) -> str:
@@ -150,9 +140,7 @@ def repair_console_links(text: str, console_url: str | None = None) -> str:
 _KINDS = {
     "approval": (approval_path, ("campaign", "publication")),
     "approvals": (approvals_path, ("campaign",)),
-    "task": (task_path, ("board", "task")),
     "blocked": (blocked_task_path, ("board", "task")),
-    "run": (task_run_path, ("board", "task", "run")),
     "campaign": (campaign_path, ("campaign", "view")),
     "chat": (chat_path, ("chat",)),
     "preview": (preview_path, ("campaign", "name", "version")),

@@ -26,10 +26,10 @@ def _role(assignee: str | None) -> str | None:
     return assignee.split("__", 1)[1] if assignee and "__" in assignee else assignee
 
 
-def _work(home: Path, board: str) -> dict:
+def _work(home: Path, board: str, campaign_id: str) -> dict:
     from hermes_cli import kanban_db
     from hermes_cli.kanban_db_connect import connect_closing
-    from hermes_cli.oma_workspace.links import link, task_path
+    from hermes_cli.oma_workspace.links import campaign_path, link
 
     with connect_closing(board=board) as conn:
         tasks = kanban_db.list_tasks(conn)
@@ -41,7 +41,7 @@ def _work(home: Path, board: str) -> dict:
     return {
         "counts": dict(Counter(task.status for task in tasks)),
         "active": [{"status": task.status, "role": _role(task.assignee), "title": task.title,
-                    "url": link(task_path(board, task.id), home)} for task in active[:_ACTIVE_SHOWN]],
+                    "url": link(campaign_path(campaign_id, "tasks"), home)} for task in active[:_ACTIVE_SHOWN]],
         "done_recently": [{"role": _role(task.assignee), "title": task.title, "at": _when(task.completed_at)}
                           for task in done[:_DONE_SHOWN]],
     }
@@ -67,7 +67,7 @@ def overview(home: Path) -> dict:
         steps = [{**step, "text": step["text"][:_TEXT]} for step in your_steps(home, campaign_id)]
         questions = [{"title": question["title"], "question": question["question"][:_QUESTION], "url": question["url"]}
                      for question in (_questions(home, board) if board else [])]
-        work = _work(home, board) if board else {"counts": {}, "active": [], "done_recently": []}
+        work = _work(home, board, campaign_id) if board else {"counts": {}, "active": [], "done_recently": []}
         totals.update(approvals=len(approvals), your_steps=len(steps),
                       late_steps=sum(step["late"] for step in steps), questions=len(questions),
                       running=work["counts"].get("running", 0))
