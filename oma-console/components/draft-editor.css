@@ -112,7 +112,6 @@
 .de-stage[data-shape="newsletter"], .de-stage[data-shape="article"], .de-stage[data-shape="video"] { max-width: 760px; }
 .de-stage[data-picking] .np-slides { outline: 2px solid #276392; outline-offset: -2px; }
 .de-when { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: #899197; font-size: 12px; }
-.de-checks { display: flex; flex-wrap: wrap; gap: 8px; }
 
 @media (max-width: 900px) {
   .de { padding: 24px 18px 32px; }

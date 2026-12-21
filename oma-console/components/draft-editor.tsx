@@ -367,9 +367,6 @@ export function DraftEditor({ campaign, item, from, author }: {
             slide={media ? { index: slide, pick: (index) => { setSlide(index); if (editable) setTab("media"); } } : undefined} />
           {(when || zone) && <p className="de-when" suppressHydrationWarning><Clock size={13} strokeWidth={1.8} aria-hidden="true" />
             {[when, when && zone].filter(Boolean).join(" · ")}</p>}
-          {!dirty && item.checks.length > 0 && <div className="de-checks" aria-label="Checks">
-            {item.checks.map((check) => <span className="nck" key={check}><Check size={13} strokeWidth={3} aria-hidden="true" />{check}</span>)}
-          </div>}
           {ready && <YouPost item={item} text={text} busy={busy} dirty={dirty} now={now} run={tell} />}
         </div>
       </div>

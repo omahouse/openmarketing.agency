@@ -494,7 +494,7 @@ test("the draft editor puts the words in a box beside the draft, with OMA's rewr
   assert.match(html, /Ask OMA to rewrite[^]*>Shorter<[^]*>More casual<[^]*>Leave out the link</);
   assert.match(html, /placeholder="Tell OMA what to change…"/);
   assert.match(html, /<span>Dana asked for exactly this, so naming Presenton fits\.<\/span>/);
-  assert.match(html, /Says it’s our account<\/span>/);
+  assert.doesNotMatch(html, /Says it’s our account/, "the editor leaves out OMA's checks");
   assert.match(html, /role="button" tabindex="0" aria-label="Change [^"]+" title="Click to change"/, "the preview's words still change in place");
   assert.doesNotMatch(html, /de-pill|role="tablist"|Add hashtag/, "a reply waiting for approval has no pill, media or hashtags");
   assert.doesNotMatch(editor(xReply, "approvals", false), /Ask OMA to rewrite|Tell OMA what to change/, "no chat beside the page, nothing to ask");

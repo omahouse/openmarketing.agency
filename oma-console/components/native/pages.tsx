@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpRight, Check, ChevronDown, Clock, Copy, EllipsisVertical, Menu, Monitor, RotateCw, Smartphone, Sparkles, Square, Star } from "lucide-react";
 
 import { SiteCode } from "@/components/code-block";
@@ -250,11 +250,66 @@ export function GenericLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   );
 }
 
+/** A listing's logo tile, coloured from its name so each product keeps its own. */
+const logoTints = [["#4f46e5", "#7c3aed"], ["#0ea5e9", "#2563eb"], ["#10b981", "#0d9488"], ["#f59e0b", "#ea580c"], ["#ec4899", "#db2777"],
+  ["#334155", "#0f172a"]];
+const tintOf = (name: string) => logoTints[[...name].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7) % logoTints.length];
+/** The listing's own logo among its pictures: one marked or named as a logo or icon. */
+const logoOf = (item: Item) => images(item).find(({ role, alt, title, url }) => /logo|icon/i.test([role, alt, title, url.split("?")[0].split("/").pop()].join(" ")));
+
 export function ListingLook({ item }: { item: Item }) {
   const directory = platformName(item.platform);
   const card = item.kind === "directory-listing" ? listingCard(item.content.text) : null;
   const name = item.content.title || card?.name || host(item.target?.url) || "Your product";
   const site = card?.website ?? item.target?.url;
+  if (!card) return <PlainListing item={item} name={name} site={site} directory={directory} />;
+  const logo = logoOf(item);
+  const [from, to] = tintOf(name);
+  const [lead, ...rest] = card.pitch;
+  // A short first line reads as the tagline under the name; a long one opens the description.
+  const tagline = lead && lead.length <= 90 ? lead : undefined;
+  const about = tagline ? rest : card.pitch;
+  const chips = [...new Map(card.groups.flatMap(({ values }) => values).map((value) => [value.toLowerCase(), value])).values()];
+  const shots = images(item).filter((picture) => picture !== logo);
+  return (<>
+    <article className="np np-listing np-listing-page" aria-label={`Preview on ${directory}`}>
+      <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{directory}</span></div>
+      <div className="np-listing-band" style={{ "--np-listing-from": from, "--np-listing-to": to } as CSSProperties} aria-hidden="true" />
+      <header className="np-listing-hero">
+        <span className="np-listing-logo" style={{ background: logo ? "#fff" : `linear-gradient(135deg, ${from}, ${to})` }} aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logo ? <img src={logo.url} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="np-listing-name">
+          <h3>{name}</h3>
+          {tagline && <p>{tagline}</p>}
+          {site && <span>{host(site)}</span>}
+        </div>
+        {site && <a className="np-listing-visit" href={site} target="_blank" rel="noreferrer">
+          Visit<ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" /></a>}
+      </header>
+      {chips.length > 0 && <ul className="np-listing-chips" aria-label="Categories">{chips.map((chip) => <li key={chip}>{chip}</li>)}</ul>}
+      {about.length > 0 && <section className="np-listing-section">
+        <h4>About</h4>
+        <Folded lines={4} label="Read more" className="np-listing-pitch">{about.map((text, index) => <p key={index}>{text}</p>)}</Folded>
+      </section>}
+      {shots.length > 0 && <div className="np-listing-shots">{shots.slice(0, 3).map((shot) =>
+        <Visual key={shot.assetId + shot.url} media={shot} className="np-listing-shot" />)}</div>}
+      {(card.facts.length > 0 || card.more.length > 0) && <section className="np-listing-section">
+        <h4>Details</h4>
+        <dl className="np-listing-facts">
+          {card.facts.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          {card.more.map(({ label, value }) => <div key={label} data-long=""><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>
+      </section>}
+      <footer className="np-listing-foot"><span>Listing on <b>{directory}</b></span><span className="np-listing-tag">Listing</span></footer>
+    </article>
+    {item.content.code && <SiteCode code={item.content.code} />}
+  </>);
+}
+
+/** A listing or launch whose copy has no fields: its name, then everything sent, as written. */
+function PlainListing({ item, name, site, directory }: { item: Item; name: string; site?: string; directory: string }) {
   return (<>
     <article className="np np-listing" aria-label={`Preview on ${directory}`}>
       <div className="np-blog-bar" aria-hidden="true"><i /><i /><i /><span>{directory}</span></div>
@@ -266,23 +321,7 @@ export function ListingLook({ item }: { item: Item }) {
         </div>
         <span className="np-listing-tag">{item.kind === "product-launch" ? (item.launchDate ? `Launches ${item.launchDate}` : "Launch") : "Listing"}</span>
       </div>
-      {card ? <div className="np-listing-body">
-        {card.pitch.length > 0 && <Folded lines={4} label="Read more" className="np-listing-pitch">
-          {card.pitch.map((text, index) => <p key={index}>{text}</p>)}</Folded>}
-        {card.groups.map(({ label, values }) => <div key={label} className="np-listing-group">
-          <span className="np-listing-label">{label}</span>
-          <ul className="np-listing-chips">{values.map((value) => <li key={value}>{value}</li>)}</ul>
-        </div>)}
-        {card.facts.length > 0 && <dl className="np-listing-facts">
-          {card.facts.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-        </dl>}
-        {card.more.map(({ label, value }) => <div key={label} className="np-listing-group">
-          <span className="np-listing-label">{label}</span><p>{value}</p>
-        </div>)}
-        {site && <a className="np-listing-visit" href={site} target="_blank" rel="noreferrer">
-          Visit website<ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" /></a>}
-      </div>
-        : <Folded lines={6} label="Show everything sent" className="np-listing-text"><pre>{item.content.text}</pre></Folded>}
+      <Folded lines={6} label="Show everything sent" className="np-listing-text"><pre>{item.content.text}</pre></Folded>
       <Media item={item} />
     </article>
     {item.content.code && <SiteCode code={item.content.code} />}
