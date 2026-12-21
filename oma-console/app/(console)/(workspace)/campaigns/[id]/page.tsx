@@ -15,7 +15,7 @@ import { CampaignAgentsPanel } from "@/components/campaign-agents";
 import { CampaignPlan } from "@/components/campaign-plan";
 import type { ConversationParams } from "@/app/(console)/@conversation/conversation";
 import { campaignAgentIds, campaignLifecycleLabel, CampaignOverview } from "@/components/workspace-records";
-import { agentDisplayName } from "@/lib/agent-name";
+import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { Loading } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { listingAsk, publicationIssues, unseenBlockers, waitingForYou } from "@/lib/campaign-overview";
@@ -137,7 +137,9 @@ async function Detail({ params, searchParams }: Props) {
       agentNames={agentNames}
       // Kept mounted across saves, undos and applies, so the history's open versions and its notice survive the refresh.
       instructions={instructions && <CampaignInstructions key={instructions.saved ? "saved" : "error"}
-        campaignId={saved.id} instructions={instructions.saved} error={instructions.error} />}
+        campaignId={saved.id} instructions={instructions.saved} error={instructions.error}
+        team={[...agents.filter((agent) => agent === saved.orchestrator), ...agents.filter((agent) => agent !== saved.orchestrator)]
+          .map((agent) => ({ name: agentNames[agent], role: agentRole(agent), lead: agent === saved.orchestrator }))} />}
       tone={tone}
       waiting={attention}
       tools={tools}
