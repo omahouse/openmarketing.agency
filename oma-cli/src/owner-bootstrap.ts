@@ -9,16 +9,17 @@ type Docker = { binary: string; env: NodeJS.ProcessEnv };
 const script = '/app/.owner-bootstrap/scripts/owner-bootstrap.js';
 const prefix = 'oma-owner-bootstrap-v1:';
 const noMcpServer = 'The installed OMA stack has no MCP server. Upgrade the stack to 0.2.27 or later: oma updates shows the latest release, oma upgrade installs it.';
+const noMcpKeys = 'The installed OMA stack cannot manage MCP keys from the CLI. Upgrade the stack (oma updates shows the latest release, oma upgrade installs it), or create the key in Console under Settings → AI clients.';
 const passwordRule = 'a password of at least 10 characters and no more than 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol.';
 
 // Docker exec uses a pipe, never a TTY. Retain only the private protocol reply,
 // and discard Docker/Node diagnostics rather than risking a credential in an error.
-function dockerCommand(docker: Docker, args: string[], input?: string, timeout = 20_000): Promise<string> {
+function dockerCommand(docker: Docker, args: string[], input?: string, timeout = 20_000, maxBuffer = 4096): Promise<string> {
   return new Promise((resolve, reject) => {
     const failure = () => reject(new Error('Could not run private Console owner bootstrap. Start the installed Console and verify its image supports owner bootstrap.'));
     try {
       const child = execFile(docker.binary, args, {
-        cwd: '/', env: docker.env, timeout, killSignal: 'SIGKILL', maxBuffer: 4096, encoding: 'utf8',
+        cwd: '/', env: docker.env, timeout, killSignal: 'SIGKILL', maxBuffer, encoding: 'utf8',
       }, (error, stdout) => error ? failure() : resolve(stdout));
       child.stdin?.on('error', failure);
       child.stdin?.end(input);
@@ -26,7 +27,13 @@ function dockerCommand(docker: Docker, args: string[], input?: string, timeout =
   });
 }
 
-type Action = 'status' | 'register' | 'reset-password' | 'configure-agents' | 'mcp-status' | 'mcp-enable' | 'mcp-disable';
+type Action = 'status' | 'register' | 'reset-password' | 'configure-agents' | 'mcp-status' | 'mcp-enable' | 'mcp-disable'
+  | 'mcp-key-create' | 'mcp-key-list' | 'mcp-key-revoke';
+/** Actions that read JSON on exec stdin. */
+const withInput = new Set<Action>(['register', 'reset-password', 'configure-agents', 'mcp-key-create', 'mcp-key-revoke']);
+
+export type McpKeyRecord = { id: string; name: string; scopes: string[]; createdAt: string; lastUsedAt: string | null; expiresAt: string | null };
+export type McpKeyRequest = { name: string; readOnly?: boolean; expiresInDays: number | null };
 
 export function consoleOwnerBootstrap(dir: string, docker: Docker, kind: 'installed' | 'dev' = 'installed') {
   const id = createHash('sha256').update(dir).digest('hex').slice(0, 16);
@@ -42,8 +49,23 @@ export function consoleOwnerBootstrap(dir: string, docker: Docker, kind: 'instal
     ])).trim();
     if (!/^[0-9a-f]{64}$/.test(id)) throw new Error('Private owner bootstrap requires exactly one running Console for this installation.');
     // Configuring agents saves both profiles through the agent, which can take a few restarts' worth of time.
-    return dockerCommand(docker, ['exec', ...(action === 'status' || action.startsWith('mcp-') ? [] : ['-i']), id, 'node', script, action], input,
-      action === 'configure-agents' ? 300_000 : undefined);
+    return dockerCommand(docker, ['exec', ...(withInput.has(action) ? ['-i'] : []), id, 'node', script, action], input,
+      action === 'configure-agents' ? 300_000 : undefined, action === 'mcp-key-list' ? 64 * 1024 : undefined);
+  }
+  /** Run an MCP key action; a Console image without it fails, so say to upgrade when the same script still answers status. */
+  async function keyAction(action: Action, input?: string) {
+    try { return await execute(action, input); }
+    catch (error) {
+      if (await execute('status').then(answer => answer.startsWith(prefix), () => false)) throw new Error(noMcpKeys);
+      throw error;
+    }
+  }
+  function keyReply<T>(reply: string, word: string): T {
+    if (reply === `${prefix}no-owner\n`) throw new Error('This Console installation has no owner yet. Use oma register.');
+    const head = `${prefix}${word} `;
+    if (!reply.startsWith(head) || !reply.endsWith('\n')) throw new Error(noMcpKeys);
+    try { return JSON.parse(reply.slice(head.length, -1)) as T; }
+    catch { throw new Error('Private Console owner bootstrap returned an unexpected reply.'); }
   }
   return {
     async registerOwner(email: string, password: string): Promise<void> {
@@ -101,6 +123,25 @@ export function consoleOwnerBootstrap(dir: string, docker: Docker, kind: 'instal
         default: throw new Error(noMcpServer);
       }
     },
+    /** Create an MCP key for the owner. The key exists only in this reply. */
+    async createMcpKey(request: McpKeyRequest): Promise<{ key: string; record: McpKeyRecord }> {
+      const reply = await keyAction('mcp-key-create', JSON.stringify(request));
+      if (reply === `${prefix}invalid-input\n`) throw new Error('Check the key: a name of 1 to 80 characters and an expiry of 7, 30, 90 or 365 days, or never.');
+      return keyReply(reply, 'mcp-key');
+    },
+    async listMcpKeys(): Promise<McpKeyRecord[]> {
+      return keyReply(await keyAction('mcp-key-list'), 'mcp-keys');
+    },
+    /** Revoke a key by id; false when no active key has that id. */
+    async revokeMcpKey(id: string): Promise<boolean> {
+      const reply = await keyAction('mcp-key-revoke', JSON.stringify({ id }));
+      switch (reply) {
+        case `${prefix}mcp-key-revoked\n`: return true;
+        case `${prefix}mcp-key-missing\n`: case `${prefix}invalid-input\n`: return false;
+        case `${prefix}no-owner\n`: throw new Error('This Console installation has no owner yet. Use oma register.');
+        default: throw new Error(noMcpKeys);
+      }
+    },
   };
 }
 
@@ -145,4 +186,8 @@ export async function hasInstallationOwner(directory = process.cwd()): Promise<b
 
 export async function mcpServer(change?: 'enable' | 'disable', directory = process.cwd()): Promise<boolean> {
   return (await installation(directory)).mcpServer(change);
+}
+
+export async function mcpKeys(directory = process.cwd()) {
+  return installation(directory);
 }

@@ -87,7 +87,8 @@ test("the MCP server is off by default and refuses every request, even with a va
 test("an owner key lists and calls tools through a real MCP client", async () => {
   const { key, record } = createMcpApiKey(ownerId, { name: "Claude Code" });
   assert.deepEqual(record.scopes, ["oma:read", "oma:write"]);
-  assert.match(key, /^oma_mcp_[a-z0-9]{16}_[A-Za-z0-9_-]{43}$/);
+  assert.match(key, /^sk-oma-[a-z0-9]{16}-[A-Za-z0-9_-]{43}$/);
+  assert.equal(record.expiresAt, null);
   const stored = getDb().prepare("SELECT secret_hash FROM mcp_api_keys WHERE id = ?").get(record.id) as { secret_hash: string };
   assert.ok(!key.includes(stored.secret_hash));
 
@@ -154,6 +155,45 @@ test("missing, malformed, revoked and Console session tokens are refused with a 
   }
 });
 
+test("keys made with the old oma_mcp_ prefix keep working", async () => {
+  const { key, record } = createMcpApiKey(ownerId, { name: "Old format" });
+  const secret = key.slice(`sk-oma-${record.id}-`.length);
+  assert.equal(verifyMcpApiKey(`oma_mcp_${record.id}_${secret}`)?.credentialId, record.id);
+  assert.equal(verifyMcpApiKey(`oma_mcp_${record.id}-${secret}`), null);
+  assert.equal(verifyMcpApiKey(`sk-oma-${record.id}_${secret}`), null);
+});
+
+test("a key with an expiry works until it expires, then gets a protocol 401", async () => {
+  const { key, record } = createMcpApiKey(ownerId, { name: "Expiring", expiresInDays: 30 });
+  const days = (Date.parse(record.expiresAt!) - Date.parse(record.createdAt)) / 86_400_000;
+  assert.equal(days, 30);
+  assert.equal((await post({ Authorization: `Bearer ${key}` })).status, 200);
+  getDb().prepare("UPDATE mcp_api_keys SET expires_at = ? WHERE id = ?").run(Date.now() - 1, record.id);
+  assert.equal(verifyMcpApiKey(key), null);
+  const response = await post({ Authorization: `Bearer ${key}` });
+  assert.equal(response.status, 401);
+  assert.match(JSON.stringify(await response.json()), /expired/);
+  // An expired key stays listed, marked by its date, until it is revoked.
+  const listed = listMcpApiKeys(ownerId).find((item) => item.id === record.id);
+  assert.ok(listed?.expiresAt && Date.parse(listed.expiresAt) <= Date.now());
+  assert.ok(revokeMcpApiKey(ownerId, record.id));
+  for (const expiresInDays of [0, 1, 31, -7, "30", 1e9]) {
+    assert.throws(() => createMcpApiKey(ownerId, { name: "Bad expiry", expiresInDays }), /Choose an expiry/);
+  }
+  assert.equal(createMcpApiKey(ownerId, { name: "No expiry", expiresInDays: null }).record.expiresAt, null);
+});
+
+test("expired keys don't count against the 50 active keys", () => {
+  const db = getDb();
+  const active = () => (db.prepare("SELECT count(*) AS count FROM mcp_api_keys WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)").get(ownerId, Date.now()) as { count: number }).count;
+  const made: string[] = [];
+  while (active() < 50) made.push(createMcpApiKey(ownerId, { name: `Filler ${made.length}` }).record.id);
+  assert.throws(() => createMcpApiKey(ownerId, { name: "One too many" }), /at most 50 keys/);
+  db.prepare("UPDATE mcp_api_keys SET expires_at = ? WHERE id = ?").run(Date.now() - 1, made[0]);
+  const fresh = createMcpApiKey(ownerId, { name: "After expiry" }).record.id;
+  for (const id of [...made, fresh]) revokeMcpApiKey(ownerId, id);
+});
+
 test("browser origins other than this Console or loopback are refused; GET has no stream", async () => {
   const { key } = createMcpApiKey(ownerId, { name: "Origins" });
   assert.equal((await post({ Authorization: `Bearer ${key}`, Origin: "https://evil.example" })).status, 403);
@@ -181,10 +221,13 @@ test("Settings manages keys for the signed-in owner only, same-origin", async ()
   const headers = { Origin: "http://oma.test", "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" };
   const blank = await mcpKeysResponse(new Request(url, { method: "POST", headers, body: JSON.stringify({ name: " " }) }), owner);
   assert.equal(blank.status, 422);
-  const created = await mcpKeysResponse(new Request(url, { method: "POST", headers, body: JSON.stringify({ name: "Cursor", scopes: ["oma:read"] }) }), owner);
+  const badExpiry = await mcpKeysResponse(new Request(url, { method: "POST", headers, body: JSON.stringify({ name: "Cursor", expiresInDays: 45 }) }), owner);
+  assert.equal(badExpiry.status, 422);
+  const created = await mcpKeysResponse(new Request(url, { method: "POST", headers, body: JSON.stringify({ name: "Cursor", scopes: ["oma:read"], expiresInDays: 90 }) }), owner);
   assert.equal(created.status, 201);
-  const body = await created.json() as { key: string; record: { id: string; scopes: string[] }; endpoint: string };
+  const body = await created.json() as { key: string; record: { id: string; scopes: string[]; expiresAt: string | null }; endpoint: string };
   assert.deepEqual(body.record.scopes, ["oma:read"]);
+  assert.ok(body.record.expiresAt);
   assert.equal(body.endpoint, "http://oma.test/mcp");
   const listed = await (await mcpKeysResponse(new Request(url), owner)).json() as { keys: Array<{ id: string; secret_hash?: string }> };
   assert.ok(listed.keys.some((item) => item.id === body.record.id));

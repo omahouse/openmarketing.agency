@@ -200,7 +200,7 @@ export async function handleMcpRequest(request: Request, tools?: ConsoleTool[]):
   const token = bearer(request);
   if (!token) return unauthorized("Send an OMA MCP API key as a Bearer token. Create one in Console under Settings → AI clients.");
   const principal = verifyMcpApiKey(token);
-  if (!principal) return unauthorized("This OMA MCP API key is invalid or was revoked.");
+  if (!principal) return unauthorized("This OMA MCP API key is invalid, expired or revoked.");
   if (request.method !== "POST") {
     // Stateless server: no standalone SSE stream and no sessions to delete.
     return jsonRpcError(405, "Method not allowed.", { Allow: "POST" });

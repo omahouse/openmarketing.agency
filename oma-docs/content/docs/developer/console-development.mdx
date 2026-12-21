@@ -45,11 +45,11 @@ This Next.js version has breaking changes from older releases. Before you write 
 
 ### Owner bootstrap
 
-`scripts/owner-bootstrap.ts` is a host-only entry point, not an HTTP route. The CLI runs it with `docker exec` for `oma register`, `oma reset-password` and `oma configure-agents`. It is compiled for plain Node with `tsconfig.owner-bootstrap.json`. Files it imports, such as `lib/server/agent-workspace.ts`, must use relative imports, not the `@/` alias.
+`scripts/owner-bootstrap.ts` is a host-only entry point, not an HTTP route. The CLI runs it with `docker exec` for `oma register`, `oma reset-password`, `oma configure-agents` and the `oma mcp` server switch and key commands. It is compiled for plain Node with `tsconfig.owner-bootstrap.json`. Files it imports, such as `lib/server/agent-workspace.ts`, must use relative imports, not the `@/` alias.
 
 ## The MCP server
 
-The Console serves an MCP server at `/mcp` (`app/mcp/route.ts`), so AI clients can do everything a signed-in owner can. It is a stateless Streamable HTTP endpoint that accepts `POST` only. Clients authenticate with an OMA MCP API key (`Authorization: Bearer oma_mcp_<id>_<secret>`) that the owner creates in **Settings → AI clients**. For the user side, see [Connect OMA to AI clients](/docs/user/mcp-clients).
+The Console serves an MCP server at `/mcp` (`app/mcp/route.ts`), so AI clients can do everything a signed-in owner can. It is a stateless Streamable HTTP endpoint that accepts `POST` only. Clients authenticate with an OMA MCP API key (`Authorization: Bearer sk-oma-<id>-<secret>`; older keys use `oma_mcp_<id>_<secret>`) that the owner creates in **Settings → AI clients** or with `oma mcp key create`. Keys can expire (`expires_at`, schema version 14). For the user side, see [Connect OMA to AI clients](/docs/user/mcp-clients).
 
 | Path | What it holds |
 | --- | --- |

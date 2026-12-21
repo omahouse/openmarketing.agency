@@ -1,7 +1,8 @@
 /**
- * API keys for the OMA MCP server. A key is `oma_mcp_<id>_<secret>`: the id finds the row, and only the
- * SHA-256 digest of the high-entropy secret is stored and compared in constant time. Keys belong to the
- * installation's owner, carry coarse scopes, and stay valid until revoked in Console.
+ * API keys for the OMA MCP server. A key is `sk-oma-<id>-<secret>`; keys made before that prefix read
+ * `oma_mcp_<id>_<secret>` and keep working. The id finds the row, and only the SHA-256 digest of the
+ * high-entropy secret is stored and compared in constant time. Keys belong to the installation's owner,
+ * carry coarse scopes, and stay valid until they expire (if the owner chose an expiry) or are revoked.
  */
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -26,12 +27,22 @@ export type McpApiKey = {
   scopes: McpScope[];
   createdAt: string;
   lastUsedAt: string | null;
+  /** When the key stops working; null for a key that never expires. */
+  expiresAt: string | null;
 };
 
-type Row = { id: string; user_id: string; name: string; secret_hash: string; scopes: string; created_at: number; last_used_at: number | null };
+type Row = {
+  id: string; user_id: string; name: string; secret_hash: string; scopes: string;
+  created_at: number; last_used_at: number | null; expires_at: number | null;
+};
 
-const KEY_PATTERN = /^oma_mcp_([a-z0-9]{16})_([A-Za-z0-9_-]{43})$/;
+const ROW_COLUMNS = "id, user_id, name, secret_hash, scopes, created_at, last_used_at, expires_at";
+/** The id is a fixed 16 characters, so the secret may itself contain `-` and `_`. */
+const KEY_PATTERNS = [/^sk-oma-([a-z0-9]{16})-([A-Za-z0-9_-]{43})$/, /^oma_mcp_([a-z0-9]{16})_([A-Za-z0-9_-]{43})$/];
 export const MCP_KEY_NAME_MAX = 80;
+/** Lifetimes a key can be created with, in days; null means the key never expires. */
+export const MCP_KEY_EXPIRY_DAYS = [7, 30, 90, 365] as const;
+const DAY_MS = 86_400_000;
 const MAX_ACTIVE_KEYS = 50;
 /** Writing last_used_at on every call would serialize MCP traffic behind SQLite's write lock. */
 const LAST_USED_RESOLUTION_MS = 60_000;
@@ -54,6 +65,7 @@ function view(row: Row): McpApiKey {
     id: row.id, name: row.name, scopes: parseScopes(row.scopes),
     createdAt: new Date(row.created_at).toISOString(),
     lastUsedAt: row.last_used_at === null ? null : new Date(row.last_used_at).toISOString(),
+    expiresAt: row.expires_at === null ? null : new Date(row.expires_at).toISOString(),
   };
 }
 
@@ -64,8 +76,13 @@ export class McpKeyError extends Error {
   }
 }
 
-/** Validate a name and scope list from Console; `oma:write` always implies `oma:read`. */
-export function normalizeKeyInput(input: { name?: unknown; scopes?: unknown }): { name: string; scopes: McpScope[] } {
+type KeyInput = { name?: unknown; scopes?: unknown; expiresInDays?: unknown };
+
+/**
+ * Validate a name, scope list and lifetime from Console; `oma:write` always implies `oma:read`. A missing or null
+ * `expiresInDays` makes a key that never expires.
+ */
+export function normalizeKeyInput(input: KeyInput): { name: string; scopes: McpScope[]; expiresInDays: number | null } {
   const name = typeof input.name === "string" ? input.name.trim().replace(/\s+/g, " ") : "";
   if (!name) throw new McpKeyError("Name the key after the client that uses it.");
   if (name.length > MCP_KEY_NAME_MAX) throw new McpKeyError(`Use at most ${MCP_KEY_NAME_MAX} characters for the name.`);
@@ -73,29 +90,37 @@ export function normalizeKeyInput(input: { name?: unknown; scopes?: unknown }): 
   if (requested.some((scope) => !MCP_SCOPES.includes(scope as McpScope))) throw new McpKeyError("Choose read or read and write access.");
   const scopes = MCP_SCOPES.filter((scope) => requested.includes(scope) || (scope === "oma:read" && requested.includes("oma:write")));
   if (!scopes.length) throw new McpKeyError("Choose read or read and write access.");
-  return { name, scopes };
+  const expiresInDays = input.expiresInDays ?? null;
+  if (expiresInDays !== null && !MCP_KEY_EXPIRY_DAYS.includes(expiresInDays as (typeof MCP_KEY_EXPIRY_DAYS)[number])) {
+    throw new McpKeyError(`Choose an expiry of ${MCP_KEY_EXPIRY_DAYS.join(", ")} days, or no expiry.`);
+  }
+  return { name, scopes, expiresInDays: expiresInDays as number | null };
 }
 
 /** Create a key. The full key is returned once and never stored. */
-export function createMcpApiKey(userId: string, input: { name?: unknown; scopes?: unknown }): { key: string; record: McpApiKey } {
-  const { name, scopes } = normalizeKeyInput(input);
+export function createMcpApiKey(userId: string, input: KeyInput): { key: string; record: McpApiKey } {
+  const { name, scopes, expiresInDays } = normalizeKeyInput(input);
   const id = randomBytes(10).toString("hex").slice(0, 16);
   const secret = randomBytes(32).toString("base64url");
   const db = getDb();
+  const now = Date.now();
   const row = writeTransaction(db, () => {
-    const active = db.prepare("SELECT count(*) AS count FROM mcp_api_keys WHERE user_id = ? AND revoked_at IS NULL").get(userId) as { count: number };
+    // Expired keys no longer work, so they don't count against the limit.
+    const active = db.prepare(`
+      SELECT count(*) AS count FROM mcp_api_keys WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
+    `).get(userId, now) as { count: number };
     if (active.count >= MAX_ACTIVE_KEYS) throw new McpKeyError(`Revoke an unused key first: at most ${MAX_ACTIVE_KEYS} keys can be active.`);
     return db.prepare(`
-      INSERT INTO mcp_api_keys (id, user_id, name, secret_hash, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?)
-      RETURNING id, user_id, name, secret_hash, scopes, created_at, last_used_at
-    `).get(id, userId, name, digest(secret), JSON.stringify(scopes), Date.now()) as Row;
+      INSERT INTO mcp_api_keys (id, user_id, name, secret_hash, scopes, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+      RETURNING ${ROW_COLUMNS}
+    `).get(id, userId, name, digest(secret), JSON.stringify(scopes), now, expiresInDays === null ? null : now + expiresInDays * DAY_MS) as Row;
   });
-  return { key: `oma_mcp_${id}_${secret}`, record: view(row) };
+  return { key: `sk-oma-${id}-${secret}`, record: view(row) };
 }
 
 export function listMcpApiKeys(userId: string): McpApiKey[] {
   return (getDb().prepare(`
-    SELECT id, user_id, name, secret_hash, scopes, created_at, last_used_at FROM mcp_api_keys
+    SELECT ${ROW_COLUMNS} FROM mcp_api_keys
     WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC, id
   `).all(userId) as Row[]).map(view);
 }
@@ -121,16 +146,17 @@ export function setMcpServerEnabled(enabled: boolean): boolean {
   return enabled;
 }
 
-/** Resolve a presented key to its owner, or null for a malformed, unknown, revoked or orphaned key. */
+/** Resolve a presented key to its owner, or null for a malformed, unknown, expired, revoked or orphaned key. */
 export function verifyMcpApiKey(token: string): McpPrincipal | null {
-  const match = KEY_PATTERN.exec(token);
+  const match = KEY_PATTERNS.map((pattern) => pattern.exec(token)).find(Boolean);
   if (!match) return null;
   const [, id, secret] = match;
   const db = getDb();
+  const now = Date.now();
   const row = db.prepare(`
-    SELECT id, user_id, name, secret_hash, scopes, created_at, last_used_at FROM mcp_api_keys
-    WHERE id = ? AND revoked_at IS NULL
-  `).get(id) as Row | undefined;
+    SELECT ${ROW_COLUMNS} FROM mcp_api_keys
+    WHERE id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
+  `).get(id, now) as Row | undefined;
   const expected = Buffer.from(row?.secret_hash ?? "0".repeat(64), "hex");
   const presented = Buffer.from(digest(secret), "hex");
   if (!timingSafeEqual(expected, presented) || !row) return null;
@@ -138,7 +164,6 @@ export function verifyMcpApiKey(token: string): McpPrincipal | null {
   if (!user) return null;
   const scopes = parseScopes(row.scopes);
   if (!scopes.length) return null;
-  const now = Date.now();
   if (row.last_used_at === null || now - row.last_used_at >= LAST_USED_RESOLUTION_MS) {
     try {
       db.prepare("UPDATE mcp_api_keys SET last_used_at = ? WHERE id = ?").run(now, row.id);

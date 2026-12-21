@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { resolveNativeSettings } from '../src/native-compose';
-import { mcpClientSetup, mcpEndpoint, mcpStateText, mcpText } from '../src/mcp-command';
+import { copyToClipboard, mcpClientSetup, mcpEndpoint, mcpKeyCreatedText, mcpKeyListText, mcpStateText, mcpText, parseMcpKeyCreate } from '../src/mcp-command';
 
 const cli = new URL('./project-cli-fixture.ts', import.meta.url).pathname;
 function fixture(run: (cwd: string) => void, config?: string) {
@@ -81,6 +81,41 @@ test('Claude Desktop setup bridges through mcp-remote with the key in env, not a
   expect(desktop.args).toEqual(['-y', 'mcp-remote', 'https://console.example.com/mcp', '--header', 'Authorization:${OMA_MCP_AUTH}']);
   expect(desktop.env).toEqual({ OMA_MCP_AUTH: 'Bearer oma_mcp_k' });
 });
+
+test('key create defaults to full access for 90 days and validates its flags', () => {
+  expect(parseMcpKeyCreate([])).toEqual({ name: 'Created with the oma CLI', readOnly: false, expiresInDays: 90, print: false });
+  expect(parseMcpKeyCreate(['--name', 'Cursor', '--read-only', '--expires', 'never', '--print'], 'unused'))
+    .toEqual({ name: 'Cursor', readOnly: true, expiresInDays: null, print: true });
+  expect(parseMcpKeyCreate(['--expires', '365']).expiresInDays).toBe(365);
+  for (const args of [['--expires', '45'], ['--expires', '30.0'], ['--expires'], ['--name'], ['--name', '--print'], ['--print', '--print'], ['--bogus']]) {
+    expect(() => parseMcpKeyCreate(args)).toThrow();
+  }
+});
+
+test('the key goes on the local clipboard, never over SSH, and nowhere without a clipboard tool', () => {
+  const used: string[] = [];
+  const copy = (command: string, _args: string[], input: string) => { used.push(`${command}:${input}`); return command !== 'xclip'; };
+  expect(copyToClipboard('k1', {}, 'darwin', copy)).toBe(true);
+  expect(copyToClipboard('k2', { SSH_CONNECTION: '1 2 3 4' }, 'darwin', copy)).toBe(false);
+  expect(copyToClipboard('k3', { DISPLAY: ':0' }, 'linux', copy)).toBe(true);
+  expect(copyToClipboard('k4', {}, 'linux', copy)).toBe(false);
+  expect(used).toEqual(['pbcopy:k1', 'xclip:k3', 'xsel:k3']);
+});
+
+test('a created key is printed only when it was not copied, with ready Claude Code setup', () => fixture(cwd => {
+  const endpoint = mcpEndpoint(cwd);
+  const result = { key: 'sk-oma-abcdefghij012345-secret', record: { id: 'abcdefghij012345', name: 'Claude Code', scopes: ['oma:read'],
+    createdAt: '2026-12-21T00:00:00.000Z', lastUsedAt: null, expiresAt: '2099-03-21T00:00:00.000Z' } };
+  const copied = mcpKeyCreatedText(result, true, endpoint, true);
+  expect(copied).not.toContain(result.key);
+  expect(copied).toContain('read only, expires 2099-03-21');
+  expect(copied).toContain('Authorization: Bearer <YOUR_KEY>');
+  const printed = mcpKeyCreatedText(result, false, endpoint, false);
+  expect(printed).toContain(`Authorization: Bearer ${result.key}`);
+  expect(printed).toContain('oma mcp enable');
+  expect(mcpKeyListText([{ ...result.record, expiresAt: '2000-01-01T00:00:00.000Z' }])).toContain('expired 2000-01-01');
+  expect(mcpKeyListText([])).toContain('oma mcp key create');
+}, 'console:\n  url: https://console.example.com\n'));
 
 test('status, enable and disable say whether clients can connect and how to change it', () => fixture(cwd => {
   const endpoint = mcpEndpoint(cwd);

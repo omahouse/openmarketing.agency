@@ -9,8 +9,15 @@ import { Cushion } from "@/components/design-system";
 import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Scope = "oma:read" | "oma:write";
-type McpKey = { id: string; name: string; scopes: Scope[]; createdAt: string; lastUsedAt: string | null };
-type Load = { status: "loading" } | { status: "ready"; enabled: boolean; endpoint: string; keys: McpKey[] } | { status: "failed"; error: string };
+type McpKey = { id: string; name: string; scopes: Scope[]; createdAt: string; lastUsedAt: string | null; expiresAt: string | null };
+
+/** Matches MCP_KEY_EXPIRY_DAYS on the server; "never" sends null. */
+const expiryChoices = [
+  { value: "7", label: "7 days" }, { value: "30", label: "30 days" }, { value: "90", label: "90 days" },
+  { value: "365", label: "1 year" }, { value: "never", label: "No expiry" },
+] as const;
+/** `loadedAt` dates the list, so "Expired" is decided once per load rather than on every render. */
+type Load = { status: "loading" } | { status: "ready"; enabled: boolean; endpoint: string; keys: McpKey[]; loadedAt: number } | { status: "failed"; error: string };
 
 const loadFailure = "Could not load your AI client keys. Try again in a moment.";
 
@@ -24,6 +31,15 @@ async function request<T>(init?: RequestInit, query = ""): Promise<T> {
 
 function when(value: string | null) {
   return value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Never";
+}
+
+function day(value: string) {
+  return new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
+function expiry(key: McpKey, now: number) {
+  if (!key.expiresAt) return "Never expires";
+  return Date.parse(key.expiresAt) <= now ? `Expired ${day(key.expiresAt)}` : `Expires ${day(key.expiresAt)}`;
 }
 
 function CopyBlock({ label, text }: { label: string; text: string }) {
@@ -47,6 +63,7 @@ export function McpKeySettings() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [name, setName] = useState("");
   const [write, setWrite] = useState(true);
+  const [expiresIn, setExpiresIn] = useState<(typeof expiryChoices)[number]["value"]>("90");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [created, setCreated] = useState<{ key: string; name: string }>();
@@ -55,7 +72,7 @@ export function McpKeySettings() {
     if (load.status !== "loading") return;
     let live = true;
     void request<{ enabled: boolean; endpoint: string; keys: McpKey[] }>().then(
-      (data) => { if (live) setLoad({ status: "ready", ...data }); },
+      (data) => { if (live) setLoad({ status: "ready", ...data, loadedAt: Date.now() }); },
       (failure: unknown) => { if (live) setLoad({ status: "failed", error: failure instanceof Error ? failure.message : loadFailure }); },
     );
     return () => { live = false; };
@@ -69,7 +86,10 @@ export function McpKeySettings() {
     try {
       const result = await request<{ key: string; record: McpKey }>({
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, scopes: write ? ["oma:read", "oma:write"] : ["oma:read"] }),
+        body: JSON.stringify({
+          name, scopes: write ? ["oma:read", "oma:write"] : ["oma:read"],
+          expiresInDays: expiresIn === "never" ? null : Number(expiresIn),
+        }),
       });
       setCreated({ key: result.key, name: result.record.name });
       setName("");
@@ -160,7 +180,10 @@ export function McpKeySettings() {
 
     <section className="ds-panel ds-section" aria-labelledby="mcp-keys-heading">
       <h3 id="mcp-keys-heading">API keys</h3>
-      <p className="ds-lead">A key acts as you. Give each client its own key, and revoke a key you no longer use or that may have leaked.</p>
+      <p className="ds-lead">
+        A key acts as you. Give each client its own key, and revoke a key you no longer use or that may have leaked.
+        To rotate a key, create a new one, switch the client to it, then revoke the old one.
+      </p>
       {created && <div className="ds-group" role="status">
         <p className="ds-saved"><Check size={15} strokeWidth={3} aria-hidden="true" />Key “{created.name}” created. Copy it now: it is not shown again.</p>
         <CopyBlock label="New key" text={created.key} />
@@ -171,6 +194,13 @@ export function McpKeySettings() {
           <label htmlFor="mcp-key-name">Client name</label>
           <input className="ds-input" id="mcp-key-name" value={name} maxLength={80} placeholder="For example: Claude Code on my laptop"
             disabled={busy} onChange={(event) => setName(event.target.value)} />
+        </div>
+        <div className="ds-field">
+          <label htmlFor="mcp-key-expiry">Expires</label>
+          <select className="ds-input" id="mcp-key-expiry" value={expiresIn} disabled={busy}
+            onChange={(event) => setExpiresIn(event.target.value as typeof expiresIn)}>
+            {expiryChoices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+          </select>
         </div>
         <label className="ds-check">
           <input type="checkbox" checked={!write} disabled={busy} onChange={(event) => setWrite(!event.target.checked)} />
@@ -185,7 +215,7 @@ export function McpKeySettings() {
         {load.keys.map((item) => <li key={item.id} className="ds-savebar">
           <span style={{ flex: 1 }}>
             <strong>{item.name}</strong>{" · "}{item.scopes.includes("oma:write") ? "Full access" : "Read only"}
-            <br /><small>Created {when(item.createdAt)} · Last used {when(item.lastUsedAt)}</small>
+            <br /><small>Created {when(item.createdAt)} · Last used {when(item.lastUsedAt)} · {expiry(item, load.loadedAt)}</small>
           </span>
           <Cushion type="button" tone="white" size="control" disabled={busy} onClick={() => void revoke(item)}>Revoke</Cushion>
         </li>)}

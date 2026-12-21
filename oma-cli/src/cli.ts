@@ -46,6 +46,7 @@ const help = `OMA CLI
   oma console set KEY true|false       Set Console edit access (settings.hosting or apps.domains)
   oma console provision                Publish the enrolled installation's fixed Console URL
   oma mcp [url|status|enable|disable]  Show, turn on or turn off the MCP server for AI clients
+  oma mcp key create|list|revoke       Create, list or revoke MCP keys for AI clients
   oma hosting enroll --help            Enroll with a managed hosting controller (does not publish)
   oma hosting setup|status --help       Configure or inspect Console hosting
   oma tunnel start                      Start the enrolled connector (does not publish)
@@ -136,6 +137,20 @@ function outputOptions(args: string[]) {
   return { positional, output: (output || 'text') === 'json' };
 }
 const emit = (json: boolean, data: unknown, text: string) => console.log(json ? JSON.stringify(data, null, 2) : text);
+
+/** Create a key for oma mcp key create, delivering it on the clipboard when possible. */
+async function createMcpKeyForClient(directory: string, args: string[], json: boolean) {
+  const { copyToClipboard, mcpEndpoint, mcpKeyCreatedText, parseMcpKeyCreate } = await import('./mcp-command');
+  const { mcpKeys } = await import('./owner-bootstrap');
+  const options = parseMcpKeyCreate(args);
+  const bootstrap = await mcpKeys(directory);
+  const enabled = await bootstrap.mcpServer();
+  const result = await bootstrap.createMcpKey({ name: options.name, readOnly: options.readOnly, expiresInDays: options.expiresInDays });
+  const endpoint = mcpEndpoint(directory);
+  const copied = !json && !options.print && copyToClipboard(result.key);
+  return { data: { ...result, enabled, url: endpoint.url, copied }, text: mcpKeyCreatedText(result, copied, endpoint, enabled) };
+}
+
 const startDev = async () => {
   const { dir } = validateCheckout(process.cwd());
   printStartupBanner();
@@ -322,6 +337,25 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
     case 'mcp': {
       const { mcpHelp, mcpEndpoint, mcpReport, mcpText, mcpStateText } = await import('./mcp-command');
       if (positional.length === 1 && ['--help', '-h'].includes(positional[0])) return console.log(mcpHelp);
+      if (positional[0] === 'key') {
+        const { mcpKeyHelp, mcpKeyListText } = await import('./mcp-command');
+        const [, verb, ...rest] = positional;
+        if (!verb || ['--help', '-h'].includes(verb) || ['--help', '-h'].includes(rest[0] ?? '')) return console.log(mcpKeyHelp);
+        if (verb === 'create') {
+          const created = await createMcpKeyForClient(appProject(), rest, output);
+          return emit(output, created.data, created.text);
+        }
+        const { mcpKeys } = await import('./owner-bootstrap');
+        if (verb === 'list' && !rest.length) {
+          const keys = await (await mcpKeys(appProject())).listMcpKeys();
+          return emit(output, { keys }, mcpKeyListText(keys));
+        }
+        if (verb === 'revoke' && rest.length === 1) {
+          if (!await (await mcpKeys(appProject())).revokeMcpKey(rest[0])) throw new Error(`No active MCP key has the id ${rest[0]}. oma mcp key list shows the ids.`);
+          return emit(output, { revoked: rest[0] }, `Revoked MCP key ${rest[0]}. Clients using it are refused from now on.`);
+        }
+        throw new Error(mcpKeyHelp);
+      }
       if (positional.length > 1 || (positional[0] && !['url', 'status', 'enable', 'disable'].includes(positional[0]))) throw new Error(mcpHelp);
       const endpoint = mcpEndpoint(appProject());
       if (positional[0] === 'url') return emit(output, { url: endpoint.url }, endpoint.url);

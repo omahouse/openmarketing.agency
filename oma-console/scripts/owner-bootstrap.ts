@@ -6,11 +6,13 @@ import { ApiError, ErrorCode } from "../lib/server/common/api-error";
 import { isPlainObject } from "../lib/server/common/validation";
 import { parseUserCreate } from "../lib/server/identity/user-input";
 import { registerUser, resetOwnerPassword } from "../lib/server/identity/users";
-import { mcpServerEnabled, setMcpServerEnabled } from "../lib/server/mcp/keys";
+import { createMcpApiKey, listMcpApiKeys, McpKeyError, mcpServerEnabled, revokeMcpApiKey, setMcpServerEnabled } from "../lib/server/mcp/keys";
 
 const maxInputBytes = 4096;
 type Reply = "ready" | "empty" | "registered" | "invalid-input" | "already-registered" | "password-reset" | "no-owner"
-  | "agents-configured" | "agents-kept" | "agents-failed" | "mcp-on" | "mcp-off";
+  | "agents-configured" | "agents-kept" | "agents-failed" | "mcp-on" | "mcp-off" | "mcp-key-revoked" | "mcp-key-missing"
+  // One line of JSON after the word: the new key (shown once) and its record, or the active keys.
+  | `mcp-key ${string}` | `mcp-keys ${string}`;
 const agentSettings = new Set(["provider", "modelId", "baseUrl", "modelKey", "reasoningEffort", "composioUrl", "composioKey", "composioHeader"]);
 
 function ownerStatus(): Reply {
@@ -88,11 +90,49 @@ async function configureAgents(): Promise<Reply> {
   return "agents-configured";
 }
 
+function ownerId(): string | undefined {
+  return (getDb().prepare("SELECT id FROM users WHERE slot = 1").get() as { id: string } | undefined)?.id;
+}
+
+/** `oma mcp key create`: a key for the owner. Input: { name, readOnly?, expiresInDays? }. The key is shown once. */
+async function createMcpKey(): Promise<Reply> {
+  const input = await readInput();
+  const allowed = new Set(["name", "readOnly", "expiresInDays"]);
+  if (!isPlainObject(input) || Object.keys(input).some((key) => !allowed.has(key))) return "invalid-input";
+  if (input.readOnly !== undefined && typeof input.readOnly !== "boolean") return "invalid-input";
+  const owner = ownerId();
+  if (!owner) return "no-owner";
+  try {
+    const { key, record } = createMcpApiKey(owner, {
+      name: input.name, scopes: input.readOnly ? ["oma:read"] : ["oma:read", "oma:write"], expiresInDays: input.expiresInDays,
+    });
+    return `mcp-key ${JSON.stringify({ key, record })}`;
+  } catch (error) {
+    if (error instanceof McpKeyError) return "invalid-input";
+    throw error;
+  }
+}
+
+/** `oma mcp key revoke`: input { id }. */
+async function revokeMcpKey(): Promise<Reply> {
+  const input = await readInput();
+  if (!isPlainObject(input) || typeof input.id !== "string" || Object.keys(input).length !== 1) return "invalid-input";
+  const owner = ownerId();
+  if (!owner) return "no-owner";
+  return /^[a-z0-9]{16}$/.test(input.id) && revokeMcpApiKey(owner, input.id) ? "mcp-key-revoked" : "mcp-key-missing";
+}
+
 const actions: Record<string, () => Reply | Promise<Reply>> = {
   status: ownerStatus, register, "reset-password": resetPassword, "configure-agents": configureAgents,
   "mcp-status": () => mcpServerEnabled() ? "mcp-on" : "mcp-off",
   "mcp-enable": () => setMcpServerEnabled(true) ? "mcp-on" : "mcp-off",
   "mcp-disable": () => setMcpServerEnabled(false) ? "mcp-on" : "mcp-off",
+  "mcp-key-create": createMcpKey,
+  "mcp-key-list": () => {
+    const owner = ownerId();
+    return owner ? `mcp-keys ${JSON.stringify(listMcpApiKeys(owner))}` : "no-owner";
+  },
+  "mcp-key-revoke": revokeMcpKey,
 };
 
 async function main() {
