@@ -733,11 +733,24 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 }
 
 /* A Product Hunt launch as its launch page: header, description, gallery with the film first, the pinned first
-   comment, and the sidebar. Problems the board would refuse sit above it. */
-.np-ph { --ph-accent: #ff6154; max-width: 1040px; margin-inline: auto; color: #21293c; }
+   comment, and the sidebar. Problems the board would refuse sit above it. The card's own width sets the layout,
+   because it also sits in narrow places: an approval card, the draft editor's preview column. */
+.np-ph { --ph-accent: #ff6154; container: np-ph / inline-size; width: 100%; max-width: 1040px; margin-inline: auto; color: #21293c; }
 .np-ph-problems { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 10px 16px; list-style: none;
   border-bottom: 1px solid #fecaca; background: #fef2f2; color: #b91c1c; font-size: 13px; font-weight: 650; }
 .np-ph-problems li { display: flex; align-items: center; gap: 6px; }
+.np-ph-bar { display: flex; padding: 8px 10px; border-bottom: 1px solid #eef1f5; }
+
+/* The icon that opens a preview full size (expand-preview.tsx), and the modal it opens over the page. */
+.np-expand { display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: 1px solid var(--border, #e5e9f0); border-radius: 8px; background: var(--surface, #fff); color: var(--muted, #4b587c); cursor: pointer; }
+.np-expand:hover { border-color: var(--accent, #c5cfdd); color: var(--text, #21293c); }
+.np-expand:focus-visible { outline: 2px solid var(--accent, #276392); outline-offset: 2px; }
+.np-expand-overlay { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / 50%); }
+.np-expand-modal { position: fixed; inset: 3vh 3vw; z-index: 71; overflow: auto; max-width: 1120px; margin-inline: auto; padding: 16px;
+  border: 1px solid var(--border, #e5e9f0); border-radius: 14px; background: var(--surface, #fff); box-shadow: 0 24px 60px rgb(0 0 0 / 25%); }
+.np-expand-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.np-expand-head h2 { margin: 0; color: var(--text, #21293c); font-size: 1.1rem; font-weight: 650; overflow-wrap: anywhere; }
 .np-ph-page { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; padding: 24px; }
 .np-ph-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .np-ph-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
@@ -761,7 +774,7 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 .np-ph-team, .np-ph-ask { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 12px; }
 .np-ph-team { background: #f5f7fa; font-weight: 650; }
 .np-ph-ask { border: 1px solid #e5e9f0; color: #9aa4b8; }
-.np-ph-ask span:last-child { padding: 7px 14px; border: 1px solid #d9e1ec; border-radius: 999px; color: #21293c; font-weight: 600; }
+.np-ph-ask span:last-child { padding: 7px 14px; border: 1px solid #d9e1ec; border-radius: 999px; color: #21293c; font-weight: 600; white-space: nowrap; }
 .np-ph-avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #21293c; color: #fff; font-weight: 750; }
 .np-ph-comment { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
 .np-ph-author { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
@@ -778,10 +791,17 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 .np-ph-side-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; color: #4b587c; font-size: 15px; }
 .np-ph-side-list li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .np-ph-when { margin: 4px 0 0; color: #6b7589; font-size: 13px; }
-@media (max-width: 760px) {
-  .np-ph-page { grid-template-columns: 1fr; padding: 16px; }
+/* The sidebar stays beside the page only while the page keeps room for its header; narrower, it goes below. */
+@container np-ph (max-width: 819px) {
+  .np-ph-page { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
   .np-ph-head { grid-template-columns: auto minmax(0, 1fr); }
-  .np-ph-visit { display: none; }
+  .np-ph-visit { grid-column: 2; justify-self: start; }
+}
+@container np-ph (max-width: 380px) {
+  .np-ph-head { gap: 10px; }
+  .np-ph-logo { width: 48px; height: 48px; }
+  .np-ph-title h3 { font-size: 20px; }
+  .np-ph-tagline { font-size: 15px; }
 }
 
 /* A profile change: why, then the profile with its new fields. */
