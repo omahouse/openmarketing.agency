@@ -14,13 +14,13 @@ export const platformName = (platform: string) =>
   platformNames[platform] ?? (platform ? platform.replaceAll("-", " ") : "No destination");
 
 /**
- * Where a campaign posts, as its card lists it: its tools that are publishing platforms, so a new campaign shows its
- * channels before it posts anything, then any other platform its posts went to. Each platform once, X under one name.
+ * The platforms a campaign's posts went to that its card doesn't already show as one of its tools. Each once, X under
+ * one name.
  */
 export function campaignChannels(tools: string[], published: string[]) {
   const key = (platform: string) => platform.toLowerCase() === "twitter" ? "x" : platform.toLowerCase();
-  const own = tools.map(key).filter((tool) => Object.hasOwn(platformNames, tool));
-  return [...new Set([...own, ...published.filter(Boolean).map(key)])];
+  const own = new Set(tools.map(key));
+  return [...new Set(published.filter(Boolean).map(key))].filter((platform) => !own.has(platform));
 }
 
 /** The platform's tile; pages and listings without a known network show the web tile. */

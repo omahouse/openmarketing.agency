@@ -52,6 +52,24 @@ test("shows what the owner must know before they start, only on the campaign tha
   assert.equal(html.match(/camp-notice/g)?.length, 1);
 });
 
+test("a card shows every tool the campaign uses and every one of its agents", () => {
+  const html = renderLibrary({ saved: [{
+    ...summary, id: "seo", name: "Retail search", agentCount: 5,
+    team: ["Team lead", "Outreach researcher", "Writer", "Publisher", "SEO auditor"],
+    tools: [
+      { id: "reddit", name: "Reddit", composio: "reddit" }, { id: "dataforseo", name: "DataForSEO", composio: "dataforseo" },
+      { id: "x", name: "X", composio: "twitter" }, { id: "plausible", name: "Plausible", composio: null },
+    ],
+    channels: ["instagram"],
+  }] });
+  assert.equal(html.match(/class="camp-tool"/g)?.length, 4);
+  assert.match(html, /title="DataForSEO"/);
+  assert.match(html, /class="camp-tool-letter"[^>]*>P<\/span>/, "a tool without a logo shows its first letter");
+  assert.match(html, /alt="Instagram"/);
+  assert.doesNotMatch(html, /camp-slot/);
+  assert.equal(html.match(/class="camp-mascots"[^>]*>(.*?)<\/span>/)?.[1].match(/<img/g)?.length, 5);
+});
+
 test("lists an agent-saved campaign without a bundled fallback", () => {
   const html = renderLibrary({
     saved: [{ ...summary, id: "seo", name: "Retail search" }],
@@ -84,7 +102,7 @@ test("shows a campaign's crew as its agents' faces and a count", () => {
   const bigger = renderLibrary({
     saved: [{ ...summary, id: "content", name: "Content", agentCount: 5, team: ["Team lead", "Researcher", "Writer", "GEO analyst", "Publisher"] }],
   });
-  assert.equal(bigger.match(/<img src="\/design-system\/agents\//g)?.length, 3, "three mascots at most");
+  assert.equal(bigger.match(/<img src="\/design-system\/agents\//g)?.length, 5, "every agent has its mascot");
   assert.match(bigger, /<span class="sr-only">5 agents<\/span>/);
 });
 
