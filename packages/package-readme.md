@@ -1,6 +1,6 @@
 # Open Marketing Agency (OMA)
 
-![Open Marketing Agency: marketing on autopilot](https://raw.githubusercontent.com/openmarketing-agency/openmarketing.agency/main/docs/assets/readme/banner.webp)
+![Open Marketing Agency: marketing on autopilot](docs/assets/readme/banner.webp)
 
 **An open-source marketing agency that runs on your own server.** Give it your website or GitHub repo. It studies your product and market, plans your marketing campaigns, makes and publishes the content, and shows you the results.
 
@@ -21,6 +21,10 @@ OMA does the whole job: it studies the market, makes a plan, makes the content, 
 It is also open. Each campaign type is a written play that you can read and change. OMA runs on your own server, with your own model key, and your data stays there. You do not need marketing experience to use it: OMA explains its plan in plain words, asks you only what it cannot do itself, and reports what each campaign did and what changed.
 
 ## How it works
+
+| <img src="oma-console/public/design-system/objects/bottle.webp" height="88" alt=""> | <img src="oma-console/public/design-system/objects/spyglass.webp" height="88" alt=""> | <img src="oma-console/public/design-system/objects/playbook.webp" height="88" alt=""> | <img src="oma-console/public/design-system/objects/campaigns.webp" height="88" alt=""> | <img src="oma-console/public/design-system/objects/posts.webp" height="88" alt=""> |
+| :---: | :---: | :---: | :---: | :---: |
+| **1. Paste a link** | **2. Research** | **3. Plan** | **4. Work** | **5. Measure** |
 
 1. **Paste a link:** your website or GitHub repo.
 2. **Research:** OMA studies your brand, market, buyers and the places where they talk.
@@ -125,14 +129,14 @@ Home is a chat with OMA. Ask for changes in plain words, for example *"Post less
 
 OMA can install open-source apps on your server, connect them to your campaigns and use them. When a plan needs a channel that you do not have yet, such as a blog or a newsletter, OMA suggests the matching app and says why.
 
-| App | What OMA uses it for |
-| --- | --- |
-| **WordPress** | Website and blog. Starts with a landing page in your brand's colors, fonts and logo. |
-| **Ghost** | Blog with members and newsletter. |
-| **Listmonk** | Newsletters and mailing lists. OMA sends approved newsletters and counts subscribers. |
-| **Umami** | Privacy-friendly website analytics. |
-| **Shlink** | Short links that count the clicks each post brings. |
-| **OpenScreen** | Product demo videos with cursor moves, zooms and callouts. |
+| | App | What OMA uses it for |
+| :---: | --- | --- |
+| <img src="docs/assets/readme/apps/wordpress.png" width="40" alt="WordPress logo"> | **WordPress** | Website and blog. Starts with a landing page in your brand's colors, fonts and logo. |
+| <img src="docs/assets/readme/apps/ghost.png" width="40" alt="Ghost logo"> | **Ghost** | Blog with members and newsletter. |
+| <img src="docs/assets/readme/apps/listmonk.png" width="40" alt="Listmonk logo"> | **Listmonk** | Newsletters and mailing lists. OMA sends approved newsletters and counts subscribers. |
+| <img src="docs/assets/readme/apps/umami.png" width="40" alt="Umami logo"> | **Umami** | Privacy-friendly website analytics. |
+| <img src="docs/assets/readme/apps/shlink.png" width="40" alt="Shlink logo"> | **Shlink** | Short links that count the clicks each post brings. |
+| <img src="docs/assets/readme/apps/openscreen.png" width="40" alt="OpenScreen logo"> | **OpenScreen** | Product demo videos with cursor moves, zooms and callouts. |
 
 Install them from the Console's **Apps** page or with `oma apps install wordpress`. Each app version is pinned, runs on your own domain (for example `blog.example.com`), starts again after a reboot, and can be backed up with `oma apps backup`. If you already have a blog or a newsletter, connect it instead. See [apps](https://docs.openmarketing.agency/docs/user/apps).
 
@@ -147,6 +151,10 @@ OMA does not connect a tool by itself. If an account is already connected in ano
 ## How it is built
 
 Each campaign runs as a small team of AI agents: a team lead, a researcher, a writer, and social, SEO, video, publisher and outreach specialists. The team lead splits the work into cards on the campaign's task board, and the specialists do the cards. An analyst reads the campaign's numbers every six hours.
+
+| <img src="oma-console/public/design-system/crew/lead.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/researcher.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/writer.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/social.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/seo.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/video.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/publisher.webp" width="56" alt=""> | <img src="oma-console/public/design-system/crew/outreach.webp" width="56" alt=""> |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Team lead | Researcher | Writer | Social | SEO | Video | Publisher | Outreach |
 
 - **Console:** a Next.js app in Docker, on port 3000, for chat, approvals, calendar and results. It has no Docker socket and no model keys.
 - **OMA Agent:** builds on [Hermes Agent](https://github.com/NousResearch/hermes-agent) and runs as a native process under the `oma` command's supervisor, with one profile per role.

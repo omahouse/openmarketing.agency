@@ -24,6 +24,8 @@ CONFLICT = re.compile(r"\((?:PreconditionFailed|ConditionalRequestConflict|Opera
 MULTIPART_THRESHOLD = 256 * 1024**2
 PART_SIZE = 64 * 1024**2  # R2 requires equal-sized parts except the last.
 PART_WORKERS = 8
+# Package README images (packages/readme.py) are served from R2 too.
+MIME = {".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg"}
 
 
 def aws(endpoint, operation, *args):
@@ -166,8 +168,7 @@ def upload_asset(bucket, endpoint, key, path, *, digest=None):
     if digest is None:
         digest = sha256(path)
     common = ("--bucket", bucket, "--key", key)
-    mime = "application/gzip" if path.name.endswith(".tar.gz") else (
-        "application/json" if path.suffix == ".json" else "text/plain")
+    mime = "application/gzip" if path.name.endswith(".tar.gz") else MIME.get(path.suffix, "text/plain")
     result = put_immutable(bucket, endpoint, key, path, ("--content-type", mime, "--metadata", f"sha256={digest}",
                                                          "--cache-control", "public, max-age=31536000, immutable"))
     if result.returncode == 0:

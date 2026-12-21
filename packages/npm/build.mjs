@@ -20,18 +20,21 @@ const { values } = parseArgs({
     'bin-dir': { type: 'string' },
     out: { type: 'string' },
     platform: { type: 'string', multiple: true },
+    readme: { type: 'string' },
   },
 });
 const fail = (message) => { console.error(`build.mjs: ${message}`); process.exit(2); };
 const { version, 'bin-dir': binDir, out } = values;
 if (!version || !/^\d+\.\d+\.\d+$/.test(version)) fail('--version must be a stable X.Y.Z version.');
-if (!binDir || !out) fail('Use --version X.Y.Z --bin-dir DIR --out DIR [--platform PLATFORM ...].');
+if (!binDir || !out) fail('Use --version X.Y.Z --bin-dir DIR --out DIR [--platform PLATFORM ...] [--readme FILE].');
 const all = JSON.parse(readFileSync(join(packages, 'platforms.json'), 'utf8'));
 const selected = values.platform?.length ? values.platform : all.map((p) => p.platform);
 const targets = selected.map((id) => all.find((p) => p.platform === id) ?? fail(`unknown platform ${id}.`));
 
 const template = JSON.parse(readFileSync(join(here, 'oma', 'package.json'), 'utf8'));
-const readme = join(packages, 'package-readme.md');
+// packages/readme.py renders the source README with its images on R2; without --readme the source ships as is.
+const readme = values.readme ?? join(packages, 'package-readme.md');
+if (!existsSync(readme)) fail(`missing ${readme}.`);
 const write = (dir, manifest) => writeFileSync(join(dir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 rmSync(out, { recursive: true, force: true });
 
