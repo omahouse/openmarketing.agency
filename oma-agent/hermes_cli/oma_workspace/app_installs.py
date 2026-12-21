@@ -12,6 +12,8 @@ Readers open the app's pages (Listmonk's subscribe and unsubscribe links), so th
 public address, and nobody asks the owner for it. With ``oma tunnel setup`` and a kept token, the host names and
 publishes the app when it installs it. Otherwise Workspace asks the host for a temporary Cloudflare Quick Tunnel,
 checks it every ten minutes and asks again when a restart has ended it; the host sets the app's own root URL.
+The address comes before the first connection, so the roles start with it. The app's credential is tied to its
+address, so each time the address moves Workspace connects the campaign again; nobody asks the owner to reconnect.
 """
 
 import json
@@ -183,19 +185,55 @@ def ensure_address(root: Path, app_id: str, row: dict, stop: Event) -> str | Non
     return url or None
 
 
-def addresses(root: Path, stop: Event) -> None:
-    """Keep the address of each running app OMA installed for a campaign."""
+def addresses(root: Path, edit_lock, stop: Event) -> None:
+    """Keep the address of each running app OMA installed for a campaign. The app's credential is tied to its
+    address, so when the address moves (a new tunnel after a restart, a name from oma tunnel setup), OMA connects
+    the campaign again and its roles keep working: the owner is never asked to reconnect it."""
     for app_id, mine in _read_state(root).items():
         if stop.is_set() or not isinstance(mine, dict) or not mine.get("campaign") or mine.get("failed_at"):
             continue
         try:
             _, row = _deployment(app_id)
-            if row is not None and row["state"] == "running":
-                ensure_address(root, app_id, row, stop)
+            if row is None or row["state"] != "running":
+                continue
+            ensure_address(root, app_id, row, stop)
+            _, row = _deployment(app_id)
+            if (stop.is_set() or row is None or row["state"] != "running" or not row["url"]
+                    or row["url"] == mine.get("connected_url") or not _bound(root, mine["campaign"], row)):
+                continue
+            connect(root, mine["campaign"], row, edit_lock)
+            _connected_at(root, app_id, row["url"])
+            _LOG.info("Connected %s to campaign %s again at its new address", app_id, mine["campaign"])
         except ConnectionError:
             _LOG.debug("No host app manager to give %s an address.", app_id)
         except (ValueError, OSError, KeyError, TypeError):
             _LOG.warning("Could not check the public address of %s yet.", app_id)
+        except WorkspaceError as error:
+            _LOG.warning("Could not connect %s to campaign %s again yet: %s", app_id, mine["campaign"], error)
+
+
+def _bound(root: Path, campaign_id: str, row: dict) -> bool:
+    """Whether the campaign still uses this very deployment: the owner may have chosen another source since."""
+    from hermes_cli.oma_campaigns.install import _campaigns_dir
+    from hermes_cli.oma_campaigns.source import _member, read_mapping
+
+    from . import server
+
+    if not server.valid_id(campaign_id):
+        return False
+    try:
+        config = read_mapping(_member(_campaigns_dir(root.parent) / campaign_id, "config.yaml"))
+        binding = connection_state.saved_bindings(config).get(row["app_id"])
+    except (OSError, ValueError):
+        return False
+    return (isinstance(binding, dict) and binding.get("source") == "oma-managed"
+            and all(binding.get(key) == row[key] for key in ("instance_id", "app_id", "deployment_id")))
+
+
+def _connected_at(root: Path, app_id: str, url: str) -> None:
+    state = _read_state(root)
+    state[app_id] = {**(state.get(app_id) if isinstance(state.get(app_id), dict) else {}), "connected_url": url}
+    _write_state(root, state)
 
 
 def connect(root: Path, campaign_id: str, row: dict, edit_lock) -> None:
@@ -243,7 +281,16 @@ def sweep(root: Path, edit_lock, stop: Event) -> list[str]:
                 continue  # Another copy: the owner chooses it in Campaign → Tools.
             if row is None or row["state"] != "running" or not row["url"]:
                 continue  # Not up yet: the next sweep connects it.
+            # The address first, so the roles start with the one readers open.
+            try:
+                ensure_address(root, app_id, row, stop)
+                _, row = _deployment(app_id)
+            except (ConnectionError, ValueError, OSError, KeyError, TypeError):
+                _LOG.warning("Could not give %s a public address yet; connecting it first.", app_id)
+            if stop.is_set() or row is None or row["state"] != "running" or not row["url"]:
+                continue
             connect(root, campaign_id, row, edit_lock)
+            _connected_at(root, app_id, row["url"])
             connected.append(campaign_id)
             _LOG.info("Connected the new %s to campaign %s", app_id, campaign_id)
         except ConnectionError:
@@ -268,7 +315,7 @@ class AppInstallWorker:
         while not self._stop.is_set():
             try:
                 sweep(root, edit_lock, self._stop)
-                addresses(root, self._stop)
+                addresses(root, edit_lock, self._stop)
             except Exception:  # A sweep must never take Workspace down.
                 _LOG.exception("App install sweep failed")
             self._stop.wait(_SWEEP_SECONDS)
