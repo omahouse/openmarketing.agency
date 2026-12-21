@@ -98,6 +98,7 @@ export const agents = {
   ball: art("/design-system/agents/ball.webp", "figma:447:13684", true),
   clover: art("/design-system/agents/clover.webp", "figma:447:13684", true),
   flower: art("/design-system/agents/flower.webp", "figma:447:13684", true),
+  puff: art("/design-system/agents/puff.webp", "figma:1410:1290", true),
 } satisfies Record<string, Art>;
 export type AgentName = keyof typeof agents;
 

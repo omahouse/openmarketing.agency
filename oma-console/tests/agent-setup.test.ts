@@ -72,15 +72,16 @@ test("agent setup leaves submission available for browser validation before hydr
   assert.match(renderToStaticMarkup(createElement(StandaloneModelSettings, { models: { ...models, default: custom, maintenance: custom } })),
     /Provider base URL/);
 
-  // Setup and Settings both pair the two Composio fields in a desktop row.
+  // Setup and Settings both pair the two Composio fields in a desktop row; Settings puts them on their own panel.
   const settings = renderToStaticMarkup(createElement(StandaloneModelSettings, { models }));
-  for (const rendered of [html, settings]) {
-    assert.match(rendered, /Camofox, your agents’ browser \(recommended\)/);
-    assert.match(rendered, /Camofox is the browser your campaign agents use when it’s on\./);
-  }
-  for (const rendered of [html, settings]) {
-    assert.match(rendered, /<div class="ds-two"><div class="ds-field"><label for="composio-key">[^]*?<div class="ds-field"><label for="composio-url">/);
-  }
+  assert.match(html, /Camofox, your agents’ browser \(recommended\)/);
+  assert.match(html, /Camofox is the browser your campaign agents use when it’s on\./);
+  assert.match(settings, /Your crew uses Camofox to work on the web like a person would\./);
+  assert.match(html, /<div class="ds-two"><div class="ds-field"><label for="composio-key">[^]*?<div class="ds-field"><label for="composio-url">/);
+  assert.match(settings, /<fieldset class="agt-two"[^>]*><legend class="sr-only">Composio<\/legend><div class="agt-field"><label for="composio-key">[^]*?<div class="agt-field"><label for="composio-url">/);
+  // Settings shows each agent's model as a tile and keeps Model and Composio in one form.
+  assert.match(settings, /role="group" aria-label="Your agents now"/);
+  assert.match(settings, /<form[^>]*class="agt-form"[^]*name="modelId"[^]*name="composioUrl"[^]*<\/form>/);
 });
 
 test("requires a valid base URL and confirms the same reasoning effort on both agents", async (t) => {

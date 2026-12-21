@@ -15,11 +15,17 @@ const INSTALLERS = [
 /** Anthropic setup-tokens; Hermes sends these as subscription OAuth rather than as an API key. */
 export const CLAUDE_TOKEN_PREFIX = "sk-ant-oat";
 
-export function ClaudeSubscriptionGuide({ id }: { id: string }) {
+export function ClaudeSubscriptionGuide({ id, keyField = "below", intro = true }: {
+  id: string;
+  /** Where the key field sits, for the last step's wording. */
+  keyField?: "above" | "below";
+  /** `false` when a callout above already says what the plan needs. */
+  intro?: boolean;
+}) {
   const [hasClaudeCode, setHasClaudeCode] = useState<boolean>();
   return (
     <div className="claude-guide" id={id}>
-      <p>Use your Claude Pro or Max plan instead of an API key. This needs extra usage credits on your Claude plan.</p>
+      {intro && <p>Use your Claude Pro or Max plan instead of an API key. This needs extra usage credits on your Claude plan.</p>}
       <div className="claude-guide-choice" role="group" aria-label="Is Claude Code installed on your computer?">
         <Button type="button" size="sm" variant={hasClaudeCode === true ? "default" : "outline"}
           aria-pressed={hasClaudeCode === true} onClick={() => setHasClaudeCode(true)}>I have Claude Code</Button>
@@ -43,7 +49,7 @@ export function ClaudeSubscriptionGuide({ id }: { id: string }) {
             <Command label="Sign in" command="claude setup-token" />
           </li>
           <li>Copy the long-lived token it prints. It starts with <code>{CLAUDE_TOKEN_PREFIX}</code>.</li>
-          <li>Paste it into the key field below, then save.</li>
+          <li>Paste it into the key field {keyField}, then save.</li>
         </ol>
       )}
     </div>

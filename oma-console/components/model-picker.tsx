@@ -63,7 +63,8 @@ export function keyFieldLabel(catalog: ModelCatalog | undefined, value: SavedMod
 const SAVED = "__saved";
 const OTHER = "__other";
 
-export function ModelPicker({ idPrefix, catalog, failed, reload, refreshing = false, value, onChange, Field, optional = false }: {
+export function ModelPicker({ idPrefix, catalog, failed, reload, refreshing = false, value, onChange, Field, optional = false,
+  modelLabel = "Model ID", claudeGuide = true }: {
   idPrefix: string;
   catalog?: ModelCatalog;
   failed?: boolean;
@@ -75,6 +76,9 @@ export function ModelPicker({ idPrefix, catalog, failed, reload, refreshing = fa
   Field: PickerField;
   /** Campaign overrides may leave every field blank to inherit the default agent's model. */
   optional?: boolean;
+  modelLabel?: string;
+  /** `false` when the form offers the Claude subscription guide itself (Settings' "Already pay for Claude?"). */
+  claudeGuide?: boolean;
 }) {
   const row = catalog ? catalogRowFor(catalog, value) : undefined;
   // Every listed model shows in a select; a saved ID the list lacks, or "Other", keeps free text.
@@ -137,7 +141,7 @@ export function ModelPicker({ idPrefix, catalog, failed, reload, refreshing = fa
             maxLength={80} placeholder={optional ? "custom" : "openrouter"} spellCheck={false} />
         )}
       </Field>
-      <Field id={`${idPrefix}-model`} label="Model ID">
+      <Field id={`${idPrefix}-model`} label={modelLabel}>
         {listed.length > 0 ? (
           <>
             <NativeSelect id={`${idPrefix}-model`} value={otherModel ? OTHER : value.modelId} required={required}
@@ -180,7 +184,7 @@ export function ModelPicker({ idPrefix, catalog, failed, reload, refreshing = fa
           <ProviderSignIn id={`${idPrefix}-sign-in`} row={row} onChanged={reload} />
         </Field>
       )}
-      {acceptsClaudeToken(row, value.baseUrl) && (
+      {claudeGuide && acceptsClaudeToken(row, value.baseUrl) && (
         <Field id={`${idPrefix}-claude`} label="Claude subscription (optional)" wide>
           <ClaudeSubscriptionGuide id={`${idPrefix}-claude`} />
         </Field>
