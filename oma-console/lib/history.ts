@@ -135,8 +135,7 @@ export function historyRemake(item: HistoryItem, approval: (campaign: string, id
 export type HistoryAction = { kind: "cancel" | "restore" | "review"; label: string } | { kind: "view" | "open"; label: string; href: string };
 
 /** The one thing a row offers, for what it is about as it stands now. Only a post's newest row offers it. */
-export function historyAction(item: HistoryItem, links: { approval: (campaign: string, id: string) => string;
-  task: (board: string, id: string) => string }): HistoryAction | null {
+export function historyAction(item: HistoryItem, links: { approval: (campaign: string, id: string) => string }): HistoryAction | null {
   const post = item.publication;
   if (post) {
     if (post.status === "stopped") return { kind: "restore", label: "Put back" };
@@ -148,7 +147,7 @@ export function historyAction(item: HistoryItem, links: { approval: (campaign: s
     if (post.status === "failed") return { kind: "open", label: "Open", href: links.approval(item.campaignId, post.id) };
     return null;
   }
-  return item.task ? { kind: "open", label: "Open", href: links.task(item.task.board, item.task.id) } : null;
+  return null;
 }
 
 export type HistoryFilter = { who: "all" | "you" | "oma"; type: "all" | "posts" | "answers" };

@@ -144,7 +144,7 @@ function ConsoleFrame({ email, children, conversation, chatMinimized, railOpen, 
     if (chatRequest) setMinimized(false);
   }
   // A campaign's page and a draft's editor have the campaign's chat beside them. Home is the chat's own page.
-  const hasConversation = Boolean(conversation) && pathname !== "/tasks" && pathname !== "/incidents";
+  const hasConversation = Boolean(conversation) && pathname !== "/incidents";
   const chatOpen = hasConversation && (mobilePane?.pathname === pathname ? mobilePane.chat : Boolean(chatLinked) || chatPage);
   // The chat page is the chat, so it can't be folded away there.
   const folded = minimized && !chatPage;

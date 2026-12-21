@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUpRight, CalendarClock, Check, ChevronDown, Coins, KeyRound, Plug, RotateCcw, SkipForward, Upload, X } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, ChevronDown, Coins, KeyRound, Plug, RotateCcw, SkipForward, Upload, X } from "lucide-react";
 
 import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
@@ -20,7 +20,7 @@ import { TaskThread, threadSize } from "@/components/task-thread";
 import { MarkdownContent } from "@/components/workspace-document";
 import { agentDisplayName } from "@/lib/agent-name";
 import { dontPublishFields, dontPublishQuestion } from "@/lib/campaign-overview";
-import { campaignToolsPath, taskPath } from "@/lib/console-links";
+import { campaignToolsPath } from "@/lib/console-links";
 import { platformName } from "@/lib/publication-labels";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
 import { maxTaskComment, type TaskActionResult } from "@/lib/tasks";
@@ -137,7 +137,7 @@ export function TaskBlocker({ task, head, onDone, fix }: {
     {previews && previews.length > 0 && <TaskPreviews previews={previews} />}
     <details className="q-thread">
       <summary><ChevronDown size={15} strokeWidth={2.6} aria-hidden="true" />Task and comments ({threadSize(task)})</summary>
-      <TaskThread thread={task} href={taskPath(board, id)} />
+      <TaskThread thread={task} />
     </details>
     {stopped && <div className="ap-acts">
       <button type="button" className="cb pri q-cush" disabled={Boolean(busy)}
@@ -171,7 +171,6 @@ export function TaskBlocker({ task, head, onDone, fix }: {
       block ? `Open question: event ${block.event}, ${block.options.length} ${block.options.length === 1 ? "answer" : "answers"} offered`
         : "The open question couldn’t be read.",
       reason && reason !== summary && !details ? `\n${stopped ? "Last error" : "Reason"}:\n${reason}` : ""]}>
-      <Link className="ap-open" href={taskPath(board, id)} prefetch={false}>Open the task <ArrowUpRight size={13} aria-hidden="true" /></Link>
     </Technical>
   </>;
 }

@@ -156,6 +156,6 @@ test("the setup banner shows a stopped launch step in plain words", () => {
     progress: { ...view, site: "example.com", brandName: null, setupRun: "active" },
   }));
   assert.match(html, /This step stopped before it finished/);
-  assert.match(html, /href="\/tasks"/);
+  assert.match(html, /href="\/approvals"/);
   assert.doesNotMatch(html, workerText);
 });

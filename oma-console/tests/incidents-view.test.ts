@@ -16,7 +16,7 @@ test("incident evidence distinguishes recovery, pending delivery and the linked 
   for (const label of [/Recovered/, /Delivery pending/, /Discuss this incident/, /web/, /2024-07/]) assert.match(pending, label);
   assert.doesNotMatch(pending, /task-detail/);
   const linked = renderToStaticMarkup(createElement(IncidentDetails, { incident: { ...incident, delivery: "delivered", task_id: "t_exact" } }));
-  assert.match(linked, /\/tasks\?board=maintenance&amp;task=maintenance%2Ft_exact#task-detail/);
+  assert.doesNotMatch(linked, /\/tasks|Linked card|View linked card/, "Tasks has no page, so the card isn't linked");
 });
 
 test("Maintenance tasks remain an independent source with exact card links and a specific outage", () => {

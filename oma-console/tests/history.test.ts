@@ -10,8 +10,7 @@ import {
 import { railDestinationOf } from "../lib/console-rail";
 
 const viewer = { id: "user-1", email: "owner@example.com" };
-const links = { approval: (campaign: string, id: string) => `/approvals/${campaign}/${id}`,
-  task: (board: string, id: string) => `/tasks?task=${board}/${id}` };
+const links = { approval: (campaign: string, id: string) => `/approvals/${campaign}/${id}` };
 const id = "a".repeat(32);
 
 function row(fields: Record<string, unknown>): HistoryItem {
@@ -69,8 +68,7 @@ test("a row offers one action for where its post stands now", () => {
   assert.equal(action("published", { url: "javascript:alert(1)" }), null);
   assert.equal(action("publishing"), null);
   assert.deepEqual(historyAction(row({ event: "answered", publication: null, task: { board: "campaign-social",
-    id: "t_1", title: "Connect YouTube" } }), links),
-  { kind: "open", label: "Open", href: "/tasks?task=campaign-social/t_1" });
+    id: "t_1", title: "Connect YouTube" } }), links), null, "an answered task has no page of its own to open");
 });
 
 test("rows group by day in the reader's zone, and a post acts only on its newest row", () => {

@@ -12,7 +12,6 @@ const uncertainUpdate = "Couldn’t confirm the task update. Refresh the list be
 
 /** Every screen that lists tasks or what waits on a person. */
 function revalidateTasks() {
-  revalidatePath("/tasks");
   revalidatePath("/approvals");
   revalidatePath("/campaigns");
   revalidatePath("/campaigns/[id]", "page");
@@ -24,8 +23,7 @@ export async function commentOnTask(board: string, id: string, _previous: TaskAc
   if (!body.success) return { error: "Enter a comment of 1–4,000 characters." };
   try {
     await postTaskComment(board, id, body.data, user.email);
-    revalidatePath("/tasks");
-    return { message: "Comment posted." };
+      return { message: "Comment posted." };
   } catch (error) {
     return { error: error instanceof WorkspaceRequestError && error.status < 500 ? error.message : uncertainUpdate };
   }

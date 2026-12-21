@@ -1935,10 +1935,10 @@ button.agc-face { padding: 0; cursor: pointer; }
 .cmp-bq-o em { font-size: 11.5px; }
 .cmp-bq-ask { padding: 4px 4px 4px 10px; border-radius: 10px; }
 .cmp-bq-ask input { font-size: 13px; }
-.cmp-bq-foot { justify-content: flex-start; gap: 4px 14px; }
+.cmp-bq-foot { justify-content: flex-start; gap: 8px 12px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #f0eeea; }
 .cmp-bq-foot > :is(.cmp-bq-thread, .cmp-bq-tech) { flex: none; min-width: 0; }
 .cmp-bq-foot > details[open] { order: 1; flex-basis: 100%; }
-.cmp-bq-foot .cmp-link:first-of-type { margin-left: auto; }
+.cmp-bq-foot .cmp-link { margin-left: auto; }
 .cmp-bq .cmp-act.ds-cushion { height: 30px; padding: 0 12px; border-radius: 8px; }
 
 /* View in Approvals reads as a link on both compact cards. */

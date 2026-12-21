@@ -123,7 +123,6 @@ try {
   // Campaigns moved from /dashboard; old links land on the new address with their query.
   await assertRedirect("/dashboard", "/campaigns");
   await assertRedirect("/dashboard?setup=1", "/campaigns?setup=1");
-  await assertRedirect("/tasks", "/login?next=%2Ftasks");
   await assertRedirect("/channels", "/login?next=%2Fchannels");
   await assertRedirect("/settings/channels", "/login?next=%2Fsettings%2Fchannels");
   await assertRedirect("/settings/console", "/login?next=%2Fsettings%2Fconsole");
@@ -245,7 +244,6 @@ try {
   assert.equal((await retryDesign("user-supplied instructions")).status, 404, "Unknown retry hints are rejected before generation.");
   const researchStatus = "/api/workspace/layouts?kind=research&id=fixture&documentId=9876abcd1234def0";
   assert.equal((await request(researchStatus, { headers })).status, 503);
-  await assertPage("/tasks", "Tasks unavailable", headers);
   // A campaign's chat lives in its Overview, so the shell's side chat stays out of a campaign's page.
   const campaignPage = await assertPage("/campaigns/fixture?view=deploy", "Loading campaign", headers);
   assert.ok(!campaignPage.includes('id="workspace-conversation"'), "the side chat stays out of a campaign's page");

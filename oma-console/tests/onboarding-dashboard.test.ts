@@ -49,6 +49,6 @@ test("the setup banner lists each step by name, with briefings named after their
   const failed = renderToStaticMarkup(createElement(OnboardingStatus, {
     progress: progress({ done: 6, problem: "Campaign installation needs attention.", steps: steps.map((step) => ({ ...step, state: "done" })) }),
   }));
-  assert.match(failed, /data-tint="peach"[^]*<p>Campaign installation needs attention\.<\/p>[^]*href="\/tasks"/);
+  assert.match(failed, /data-tint="peach"[^]*<p>Campaign installation needs attention\.<\/p>[^]*href="\/approvals"/);
   assert.match(failed, /data-state="blocked">[^]*?Install campaigns/);
 });

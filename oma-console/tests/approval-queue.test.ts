@@ -115,7 +115,7 @@ test("puts blockers on the board as red cards, oldest first, and answers a task 
     "a task's head says its state and campaign, not its agent");
   assert.match(html, /<div class="ap-by">[^]*?<b>Writer<\/b>/, "the agent is named once, on the line below");
   assert.doesNotMatch(html, />(Continue|Unblock)</, "a task carries on only with an answer");
-  assert.match(html, /href="\/tasks\?task=campaign-launch%2Ft1#task-detail"[^>]*>Open the task/);
+  assert.doesNotMatch(html, /href="\/tasks|Open the task/, "Tasks has no page of its own");
 
   // A post the platform refused: what happened, the post itself, and a word to the team lead.
   const failed = render(createElement(ApprovalQueue, { groups, blocked, initial: { campaignId: "launch", publicationId: "f1" } }));
@@ -206,7 +206,7 @@ test("folds the task as written and its whole thread under the question, each co
   const thread = html.match(/<details class="q-thread">[^]*?<\/details>/)?.[0] ?? "";
   assert.doesNotMatch(thread, /<details [^>]*open/, "closed until the reviewer opens it");
   assert.match(thread, /<p class="kanban-summary doc-compact task-detail-text">Choose the launch post&#x27;s logo\.<\/p><div class="doc-prose doc-compact task-detail-text"><p>Pick a logo for the <strong>launch post<\/strong>\.<\/p><\/div>/);
-  assert.match(thread, /1 older comment isn’t shown here\. <a href="\/tasks\?task=campaign-launch%2Ft3#task-detail">Open the task<\/a>/);
+  assert.match(thread, /1 older comment isn’t shown here\.<\/p>/);
   const comments = [...thread.matchAll(/<li><div class="task-comment-heading">([^]*?)<\/li>/g)].map(([, item]) => item);
   assert.equal(comments.length, 3, "every comment comes through");
   assert.match(comments[0], /<strong title="launch__writer">Writer<\/strong><time dateTime="2035-01-01T00:00:00\.000Z">Jan 1<\/time><\/div><p class="kanban-summary[^"]*">Two logos fit\.<\/p><div class="doc-prose[^"]*"><p>Two logos fit: see <a href="https:\/\/example\.com\/brief"[^>]*>the brief<\/a>\.<\/p><\/div>/,

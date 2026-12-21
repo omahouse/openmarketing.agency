@@ -2,10 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { agents } from "@/components/design-system";
-import { maintenanceBoard } from "@/lib/incidents";
-import { taskHref } from "@/lib/tasks";
 
 /**
  * The Maintenance agent's card: on or off duty, and the switch. On duty, the host assigns incidents to it; monitoring
@@ -49,7 +46,6 @@ export function MaintenanceToggle({ enabled, openIncidents = false }: { enabled:
         : "Problems still get recorded, but nobody is asked to fix them."}</p>}
     {enabled !== null && <div className="inc-agent-actions">
       {enabled ? <>
-        <Link className="inc-soft" prefetch={false} href={taskHref(maintenanceBoard)}>Open its board</Link>
         <button type="button" className="inc-quiet" disabled={busy} onClick={change}>{busy ? "Saving…" : "Take it off duty"}</button>
       </> : <button type="button" className="inc-primary" disabled={busy} onClick={change}>{busy ? "Saving…" : "Put it on duty"}</button>}
     </div>}

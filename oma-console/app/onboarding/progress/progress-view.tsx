@@ -202,7 +202,7 @@ function Alerts({ progress, offline, site }: { progress?: OnboardingProgress; of
   }
   for (const step of progress?.steps ?? []) {
     if (step.state === "blocked") {
-      lines.push(<p key={step.id}><strong>{step.label}</strong> needs attention: {step.problem} <Link href="/tasks">Open Tasks</Link></p>);
+      lines.push(<p key={step.id}><strong>{step.label}</strong> needs attention: {step.problem} <Link href="/approvals">Open Approvals</Link></p>);
     }
   }
   if (!lines.length) return null;
@@ -230,7 +230,7 @@ function StepCard({ step, finding, onReport }: { step: ResearchStep; finding?: F
         <img className={filled ? "flow-card-art ds-pop" : "flow-card-art"} src={art ?? undefined} alt="" aria-hidden="true" />
         <h2 id={`flow-card-${step.id}`}>{look.title}</h2>
         {filled ? <div className="flow-card-body ds-reveal"><Findings id={step.id} finding={finding} onReport={onReport} /></div>
-          : step.state === "blocked" ? <p className="flow-card-problem">{step.problem} <Link href="/tasks">Open Tasks</Link></p>
+          : step.state === "blocked" ? <p className="flow-card-problem">{step.problem} <Link href="/approvals">Open Approvals</Link></p>
             : <Skeleton />}
         {step.state === "running" && <span className="flow-card-shimmer" aria-hidden="true" />}
         {step.state === "running" && step.now && <span className="sr-only" role="status">{step.now}</span>}

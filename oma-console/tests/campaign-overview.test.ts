@@ -397,7 +397,7 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   const thread = html.match(/<details class="cmp-bq-thread">[^]*?<\/details>/)?.[0] ?? "";
   assert.match(thread, /<h4>Task<\/h4><p class="kanban-summary doc-compact task-detail-text">Write the Gamma comparison page\.<\/p><div class="doc-prose doc-compact task-detail-text"><p>Write a <strong>comparison page<\/strong> against <a href="https:\/\/gamma\.app"/,
     "the task's summary, then its full description drawn as Markdown");
-  assert.match(thread, /3 older comments aren’t shown here\. <a href="\/tasks\?task=campaign-launch%2Ft_8f2a#task-detail">Open the task<\/a>/);
+  assert.match(thread, /3 older comments aren’t shown here\.<\/p>/);
   assert.match(thread, /<ol class="task-comments"><li><div class="task-comment-heading"><span class="task-comment-avatar" aria-hidden="true">PU<\/span><strong title="launch__publisher">Publisher<\/strong><time dateTime="2026-12-10T00:00:00.000Z">Dec 10<\/time><\/div><p class="kanban-summary doc-compact task-detail-text">Asked for the pricing page URL\.<\/p><div class="doc-prose doc-compact task-detail-text"><p>Need the pricing URL:<\/p><ol[^>]*><li>Open the site\.<\/li><li>Copy the <strong>pricing<\/strong> link\.<\/li><\/ol><\/div><\/li><li>[^]*?<strong title="launch__lead">Lead<\/strong><time[^>]*>Dec 11<\/time><\/div><div class="doc-prose doc-compact task-detail-text"><p>No edits were made yet\.<\/p><\/div><\/li><\/ol>/,
     "every comment, oldest first: its author, date, summary and full text, all visible inside the fold");
   assert.doesNotMatch(thread.slice(1), /Original comment|<details/, "no fold inside the fold");
@@ -406,7 +406,7 @@ test("puts blocked tasks and stuck publications first in the deck, on red tabs, 
   assert.match(html, /<input [^>]*aria-label="Or tell Pia something else" placeholder="Or tell Pia something else" name="reply"\/><button type="submit" class="cmp-bq-send" aria-label="Send and continue">/);
   assert.doesNotMatch(html, />Continue<\/button>|Answer in Approvals/, "a blocked task continues only with an answer");
   assert.match(html, /<summary>Technical details<svg[^]*?<\/summary><pre>Task: t_8f2a\nBoard: campaign-launch\nAgent: launch__publisher\nWaiting since: \d{4}-\d\d-\d\d \d\d:\d\d UTC<\/pre>/);
-  assert.match(html, /href="\/tasks\?task=campaign-launch%2Ft_8f2a#task-detail">Open task<\/a>/);
+  assert.doesNotMatch(html, /href="\/tasks|>Open task</, "Tasks has no page of its own");
   assert.match(html, /<h2 id="cmp-waiting-h" class="cmp-h2">Approvals &amp; blockers<\/h2><span class="cmp-count">6<\/span><a class="cmp-see-all" href="\/approvals\?campaign=launch">See all/,
     "everything waiting counts under Approvals & blockers: the task, 2 more on the board, 2 held listings and a draft");
   assert.match(html, /2 more tasks need your answer on the board\./);

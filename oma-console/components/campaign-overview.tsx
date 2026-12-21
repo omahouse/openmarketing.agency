@@ -39,7 +39,7 @@ import {
   publicationIssues, shortWhen, teamStateParts, waitedFor, waitingForYou, wentOutToday,
   type ActivityRow, type CampaignBlocker, type ListingAsk, type PublicationIssue, type ScheduledRun,
 } from "@/lib/campaign-overview";
-import { approvalPath, approvalsPath, blockedTaskPath, campaignPath, draftEditorPath, taskPath } from "@/lib/console-links";
+import { approvalPath, approvalsPath, blockedTaskPath, campaignPath, draftEditorPath } from "@/lib/console-links";
 import { draftAboutPrefix } from "@/lib/draft-chat";
 import { answersSomeone, draftShape, sendVerb } from "@/lib/draft-identity";
 import { agentRole } from "@/lib/onboarding-progress";
@@ -507,11 +507,10 @@ function BlockerCard({ blocker, who, role, tasks, update, pager, onAnswered }: {
           {/* The task as written and its whole thread, folded: each comment's summary and its full text. */}
           <details className="cmp-bq-thread">
             <summary>Task and comments ({threadSize(blocker)})<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary>
-            <TaskThread thread={blocker} href={taskPath(board, id)} />
+            <TaskThread thread={blocker} />
           </details>
           <details className="cmp-bq-tech"><summary>Technical details<ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" /></summary><pre>{tech}</pre></details>
           <Link className="cmp-link cmp-view" href={blockedTaskPath(board, id)}>View in Approvals</Link>
-          <Link className="cmp-link" href={taskPath(board, id)}>Open task</Link>
         </div>
       </div>
     </article>

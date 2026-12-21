@@ -19,7 +19,7 @@ import { PlatformMark } from "@/components/native-preview";
 import { PublicationNote } from "@/components/publication-note";
 import { useNow } from "@/components/use-now";
 import { campaignTone } from "@/lib/campaign-tone";
-import { approvalPath, taskPath } from "@/lib/console-links";
+import { approvalPath } from "@/lib/console-links";
 import {
   filterHistory, historyAction, historyDays, historyDetail, historyPosts, historyRemake, historySentence, historyWho,
   type HistoryEvent, type HistoryFilter, type HistoryItem, type HistoryPage, type Viewer,
@@ -35,7 +35,7 @@ const tones: Partial<Record<HistoryEvent, string>> = {
   approved: "good", posted: "good", opened_pull_request: "good", failed: "bad", rejected: "bad",
   cancelled: "bad", dropped: "bad",
 };
-const links = { approval: approvalPath, task: taskPath };
+const links = { approval: approvalPath };
 
 type Props = {
   viewer: Viewer;

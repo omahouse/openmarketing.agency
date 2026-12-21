@@ -124,7 +124,7 @@ export function OnboardingStatus({ progress, campaignNames = {}, onDismiss }: {
       || (launch.installing ? "Installing your campaigns without starting them. This can take up to 10 minutes." : "Lining up the next step…");
     return <Banner look={launch.problem ? looks.problem : looks.launching} title="Setting up your campaigns" text={text}
       count={{ done: list.filter(({ state }) => state === "done").length, total: list.length }} steps={list}
-      action={launch.problem ? { href: "/tasks", label: "Open Tasks" } : undefined} />;
+      action={launch.problem ? { href: "/approvals", label: "Open Approvals" } : undefined} />;
   }
   const researching = phase === "researching";
   return <Banner look={looks.research} title="Researching your brand"

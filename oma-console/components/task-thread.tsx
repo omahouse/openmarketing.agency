@@ -3,7 +3,6 @@
  * the same list in its "Task and comments" fold, with the task's original description above it.
  */
 
-import Link from "next/link";
 
 import { KanbanBody } from "@/components/kanban-body";
 import { agentDisplayName, agentInitials } from "@/lib/agent-name";
@@ -43,9 +42,9 @@ export const threadSize = ({ comments, commentsOmitted }: Thread) => comments.le
 
 /**
  * A blocked task's whole story inside its card's fold: the task as it was written, then every comment, oldest first,
- * each with its summary and its full text. Older comments left out are counted, with a link to the task.
+ * each with its summary and its full text. Older comments left out are counted.
  */
-export function TaskThread({ thread, href }: { thread: Thread; href: string }) {
+export function TaskThread({ thread }: { thread: Thread }) {
   const { body = "", bodySummary, comments, commentsOmitted } = thread;
   return <div className="task-thread">
     {(body.trim() || bodySummary?.trim()) && <section aria-label="Original task description">
@@ -56,8 +55,7 @@ export function TaskThread({ thread, href }: { thread: Thread; href: string }) {
     <section aria-label="Comments">
       <h4>Comments</h4>
       {commentsOmitted > 0 && <p className="task-thread-note">
-        {commentsOmitted} older {commentsOmitted === 1 ? "comment isn’t" : "comments aren’t"} shown here.{" "}
-        <Link href={href} prefetch={false}>Open the task</Link> to read the rest.
+        {commentsOmitted} older {commentsOmitted === 1 ? "comment isn’t" : "comments aren’t"} shown here.
       </p>}
       {comments.length ? <TaskComments comments={comments} expanded /> : <p className="task-thread-note">No comments yet.</p>}
     </section>

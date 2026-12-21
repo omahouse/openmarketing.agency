@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blockedReason, groupTasks, isRunFailure, ownerBlockText, selectTaskBoard, selectTaskCard, type TaskBoard } from "../lib/tasks";
+import { blockedReason, groupTasks, isRunFailure, ownerBlockText, selectTaskBoard, type TaskBoard } from "../lib/tasks";
 import { maintenanceTasks } from "../lib/server/workspace-tasks";
 
 function board(slug: string, ...tasks: { id: string; status: string }[]): TaskBoard {
@@ -31,9 +31,6 @@ test("the Maintenance view includes manual cards only from the exact board and n
   assert.deepEqual(await maintenanceTasks(async () => [{ ...maintenance, unavailable: true }]), { state: "unavailable" });
   assert.deepEqual(await maintenanceTasks(async () => { throw new Error("offline"); }), { state: "unavailable" });
   assert.equal(selectTaskBoard(boards, "missing"), undefined);
-  assert.equal(selectTaskCard(boards, "default/t_linked", "maintenance"), null);
-  assert.equal(selectTaskCard(boards, "unlisted/t_linked"), null);
-  assert.deepEqual(selectTaskCard(boards, "maintenance/t_linked", "maintenance"), { board: "maintenance", id: "t_linked" });
 });
 
 test("a block recorded as a code reads as no reason, so people never see initial_status", () => {

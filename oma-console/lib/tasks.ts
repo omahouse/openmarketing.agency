@@ -101,13 +101,6 @@ export function selectTaskBoard(boards: TaskBoard[], slug: unknown) {
   return taskKey.safeParse(slug).success ? boards.find((board) => board.slug === slug) : undefined;
 }
 
-export function selectTaskCard(boards: TaskBoard[], coordinate: unknown, filter?: string | string[]) {
-  if (typeof coordinate !== "string") return null;
-  const [board, id, ...rest] = coordinate.split("/");
-  if (rest.length || !taskKey.safeParse(id).success || (filter !== undefined && filter !== board)) return null;
-  return selectTaskBoard(boards, board) ? { board, id } : null;
-}
-
 type TaskRow = { board: Pick<TaskBoard, "slug" | "name">; task: TaskBoard["tasks"][number] };
 const statuses = new Map([
   ["blocked", "Needs you"], ["review", "In review"], ["running", "In progress"],
@@ -132,11 +125,4 @@ export function groupTasks(boards: TaskBoard[]) {
     const rows = groups.get(status);
     return rows ? [{ status, rows }] : [];
   });
-}
-
-export function taskHref(filter?: string, selection?: { board: string; id: string }) {
-  const params = new URLSearchParams();
-  if (filter) params.set("board", filter);
-  if (selection) params.set("task", `${selection.board}/${selection.id}`);
-  return params.size ? `/tasks?${params}` : "/tasks";
 }

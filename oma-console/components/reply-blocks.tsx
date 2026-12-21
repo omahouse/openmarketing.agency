@@ -27,14 +27,13 @@ import { ChatCallout } from "@/components/reply-openui";
 import { useNow } from "@/components/use-now";
 import { MarkdownContent } from "@/components/workspace-document";
 import type { Item } from "@/components/native/parts";
-import { approvalPath, approvalsPath, campaignPath } from "@/lib/console-links";
+import { approvalPath, approvalsPath, blockedTaskPath, campaignPath } from "@/lib/console-links";
 import { platformName, sentListingLine } from "@/lib/publication-labels";
 import {
   campaignWeek, comingUp, mayMiss, needsYou, waitingForOk, wentOut, youtubeId, youtubeStill,
   type NextPeriod, type PastPeriod, type ReplyCampaign, type ReplyData, type ReplyPublication,
 } from "@/lib/reply-blocks";
 import type { BlockedTask } from "@/lib/server/blocked-tasks";
-import { taskHref } from "@/lib/tasks";
 import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type ReadResult = { ok: true; data: ReplyData } | { ok: false; message: string };
@@ -392,9 +391,9 @@ export function NeedsYouBlock({ campaign }: { campaign?: string }) {
   return <OmaBlock label="Tasks that need you" blocks={blocks} done={row.done}
     rows={(data) => needsYou(data, campaign).slice(0, 6).flatMap((task) => {
       const key = task.board + "/" + task.id;
-      // A blocked task is answered in its card; one in review or failed opens on Tasks.
+      // A blocked task is answered in its card, or in Approvals where the chat can't open it.
       const action: RowAction = read && task.blocked ? { label: "Answer", open: row.open === key, toggle: () => row.toggle(key) }
-        : { href: taskHref(undefined, { board: task.board, id: task.id }), label: "Open" };
+        : { href: blockedTaskPath(task.board, task.id), label: "Open" };
       return [<li key={key}>
         <span className="rb-mark" data-tone="warning"><Hand size={17} strokeWidth={2.4} aria-hidden="true" /></span>
         <span className="rb-row-text"><strong>{task.title}</strong><small>{task.campaignName}</small></span>
@@ -404,7 +403,7 @@ export function NeedsYouBlock({ campaign }: { campaign?: string }) {
       </OpenCard>] : [])];
     })}
     empty={(data) => data.tasks === null ? "Couldn’t read your tasks. Try again in a moment." : "No task needs you right now."}
-    more={{ href: "/tasks", label: "See all tasks" }} />;
+    more={{ href: "/approvals", label: "See all in Approvals" }} />;
 }
 
 export function CampaignBlock({ campaign }: { campaign: string }) {

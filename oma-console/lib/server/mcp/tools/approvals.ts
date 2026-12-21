@@ -10,7 +10,7 @@ import { z } from "zod";
 import { loadApprovalQueue } from "@/app/(console)/(workspace)/approvals/load-queue";
 import { queueRows, type Row } from "@/app/(console)/(workspace)/approvals/queue";
 import { weekGrid, weekParam } from "@/app/(console)/(workspace)/calendar/calendar-range";
-import { approvalPath, blockedTaskPath, previewPath, taskRunPath } from "../../../console-links";
+import { approvalPath, blockedTaskPath, previewPath } from "../../../console-links";
 import { maintenanceBoard } from "../../../incidents";
 import { skippedLine, skipReasonKeys } from "../../../skip-reasons";
 import { groupTasks, maxTaskComment, selectTaskBoard, taskComment, taskStatusLabel } from "../../../tasks";
@@ -673,7 +673,7 @@ const actInPublisherBrowser = defineTool({
 const uncertainUpdate = "Couldn’t confirm the task update. Refresh the list before retrying.";
 
 function refreshTasks() {
-  refreshConsole("/tasks", "/approvals", "/campaigns", ["/campaigns/[id]", "page"]);
+  refreshConsole("/approvals", "/campaigns", ["/campaigns/[id]", "page"]);
 }
 
 function taskFailure(error: unknown): never {
@@ -683,11 +683,10 @@ function taskFailure(error: unknown): never {
 const listKanbanTasks = defineTool({
   name: "list_kanban_tasks",
   title: "List Kanban tasks",
-  description: "Kanban tasks across every workspace board (or one board), grouped by status, as Console's Tasks page lists "
-    + "them. Blocked tasks are answered with answer_blocked_task (see list_approvals). Use read_kanban_task for one task.",
+  description: "Kanban tasks across every workspace board (or one board), grouped by status. Blocked tasks are answered with answer_blocked_task (see list_approvals). Use read_kanban_task for one task.",
   access: "read",
   input: { board: boardInput.optional().describe("Only this board's tasks (its slug). Omit for every board.") },
-  covers: ["page:app/tasks/page.tsx"],
+  covers: ["page:app/(console)/(workspace)/approvals/page.tsx"],
   run: async (input, context) => {
     // Exact Maintenance links work before campaign setup without opening other boards.
     if (input.board !== maintenanceBoard) await ensureAgentSetup(context);
@@ -715,19 +714,18 @@ const listKanbanTasks = defineTool({
 const readKanbanTask = defineTool({
   name: "read_kanban_task",
   title: "Read Kanban task",
-  description: "One Kanban task as its Tasks panel shows it: description, latest update, why it is blocked, its comments and "
+  description: "One Kanban task: description, latest update, why it is blocked, its comments and "
     + "its runs (newest first; read one with read_task_run).",
   access: "read",
   input: { board: boardInput, task_id: taskIdInput },
-  covers: ["page:app/tasks/page.tsx"],
+  covers: ["page:app/(console)/(workspace)/approvals/page.tsx"],
   run: async (input) => {
     const [detail, runs] = await Promise.all([
       readWorkspaceTask(input.board, input.task_id), readTaskRuns(input.board, input.task_id).catch(() => null),
     ]);
     return {
       ...detail, statusLabel: taskStatusLabel(detail.task.status),
-      runs: runs ? runs.map(({ id, profile, status, outcome, startedAt, endedAt }) => ({ id, profile, status, outcome, startedAt, endedAt,
-        consolePath: taskRunPath(input.board, input.task_id, id) })) : null,
+      runs: runs ? runs.map(({ id, profile, status, outcome, startedAt, endedAt }) => ({ id, profile, status, outcome, startedAt, endedAt })) : null,
       ...(detail.task.status === "blocked" && { answerIn: blockedTaskPath(input.board, input.task_id) }),
     };
   },
@@ -744,7 +742,7 @@ const readTaskRunTool = defineTool({
     run: z.number().int().min(1).describe("The run's id, from read_kanban_task `runs[].id`."),
     full_steps: z.boolean().default(false).describe("Return each step's whole text (up to 8,000 characters each)."),
   },
-  covers: ["page:app/tasks/[board]/[id]/runs/[run]/page.tsx", "route:app/api/tasks/[board]/[id]/runs/[run]/route.ts#GET"],
+  covers: ["page:app/(console)/(workspace)/approvals/page.tsx"],
   run: async (input) => {
     const run = await readTaskRun(input.board, input.task_id, input.run);
     return input.full_steps ? run : { ...run, steps: run.steps.map((step) => ({ ...step, text: excerpt(step.text, 1500) })) };
@@ -769,7 +767,7 @@ const commentOnKanbanTask = defineTool({
     } catch (error) {
       taskFailure(error);
     }
-    refreshConsole("/tasks");
+    refreshConsole("/approvals");
     return { message: "Comment posted." };
   },
 });

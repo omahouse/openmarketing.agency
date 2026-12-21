@@ -6,9 +6,10 @@
 /* eslint-disable @next/next/no-img-element -- small design-system glyphs */
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { incidentCard, maintenanceBoard, type Incident } from "@/lib/incidents";
+import { blockedTaskPath } from "@/lib/console-links";
+import { maintenanceBoard, type Incident } from "@/lib/incidents";
 import type { MaintenanceTasks } from "@/lib/server/workspace-tasks";
-import { groupTasks, taskHref, taskStatusLabel } from "@/lib/tasks";
+import { groupTasks, taskStatusLabel } from "@/lib/tasks";
 
 const sources = { catalog: "Catalog app", core: "Core worker", infrastructure: "Infrastructure" };
 const delivery = { pending: "Delivery pending", delivered: "Delivered to Maintenance", skipped: "Delivery skipped" };
@@ -26,11 +27,6 @@ function Clock({ at }: { at: number }) {
   return <time dateTime={date.toISOString()} title={`${dateFormat.format(date)} UTC`}>{clockFormat.format(date)}</time>;
 }
 
-const cardHref = (incident: Incident) => {
-  const card = incidentCard(incident);
-  return card && `${taskHref(card.board, { board: card.board, id: card.task_id })}#task-detail`;
-};
-
 export function IncidentStatus({ incident }: { incident: Incident }) {
   return <span className="inc-tags">
     <em className="inc-tag" data-tone={incident.state === "open" ? "danger" : "good"}>{incident.state === "open" ? "Open" : "Recovered"}</em>
@@ -40,7 +36,6 @@ export function IncidentStatus({ incident }: { incident: Incident }) {
 
 /** Everything the host journal knows about one incident. */
 export function IncidentDetails({ incident, discussHref }: { incident: Incident; discussHref?: string }) {
-  const card = cardHref(incident);
   return <>
     <div className="inc-card-top"><h3>{incident.target}</h3><IncidentStatus incident={incident} /></div>
     <p className="inc-lead">{incident.evidence.reason}</p>
@@ -61,9 +56,8 @@ export function IncidentDetails({ incident, discussHref }: { incident: Incident;
             oom_killed ? "Killed due to memory limit" : null, restarts != null ? `${restarts} restarts` : null].filter(Boolean).join(" · ")}</span>
         </li>)}
     </ul>}
-    {(card || discussHref) && <div className="inc-actions">
+    {discussHref && <div className="inc-actions">
       {discussHref && <Link className="inc-primary" href={discussHref}>Discuss this incident</Link>}
-      {card && <Link className="inc-outline" prefetch={false} href={card}>View linked card</Link>}
     </div>}
   </>;
 }
@@ -88,7 +82,6 @@ function Timeline({ incident }: { incident: Incident }) {
  * that opens its details.
  */
 export function IncidentRow({ incident, href, selected, discussHref }: { incident: Incident; href: string; selected?: boolean; discussHref?: string }) {
-  const card = cardHref(incident);
   if (incident.state === "open") {
     return <li className="inc-open" aria-current={selected ? "true" : undefined}>
       <div className="inc-open-top">
@@ -101,7 +94,6 @@ export function IncidentRow({ incident, href, selected, discussHref }: { inciden
       <Timeline incident={incident} />
       <div className="inc-actions">
         {discussHref && <Link className="inc-primary" href={discussHref}>Watch the fix</Link>}
-        {card && <Link className="inc-outline" prefetch={false} href={card}>Open its task</Link>}
         <Link className="inc-outline" prefetch={false} href={href}>Details</Link>
       </div>
     </li>;
@@ -113,7 +105,6 @@ export function IncidentRow({ incident, href, selected, discussHref }: { inciden
         <span><time dateTime={new Date(incident.last_seen).toISOString()}>{dayFormat.format(new Date(incident.last_seen))}</time> · {incident.evidence.reason}</span></div>
       <em className="inc-tag" data-tone="good">Recovered</em>
     </Link>
-    {card && <Link prefetch={false} className="inc-link" href={card}>Linked card</Link>}
   </li>;
 }
 
@@ -133,15 +124,16 @@ export function MaintenanceTasksPanel({ result }: { result: MaintenanceTasks }) 
     <div className="inc-tasks-top">
       <span className="inc-tile" aria-hidden="true"><img src="/design-system/incidents/tools.svg" alt="" /></span>
       <div><h2>Maintenance tasks</h2><p role={result.state === "ready" ? undefined : "status"}>{lead}</p></div>
-      {result.state === "ready" && <Link className="inc-soft" prefetch={false} href={taskHref(maintenanceBoard)}>Open its board</Link>}
     </div>
     {result.state === "ready" && tasks.length > 0 && <div className="inc-task-groups">
       {groupTasks([result.board]).map(({ status, rows }) => <details open key={status}>
         <summary>{taskStatusLabel(status)} <small>{rows.length}</small></summary>
         <ul>{rows.map(({ task }) => <li key={task.id}>
-          <Link prefetch={false} href={`${taskHref(maintenanceBoard, { board: maintenanceBoard, id: task.id })}#task-detail`}>
-            <strong>{task.title || "Untitled task"}</strong><small>{task.id}{task.assignee ? ` · ${task.assignee}` : ""}</small>
-          </Link>
+          {task.status === "blocked"
+            ? <Link prefetch={false} href={blockedTaskPath(maintenanceBoard, task.id)}>
+              <strong>{task.title || "Untitled task"}</strong><small>{task.id}{task.assignee ? ` · ${task.assignee}` : ""}</small>
+            </Link>
+            : <span><strong>{task.title || "Untitled task"}</strong><small>{task.id}{task.assignee ? ` · ${task.assignee}` : ""}</small></span>}
         </li>)}</ul>
       </details>)}
     </div>}
