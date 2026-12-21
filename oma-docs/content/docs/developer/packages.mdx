@@ -67,18 +67,18 @@ Replace `0.2.10` with the current `oma-cli/package.json` version and `darwin-arm
 
 ## Publishing
 
-Running `release-cli.yml` by hand on an `oma-cli-vX.Y.Z` tag publishes the GitHub Release, npm and PyPI from one build. See [Releases](/docs/developer/releases) for the tag and version rules.
+Pushing an `oma-cli-vX.Y.Z` tag runs `release-cli.yml`, which publishes the GitHub Release, npm and PyPI from one build. See [Releases](/docs/developer/releases) for the tag and version rules.
 
-The `readme` job renders the package README with `packages/readme.py`. On a tag run it first uploads the README's images to R2 under `oma-cli/readme/`, named by content hash, so the README of every published version keeps its images. Both packages ship this rendered README.
+The `readme` job renders the package README with `packages/readme.py`. On a tag push it first uploads the README's images to R2 under `oma-cli/readme/`, named by content hash, so the README of every published version keeps its images. Both packages ship this rendered README.
 
 The `npm` and `pypi` jobs:
 
 1. Take the four CLI archives from the workflow's `build` job, which builds and tests `oma` on native runners for all four platforms (`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-15-intel`, `macos-15`), checks the tag against `oma-cli/package.json`, and checks `oma --version`.
 2. Build the packages from the binaries in those archives.
 3. Install the result and check that `oma --version` matches. The npm job installs the packed main package with the local `linux-x64` package. The PyPI job runs `twine check --strict` and installs the wheel into a fresh virtual environment with uv.
-4. Publish, on a tag run only. npm publishes each package with `--provenance` and skips versions already on the registry. PyPI uses `uv publish --trusted-publishing always` with `--check-url`, so a rerun finishes a partial upload.
+4. Publish, on a tag push only. npm publishes each package with `--provenance` and skips versions already on the registry. PyPI uses `uv publish --trusted-publishing always` with `--check-url`, so a rerun finishes a partial upload.
 
-A run on a branch does everything except publish. Use it to test a change to the packaging.
+A manual run (`workflow_dispatch`) does everything except publish. Use it to test a change to the packaging.
 
 ## Registry setup
 
