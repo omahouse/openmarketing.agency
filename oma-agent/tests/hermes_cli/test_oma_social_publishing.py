@@ -224,7 +224,7 @@ def test_waiting_for_one_delivery_does_not_repeat_the_successful_account(bundle,
     assert waiting["delivery_waits"] == 1 and waiting["account"] == ACCOUNTS[1]
     _end_card(task)
     recover_publication_handoffs(home)
-    clock[0] += timedelta(hours=1, minutes=1)
+    clock[0] += timedelta(hours=2, minutes=1)
     waiting = publications.get_publication(home, "demo", AUTHOR, second["id"])
     _, token = _running_claim(home, waiting)
     publications.finish_publication(home, "demo", PUBLISHER, second["id"], waiting["revision"], token,
@@ -249,7 +249,8 @@ def test_a_short_platform_wait_goes_out_again_by_itself_without_a_board_write(bu
         waiting = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 1, token,
                                                  "2035-01-01T01:00:00Z", "X returned 429; it resets at 01:00 UTC.")
     assert waiting["status"] == "approved" and waiting["revision"] == 2
-    assert waiting["scheduled_at"] == "2035-01-01T01:00:00+00:00" and waiting["approval"]["by"] == "operator"
+    # OMA waits twice the hour X named: a try at the very minute often gets a longer wait.
+    assert waiting["scheduled_at"] == "2035-01-01T02:00:00+00:00" and waiting["approval"]["by"] == "operator"
     assert waiting["delivery_waits"] == 1 and waiting["wait_reason"] == "X returned 429; it resets at 01:00 UTC."
     assert waiting["content"] == approved["content"] and waiting["task_id"] is None
     _end_card(task)
@@ -264,15 +265,55 @@ def test_a_short_platform_wait_goes_out_again_by_itself_without_a_board_write(bu
         assert PUBLISHER not in spawned
     with pytest.raises(publications.PublicationError):
         publications.claim_publication(home, "demo", PUBLISHER, saved["id"], 2)
-    clock[0] += timedelta(hours=1, minutes=1)
+    clock[0] += timedelta(hours=2, minutes=1)
     task, token = _running_claim(home, waiting)
     data = home / "oma/campaigns/demo/data.sqlite3"
     with sqlite3.connect(data) as conn:
-        conn.execute("UPDATE publications SET delivery_attempts = 3 WHERE id = ?", (saved["id"],))
-    # After three short waits it asks the person instead of trying again by itself.
+        conn.execute("UPDATE publications SET delivery_attempts = ? WHERE id = ?",
+                     (publications.MAX_COOLDOWN_WAITS, saved["id"]))
+    # After six short waits it asks the person instead of trying again by itself.
     asked = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], 2, token,
-                                           "2035-01-01T01:30:00Z", "X asked OMA to wait again.")
+                                           "2035-01-01T02:30:00Z", "X asked OMA to wait again.")
     assert asked["status"] == "pending_approval" and asked["revision"] == 3 and asked["approval"] is None
+
+
+@pytest.mark.parametrize("waits, named, expected", [
+    (1, timedelta(minutes=8), timedelta(minutes=16)),    # twice the named break
+    (2, timedelta(minutes=9), timedelta(minutes=30)),    # at least 15 minutes, doubled per earlier refusal
+    (3, timedelta(minutes=17), timedelta(hours=1)),
+    (6, timedelta(minutes=5), timedelta(hours=4)),       # never more than 4 hours past now
+    (2, timedelta(minutes=50), timedelta(minutes=100)),  # a longer named break still doubles
+])
+def test_a_short_break_waits_longer_than_named_and_longer_after_each_refusal(waits, named, expected):
+    now = datetime(2035, 1, 1, tzinfo=UTC)
+    assert publications._cooldown_until(now, now + named, waits) == now + expected
+
+
+def test_short_breaks_keep_the_approved_words_until_six_refusals(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                schedule_version=saved["schedule_version"])
+    publication, schedules = approved, []
+    for named in (8, 9, 17, 8, 8, 8):
+        task, token = _running_claim(home, publication)
+        start = clock[0]
+        waiting = publications.retry_publication(
+            home, "demo", PUBLISHER, saved["id"], publication["revision"], token,
+            (start + timedelta(minutes=named)).isoformat(), "X asked the account to take a short break.")
+        assert waiting["status"] == "approved" and waiting["approval"]["by"] == "operator"
+        schedules.append(datetime.fromisoformat(waiting["scheduled_at"]) - start)
+        _end_card(task)
+        recover_publication_handoffs(home)
+        clock[0] = datetime.fromisoformat(waiting["scheduled_at"]) + timedelta(minutes=1)
+        publication = publications.get_publication(home, "demo", AUTHOR, saved["id"])
+    assert schedules == [timedelta(minutes=minutes) for minutes in (16, 30, 60, 120, 240, 240)]
+    # The seventh short break sends the same words back to the person.
+    task, token = _running_claim(home, publication)
+    asked = publications.retry_publication(home, "demo", PUBLISHER, saved["id"], publication["revision"], token,
+                                           (clock[0] + timedelta(minutes=8)).isoformat(), "X asked again.")
+    assert asked["status"] == "pending_approval" and asked["approval"] is None
+    assert asked["content"] == approved["content"]
 
 
 def test_a_long_platform_wait_goes_back_to_approvals_with_its_reason_and_new_time(bundle, clock):
