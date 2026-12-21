@@ -108,7 +108,7 @@ test("puts blockers on the board as red cards, oldest first, and answers a task 
   // The task opened from its link: its question, and each answer as a card to choose.
   const html = render(createElement(ApprovalQueue, { groups, blocked, focusTask: "campaign-launch/t1" }));
   assert.match(html, /<aside tabindex="-1" class="apx-drawer" role="dialog"/);
-  assert.match(html, /<h2 class="q-h">Pick a logo for t1<\/h2><div class="doc-prose q-p"><p>Which logo should the launch post use\?<\/p><\/div>/);
+  assert.match(html, /<h2 class="q-h">Pick a logo for t1<\/h2><div class="ap-waiting"><b>WAITING ON YOU<\/b><div class="doc-prose q-p"><p>Which logo should the launch post use\?<\/p><\/div><\/div>/);
   assert.match(html, /role="group" aria-label="Answers the agent offered">[^]*?<strong>Use the blue logo<\/strong><em>Choose this →<\/em>[^]*?<strong>Use the green logo<\/strong>/);
   assert.match(html, /placeholder="Or tell Writer something else"/, "or the person's own instructions");
   assert.match(html, /<div class="ap-dh"><svg[^]*?<\/svg><strong>Needs you<\/strong><span class="cp">Product Launch<\/span>/,
@@ -119,7 +119,7 @@ test("puts blockers on the board as red cards, oldest first, and answers a task 
 
   // A post the platform refused: what happened, the post itself, and a word to the team lead.
   const failed = render(createElement(ApprovalQueue, { groups, blocked, initial: { campaignId: "launch", publicationId: "f1" } }));
-  assert.match(failed, /<h2 class="q-h">The post for [^<]+ didn’t go out<\/h2><p class="q-p">X refused the post: it repeats an earlier one\. The platform refused the words or the media, so it needs a new version\.<\/p>/);
+  assert.match(failed, /<h2 class="q-h">The post for [^<]+ didn’t go out<\/h2><div class="ap-waiting"><b>WAITING ON YOU<\/b><p class="q-p">X refused the post: it repeats an earlier one\. The platform refused the words or the media, so it needs a new version\.<\/p>/);
   assert.match(failed, /aria-label="Preview on X"/);
   assert.match(failed, /placeholder="Tell the team lead what to do with it"/);
   assert.match(failed, /Platform said: X refused the post/);
@@ -134,7 +134,7 @@ test("puts blockers on the board as red cards, oldest first, and answers a task 
   assert.match(paused, /<div class="ap-dh"><svg[^]*?<\/svg><strong>Paused by OMA<\/strong><span class="pg">/);
   assert.match(paused, /<div class="ap-by">[^]*?<b>Maintenance<\/b>/);
   assert.equal(paused.match(/>Maintenance</g)?.length, 2, "the agent's name shows once on the card and once in its review");
-  assert.match(paused, /<h2 class="q-h">OMA incident: tunnel<\/h2><div class="doc-prose q-p"><p>Its run was stopped before it finished, for example by a restart, so OMA paused the task\.<\/p><\/div>/);
+  assert.match(paused, /<h2 class="q-h">OMA incident: tunnel<\/h2><div class="ap-waiting"><b>WHY IT STOPPED<\/b><div class="doc-prose q-p"><p>Its run was stopped before it finished, for example by a restart, so OMA paused the task\.<\/p><\/div>/);
   assert.match(paused, /<svg[^]*?<\/svg>Try again<\/button><button type="button" class="cb wh q-cush">Close task<\/button>/);
   assert.match(paused, /placeholder="Or tell Maintenance what to do differently"/);
   assert.equal(paused.split("pid 29627").length, 2, "the worker's output shows once");
@@ -201,7 +201,7 @@ test("folds the task as written and its whole thread under the question, each co
     ],
     commentsOmitted: 1 };
   const html = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 }, focusTask: "campaign-launch/t3" }));
-  assert.match(html, /<h2 class="q-h">Pick a logo for t3<\/h2><div class="doc-prose q-p"><p>Which logo should the launch post use\?<\/p><\/div><details class="q-thread"><summary><svg[^]*?<\/svg>Task and comments \(4\)<\/summary>/,
+  assert.match(html, /<h2 class="q-h">Pick a logo for t3<\/h2><div class="ap-waiting"><b>WAITING ON YOU<\/b><div class="doc-prose q-p"><p>Which logo should the launch post use\?<\/p><\/div><\/div><details class="q-thread"><summary><svg[^]*?<\/svg>Task and comments \(4\)<\/summary>/,
     "the title and plain summary up front; the thread folded, counting the comment left out");
   const thread = html.match(/<details class="q-thread">[^]*?<\/details>/)?.[0] ?? "";
   assert.doesNotMatch(thread, /<details [^>]*open/, "closed until the reviewer opens it");
@@ -589,10 +589,10 @@ test("a failed sign-in check waits in Blockers with the form that saves another 
     summary: "It asks for a code by email." };
   const html = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [check], more: 0 }, appLogins: { launch: login },
     focusTask: "campaign-launch/t5" }));
-  assert.match(html, /<h2 class="q-h">Check the app sign-in<\/h2><div class="doc-prose q-p"><p>It asks for a code by email\.<\/p><\/div><div class="app-login-fix">/);
+  assert.match(html, /<h2 class="q-h">Check the app sign-in<\/h2><div class="ap-waiting"><b>WAITING ON YOU<\/b><div class="doc-prose q-p"><p>It asks for a code by email\.<\/p><\/div><\/div><div class="app-login-fix">/);
   assert.match(html, /name="identifier" value="demo@tallyloop\.example"/);
   assert.match(html, />Save and try again</);
-  assert.match(html, /placeholder="Tell Producer what to do"/, "the person can still answer in words");
+  assert.match(html, /placeholder="How should Producer unblock this\?"/, "the person can still answer in words");
 
   // Another campaign's product, or another task, gets no form.
   const other = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [check], more: 0 }, appLogins: {}, focusTask: "campaign-launch/t5" }));

@@ -372,8 +372,9 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
           ? <ReplyReview key={`${current.key}:${current.entry.publication.revision}`} row={current} onDone={done} onClose={closeDrawer}
             onFull={() => setFull(current.key)} />
           : <>
-            <header className="apx-drawer-head">
-              <h2>{current.type === "task" ? "Needs you" : current.type === "issue" ? "Blocked" : "Review"}</h2>
+            {/* A blocker's own row carries its status, campaign and pager, so its header is just the close button. */}
+            <header className="apx-drawer-head" data-blocker={current.type !== "draft" || undefined}>
+              <h2 className={current.type === "draft" ? undefined : "sr-only"}>{current.type === "task" ? "Needs you" : current.type === "issue" ? "Blocked" : "Review"}</h2>
               <button type="button" className="apx-close" aria-label="Close" onClick={closeDrawer}>×</button>
             </header>
             <section className="ap-d apx-drawer-body" data-type={current.type} aria-live="polite">{detail(current)}</section>

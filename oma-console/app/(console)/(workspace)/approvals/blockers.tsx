@@ -121,9 +121,13 @@ export function TaskBlocker({ task, head, onDone, fix }: {
   return <>
     {head}
     <h2 className="q-h">{title}</h2>
-    {/* Agents write Markdown: links, bold and numbered steps read as such, not as raw syntax. */}
-    <MarkdownContent className="q-p" text={summary} />
-    {details && <MarkdownContent className="q-details" text={details} />}
+    {/* What it waits on, in the pink box the design gives a blocker. Agents write Markdown: links, bold and numbered
+        steps read as such, not as raw syntax. */}
+    <div className="ap-waiting">
+      <b>{stopped ? "WHY IT STOPPED" : "WAITING ON YOU"}</b>
+      <MarkdownContent className="q-p" text={summary} />
+      {details && <MarkdownContent className="q-details" text={details} />}
+    </div>
     {fix}
     {tools.length > 0 && task.campaign && <div className="ap-acts">
       <Link className="cb pri q-cush" href={campaignToolsPath(task.campaign.id, tools.map(({ id }) => id))} prefetch={false}>
@@ -159,7 +163,7 @@ export function TaskBlocker({ task, head, onDone, fix }: {
         <SkipForward size={15} aria-hidden="true" />{busy === "drop" ? "Stopping…" : "Don’t publish it"}</button>
     </div>}
     <AskBox label={`Tell ${agent} something else`} placeholder={stopped ? `Or tell ${agent} what to do differently`
-      : options.length || questions.length || tools.length ? `Or tell ${agent} something else` : `Tell ${agent} what to do`}
+      : options.length || questions.length || tools.length ? `Or tell ${agent} something else` : `How should ${agent} unblock this?`}
       busy={Boolean(busy)} maxLength={maxTaskComment}
       onSend={(body) => answer("note", { body }, `Sent to ${agent}. It’s off your list until they reply.`)} />
     {error && <p className="ds-problem" role="alert">{error}</p>}
@@ -190,7 +194,7 @@ export function PublicationBlocker({ entry, head, onDone }: { entry: Entry; head
   return <>
     {head}
     <h2 className="q-h">{issueTitle(publication)}</h2>
-    {explain && <p className="q-p">{explain}</p>}
+    {explain && <div className="ap-waiting"><b>WAITING ON YOU</b><p className="q-p">{explain}</p></div>}
     {personStep && <LiveBrowser key={personStep.askedAt} campaignId={campaignId} publicationId={id} revision={revision}
       reason={personStep.reason} url={personStep.url} />}
     {needsPassword && <ListingPassword key={revision} campaignId={campaignId} publicationId={id} revision={revision}
