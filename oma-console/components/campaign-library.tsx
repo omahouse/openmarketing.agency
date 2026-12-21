@@ -10,7 +10,7 @@ import type { changeCampaignRunAction } from "@/app/actions/workspace";
 import { campaignWord } from "@/app/onboarding/campaign-look";
 import { CrewStack, Cushion } from "@/components/design-system";
 import { OmaIcon } from "@/components/oma-icons";
-import { OnboardingBanner } from "@/components/onboarding-banner";
+import { useOnboardingProgress } from "@/components/onboarding-banner";
 import { SearchField } from "@/components/search-field";
 import { campaignTone } from "@/lib/campaign-tone";
 import { platformName, platformTile } from "@/lib/platform-look";
@@ -54,7 +54,7 @@ const newCampaign = "/campaigns?chat=new";
 
 export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: {
   setup?: { needsRetry: boolean };
-  /** Onboarding is underway or just finished: show its progress, and which campaigns are still drafts. */
+  /** Onboarding is underway or just finished: mark which campaigns are still drafts. */
   onboarding?: boolean;
   error?: string;
   saved?: SavedCampaignSummary[];
@@ -62,7 +62,7 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
-  const [progress, setProgress] = useState<OnboardingProgress>();
+  const { progress } = useOnboardingProgress(Boolean(onboarding));
   const drafts = draftCampaigns(progress);
   const running = saved?.filter(({ status }) => status === "Running") ?? [];
   const words = query.trim().toLowerCase();
@@ -86,8 +86,6 @@ export function CampaignLibrary({ setup, onboarding, error, saved, changeRun }: 
         <Link className="camp-new-button" href={newCampaign} scroll={false}><OmaIcon name="plus" />New campaign</Link>
       </header>
 
-      {onboarding && <OnboardingBanner campaignNames={Object.fromEntries((saved ?? []).map(({ id, name }) => [id, name]))}
-        onProgress={setProgress} />}
       {setup && <ProjectSetup needsRetry={setup.needsRetry} />}
 
       {saved ? (

@@ -14,7 +14,6 @@ import { loadAgentWorkspace, readCampaignKanbanStatus } from "@/lib/server/agent
 import { startMissingDashboards } from "@/lib/server/analytics";
 import { isProjectSetupComplete, readProjectSetup } from "@/lib/server/project-setup";
 import "@/components/campaign-pages.css";
-import "@/components/onboarding-banner.css";
 import "@/components/workspace-document.css";
 import "./campaigns.css";
 
