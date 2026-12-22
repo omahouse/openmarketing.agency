@@ -34,7 +34,7 @@ def oc(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(scripts))
     monkeypatch.setattr("time.sleep", lambda seconds: None)
     modules = {name: importlib.import_module(f"oma_collect.{name}")
-               for name in ("ads", "browser", "run", "social", "store", "values")}
+               for name in ("ads", "browser", "run", "social", "store", "values", "web")}
     return SimpleNamespace(scripts=scripts, home=tmp_path, **modules)
 
 
@@ -374,6 +374,60 @@ def test_camofox_reopens_a_dropped_tab_and_retries_a_busy_evaluate(oc, public_dn
     browser = oc.browser.CamofoxBrowser(Http(), "http://camofox:9377")
     state = browser.goto("https://example.com/")
     assert state.verdict == "ok" and calls["tabs"] == 2, "the dropped tab was replaced and the page loaded"
+
+
+def test_a_public_page_that_redirects_inside_the_network_is_not_collected(oc, public_dns, tmp_path):
+    from io import BytesIO as Body
+
+    from requests import Response, Session
+    from requests.adapters import BaseAdapter
+
+    seen = []
+
+    class Site(BaseAdapter):
+        """Public pages that redirect: one to another public page, one to the cloud's credential address."""
+        def send(self, request, **_kwargs):
+            seen.append(request.url)
+            response = Response()
+            response.request, response.url, response.raw = request, request.url, Body(b"page")
+            hop = {"https://shop.example/": "/en", "https://ads.example/": "http://169.254.169.254/latest/meta-data/"}.get(request.url)
+            response.status_code = 302 if hop else 200
+            if hop:
+                response.headers["Location"] = hop
+            return response
+
+        def close(self):
+            pass
+
+    session = Session()
+    session.mount("https://", Site())
+    session.mount("http://", Site())
+    fetcher = oc.web.Fetcher(session)
+    assert fetcher.get_text("https://shop.example/") == "page" and seen == ["https://shop.example/", "https://shop.example/en"]
+    with pytest.raises(oc.browser.Refused, match="169.254"):
+        fetcher.get_text("https://ads.example/")
+    path, reason = fetcher.download("https://ads.example/", tmp_path / "ad.jpg")
+    assert path is None and "169.254" in reason and not (tmp_path / "ad.jpg").exists()
+    assert not any("169.254" in url for url in seen), "the private address is never asked"
+
+
+def test_the_browser_collects_nothing_from_a_page_inside_the_network(oc, public_dns):
+    class Page(oc.browser._Driver):
+        def __init__(self, landed):
+            self.landed = landed
+
+        def _navigate(self, url):
+            return 200
+
+        def js(self, expression):
+            return {"href": self.landed, "ready": "complete", "title": "Admin", "text_len": 900}
+
+    assert Page("https://shop.example/en").goto("https://shop.example/").verdict == "ok"
+    assert Page("about:blank").goto("https://shop.example/").url == "about:blank"
+    with pytest.raises(oc.browser.Refused):
+        Page("http://127.0.0.1:9000/admin").goto("https://ads.example/")
+    with pytest.raises(oc.browser.Refused):
+        Page("http://10.0.0.5/").current()
 
 
 # ---- validator ---------------------------------------------------------------------------
