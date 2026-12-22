@@ -33,10 +33,12 @@ export async function browserAnalytics(env: Record<string, string | undefined> =
   if (analyticsOptedOut(env)) return null;
   const state = await analyticsState();
   if (!state?.enabled) return null;
+  // The CLI sets OMA_ENVIRONMENT=production for a checkout too; only a released image has a version.
+  const version = env.OMA_VERSION?.trim();
   return {
     installId: state.installId,
-    environment: env.OMA_ENVIRONMENT?.trim() === "production" ? "production" : "development",
-    version: env.OMA_VERSION?.trim() || "dev",
+    environment: version && env.OMA_ENVIRONMENT?.trim() === "production" ? "production" : "development",
+    version: version || "dev",
   };
 }
 

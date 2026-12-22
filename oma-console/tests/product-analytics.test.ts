@@ -58,6 +58,8 @@ test("server events go to PostHog as the installation, labelled as the Console, 
   }) as unknown as typeof fetch;
   rememberAnalytics({ enabled: true, installId });
   assert.deepEqual(await browserAnalytics(live), { installId, environment: "production", version: "1.2.3" });
+  // A checkout's Console also runs with OMA_ENVIRONMENT=production, but has no release version.
+  assert.deepEqual(await browserAnalytics({ OMA_ENVIRONMENT: "production" }), { installId, environment: "development", version: "dev" });
   assert.equal(await captureServerEvent("user_signed_in", { first: true }, { env: live, fetcher }), true);
   assert.equal(sent[0].url, "https://us.i.posthog.com/batch/");
   assert.match(sent[0].body.api_key, /^phc_/);
