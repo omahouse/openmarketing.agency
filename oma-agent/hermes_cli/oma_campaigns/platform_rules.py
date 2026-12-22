@@ -7,6 +7,8 @@ import re
 
 _RULES = Path(__file__).with_name("schemas") / "platform-rules.json"
 _HASHTAG = re.compile(r"(?<![\w&])#\w+")
+# A profile field that holds only a web address, with or without its scheme.
+_LINK = re.compile(r"(?:https?://|[\w-]+(?:\.[\w-]+)+(?:[/?#]|$))\S*", re.IGNORECASE)
 # A thread is one publication whose posts are separated by a line holding only "---".
 _THREAD_BREAK = re.compile(r"\n[ \t]*---[ \t]*\n")
 _MEDIA_WORDS = {"image": "an image", "video": "a video", "document": "a document"}
@@ -100,6 +102,17 @@ def _document_post_errors(name: str, limits: dict, media: list[dict], pages: lis
     return errors
 
 
+def _profile_link_errors(rule: dict, content: dict) -> list[str]:
+    """A profile's website link that is longer than the platform's field, which the owner could not save."""
+    limit = rule.get("profile", {}).get("max_link")
+    if not limit:
+        return []
+    return [f"The {rule['name']} profile's {field['label']} link is at most {limit} characters; this has "
+            f"{len(field['value'].strip())}. Drop `utm_medium` first; if it is still too long, use the plain link."
+            for field in content.get("fields") or []
+            if _LINK.fullmatch(field["value"].strip()) and len(field["value"].strip()) > limit]
+
+
 def check(draft: dict) -> tuple[list[str], list[str]]:
     """The problems that stop this draft being saved for review, and advice that does not."""
     platform, kind = draft.get("platform"), draft.get("kind")
@@ -110,6 +123,8 @@ def check(draft: dict) -> tuple[list[str], list[str]]:
     if rule is not None and kind == "profile-update" and person_only(draft) and draft.get("delivery") != "person":
         return [f"{rule['name']} doesn't let OMA change the profile through its API. Set delivery to person so the "
                 f"owner makes the change (see {channel_file(platform)})."], []
+    if rule is not None and kind == "profile-update":
+        return errors + _profile_link_errors(rule, content), []
     if rule is None or kind not in ("post", "reply"):
         return errors, []
     limits = rule["post" if kind == "post" else "reply"]

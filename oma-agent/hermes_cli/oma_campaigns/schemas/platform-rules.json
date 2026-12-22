@@ -1,7 +1,7 @@
 {
   "description": "What each social and community platform accepts in a post or reply. OMA checks saved publications against the post and reply limits; the rest guides the agents and is explained in the channel's rules file. Platform IDs are integration IDs; channel names the rules file in skills/oma/oma-campaigns/channels/.",
   "checked": "2026-12-16",
-  "who_posts": "Who sends each action once the platform is connected: api (OMA posts it through the connected account) or person (the API can't, or the platform's rules forbid automating it; the owner posts it). reply answers on the brand's own posts and messages; reply_elsewhere answers in someone else's thread; message is a direct message; profile is the account's name, bio, link and pictures. connect: composio (signing in through Composio is enough) or own_app (the brand adds its own developer app in Composio first). A person step is only for an action marked person, or a platform not connected yet.",
+  "who_posts": "Who sends each action once the platform is connected: api (OMA posts it through the connected account) or person (the API can't, or the platform's rules forbid automating it; the owner posts it). reply answers on the brand's own posts and messages; reply_elsewhere answers in someone else's thread; message is a direct message; profile is the account's name, bio, link and pictures (the platform's own profile.max_link is the longest website link OMA saves for it). connect: composio (signing in through Composio is enough) or own_app (the brand adds its own developer app in Composio first). A person step is only for an action marked person, or a platform not connected yet.",
   "platforms": {
     "instagram": {
       "name": "Instagram", "channel": "instagram",
@@ -30,6 +30,7 @@
                "thread": true,
                "formats": "Text, up to 4 images, or 1 video or GIF; a thread is one publication with a line holding only --- between posts."},
       "reply": {"max_text": 25000, "soft_max_text": 280},
+      "profile": {"max_link": 100},
       "links": "downranked",
       "messages": {"first_contact": false, "note": "DMs only to people who asked and whose settings allow them."}
     },
@@ -41,6 +42,7 @@
                "max_document_pages": 300,
                "formats": "Text, images, one video, or a PDF document of up to 300 pages and 100 MB that LinkedIn shows as a carousel, one page at a time with a page counter, from a member or a company page."},
       "reply": {"max_text": 1250},
+      "profile": {"max_link": 100},
       "links": "clickable",
       "messages": {}
     },
