@@ -8,6 +8,7 @@ any IMAP inbox saved with ``directory-imap``).
 """
 
 from contextlib import contextmanager
+from email.utils import getaddresses
 import fcntl
 import json
 import os
@@ -22,7 +23,7 @@ from urllib.parse import urlsplit
 from .directory_catalog import excluded, get_directory, load_catalog
 from .directory_imap import ImapMailbox, check_settings
 from .directory_provider import (DirectoryGmail, DirectoryProviderError, _headers, _message_body, _message_time,
-                                 _public_url, resolve_tracking_link)
+                                 _public_url, _result_clauses, resolve_tracking_link)
 from .directory_routes import DIRECTORY_ROUTES
 from .launch_catalog import browser_launch, get_launch
 from .source import _member
@@ -180,6 +181,11 @@ SENDING_SERVICES = {
 # Sign-in services that mail a site's confirmation from the site's own project host
 # (noreply@<project>.firebaseapp.com), signed with the service's DKIM key, and link back to that host.
 AUTH_SERVICES = {"firebaseapp.com"}
+# Mail hosts that write their checks under another domain than the one people connect to.
+_STAMPS_AS = {"fastmail.com": "messagingengine.com", "zoho.com": "zohomail.com", "zoho.eu": "zohomail.eu",
+              "zoho.in": "zohomail.in", "me.com": "icloud.com", "aol.com": "yahoo.com"}
+# Microsoft leaves its name out of the checks it writes on every message.
+_UNNAMED_STAMPS = {"office365.com", "outlook.com"}
 _MISMATCH_LIMIT = 3
 _IMAGE_LIMIT = 5
 
@@ -202,20 +208,50 @@ def imap_settings(home: Path, email: str) -> dict | None:
     return dict(value) if isinstance(value, dict) else None
 
 
+def _wrote_checks(message: dict, name: str) -> bool:
+    """Whether the listing inbox's own mail server wrote the topmost Authentication-Results, going by its name.
+
+    A server puts its checks above the sender's headers and removes ones that claim its own name (RFC 8601). One
+    that writes none leaves the sender's on top, so the name must be the server's: the domain of the IMAP host or of
+    the server that delivered the message (the topmost Received). On a server that neither writes checks nor removes
+    forged ones, a sender who guesses its name still passes."""
+    account = message["_imap"]
+    if account.get("authserv_id"):
+        return name == account["authserv_id"]
+    host = _registrable(account["host"])
+    if not name or "=" in name:
+        return host in _UNNAMED_STAMPS
+    route = re.sub(r"\([^()]*\)", " ", _headers(message).get("received", "").lower())
+    delivered = re.search(r"\bby\s+([a-z0-9-]+(?:\.[a-z0-9-]+)+)", route)
+    own = {host, _STAMPS_AS.get(host, host)}
+    if delivered:
+        own.add(_registrable(delivered.group(1)))
+    return _registrable(name.split()[0]) in own
+
+
+def _checks(message: dict) -> list[str]:
+    """The receiving mail server's own checks for this message, one per entry, or none when it didn't write them."""
+    clauses = _result_clauses(_headers(message).get("authentication-results", ""))
+    if not clauses:
+        return []
+    return clauses if (_wrote_checks(message, clauses[0]) if message.get("_imap") else clauses[0] == "mx.google.com") else []
+
+
+def _addressed_to(headers: dict, address: str) -> bool:
+    return address in {email.lower() for _, email in getaddresses([headers.get("to", "")])}
+
+
 def _auth_domains(message: dict) -> tuple[set[str], str]:
     """Domains that passed DMARC (or aligned DKIM) for this message, from the receiving server's own header."""
-    headers = _headers(message)
-    auth = headers.get("authentication-results", "").lower()
-    if not message.get("_imap") and not auth.startswith("mx.google.com;"):
-        return set(), ""
-    passed = set(re.findall(r"\bdmarc=pass\b[^;]*?\bheader\.from=([a-z0-9.-]+)", auth))
-    sender = re.search(r"@([a-z0-9.-]+)>?\s*$", headers.get("from", "").lower())
+    passed = {found.group(1) for check in _checks(message)
+              if (found := re.match(r"dmarc=pass\b.*?\bheader\.from=([a-z0-9.-]+)", check))}
+    sender = re.search(r"@([a-z0-9.-]+)>?\s*$", _headers(message).get("from", "").lower())
     return passed, sender.group(1) if sender else ""
 
 
 def _trusted(message: dict, address: str, entry: dict, domains: set[str], since: int) -> bool:
     headers = _headers(message)
-    if address not in headers.get("to", "").lower() or _message_time(message, headers) < since:
+    if not _addressed_to(headers, address) or _message_time(message, headers) < since:
         return False
     passed, sender = _auth_domains(message)
     if any(_on_domain(domain, domains) for domain in passed) and _on_domain(sender, domains):
@@ -247,10 +283,8 @@ def _auth_host(message: dict) -> str | None:
     service = ".".join(labels[1:])
     if len(labels) != 3 or service not in AUTH_SERVICES:
         return None
-    auth = _headers(message).get("authentication-results", "").lower()
-    if not message.get("_imap") and not auth.startswith("mx.google.com;"):
-        return None
-    signed = re.search(rf"\bdkim=pass\b[^;]*\bheader\.(?:i=@|d=){re.escape(service)}(?=[\s;]|$)", auth)
+    signed = any(re.match(rf"dkim=pass\b.*\bheader\.(?:i=@|d=){re.escape(service)}(?=\s|$)", check)
+                 for check in _checks(message))
     return sender if sender in passed or signed else None
 
 

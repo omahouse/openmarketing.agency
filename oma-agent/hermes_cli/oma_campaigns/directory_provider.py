@@ -212,14 +212,25 @@ def _message_body(message):
     return unescape("\n".join(part[:100_000] for part in parts if isinstance(part, str)))
 
 
+def _result_clauses(value: str) -> list[str]:
+    """The clauses of an Authentication-Results value, lowercased, the receiving server's name first.
+
+    Comments and quoted strings are dropped, because a sender chooses text the server repeats there: an envelope
+    address such as ``"x dmarc=pass header.from=shop.com"@evil.com`` must never read as a result."""
+    from plugins.platforms.email.adapter import _ar_clauses
+
+    clauses = _ar_clauses(" ".join(value.lower().split())) or []
+    return [re.sub(r'"(?:[^"\\]|\\.)*"', '""', clause).strip() for clause in clauses]
+
+
 def _trusted_verification(message, address, venue, started_at, *, subject=True):
     headers = _headers(message)
     sender = getaddresses([headers.get("from", "")])
     recipient = {email.lower() for _, email in getaddresses([headers.get("to", "")])}
-    auth = headers.get("authentication-results", "").lower()
+    auth = _result_clauses(headers.get("authentication-results", ""))
     # Match Gmail's authentication result before trusting a message's From address.
-    authenticated = auth.startswith("mx.google.com;") and re.search(
-        rf"\bdmarc=pass\b[^;]*\bheader\.from={re.escape(venue)}(?=[\s;]|$)", auth)
+    authenticated = auth[:1] == ["mx.google.com"] and any(
+        re.match(rf"dmarc=pass\b.*\bheader\.from={re.escape(venue)}(?=\s|$)", clause) for clause in auth)
     verification_subject = re.search(r"\b(?:verif(?:y|ication)|confirm(?:ation)?|activat(?:e|ion))\b",
                                      headers.get("subject", ""), re.IGNORECASE)
     return bool(authenticated and len(sender) == 1 and sender[0][1].lower().endswith("@" + venue)

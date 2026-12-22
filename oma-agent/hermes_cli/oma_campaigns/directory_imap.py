@@ -20,8 +20,11 @@ _JUNK = ("Junk", "Spam", "Junk E-mail", "Junk Email", "[Gmail]/Spam", "Bulk Mail
 
 
 def check_settings(settings: dict) -> dict:
-    """Validate IMAP settings: an SSL host and port, a username and a password or app password."""
-    if not isinstance(settings, dict) or settings.keys() - {"host", "port", "username", "password"}:
+    """Validate IMAP settings: an SSL host and port, a username and a password or app password.
+
+    ``authserv_id`` is optional: the exact name the owner's mail server writes in Authentication-Results, for a
+    server whose name OMA can't work out from the account."""
+    if not isinstance(settings, dict) or settings.keys() - {"host", "port", "username", "password", "authserv_id"}:
         raise ValueError("Supply JSON with host, optional port, username and password.")
     host = str(settings.get("host", "")).strip().lower()
     port = settings.get("port", 993)
@@ -30,15 +33,21 @@ def check_settings(settings: dict) -> dict:
             or not isinstance(username, str) or not 0 < len(username) <= 254
             or not isinstance(password, str) or not 0 < len(password) <= 512):
         raise ValueError("Supply a valid IMAP host, port, username and password.")
-    return {"host": host, "port": port, "username": username, "password": password}
+    authserv_id = str(settings.get("authserv_id") or "").strip().lower()
+    if authserv_id and not _HOST.fullmatch(authserv_id):
+        raise ValueError("Supply authserv_id as the server name in the mail's Authentication-Results header.")
+    return {"host": host, "port": port, "username": username, "password": password,
+            **({"authserv_id": authserv_id} if authserv_id else {})}
 
 
 def _encode(data: bytes) -> str:
     return urlsafe_b64encode(data).decode().rstrip("=")
 
 
-def normalize(raw: bytes) -> dict:
-    """Turn an RFC 822 message into the Gmail-shaped dict the directory readers use."""
+def normalize(raw: bytes, settings: dict) -> dict:
+    """Turn an RFC 822 message into the Gmail-shaped dict the directory readers use.
+
+    ``_imap`` holds the account it came from, without its password, to tell the server's own headers apart."""
     message = message_from_bytes(raw, policy=policy.default)
     headers = [{"name": name, "value": str(value)} for name, value in message.items()]
     parts, images = [], []
@@ -56,7 +65,7 @@ def normalize(raw: bytes) -> dict:
     except (TypeError, ValueError, IndexError):
         received = datetime.fromtimestamp(0, UTC).isoformat()
     return {"messageTimestamp": received, "payload": {"mimeType": "multipart/mixed", "headers": headers, "parts": parts},
-            "_imap": True, "_images": images}
+            "_imap": {key: value for key, value in settings.items() if key != "password"}, "_images": images}
 
 
 class ImapMailbox:
@@ -92,7 +101,7 @@ class ImapMailbox:
                     status, data = imap.fetch(number, "(RFC822.SIZE BODY.PEEK[])")
                     raw = next((item[1] for item in data or [] if isinstance(item, tuple)), None)
                     if status == "OK" and isinstance(raw, bytes) and len(raw) <= _MAX_MESSAGE:
-                        messages.append(normalize(raw))
+                        messages.append(normalize(raw, self.settings))
             return messages
         except imaplib.IMAP4.error:
             raise DirectoryProviderError("The IMAP server refused the listing inbox credentials.", needs_action=True) from None
