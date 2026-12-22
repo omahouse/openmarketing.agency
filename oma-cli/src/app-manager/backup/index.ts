@@ -350,19 +350,21 @@ export async function prune(ctx: Context) {
     'Central backup policy forbids instance pruning',
     3,
   );
-  // Exclude protected pre-update snapshots from forget; retention still groups by app and host.
-  const all = await listSnapshots(ctx),
-    cutoff = Date.now() - 14 * 86400000;
+  // Restic applies --keep-* only when it picks the snapshots itself: IDs passed to forget are removed whatever the
+  // policy says. So ask it what the policy would remove, then forget those IDs except the protected ones.
+  const cutoff = Date.now() - 14 * 86400000;
   const protectedIds = new Set(
-    all
-      .filter((s) => s.tags?.includes('reason:pre-update') && Date.parse(s.time) > cutoff)
+    (await listSnapshots(ctx, undefined, 'pre-update'))
+      .filter((s) => Date.parse(s.time) > cutoff)
       .map((s) => s.id),
   );
-  const candidates = all.filter((s) => !protectedIds.has(s.id)).map((s) => s.id);
-  if (!candidates.length) return { pruned: false, output: 'No eligible snapshots' };
-  const result = await restic(ctx, [
+  const policy = await restic(ctx, [
     'forget',
-    ...candidates,
+    '--dry-run',
+    '--json',
+    // Other installations can share this repository.
+    '--tag',
+    `instance:${config.instance_id}`,
     '--keep-daily',
     '7',
     '--keep-weekly',
@@ -371,8 +373,13 @@ export async function prune(ctx: Context) {
     '6',
     '--group-by',
     'host,paths',
-    '--prune',
-    '--json',
   ]);
+  const groups = JSON.parse(policy.stdout || '[]') as { remove: { id: string }[] | null }[];
+  const expired = groups
+    .flatMap((group) => group.remove ?? [])
+    .map((s) => s.id)
+    .filter((id) => !protectedIds.has(id));
+  if (!expired.length) return { pruned: false, output: 'No eligible snapshots' };
+  const result = await restic(ctx, ['forget', ...expired, '--prune', '--json']);
   return { pruned: true, output: result.stdout };
 }
