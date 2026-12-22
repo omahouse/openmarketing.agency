@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 
 const processScope = globalThis as typeof globalThis & { omaDatabase?: DatabaseSync; omaDatabaseVersion?: number };
 
-export const sqliteSchemaVersion = 14;
+export const sqliteSchemaVersion = 15;
 export const legacyToolSelectionsSchemaVersion = 3;
 
 export function writeTransaction<T>(db: DatabaseSync, write: () => T): T {
@@ -52,6 +52,59 @@ function createMcpApiKeysTable(db: DatabaseSync): void {
   }
 }
 
+/**
+ * Version 15: AI clients that sign in with OAuth instead of a key. A grant is one connection the owner approved; codes and
+ * tokens are stored as digests only. A client that names itself by a metadata document URL has no row in mcp_oauth_clients.
+ */
+function createMcpOAuthTables(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS mcp_oauth_clients (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT,
+      redirect_uris TEXT NOT NULL CHECK (json_valid(redirect_uris)),
+      created_at INTEGER NOT NULL
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS mcp_oauth_grants (
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      client_id TEXT NOT NULL,
+      client_name TEXT NOT NULL,
+      scopes TEXT NOT NULL CHECK (json_valid(scopes)),
+      resource TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      last_used_at INTEGER,
+      -- When its newest refresh token runs out; each refresh moves it.
+      expires_at INTEGER NOT NULL,
+      revoked_at INTEGER
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS mcp_oauth_codes (
+      code_hash TEXT PRIMARY KEY NOT NULL CHECK (length(code_hash) = 64),
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      client_id TEXT NOT NULL,
+      client_name TEXT NOT NULL,
+      redirect_uri TEXT NOT NULL,
+      code_challenge TEXT NOT NULL,
+      scopes TEXT NOT NULL CHECK (json_valid(scopes)),
+      resource TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      -- Set once redeemed, so a second use can end the grant the first one made.
+      grant_id TEXT REFERENCES mcp_oauth_grants(id) ON DELETE CASCADE
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS mcp_oauth_tokens (
+      token_hash TEXT PRIMARY KEY NOT NULL CHECK (length(token_hash) = 64),
+      grant_id TEXT NOT NULL REFERENCES mcp_oauth_grants(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('access', 'refresh')),
+      expires_at INTEGER NOT NULL,
+      -- When a refresh token was exchanged for the next one.
+      used_at INTEGER
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS mcp_oauth_tokens_grant ON mcp_oauth_tokens (grant_id);
+  `);
+}
+
 function createAnalyticsTable(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS workspace_analytics (
@@ -79,6 +132,7 @@ function createAnalyticsTable(db: DatabaseSync): void {
     ) STRICT;
   `);
   createMcpApiKeysTable(db);
+  createMcpOAuthTables(db);
   // Version 9 created document_layouts before generation details were saved; version 11 before brand evidence.
   for (const column of ["system_prompt", "user_message", "evidence"]) {
     if (!db.prepare("SELECT 1 FROM pragma_table_info('document_layouts') WHERE name = ?").get(column)) {
@@ -91,7 +145,7 @@ function initializeSchema(db: DatabaseSync): void {
   writeTransaction(db, () => {
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
     if (version === sqliteSchemaVersion) return;
-    if (version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13) {
+    if (version === 5 || version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 || version === 14) {
       // Existing transcript copies are left intact. Only legacy session IDs are used to reopen chats.
       createAnalyticsTable(db);
       // Sessions are long-lived access tokens now, so refresh tokens are no longer stored.

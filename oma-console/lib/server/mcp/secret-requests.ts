@@ -13,7 +13,7 @@
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { mcpKeyActive } from "./keys";
+import { mcpCredentialActive } from "./credentials";
 
 export type SecretField = {
   name: string;
@@ -40,7 +40,7 @@ type SecretAsk = {
 };
 type SecretRequest = SecretAsk & {
   id: string; userId: string; token: string; state: "pending" | "saving" | "saved"; expiresAt: number; result?: unknown;
-  /** The MCP key that last opened the form; the token works only while that key does. */
+  /** The MCP key or OAuth connection that last opened the form; the token works only while that does. */
   openedBy?: string;
 };
 
@@ -96,7 +96,7 @@ export async function submitSecretForm(id: string, token: string, values: Record
   const request = requests().get(id);
   const digest = (value: string) => createHash("sha256").update(value).digest();
   if (!request || !timingSafeEqual(digest(token), digest(request.token))
-    || !request.openedBy || !mcpKeyActive(request.openedBy, now)) {
+    || !request.openedBy || !mcpCredentialActive(request.openedBy, now)) {
     return { error: "This form has expired. Ask your AI client for a new one." };
   }
   return submitSecretRequest(request.userId, id, values, now);

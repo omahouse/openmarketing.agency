@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 
-import { getDb } from "../lib/db";
+import { getDb, sqliteSchemaVersion } from "../lib/db";
 import { listMcpApiKeys, verifyMcpApiKey } from "../lib/server/mcp/keys";
 
 const directory = mkdtempSync(join(tmpdir(), "oma-mcp-expiry-migration-"));
@@ -49,7 +49,7 @@ test("upgrading from version 13 adds expires_at and keeps existing oma_mcp_ keys
   old.close();
 
   const db = getDb();
-  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 14);
+  assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, sqliteSchemaVersion);
   assert.ok(db.prepare("SELECT 1 FROM pragma_table_info('mcp_api_keys') WHERE name = 'expires_at'").get());
   assert.equal(verifyMcpApiKey(`oma_mcp_${id}_${secret}`)?.user.email, "owner@example.test");
   assert.equal(listMcpApiKeys(owner)[0]?.expiresAt, null);
