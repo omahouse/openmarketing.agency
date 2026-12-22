@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from hermes_cli.oma_campaigns import owner_posts
+from hermes_cli.oma_campaigns import owner_posts, owner_tasks
 from hermes_cli.oma_campaigns.analytics import campaign_dir, list_analytics, save_observations
 from hermes_cli.oma_campaigns.analytics_cron import analyst_profile, analytics_status
 from hermes_cli.oma_campaigns.delete import delete_campaign
@@ -562,6 +562,7 @@ def main(argv=None) -> int:
     answers.add_argument("task_id")
     answers.add_argument("question_id", type=int, help="The question_id that waiting shows for the task")
     owner_posts.add_command(commands)
+    owner_tasks.add_command(commands)
     commands.add_parser("overview", help="Every campaign at a glance: what it waits for from its owner, what its "
                         "team is doing and has just done, and its publications by status")
     lifecycle = commands.add_parser("lifecycle", help="Pause or resume an installed campaign")
@@ -673,6 +674,7 @@ def main(argv=None) -> int:
         "answer": _answer,
         "posts": owner_posts.run_command,
         "post": owner_posts.run_command,
+        "task": owner_tasks.run_command,
         "overview": lambda home, args: overview(home),
         "lifecycle": lambda home, args: resume(home, args.id) if args.state == "resumed" else set_lifecycle(home, args.id, args.state),
         "mode": _mode,
