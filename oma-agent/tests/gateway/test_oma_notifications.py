@@ -1541,3 +1541,36 @@ async def test_alerts_wait_for_the_end_of_the_owners_night_and_none_is_lost(work
     private = [call.args[1] for call in send.await_args_list if call.args[0] == USER]
     assert len(private) == 1 and "needs approval" in private[0]
     assert len(read_attention(home, "blocker")[0]) == 1  # a muted question still waits in OMA
+
+
+@pytest.mark.asyncio
+async def test_a_card_the_owner_asked_for_goes_to_their_chat_only_and_replaces_the_plain_alert(workspace, monkeypatch):
+    from hermes_cli.oma_campaigns import owner_posts
+
+    home, _source, _task = workspace
+    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("HERMES_SESSION_CHAT_ID", USER)
+    owner_posts.ask(home, "demo", PUBLICATION, "now")
+    details, cards = [], []
+
+    async def send(chat, text, **kwargs):
+        details.append((chat, text))
+        return SendResult(success=True)
+
+    async def send_card(chat, alert, **kwargs):
+        cards.append((chat, alert))
+        return SendResult(success=True, message_id=str(len(cards)))
+
+    configure(home, allow_actions=True)
+    runner = _telegram_runner(send=send, send_oma_alert=send_card)
+    await OmaNotifications(home).tick(runner)
+    await OmaNotifications(home).tick(runner)
+    own = [alert.kind for chat, alert in cards if chat == USER]
+    assert own == ["post_card", "blocker"] and "post_card" not in [alert.kind for chat, alert in cards if chat != USER]
+    assert "revision 1" in details[0][1] and cards[0][1].buttons[0].label == "Post now"
+
+    monkeypatch.setenv("HERMES_SESSION_CHAT_ID", "777")
+    owner_posts.ask(home, "demo", PUBLICATION, "now")
+    sent = len(cards)
+    await OmaNotifications(home).tick(runner)
+    assert len(cards) == sent

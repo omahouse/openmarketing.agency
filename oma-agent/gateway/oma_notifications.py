@@ -40,9 +40,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 _PLATFORMS = frozenset(("telegram", "slack", "whatsapp_cloud", "whatsapp", "discord", "signal", "google_chat"))
 _PERSONAL_BOTS = ("telegram", "discord", "slack", "signal")
-_ACTION_KINDS = frozenset(("approval", "blocker"))
+_ACTION_KINDS = frozenset(("approval", "blocker", "post_card"))
 _CONSOLE_KINDS = ("console_input", "tool_approval")
-_KINDS: tuple[AlertKind, ...] = ("approval", "blocker", "incident", "input", "launch", "model_budget", *_CONSOLE_KINDS)
+# A card the owner asked for goes first: it stands in for the plain alert about the same draft.
+_KINDS: tuple[AlertKind, ...] = ("post_card", "approval", "blocker", "incident", "input", "launch", "model_budget", *_CONSOLE_KINDS)
 # Informational alerts: nothing to act on, so no alert code is kept for replies.
 _INFO_KINDS = frozenset(("launch", "model_budget"))
 # What one hello replaces when it piled up. A spent model account and a waiting Console chat always go out themselves.
@@ -421,7 +422,8 @@ class OmaNotifications:
                 continue
             sent = 0
             failures = 0
-            waiting = [(target.receipt(kind, item), item) for item in items]
+            waiting = [(target.receipt(kind, item), item) for item in items
+                       if not item.chat or item.chat == (target.platform, target.chat_id)]
             # New alerts go first, then those that waited longest since their last try, so alerts that can't be
             # delivered never keep the others from this chat.
             unsent = self._unsent[target, kind] = {
@@ -453,6 +455,8 @@ class OmaNotifications:
                 if item.image_url:
                     await self._send_image(runner, target, item.image_url)
                 receipts.add(receipt)
+                if kind == "post_card":
+                    receipts.add(target.receipt("approval", replace(item, key=item.key[:3])))
                 await asyncio.to_thread(atomic_json_write, path, sorted(receipts), mode=0o600)
                 unsent.pop(receipt, None)
                 self._detailed.pop(receipt, None)
@@ -540,17 +544,22 @@ class OmaNotifications:
             logger.debug("OMA alert send failed on %s.", target.platform)
             return None
 
-    def _private_details(self, kind: AttentionKind, item: AttentionItem) -> str | None:
-        from hermes_cli.oma_campaigns.publications import PublicationError, review_pending_publication
+    def _private_details(self, kind: AlertKind, item: AttentionItem) -> str | None:
+        from hermes_cli.oma_campaigns.publications import PublicationError, list_publications, review_pending_publication
         from hermes_cli.oma_workspace.attention import detail_text, read_blocker
         from hermes_cli.oma_workspace.errors import WorkspaceError
 
-        collection, key, revision = item.key
+        collection, key, revision = item.key[:3]
         try:
             if kind == "blocker":
                 event_id, detail = read_blocker(self.home, collection, key, 1)
                 return detail if event_id == revision else None
-            review = review_pending_publication(self.home, collection, key)
+            if kind == "post_card":
+                review = next(iter(list_publications(self.home, collection, id=key)["publications"]), None)
+                if review is None:
+                    return None
+            else:
+                review = review_pending_publication(self.home, collection, key)
             if review["revision"] != revision or review["schedule_version"] != item.schedule_version:
                 return None
             content = review["content"]

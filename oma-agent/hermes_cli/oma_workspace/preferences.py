@@ -32,10 +32,10 @@ from utils.files import atomic_yaml_write
 logger = logging.getLogger(__name__)
 DEFAULT_QUIET = {"from": "21:00", "to": "10:00"}
 # What the owner calls each kind of alert. A spent model account, and a Console chat that waits for its answer, always
-# reach them: without those OMA stops, or the owner is there waiting.
+# reach them, as does a post's card they just asked for: without those OMA stops, or the owner is there waiting.
 TOPICS = {"drafts": "approval", "questions": "blocker", "problems": "incident", "launches": "launch"}
 _CAMPAIGN_TOPICS = ("drafts", "questions", "launches")
-_ALWAYS = frozenset(("model_budget", "console_input", "tool_approval"))
+_ALWAYS = frozenset(("model_budget", "console_input", "tool_approval", "post_card"))
 _TIME = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 _NOTE_LIMIT, _NOTES = 300, 40
 
