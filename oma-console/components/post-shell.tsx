@@ -30,10 +30,10 @@ export function postPreview(item: CampaignPublication) {
   return { shown, note };
 }
 
-/** The note under a card's post: OMA's reason in grey, or why it is blocked in red. */
-export function PostNote({ tone, children }: { tone?: "red"; children: ReactNode }) {
+/** The note under a card's post: OMA's reason in grey, or what it waits on from the reviewer. */
+export function PostNote({ tone, children }: { tone?: "wait"; children: ReactNode }) {
   return <p className="apx-note" data-tone={tone}>
-    {tone === "red" ? <CircleAlert size={14} strokeWidth={2} aria-hidden="true" /> : <BadgeCheck size={14} strokeWidth={1.8} aria-hidden="true" />}
+    {tone === "wait" ? <CircleAlert size={14} strokeWidth={2} aria-hidden="true" /> : <BadgeCheck size={14} strokeWidth={1.8} aria-hidden="true" />}
     <span>{children}</span></p>;
 }
 

@@ -21,7 +21,6 @@
   30% { border-color: #3366f0; animation-timing-function: ease-in-out; }
   65%, 100% { border-color: #d1d9eb; }
 }
-.apx-card[data-state="blocked"] { border-style: dashed; border-color: #e7a3ab; }
 .apx-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .apx-meta > .cmp-pager { margin-left: auto; }
 .apx-meta > svg { flex: none; }
@@ -33,11 +32,12 @@
   color: #1d4ed8; font-size: 10px; font-weight: 600;
 }
 .apx-status i { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
-.apx-status[data-state="blocked"] { background: #fde4e4; color: #c4272d; }
+/* Needs the reviewer: a warm amber, never an error red — nothing is broken, it is their turn. */
+.apx-status[data-state="blocked"] { background: #fdeedd; color: #a8520c; }
 .apx-status[data-state="ready"] { background: #e3f4e8; color: #2d6e41; }
 .apx-status[data-state="asked"] { background: #fdf3dc; color: #8a5a00; }
 .apx-status[data-state="linked"] { background: #f0efeb; color: #6e6e73; }
-.apx-alert { flex: none; color: #c8323a; }
+.apx-alert { flex: none; color: #c2620f; }
 .apx-rule { height: 1px; background: #eff3f4; }
 .apx-preview { overflow: hidden; border-radius: 10px; background: #fff; }
 /* On a card the platform's look sits flush, a size down: 36px faces and 14px words, as the design draws it. */
@@ -60,39 +60,48 @@
   color: #6b7680; font-size: 12px; line-height: 16px;
 }
 .apx-note > svg { flex: none; margin-top: 1px; }
-.apx-note[data-tone="red"] { background: #fdeeee; color: #c4272d; }
-/* A blocked task's words on its card, as its review sets them: dark text on the pink, links and numbered steps a size down. */
+/* What a card waits on from the reviewer: dark words on the warm well, with an amber mark. */
+.apx-note[data-tone="wait"] { color: #3d3d42; }
+.apx-note[data-tone="wait"] > svg { color: #c2620f; }
+/* A task's words on its card, as its review sets them: links and numbered steps a size down. Long words show their
+   first lines and fade out above "View all". */
 .apx-note-md { padding: 10px 12px; }
 .apx-note-md > svg { margin-top: 2px; }
 .apx-note-md > .doc-prose { flex: 1; gap: 6px; min-width: 0; color: #3d3d42; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.apx-note-md[data-clip] > .doc-prose {
+  max-height: 7.5em; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent);
+}
 .apx-note-md > .doc-prose p { max-width: none; }
 .apx-note-md > .doc-prose a { color: var(--ds-link); }
 .apx-note-md > .doc-prose :is(.doc-steps, .doc-points) { gap: 6px; }
 .apx-note-md > .doc-prose .doc-steps > li { grid-template-columns: 20px minmax(0, 1fr); gap: 8px; }
 .apx-note-md > .doc-prose .doc-steps > li::before { width: 18px; height: 18px; font-size: 10.5px; }
-/* The files a blocked task hands over, each a download, right on its card. */
+/* "View all" under a task's words, with what the open view holds besides: a quiet link, not another button. */
+.apx-viewall {
+  display: inline-flex; align-self: flex-start; align-items: baseline; gap: 6px; max-width: 100%; margin: -2px 0 0; padding: 0 2px;
+  border: 0; background: none; color: #14232e; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.apx-viewall > svg { align-self: center; flex: none; color: var(--ds-link); }
+.apx-viewall small { overflow: hidden; color: #9aa3aa; font-size: 11.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.apx-viewall:hover { text-decoration: underline; text-underline-offset: 2px; }
+.apx-viewall:focus-visible { outline: 2px solid #276392; outline-offset: 2px; border-radius: 4px; }
+/* The first files a task hands over, each a download, and "+N" for the rest in its open view. */
 .apx-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .apx-files a {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 38px; box-sizing: border-box; padding: 4px 10px 4px 4px; border: 1px solid #e8e4dc; border-radius: 10px;
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; box-sizing: border-box; padding: 3px 9px 3px 3px; border: 1px solid #ece9e4; border-radius: 9px;
   background: #fff; color: #14232e; font-size: 12px; font-weight: 600; text-decoration: none;
 }
 .apx-files a:hover { border-color: #d6d1c7; background: #f7f5f1; }
-.apx-files img { flex: none; width: 28px; height: 28px; border-radius: 6px; background: #f4f2ee; object-fit: cover; }
-.apx-files a > svg:first-child { flex: none; margin-left: 6px; color: #6b7680; }
-.apx-files span { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apx-files img { flex: none; width: 24px; height: 24px; border-radius: 6px; background: #f4f2ee; object-fit: cover; }
+.apx-files a > svg:first-child { flex: none; margin-left: 5px; color: #6b7680; }
+.apx-files span { min-width: 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .apx-files a > svg:last-child { flex: none; color: var(--ds-link); }
-/* The card's first chip opens everything the task asks in a dialog: its words in full, the kit to copy, every file. */
-.apx-files .apx-files-open {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 38px; box-sizing: border-box; padding: 4px 12px; border: 1px solid #14232e;
-  border-radius: 10px; background: #14232e; color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+.apx-files-more {
+  min-width: 32px; height: 32px; box-sizing: border-box; padding: 0 10px; border: 1px solid #ece9e4; border-radius: 9px; background: #f7f5f1;
+  color: #45515c; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
 }
-.apx-files .apx-files-open:hover { background: #253845; }
-.apx-files .apx-files-open:focus-visible { outline: 2px solid #14232e; outline-offset: 2px; }
-.apx-full { display: flex; flex-direction: column; gap: 16px; }
-.apx-full-ask { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid #e5484d4d; border-radius: 12px; background: #fdeeee; }
-.apx-full-ask > b { color: #c4272d; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
-.apx-full-ask > .doc-prose { max-width: none; gap: 8px; color: #3d3d42; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
-.apx-full-ask > .doc-prose p { max-width: none; }
+.apx-files-more:hover { border-color: #d6d1c7; background: #efece6; color: #14232e; }
 /* Answering a blocked task on its card: the offered answers as soft pills, then one field with a round send button. */
 .apx-answer { display: flex; flex-direction: column; gap: 8px; }
 .apx-answer > .ds-problem { margin: 0; font-size: 12px; }
@@ -132,6 +141,14 @@
 .apx-text:hover { color: #14232e; }
 :is(.apx-soft, .apx-ink, .apx-text):disabled { cursor: default; opacity: 0.55; filter: none; }
 :is(.apx-soft, .apx-text) > svg { display: none; }
+/* "Ask OMA": a small round button at the start of a card's buttons that opens the card in the chat beside the page. */
+.apx-ask {
+  display: grid; flex: none; place-items: center; width: 28px; height: 28px; margin-right: auto; padding: 0; border: 1px solid #ece9e4;
+  border-radius: 999px; background: #fff; color: #6b7680; cursor: pointer;
+}
+.apx-ask:hover { border-color: #d6d1c7; background: #f7f5f1; color: #14232e; }
+.apx-ask:focus-visible { outline: 2px solid #276392; outline-offset: 2px; }
+.apx-card[data-selected] .apx-ask { border-color: #c9d6f5; background: #eef3ff; color: #3366f0; }
 
 /* The compact card a campaign's Overview shows: tighter, with the post at a glance; a click opens its review. */
 .apx-card[data-compact] { gap: 8px; padding: 10px 12px; }

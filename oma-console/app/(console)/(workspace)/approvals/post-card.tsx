@@ -1,36 +1,43 @@
 /**
  * One card on the Approvals board: a post the way its platform will show it, with where it goes, its campaign and
- * whether it waits for a yes or is blocked; why OMA wrote it; when it goes out; and Edit and Approve. A blocked card
- * has a dashed red edge, says in red why it can't go out, and offers what fixes it. A draft waiting for a yes can be
- * deleted from its card. A task that stopped for an answer
- * is a card too. Clicking a card opens it in the chat beside the page; its edge pulses blue while it is open there.
+ * whether it waits for a yes or needs the reviewer; why OMA wrote it; when it goes out; and Edit and Approve. A card
+ * that needs the reviewer says why in a calm note, and offers what moves it on. A draft waiting for a yes can be
+ * deleted from its card. A task that stopped for an answer is a card too: the start of its words, what its open view
+ * holds besides ("View all"), its first files, and the answer box with the replies people give most. Clicking a card
+ * opens it in full over the board; "Ask OMA" opens it in the chat beside the page, and its edge pulses blue there.
  */
 
 "use client";
 
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
-import { CircleAlert } from "lucide-react";
+import { MessageCircle, MessageCircleQuestion } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
+import { CrewAvatar } from "@/components/design-system";
 import { PlatformMark, characterBudget } from "@/components/native-preview";
 import { PostBody, PostNote, PostShell, postPreview } from "@/components/post-shell";
 import { canEditCopy } from "@/components/publication-editor";
 import { SkipDraft } from "@/components/skip-draft";
 import { MarkdownContent } from "@/components/workspace-document";
-import { agentDisplayName } from "@/lib/agent-name";
+import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { connectToApprove } from "@/lib/connect-to-approve";
-import { draftEditorPath } from "@/lib/console-links";
+import { campaignToolsPath, draftEditorPath } from "@/lib/console-links";
 import { draftPlace } from "@/lib/draft-identity";
 import { platformName, sentListing } from "@/lib/publication-labels";
 
 import { approvedLine, approvesOnCard, blockedLine, cardState, cardWhen, fixLabel, isSubmission, type Row } from "./queue";
 import { canDelete, DeletePublication } from "./delete-publication";
 import { answersOnCard, TaskAnswer } from "./task-answer";
-import { CardDownloads } from "./task-previews";
+import { CardDownloads, CardMore } from "./task-previews";
 
-const stateWords = { approval: "Needs approval", blocked: "Blocked", ready: "Ready to post", linked: "" } as const;
+const stateWords = { approval: "Needs approval", blocked: "Needs you", ready: "Ready to post", linked: "" } as const;
 const statusWords: Partial<Record<string, string>> = { approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out" };
+
+/** Whether a task's words are long enough that its card shows their start and leaves the rest to its open view. */
+export function clipsOnCard(text: string) {
+  return text.length > 260 || text.split("\n").filter((line) => line.trim()).length > 4;
+}
 
 /** Approve on the card: sends the yes for this revision as it is, and says what happens next. */
 export function useCardApprove(row: Row, onDone: (message: string) => void) {
@@ -60,9 +67,9 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
   selected: boolean;
   /** The reviewer already asked for changes to this revision. */
   asked: boolean;
-  /** Opens its full review (or what unblocks it) in the drawer. */
+  /** Its full review, or what moves it on, opened over the board. */
   onOpen: () => void;
-  /** Opens it in the chat; null where the page has no chat, so the card opens its review. */
+  /** Opens it in the chat beside the page; null where the page has no chat. */
   onAsk: (() => void) | null;
   onDone: (message: string) => void;
 }) {
@@ -86,27 +93,36 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
 
   const preview = item ? postPreview(item) : null;
   let note: ReactNode = null;
-  // A task's words are the agent's Markdown: steps, links and bold read as they do in its review, not as one run-on line.
-  if (state === "blocked" && row.type === "task") note = <div className="apx-note apx-note-md" data-tone="red">
-    <CircleAlert size={14} strokeWidth={2} aria-hidden="true" />
-    <MarkdownContent text={row.task.summary || row.task.reason || row.task.title} /></div>;
-  else if (state === "blocked") note = <PostNote tone="red">{blockedLine(row)}</PostNote>;
+  let clipped = false;
+  // A task's words are the agent's Markdown: steps, links and bold read as they do in its review, not as one run-on
+  // line. Long words show their start, fading out above "View all".
+  if (state === "blocked" && row.type === "task") {
+    const text = row.task.summary || row.task.reason || row.task.title;
+    clipped = clipsOnCard(text);
+    note = <div className="apx-note apx-note-md" data-tone="wait" data-clip={clipped || undefined}>
+      <MessageCircleQuestion size={14} strokeWidth={2} aria-hidden="true" />
+      <MarkdownContent text={text} /></div>;
+  } else if (state === "blocked") note = <PostNote tone="wait">{blockedLine(row)}</PostNote>;
   else if (preview?.note) note = <PostNote>{preview.note}</PostNote>;
+  const tools = row.type === "task" && !row.task.stopped && row.task.campaign ? row.task.block?.tools ?? [] : [];
 
   return (
-    <PostShell state={state} selected={selected} onOpen={onAsk ?? onOpen}
+    <PostShell state={state} selected={selected} onOpen={onOpen}
       label={`${row.type === "task" ? row.task.title : `${platformName(item!.platform)} · ${where}`}${status ? ` · ${status}` : ""}`}
-      mark={row.type === "task" ? <CircleAlert size={14} strokeWidth={2.2} aria-hidden="true" className="apx-alert" />
+      mark={row.type === "task" ? <CrewAvatar role={row.task.assignee ? agentRole(row.task.assignee) : "lead"} size={18} title="" />
         : <PlatformMark platform={item!.platform} size={14} />}
       name={row.type === "task" ? agent : platformName(item!.platform)}
       campaign={campaign} where={row.type === "task" ? where ?? "" : campaign?.name ?? where ?? ""}
       status={status} statusState={asked && state === "approval" ? "asked" : state}
       body={row.type === "task" ? <div className="apx-task"><h3>{row.task.title}</h3></div> : <PostBody item={preview!.shown} />}
       note={note} extra={row.type === "task" && <>
-        <CardDownloads task={row.task} />
+        <CardMore task={row.task} clipped={clipped} onOpen={onOpen} />
+        <CardDownloads task={row.task} onOpen={onOpen} />
         <TaskAnswer task={row.task} onDone={onDone} /></>}
       when={when} error={error || deleteError}
       buttons={<>
+        {onAsk && <button type="button" className="apx-ask" onClick={onAsk} aria-label="Ask OMA about this" title="Ask OMA about this">
+          <MessageCircle size={14} strokeWidth={2.2} aria-hidden="true" /></button>}
         {state === "approval" && <>
           {item && row.type === "draft" && canDelete(item) && <DeletePublication verb="Delete" className="apx-soft"
             campaignId={row.entry.campaignId} publication={item} onDone={onDone} onError={setDeleteError} />}
@@ -126,9 +142,12 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
             return wait && <Link className="apx-ink" href={wait.href} title={wait.why}>Connect</Link>;
           })()}
         </>}
-        {state === "blocked" && !(row.type === "draft" && item?.needsConnection) &&
-          // A task answered on the card keeps its full review one step back, so Send is the one dark button.
-          <button type="button" className={row.type === "task" && answersOnCard(row.task) ? "apx-soft" : "apx-ink"} onClick={onOpen}>{fixLabel(row)}</button>}
+        {/* A task answered on its card needs no button: the answer box is the action. Tools to connect go straight to
+            the campaign's Tools; anything else opens in full. */}
+        {state === "blocked" && row.type === "task" && !answersOnCard(row.task) && (tools.length
+          ? <Link className="apx-ink" href={campaignToolsPath(row.task.campaign!.id, tools.map(({ id }) => id))}>Connect</Link>
+          : <button type="button" className="apx-ink" onClick={onOpen}>{fixLabel(row)}</button>)}
+        {state === "blocked" && row.type === "issue" && <button type="button" className="apx-ink" onClick={onOpen}>{fixLabel(row)}</button>}
       </>} />
   );
 }

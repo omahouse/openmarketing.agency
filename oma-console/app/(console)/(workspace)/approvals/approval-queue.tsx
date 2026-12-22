@@ -1,9 +1,9 @@
 /**
  * Approvals: everything that waits on the reviewer, as the design draws it. Posts are cards, each drawn the way its
- * platform will show it, under "All", "Needs approval" and "Blocked"; replies are rows of the comment and OMA's answer,
- * on their own tab, with a busy post's replies folded together. A card opens in the chat beside the page; Edit, or
- * what unblocks it, opens its full review in a drawer at the right. With nothing waiting, it shows what went out today
- * and what comes next.
+ * platform will show it, under "All", "Needs approval" and "Waiting for you"; replies are rows of the comment and OMA's
+ * answer, on their own tab, with a busy post's replies folded together. Clicking a card opens it in full, centred over
+ * the board, with what moves it on; "Ask OMA" on a card opens it in the chat beside the page. With nothing waiting,
+ * it shows what went out today and what comes next.
  */
 
 "use client";
@@ -276,7 +276,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const tabs: { id: PostTab; label: string; count: number }[] = [
     { id: "all", label: "All", count: postRows.all.length + (chosen === "all" && !words ? moreTasks : 0) },
     { id: "approval", label: "Needs approval", count: postRows.approval.length },
-    { id: "blocked", label: "Blocked", count: postRows.blocked.length + (chosen === "all" && !words ? moreTasks : 0) },
+    { id: "blocked", label: "Waiting for you", count: postRows.blocked.length + (chosen === "all" && !words ? moreTasks : 0) },
   ];
   const twoSections = board.replies.length > 0;
   const lead = twoSections ? "Posts and replies OMA drafted. Nothing goes out until you say so."
@@ -342,7 +342,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
               onOpen={() => openDrawer(row)} onAsk={openInChat(row)} onDone={done} />)}
           </div>
           : <p className="apx-none">{words || chosen !== "all" ? "Nothing here matches your search or campaign."
-            : tab === "blocked" ? "Nothing is blocked. When OMA can’t finish something without you, it shows up here."
+            : tab === "blocked" ? "Nothing waits for you. When OMA needs your answer or a hand, it shows up here."
             : "No posts waiting. New drafts show up here as soon as the agents write them."}</p>)
           : <div className="apx-replies" role="tabpanel">
             {shownReplies.length ? replyItems(shownReplies).map((item) => item.type === "row"
@@ -367,14 +367,16 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
         {older && <Link className="apx-soft apx-older" href={`/approvals?campaign=${encodeURIComponent(chosen)}&before=${older}`}>Older drafts</Link>}
       </> : !error && <CaughtUp groups={groups} step={step} />}
 
-      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" role="dialog" aria-modal="false" aria-label={rowSummary(current)}>
+      {/* The open item, centred over the board: the scrim behind it closes it, as Escape and the close button do. */}
+      {current && <div className="apx-scrim" aria-hidden="true" onClick={closeDrawer} />}
+      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" role="dialog" aria-modal="true" aria-label={rowSummary(current)}>
         {current.type === "draft" && full !== current.key && now !== null && opensAsReply(current, now)
           ? <ReplyReview key={`${current.key}:${current.entry.publication.revision}`} row={current} onDone={done} onClose={closeDrawer}
             onFull={() => setFull(current.key)} />
           : <>
             {/* A blocker's own row carries its status, campaign and pager, so its header is just the close button. */}
             <header className="apx-drawer-head" data-blocker={current.type !== "draft" || undefined}>
-              <h2 className={current.type === "draft" ? undefined : "sr-only"}>{current.type === "task" ? "Needs you" : current.type === "issue" ? "Blocked" : "Review"}</h2>
+              <h2 className={current.type === "draft" ? undefined : "sr-only"}>{current.type === "draft" ? "Review" : "Needs you"}</h2>
               <button type="button" className="apx-close" aria-label="Close" onClick={closeDrawer}>×</button>
             </header>
             <section className="ap-d apx-drawer-body" data-type={current.type} aria-live="polite">{detail(current)}</section>

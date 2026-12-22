@@ -275,7 +275,7 @@ export function approvedLine(item: CampaignPublication, now: number) {
 
 /*
  * The board: Approvals as cards. Posts are drawn the way their platform shows them, under "All", "Needs approval" and
- * "Blocked"; replies are rows of the comment and OMA's answer, on their own tab.
+ * "Waiting for you"; replies are rows of the comment and OMA's answer, on their own tab.
  */
 
 /** Whether a row is a reply to someone (a comment, a reply, a message), which the Replies tab lists. */
@@ -339,7 +339,7 @@ export function publicationWhen(item: CampaignPublication, now: number, issue = 
 export const plainWords = (text: string) => text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|\*|_|`)(.+?)\1/g, "$2")
   .replace(/^#+\s*/gm, "").replace(/\s+/g, " ").trim();
 
-/** What a blocked card says in red: why it can't go out, as OMA or the platform put it. */
+/** What a waiting card says under its title: why it can't go on without the reviewer, as OMA or the platform put it. */
 export function blockedLine(row: Row) {
   if (row.type === "task") return plainWords(row.task.summary || row.task.reason || row.task.title);
   const item = row.entry.publication;
@@ -349,9 +349,15 @@ export function blockedLine(row: Row) {
   return item.blockedReason || item.deliveryIssue?.error || issueTitle(item);
 }
 
-/** The blocked card's button, named for what fixes it. */
+/** The button on a card that waits for the reviewer, named for what fixes it. A task answered right on its card has
+ * none: the answer box is the action. */
 export function fixLabel(row: Row) {
-  if (row.type === "task") return row.task.block?.tools?.length ? "Connect" : "Answer";
+  if (row.type === "task") {
+    const { task } = row;
+    if (task.block?.tools?.length && !task.stopped) return "Connect";
+    if (task.browserStep) return "Open browser";
+    return task.stopped ? "See why" : "Open";
+  }
   const item = row.entry.publication;
   if (item.needsConnection) return "Connect";
   if (item.needsPassword) return "Add password";

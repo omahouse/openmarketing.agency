@@ -1,7 +1,7 @@
 /*
  * Approvals in the Harbor design: a heading with Approve all, Posts and Replies, tabs, a campaign filter and a search;
- * posts as cards drawn the way their platform shows them, in two columns; replies as rows; and a drawer at the right
- * for an item's full review. The review and blocker screens inside the drawer keep the classes below.
+ * posts as cards drawn the way their platform shows them, in two columns; replies as rows; and a panel centred over the
+ * board for an item's full review. The review and blocker screens inside it keep the classes below.
  */
 
 .apx-page {
@@ -112,13 +112,16 @@
 .apx-busy-people .apx-avatar { margin-left: -6px; border: 2px solid #fff; font-size: 10px; }
 .apx-busy-people .apx-more { background: #14232e; color: #fff; }
 
-/* The drawer: an item's full review, at the right of the screen. */
+/* The open item: its full review, or what moves it on, in a panel centred over the board on a navy scrim. */
+.apx-scrim { position: fixed; inset: 0; z-index: 59; background: rgba(10, 37, 48, 0.32); animation: ds-fade 0.2s ease both; }
 .apx-drawer {
-  position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column;
-  width: min(460px, 100vw); border-left: 1px solid #ece9e4; background: #fff; box-shadow: -20px 0 40px #1f4d7314;
-  animation: apx-in 0.22s ease both; outline: none;
+  --apx-top: clamp(16px, 7vh, 72px);
+  position: fixed; z-index: 60; top: var(--apx-top); left: 50%; box-sizing: border-box; display: flex; flex-direction: column;
+  width: min(680px, calc(100vw - 32px)); max-height: calc(100dvh - var(--apx-top) - 24px); overflow: hidden; border-radius: 22px;
+  background: #fff; box-shadow: 0 40px 80px -30px rgba(10, 37, 48, 0.6), 0 4px 14px -6px rgba(10, 37, 48, 0.2), 0 0 0 1px rgba(10, 37, 48, 0.06);
+  transform: translateX(-50%); animation: apx-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; outline: none;
 }
-@keyframes apx-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes apx-in { from { transform: translate(-50%, 10px) scale(0.985); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
 .apx-drawer-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px 12px; }
 .apx-drawer-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: #14232e; font-size: 16px; font-weight: 600; }
 .apx-close {
@@ -157,7 +160,7 @@
   .ap-dh { gap: 6px; padding-right: 40px; }
   .ap-dh > svg { display: none; }
   .ap-dh > strong {
-    display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px; background: #fde4e4; color: #c4272d;
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px; background: #fdeedd; color: #a8520c;
     font-size: 11px; font-weight: 600; line-height: normal;
   }
   .ap-dh > strong::before { width: 6px; height: 6px; border-radius: 999px; background: currentColor; content: ""; }
@@ -184,11 +187,12 @@
   .ap-by { gap: 6px; color: #6e6e73; font-size: 12.5px; }
   .ap-by b { font-weight: 600; }
   .q-h { color: #1a1a1a; font-family: var(--font); font-size: 19px; font-weight: 600; letter-spacing: 0; line-height: 1.3; }
+  /* What it waits on: the warm amber of "Needs you", never an error red. */
   .ap-waiting {
-    display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid #e5484d4d; border-radius: 12px;
-    background: #fdeeee;
+    display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid #f1dfc8; border-radius: 12px;
+    background: #fdf8f1;
   }
-  .ap-waiting > b { color: #c4272d; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: normal; }
+  .ap-waiting > b { color: #a8520c; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: normal; }
   .ap-waiting .q-p, .ap-waiting .q-p.doc-prose { max-width: none; color: #3d3d42; font-size: 13.5px; line-height: 1.55; }
   .ap-waiting .q-details { max-width: none; padding: 0; background: none; color: #5a5a5f; font-size: 12.5px; }
   .ap-waiting code { padding: 1px 5px; border-radius: 5px; background: #ffffffb3; font-size: 12px; }
@@ -243,17 +247,18 @@
   .apx-page { padding: 28px 18px 56px; }
   .apx-search { width: 100%; }
   .apx-tools { flex-wrap: wrap; width: 100%; }
+  .apx-drawer { --apx-top: 8px; width: calc(100vw - 16px); border-radius: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .apx-card[data-selected] { animation: none; border-color: #3366f0; }
-  .apx-drawer { animation: none; }
+  .apx-drawer, .apx-scrim { animation: none; }
 }
 
 .flash { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: linear-gradient(180deg, #e7f7ec 0%, #d6f1e0 100%);
   color: #245a40; font-size: 14px; font-weight: 700; animation: ds-rise 0.4s var(--out) both; }
 .flash svg { flex: none; color: #2e9e62; }
 
-.ap-alert { color: #c8323a; }
+.ap-alert { color: #c2620f; }
 .qtag { display: inline-flex; flex: none; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; background: #ffe18e; color: #5a4508;
   font-size: 11px; font-weight: 600; }
 .ap-hint { margin: 0; padding: 4px 6px; color: var(--ds-faint); font-size: 12.5px; }
@@ -445,6 +450,7 @@
   font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kit { display: flex; flex-direction: column; gap: 12px; }
 .kit-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.kit-acts { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; }
 .kit-head strong { color: var(--ds-ink); font-size: 15px; font-weight: 600; }
 .kit-head a, .kit-pic a, .kit-files a { display: inline-flex; align-items: center; gap: 4px; color: var(--ds-link); font-size: 13px; font-weight: 700;
   text-decoration: none; }
