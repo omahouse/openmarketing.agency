@@ -6,13 +6,19 @@ import { appPath, fingerprint } from '../catalog';
 import { render } from '../catalog/templates';
 import { templateContext, renderRoutes, configureTraefik, PRIVATE_ENTRYPOINT_PORT, RECOVERY_ENTRYPOINT_PORT, PUBLIC_CONSOLE_ENTRYPOINT_PORT, consoleNetwork } from '../routing';
 import { replaceSharedVolume, writeVolume } from '../docker/volumes';
-import { containers, ensureVolume } from '../docker';
+import { containers, docker, ensureVolume } from '../docker';
+import { logDriverQuery, logLimit } from '../../container-logs';
 import type { AppManifest, InstalledApp, InstanceConfig } from '../schemas';
 import { OmaError } from '../core/errors';
 
 function localHttp(config: InstanceConfig) {
   return config.ingress.bind_address ? config.ingress.bind_address === '127.0.0.1' :
     config.base_domain === 'localhost' && config.ingress.tls === 'off';
+}
+
+/** Without an answer from Docker, containers keep its own log settings. */
+async function containerLogLimit(ctx: Context) {
+  return logLimit(await docker(ctx, logDriverQuery).then(({ stdout }) => stdout, () => undefined));
 }
 
 function setIngressCompose(ctx: Context, config: InstanceConfig, spec: { services: Record<string, any>; networks: Record<string, any> }) {
@@ -40,6 +46,7 @@ export async function refreshTraefikCompose(ctx: Context) {
   const file = path.join(ctx.appDir('traefik'), 'compose.generated.yml');
   const spec = parse(await fs.readFile(file, 'utf8'));
   setIngressCompose(ctx, await ctx.config(), spec);
+  Object.assign(spec.services.traefik, await containerLogLimit(ctx));
   await write(file, stringify(spec));
 }
 
@@ -173,10 +180,12 @@ export async function renderApp(
   await saveEnv(path.join(dir, '.env'), env);
   const compose: any = parse(await fs.readFile(path.join(dir, 'compose.yml'), 'utf8'));
   const services: Record<string, any> = {};
+  const logs = await containerLogLimit(ctx);
   for (const [name, service] of Object.entries<any>(compose.services)) {
     services[name] = {
       labels: { 'oma.managed': 'true', 'oma.app': m.id, 'oma.catalog': version },
       restart: 'unless-stopped',
+      ...logs,
       // A single-arch app always runs its declared platform (emulated where the host allows it).
       ...(m.platforms.length === 1 ? { platform: m.platforms[0] } : {}),
     };

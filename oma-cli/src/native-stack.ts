@@ -28,6 +28,7 @@ import { maintenanceEnabled, readMaintenanceSetting, setMaintenanceEnabled } fro
 import { bundledCatalogApps } from './app-manager/catalog/bundled';
 import { appEvent, ensureAnalyticsSetting, firstStart, incidentEvent, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled, type UsageEvent } from './product-analytics';
 import { dockerImagePlatform, installedBaseEnv, installedDocker, type NativeDockerPin } from './native-docker';
+import { logDriverQuery } from './container-logs';
 import { runLong } from './docker';
 import { progress, trackProgress, warning } from './progress';
 import { inInstallationDirectory, validateStackProjectDirectory } from './installation-directory';
@@ -294,10 +295,12 @@ export function nativeStack(dir: string, project: string, checkout = false) {
     prepareStaticDir(pin);
     const ingressBackend = pin.settings.ingress ? await prepareConsoleBackend(oma, pin.settings, catalogDocker()) : undefined;
     if (ingressBackend && process.platform === 'linux') prepareRelayDirectory(oma, pin.consoleIdentity.gid);
+    let logDriver: string | undefined;
+    try { logDriver = docker(logDriverQuery); } catch { /* Without an answer the containers keep Docker's own log settings. */ }
     atomic(composeFile, nativeComposeSpec({
       consoleImage: devImage ?? pin.consoleImageId ?? manifest.images.console.id ?? manifest.images.console.ref, camofox: manifest.images.camofox,
       uid: pin.consoleIdentity.uid, gid: pin.consoleIdentity.gid, settings: pin.settings, devSource: checkout ? checkoutConsoleSource(dir) : devSource,
-      bridgeDev: process.platform === 'darwin', ingressBackend, captchaPlugin: checkout ? checkoutCaptchaPlugin(dir) : undefined,
+      bridgeDev: process.platform === 'darwin', ingressBackend, captchaPlugin: checkout ? checkoutCaptchaPlugin(dir) : undefined, logDriver,
     }));
   }
   async function assertNoUnmanagedAgent(version: string, pin: NativePin) {

@@ -3,6 +3,7 @@ import { isIP } from 'node:net';
 import type { InstanceConfig } from './app-manager/schemas';
 import { consoleOrigin, publicHttpConsoleOrigin } from './native-console-origin';
 import { relayDirectory, relayEntrypoint, relayMount } from './console-relay';
+import { logLimit } from './container-logs';
 import { readOperatorConfig, type OperatorConfig } from './operator-config';
 import { readManagedTunnelPeer } from './managed-tunnel-peer';
 
@@ -116,10 +117,12 @@ export const camofoxHealthProbe = "fetch('http://127.0.0.1:9377/health').then(as
 // Watch can copy an entire changed directory without checking its descendants against ignores.
 const consoleWatchPaths = ['app', 'components', 'lib', 'public', 'scripts', 'next.config.ts', 'proxy.ts', 'instrumentation.ts', 'tsconfig.json'];
 
-export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, devSource, bridgeDev = false, ingressBackend, captchaPlugin }: {
+export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, devSource, bridgeDev = false, ingressBackend, captchaPlugin, logDriver }: {
   consoleImage: string; camofox?: string; uid: number; gid: number; settings: NativeSettings; devSource?: string; bridgeDev?: boolean; ingressBackend?: ConsoleBackend;
   /** The oma-captcha Camofox plugin folder in a source checkout: mounted read-only and switched on. */
   captchaPlugin?: string;
+  /** Docker's default log driver, when it could be read. */
+  logDriver?: string;
 }) {
   if (devSource && !isAbsolute(devSource)) throw new Error('Console watch source must be absolute.');
   if (captchaPlugin && !isAbsolute(captchaPlugin)) throw new Error('The CAPTCHA plugin folder must be absolute.');
@@ -131,7 +134,7 @@ export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, d
   const useRelay = Boolean(ingressBackend && !bridgeDev);
   return JSON.stringify({ services: {
     console: {
-      image: literal(consoleImage), init: true, restart: 'unless-stopped', cap_drop: ['ALL'],
+      image: literal(consoleImage), init: true, restart: 'unless-stopped', ...logLimit(logDriver), cap_drop: ['ALL'],
       security_opt: ['no-new-privileges:true'], user: `${uid}:${gid}`,
       ...(bridgeDev ? ingressBackend ? { networks: { default: {}, oma_console: { aliases: [consoleBackendName] } } }
         : { ports: [`127.0.0.1:${ports.console}:${ports.console}`] } : { network_mode: 'host' }),
@@ -158,14 +161,14 @@ export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, d
       } : {}),
     },
     ...(useRelay ? { 'console-relay': {
-      image: literal(consoleImage), init: true, restart: 'unless-stopped', read_only: true,
+      image: literal(consoleImage), init: true, restart: 'unless-stopped', ...logLimit(logDriver), read_only: true,
       cap_drop: ['ALL'], security_opt: ['no-new-privileges:true'], user: `${uid}:${gid}`,
       entrypoint: relayEntrypoint, command: [], environment: { PORT: String(backendPort) },
       networks: { oma_console: { aliases: [consoleBackendName] } },
       volumes: [{ type: 'bind', source: `./.oma/${relayDirectory}`, target: relayMount, read_only: true, bind: noChown }],
     } } : {}),
     ...(camofox ? { camofox: {
-      image: literal(camofox), profiles: ['browser'], init: true, restart: 'unless-stopped', shm_size: '512m',
+      image: literal(camofox), profiles: ['browser'], init: true, restart: 'unless-stopped', ...logLimit(logDriver), shm_size: '512m',
       networks: ['browser'],
       // The API, and the browser's screen (noVNC) that the Console shows a person during a CAPTCHA step.
       ports: [`127.0.0.1:${ports.camofox}:9377`, `127.0.0.1:${camofoxScreenPort(ports.camofox)}:6080`],

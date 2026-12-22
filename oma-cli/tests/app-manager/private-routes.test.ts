@@ -6,7 +6,7 @@ import path from 'node:path';
 import { Context } from '../../src/app-manager/core/context';
 import { readEnv, writeJson } from '../../src/app-manager/core/fs';
 import { loadManifest } from '../../src/app-manager/catalog';
-import { renderApp } from '../../src/app-manager/apps/render';
+import { refreshTraefikCompose, renderApp } from '../../src/app-manager/apps/render';
 import { checkPlatforms, domain, dockerPlatform } from '../../src/app-manager/apps/index';
 import { tunnel } from '../../src/app-manager/tunnel';
 import { inventory } from '../../src/app-manager/workspace-apps';
@@ -36,17 +36,36 @@ async function manager() {
   return ctx;
 }
 
-// Docker is never reached: every docker call succeeds with no output.
-async function quietDocker() {
+// Docker is never reached: every docker call succeeds with no output, except for the log driver when one is given.
+async function quietDocker(logDriver = '') {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'private-docker-'));
   dirs.push(dir);
-  await fs.writeFile(path.join(dir, 'docker'), '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+  await fs.writeFile(path.join(dir, 'docker'), `#!/bin/sh\n[ "$1" = info ] && echo '${logDriver}'\nexit 0\n`, { mode: 0o700 });
   const spawn = Bun.spawn.bind(Bun);
   return spyOn(Bun, 'spawn').mockImplementation(((argv: string[], options: any) => {
     if (Array.isArray(argv) && argv[0] === 'docker') argv = [path.join(dir, 'docker'), ...argv.slice(1)];
     return spawn(argv, options);
   }) as typeof Bun.spawn);
 }
+
+test('app containers get a log limit, and an installed Traefik gets it when its ingress is refreshed', async () => {
+  const ctx = await manager();
+  const logging = async (id: string) => Object.values<any>(parse(await fs.readFile(ctx.p('apps', id, 'compose.generated.yml'), 'utf8')).services)
+    .map(service => service.logging);
+  const limit = { driver: 'json-file', options: { 'max-size': '10m', 'max-file': '3' } };
+  let mock = await quietDocker('journald');
+  try {
+    await renderApp(ctx, await loadManifest(ctx.p('catalog'), 'traefik'));
+    expect(await logging('traefik')).toEqual([undefined]);
+  } finally { mock.mockRestore(); }
+  mock = await quietDocker('json-file');
+  try {
+    await refreshTraefikCompose(ctx);
+    expect(await logging('traefik')).toEqual([limit]);
+    await renderApp(ctx, await loadManifest(ctx.p('catalog'), 'testprivate'));
+    expect(new Set((await logging('testprivate')).map(value => JSON.stringify(value)))).toEqual(new Set([JSON.stringify(limit)]));
+  } finally { mock.mockRestore(); }
+});
 
 test('a private route is served on the loopback entrypoint by path, even with public TLS ingress', async () => {
   const ctx = await manager();
