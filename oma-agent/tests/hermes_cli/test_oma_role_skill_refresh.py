@@ -58,11 +58,12 @@ def test_refresh_leaves_a_copy_whose_skill_left_the_bundle(bundle, capsys):
 
 
 def test_refresh_skips_a_busy_campaign(bundle, capsys):
+    from hermes_cli.oma_campaigns.install import _install_lock
     from hermes_cli.oma_campaigns.sync import refresh_role_skills
 
     home, source, _, lead = _installed(bundle, capsys)
-    (source / "campaigns/.install-lock").mkdir()
-    result = refresh_role_skills(home)
+    with _install_lock(source / "campaigns/demo/config.yaml"):
+        result = refresh_role_skills(home)
     assert result["updated"] == {} and "demo" in result["skipped"]
     assert (lead / "shared/SKILL.md").read_text(encoding="utf-8").endswith("Contents.\n")
 
