@@ -269,6 +269,21 @@ def test_a_profile_change_is_approved_like_a_post_and_the_owner_makes_it(bundle,
     assert [card for card in _cards() if card.assignee == PUBLISHER] == []
 
 
+@pytest.mark.parametrize("platform", ["x", "linkedin"])
+def test_a_profile_link_fits_the_platforms_field(platform):
+    def draft(link):
+        return {**_profile(), "platform": platform, "content": {"text": "Adds the link.", "fields": [
+            {"label": "Bio", "value": "Open-source AI decks. " * 6}, {"label": "Website", "value": link}]}}
+
+    tags = "utm_campaign=founder-posts&utm_content=profile"
+    long = f"https://presenton.ai/?utm_source={platform}&utm_medium=founder-social&{tags}"
+    for link in (long, long.removeprefix("https://")[:101].ljust(101, "x")):
+        with pytest.raises(ValueError, match="at most 100 characters"):
+            publications._prepare_draft(draft(link))
+    for link in (f"https://presenton.ai/?utm_source={platform}&{tags}", "https://presenton.ai/".ljust(100, "x")):
+        publications._prepare_draft(draft(link))
+
+
 def test_a_profile_change_has_no_time_to_miss(bundle, clock):
     # The owner makes it themselves, so a day in Approvals never asks them to pick a new time first.
     home = _campaign(bundle)

@@ -172,7 +172,8 @@ The campaign's monitoring plan needs these measures (the metric names are fixed,
 A measure that no connected tool can give goes under the plan's gaps; the review then says it is not measured. Never ask the founder for page admin rights, organization analytics or any other access to fill a gap: use what is connected, then the paid read API, then record the gap.
 
 - In order: signups (tracked links, and the signup form answer "How did you hear about us?"), then leads in the comments, then reach.
-- Tracked links: every link in a post or a first comment, and the website link on each profile in the campaign (one profile update for each platform, LinkedIn and X), carries `utm_source` (linkedin or x), `utm_medium=founder-social`, `utm_campaign=founder-posts` and `utm_content` (the publication id, or `profile`).
+- Tracked links: every link in a post or a first comment carries `utm_source` (linkedin or x), `utm_medium=founder-social`, `utm_campaign=founder-posts` and `utm_content` (the publication id).
+- Profile links: the website link on each profile in the campaign (one profile update for each platform, LinkedIn and X) is at most 100 characters, the whole address counted. It carries `utm_source`, `utm_campaign=founder-posts` and `utm_content=profile`, without `utm_medium`: `https://precertly.site/?utm_source=x&utm_campaign=founder-posts&utm_content=profile`. If that is still over 100, use the plain address and note in the review that profile visits are not counted.
 - Reach: each post's result (reactions, comments, reposts, saves) divided by the median of the account's last 20 earlier posts. A post needs 5 earlier posts with numbers before it gets a ratio.
 - Verdicts, by platform and job, over the last 4 weeks:
   - `more`: 3 or more signups, or 3 posts with numbers and a median ratio of 1.5 or more;
