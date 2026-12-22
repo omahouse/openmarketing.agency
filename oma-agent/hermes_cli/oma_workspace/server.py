@@ -1077,7 +1077,7 @@ def campaign_configuration(source):
     }
 
 
-# Publishing settings saved with the mode: the campaigns command that saves each, and its values. Replies sent without
+# Publishing settings saved with the mode: the mode command's option for each, and its values. Replies sent without
 # review apply in approve mode only; a CAPTCHA either opens the live tab in Approvals or waits for one question at the end.
 _PUBLISHING = {"replies": ("replies", ("approve", "auto")), "captchas": ("captcha-directories", ("ask", "skip")),
                "badges": ("badge-directories", ("github", "owner", "skip"))}
@@ -1091,14 +1091,16 @@ def update_campaign_mode(root, campaign_id, update):
     with editable_record(root, "campaigns", campaign_id) as (record, source, _):
         if update["revision"] != sha256(source).hexdigest():
             raise WorkspaceError(409, "This campaign changed. Reload its settings and try again.")
-        command = [sys.executable, "-m", "hermes_cli.oma_campaigns", "mode", campaign_id, update["mode"]]
+        # One command, so the mode is never saved without the settings chosen with it.
+        command = [sys.executable, "-m", "hermes_cli.oma_campaigns", "mode", campaign_id, update["mode"],
+                   *(f"--{_PUBLISHING[name][0]}={update[name]}" for name in sorted(update.keys() & _PUBLISHING.keys()))]
         try:
             run_campaign_command(root, command, {})
-            for name in sorted(update.keys() & _PUBLISHING.keys()):
-                run_campaign_command(root, [sys.executable, "-m", "hermes_cli.oma_campaigns", _PUBLISHING[name][0],
-                                            campaign_id, update[name]], {})
         except subprocess.CalledProcessError:
-            raise WorkspaceError(412, "Could not change the campaign mode. Check that the campaign is stopped.") from None
+            if read_file(record)[0] == source:
+                raise WorkspaceError(412, "Could not change the campaign mode. Check that the campaign is stopped.") from None
+            # Saved, but the work that follows it failed: parking schedules or queuing listings again.
+            raise WorkspaceError(503, "Could not confirm the campaign mode. Reload its settings.") from None
         except subprocess.TimeoutExpired:
             raise WorkspaceError(503, "Could not confirm the campaign mode. Reload its settings.") from None
         return campaign_configuration(read_file(record)[0])
