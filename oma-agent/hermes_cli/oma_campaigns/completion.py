@@ -2,13 +2,33 @@
 
 import sqlite3
 
+from hermes_constants import get_default_hermes_root
 from hermes_cli import kanban_db
 from hermes_cli.oma_campaigns.block_triage import TRIAGE_AUTHOR
 from hermes_cli.oma_campaigns.board_team import board_team
 from hermes_cli.oma_campaigns.plan_flow_card import queue_flow_card
+from hermes_cli.oma_campaigns.storage import connect_campaign_data
 
 _FOLLOW_UP_AUTHOR = "oma-completion-follow-up"
 _HANDOFF_AUTHORS = {_FOLLOW_UP_AUTHOR, "oma-completion-review", TRIAGE_AUTHOR}
+
+
+def unsent_delivery(conn: sqlite3.Connection, task: kanban_db.Task | None) -> bool:
+    """Whether *task* is the open delivery card of an approved publication that no run has claimed. Only that card
+    sends it, so completing the card would leave the publication approved and unsent for good. One whose last try stopped
+    on an error is not meant: closing its card makes that error final (``publication_retry.block_unblocked_errors``)."""
+    if task is None or task.created_by != "oma-publications" or task.status in ("done", "archived"):
+        return False
+    team = board_team(conn)
+    if team is None:
+        return False
+    try:
+        with connect_campaign_data(get_default_hermes_root() / "oma" / "campaigns" / team.record["id"]) as data:
+            return data is not None and data.execute(
+                "SELECT 1 FROM publications WHERE task_id = ? AND status = 'approved' AND result IS NULL", (task.id,),
+            ).fetchone() is not None
+    except (OSError, ValueError, sqlite3.Error):
+        return False  # campaign data OMA can't read right now never keeps a card open
 
 
 def queue_completion_follow_up(conn: sqlite3.Connection, task_id: str) -> None:

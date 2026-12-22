@@ -2554,6 +2554,7 @@ def workspace_task_detail(home, slug, task_id):
 def operate_workspace_task(conn, task, action, author):
     """The owner's Stop, Mark done and Archive buttons, through the board's own transitions."""
     from hermes_cli import kanban_db
+    from hermes_cli.oma_campaigns.completion import unsent_delivery
 
     task_id = task.id
     if action == "stop":
@@ -2569,6 +2570,10 @@ def operate_workspace_task(conn, task, action, author):
             raise WorkspaceError(409, "This task can't be marked done from its current status.")
         if task.status == "todo":
             raise WorkspaceError(409, "This task still waits on other tasks. Finish or archive those first.")
+        if unsent_delivery(conn, task):
+            raise WorkspaceError(409, "This task sends an approved post or listing that hasn't gone out, and nothing "
+                                      "else would send it. To stop it, cancel it in Approvals, or tell the publisher "
+                                      "on this task not to send it.")
         try:
             done = kanban_db.complete_task(conn, task_id, result=f"Marked done from the Console by {author}.", force=True)
         except ValueError as error:

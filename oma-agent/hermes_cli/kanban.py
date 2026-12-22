@@ -921,9 +921,14 @@ def _cmd_complete(args: argparse.Namespace) -> int:
     metadata, rc = _parse_metadata_flag(raw_meta)
     if rc:
         return rc
+    from hermes_cli.oma_campaigns.completion import unsent_delivery
     fail_msg: dict[str, str] = {}
     with kbc.connect_closing() as conn:
         def op(tid):
+            if unsent_delivery(conn, kb.get_task(conn, tid)):
+                fail_msg[tid] = (f"cannot complete {tid}: it sends an approved post or listing that hasn't gone out, "
+                                 f"and nothing else would send it. To stop it, cancel it in Approvals.")
+                return False
             gate_err = _goal_gate_error(
                 conn, tid, (summary or args.result or "").strip(), "completion",
                 "Re-scope with kanban edit, or record the block with kanban block instead of completing.",
