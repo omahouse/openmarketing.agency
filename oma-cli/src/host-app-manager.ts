@@ -200,7 +200,7 @@ const opaqueId = () => randomBytes(16).toString('hex');
 
 /** Capabilities are process-local and belong to this listener's single configured backend. */
 export function serveHostAppManager({ port, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance,
-  consolePolicy, incidentReader, incidentRecovery, afterInstall, now = () => performance.now() }: {
+  analytics, consolePolicy, incidentReader, incidentRecovery, afterInstall, now = () => performance.now() }: {
   port: number; operatorKey: string; inventoryKey: string; provisionKey?: string; adapter: AppManagerBackend; now?: () => number;
   /** Runs after each install, before the operation reports success: it gives the app its public address. Never fails the install. */
   afterInstall?: (appId: string) => Promise<unknown>;
@@ -208,6 +208,8 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
   consoleDomain?: ConsoleDomainControl;
   hosting?: import('./hosting-settings').HostingSettingsControl;
   maintenance?: MaintenanceControl;
+  /** Product analytics for this installation: on or off, and the installation's anonymous ID. */
+  analytics?: import('./product-analytics').AnalyticsControl;
   consolePolicy?: () => ConsoleEditPolicy;
   incidentReader?: { key: string; journal: IncidentReader };
   incidentRecovery?: { key: string; recover(id: string, ticket: string): Promise<CatalogRecoveryStatus> };
@@ -537,6 +539,16 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
           if (!only(input, ['enabled']) || typeof input.enabled !== 'boolean') throw new AppBridgeError('invalid');
           if (closing) throw new AppBridgeError('unavailable');
           return reply(await maintenance.set(input.enabled));
+        }
+        throw new AppBridgeError('missing');
+      }
+      if (pathname === '/analytics' && analytics && canWrite) {
+        if (request.method === 'GET') return reply(await bounded(() => analytics.status()));
+        if (request.method === 'POST') {
+          const input = await parseJson(request, 256);
+          if (!only(input, ['enabled']) || typeof input.enabled !== 'boolean') throw new AppBridgeError('invalid');
+          if (closing) throw new AppBridgeError('unavailable');
+          return reply(await analytics.set(input.enabled));
         }
         throw new AppBridgeError('missing');
       }
