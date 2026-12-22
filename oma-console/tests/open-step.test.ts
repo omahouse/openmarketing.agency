@@ -325,6 +325,12 @@ test("Calendar names the open step on a week with nothing at all in it, and read
     assert.match(html, new RegExp(`<span class="ds-next-step"><span>Your posts and emails will show here on the day they go out\\.</span>`
       + `${toStep(rules)}[^]*?</span><section class="cal-board"`));
   });
+  await t.test("a week with only a planned post, which shows as Planning", async (t) => {
+    const { html, readFor } = await calendarPage(t, month([], { planned: [{ ...planned, status: "draft", kind: "post", platform: "linkedin",
+      title: "", excerpt: "", approvalSource: null, scheduleEditable: true, planned: true }] }), rules);
+    assert.deepEqual(readFor, []);
+    assert.match(html, /class="cal-card" data-status="planning"[^]*?<strong>LinkedIn post<\/strong>/);
+  });
   await t.test("an empty week and no step open", async (t) => {
     const { html, readFor } = await calendarPage(t, month([]), null);
     assert.deepEqual(readFor, ["owner"]);

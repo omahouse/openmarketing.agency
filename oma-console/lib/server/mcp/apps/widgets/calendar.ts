@@ -500,7 +500,7 @@ body { padding: 12px; }
     O.render();
     O.callTool("schedule_publication", {
       campaign_id: item.campaignId, publication_id: item.id, revision: item.revision,
-      schedule_version: O.num(item.scheduleVersion) || 0, status: item.status, scheduled_at: at
+      schedule_version: O.num(item.scheduleVersion) || 0, status: item.planned ? "planned" : item.status, scheduled_at: at
     }).then(function (answer) {
       saving[key] = false;
       edits[key] = undefined;
@@ -567,7 +567,7 @@ body { padding: 12px; }
     var reason = str(item.blockedReason) || str(item.error) || (O.isObject(item.blocked) ? str(item.blocked.error) : "");
     var detail = delivery && delivery.detail && reason && delivery.detail.indexOf(reason) === 0 ? delivery.detail.slice(reason.length).trim() : delivery && delivery.detail;
     var approval = item.status !== "draft" ? O.consoleLink("/approvals/" + encodeURIComponent(str(item.campaignId)) + "/" + encodeURIComponent(str(item.id))) : "";
-    var about = "About the " + (st === "blocker" ? "blocked " : "") + destinationLabel(item) + " “" + headline(item) + "” in " + str(item.campaignName) + " (publication " + str(item.id) + "): ";
+    var about = "About the " + (st === "blocker" ? "blocked " : "") + destinationLabel(item) + " “" + headline(item) + "” in " + str(item.campaignName) + " (" + (item.planned ? "planned post " : "publication ") + str(item.id) + "): ";
     var note = notes[key];
 
     var more = [
@@ -714,7 +714,7 @@ body { padding: 12px; }
 
   O.start("calendar", function (view) {
     var data = O.isObject(view.data) ? view.data : {};
-    var items = list(data.publications).filter(O.isObject);
+    var items = list(data.publications).concat(list(data.planned)).filter(O.isObject);
     var f = formats(), zone = f.zone;
     var days = weekDays(data);
     var names = days.map(dayName);

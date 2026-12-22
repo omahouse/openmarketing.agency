@@ -75,7 +75,7 @@ For `read_campaign_progress`, the campaign's Tasks: status tiles that filter the
 
 ### Calendar
 
-`widgets/calendar.ts`. The Calendar's week board: seven days on an hour grid, each publication as a card at its time with its campaign's colour, platform tile and status, and what has no time yet below it. The status row filters the board. The chevrons and **This week** call `read_publication_calendar` again with `week`.
+`widgets/calendar.ts`. The Calendar's week board: seven days on an hour grid, each publication as a card at its time with its campaign's colour, platform tile and status, and what has no time yet below it. Planned posts, which have no content yet, show as **Planning**. The status row filters the board. The chevrons and **This week** call `read_publication_calendar` again with `week`.
 
 <Screenshot src="/images/mcp-apps/calendar.webp" alt="Calendar widget: a week board with publications placed by time and coloured by campaign" width={752} height={896} />
 

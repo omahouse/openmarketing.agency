@@ -292,7 +292,7 @@ def test_the_watchers_job_never_reaches_a_model(home):
     assert early[0] is False and prompt is None
 
 
-def test_only_the_campaign_review_gets_steps_and_learns_on_its_first_fire_each_day(home):
+def test_only_the_campaign_review_gets_steps_and_learns_and_plans_on_its_first_fire_each_day(home):
     from datetime import UTC, datetime, timedelta
 
     from cron.scheduler_prompt import _build_job_prompt
@@ -301,13 +301,14 @@ def test_only_the_campaign_review_gets_steps_and_learns_on_its_first_fire_each_d
     from hermes_cli.oma_campaigns.learning import (
         LEARN_STEP, claim_daily_learning, last_learned_at, learn_step,
     )
+    from hermes_cli.oma_campaigns.planned_posts import PLAN_STEP
 
     orchestrator, publisher = home / "profiles/news__orchestrator", home / "profiles/news__publisher"
     publisher.mkdir()
     review = {"id": "oma-1", "oma_job_id": "campaign-review", "name": "Review", "prompt": "Review new evidence."}
     early, extra = managed_job_result(review, review["id"], "Review", None, None, orchestrator, "SILENT")
     # The first learning starts from the kickoff; OMA records when it ran.
-    assert early is None and extra == f"{RECHECK_STEP}\n\n{learn_step(None)}"
+    assert early is None and extra == f"{RECHECK_STEP}\n\n{learn_step(None)}\n\n{PLAN_STEP}"
     built = _build_job_prompt(review, extra_prompt=extra)
     assert "Review new evidence." in built and RECHECK_STEP in built and LEARN_STEP in built
     assert "state-save" not in built  # Nobody writes the campaign's state; OMA reads it live.

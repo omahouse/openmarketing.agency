@@ -6,8 +6,9 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { boardStatus } from "../app/(console)/(workspace)/calendar/calendar-board";
 import { calendarGrid, miniMonth, monthParam, shiftMonth, shiftWeek, weekGrid, weekParam } from "../app/(console)/(workspace)/calendar/calendar-range";
-import { changeCampaignPublicationSchedule, loadPublicationCalendar } from "../lib/server/agent-publications";
+import { changeCampaignPublicationSchedule, loadPublicationCalendar, updatePlannedPost } from "../lib/server/agent-publications";
 
 test("the week view shows seven days from the picked day and reads a day either side", () => {
   // 2035-01-10 is a Wednesday: picking it shows Wednesday the 10th to Tuesday the 16th.
@@ -72,10 +73,16 @@ test("loads calendar publications and reschedules a draft", async (t) => {
           url: "https://www.verifiedtools.info/preview/244c", scheduled_at: null, calendar_at: "2035-01-02T09:10:00+00:00",
           calendar_basis: "published", listing_state: "sent" },
         { ...base, id: "not-an-id" },
-      ] }));
+      ], planned_posts: [{ campaign_id: "demo", campaign_name: "Demo", id: "e".repeat(32), version: 3, kind: "post",
+        platform: "linkedin", account: null, topic: null, go_live_at: "2035-01-12T03:45:00+00:00", plan_at: "2035-01-11T03:45:00+00:00" }] }));
       return;
     }
     const payload = JSON.parse(body);
+    if (request.url?.endsWith("/update")) {
+      response.end(JSON.stringify({ id: "e".repeat(32), version: payload.version + 1, go_live_at: payload.go_live_at,
+        plan_at: "2035-01-12T10:00:00+00:00", platform: "linkedin", topic: null }));
+      return;
+    }
     response.end(JSON.stringify({ id: "b".repeat(32), revision: 1, status: "draft", scheduled_at: payload.scheduled_at,
       schedule_version: payload.schedule_version + 1, kind: "post", content: { text: "Hello" } }));
   });
@@ -101,6 +108,16 @@ test("loads calendar publications and reschedules a draft", async (t) => {
   assert.equal("listingState" in published, false);
   assert.equal(calls[0].path, "/workspace/calendar?start=2034-12-29T00%3A00%3A00.000Z&end=2035-02-11T00%3A00%3A00.000Z&campaign=demo");
   await assert.rejects(loadPublicationCalendar({ start: "yesterday", end: "today" }), /valid calendar range/);
+
+  // A planned post comes apart from the publications and shows as Planning, with the time the owner can move.
+  const [planned] = calendar.planned ?? [];
+  assert.equal(calendar.publications.some(({ id }) => id === planned.id), false);
+  assert.equal(boardStatus(planned), "planning");
+  assert.deepEqual([planned.at, planned.scheduleVersion, planned.scheduleEditable], ["2035-01-12T03:45:00+00:00", 3, true]);
+  assert.equal((await updatePlannedPost("demo", planned.id, 3, { go_live_at: "2035-01-13T10:00:00Z" })).version, 4);
+  assert.deepEqual(calls.at(-1), { method: "POST", path: `/workspace/campaigns/demo/planned-posts/${planned.id}/update`,
+    body: { version: 3, go_live_at: "2035-01-13T10:00:00Z" } });
+  await assert.rejects(updatePlannedPost("demo", planned.id, 3, { go_live_at: "tomorrow" }), /valid time/);
 
   const moved = await changeCampaignPublicationSchedule("demo", "b".repeat(32),
     { revision: 1, schedule_version: 1, status: "draft", scheduled_at: "2035-01-20T10:00:00Z" });

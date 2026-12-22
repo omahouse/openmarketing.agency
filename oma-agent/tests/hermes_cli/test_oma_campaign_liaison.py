@@ -115,7 +115,8 @@ def test_drafts_unknown_and_malformed_ids_are_refused(campaigns, capsys, campaig
     assert code == 1 and error.startswith("OMA campaigns:")
 
 
-LEAD_SKILLS = ("oma-campaign-comms", "oma-campaign-learning", "oma-activity-watchers", "oma-campaign-analytics")
+LEAD_SKILLS = ("oma-campaign-comms", "oma-campaign-learning", "oma-activity-watchers", "oma-campaign-analytics",
+               "oma-campaign-planning")
 
 
 def _view(monkeypatch, home, profile, name):
@@ -141,6 +142,7 @@ def test_install_gives_only_the_team_lead_the_learning_and_comms_skills(campaign
     # Watchers and analytics are the team lead's to tune whenever it decides to.
     assert "activity-watcher-save" in _view(monkeypatch, home, "demo__orchestrator", "oma-activity-watchers")["content"]
     assert "analytics-refresh" in _view(monkeypatch, home, "demo__orchestrator", "oma-campaign-analytics")["content"]
+    assert "planned-posts-add" in _view(monkeypatch, home, "demo__orchestrator", "oma-campaign-planning")["content"]
     for profile in ("demo__worker", "demo__publisher", "maintenance"):
         for name in LEAD_SKILLS:
             assert not _view(monkeypatch, home, profile, name)["success"]

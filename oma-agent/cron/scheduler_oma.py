@@ -4,8 +4,9 @@
   collectors instead of a model turn; until there are any, the analyst's managed turn collects by hand.
 - The activity watchers job (orchestrator profile): runs the tested activity watchers and never reaches a model.
 - The orchestrator's own scheduled jobs: only the campaign review (at least daily) gets steps. Every fire re-checks
-  blocked cards whose blocker may have gone; the first fire of each UTC day also learns (``LEARN_STEP``), so a review
-  that runs many times a day still learns once. Added per fire, so stored jobs and authored prompts never change.
+  blocked cards whose blocker may have gone; the first fire of each UTC day also learns (``LEARN_STEP``) and plans the
+  posts of the next days (``PLAN_STEP``), so a review that runs many times a day still does both
+  once. Added per fire, so stored jobs and authored prompts never change.
 """
 
 from datetime import UTC, datetime
@@ -37,12 +38,13 @@ def _todays_learn_step(home: Path) -> str | None:
 
 def _with_review_steps(job: dict, home: Path, extra_prompt: Optional[str]) -> Optional[str]:
     from hermes_cli.oma_campaigns.block_triage import RECHECK_STEP
+    from hermes_cli.oma_campaigns.planned_posts import PLAN_STEP
     from hermes_cli.oma_campaigns.watchers_cron import orchestrator_profile
 
     if job.get("oma_job_id") != _REVIEW_JOB or not orchestrator_profile(home):
         return extra_prompt
     learn = _todays_learn_step(home)
-    steps = "\n\n".join([RECHECK_STEP, *([learn] if learn else [])])
+    steps = "\n\n".join([RECHECK_STEP, *([learn, PLAN_STEP] if learn else [])])
     return f"{extra_prompt}\n\n{steps}" if extra_prompt else steps
 
 

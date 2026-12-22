@@ -45,7 +45,7 @@ export function CalendarSchedule({ publication, zone, formId, format, onChange }
   /** Whether the field now differs from the saved time. */
   onChange?: (changed: boolean) => void;
 }) {
-  const { campaignId, id, revision, status, scheduledAt, scheduleVersion } = publication;
+  const { campaignId, id, revision, status, scheduledAt, scheduleVersion, planned } = publication;
   const saved = scheduledAt ? localInput(new Date(scheduledAt)) : "";
   const [localTime, setLocalTime] = useState(saved);
   const [inputError, setInputError] = useState("");
@@ -63,7 +63,7 @@ export function CalendarSchedule({ publication, zone, formId, format, onChange }
     <input type="hidden" name="operation" value="schedule" />
     <input type="hidden" name="revision" value={revision} />
     <input type="hidden" name="schedule_version" value={scheduleVersion} />
-    <input type="hidden" name="status" value={status} />
+    <input type="hidden" name="status" value={planned ? "planned" : status} />
     <WhenField value={localTime} format={format} disabled={pending}
       label={`${scheduledAt ? "Move release time" : "Set release time"} (${zone})`}
       onChange={(value) => { setLocalTime(value); onChange?.(value !== saved); }} />

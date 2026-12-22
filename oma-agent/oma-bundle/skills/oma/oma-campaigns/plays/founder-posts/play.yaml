@@ -1,5 +1,5 @@
 id: founder-posts
-version: 23
+version: 24
 name: Founder Posts on LinkedIn and X
 summary: Turn the founder's weekly material (what shipped, a number, a story, an opinion) into posts in the founder's own voice on LinkedIn and X, approved under the campaign's OMA approval mode and published through OMA. Answer the comments in the first hours, bring leads to the founder, and count signups each week.
 ideas: [43, 51, 52]
@@ -9,10 +9,10 @@ fits:
   product_types: [saas, devtool, b2b]
   stages: [launch, early, growth]
   best_when:
-    - The founder gives 5 minutes a week to the intake and about 10 minutes to one approval sitting.
+    - The founder gives 5 minutes a week to the intake and a few minutes a day to approving the next day's posts.
     - "The product ships often, or the founder has numbers, customer moments and opinions to share."
   avoid_when:
-    - Nobody can approve posts in the founder's name, one by one, as a weekly set or as a standing approval.
+    - Nobody can approve posts in the founder's name, one by one, a day at a time or as a standing approval.
     - The founder will not post in their own name; a company page alone is not this play.
 
 outcome: "{audience} know {founder} and {brand} from posts on {platforms} and go on to {conversion}."
@@ -30,8 +30,8 @@ tools: [document_render]
 
 roster:
   - role: orchestrator
-    does: Runs the founder's weekly intake, turns it into the week's plan (each post with its account, function, job, angle, material and go-live time), sends the comments on its "New activity" cards to the writer, and runs the Monday review with the weekly-review function on the results the analyst saved. Changes the plan only by the review's verdicts.
-    per_run: The week's plan with one row for each post (account, function and version, job, angle, material ids, go-live time), or the Monday review (three lines for the founder, the tables, and the plan changes from its verdicts).
+    does: Runs the founder's weekly intake, reserves the posts of the next 3 days, plans each one a day before it goes live (account, function, job, angle, material and go-live time), sends the comments on its "New activity" cards to the writer, and runs the Monday review with the weekly-review function on the results the analyst saved. Changes the plan only by the review's verdicts.
+    per_run: "The next 3 days' posts reserved, one row for each post on the planning card (account, function and version, job, angle, material ids, go-live time), or the Monday review (three lines for the founder, the tables, and the plan changes from its verdicts)."
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [linkedin, x, analytics]
     untrusted_input: true
@@ -133,15 +133,15 @@ slots:
   - {id: signup_tracking, required: false, source: user, ask: "Where signups are counted (analytics or the product database), and does the signup form ask 'How did you hear about us?'"}
 
 kickoff:
-  - {owner: orchestrator, task: "Read the founder's own posts as voice samples, ask the first intake on one founder card (rules: The intake), and plan the first week without waiting for it."}
+  - {owner: orchestrator, task: "Read the founder's own posts as voice samples, ask the first intake on one founder card (rules: The intake), and plan the first posts without waiting for it."}
   - {owner: orchestrator, task: "Set up tracked links: make the profile links with tracking parameters, check that signups keep them, and save each one as a profile update (channels/README.md, The profile change), one for each platform. Find how the comments and post numbers are read (the connected account, else the paid read API) and record it; never make a card that asks the founder for more access."}
-  - {owner: writer, task: "Write the first week's posts with the pinned functions and save them for approval."}
-  - {owner: designer, task: "Make the images or videos that the first week's plan rows ask for, if any (rules, Images and video)."}
+  - {owner: writer, task: "Write the first planned posts with the pinned functions and save them for approval."}
+  - {owner: designer, task: "Make the images or videos that the first plan rows ask for, if any (rules, Images and video)."}
 
 plan:
-  - Collect 5 to 10 voice samples and the first intake from the founder, then plan week one.
-  - Publish week one's posts after the founder approves them in one sitting, or under a standing approval.
-  - "Each week: intake, plan, drafts with gates, approval under the campaign's mode, posts at their planned times. A post can carry an image or a short video when it makes the post clearer."
+  - Collect 5 to 10 voice samples and the first intake from the founder, then plan the first posts.
+  - Publish the first posts after the founder approves them, a day before each goes live, or under a standing approval.
+  - "Each week: the intake. Each day: the next day's posts planned, drafted with gates, approved under the campaign's mode, and posted at their planned times. A post can carry an image or a short video when it makes the post clearer."
   - "Comments on a post under 72 hours old reach the comment desk from the activity watchers within minutes, and a daily check catches any they missed; the desk answers them and brings leads and hard questions to the founder."
   - "Each Monday: three lines to the founder (signups, leads, the best post, one change); the plan changes only by the review's verdicts."
 

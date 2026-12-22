@@ -292,6 +292,7 @@ class _KanbanDispatcher:
             # dispatch_once runs off-turn, where get_secret fails closed (#151126).
             with _default_profile_secret_scope(), _kb.pin_first_board_resolution():
                 conn = _kbc().connect(board=slug)
+                self._queue_due_planning(conn, slug)
                 return _kbd().dispatch_once(conn, board=slug, **kwargs)
         except Exception as exc:
             if self.is_corrupt_board_db_error(exc):
@@ -311,6 +312,16 @@ class _KanbanDispatcher:
             if conn is not None:
                 with contextlib.suppress(Exception):
                     conn.close()
+
+    @staticmethod
+    def _queue_due_planning(conn, slug: str) -> None:
+        """Queue an OMA campaign's card for its planned posts that are due. A campaign record that can't be read
+        must not stop its board's dispatch; the next tick tries again."""
+        from hermes_cli.oma_campaigns.planned_posts import queue_due_planning
+        try:
+            queue_due_planning(conn)
+        except (OSError, ValueError, sqlite3.Error):
+            logger.warning("kanban dispatcher: could not queue due planning on board %s", slug, exc_info=True)
 
     def tick_once(self) -> list[tuple[str, Optional[object]]]:
         """Run one dispatch_once per board. Returns (slug, result) pairs."""
