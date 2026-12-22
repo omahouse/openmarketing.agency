@@ -157,7 +157,7 @@ Names starting with `$` are PostHog's own; `posthog-js` sends them. The rest are
 
 - **cli:** the command or supervisor runs from a source checkout.
 - **agent:** the agent's release name starts with `dev`, or it runs from source.
-- **console:** the Console's `OMA_ENVIRONMENT` is anything but `production`.
+- **console:** the Console isn't a released image (it has no `OMA_VERSION`), or its `OMA_ENVIRONMENT` isn't `production`.
 - **docs, landing:** the page is open on `localhost`, `127.0.0.1` or `[::1]`.
 
 ## CLI events
@@ -184,7 +184,7 @@ Sent when a counted command ends, whether it worked or not.
 | --- | --- | --- |
 | `command` | string | One of the commands below |
 | `subcommand` | string or null | The next word, only if it is one listed below. Any other word is sent as `null`, never as typed |
-| `outcome` | `success` or `failure` | Whether the command failed. The error message is not sent |
+| `outcome` | `success`, `failure` or `stopped` | How the command ended; `stopped` is Ctrl+C. The error message is not sent |
 | `duration_ms` | integer | How long the command ran. For `dev` and `start --foreground` that is how long the stack stayed up |
 
 | Counted commands | Subcommands sent |

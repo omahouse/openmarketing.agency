@@ -106,6 +106,7 @@ test('a command event names the command and one known word, never other argument
     .toEqual({ command: 'hosting', subcommand: 'setup', outcome: 'failure', duration_ms: 5 });
   expect(commandEvent(['upgrade', '1.4.0'], 'success', 1)?.properties?.subcommand).toBeNull();
   expect(commandEvent(['register', 'owner@brand.example'], 'success', 1)?.properties?.subcommand).toBeNull();
+  expect(commandEvent(['dev', 'oma-agent:dev'], 'stopped', 9)?.properties).toMatchObject({ command: 'dev', outcome: 'stopped' });
   expect(commandEvent(['start', '--help'], 'success', 1)).toBeNull();
   expect(commandEvent(['_agent-supervisor', 'x'], 'success', 1)).toBeNull();
   expect(commandEvent(['analytics', 'disable'], 'success', 1)).toBeNull();
