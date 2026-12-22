@@ -26,12 +26,14 @@ import sys
 from secrets import token_hex
 
 from hermes_constants import get_default_hermes_root, get_hermes_home
+from utils.files import atomic_write_text
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MAX_FILES = 500
 MAX_FILE_SIZE = 10 * 1024 * 1024  # Fits one Console workspace response once base64-encoded.
 MAX_TOTAL_SIZE = 50 * 1024 * 1024
 MAX_VERSIONS = 200
+HIGHEST = ".highest-versions"  # In a campaign's folder: the highest deleted version of each asset.
 META = "preview.json"
 _PART = re.compile(r"[^\\:#?%\x00-\x1f\x7f]+")
 
@@ -66,6 +68,23 @@ def _versions(directory: Path) -> list[int]:
     except FileNotFoundError:
         return []
     return sorted(int(name[1:]) for name in names if re.fullmatch(r"v[1-9][0-9]{0,5}", name))
+
+
+def _highest_deleted(directory: Path) -> int:
+    """The highest version of this asset that was deleted. It stays beside the asset's folder, which goes with its last
+    version, so a number that a draft was approved with never names another file."""
+    try:
+        return int((directory.parent / HIGHEST / directory.name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+
+
+def _keep_highest(directory: Path) -> None:
+    """Remember this asset's highest version before one of its versions is deleted."""
+    highest = max([*_versions(directory), _highest_deleted(directory)], default=0)
+    kept = directory.parent / HIGHEST
+    kept.mkdir(exist_ok=True, mode=0o700)
+    atomic_write_text(kept / directory.name, f"{highest}\n")
 
 
 def _collect(source: Path) -> list[tuple[str, Path, int]]:
@@ -126,7 +145,8 @@ def publish(campaign: str, name: str, source: Path, *, title: str = "", entry: s
             versions = _versions(directory)
             if len(versions) >= MAX_VERSIONS:
                 raise PreviewError(422, f"{name} already has {MAX_VERSIONS} versions; publish under a new name.")
-            version = (versions[-1] if versions else 0) + 1
+            # Read after the folder: a version deleted in between is remembered before it goes.
+            version = max(versions[-1] if versions else 0, _highest_deleted(directory)) + 1
             meta["version"] = version
             (stage / META).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
             try:
@@ -242,6 +262,7 @@ def delete(root: Path, campaign: str, name: str, version: int | None = None) -> 
         target = directory / f"v{version}"
     else:
         raise PreviewError(404, "This asset version is not available.")
+    _keep_highest(directory)
     trash = directory.parent / f".deleted-{token_hex(8)}"
     os.rename(target, trash)  # Gone from listings at once, even if removing the files takes a moment.
     shutil.rmtree(trash, ignore_errors=True)
