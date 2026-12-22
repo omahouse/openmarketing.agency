@@ -26,22 +26,22 @@ export const assetsWidget: WidgetSource = {
 .cas[data-tint="pink"] { --cas-on-a: #fbe3ef; --cas-on-b: #f5c8de; --cas-on-edge: #d97fa859; }
 .cas-top { display: flex; align-items: flex-start; gap: 16px; }
 .cas-head { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
-.cas-head h2 { margin: 0; color: light-dark(#14232e, #f2f2f2); font-size: 16px; font-weight: 600; line-height: 21px; }
-.cas-head p { margin: 0; color: light-dark(#6b7680, #a9b1b9); font-size: 13.5px; line-height: 19px; }
+.cas-head h2 { margin: 0; color: #14232e; font-size: 16px; font-weight: 600; line-height: 21px; }
+.cas-head p { margin: 0; color: #6b7680; font-size: 13.5px; line-height: 19px; }
 .cas .cas-link {
-  display: inline; padding: 0; border: 0; border-radius: 0; background: none; color: light-dark(#1f6f8b, #8ab4ff); font: inherit; cursor: pointer;
+  display: inline; padding: 0; border: 0; border-radius: 0; background: none; color: #1f6f8b; font: inherit; cursor: pointer;
 }
 .cas .cas-link:hover:not(:disabled) { background: none; text-decoration: underline; }
 .al-select { position: relative; display: inline-flex; flex: none; align-items: center; margin-left: auto; }
 .cas .al-select select {
   height: 40px; max-width: 220px; padding: 0 38px 0 14px; border: 0; border-radius: 13px; -webkit-appearance: none; appearance: none;
-  background: #fff; color: #0a2530; color-scheme: light; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  background: #fff; color: #0a2530; font: inherit; font-size: 14px; font-weight: 600; text-overflow: ellipsis; cursor: pointer;
   box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 8px -4px rgba(10, 37, 48, 0.4), 0 0 0 1px rgba(10, 37, 48, 0.07);
 }
 .cas .al-select select:focus-visible { outline: 2px solid #0a6e7e; outline-offset: 2px; }
 .al-select svg { position: absolute; right: 12px; color: #56656b; pointer-events: none; }
-.cmp-problem { margin: 0; color: light-dark(#a33a1a, #ff9b9b); font-size: 14px; font-weight: 700; }
-.cas-library { display: flex; min-height: 420px; border: 1px solid #ece9e4; border-radius: 12px; background: #fff; color-scheme: light; }
+.cmp-problem { margin: 0; color: #a33a1a; font-size: 14px; font-weight: 700; }
+.cas-library { display: flex; min-height: 420px; border: 1px solid #ece9e4; border-radius: 12px; background: #fff; }
 .cas-types { display: flex; flex: none; flex-direction: column; gap: 2px; width: 166px; padding: 16px 12px 16px 20px; border-right: 1px solid #ece9e4; }
 .cas .cas-type-item {
   height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: #6b7680; font: inherit;
@@ -59,7 +59,7 @@ export const assetsWidget: WidgetSource = {
 .cas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .cas-grid > li { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cas .cas-card {
-  display: flex; flex: 1; flex-direction: column; width: 100%; height: 100%; padding: 0; overflow: hidden; border: 1px solid #ece9e4;
+  display: flex; flex: none; flex-direction: column; width: 100%; padding: 0; overflow: hidden; border: 1px solid #ece9e4;
   border-radius: 14px; background: #fff; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer;
   transition: translate 0.2s ease, box-shadow 0.2s ease;
   box-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a, inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
@@ -70,16 +70,16 @@ export const assetsWidget: WidgetSource = {
 .cas-pic { position: relative; display: block; flex: none; width: 100%; height: 168px; overflow: hidden; background: #f7f5f1; }
 .cas-type {
   position: absolute; top: 10px; left: 10px; padding: 3px 7px; border-radius: 999px; background: #ffffffe6; color: #14232e;
-  font-size: 12px; line-height: 16px;
+  font-size: 12px; line-height: 16px; box-shadow: 0 0 0 1px #14232e14;
 }
 .cas-body { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 10px 12px 12px; }
 .cas-body strong { overflow: hidden; color: #14232e; font-size: 13.5px; font-weight: 600; line-height: 19px; text-overflow: ellipsis; white-space: nowrap; }
 .cas-row { display: flex; align-items: center; gap: 8px; min-height: 20px; }
-.cas-status { padding: 2px 6px; border-radius: 6px; background: #f4f2ee; color: #6b7680; font-size: 11.5px; font-weight: 500; line-height: 16px; white-space: nowrap; }
-.cas-status[data-tone="done"] { background: #e3f2e7; color: #3f9a5c; }
-.cas-status[data-tone="wait"] { background: #fbf3e1; color: #9a6b0c; }
+.cas-status { padding: 2px 6px; border-radius: 6px; background: #f4f2ee; color: #5c6670; font-size: 11.5px; font-weight: 500; line-height: 16px; white-space: nowrap; }
+.cas-status[data-tone="done"] { background: #e3f2e7; color: #2d6e41; }
+.cas-status[data-tone="wait"] { background: #fbf3e1; color: #855b06; }
 .cas-status[data-tone="sch"] { background: #e8f0fb; color: #2a55c7; }
-.cas-date { margin-left: auto; color: #9aa3aa; font-size: 12px; line-height: 16px; white-space: nowrap; }
+.cas-date { margin-left: auto; color: #6b7680; font-size: 12px; line-height: 16px; white-space: nowrap; }
 .cas-note { padding: 0 4px; font-size: 12px; line-height: 16px; }
 
 /* The card pictures (previews.css), with the Assets tab's warm paper behind sheets, pages and scripts. */
@@ -92,7 +92,7 @@ export const assetsWidget: WidgetSource = {
 .al-ln { display: block; width: 100%; height: 5px; border-radius: 3px; background: #e7e2da; }
 .al-ln:nth-of-type(2) { width: 82%; }
 .al-ln[data-short] { width: 64%; }
-.al-th-email { justify-content: center; padding-top: 22px; background: #f7f5f1; }
+.al-th-email { justify-content: center; padding-top: 42px; background: #f7f5f1; }
 .al-sheet {
   position: relative; width: 84%; overflow: hidden; border-radius: 8px; background: #fff;
   box-shadow: 0 6px 16px -8px #1b1b2233, 0 0 0 1px #ece9e4;
@@ -105,11 +105,11 @@ export const assetsWidget: WidgetSource = {
   box-shadow: 0 6px 16px -8px #1b1b2233, 0 0 0 1px #ece9e4;
 }
 .al-note {
-  position: absolute; bottom: 10px; left: 50%; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
-  border-radius: 999px; background: rgba(255, 255, 255, 0.95); color: #56656b; font-size: 12px; font-weight: 600;
+  position: absolute; bottom: 10px; left: 50%; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px;
+  border-radius: 999px; background: rgba(255, 255, 255, 0.95); color: #56656b; font-size: 11px; font-weight: 600;
   white-space: nowrap; transform: translateX(-50%); box-shadow: 0 2px 6px -2px rgba(10, 37, 48, 0.35);
 }
-.al-th-page { display: block; padding: 30px 18px 0; background: #f7f5f1; }
+.al-th-page { display: block; padding: 42px 18px 0; background: #f7f5f1; }
 .al-win {
   display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 9px 9px 0 0; background: #fff;
   box-shadow: 0 10px 20px -10px rgba(10, 90, 110, 0.5);
@@ -118,7 +118,7 @@ export const assetsWidget: WidgetSource = {
 .al-bar i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #c3cacd; }
 .al-bar em {
   flex: 1; height: 11px; margin-left: 6px; padding: 0 6px; overflow: hidden; border-radius: 4px; background: #fff;
-  color: #8a969b; font-size: 7px; font-style: normal; line-height: 11px; white-space: nowrap;
+  color: #5f6b70; font-size: 7px; font-style: normal; line-height: 11px; white-space: nowrap;
 }
 .al-view { position: relative; flex: 1; }
 .al-th-video { flex-direction: column; justify-content: center; padding: 0 18px; color: #fff; background: #0a2530; }
@@ -128,13 +128,20 @@ export const assetsWidget: WidgetSource = {
   position: absolute; top: 50%; right: 26px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px;
   margin-top: -22px; border-radius: 50%; background: rgba(255, 255, 255, 0.95); color: #0a2530; box-shadow: 0 8px 16px -6px rgba(0, 0, 0, 0.6);
 }
-.al-th-image { align-items: flex-end; padding: 16px; color: #fff; background-color: #fff; }
+.al-th-image { align-items: flex-end; padding: 16px; color: #fff; background-color: #f7f5f1; }
 .al-th-image b { position: relative; max-width: 75%; font-size: 21px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
 @media (max-width: 720px) {
-  .cas-library { flex-direction: column; }
-  .cas-types { flex-direction: row; width: auto; overflow-x: auto; padding: 12px; border-right: 0; border-bottom: 1px solid #ece9e4; }
+  .cas-library { flex-direction: column; min-height: 0; }
+  .cas-types { flex-flow: row wrap; width: auto; padding: 12px; border-right: 0; border-bottom: 1px solid #ece9e4; }
   .cas .cas-type-item { flex: none; }
   .cas-pane { padding: 16px; }
+}
+@media (max-width: 520px) {
+  .cas-top { flex-direction: column; gap: 12px; }
+  .cas .al-select, .cas .al-select select { width: 100%; max-width: none; }
+  .cas-types { padding: 10px; }
+  .cas .cas-type-item { height: 34px; padding: 0 10px; }
+  .cas-pane { padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .cas .cas-card { transition: none; } .cas .cas-card:hover:not(:disabled) { translate: none; } }
 `,
