@@ -72,7 +72,7 @@ oma-agent-profiles:
   COMPOSIO_API_KEY:     # Profile credential for the optional Composio MCP integration.
 ```
 
-Provider and plugin credentials belong to Agent profiles, not `.oma/config.yaml`. The full range of provider and tool settings is documented in the [Agent environment reference](../oma-agent/website/docs/reference/environment-variables.md) and its [example env file](../oma-agent/.env.example).
+Provider and plugin credentials belong to Agent profiles, not `.oma/config.yaml`. The full range of provider and tool settings is documented in the [Agent environment reference](../oma-agent/apps/docs/content/en/reference/environment-variables.md) and its [example env file](../oma-agent/.env.example).
 
 ### External MCPs for campaigns
 

@@ -36,7 +36,7 @@ Most of `oma-agent/` is upstream Hermes. OMA's own work is concentrated in a few
 | `OMA_FORK_CHANGES.md` | How the fork's profiles, toolsets, skills, approvals and campaigns differ from upstream. |
 | `OMA_CAMPAIGN_ANALYTICS_API.md` | The campaign analytics routes on the Workspace API and the Console. |
 
-The upstream core is in `run_agent.py`, `agent/`, `model_tools.py`, `toolsets.py`, `tools/`, `gateway/`, `plugins/`, `cron/`, `cli.py` and `hermes_cli/`. Long-form developer docs for it are in `website/docs/developer-guide/`.
+The upstream core is in `run_agent.py`, `agent/`, `tools/`, `gateway/`, `plugins/`, `cron/`, `cli.py` and `hermes_cli/`. Long-form developer docs for it are in `apps/docs/content/en/developer-guide/`.
 
 ### Read the area's AGENTS.md first
 
@@ -47,7 +47,7 @@ The upstream core is in `run_agent.py`, `agent/`, `model_tools.py`, `toolsets.py
 | `run_agent.py`, `agent/` | `agent/AGENTS.md` |
 | `cli.py`, `hermes_cli/` | `hermes_cli/AGENTS.md` |
 | `gateway/` | `gateway/AGENTS.md` |
-| `tools/`, `toolsets.py`, `model_tools.py` | `tools/AGENTS.md` |
+| `tools/` | `tools/AGENTS.md` |
 | `plugins/` | `plugins/AGENTS.md` |
 | `tui_gateway/` | `tui_gateway/AGENTS.md` |
 | `skills/`, `optional-skills/` | `skills/AGENTS.md` |
@@ -96,7 +96,7 @@ source ./activate
 hermes --version
 ```
 
-`./activate` provisions and activates the environment. Inside it, `hermes` runs this checkout. `deactivate` restores your shell. `CONTRIBUTING.md` and `website/docs/reference/package-management.md` describe the environment in detail.
+`./activate` provisions and activates the environment. Inside it, `hermes` runs this checkout. `deactivate` restores your shell. `CONTRIBUTING.md` and `apps/docs/content/en/reference/package-management.md` describe the environment in detail.
 
 Tests need their own interpreter:
 

@@ -72,7 +72,7 @@ Select a configured channel and choose **Disconnect** to stop its connection in 
 
 1. Send `/newbot` to Telegram’s BotFather and follow its prompts to get a bot token. [BotFather](https://t.me/BotFather)
 2. Look up your numeric Telegram user ID and enter it in **Allowed Telegram user IDs** with the bot token. Separate multiple IDs with commas. [User ID lookup](https://t.me/userinfobot)
-3. Select **Connect Telegram**, wait for **Connected**, then open your bot in Telegram, select **Start**, and send a message. OMA connects using long polling by default. [Telegram setup](../oma-agent/website/docs/user-guide/messaging/telegram.md)
+3. Select **Connect Telegram**, wait for **Connected**, then open your bot in Telegram, select **Start**, and send a message. OMA connects using long polling by default. [Telegram setup](../oma-agent/apps/docs/content/en/user-guide/messaging/telegram.md)
 
 ### Link personal WhatsApp
 
@@ -107,7 +107,7 @@ Use a Discord server you own or can manage. If you need one, click **+** in Disc
 
 ### Connect Slack
 
-To get your Slack tokens, follow **Create a Slack app** in the OMA Slack setup guide. Once you have the `xapp-` and `xoxb-` tokens, follow the connection steps below. [Slack app creation steps](../oma-agent/website/docs/user-guide/messaging/slack.md#create-a-slack-app-and-get-tokens)
+To get your Slack tokens, follow **Create a Slack app** in the OMA Slack setup guide. Once you have the `xapp-` and `xoxb-` tokens, follow the connection steps below. [Slack app creation steps](../oma-agent/apps/docs/content/en/user-guide/messaging/slack.md#create-a-slack-app-and-get-tokens)
 
 1. In your Slack workspace, click your profile picture, then **Profile → More (⋯) → Copy member ID**.
 2. In OMA, open **Channels**, select **Slack** and enter the tokens from the same app in **App-Level Token (xapp-)** and **Bot User OAuth Token (xoxb-)**. Paste your ID into **Allowed Slack member IDs**. Select **Connect Slack**, wait up to 30 seconds, then select **Refresh status** and look for **Connected**.
@@ -160,7 +160,7 @@ gateway:
 - For draft previews and approvals or blocker replies, add the operator’s private chat as a destination with `allow_actions: true`. Use their ID from `/whoami` as `user_id`. In Telegram, use the same numeric ID as `chat_id`. In Discord, use the DM’s **Copy Channel ID** as `chat_id`. A private destination with `user_id` can open blocker details. Alert buttons, replies, and codes work in the configured chats that receive them.
 - Select a pending publication with `/approval review <campaign/publication>`, using the reference shown by `/approval`. Review the destination and content, and open the full OMA preview for attachments or longer drafts. Send the `/approval confirm <code>` command from the same chat within 10 minutes. A change to the revision or release time requires a new review.
 - `/blockers` groups tasks by board and shows a short reason for each. In an authorized private chat, use `/blockers show <board/task> [page]` for the full reason and comments. Use `/blockers reply <board/task> <message>` to add your input to a blocked task.
-- Alerts are checked about every 15 seconds. Existing open items can alert a newly configured destination. WhatsApp Business requires an open customer service window for these free-form messages. [WhatsApp Business delivery limits](../oma-agent/website/docs/user-guide/messaging/whatsapp-cloud.md#24-hour-conversation-window)
+- Alerts are checked about every 15 seconds. Existing open items can alert a newly configured destination. WhatsApp Business requires an open customer service window for these free-form messages. [WhatsApp Business delivery limits](../oma-agent/apps/docs/content/en/user-guide/messaging/whatsapp-cloud.md#24-hour-conversation-window)
 
 ## Campaign publishing and approvals
 
