@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { acquireLock } from '../src/app-manager/core/lock';
@@ -41,6 +41,8 @@ for (const rollback of [false, true]) {
     write('agent/fixture', 'previous agent data');
     write('catalog-apps/omactl.yml', '');
     write('catalog-apps/fixture', 'app data');
+    const releases = join(oma, 'agent-runtime/releases'), older = ['1.2.1', '1.2.2'], removedImages: string[] = [];
+    for (const version of [...older, previous, candidate]) mkdirSync(join(releases, version), { recursive: true });
 
     let consoleRunning = false, catalogRunning = false, launches = 0, stoppedAppStarts = 0, failCandidateProbe = rollback;
     const app = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response(catalogRunning ? 'catalog app' : 'unavailable', { status: catalogRunning ? 200 : 503 }) });
@@ -68,6 +70,10 @@ for (const rollback of [false, true]) {
           return { credentialsChanged: false };
         },
         async configureCamofox() {},
+        async releasesInUse(versions: string[]) {
+          expect([releaseDir, versions.sort()]).toEqual([join(releases, candidate), older]);
+          return { '1.2.1': 'an unfinished task' };
+        },
       }) as unknown as ReturnType<typeof agent.nativeAgent>),
       spyOn(relay, 'startConsoleRelay').mockResolvedValue(async () => {}),
       spyOn(bridge, 'startNativeAppManager').mockReturnValue({ hostname: '127.0.0.1', port: 0, async close() {} }),
@@ -87,6 +93,8 @@ for (const rollback of [false, true]) {
       spyOn(dockerRunner, 'runLong').mockResolvedValue(undefined),
       spyOn(docker, 'installedDocker').mockReturnValue({ binary: '/fixture/docker', env: { ...docker.installedBaseEnv, DOCKER_HOST: 'unix:///fixture.sock' },
         pin: { binary: '/fixture/docker', host: 'unix:///fixture.sock' }, verify() {}, command(args) {
+          if (args[0] === 'container') return args.at(-1)!.startsWith('ancestor=ghcr.io') ? 'another-installation' : '';
+          if (args[0] === 'image' && args[1] === 'rm') { removedImages.push(args[2]!); return ''; }
           if (args[0] === 'image') return '';
           if (args.includes('ps')) return JSON.stringify([{ Service: 'console', State: consoleRunning ? 'running' : 'exited' }]);
           if (args.includes('stop')) { consoleRunning = false; return ''; }
@@ -159,6 +167,8 @@ for (const rollback of [false, true]) {
       expect(installedNative(oma)?.version).toBe(rollback ? previous : candidate);
       expect(readFileSync(join(oma, 'agent/fixture'), 'utf8')).toBe(rollback ? 'previous agent data' : 'candidate Agent data');
       expect(readFileSync(join(oma, 'catalog-apps/fixture'), 'utf8')).toBe('app data');
+      expect(readdirSync(releases).sort()).toEqual(rollback ? [...older, previous, candidate] : ['1.2.1', previous, candidate]);
+      expect(removedImages).toEqual(rollback ? [] : [release.bundledConsoleRef('1.2.2')]);
       expect(JSON.parse(readFileSync(join(oma, 'native-install.json'), 'utf8')).settings).toEqual(settings);
       expect(existsSync(join(oma, 'catalog-apps/state/lock'))).toBe(false);
       if (foreground) {

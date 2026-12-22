@@ -9,6 +9,7 @@ import { bootServiceId, removeBootService } from './boot-service';
 import { createForegroundSupervisor } from './foreground-supervisor';
 import { agentSocket, queryAgentSupervisor, serveAgentSupervisor, startAgentSupervisor, stopAgentSupervisor, type AgentSupervisorStatus, type StartupScope } from './native-supervisor';
 import { pruneNativeSnapshots, restoreNativeState, snapshotNativeState } from './native-backup';
+import { removeOldReleases } from './old-releases';
 import { nativeComposeSpec, nativeDeploymentSettings, defaultAppManagerPort, camofoxScreenPort, type NativeSettings } from './native-compose';
 import { startNativeAppManager } from './native-app-manager';
 import { CatalogDockerUnavailable, catalogConfigured, prepareConsoleBackend, probeConsoleIngress, stageCatalogUrlMigration, syncCatalogRuntime, validateCatalogIngress, withCatalogUpgradeLock } from './catalog-runtime';
@@ -763,6 +764,15 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         // Each snapshot copies the Agent's data; without pruning, upgrades fill the disk.
         try { pruneNativeSnapshots(oma); }
         catch (error) { warning(`Could not prune old upgrade snapshots in .oma/backups: ${error instanceof Error ? error.message : String(error)}`); }
+        if (prior) {
+          try {
+            await removeOldReleases(oma, [prior, manifest.version], {
+              inUse: versions => withAgent(manifest.version, pin).releasesInUse(versions),
+              // Another installation on this host can run the same Console version.
+              removeImage: ref => { if (!docker(['container', 'ls', '-aq', '--filter', `ancestor=${ref}`]).trim()) docker(['image', 'rm', ref]); },
+            });
+          } catch (error) { warning(`Could not remove old releases in .oma/agent-runtime: ${error instanceof Error ? error.message : String(error)}`); }
+        }
         return { version: manifest.version, changed: true };
       };
       // Release the multi-gigabyte private archives before stopping writers or taking a snapshot.

@@ -62,7 +62,7 @@ function unparkExcluded(home: string, root: string) {
 }
 
 /** Remove a tree even when it holds read-only directories, as package caches can. */
-function removeTree(path: string) {
+export function removeTree(path: string) {
   try { rmSync(path, { recursive: true, force: true }); }
   catch (error) {
     // Bun 1.4 reports a read-only child directory as ENOTEMPTY on macOS rather than EACCES.
