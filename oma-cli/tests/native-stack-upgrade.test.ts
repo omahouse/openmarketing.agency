@@ -187,3 +187,50 @@ for (const rollback of [false, true]) {
     }
   }, 20_000);
 }
+
+const fixtureCli = new URL('./fixtures/interrupted-upgrade.ts', import.meta.url).pathname;
+for (const step of ['download', 'configure', 'start'] as const) {
+  test.skipIf(process.geteuid?.() === 0)(`Ctrl+C during the ${step} step of an upgrade returns to the previous release`, async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'oma-interrupt-'))), oma = join(dir, '.oma');
+    mkdirSync(oma, { mode: 0o700 });
+    for (const name of ['logs', 'agent', 'console', 'catalog-apps']) mkdirSync(join(oma, name), { mode: 0o700 });
+    const identity = agent.nativeCallerIdentity();
+    const files = {
+      'oma-native-stack.json': JSON.stringify(manifest(previous)),
+      'native-install.json': JSON.stringify({ schema: 1, agentUser: String(identity.uid), identity, consoleIdentity: identity,
+        settings: nativeDeploymentSettings(dir, false) }),
+      'compose.native.yaml': 'previous compose', 'agent/fixture': 'previous', 'catalog-apps/omactl.yml': '',
+    };
+    for (const [name, data] of Object.entries(files)) writeFileSync(join(oma, name), data, { mode: 0o600 });
+    writeFileSync(join(dir, 'supervisor-version'), previous);
+    writeFileSync(join(dir, 'console-running'), '');
+    const child = Bun.spawn([process.execPath, fixtureCli, 'upgrade', ...(step === 'download' ? [] : ['--bundle', 'fixture']),
+      ...(step === 'start' ? ['--output', 'json'] : [])],
+      { cwd: dir, detached: true, env: { ...process.env, HOLD_UPGRADE: step }, stdout: 'pipe', stderr: 'pipe' });
+    const output = Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    try {
+      for (let i = 0; i < 500 && !existsSync(join(dir, 'held')) && child.exitCode === null; i++) await Bun.sleep(20);
+      expect(existsSync(join(dir, 'held'))).toBe(true);
+      // The terminal signals the whole foreground group; repeated presses must not cut the rollback short.
+      for (let i = 0; i < 2 && child.exitCode === null && child.signalCode === null; i++) {
+        process.kill(-child.pid, 'SIGINT');
+        await Bun.sleep(100);
+      }
+      if (step !== 'download') writeFileSync(join(dir, 'resume'), '');
+      await child.exited;
+      const [stdout, stderr] = await output;
+      for (const [name, data] of Object.entries(files)) expect(readFileSync(join(oma, name), 'utf8'), `${name}\n${stdout}${stderr}`).toBe(data);
+      expect(readFileSync(join(dir, 'supervisor-version'), 'utf8')).toBe(previous);
+      expect(existsSync(join(dir, 'console-running'))).toBe(true);
+      expect(existsSync(join(oma, '.operation'))).toBe(false);
+      expect(stderr).toContain('Upgrade interrupted');
+      if (step === 'start') expect(stdout).toBe('');
+      expect(child.exitCode).toBe(130);
+    } finally {
+      writeFileSync(join(dir, 'resume'), '');
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+      await child.exited;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
+}

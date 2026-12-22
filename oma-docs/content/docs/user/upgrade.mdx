@@ -44,6 +44,8 @@ During the upgrade, OMA:
 
 If a step after the snapshot fails, OMA stops the new release, restores the snapshot, and starts the old release again. The command still exits with the original error.
 
+Ctrl+C is safe during an upgrade. OMA finishes the step it is on, then goes back to the old release in the same way. Wait for the command to return.
+
 If the rollback itself fails, the error includes `rollback failed` and the snapshot path, and OMA does not restart the old release. Run `oma doctor` and see [Troubleshooting](/docs/user/troubleshooting#an-upgrade-failed).
 
 What else to expect:
