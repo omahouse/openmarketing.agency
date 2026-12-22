@@ -18,7 +18,7 @@ export const toolConnectionsWidget: WidgetSource = {
 body { font-family: Figtree, system-ui, sans-serif; color: #3e4d53; }
 .tc-card {
   display: flex; flex-direction: column; gap: 16px; padding: 18px 20px 20px; border: 1px solid #ece9e4; border-radius: 16px;
-  background: #fff; color: #3e4d53;
+  background: #fff; color: #3e4d53; color-scheme: light;
   box-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a, inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
 }
 .tc-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
