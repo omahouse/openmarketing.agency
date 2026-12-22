@@ -541,7 +541,10 @@ Do Not Track. Code: `oma-console/lib/survey.ts`.
 
 While **Session replay** is on in the PostHog project, the landing page and the docs send `$snapshot` events to `/ingest/s/`:
 the page's elements and text as shown, with mouse movement, clicks, scrolling and window size. Every field's value is masked in
-the browser. Console output, request headers and request bodies are not recorded. PostHog keeps a recording for 30 days. The
+the browser. Console output, request headers and request bodies are not recorded. PostHog keeps a recording for 30 days.
+
+To learn whether to record, these two sites first ask for the project's settings (`GET /ingest/array/<project key>/config`, with
+nothing about the visitor in it). A browser that sends Do Not Track or has turned analytics off doesn't ask, and isn't recorded. The
 Console never records: `disable_session_recording` is set and it never loads PostHog's settings.
 
 ## Landing page and docs events

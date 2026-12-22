@@ -28,6 +28,8 @@ function analytics(): Promise<PostHog> | undefined {
   if (typeof window === 'undefined' || process.env.NODE_ENV !== 'production') return undefined;
   client ??= import('posthog-js').then(({ default: posthog }) => {
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    // Someone who said no sends nothing, not even the question whether to record.
+    const quiet = local || navigator.doNotTrack === '1' || localStorage.getItem(`__ph_opt_in_out_${POSTHOG_KEY}`) === '0';
     posthog.init(POSTHOG_KEY, {
       api_host: POSTHOG_HOST,
       ui_host: 'https://us.posthog.com',
@@ -46,11 +48,12 @@ function analytics(): Promise<PostHog> | undefined {
       enable_recording_console_log: false,
       disable_surveys: true,
       disable_external_dependency_loading: true,
+      advanced_disable_flags: quiet,
       advanced_disable_feature_flags: true,
       respect_dnt: true,
     });
     posthog.register({ oma_surface: 'docs', oma_environment: local ? 'development' : 'production' });
-    if (!local) whenIdle(() => void record(posthog).catch(() => {}));
+    if (!quiet) whenIdle(() => void record(posthog).catch(() => {}));
     return posthog;
   });
   return client;
