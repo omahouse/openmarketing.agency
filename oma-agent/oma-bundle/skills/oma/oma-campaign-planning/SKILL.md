@@ -115,9 +115,11 @@ outside the window; Tuesday's review adds it). Two of the six objects:
    themes. Don't repeat what the account just posted. When nothing is worth posting, remove the post (step 4).
 3. **Save the topic** on the planned post with `planned-posts-update`, so the owner sees it on the calendar.
 4. **Assign the content** with `kanban_create`: one task per post for the writer, with `idempotency_key`
-   `content:<planned id>`. When the post needs media, create the designer's task first and put its id in the writer
-   task's `parents`. For a paced deliverable, check `can_start` in `quota` first: when it is false, assign nothing, say
-   so on the card, and let the next review pick the post up (step 5). The writer can't load this skill, so say it all:
+   `content:<planned id>`. When the post needs a picture, create the designer's task first and put its id in the
+   writer task's `parents`. When it needs a video, create three tasks, each with the one before in its `parents`: the
+   writer's script (`idempotency_key` `script:<planned id>`), the video, then the content. For a paced deliverable,
+   check `can_start` in `quota` first: when it is false, assign nothing, say so on the card, and let the next review
+   pick the post up (step 5). The writer can't load this skill, so say it all:
 
    ```text
    Planned post <planned id>: goes live 2027-01-12T09:00:00+01:00 on LinkedIn, account urn:li:person:8d2, deliverable <id>.

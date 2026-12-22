@@ -19,6 +19,7 @@ The publisher uses the official YouTube API. Submit new uploads and comment repl
 
 ## Formats and media
 - Every upload is one video with a title of at most 100 characters and a description of at most 5,000.
+- The campaign makes Shorts and 16:9 videos itself, script first and always with sound ([Reels and short video](../references/social-publishing.md#reels-and-short-video)).
 - A Short is vertical and at most 3 minutes. Links in Shorts descriptions aren't clickable.
 - Set "made for kids" correctly, add a custom thumbnail where the channel allows it, and mark altered or synthetic content. A post's media item with `role: cover` is that thumbnail: after the upload, set it with `YOUTUBE_UPDATE_THUMBNAIL` and the cover's `url`.
 - Community posts can't be made through the API; hand them to a person.
