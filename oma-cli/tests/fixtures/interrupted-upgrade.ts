@@ -48,8 +48,11 @@ spyOn(release, 'withNativeBundle').mockImplementation(async (_archive, _platform
   use(manifest, { agent: 'agent.tar.gz', images: 'images.tar' }));
 spyOn(release, 'stageNativeAgent').mockResolvedValue('/fixture/staged-agent');
 spyOn(release, 'verifyNativeConsoleImage').mockResolvedValue(`sha256:${digest}`);
-const run = dockerRunner.run;
-spyOn(dockerRunner, 'run').mockImplementation((command, ...args) => command === '/fixture/docker' ? '' : run(command, ...args));
+const runLong = dockerRunner.runLong;
+spyOn(dockerRunner, 'runLong').mockImplementation(async (_command, _args, env, signal) => {
+  // A stalled image load: only the interrupt ends it.
+  if (process.env.HOLD_UPGRADE === 'load') await runLong('/bin/sh', ['-c', 'touch held; exec sleep 60'], env, signal);
+});
 spyOn(docker, 'installedDocker').mockReturnValue({ binary: '/fixture/docker', env: { ...docker.installedBaseEnv, DOCKER_HOST: 'unix:///fixture.sock' },
   pin: { binary: '/fixture/docker', host: 'unix:///fixture.sock' }, verify() {}, command(args) {
     if (args.includes('ps')) return JSON.stringify([{ Service: 'console', State: existsSync(consoleRunning) ? 'running' : 'exited' }]);

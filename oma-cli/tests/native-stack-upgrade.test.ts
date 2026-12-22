@@ -52,7 +52,6 @@ for (const rollback of [false, true]) {
     const entered = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>();
     const stack = nativeStack(dir, 'oma-0123456789abcdef');
     const supervisors: Promise<void>[] = [];
-    const run = dockerRunner.run;
     const mocks = [
       spyOn(agent, 'freeLoopbackPort').mockResolvedValue(true),
       spyOn(agent, 'nativeAgent').mockImplementation(({ releaseDir }) => ({
@@ -85,7 +84,7 @@ for (const rollback of [false, true]) {
         use(manifest(candidate), { agent: 'agent.tar.gz', images: 'images.tar' })),
       spyOn(release, 'stageNativeAgent').mockResolvedValue('/fixture/staged-agent'),
       spyOn(release, 'verifyNativeConsoleImage').mockResolvedValue(`sha256:${digest}`),
-      spyOn(dockerRunner, 'run').mockImplementation((command, ...args) => command === '/fixture/docker' ? '' : run(command, ...args)),
+      spyOn(dockerRunner, 'runLong').mockResolvedValue(undefined),
       spyOn(docker, 'installedDocker').mockReturnValue({ binary: '/fixture/docker', env: { ...docker.installedBaseEnv, DOCKER_HOST: 'unix:///fixture.sock' },
         pin: { binary: '/fixture/docker', host: 'unix:///fixture.sock' }, verify() {}, command(args) {
           if (args[0] === 'image') return '';
@@ -189,7 +188,7 @@ for (const rollback of [false, true]) {
 }
 
 const fixtureCli = new URL('./fixtures/interrupted-upgrade.ts', import.meta.url).pathname;
-for (const step of ['download', 'configure', 'start'] as const) {
+for (const step of ['download', 'load', 'configure', 'start'] as const) {
   test.skipIf(process.geteuid?.() === 0)(`Ctrl+C during the ${step} step of an upgrade returns to the previous release`, async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'oma-interrupt-'))), oma = join(dir, '.oma');
     mkdirSync(oma, { mode: 0o700 });

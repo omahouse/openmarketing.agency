@@ -25,7 +25,7 @@ import { incidentJournal, incidentSummary, type IncidentInput } from './incident
 import { catalogSubject, coreSubject, dockerFailure, incidentMonitor } from './incident-monitor';
 import { maintenanceEnabled, readMaintenanceSetting, setMaintenanceEnabled } from './maintenance-setting';
 import { dockerImagePlatform, installedBaseEnv, installedDocker, type NativeDockerPin } from './native-docker';
-import { run as runDocker } from './docker';
+import { runLong } from './docker';
 import { progress, trackProgress, warning } from './progress';
 import { inInstallationDirectory, validateStackProjectDirectory } from './installation-directory';
 import { AppBridgeError } from './host-app-manager';
@@ -232,9 +232,9 @@ export function nativeStack(dir: string, project: string, checkout = false) {
   const hasPin = () => Boolean(lstatSync(configPath(oma), { throwIfNoEntry: false }));
   const hostDocker = () => dockerConfig ??= installedDocker(hasPin() ? readPin(oma).docker : undefined);
   const docker = (args: string[], extra?: NodeJS.ProcessEnv) => hostDocker().command(args, extra);
-  const dockerProgress = (args: string[]) => {
+  const dockerProgress = (args: string[], signal?: AbortSignal) => {
     const { binary, env } = hostDocker();
-    runDocker(binary, args, 'progress', env);
+    return runLong(binary, args, env, signal);
   };
   const catalogDocker = () => ({ dockerBinary: hostDocker().binary, dockerEnv: hostDocker().env });
   function verifyNativeHost() {
@@ -688,16 +688,16 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         progress(images ? 'Loading the bundled Console image into Docker' : 'Pulling the Console image into Docker');
         if (browser()) {
           try { docker(['image', 'inspect', manifest.images.camofox]); }
-          catch { if (args.bundle) throw new Error('Camofox is enabled but its image is not local; load it separately before offline installation.'); dockerProgress(['pull', manifest.images.camofox]); }
+          catch { if (args.bundle) throw new Error('Camofox is enabled but its image is not local; load it separately before offline installation.'); await dockerProgress(['pull', manifest.images.camofox], signal); }
         }
-        if (images) dockerProgress(['load', '-i', images]); else dockerProgress(['pull', image.ref]);
+        await dockerProgress(images ? ['load', '-i', images] : ['pull', image.ref], signal);
         // Existing catalog installations keep their active Traefik pin.
         for (const dependency of [HELPER_IMAGE, ...(!(await catalogConfigured(oma)) ? [TRAEFIK_IMAGE] : [])]) {
           try { docker(['image', 'inspect', dependency]); }
           catch {
             if (args.bundle) throw new Error(`Offline OMA requires the pinned ingress image ${dependency}; load it before installing this bundle.`);
             progress(`Pulling required image ${dependency}`);
-            dockerProgress(['pull', dependency]);
+            await dockerProgress(['pull', dependency], signal);
           }
         }
         const inspect = docker(['image', 'inspect', '--format', '{{.Id}} {{.Os}}/{{.Architecture}}', image.ref]);
