@@ -52,6 +52,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       pathname === "/openapi.json" || pathname === "/openapi.yaml" ||
       // MCP clients authenticate with an OMA MCP API key and get a protocol 401, never a login page.
       pathname === "/mcp" ||
+      // The secret form in an AI client's chat sends no session cookie; its one-time token authorizes it.
+      pathname.startsWith("/api/secrets/") ||
       // Sandboxed previews send no session cookie; their signed path token authorizes them.
       pathname.startsWith("/preview-files/") ||
       // Files agents publish for anyone with the link.

@@ -14,6 +14,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { getDb } from "../lib/db";
 import { registerUser } from "../lib/server/identity/users";
 import { createMcpApiKey, setMcpServerEnabled } from "../lib/server/mcp/keys";
+import { readSecretRequest, submitSecretRequest } from "../lib/server/mcp/secret-requests";
 import { area } from "../lib/server/mcp/tools/campaigns";
 
 // The agent-setup check the tools load on use is `server-only`; plain Node has no server condition.
@@ -38,6 +39,16 @@ const revision = "a".repeat(64);
 const agentRevision = "c".repeat(64);
 const requests: Array<{ method?: string; url?: string; body: unknown }> = [];
 let activityFails = false;
+let syncFails = false;
+let savedRevision = revision;
+const inheritedModel = { provider: "", modelId: "", baseUrl: "", hasModelKey: false };
+let savedModel = inheritedModel;
+function resetCampaign() {
+  savedRevision = revision;
+  savedModel = inheritedModel;
+}
+/** Set while a test starts the draft: whether its tool is connected; deploying and resuming move the campaign on. */
+let starting: { installationState: string; lifecycleState: string; connected: boolean } | undefined;
 
 const inventory = () => ({
   brands: [{ id: "acme", name: "Acme", description: "", revision: "d".repeat(64), knowledge: "", palette: {}, logos: {}, assets: {} }],
@@ -51,8 +62,8 @@ const inventory = () => ({
   campaigns: [{
     id: "seo", name: "Organic Search", description: "Rank for the product", playbookId: "growth", version: "1",
     orchestrator: "seo__lead", agentIds: ["seo__lead", "seo__writer"], goals: ["Rank"], plans: ["Write weekly"], board: "",
-    installationState: "", mode: "approve",
-    configuration: { revision, provider: "", modelId: "", baseUrl: "", hasModelKey: false, mode: "approve", asksBadges: true, badges: null },
+    installationState: "", mode: "approve", ...starting,
+    configuration: { revision: savedRevision, ...savedModel, mode: "approve", asksBadges: true, badges: null },
   }],
 });
 
@@ -77,6 +88,24 @@ const server = createServer(async (request, response) => {
   if (route === "GET /workspace/onboarding") {
     return reply(200, { state: "ready", cards: [], campaignIds: ["seo"], confirmed: true, provisioningComplete: true, provisioningFailed: false });
   }
+  if (starting && request.url === "/workspace/campaigns/seo/tool-connections") {
+    return reply(200, { configured: true, connections: { reddit: starting.connected }, revision: savedRevision, integrations: [{
+      id: "reddit", name: "Reddit", composio: "reddit", local: false, binding: starting.connected ? { source: "composio" } : null,
+      deployments: [], external_endpoints: [], applied: true,
+    }] });
+  }
+  if (starting && route === "POST /workspace/campaigns/seo/deploy") {
+    starting.installationState = "installed";
+    savedRevision = "8".repeat(64);
+    return reply(200, { revision: savedRevision, ...savedModel });
+  }
+  if (starting && route === "PUT /workspace/campaigns/seo/lifecycle") {
+    starting.lifecycleState = (payload as { state: string }).state;
+    savedRevision = "7".repeat(64);
+    return reply(200, { id: "seo", state: starting.lifecycleState, revision: savedRevision });
+  }
+  // The dashboard prepared after a start gives up on this answer; without one it polls for minutes and holds the test open.
+  if (starting && route === "GET /workspace/campaigns/seo/monitoring") return reply(200, { plan: null, planning: false, error: "No plan in this test." });
   if (route === "GET /workspace/campaigns/seo/tool-connections") {
     return reply(200, { configured: true, connections: {}, revision, integrations: [{
       id: "reddit", name: "Reddit", composio: "reddit", local: false, binding: null, deployments: [], external_endpoints: [], applied: true,
@@ -85,6 +114,16 @@ const server = createServer(async (request, response) => {
   if (route === "GET /workspace/campaigns/seo/monitoring") return reply(200, { plan: monitoringPlan, planning: false });
   if (route.startsWith("GET /workspace/campaigns/seo/analytics?")) {
     return reply(200, { campaign_id: "seo", observations: [], last_collected_at: null, next_cursor: null });
+  }
+  if (request.url === "/workspace/campaigns/seo/app-login") return reply(200, { ok: true });
+  if (request.url === "/workspace/campaigns/seo/config" || request.url === "/workspace/campaigns/seo/sync") {
+    if (syncFails && request.url.endsWith("/sync")) return reply(500, { message: "internal detail" });
+    savedRevision = "9".repeat(64);
+    if (request.url.endsWith("/config")) {
+      const { provider, modelId, baseUrl, setModelKey } = payload as typeof inheritedModel & { setModelKey: boolean };
+      savedModel = { provider, modelId, baseUrl, hasModelKey: savedModel.hasModelKey || setModelKey };
+    }
+    return reply(200, { revision: savedRevision, ...savedModel });
   }
   if (route === "PUT /workspace/campaigns/seo/instructions") return reply(200, instructions((payload as { text: string }).text));
   if (route === "PATCH /workspace/campaigns/seo/jobs/seo__writer/daily") {
@@ -268,7 +307,7 @@ test("read_campaign_activity forwards the query with the owner's chat scope and 
   await client.close();
 });
 
-test("campaign tools take no model key or product password: those are entered in Console", async () => {
+test("campaign tools take no model key or product password: the owner enters them on a link", async () => {
   const inputs = Object.fromEntries(area.tools.map((tool) => [tool.name, Object.keys(tool.input)]));
   for (const name of ["save_campaign_settings", "deploy_campaign"]) assert.ok(!inputs[name].includes("modelKey"), name);
   assert.ok(!inputs.update_campaign_app_login.includes("password"));
@@ -276,10 +315,99 @@ test("campaign tools take no model key or product password: those are entered in
   requests.length = 0;
   const save = await client.callTool({ name: "update_campaign_app_login", arguments: {
     id: "seo", operation: "save", url: "https://app.example.test/login", identifier: "qa@example.test", password: "product-secret" } });
-  assert.equal(save.isError, true);
+  assert.equal(json(save).status, "needs_owner", text(save));
+  assert.deepEqual(readSecretRequest(ownerId, json(save).request_id)?.fields[0].destination, "https://app.example.test/login");
   await client.callTool({ name: "save_campaign_settings", arguments: { id: "seo", revision, provider: "", modelId: "", baseUrl: "", modelKey: "campaign-secret" } });
   assert.doesNotMatch(JSON.stringify(requests), /product-secret|campaign-secret/);
+  resetCampaign();
+
+  assert.equal((await submitSecretRequest(ownerId, json(save).request_id, { password: "owner-secret" })).error, undefined);
+  assert.deepEqual(requests.at(-1), { method: "POST", url: "/workspace/campaigns/seo/app-login",
+    body: { url: "https://app.example.test/login", identifier: "qa@example.test", password: "owner-secret" } });
+
+  // A campaign's own key: checked first, then saved and synced with the settings once the owner enters it.
+  const own = { id: "seo", revision, provider: "", modelId: "own/model", baseUrl: "https://gateway.example.test/v1", askOwnerForKey: true };
+  assert.match(text(await client.callTool({ name: "save_campaign_settings", arguments: { ...own, baseUrl: "" } })), /needs a model id/);
+  assert.match(text(await client.callTool({ name: "save_campaign_settings", arguments: { ...own, revision: "0".repeat(64) } })), /campaign changed/);
+  requests.length = 0;
+  const key = json(await client.callTool({ name: "save_campaign_settings", arguments: own }));
+  assert.ok(!requests.some(({ method }) => method !== "GET"), "nothing is saved yet");
+  assert.equal(readSecretRequest(ownerId, key.request_id)?.fields[0].destination, own.baseUrl);
+  // A save that stops partway can be finished on the same link, although it moved the campaign's revision on.
+  syncFails = true;
+  assert.match((await submitSecretRequest(ownerId, key.request_id, { modelKey: "campaign-secret" })).error ?? "", /could not sync/);
+  assert.equal(readSecretRequest(ownerId, key.request_id)?.status, "pending");
+  syncFails = false;
+  requests.length = 0;
+  assert.equal((await submitSecretRequest(ownerId, key.request_id, { modelKey: "campaign-secret" })).error, undefined);
+  assert.deepEqual((requests.find(({ url }) => url === "/workspace/campaigns/seo/sync")?.body as { env: object }).env, { HERMES_MODEL_API_KEY: "campaign-secret" });
+  assert.deepEqual(readSecretRequest(ownerId, key.request_id)?.result, { revision: savedRevision });
+  resetCampaign();
   await client.close();
+});
+
+test("deploy_campaign with askOwnerForKey starts a draft only once the owner enters the key", async (t) => {
+  const { area: settings } = await import("../lib/server/mcp/tools/settings");
+  const client = await connect(ownerKey, [...area.tools, ...settings.tools.filter(({ name }) => name === "check_secret_request")]);
+  // Everything the client is told, to look for the key in.
+  const seen: string[] = [];
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const result = await client.callTool({ name, arguments: args });
+    seen.push(JSON.stringify(result));
+    return result;
+  };
+  const writes = () => requests.filter(({ method }) => method !== "GET").map(({ method, url }) => `${method} ${url}`);
+  const path = "/workspace/campaigns/seo";
+  const start = { id: "seo", revision, provider: "", modelId: "own/model", baseUrl: "https://gateway.example.test/v1", askOwnerForKey: true };
+  const warn = t.mock.method(console, "warn", () => {});
+  starting = { installationState: "", lifecycleState: "", connected: false };
+  try {
+    // A missing tool is reported to the client, before the owner is asked for a key.
+    const early = await call("deploy_campaign", start);
+    assert.match(text(early), /Connect Reddit before starting/);
+    starting.connected = true;
+    requests.length = 0;
+    const asked = json(await call("deploy_campaign", start));
+    assert.equal(asked.status, "needs_owner");
+    assert.equal(readSecretRequest(ownerId, asked.request_id)?.fields[0].destination, start.baseUrl);
+    assert.equal(json(await call("check_secret_request", { request_id: asked.request_id })).status, "pending");
+    assert.deepEqual(writes(), [], "nothing is saved or started yet");
+
+    // The tool drops out before the owner submits. Connecting it again changes the campaign's revision, and the link still works.
+    starting.connected = false;
+    assert.match((await submitSecretRequest(ownerId, asked.request_id, { modelKey: "campaign-secret" })).error ?? "", /Connect Reddit before starting/);
+    starting.connected = true;
+    savedRevision = "6".repeat(64);
+    requests.length = 0;
+    assert.equal((await submitSecretRequest(ownerId, asked.request_id, { modelKey: "campaign-secret" })).error, undefined);
+    assert.deepEqual(writes(), [`POST ${path}/tool-connections`, `PUT ${path}/config`, `POST ${path}/sync`, `POST ${path}/deploy`, `PUT ${path}/lifecycle`]);
+    const sent = (name: string) => requests.find(({ method, url }) => method !== "GET" && url === `${path}/${name}`)?.body;
+    const env = { HERMES_MODEL_API_KEY: "campaign-secret" };
+    assert.deepEqual(sent("config"), { revision: "6".repeat(64), provider: "", modelId: start.modelId, baseUrl: start.baseUrl, setModelKey: true });
+    assert.deepEqual(sent("sync"), { revision: "9".repeat(64), env, prepareDeployment: true });
+    assert.deepEqual(sent("deploy"), { revision: "9".repeat(64), env });
+    assert.deepEqual(sent("lifecycle"), { state: "resumed", revision: "8".repeat(64) });
+    assert.deepEqual(requests.filter((item) => JSON.stringify(item).includes("campaign-secret")).map(({ url }) => url), [`${path}/sync`, `${path}/deploy`]);
+
+    const done = json(await call("check_secret_request", { request_id: asked.request_id }));
+    assert.equal(done.status, "saved");
+    assert.deepEqual(done.result, { revision: savedRevision, state: "resumed" });
+
+    // Running now: a second start is refused instead of asking the owner again.
+    requests.length = 0;
+    const again = await call("deploy_campaign", { ...start, revision: savedRevision });
+    assert.equal(again.isError, true);
+    assert.match(text(again), /already running/);
+    assert.deepEqual(writes(), []);
+    assert.doesNotMatch(seen.join("\n"), /campaign-secret/);
+  } finally {
+    // Let the background dashboard give up while the fake agent still answers it.
+    for (const deadline = Date.now() + 10_000; !warn.mock.callCount() && Date.now() < deadline;) await new Promise((resolve) => setTimeout(resolve, 50));
+    starting = undefined;
+    resetCampaign();
+    await client.close();
+  }
+  assert.match(String(warn.mock.calls[0]?.arguments[0]), /Dashboard for new campaign seo not prepared/);
 });
 
 test("writes check the revision and the agent setup, as Console does", async () => {

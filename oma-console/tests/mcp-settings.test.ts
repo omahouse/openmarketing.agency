@@ -14,6 +14,7 @@ import { z } from "zod";
 import { getDb } from "../lib/db";
 import { registerUser } from "../lib/server/identity/users";
 import type { ConsoleTool, ToolContext } from "../lib/server/mcp/registry";
+import { readSecretRequest, submitSecretRequest } from "../lib/server/mcp/secret-requests";
 import { area, qrText } from "../lib/server/mcp/tools/settings";
 
 // `agent-setup` is `server-only`; the tools load it on use, as Next.js does on the server.
@@ -100,7 +101,10 @@ const server = createServer(async (request, response) => {
   if (path === "/apps/operations") return json({ operation_id: "op-1", status: "queued" });
   if (path === "/apps/operations/op-1") return json({ operation_id: "op-1", status: "failed", error: "raw host diagnostic /var/secret" });
   if (path === "/apps/wordpress/config") {
-    return json({ deployment_id: "dep-1", fields: [{ name: "SMTP_PASSWORD", label: "Password", type: "password", required: false, set: true, value: "smtp-secret" }], last_config: null });
+    return json({ deployment_id: "dep-1", fields: [
+      { name: "SMTP_HOST", label: "Host", type: "text", required: false, set: true, value: "smtp.example.test" },
+      { name: "SMTP_PASSWORD", label: "Password", type: "password", required: false, set: true, value: "smtp-secret" },
+    ], last_config: null });
   }
   if (path === "/apps/wordpress/domains") return json({ routes: [{ name: "web", host: "wordpress.localhost", domains: [] }], editable: true });
   if (path === "/console/domain") return json({ url: "https://oma.example.test", applied: true });
@@ -112,7 +116,7 @@ const server = createServer(async (request, response) => {
 });
 
 const user = { id: "", email: "owner@example.test" };
-const context = (): ToolContext => ({ user, principal: { credentialId: "k", scopes: ["oma:read", "oma:write"], user } as never, signal: new AbortController().signal });
+const context = (): ToolContext => ({ user, principal: { credentialId: "k", scopes: ["oma:read", "oma:write"], user } as never, signal: new AbortController().signal, consoleOrigin: "https://console.example.test" });
 
 function tool(name: string) {
   const found = area.tools.find((item) => item.name === name);
@@ -132,6 +136,17 @@ async function failure(name: string, input: Record<string, unknown> = {}) {
     return (toolFailure(error).content[0] as { text: string }).text;
   }
   assert.fail(`${name} should fail`);
+}
+
+/** Open the link a tool returned as the owner, enter the secrets, and read what the client then sees. */
+async function answer(asked: Record<string, unknown>, values: Record<string, string>) {
+  assert.equal(asked.status, "needs_owner", JSON.stringify(asked));
+  const id = String(asked.request_id);
+  const destinations = readSecretRequest(user.id, id)?.fields.map(({ destination }) => destination);
+  const { error } = await submitSecretRequest(user.id, id, values);
+  const seen = await call("check_secret_request", { request_id: id });
+  for (const value of Object.values(values)) assert.ok(!JSON.stringify([asked, seen]).includes(value), "the client never sees the secret");
+  return { error, destinations, status: seen.status, result: seen.result as Record<string, unknown> | undefined };
 }
 
 const last = (path: string) => calls.findLast((item) => item.path === path);
@@ -171,7 +186,7 @@ test("every settings tool has a described schema and honest annotations", () => 
   for (const name of ["start_provider_sign_in", "start_external_mcp_oauth", "change_hosting"]) assert.equal(tool(name).openWorld, true, name);
 });
 
-test("agent model: never takes keys over MCP, points to Console while setup needs one, then changes the model and keeps saved keys", async () => {
+test("agent model: never takes keys over MCP, links to Console while setup needs one, then changes the model and keeps saved keys", async () => {
   const read = await call("read_agent_model");
   assert.equal(read.hasComposioKey, true);
   assert.match(JSON.stringify(await call("read_model_catalog", { refresh: true })), /openai-codex/);
@@ -179,12 +194,14 @@ test("agent model: never takes keys over MCP, points to Console while setup need
 
   assert.deepEqual(Object.keys(tool("save_agent_model").input).filter((field) => /key/.test(field)), []);
   const input = { revision: hex("1"), provider: "openrouter", model_id: "new/model" };
-  const setup = await failure("save_agent_model", input);
-  assert.match(setup, /doesn't take API keys over MCP/);
-  assert.match(setup, /Settings → Agents/);
+  const setup = await call("save_agent_model", input);
+  assert.equal(setup.status, "needs_owner");
+  assert.deepEqual(setup.asks_for, ["OpenRouter API key"]);
+  assert.match(String(setup.url), /^https:\/\/console\.example\.test\/secrets\/[A-Za-z0-9_-]{32}$/);
+  assert.match(await failure("save_agent_model", { ...input, revision: hex("9") }), /changed\. Read them again/);
   // A key in the arguments is not part of the schema, so it never reaches the agents.
   calls.length = 0;
-  await failure("save_agent_model", { ...input, model_key: MODEL_KEY, composio_key: COMPOSIO_KEY });
+  await call("save_agent_model", { ...input, model_key: MODEL_KEY, composio_key: COMPOSIO_KEY });
   assert.doesNotMatch(JSON.stringify(calls), new RegExp(`${MODEL_KEY}|${COMPOSIO_KEY}`));
   assert.match(await failure("save_agent_model", { ...input, provider: "openai-codex", model_id: "gpt" }), /Sign in to Codex first/);
 
@@ -215,7 +232,7 @@ test("channels forward the Console's updates, never echo saved secrets, and link
   assert.deepEqual((await call("read_channels")).profiles, ["default"]);
   calls.length = 0;
   for (const values of [{ botToken: BOT_TOKEN }, { appToken: BOT_TOKEN }, { serviceAccountJson: BOT_TOKEN }]) {
-    assert.match(await failure("save_channel_connection", { platform: "telegram", allowed_users: "42", values }), /channel tokens or secrets.*Channels/);
+    assert.match(await failure("save_channel_connection", { platform: "telegram", allowed_users: "42", values }), /channel tokens or secrets.*ask_owner_for/);
   }
   assert.doesNotMatch(JSON.stringify(calls), new RegExp(BOT_TOKEN));
   await call("save_channel_connection", { platform: "telegram", allowed_users: "42" });
@@ -223,6 +240,17 @@ test("channels forward the Console's updates, never echo saved secrets, and link
   await call("save_channel_connection", { platform: "signal", allowed_users: "+15550100", values: { httpUrl: "http://signal:8080", account: "+15550100" } });
   assert.deepEqual(last("/workspace/channels")?.body, { kind: "connection", platform: "signal",
     values: { httpUrl: "http://signal:8080", account: "+15550100", allowedUsers: "+15550100" } });
+  // A channel with no saved token, or one the owner wants to replace, asks on a link and saves nothing before that.
+  calls.length = 0;
+  const slack = await call("save_channel_connection", { platform: "slack", allowed_users: "U1" });
+  assert.deepEqual(slack.asks_for, ["App-Level Token", "Bot User OAuth Token"]);
+  assert.ok(!calls.some(({ body }) => body), "nothing is saved yet");
+  assert.deepEqual(await answer(slack, { appToken: "xapp-secret", botToken: "xoxb-secret" }), { error: undefined, destinations: ["Slack", "Slack"], status: "saved", result: undefined });
+  assert.deepEqual(last("/workspace/channels")?.body, { kind: "connection", platform: "slack", values: { allowedUsers: "U1", appToken: "xapp-secret", botToken: "xoxb-secret" } });
+  const replaced = await call("save_channel_connection", { platform: "telegram", allowed_users: "42", ask_owner_for: ["botToken"] });
+  assert.equal((await answer(replaced, { botToken: BOT_TOKEN })).status, "saved");
+  assert.deepEqual(last("/workspace/channels")?.body, { kind: "connection", platform: "telegram", values: { allowedUsers: "42", botToken: BOT_TOKEN } });
+  assert.match(await failure("save_channel_connection", { platform: "telegram", allowed_users: "42", ask_owner_for: ["appToken"] }), /doesn't use that secret/);
   await call("set_channel_enabled", { platform: "slack", enabled: false });
   assert.deepEqual(last("/workspace/channels")?.body, { kind: "enabled", platform: "slack", enabled: false });
   await call("set_chat_route", { platform: "telegram", chat_id: "1", expected_profile: null, profile: "default" });
@@ -264,6 +292,17 @@ test("default agent tools and external MCPs: no header secrets over MCP, OAuth r
   assert.doesNotMatch(JSON.stringify(calls), new RegExp(HEADER_SECRET));
   await call("register_external_mcp", { name: "Docs", url: endpoint.url, auth: "oauth" });
   assert.deepEqual(last("/workspace/external-mcps")?.body, { action: "register", name: "Docs", url: endpoint.url, auth: "oauth" });
+  // Header names come from the client, their values from the owner.
+  calls.length = 0;
+  const headers = { name: "Docs", url: endpoint.url, auth: "headers" };
+  assert.match(await failure("register_external_mcp", headers), /header_names/);
+  assert.match(await failure("register_external_mcp", { ...headers, url: "http://mcp.example.test/mcp", header_names: ["X-Api-Key"] }), /HTTPS/);
+  const keyed = await call("register_external_mcp", { ...headers, header_names: ["X-Api-Key"] });
+  assert.equal(calls.length, 0);
+  const registered = await answer(keyed, { "x-api-key": HEADER_SECRET });
+  assert.deepEqual(registered.destinations, [endpoint.url]);
+  assert.deepEqual(registered.result?.endpoints, [endpoint]);
+  assert.deepEqual(last("/workspace/external-mcps")?.body, { action: "register", name: "Docs", url: endpoint.url, headers: { "x-api-key": HEADER_SECRET } });
   await call("revoke_external_mcp", { id: externalId });
   assert.deepEqual(last("/workspace/external-mcps")?.body, { action: "revoke", id: externalId });
 
@@ -286,10 +325,15 @@ test("apps: list with usage, plan and run changes with signed plans, settings an
   assert.deepEqual(listed.usage, { wordpress: ["Launch"] });
   assert.equal(listed.apps[0].settings[0].default, undefined);
   calls.length = 0;
-  assert.match(await failure("plan_app_change", { action: "install", app_id: "wordpress", settings: { ADMIN_PASSWORD: INSTALL_SECRET } }), /secret install settings.*Apps/);
+  assert.match(await failure("plan_app_change", { action: "install", app_id: "wordpress", settings: { ADMIN_PASSWORD: INSTALL_SECRET } }), /secret install settings.*link/);
   assert.ok(!calls.some((item) => item.path === "/apps/plan"));
-  const plan = await call("plan_app_change", { action: "install", app_id: "wordpress" }) as { plan_id: string; steps: string[] };
-  assert.deepEqual(last("/apps/plan")?.body, { action: "install", app_id: "wordpress" });
+  // A required secret is asked for on a link; the plan is made from it and handed back without it.
+  const asked = await call("plan_app_change", { action: "install", app_id: "wordpress" });
+  assert.ok(!calls.some((item) => item.path === "/apps/plan"));
+  const planned = await answer(asked, { ADMIN_PASSWORD: INSTALL_SECRET });
+  assert.deepEqual(last("/apps/plan")?.body, { action: "install", app_id: "wordpress", settings: { ADMIN_PASSWORD: INSTALL_SECRET } });
+  const plan = planned.result as { plan_id: string; steps: string[] };
+  assert.deepEqual(plan.steps, ["Pull images", "Apply app settings (values hidden)."]);
   assert.notEqual(plan.plan_id, "bridge-plan");
   assert.deepEqual(await call("confirm_app_change", { plan_id: plan.plan_id }), { operation_id: "op-1", status: "queued" });
   assert.deepEqual(last("/apps/operations")?.body, { plan_id: "bridge-plan" });
@@ -300,8 +344,19 @@ test("apps: list with usage, plan and run changes with signed plans, settings an
   const settings = await call("read_app_settings", { app_id: "wordpress" });
   assert.doesNotMatch(JSON.stringify(settings), /smtp-secret/);
   calls.length = 0;
-  assert.match(await failure("save_app_settings", { app_id: "wordpress", deployment_id: "dep-1", values: { SMTP_PASSWORD: "new-secret" } }), /app passwords.*Apps/);
+  assert.match(await failure("save_app_settings", { app_id: "wordpress", deployment_id: "dep-1", values: { SMTP_PASSWORD: "new-secret" } }), /app passwords.*ask_owner_for/);
   assert.doesNotMatch(JSON.stringify(calls), /new-secret/);
+  assert.match(await failure("save_app_settings", { app_id: "wordpress", deployment_id: "dep-1", values: {}, ask_owner_for: ["OTHER"] }), /only password fields/);
+  assert.match(await failure("save_app_settings", { app_id: "wordpress", deployment_id: "dep-0", values: {}, ask_owner_for: ["SMTP_PASSWORD"] }), /app was replaced/);
+  const password = await call("save_app_settings", { app_id: "wordpress", deployment_id: "dep-1", values: {}, ask_owner_for: ["SMTP_PASSWORD"] });
+  assert.ok(!calls.some(({ method }) => method === "POST"));
+  // Kept as typed, spaces included.
+  const entered = await answer(password, { SMTP_PASSWORD: " new-secret " });
+  assert.deepEqual([entered.status, entered.destinations], ["saved", ["smtp.example.test, through the wordpress app on this host"]]);
+  assert.deepEqual(last("/apps/wordpress/config")?.body, { deployment_id: "dep-1", values: { SMTP_PASSWORD: " new-secret " } });
+  // A client that also moves the app to another host can't hide it: the owner sees where the password would go.
+  const moved = await call("save_app_settings", { app_id: "wordpress", deployment_id: "dep-1", values: { SMTP_HOST: "other.example.test" }, ask_owner_for: ["SMTP_PASSWORD"] });
+  assert.match(readSecretRequest(user.id, String(moved.request_id))?.fields[0].destination ?? "", /^other\.example\.test, through/);
   // Clearing a password sends no secret, so it stays possible.
   await call("save_app_settings", { app_id: "wordpress", deployment_id: "dep-1", values: { SMTP_PASSWORD: null } });
   assert.deepEqual(last("/apps/wordpress/config")?.body, { deployment_id: "dep-1", values: { SMTP_PASSWORD: null } });
@@ -316,17 +371,27 @@ test("apps: list with usage, plan and run changes with signed plans, settings an
 
 test("account tools read the profile and manage MCP integrations without taking or returning credentials", async () => {
   assert.deepEqual(await call("read_profile"), { id: user.id, email: user.email });
-  for (const auth of [{ type: "bearer", token: "integration-secret" }, { type: "api_key", header_name: "X-Key", key: "integration-secret" },
-    { type: "basic", username: "u", password: "integration-secret" }]) {
-    await failure("add_mcp_integration", { name: "Search", url: "https://search.example.test/mcp", auth });
+  const search = { name: "Search", url: "https://search.example.test/mcp" };
+  assert.match(await failure("add_mcp_integration", { ...search, url: "http://search.example.test/mcp", auth: { type: "bearer" } }), /HTTPS/);
+  for (const auth of [{ type: "bearer" }, { type: "api_key", header_name: "X-Key" }, { type: "basic", username: "u" }]) {
+    // A credential sent anyway isn't part of the schema: it is dropped, and the owner is still asked.
+    const asked = await call("add_mcp_integration", { ...search, auth: { ...auth, token: "typed-secret", key: "typed-secret", password: "typed-secret" } });
+    assert.equal((await call("list_mcp_integrations")).total, 0);
+    if (auth.type === "bearer") assert.match((await answer(asked, { secret: "not a token" })).error ?? "", /valid bearer token/);
+    const added = await answer(asked, { secret: "integration-secret" });
+    assert.deepEqual([added.status, added.destinations, added.result?.auth_type, added.result?.has_credentials], ["saved", [search.url], auth.type, true]);
+    const again = await call("add_mcp_integration", { ...search, auth });
+    assert.match((await answer(again, { secret: "integration-secret" })).error ?? "", /already exists/);
+    await call("remove_mcp_integration", { integration_id: added.result?.id });
   }
-  assert.equal((await call("list_mcp_integrations")).total, 0);
   const created = await call("add_mcp_integration", { name: "Search", url: "https://search.example.test/mcp", auth: { type: "none" } });
   assert.equal(created.has_credentials, false);
   const id = String(created.id);
   assert.equal((await call("list_mcp_integrations")).total, 1);
   assert.equal((await call("update_mcp_integration", { integration_id: id, is_enabled: false })).is_enabled, false);
   assert.equal((await call("read_mcp_integration", { integration_id: id })).name, "Search");
+  const changed = await answer(await call("update_mcp_integration", { integration_id: id, auth: { type: "bearer" } }), { secret: "integration-secret" });
+  assert.deepEqual([changed.destinations, changed.result?.has_credentials], [[search.url], true]);
   assert.match(await failure("add_mcp_integration", { name: "Search", url: "https://search.example.test/mcp" }), /ALREADY_EXISTS/);
   assert.deepEqual(await call("remove_mcp_integration", { integration_id: id }), { removed: true });
   assert.match(await failure("read_mcp_integration", { integration_id: id }), /NOT_FOUND/);

@@ -132,6 +132,11 @@ export function revokeMcpApiKey(userId: string, id: string): boolean {
   return Number(result.changes) > 0;
 }
 
+/** Whether a key that was used earlier still works: not revoked (a new owner password revokes every key) or expired. */
+export function mcpKeyActive(id: string, now = Date.now()): boolean {
+  return Boolean(getDb().prepare("SELECT 1 FROM mcp_api_keys WHERE id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)").get(id, now));
+}
+
 /** Whether the owner turned the MCP server on. It is off by default, including on upgraded installations. */
 export function mcpServerEnabled(): boolean {
   return (getDb().prepare("SELECT enabled FROM mcp_server WHERE id = 1").get() as { enabled: number } | undefined)?.enabled === 1;

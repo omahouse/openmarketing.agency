@@ -5,16 +5,16 @@ description: The widgets OMA's MCP server gives its tools, what each one looks l
 
 [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (the `io.modelcontextprotocol/ui` extension) lets a tool come with an interactive view of its result. OMA uses it in two directions:
 
-- OMA's own MCP server gives 12 tools a **widget**, which MCP Apps hosts such as Claude and ChatGPT render beside the tool's answer.
+- OMA's own MCP server gives 24 tools a **widget**, which MCP Apps hosts such as Claude and ChatGPT render beside the tool's answer.
 - The Console chat is itself an MCP Apps host for apps that the agent's other MCP servers provide. See [MCP Apps in the Console chat](#mcp-apps-in-the-console-chat).
 
 A client without MCP Apps gets the same text answer as before. The server sends the widget link and a `structuredContent` copy of the result to every client, and such a client ignores them.
 
 ## Widgets
 
-Each widget draws the same thing the Console shows for that data, with the Console's own layout, colours, type and buttons: the Approvals queue, the week board of the Calendar, the campaign cards and overview, the Results and Tasks views, the Assets tab and the campaign's Connections. The screenshots below are the real widgets with sample data, in the Console chat's app frame.
+Each widget draws the same thing the Console shows for that data, with the Console's own layout, colours, type and buttons: the Approvals queue, the week board of the Calendar, the campaign cards and overview, the Results and Tasks views, the Assets tab, the campaign's Connections and the page where the owner enters a secret. The screenshots below are the real widgets with sample data, in the Console chat's app frame.
 
-A button in a widget calls an OMA tool with the client's key, so the call passes the same checks as one from the model, including scopes and revision checks. With a read-only key, widgets hide every button that changes something. The host may ask the user to confirm before a widget calls a tool or opens a link. Actions that no tool here covers open the matching Console page instead, when OMA knows the Console's address.
+A button in a widget calls an OMA tool with the client's key, so the call passes the same checks as one from the model, including scopes and revision checks. With a read-only key, widgets hide every button that changes something. The host may ask the user to confirm before a widget calls a tool or opens a link. Actions that no tool here covers open the matching Console page instead, when OMA knows the Console's address. The one button that doesn't go through a tool is **Save** in the [secret form](#secret-form), which posts straight to the Console.
 
 | Widget | Tools that show it | Console screen it follows | Tools its buttons call |
 | --- | --- | --- | --- |
@@ -25,6 +25,7 @@ A button in a widget calls an OMA tool with the client's key, so the call passes
 | [Tasks](#tasks) | `list_kanban_tasks`, `read_kanban_task` | A campaign's Tasks, and a blocked task in Approvals | `list_kanban_tasks`, `read_kanban_task`, `comment_on_task`, `answer_blocked_task` |
 | [Assets](#assets) | `list_asset_library` | A campaign's Assets tab | `list_asset_library`, `get_asset_preview_link` |
 | [Campaign tools](#tool-connections) | `read_campaign_tools`, `refresh_campaign_tools` | A campaign's Connections | `request_composio_sign_in`, `refresh_campaign_tools` |
+| [Secret form](#secret-form) | The 12 tools that can need a secret, [listed below](#secret-form) | The page a secret link opens, `/secrets/<id>` | `open_secret_form`, `check_secret_request` |
 
 Pictures, such as platform tiles, tool logos and asset previews, are the Console's own files, loaded from its address (`OMA_APP_URL`). Without it, or when a picture can't load, the widget draws without it.
 
@@ -107,13 +108,33 @@ A blocked task shows the same answer UI as Approvals: the **WAITING ON YOU** box
 
 With a read-only key, `refresh_campaign_tools` isn't registered, so only `read_campaign_tools` shows this widget.
 
+### Secret form
+
+`widgets/secret.ts`. When a tool answers `needs_owner`, the owner can type the secret in this card in the chat instead of opening the Console link. It shows what the secret is for and where each field is sent. These tools show it:
+
+- Agents and channels: `save_agent_model`, `request_agent_keys`, `save_channel_connection`
+- Campaigns: `save_campaign_settings`, `deploy_campaign`, `update_campaign_app_login`, `answer_listing_account`
+- MCP servers and apps: `register_external_mcp`, `add_mcp_integration`, `update_mcp_integration`, `save_app_settings`, `plan_app_change`
+
+The secret goes from the card to the Console, not through a tool call, so the client's tools, model and transcript don't get it:
+
+1. The card calls `open_secret_form` with the `request_id`. The answer has the title, the fields with where each is sent and, while the request is pending, the address to submit to and a one-time token.
+2. It checks that it can reach the Console with `GET /api/secrets/<id>`. If the client blocks that, or the browser can't reach the Console, the card shows **Open in Console** instead of the form.
+3. **Save** posts the values and the token to `POST /api/secrets/<id>`. The Console saves them the same way the link page does.
+
+The card also checks `check_secret_request` every few seconds, so it notices when the owner entered the secret on the Console page. When no secret was needed, it says **Saved**, or lists the steps of an app change plan.
+
+The token stands in for the Console sign-in on that one request. Only a full-access key can get it. It can submit the request but can't read anything, works once within the request's 10 minutes, and stops working when the key that opened the card is revoked or the MCP server is turned off. The link page still needs the owner's sign-in.
+
+The Console's own chat doesn't let widgets contact the Console, so there the card shows the button.
+
 ## How a widget works
 
-Each widget is one HTML page that the server serves as the resource `ui://oma/<widget>` with the MIME type `text/html;profile=mcp-app`. Everything is inlined: the shared runtime from `runtime.ts`, then the widget's own script and styles. A widget runs no outside code, and the only address it loads anything from is the Console's own (`OMA_APP_URL`), for pictures.
+Each widget is one HTML page that the server serves as the resource `ui://oma/<widget>` with the MIME type `text/html;profile=mcp-app`. Everything is inlined: the shared runtime from `runtime.ts`, then the widget's own script and styles. A widget runs no outside code, and the only address it can contact is the Console's own. Every widget can load pictures from it. Only the secret form can also send to it.
 
 | Path (under `oma-console/lib/server/mcp/apps/`) | What it holds |
 | --- | --- |
-| `index.ts` | The widget list, `widgetUri`, `widgetHtml` (the page, built per request) and `widgetResourceMeta` (`prefersBorder`, and the Console origin as the one resource domain, where widgets load the Console's pictures) |
+| `index.ts` | The widget list, `widgetUri`, `widgetHtml` (the page, built per request) and `widgetResourceMeta` (`prefersBorder`, and the Console origin as the one resource domain, where widgets load the Console's pictures). `connectDomains` is empty for every widget except `secret`, which lists the Console origin: `OMA_APP_URL`, or the address the client reached when that isn't set |
 | `runtime.ts` | The runtime every widget inlines, exposed as `window.OMA`: the JSON-RPC bridge to the host, rendering helpers (`h`, badges, dates), and SVG bar and line charts |
 | `widgets/*.ts` | One widget per file, each a `WidgetSource` with a `title`, `description`, `script` and its own `css`, ported from the Console screen it follows |
 
@@ -121,18 +142,18 @@ The runtime talks JSON-RPC 2.0 over `postMessage` with the host:
 
 1. It sends `ui/initialize` and applies the host context it gets back, including the `light` or `dark` theme and the host's theme variables. Then it sends `ui/notifications/initialized`.
 2. The host sends the tool's arguments (`ui/notifications/tool-input`) and result (`ui/notifications/tool-result`). The widget reads `structuredContent`, or parses the text content when there is none.
-3. Buttons call `tools/call`, `ui/open-link` or `ui/message`. A `ResizeObserver` reports the page height with `ui/notifications/size-changed`.
+3. Buttons call `tools/call`, `ui/open-link` or `ui/message`. The secret form also uses `fetch` to reach the Console. A `ResizeObserver` reports the page height with `ui/notifications/size-changed`.
 
-The page is built for each request with the key's `canWrite`. For a read-only key it marks the page so every element with the `oma-write` class is hidden. The write calls a widget makes still go through the key's scopes, so hiding buttons is a convenience, not the check.
+The page is built for each request with the key's `canWrite`. For a read-only key it marks the page so every element with the `oma-write` class is hidden. The write calls a widget makes still go through the key's scopes, so hiding buttons is a convenience, not the check. The secret form's post is checked by its one-time token instead.
 
 ## Show a widget for a tool
 
-Set `app` on the tool to a widget name: `publication`, `campaigns`, `analytics`, `calendar`, `tasks`, `assets` or `tool-connections`. The server then:
+Set `app` on the tool to a widget name: `publication`, `campaigns`, `analytics`, `calendar`, `tasks`, `assets`, `tool-connections` or `secret`. The server then:
 
 - links the tool to `ui://oma/<widget>` in `_meta.ui.resourceUri`
 - returns the result as `structuredContent` too (an array becomes `{ items }`), with the text content unchanged
 
-`appVisibility` sets `_meta.ui.visibility`. `["app"]` hides a helper tool from the model while widgets can still call it.
+`appVisibility` sets `_meta.ui.visibility`. `["app"]` hides a helper tool from the model while widgets can still call it, as for `open_secret_form`. The host applies this, so a client without MCP Apps may still list the tool to its model.
 
 To add a widget, add a file under `widgets/`, list it in `index.ts`, and name it in the tools' `app`. `tests/mcp-apps.test.ts` checks the tool-to-widget map and that every tool a widget calls exists.
 

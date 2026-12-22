@@ -15,6 +15,7 @@ import { z } from "zod";
 import { getDb } from "../lib/db";
 import { registerUser } from "../lib/server/identity/users";
 import { createMcpApiKey, setMcpServerEnabled } from "../lib/server/mcp/keys";
+import { submitSecretRequest } from "../lib/server/mcp/secret-requests";
 import { area } from "../lib/server/mcp/tools/approvals";
 
 // `agent-setup` and `uploads` are `server-only`; the tools load them on use, as Next.js does on the server.
@@ -240,9 +241,14 @@ test("directory listing accounts: the password is never returned or taken over M
 
   const client = await connect(ownerKey);
   calls.length = 0;
-  const withPassword = await call(client, "answer_listing_account", { campaign_id: "demo", publication_id: id, revision: 2, password: "typed-secret" });
-  assert.equal(withPassword.isError, true);
+  const asked = await call(client, "answer_listing_account", { campaign_id: "demo", publication_id: id, revision: 2, password: "typed-secret" });
+  assert.equal(asked.json().status, "needs_owner", asked.text);
+  assert.ok(!calls.some(({ method }) => method === "POST"));
+  assert.equal((await submitSecretRequest(ownerId, asked.json().request_id, { password: "owner-secret" })).error, undefined);
+  assert.deepEqual(calls.at(-1), { method: "POST", path: `/workspace/campaigns/demo/publications/${id}/account`,
+    body: { revision: 2, approver: ownerId, password: "owner-secret" } });
   assert.doesNotMatch(JSON.stringify(calls), /typed-secret/);
+  assert.match((await call(client, "answer_listing_account", { campaign_id: "demo", publication_id: id, revision: 9 })).text, /changed/);
   const reset = await call(client, "answer_listing_account", { campaign_id: "demo", publication_id: id, revision: 2, reset: true });
   assert.equal(reset.isError, false, reset.text);
   assert.deepEqual(calls.at(-1), { method: "POST", path: `/workspace/campaigns/demo/publications/${id}/account`,

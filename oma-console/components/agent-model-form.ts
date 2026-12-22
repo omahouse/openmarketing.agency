@@ -7,11 +7,9 @@ import { useActionState, useCallback, useState, useTransition } from "react";
 
 import { saveStandaloneModelAction } from "@/app/actions/workspace";
 import { pickerTakesKey, useModelCatalog } from "@/components/model-picker";
+import { defaultComposioUrl } from "@/lib/campaign-tools-view";
 import { speedsFor, type Speed } from "@/lib/model-catalog";
 import type { StandaloneModels } from "@/lib/server/agent-workspace";
-
-/** Composio's MCP router, the endpoint a consumer (ck_) key works with. */
-export const defaultComposioUrl = "https://connect.composio.dev/mcp";
 
 export const reasoningOptions = [
   ["", "Provider default"],

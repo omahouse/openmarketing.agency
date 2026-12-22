@@ -7,11 +7,11 @@ import type { StandaloneModels } from "@/lib/server/agent-workspace";
 
 import { Check } from "lucide-react";
 import { AgentSettings } from "@/components/agent-settings";
-import { defaultComposioUrl, reasoningOptions, speedLabels, useAgentModelForm } from "@/components/agent-model-form";
+import { reasoningOptions, speedLabels, useAgentModelForm } from "@/components/agent-model-form";
 import { CamofoxSettings } from "@/components/camofox-settings";
 import { Cushion } from "@/components/design-system";
 import { keyFieldLabel, ModelPicker } from "@/components/model-picker";
-import { composioDashboard } from "@/lib/campaign-tools-view";
+import { composioDashboard, defaultComposioUrl } from "@/lib/campaign-tools-view";
 import type { Speed } from "@/lib/model-catalog";
 
 import "./standalone-model-settings.css";

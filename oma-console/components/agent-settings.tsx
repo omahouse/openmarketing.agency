@@ -9,14 +9,14 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
-import { reasoningOptions, defaultComposioUrl, type AgentModelForm } from "@/components/agent-model-form";
+import { reasoningOptions, type AgentModelForm } from "@/components/agent-model-form";
 import { useCamofox, type CamofoxState } from "@/components/camofox-settings";
 import { ClaudeSubscriptionGuide } from "@/components/claude-subscription";
 import { agents, type Art } from "@/components/design-system";
 import { acceptsClaudeToken, keyFieldLabel, ModelPicker } from "@/components/model-picker";
 import { TimeZoneSettings } from "@/components/time-zone-settings";
 import { CAMOFOX_MANAGEMENT_GUIDANCE } from "@/lib/apps";
-import { composioDashboard } from "@/lib/campaign-tools-view";
+import { composioDashboard, defaultComposioUrl } from "@/lib/campaign-tools-view";
 import { catalogRowFor, type Speed } from "@/lib/model-catalog";
 
 const panels = [
