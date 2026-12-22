@@ -48,12 +48,15 @@ export type ModelBudget = z.infer<typeof modelBudget>;
 export type CampaignTaskActivity = z.infer<typeof taskActivity>;
 export type CampaignProgressSnapshot = Awaited<ReturnType<typeof readCampaignProgress>>;
 
+const recent = 6;
+
 async function readRecentPublications(id: string) {
   try {
-    const { publications, skipped } = await listCampaignPublications(id, undefined, 6);
+    const { publications, skipped } = await listCampaignPublications(id, undefined, recent);
     return {
       state: "ready" as const,
-      items: publications.map(({ id, status, platform, account, result }) => ({
+      // The first page also brings older ones that still wait; this list is only the newest.
+      items: publications.slice(0, recent).map(({ id, status, platform, account, result }) => ({
         id, status, platform, account: account.displayName || account.handle,
         ...(result?.note && { note: result.note }),
       })),
