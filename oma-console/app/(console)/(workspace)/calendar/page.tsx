@@ -40,7 +40,7 @@ async function Calendar({ searchParams }: Props) {
       ? "The publication calendar needs a newer oma-agent." : cause.message;
   }
   // Only a week with nothing at all in it points back to the first session's open step, so only it reads that step.
-  const empty = !error && !calendar.publications.length && !calendar.skipped && !calendar.unavailableCampaigns.length;
+  const empty = !error && !calendar.publications.length && !calendar.planned?.length && !calendar.skipped && !calendar.unavailableCampaigns.length;
   const step = empty ? await readOpenStep(user.id) : null;
   return <CalendarView week={week} days={grid.days} campaigns={campaigns} campaign={campaign} calendar={calendar} error={error}
     step={step} />;

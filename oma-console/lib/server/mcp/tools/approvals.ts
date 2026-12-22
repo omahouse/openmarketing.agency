@@ -16,7 +16,7 @@ import { skippedLine, skipReasonKeys } from "../../../skip-reasons";
 import { groupTasks, maxTaskComment, selectTaskBoard, taskComment, taskStatusLabel } from "../../../tasks";
 import { actInLiveBrowser, liveBrowserAction, readLiveBrowser } from "../../agent-live-browser";
 import {
-  answerCampaignPublication, answerListingAccount, approveCampaignPublication, changeCampaignPublicationSchedule,
+  answerCampaignPublication, answerListingAccount, approveCampaignPublication, changeCampaignPublicationSchedule, movePlannedPost,
   deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, loadPublicationCalendar,
   markCampaignPublicationPosted, postCampaignPublicationNow, readCampaignPublication, readListingAccount,
   restoreCampaignPublication, retryCampaignPublication, skipCampaignPublication, unapproveCampaignPublication,
@@ -257,7 +257,8 @@ const readCalendar = defineTool({
   description: "Every campaign's saved publications by when each goes (or went) live, as Console's Calendar shows them, plus "
     + "open ones with no time yet (`basis`: scheduled, published, unscheduled or blocked). Give `start`/`end` (at most 62 "
     + "days apart) or a `week`; omit both for this week. Each item has the `campaignId`, `id`, `revision` and "
-    + "`scheduleVersion` that schedule_publication and the other publication tools need.",
+    + "`scheduleVersion` that schedule_publication and the other publication tools need. `planned` lists the posts a "
+    + "campaign planned but has not made yet; only schedule_publication takes those, with status `planned`.",
   access: "read",
   input: {
     start: z.string().optional().describe("Range start, ISO-8601 with offset, e.g. 2026-12-21T00:00:00Z. Needs `end`."),
@@ -386,16 +387,24 @@ const schedulePublication = defineTool({
   name: "schedule_publication",
   title: "Schedule publication",
   description: "Move a publication's release time (a draft, one waiting for approval, or an approved one not yet going out; "
-    + "only where `scheduleEditable` is true). Returns the new `schedule_version` for later calls.",
+    + "only where `scheduleEditable` is true), or a planned post's time (status `planned`). Returns the new `schedule_version` for later calls.",
   access: "write",
   idempotent: false,
   input: {
     campaign_id: campaignId, publication_id: publicationIdInput, revision: revisionInput, schedule_version: scheduleVersionInput,
-    status: z.enum(["draft", "pending_approval", "approved"]).describe("The publication's current `status` as you read it."),
+    status: z.enum(["draft", "pending_approval", "approved", "planned"]).describe("The publication's current `status` as you "
+      + "read it, or `planned` for an item of the calendar's `planned` list."),
     scheduled_at: z.string().describe("The new release time, ISO-8601 with offset, e.g. 2026-12-24T09:30:00+05:45."),
   },
   covers: [publicationAction],
   run: (input, context) => publicationChange(context, async () => {
+    if (input.status === "planned") {
+      const moved = await movePlannedPost(input.campaign_id, input.publication_id, {
+        version: input.schedule_version, go_live_at: input.scheduled_at,
+      });
+      return { message: "Time saved. OMA plans it a day before it goes live.",
+        publication: { id: moved.id, status: "planned", scheduled_at: moved.go_live_at, schedule_version: moved.version } };
+    }
     const updated = await changeCampaignPublicationSchedule(input.campaign_id, input.publication_id, {
       revision: input.revision, schedule_version: input.schedule_version, status: input.status, scheduled_at: input.scheduled_at,
     });

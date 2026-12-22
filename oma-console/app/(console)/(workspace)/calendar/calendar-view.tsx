@@ -120,8 +120,9 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
     return () => observer.disconnect();
   }, [measure]);
 
+  const items = useMemo(() => [...calendar.publications, ...calendar.planned ?? []], [calendar]);
   // Each card's day and minute in the reader's own time zone, for this week's seven days only.
-  const placed = useMemo(() => calendar.publications.flatMap((item) => {
+  const placed = useMemo(() => items.flatMap((item) => {
     if (!item.at) return [];
     const at = new Date(item.at);
     const day = formats.day.format(at);
@@ -129,7 +130,7 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
     if (column < 0) return [];
     const [hour, minutes] = formats.hm.format(at).split(":").map(Number);
     return [{ item, column, minutes: hour * 60 + minutes, status: boardStatus(item) }];
-  }), [calendar.publications, days, formats]);
+  }), [items, days, formats]);
   // Off the board: blocked deliveries wait on the owner and the oldest saved ones have no release time.
   const loose = calendar.publications.filter((item) => !item.at);
 
@@ -168,7 +169,7 @@ export function CalendarView({ week, days, campaigns, campaign, calendar, error,
   });
 
   const keyOf = (item: CalendarPublication) => `${item.campaignId}/${item.id}`;
-  const opened = open && calendar.publications.find((item) => keyOf(item) === open.key);
+  const opened = open && items.find((item) => keyOf(item) === open.key);
   const openCard = (item: CalendarPublication, target: HTMLElement) =>
     setOpen((current) => current?.key === keyOf(item) ? undefined : { key: keyOf(item), anchor: target.getBoundingClientRect() });
 
