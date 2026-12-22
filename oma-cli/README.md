@@ -28,7 +28,7 @@ Administrator-managed stack commands still default to `/opt/oma` unless run from
 
 ### Uninstall
 
-Run `oma uninstall` from the project directory before removing the CLI. This stops the Agent, Console, ingress, managed connector, and catalog services, then removes the core Compose containers. Catalog app containers, volumes, images, DNS records, and all `.oma` data remain. The command renames `oma-native-stack.json` to `oma-native-stack.uninstalled.json` inside `.oma` so a later install cannot silently reuse the retained data. To reactivate the same installation, restore the manifest to its original name in that directory, then run `oma reconfigure` and `oma start`. For an administrator-managed stack, use `sudo /usr/local/bin/oma` for these commands.
+Run `oma uninstall` from the project directory before removing the CLI. This stops the Agent, Console, ingress, managed connector, and catalog services, then removes the core Compose containers and any boot service created by `oma service enable`. Catalog app containers, volumes, images, DNS records, and all `.oma` data remain. The command renames `oma-native-stack.json` to `oma-native-stack.uninstalled.json` inside `.oma` so a later install cannot silently reuse the retained data. To reactivate the same installation, restore the manifest to its original name in that directory, then run `oma reconfigure` and `oma start`. Run `oma service enable` again if you want it to start at boot. For an administrator-managed stack, use `sudo /usr/local/bin/oma` for these commands.
 
 `oma cli uninstall` unlinks only the executable you invoked from the managed location. It does not stop services or change any stack state.
 

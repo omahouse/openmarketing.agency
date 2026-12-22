@@ -2,6 +2,7 @@ import { expect, spyOn, test } from 'bun:test';
 import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as boot from '../src/boot-service';
 import * as catalog from '../src/catalog-runtime';
 import * as relay from '../src/console-relay';
 import * as foreground from '../src/foreground-supervisor';
@@ -27,6 +28,35 @@ const manifest: NativeManifest = { schema: 2, version, images: {
   'linux/amd64': { asset: `oma-agent-v${version}-linux-amd64.tar.gz`, sha256: digest },
   'linux/arm64': { asset: `oma-agent-v${version}-linux-arm64.tar.gz`, sha256: digest },
 } };
+
+for (const systemd of [true, false]) {
+  test(`uninstall ${systemd ? 'removes the boot service, unless the uninstall fails' : 'completes and warns when systemd is gone'}`, async () => {
+    await withFixture(false, async ({ cli, failNextDown }) => {
+      const dir = process.cwd(), root = join(dir, 'host'), calls: string[][] = [];
+      fs.mkdirSync(join(root, 'run/systemd/system'), { recursive: true, mode: 0o755 });
+      fs.writeFileSync(join(root, 'oma'), '', { mode: 0o755 });
+      let running = true;
+      const host = spyOn(boot, 'defaultBootHost').mockReturnValue({ platform: 'linux', uid: 0, home: '/root', user: 'root', executable: '/oma', root,
+        command(...call) { calls.push(call.flat()); return { status: running ? 0 : null, stdout: '', stderr: '' }; } });
+      const warned = spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const { file } = boot.enableBootService(dir);
+        failNextDown();
+        await expect(cli.uninstall(manifest)).rejects.toThrow('fixture compose down failed');
+        expect(fs.existsSync(file)).toBe(true);
+        calls.length = 0;
+        running = systemd;
+        await cli.uninstall(manifest);
+        expect(installedNative('.oma')).toBeNull();
+        if (systemd) {
+          expect(fs.existsSync(file)).toBe(false);
+          expect(calls).toEqual([['systemctl', 'disable', `${boot.bootServiceId(dir)}.service`], ['systemctl', 'daemon-reload']]);
+        }
+        expect(warned.mock.calls.flat().join()).toMatch(systemd ? /^$/ : new RegExp(`boot service ${boot.bootServiceId(dir)}: systemd is not running`));
+      } finally { warned.mockRestore(); host.mockRestore(); }
+    });
+  });
+}
 
 test('uninstall preserves the installation record on failure and retires it without deleting data on success', async () => {
   await withFixture(false, async ({ cli, composeCalls, failNextDown, hasLock }) => {
