@@ -501,14 +501,15 @@ test("a draft whose time passed says so: Approve sends it now, or the reviewer p
     assert.match(html, /<span class="np-chip"><svg[^]*?<\/svg><span>When you approve it<\/span><\/span>/, "the email's send time too");
     assert.match(html, /<footer class="apx-foot">[^]*?<span>Was due [^<]+<\/span>/, "the card says it was due too");
 
-    // The campaign page's card for the same draft says it too, and sends to Approvals for a new time.
+    // The campaign page draws the same card: it says it was due, and Approve opens it in full, where it posts now or
+    // gets a new time.
     const page = render(createElement(CampaignOverviewPanel, {
       campaignId: "news", publications: [late], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
-      tasks: { answer: async () => ({}), operate: async () => ({}) }, running: false,
+      running: false,
     }));
-    assert.match(page, /<span data-late="true">Was due [^<]+<\/span>/);
-    assert.match(page, /href="\/approvals\/news\/n8"[^>]*>Pick a new time<\/a>/);
-    assert.match(page, /class="apx-ink"[^>]*>Approve and send now<\/button>/);
+    assert.match(page, /<footer class="apx-foot">[^]*?<span>Was due [^<]+<\/span>/);
+    assert.match(page, /<button type="button" class="apx-ink">Approve<\/button>/);
+    assert.doesNotMatch(page, /name="operation"/, "nothing is approved as it is from the card");
   } finally {
     clock = null;
   }

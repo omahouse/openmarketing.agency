@@ -415,14 +415,14 @@ const SCRIPT = String.raw`
       h("section", { class: "cmp-atg", "data-tint": tone }, [
         h("div", { class: "cmp-atg-head" }, [h("h2", { text: "At a glance" }), h("span", { class: "cmp-atg-word", "aria-hidden": "true" }, harborWord(word, tone))]),
         h("div", { class: "cmp-atg-tiles" }, [
-          tile("Approvals & blockers", "amber", waitingCount, waitingCount ? next ? "Next: " + next : "Waiting for your answer" : "Nothing waiting on you"),
+          tile("Waiting for you", "amber", waitingCount, waitingCount ? next ? "Next: " + next : "Waiting for your answer" : "Nothing waiting on you"),
           tile("Tasks done", "slate", tasks ? tasks.done : "–", !tasks ? "The board isn’t available"
             : left ? left + " left for the team" : tasks.all ? "Nothing left to do" : "No tasks yet")
         ])
       ]),
       h("section", { class: "cmp-card cmp-waiting" }, [
         h("div", { class: "cmp-section-head" }, [
-          h("h2", { class: "cmp-h2", text: "Approvals & blockers" }),
+          h("h2", { class: "cmp-h2", text: "Waiting for you" }),
           waitingCount ? h("span", { class: "cmp-count", text: String(waitingCount) }) : null,
           approvals ? h("button", { type: "button", class: "cmp-see-all", onClick: function () { O.openLink(approvals); } }, ["See all", chevronIcon()]) : null
         ]),

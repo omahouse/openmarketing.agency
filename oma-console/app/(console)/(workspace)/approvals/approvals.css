@@ -69,14 +69,9 @@
 .apx-hint { margin: 12px 0 0; color: #9aa3aa; font-size: 12.5px; }
 .apx-older { align-self: flex-start; margin-top: 16px; text-decoration: none; }
 
-/* Posts: two columns of short cards. A long post or one with pictures shows its top and fades out; a click opens it whole. */
+/* Posts: two columns of short cards; the card itself (and how a long one fades) is in components/post-card.css. */
 .apx-grid { margin-top: 17px; columns: 2; column-gap: 17px; }
 .apx-grid > .apx-card { margin-bottom: 17px; }
-.apx-grid > .apx-card[data-tall] .apx-preview {
-  max-height: 240px;
-  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 56px), transparent);
-  mask-image: linear-gradient(180deg, #000 calc(100% - 56px), transparent);
-}
 @container (max-width: 700px) { .apx-grid { columns: 1; } }
 /* The post card itself lives in components/post-card.css: the campaign page and the chat draw the same one. */
 

@@ -75,8 +75,14 @@
 .apx-brief > .doc-prose :is(.doc-steps, .doc-points) { gap: 4px; }
 .apx-brief > .doc-prose .doc-steps > li { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
 .apx-brief > .doc-prose .doc-steps > li::before { width: 16px; height: 16px; font-size: 10px; }
-/* OMA's reason under a post on a board card: two lines at most; the whole of it is in the open view. */
-.apx-grid .apx-note:not([data-tone]) > span {
+/* On a board (Approvals, or a campaign's deck) a card stays short: a long post or one with pictures shows its top and
+   fades out, and OMA's reason under a post is two lines. A click opens the whole of it. */
+:is(.apx-grid, .cmp-deck) > .apx-card[data-tall] .apx-preview {
+  max-height: 240px;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 56px), transparent);
+}
+:is(.apx-grid, .cmp-deck) .apx-note:not([data-tone]) > span {
   display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 /* "View all" under a task's words, with what the open view holds besides: a quiet link, not another button. */

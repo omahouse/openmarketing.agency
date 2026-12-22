@@ -59,7 +59,7 @@ export function useCardApprove(row: Row, onDone: (message: string) => void) {
   return { approve, busy, error };
 }
 
-export function PostCard({ row, now, selected, asked, onOpen, onDone }: {
+export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inCampaign }: {
   row: Row;
   now: number | null;
   /** Open in the chat beside the page. */
@@ -69,6 +69,10 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone }: {
   /** Its full review, or what moves it on, opened over the board. */
   onOpen: () => void;
   onDone: (message: string) => void;
+  /** "‹ 2 of 5 ›" in its head, where a page shows its cards one at a time, as a campaign's Overview does. */
+  pager?: ReactNode;
+  /** It sits on its campaign's Overview: its editor returns there, not to Approvals. */
+  inCampaign?: boolean;
 }) {
   const state = cardState(row);
   const { approve, busy, error } = useCardApprove(row, onDone);
@@ -102,7 +106,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone }: {
   const tools = row.type === "task" && !row.task.stopped && row.task.campaign ? row.task.block?.tools ?? [] : [];
 
   return (
-    <PostShell state={state} selected={selected} onOpen={onOpen}
+    <PostShell state={state} selected={selected} onOpen={onOpen} pager={pager}
       tall={item !== null && (item.content.media.length > 0 || item.kind === "product-launch" || item.content.text.length > 280 && !isSubmission(item))}
       label={`${row.type === "task" ? row.task.title : `${platformName(item!.platform)} · ${where}`}${status ? ` · ${status}` : ""}`}
       mark={row.type === "task" ? <CrewAvatar role={row.task.assignee ? agentRole(row.task.assignee) : "lead"} size={18} title="" />
@@ -121,7 +125,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone }: {
           {item && row.type === "draft" && canDelete(item) && <DeletePublication verb="Delete" className="apx-soft"
             campaignId={row.entry.campaignId} publication={item} onDone={onDone} onError={setDeleteError} />}
           {item && row.type !== "task" && canEditCopy(item)
-            ? <Link className="apx-soft" href={draftEditorPath(row.entry.campaignId, item.id, "approvals")}>Edit</Link>
+            ? <Link className="apx-soft" href={draftEditorPath(row.entry.campaignId, item.id, inCampaign ? undefined : "approvals")}>Edit</Link>
             : <button type="button" className="apx-soft" onClick={onOpen}>Edit</button>}
           {direct ? <button type="button" className="apx-ink" disabled={busy} onClick={approve}>{busy ? "Approving…" : "Approve"}</button>
             : <button type="button" className="apx-ink" onClick={onOpen}>Approve</button>}

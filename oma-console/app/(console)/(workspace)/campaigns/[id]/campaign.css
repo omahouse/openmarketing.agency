@@ -288,7 +288,7 @@ a.cmp-tile:hover { border-color: #dedad3; }
 @media (max-width: 1000px) { .cmp-page { padding: 20px 18px 56px; } }
 @media (prefers-reduced-motion: reduce) { .cmp-agent-line { animation: none; } }
 
-/* Approvals & blockers: its count in a small warm pill, "See all" to Approvals at the far end. */
+/* Waiting for you: its count in a small warm pill, "See all" to Approvals at the far end. */
 .cmp-waiting { gap: 12px; padding: 32px 28px; }
 .cmp-waiting .cmp-section-head { gap: 8px; }
 .cmp-waiting .cmp-h2 { color: #14232e; font-family: var(--font); font-size: 13px; font-weight: 600; letter-spacing: 0; }
@@ -477,133 +477,12 @@ a.cmp-tile:hover { border-color: #dedad3; }
 .cmp-pager button:disabled { cursor: default; opacity: 0.3; }
 
 /* A blocked task's card: its question, the answers its agent offered as cards, and a line for anything else. */
-.cmp-bq { display: flex; flex-direction: column; gap: 14px; }
-.cmp-bq-h { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
-.cmp-bq-p, .cmp-bq-latest {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--ds-body);
-  font-size: 15px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-.cmp-bq-latest { margin-top: -6px; font-size: 14px; -webkit-line-clamp: 2; }
-.cmp-bq-latest strong { color: var(--ds-ink); font-weight: 600; }
-.cmp-bq-p[data-open], .cmp-bq-latest[data-open] { display: block; }
 /* The agent writes Markdown: opened, its paragraphs, steps and links keep the card's type. */
-.cmp-bq-md.doc-prose { gap: 8px; color: var(--ds-body); font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
-.cmp-bq-latest .doc-prose.doc-compact { gap: 6px; margin-top: 4px; font-size: inherit; line-height: inherit; white-space: normal; }
-:is(.cmp-bq-md, .cmp-bq-latest) p { white-space: pre-line; }
-.cmp-bq-md.doc-prose a, .cmp-bq-latest a { color: var(--ds-link); }
-.cmp-bq-more { align-self: flex-start; margin-top: -8px; padding: 0; border: 0; background: none; color: var(--ds-link); cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
-.cmp-bq-more:hover { text-decoration: underline; }
-.cmp-bq-c { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 560px) { .cmp-bq-c { grid-template-columns: 1fr; } }
-.cmp-bq-o {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 7px;
-  padding: 16px;
-  border: 0;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: inset 0 -3px 0 rgba(10, 37, 48, 0.04), 0 14px 26px -20px rgba(10, 37, 48, 0.5), 0 0 0 1px rgba(10, 37, 48, 0.08);
-  color: var(--ds-ink);
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-  transition: box-shadow 0.15s ease, transform 0.12s ease;
-}
-.cmp-bq-o:hover:not(:disabled) { box-shadow: inset 0 -3px 0 rgba(10, 37, 48, 0.04), 0 14px 26px -18px rgba(10, 37, 48, 0.55), 0 0 0 2px var(--ds-link); }
-.cmp-bq-o:active:not(:disabled) { transform: translateY(1px); }
-.cmp-bq-o:disabled { cursor: default; opacity: 0.6; }
-.cmp-bq-i {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 13px;
-  background: linear-gradient(180deg, #f4f2ee 0%, #e8e4dd 55%);
-  font-size: 17px;
-  font-weight: 600;
-}
-.cmp-bq-o:first-child .cmp-bq-i { background: linear-gradient(180deg, #d3f3df 0%, #aee6c4 55%); color: #1f6b45; }
-.cmp-bq-o strong { font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.cmp-bq-o em { margin-top: 2px; color: var(--ds-link); font-size: 13px; font-style: normal; font-weight: 600; }
-.cmp-bq-ask {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 7px 7px 14px;
-  border-radius: 16px;
-  background: #f4f2ee;
-  box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.1);
-}
-.cmp-bq-ask input { flex: 1; min-width: 0; height: 36px; border: 0; outline: none; background: transparent; color: var(--ds-ink); font: inherit; font-size: 14.5px; }
-.cmp-bq-send {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 36px;
-  border: 0;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #4a6d7c 0%, #2e5262 55%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 12px -8px rgba(10, 37, 48, 0.45), 0 1px 2px rgba(10, 37, 48, 0.42);
-  color: #fff;
-  cursor: pointer;
-}
-.cmp-bq-send:disabled { cursor: default; opacity: 0.6; }
-.cmp-bq-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
-.cmp-bq-foot .cmp-link { font-size: 13.5px; }
-.cmp-bq-tech { flex: 1 1 260px; min-width: 0; }
-.cmp-bq-tech summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ds-muted);
-  cursor: pointer;
-  font-size: 13.5px;
-  font-weight: 600;
-  list-style: none;
-}
-.cmp-bq-tech summary::-webkit-details-marker { display: none; }
-.cmp-bq-tech[open] summary svg { transform: rotate(180deg); }
-.cmp-bq-tech pre {
-  margin: 10px 0 0;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: #f4f2ee;
-  color: var(--ds-body);
-  font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
-  white-space: pre-wrap;
-}
 .cmp-dcard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding-top: 2px; }
 .cmp-dcard-buttons { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .cmp-dcard-buttons form { display: contents; }
 .cmp-act.ds-cushion { height: 42px; padding: 0 16px; border-radius: 13px; font-size: 14px; font-weight: 600; }
 /* The task as written and its whole comment thread, folded under the question until the reviewer wants it. */
-.cmp-bq-thread { min-width: 0; }
-.cmp-bq-thread summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ds-link);
-  cursor: pointer;
-  font-size: 13.5px;
-  font-weight: 600;
-  list-style: none;
-}
-.cmp-bq-thread summary::-webkit-details-marker { display: none; }
-.cmp-bq-thread[open] summary svg { transform: rotate(180deg); }
-.cmp-bq-thread .task-thread { margin-top: 10px; padding: 14px 16px; border-radius: 16px; background: #faf8f5; box-shadow: inset 0 0 0 1px rgba(10, 37, 48, 0.06); }
 
 .cmp-caught {
   display: flex;
@@ -1876,46 +1755,6 @@ button.agc-face { padding: 0; cursor: pointer; }
    it waits on in a pink box, answers as slim rows, a slim white box to reply in and quiet links under it. */
 .cmp-dcard-head[data-blocker] > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-dcard-head[data-blocker] > span:not(.cmp-pager) { flex: none; white-space: nowrap; }
-.cmp-bq-status {
-  display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; background: #fde4e4; color: #c4272d;
-  font-size: 11px; font-style: normal; font-weight: 600; line-height: normal;
-}
-.cmp-bq-status::before { width: 6px; height: 6px; border-radius: 999px; background: currentColor; content: ""; }
-.cmp-bq { gap: 12px; }
-.cmp-bq-h { color: #1a1a1a; font-family: var(--font); font-size: 17px; font-weight: 600; letter-spacing: 0; line-height: 1.3; }
-.cmp-bq-wait {
-  display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px; border: 1px solid #e5484d4d; border-radius: 12px;
-  background: #fdeeee;
-}
-.cmp-bq-wait > b { color: #c4272d; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: normal; }
-.cmp-bq-wait .cmp-bq-p, .cmp-bq-wait .cmp-bq-md.doc-prose { color: #3d3d42; font-size: 13.5px; line-height: 1.55; }
-.cmp-bq-wait code { padding: 1px 5px; border-radius: 5px; background: #ffffffb3; font-size: 12px; }
-.cmp-bq-wait .cmp-bq-more { margin-top: 0; color: #c4272d; font-size: 12.5px; font-weight: 600; }
-.cmp-bq-c { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.cmp-bq-o {
-  flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #e3e2de; border-radius: 12px; box-shadow: none;
-}
-.cmp-bq-o:hover:not(:disabled) { border-color: #c9c6bf; background: #f6f5f2; box-shadow: none; }
-.cmp-bq-i { flex: none; width: 30px; height: 30px; border-radius: 9px; font-family: var(--font); font-size: 13px; font-weight: 700; }
-.cmp-bq-o strong { flex: 1; min-width: 0; color: #1a1a1a; font-size: 14px; font-weight: 600; }
-.cmp-bq-o em { flex: none; margin: 0; color: #6e6e73; font-size: 12px; font-weight: 500; }
-.cmp-bq-ask {
-  gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid #e3e2de; border-radius: 12px; background: #fff; box-shadow: inset 0 1px 2px #8c85781a;
-}
-.cmp-bq-ask:focus-within { border-color: #c9c6bf; }
-.cmp-bq-ask input { height: 28px; color: #1a1a1a; font-size: 14px; }
-.cmp-bq-ask input::placeholder { color: #9a978f; }
-.cmp-bq-send {
-  width: 28px; height: 28px; border-radius: 8px;
-  background: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%); box-shadow: 0 3px 8px #1f334038;
-}
-.cmp-bq-send svg { width: 14px; height: 14px; }
-.cmp-bq-send:hover:not(:disabled) { filter: brightness(1.15); }
-.cmp-bq :is(.cmp-bq-thread, .cmp-bq-tech) summary { color: #6e6e73; font-size: 12.5px; font-weight: 600; }
-.cmp-bq-foot { align-items: center; }
-.cmp-bq-foot .cmp-link { color: #6e6e73; font-size: 12.5px; font-weight: 600; }
-.cmp-bq-foot .cmp-link:hover { color: #14232e; }
-.cmp-bq .cmp-act.ds-cushion { height: 34px; padding: 0 14px; border-radius: 11px; font-size: 13px; font-weight: 600; }
 
 /* A draft in the deck is the Approvals card itself, lying on the cards still to come. */
 .cmp-deck > .apx-card { z-index: 1; margin-top: 7px; animation: cmp-deal 0.45s var(--soft) backwards; }
@@ -1923,23 +1762,6 @@ button.agc-face { padding: 0; cursor: pointer; }
 .apx-card > .cmp-note { margin: 0; }
 
 /* Compact on the Overview: the blocker and the draft are short cards beside the page, their whole story one click away. */
-.cmp-bq { gap: 10px; }
-.cmp-bq-h { display: -webkit-box; overflow: hidden; font-size: 15px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.cmp-bq-wait { gap: 4px; padding: 10px 12px; border-radius: 10px; }
-.cmp-bq-wait .cmp-bq-p, .cmp-bq-wait .cmp-bq-md.doc-prose { font-size: 13px; line-height: 1.5; }
-.cmp-bq-wait .cmp-bq-p { -webkit-line-clamp: 3; }
-.cmp-bq-c { gap: 6px; }
-.cmp-bq-o { gap: 10px; padding: 6px 10px 6px 6px; border-radius: 10px; }
-.cmp-bq-i { width: 24px; height: 24px; border-radius: 7px; font-size: 12px; }
-.cmp-bq-o strong { font-size: 13px; line-height: 1.35; }
-.cmp-bq-o em { font-size: 11.5px; }
-.cmp-bq-ask { padding: 4px 4px 4px 10px; border-radius: 10px; }
-.cmp-bq-ask input { font-size: 13px; }
-.cmp-bq-foot { justify-content: flex-start; gap: 8px 12px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #f0eeea; }
-.cmp-bq-foot > :is(.cmp-bq-thread, .cmp-bq-tech) { flex: none; min-width: 0; }
-.cmp-bq-foot > details[open] { order: 1; flex-basis: 100%; }
-.cmp-bq-foot .cmp-link { margin-left: auto; }
-.cmp-bq .cmp-act.ds-cushion { height: 30px; padding: 0 12px; border-radius: 8px; }
 
 /* View in Approvals reads as a link on both compact cards. */
 a.cmp-view { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
