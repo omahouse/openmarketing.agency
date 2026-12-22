@@ -65,7 +65,8 @@ def overview(home: Path) -> dict:
         campaign_id, board = item["id"], item.get("kanban_board")
         approvals = [{**approval, "text": approval["text"][:_TEXT]} for approval in _approvals(home, campaign_id)]
         steps = [{**step, "text": step["text"][:_TEXT]} for step in your_steps(home, campaign_id)]
-        questions = [{"title": question["title"], "question": question["question"][:_QUESTION], "url": question["url"]}
+        questions = [{"id": question["id"], "question_id": question["question_id"], "title": question["title"],
+                      "question": question["question"][:_QUESTION], "url": question["url"]}
                      for question in (_questions(home, board) if board else [])]
         work = _work(home, board, campaign_id) if board else {"counts": {}, "active": [], "done_recently": []}
         totals.update(approvals=len(approvals), your_steps=len(steps),

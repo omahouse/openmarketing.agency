@@ -55,7 +55,7 @@ _RECORD_KINDS = frozenset(kind for kinds in _ACTION_KINDS.values() for kind in k
 _CONSOLE_KINDS = frozenset(("tool_approval", "console_input"))
 PERSONAL_ALERT_PLATFORMS = frozenset(("discord", "slack", "signal", "whatsapp"))
 PERSONAL_ALERT_KINDS = frozenset(("approval", "blocker", *_CONSOLE_KINDS))
-_COMMENT_TITLES = {"blocker": "Comment on blocker", "input": "Request plan changes", "console_input": "Answer OMA"}
+_COMMENT_TITLES = {"blocker": "Answer the task", "input": "Request plan changes", "console_input": "Answer OMA"}
 _STORE_LIMIT = 500
 _COMMENT_LIMIT = 4000
 _LOCK = threading.Lock()
@@ -204,10 +204,10 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
         lines += ["", "This task needs your input."]
     return OmaAlert(
         kind, code, "\n".join(lines),
-        (AlertButton("Comment", "comment", code), AlertButton("Unblock", "unblock", code, "primary")),
-        "Reply to this message to add a comment.",
-        f'Reply to this message to add a comment, or send: comment {code} <your note>\n'
-        f'To resume the task, reply "unblock" or send: unblock {code}',
+        (AlertButton("Answer", "comment", code), AlertButton("Unblock", "unblock", code, "primary")),
+        "Reply to this message with your answer, and the task continues.",
+        f'Reply to this message with your answer, or send: comment {code} <your answer>\n'
+        f'To continue without an answer, reply "unblock" or send: unblock {code}',
     )
 
 
@@ -349,6 +349,30 @@ def _approve(home: Path, record: dict, actor: str) -> ActionResult:
     return ActionResult(True, f"✅ Approved by {actor}. {detail}", final=True)
 
 
+def _answer_task(conn, task_id: str, block_event_id: int, actor: str, body: str) -> ActionResult:
+    """Record the person's answer and continue the task. When it can't continue on this alert's question, the text
+    stays on the task as a note, and the reply says why the task did not move."""
+    from hermes_cli import kanban_db
+    from hermes_cli.oma_workspace.blocked_tasks import answer_blocked_task
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+
+    try:
+        answer_blocked_task(conn, task_id, {"action": "answer", "author": actor, "body": body,
+                                            "blockEvent": block_event_id})
+        return ActionResult(True, f"▶️ Answered by {actor}. The task continues.", final=True)
+    except WorkspaceError as exc:
+        if exc.status != 409:
+            return ActionResult(False, str(exc))
+    kanban_db.add_comment(conn, task_id, actor, body)
+    saved = f"💬 Note saved by {actor}."
+    task, event = kanban_db.get_task(conn, task_id), kanban_db.latest_block_event(conn, task_id)
+    if task is None or task.status != "blocked":
+        return ActionResult(True, f"{saved} This task no longer waits for an answer.", final=True)
+    if (event["id"] if event else 0) != block_event_id:
+        return ActionResult(True, f"{saved} This task now has a newer question. Answer its latest alert.", final=True)
+    return ActionResult(True, f"{saved} OMA could not continue this task. Its campaign may be paused.")
+
+
 def _task(home: Path, record: dict, actor: str, action: str, body: str) -> ActionResult:
     from agent.runtime_scope import bind_profile_scope
     from hermes_cli import kanban_db
@@ -363,8 +387,7 @@ def _task(home: Path, record: dict, actor: str, action: str, body: str) -> Actio
             if task is None or task.status == "archived":
                 return ActionResult(False, "This task no longer exists.", final=True)
             if action == "comment":
-                kanban_db.add_comment(conn, task_id, actor, body[:_COMMENT_LIMIT])
-                return ActionResult(True, f"💬 Comment added by {actor}.")
+                return _answer_task(conn, task_id, block_event_id, actor, body[:_COMMENT_LIMIT].strip())
             if task.status != "blocked":
                 return ActionResult(False, "This task is no longer blocked.", final=True)
             # A delivery card blocked on its owner is tried again by unblocking it: the same card runs again.
@@ -716,9 +739,7 @@ def _comment_prompt_sync(home: Path, platform: str, chat_ids: tuple[str, ...], c
     label = record.get("label") or code
     if record["kind"] == "input":
         return ActionResult(True, "📝 Reply to this message with the changes you want to the plan.")
-    if record["kind"] == "console_input":
-        return ActionResult(True, f"💬 Reply to this message with your answer to: {label}")
-    return ActionResult(True, f"💬 Reply to this message with your comment on: {label}")
+    return ActionResult(True, f"💬 Reply to this message with your answer to: {label}")
 
 
 async def comment_prompt(platform: str, chat_id: str, code: str, *, thread_id: str = "") -> ActionResult:
@@ -830,6 +851,8 @@ def _reply_target(home: Path, event: MessageEvent,
             if resolve_command(command) is not None:
                 return None
         text = (original or text).strip()
+    if record["kind"] == "blocker" and text.endswith(("?", "？", "؟")):
+        return None  # the person asks about the task: the agent explains it, and the task keeps waiting
     action = _reply_action(record["kind"], text)
     if action == "hint":
         return ("hint", code, _HINTS[record["kind"]].format(code=code))

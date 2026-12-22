@@ -76,7 +76,7 @@ async def test_every_channel_gets_each_alert_once_with_a_way_to_act(channel, wor
     assert f"{CONSOLE}/approvals/demo/{PUBLICATION}" in approval.text
     if channel.has_buttons:
         assert [label for label, _ in approval.buttons] == ["Approve and queue"], describe(channel)
-        assert [label for label, _ in blocker.buttons] == ["Comment", "Unblock"]
+        assert [label for label, _ in blocker.buttons] == ["Answer", "Unblock"]
     else:
         assert f"send: approve {approval.code}" in approval.text
         assert f"send: comment {blocker.code}" in blocker.text and f"send: unblock {blocker.code}" in blocker.text

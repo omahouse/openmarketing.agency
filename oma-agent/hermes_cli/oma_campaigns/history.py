@@ -25,7 +25,8 @@ import sqlite3
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.oma_campaigns.install import _campaigns_dir
-from hermes_cli.oma_campaigns.publications import _SELECT, PublicationError, _campaign, _view, with_listing_states
+from hermes_cli.oma_campaigns.publications import (
+    _SELECT, FROM_A_PERSON, PublicationError, _campaign, _view, with_listing_states)
 from hermes_cli.oma_campaigns.skips import stop_kind, stored_skip
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
 from hermes_cli.sqlite_safe_read import connect_tracked
@@ -183,10 +184,9 @@ def _board_events(home: Path, board: str, before: _Cursor | None, limit: int) ->
         with closing(connect_tracked(path.as_uri() + "?mode=ro", uri=True, timeout=0.25, tracking_path=path)) as conn:
             conn.row_factory = sqlite3.Row
             window = " AND c.created_at < ?" if since is not None else ""
-            # A person's answer is written under their email.
             comments = conn.execute(
                 "SELECT c.id, c.task_id, c.author, c.body, c.created_at, t.title FROM task_comments c "
-                f"JOIN tasks t ON t.id = c.task_id WHERE c.author LIKE '%@%'{window} "
+                f"JOIN tasks t ON t.id = c.task_id WHERE {FROM_A_PERSON}{window} "
                 "ORDER BY c.created_at DESC LIMIT ?",
                 (*([since] if since is not None else []), limit + 1),
             ).fetchall()
