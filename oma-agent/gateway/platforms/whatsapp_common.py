@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import stat
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -370,6 +371,24 @@ class WhatsAppBridgeUnavailable(RuntimeError):
     """A sealed desktop bundle's bridge could not be mirrored out of the bundle."""
 
 
+def _make_mirror_writable(mirror: Path) -> None:
+    """Give the owner write access to the mirrored bridge source. ``copytree`` keeps the install tree's modes, so
+    a mirror of a sealed (read-only) release is read-only too, and the ``npm install`` the mirror exists for fails
+    writing package-lock.json and node_modules. node_modules (npm's own output) and symlinks are left as they are."""
+    for root, dirs, files in os.walk(mirror):
+        dirs[:] = [name for name in dirs if name != "node_modules"]
+        for path in (Path(root), *(Path(root) / name for name in files)):
+            try:
+                if path.is_symlink():
+                    continue
+                mode = path.stat().st_mode
+                wanted = mode | stat.S_IRUSR | stat.S_IWUSR | (stat.S_IXUSR if stat.S_ISDIR(mode) else 0)
+                if wanted != mode:
+                    path.chmod(stat.S_IMODE(wanted))
+            except OSError:
+                logger.debug("Could not make the WhatsApp bridge mirror writable at %s", path, exc_info=True)
+
+
 def resolve_whatsapp_bridge_dir() -> Path:
     """Bridge directory for CLI and adapter. A sealed desktop bundle or read-only
     install tree (e.g. Docker /opt/hermes) is mirrored to HERMES_HOME so npm install works."""
@@ -394,15 +413,18 @@ def resolve_whatsapp_bridge_dir() -> Path:
         # Refresh the source on every resolve: a mirror frozen at its first copy would keep spawning a pre-update
         # bridge (one without /auth-proof can never pass the adapter's token proof). node_modules is the mirror's
         # own install (re-run by the adapter when package.json changes), so it is left alone.
+        _make_mirror_writable(hermes_home_bridge)  # an earlier copy of a sealed tree can't be overwritten otherwise
         try:
             shutil.copytree(install_bridge, hermes_home_bridge, dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("node_modules"))
         except (OSError, shutil.Error):
             pass  # unreadable install tree: the mirror as it stands is still the best runnable copy
+        _make_mirror_writable(hermes_home_bridge)
         return hermes_home_bridge
     try:
         mkdir_under_hermes_home(hermes_home_bridge.parent)
         shutil.copytree(install_bridge, hermes_home_bridge, dirs_exist_ok=False)
+        _make_mirror_writable(hermes_home_bridge)
         return hermes_home_bridge
     except Exception as exc:
         if bundled:  # callers npm install into the dir they get, which would break the bundle's code seal
