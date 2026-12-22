@@ -9,6 +9,7 @@ import json
 import pytest
 
 from agent.runtime_scope import bind_profile_scope
+from gateway import oma_chat_arrival
 from gateway.config import GatewayConfig, Platform, PlatformConfig
 from gateway.oma_alert_actions import act, act_on_personal_alert, approve_discord_dm, intercept, item_code
 from gateway.oma_notifications import Destination, OmaNotifications
@@ -55,6 +56,9 @@ def workspace(bundle):
         task = kanban_db.create_task(conn, title="Confirm account access", assignee="worker",
                                      body="Verify access to the brand account.")
         assert kanban_db.block_task(conn, task, kind="needs_input", reason="Choose the correct account.")
+    # The person is in this chat, so alerts come one by one; test_oma_chat_arrival.py covers coming back to a pile.
+    oma_chat_arrival.visit(home, "telegram", USER)
+    oma_chat_arrival.settled(home, "telegram", USER)
     return home, source, task
 
 

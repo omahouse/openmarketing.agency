@@ -589,10 +589,11 @@ _TAP_LABELS = {"approve": "Approve and queue", "unblock": "Unblock", "fix": "Ret
 
 async def note_tap(platform: str, chat_id: str, action: str, outcome: str, *, at: float) -> None:
     """Queue a tap on an alert's button in a private chat, and what it did, for that chat's history."""
-    from gateway import oma_chat_notes
+    from gateway import oma_chat_arrival, oma_chat_notes
 
     def queue() -> None:
         home = _home()
+        oma_chat_arrival.visit(home, platform, chat_id)
         label = _TAP_LABELS.get(action, action)
         oma_chat_notes.add(home, platform, chat_id, "user", f'[Tapped "{label}" on the alert above]', at=at)
         oma_chat_notes.add(home, platform, chat_id, "assistant", outcome)
