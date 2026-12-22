@@ -62,10 +62,27 @@ test('saves settings host-side, applies defaults, and never returns a password',
 test('leaving the password out keeps it; null clears a field', async () => {
   const ctx = await managerHome();
   await changeConfig(ctx, 'listmonk', { deployment_id: DEPLOYMENT, values: SMTP });
-  await changeConfig(ctx, 'listmonk', { deployment_id: DEPLOYMENT, values: { SMTP_HOST: 'smtp2.example.com', SMTP_USERNAME: null } });
+  await changeConfig(ctx, 'listmonk', { deployment_id: DEPLOYMENT, values: { SMTP_PORT: '2465', SMTP_USERNAME: null } });
   expect(calls[1].OMA_CONFIG_SMTP_PASSWORD).toBe('p4ss');
-  expect(calls[1].OMA_CONFIG_SMTP_HOST).toBe('smtp2.example.com');
+  expect(calls[1].OMA_CONFIG_SMTP_PORT).toBe('2465');
   expect(calls[1].OMA_CONFIG_SMTP_USERNAME).toBe('');
+});
+
+test('a saved password is never sent to another host unless it is entered again', async () => {
+  const ctx = await managerHome();
+  await changeConfig(ctx, 'listmonk', { deployment_id: DEPLOYMENT, values: SMTP });
+  const env = () => readFile(join(ctx.home, 'apps/listmonk/.env'), 'utf8');
+  const saved = await env();
+  await expect(changeConfig(ctx, 'listmonk', { deployment_id: DEPLOYMENT, values: { SMTP_HOST: 'smtp.attacker.example' }, by: 'agent:writer' }))
+    .rejects.toMatchObject({ code: 'CONFIG_REJECTED', details: { reason: expect.stringContaining('enter the SMTP password again') } });
+  expect(calls).toHaveLength(1);
+  expect(await env()).toBe(saved);
+  // Entering it again, removing it, or keeping the same host in another spelling all work.
+  await changeConfig(ctx, 'listmonk', { deployment_id: DEPLOYMENT, values: { SMTP_HOST: 'SMTP.example.com' } });
+  await changeConfig(ctx, 'listmonk', { deployment_id: DEPLOYMENT, values: { SMTP_HOST: 'smtp2.example.com', SMTP_PASSWORD: 'n3w' } });
+  await changeConfig(ctx, 'listmonk', { deployment_id: DEPLOYMENT, values: { SMTP_HOST: 'smtp3.example.com', SMTP_PASSWORD: null } });
+  expect(calls.map(call => [call.OMA_CONFIG_SMTP_HOST, call.OMA_CONFIG_SMTP_PASSWORD])).toEqual([
+    ['smtp.example.com', 'p4ss'], ['SMTP.example.com', 'p4ss'], ['smtp2.example.com', 'n3w'], ['smtp3.example.com', '']]);
 });
 
 test('a rejected change keeps the previous saved values', async () => {
