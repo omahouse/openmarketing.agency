@@ -113,7 +113,7 @@ def valid_id(record_id):
 def parse_record(source, record_id=None):
     try:
         data = safe_load(source)
-    except (UnicodeError, YAMLError, RecursionError):
+    except (ValueError, YAMLError, RecursionError):  # ValueError: not UTF-8, or a date that doesn't exist.
         raise WorkspaceError(422, "This workspace record contains invalid YAML.") from None
     if not isinstance(data, dict) or not valid_id(data.get("id")):
         raise WorkspaceError(422, "This workspace record has an invalid ID.")
