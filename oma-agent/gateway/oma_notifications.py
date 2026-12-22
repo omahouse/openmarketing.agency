@@ -20,7 +20,7 @@ from gateway.config import Platform
 from gateway.config_loader import load_legacy_gateway_json
 from gateway.delivery import looks_like_telegram_private_chat_id, resolve_delivery_transport
 from gateway.oma_alert_actions import PERSONAL_ALERT_KINDS, PERSONAL_ALERT_PLATFORMS, bind_runner, build_alert, remember_alert
-from gateway import oma_chat_arrival
+from gateway import oma_chat_arrival, oma_chat_desk
 from gateway.oma_chat_notes import add as add_chat_note
 from gateway.session_identity import identity_of
 from hermes_cli.oma_workspace.links import valid_console_url as _console_url
@@ -351,6 +351,9 @@ class OmaNotifications:
             rest = settings if kind not in _PILE_KINDS else replace(
                 settings, destinations=tuple(target for target in settings.destinations if target not in greeted))
             try:
+                if kind == "blocker":
+                    drafts = sum(len(group) for name, group in found if name == "approval")
+                    rest = await oma_chat_desk.deliver(self, runner, items, rest, path, receipts, policy, drafts)
                 await self._deliver(runner, kind, items, rest, path, receipts, policy)
             except (OSError, sqlite3.Error, ValueError):
                 logger.warning("OMA %s notification scan could not finish.", kind)

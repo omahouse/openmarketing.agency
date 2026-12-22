@@ -109,3 +109,16 @@ def _create_triage(conn: sqlite3.Connection, task_id: str, assignee: str, orches
               "blocker. Complete this card with one line per checked card: what you did and why."),
         assignee=orchestrator, created_by=TRIAGE_AUTHOR, workspace_kind="scratch",
     )
+
+
+def triage_open(conn: sqlite3.Connection, task_id: str) -> bool:
+    """Whether the triage of *task_id*'s current block has still to finish."""
+    latest = conn.execute(
+        "SELECT kind, payload FROM task_events WHERE task_id = ? AND kind IN ('blocked', 'gave_up', ?) "
+        "ORDER BY id DESC LIMIT 1", (task_id, QUEUED_EVENT),
+    ).fetchone()
+    if latest is None or latest["kind"] != QUEUED_EVENT:
+        return False
+    triage = conn.execute("SELECT status FROM tasks WHERE id = ?",
+                          (json.loads(latest["payload"] or "{}").get("triage"),)).fetchone()
+    return triage is not None and triage["status"] in ("todo", "ready", "running")
