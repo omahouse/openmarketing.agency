@@ -76,11 +76,16 @@ async function serve(request: Request, path: string[], withBody: boolean): Promi
     const length = info.size ? end - start + 1 : 0;
     const responseHeaders = new Headers({ ...fileHeaders, "Content-Length": String(length) });
     if (range) responseHeaders.set("Content-Range", `bytes ${start}-${end}/${info.size}`);
-    if (!withBody || !length) {
+    if (!withBody || !length || request.signal.aborted) {
       await handle.close();
       return new Response(null, { status: range ? 206 : 200, headers: responseHeaders });
     }
-    const body = Readable.toWeb(handle.createReadStream({ start, end, autoClose: true })) as ReadableStream<Uint8Array>;
+    const stream = handle.createReadStream({ start, end, autoClose: true });
+    const body = Readable.toWeb(stream) as ReadableStream<Uint8Array>;
+    // Next.js never reads the body when the visitor has already left, so nothing else would close the file.
+    const leave = () => { void body.cancel().catch(() => stream.destroy()); };
+    request.signal.addEventListener("abort", leave, { once: true });
+    stream.once("close", () => request.signal.removeEventListener("abort", leave));
     return new Response(body, { status: range ? 206 : 200, headers: responseHeaders });
   } catch {
     await handle.close().catch(() => {});

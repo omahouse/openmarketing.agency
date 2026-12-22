@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -45,6 +45,25 @@ test("serves byte ranges for media players and HEAD without a body", async () =>
   assert.equal(head.status, 200);
   assert.equal(head.headers.get("content-length"), "25");
   assert.equal(await head.text(), "");
+});
+
+test("closes the file when the visitor leaves before or while it is sent", { skip: process.platform !== "linux" }, async () => {
+  const big = join(root, id, "film.mp4");
+  writeFileSync(big, Buffer.alloc(2 * 1024 * 1024));
+  const open = () => readdirSync("/proc/self/fd").filter((fd) => {
+    try { return readlinkSync(`/proc/self/fd/${fd}`) === big; } catch { return false; }
+  }).length;
+  const visitor = new AbortController();
+  // Kept, so garbage collection can't close them instead.
+  const unread = await Promise.all(Array.from({ length: 5 }, () => get([id, "film.mp4"], { signal: visitor.signal })));
+  const reading = (await get([id, "film.mp4"], { signal: visitor.signal })).body!.getReader();
+  await reading.read();
+  assert.ok(open() > 0);
+  visitor.abort();
+  const late = await get([id, "film.mp4"], { signal: visitor.signal });
+  for (let tries = 0; open() && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(open(), 0);
+  assert.equal(unread.length + Number(late.status === 200), 6);
 });
 
 test("refuses traversal, symlinks, hidden files, directories and malformed IDs", async () => {
