@@ -103,4 +103,4 @@ Each result has multiple formats under `.media_formats`:
 
 - URL-encode the query: spaces as `+`, special chars as `%XX`
 - For sending in chat, `tinygif` URLs are lighter weight
-- GIF URLs can be used directly in markdown: `![alt](https://github.com/openmarketing-agency/oma-agent/blob/main/optional-skills/media/gif-search/url)`
+- GIF URLs can be used directly in markdown: `![alt](https://github.com/useoma/openmarketing.agency/blob/main/oma-agent/optional-skills/media/gif-search/url)`

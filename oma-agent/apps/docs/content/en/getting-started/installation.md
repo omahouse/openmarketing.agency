@@ -77,11 +77,16 @@ For a command-line only install without Hermes Desktop, run:
 
 #### Linux / macOS / WSL2
 
-Run the OMA installer from the directory that should contain the application and data folders:
+The agent comes with OMA. Get the `oma` command, then install and start OMA in a folder of its own:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/openmarketing-agency/oma-agent/main/scripts/install.sh | bash
+npm install -g openmarketing.agency
+mkdir -p ~/oma && cd ~/oma
+oma install
+oma start
 ```
+
+The [OMA README](https://github.com/useoma/openmarketing.agency#readme) lists the other ways to install it.
 
 #### Windows (native)
 
