@@ -252,26 +252,23 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
       });
   }
   function setupLink() { return O.consoleLink("/campaigns/" + encodeURIComponent(campaignId()) + "?view=tools"); }
-  function open(url) { if (url) O.openLink(url); }
 
-  function checkAgain(button) {
+  function checkAgain() {
     status = { text: "Checking with Composio…", tone: "muted" };
     checking = true;
-    if (button) button.disabled = true;
     O.render();
-    O.callTool("refresh_campaign_tools", { id: campaignId(), fresh: true }).then(function (answer) {
+    O.hold("check", O.callTool("refresh_campaign_tools", { id: campaignId(), fresh: true }).then(function (answer) {
       checking = false;
       signedOut = {};
       status = { text: "Checked just now.", tone: "ok" };
       O.show(answer.result);
-    }, function (error) { checking = false; status = { text: error.message, tone: "error" }; O.render(); });
+    }, function (error) { checking = false; status = { text: error.message, tone: "error" }; O.render(); }));
   }
-  function signIn(row, button) {
+  function signIn(row) {
     var key = str(row.id);
-    if (button) button.disabled = true;
     notes[key] = { text: "Getting a sign-in link…", tone: "muted" };
     O.render();
-    O.callTool("request_composio_sign_in", { id: campaignId(), integrationId: row.id }).then(function (answer) {
+    O.hold("sign-in/" + key, O.callTool("request_composio_sign_in", { id: campaignId(), integrationId: row.id }).then(function (answer) {
       var url = answer.data && str(answer.data.url);
       if (!url) throw new Error("OMA got no sign-in link from Composio.");
       signedOut[key] = true;
@@ -283,7 +280,7 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
       if (signedIn) signedOut[key] = true;
       notes[key] = { text: signedIn ? "This tool is already signed in. Select Check again." : error.message, tone: signedIn ? "ok" : "error" };
       O.render();
-    });
+    }));
   }
 
   function logo(row) {
@@ -301,10 +298,11 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
   function statusPill(state, label) {
     return h("span", { class: "tc-status", "data-state": state }, [h("i", { "aria-hidden": "true" }), label]);
   }
-  function go(label, onClick, write, title) {
-    var button = h("button", { type: "button", class: "tc-go" + (write ? " oma-write" : ""), title: title, text: label,
-      onClick: function () { onClick(button); } });
-    return button;
+  /** The row's button: it starts work (a function) or opens a page (a link). */
+  function go(label, action, busy, title) {
+    var works = typeof action === "function";
+    return h("button", { type: "button", class: "tc-go" + (works ? " oma-write" : ""), busy: busy, title: title, text: label,
+      onClick: works ? action : null, opens: works ? null : action });
   }
   function walletNote(name) {
     return h("div", { class: "tc-wallet", role: "note" }, [walletIcon(), h("p", {}, [
@@ -329,18 +327,18 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     var label = state === "attention" ? "Reconnect" : "Connect";
     var action = null;
     if (step && !choices.length) {
-      if (step.composio) action = go(label, function (b) { signIn(item, b); }, true, "Sign in with " + name);
-      else if (step.check) action = go(label, function (b) { checkAgain(b); }, true, "Check again");
-      else if (step.setup && setup) action = go(label, function () { open(setup); }, false, "Add your own credentials");
-      else if (step.href && O.consoleLink(step.href)) action = go(label, function () { open(O.consoleLink(step.href)); }, false);
-      else if (step.save && setup) action = go(label, function () { open(setup); }, false, "Use " + name);
+      if (step.composio) action = go(label, function () { signIn(item); }, "sign-in/" + key, "Sign in with " + name);
+      else if (step.check) action = go(label, checkAgain, "check", "Check again");
+      else if (step.setup && setup) action = go(label, setup, setup + "#" + key, "Add your own credentials");
+      else if (step.href && O.consoleLink(step.href)) action = go(label, O.consoleLink(step.href), O.consoleLink(step.href) + "#" + key);
+      else if (step.save && setup) action = go(label, setup, setup + "#" + key, "Use " + name);
     }
     // A connection used elsewhere is reused on the campaign's Setup tab in Console.
-    var reuse = setup ? choices.map(function (choice) { return go(choice.button, function () { open(setup); }, false, choice.button); }) : [];
+    var reuse = setup ? choices.map(function (choice, index) { return go(choice.button, setup, setup + "#" + key + "-" + index, choice.button); }) : [];
     // "Connect another account": the row's own sign-in beside the reuse choices.
     var another = choices.length && step && step.composio
-      ? h("button", { type: "button", class: "tc-other oma-write", title: "Sign in with " + name, text: "Connect another account",
-        onClick: function (event) { signIn(item, event.currentTarget); } }) : null;
+      ? h("button", { type: "button", class: "tc-other oma-write", busy: "sign-in/" + key, title: "Sign in with " + name, text: "Connect another account",
+        onClick: function () { signIn(item); } }) : null;
     var note = notes[key];
     return h("li", { class: "tc-tool", "data-state": state }, [
       h("div", { class: "tc-row" }, [
@@ -352,8 +350,8 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
         action || reuse.length ? h("span", { class: "tc-actions" }, [reuse, action]) : null
       ]),
       signedOut[key] && step && step.composio
-        ? h("button", { type: "button", class: "tc-again oma-write", disabled: checking, text: "I’ve signed in · Check again",
-          onClick: function (event) { checkAgain(event.currentTarget); } }) : null,
+        ? h("button", { type: "button", class: "tc-again oma-write", busy: "check", disabled: checking, text: "I’ve signed in · Check again",
+          onClick: checkAgain }) : null,
       runsOnInstant(item, data) && (!binding || binding.source === "composio") ? walletNote(name) : null,
       note ? h("p", { class: note.tone === "error" ? "tc-problem" : "tc-fine", role: note.tone === "error" ? "alert" : "status", text: note.text }) : null
     ]);
@@ -382,7 +380,6 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     });
     var elsewhere = list(data.elsewhere).filter(function (tool) { return tool && list(tool.connections).length && !shown[tool.id]; });
     var waiting = rows.some(function (item) { return item.applied === false; });
-    var again;
     return h("section", { class: "tc-card", "aria-labelledby": "tc-title" }, [
       h("div", { class: "tc-head" }, [
         h("h2", { id: "tc-title", text: "Connections" }),
@@ -395,8 +392,8 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
       rows.some(function (item) { return O.isObject(item.binding) && item.binding.source === "composio"; })
         ? h("p", { class: "tc-note" }, [infoIcon(), "Composio uses a shared router, so it can reach apps beyond the ones listed here."]) : null,
       campaignId() || status ? h("div", { class: "tc-more" }, [
-        campaignId() ? again = h("button", { type: "button", class: "tc-quiet oma-write", disabled: checking, text: checking ? "Checking…" : "Check again",
-          onClick: function () { checkAgain(again); } }) : null,
+        campaignId() ? h("button", { type: "button", class: "tc-quiet oma-write", busy: "check", disabled: checking, text: checking ? "Checking…" : "Check again",
+          onClick: checkAgain }) : null,
         status ? h("span", { class: status.tone === "error" ? "tc-problem" : status.tone === "ok" ? "tc-saved" : "tc-fine",
           role: status.tone === "error" ? "alert" : "status", text: status.text }) : null
       ]) : null,

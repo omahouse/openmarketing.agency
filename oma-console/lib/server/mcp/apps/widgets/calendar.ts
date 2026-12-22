@@ -471,34 +471,34 @@ body { padding: 12px; }
 
   // ---- Reading and writing
   function currentArgs() { return args || Object.assign({}, O.view.input || {}); }
-  function load(next) {
+  /** Read another week. The button with this busy key is busy until it shows. */
+  function load(next, key) {
     status = { text: "Loading…", tone: "muted" };
     O.render();
-    return O.callTool("read_publication_calendar", next).then(function (answer) {
+    return O.hold("week#" + (key || "read"), O.callTool("read_publication_calendar", next).then(function (answer) {
       args = next; status = null;
       O.show(answer.result);
-    }, function (error) { status = { text: error.message, tone: "error" }; O.render(); });
+    }, function (error) { status = { text: error.message, tone: "error" }; O.render(); }));
   }
   function withCampaign(query) { if (currentArgs().campaign) query.campaign = currentArgs().campaign; return query; }
   function shiftWeek(days, by) {
     openKey = null;
-    load(withCampaign({ week: isoDay(Date.parse(days[0] + "T00:00:00Z") + by * 7 * DAY) }));
+    load(withCampaign({ week: isoDay(Date.parse(days[0] + "T00:00:00Z") + by * 7 * DAY) }), by < 0 ? "previous" : "next");
   }
   function keyOf(item) { return str(item.campaignId) + "/" + str(item.id); }
   function editable(item) {
     return Boolean(item.scheduleEditable) && !personPosts(item) && ["draft", "pending_approval", "approved"].indexOf(str(item.status)) >= 0;
   }
-  function reschedule(item, key, button) {
+  function reschedule(item, key) {
     var value = edits[key];
     var date = new Date(value);
     if (!value || isNaN(date.getTime()) || date.getTime() <= Date.now()) { notes[key] = { text: "Choose a future date and time.", tone: "error" }; O.render(); return; }
     var at = O.isoWithOffset(value);
     if (!at) { notes[key] = { text: "Pick a date and time.", tone: "error" }; O.render(); return; }
-    button.disabled = true;
     saving[key] = true;
     notes[key] = { text: "Saving…", tone: "muted" };
     O.render();
-    O.callTool("schedule_publication", {
+    O.hold("save/" + key, O.callTool("schedule_publication", {
       campaign_id: item.campaignId, publication_id: item.id, revision: item.revision,
       schedule_version: O.num(item.scheduleVersion) || 0, status: item.planned ? "planned" : item.status, scheduled_at: at
     }).then(function (answer) {
@@ -510,7 +510,7 @@ body { padding: 12px; }
       saving[key] = false;
       notes[key] = { text: error.message, tone: "error" };
       O.render();
-    });
+    }));
   }
   function openCard(item) {
     var key = keyOf(item);
@@ -571,8 +571,8 @@ body { padding: 12px; }
     var note = notes[key];
 
     var more = [
-      approval ? h("button", { type: "button", role: "menuitem", text: "Open in Approvals", onClick: function () { O.openLink(approval); } }) : null,
-      item.url && st !== "published" ? h("button", { type: "button", role: "menuitem", text: "View live ↗", onClick: function () { O.openLink(item.url); } }) : null
+      approval ? h("button", { type: "button", role: "menuitem", text: "Open in Approvals", opens: approval }) : null,
+      item.url && st !== "published" ? h("button", { type: "button", role: "menuitem", text: "View live ↗", opens: item.url }) : null
     ].filter(Boolean);
 
     var field;
@@ -597,18 +597,17 @@ body { padding: 12px; }
       field = h("p", { class: "cal-field" }, [icon("calendar16"), h("span", { text: whenText })]);
     }
 
-    var save;
     var actions = [
-      canEdit ? save = h("button", { type: "button", class: "cal-btn oma-write", text: "Save changes", disabled: saving[key] ? true : null, onClick: function () {
+      canEdit ? h("button", { type: "button", class: "cal-btn oma-write", busy: "save/" + key, text: "Save changes", disabled: saving[key] ? true : null, onClick: function () {
         var saved = item.scheduledAt ? O.localInput(item.scheduledAt) : "";
         if (edits[key] === undefined || edits[key] === saved) { close(); return; }
-        reschedule(item, key, save);
+        reschedule(item, key);
       } }) : null,
-      item.status === "pending_approval" && approval ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink", onClick: function () { O.openLink(approval); } },
+      item.status === "pending_approval" && approval ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink", opens: approval },
         [icon("check14"), "Review and approve"]) : null,
-      person && item.status === "approved" && approval ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink", text: "Post it yourself", onClick: function () { O.openLink(approval); } }) : null,
+      person && item.status === "approved" && approval ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink", text: "Post it yourself", opens: approval }) : null,
       st === "published" && item.url ? h("button", { type: "button", class: "cal-btn", "data-tone": "ink",
-        text: (item.listingState === "sent" ? "See what OMA sent" : "View post") + " ↗", onClick: function () { O.openLink(item.url); } }) : null
+        text: (item.listingState === "sent" ? "See what OMA sent" : "View post") + " ↗", opens: item.url }) : null
     ].filter(Boolean);
 
     var excerpt = str(item.excerpt);
@@ -644,12 +643,11 @@ body { padding: 12px; }
         event.preventDefault();
         var text = askInput.value.trim();
         if (!text) return;
-        O.sendMessage(about + text);
-        unblock = ""; close();
+        O.sendMessage(about + text, "ask/" + key).then(function () { if (openKey === key) { unblock = ""; close(); } });
       } }, [
         askInput = h("input", { "aria-label": "How should OMA unblock this?", placeholder: "How should OMA unblock this?", value: unblock,
           onInput: function (event) { unblock = event.target.value; } }),
-        h("button", { type: "submit", "aria-label": "Ask OMA" }, icon("arrowUp"))
+        h("button", { type: "submit", busy: "ask/" + key, "aria-label": "Ask OMA" }, icon("arrowUp"))
       ]) : null,
       st === "planning" ? h("div", { class: "cal-pop-knows" }, [
         h("b", { text: "WHAT OMA KNOWS" }),
@@ -792,11 +790,11 @@ body { padding: 12px; }
         ]),
         h("nav", { class: "cal-week", "aria-label": "Pick a week" }, [
           h("div", { class: "cal-mini-head" }, [
-            h("button", { type: "button", "aria-label": "Previous week", onClick: function () { shiftWeek(days, -1); } }, icon("chevL")),
+            h("button", { type: "button", busy: "week#previous", "aria-label": "Previous week", onClick: function () { shiftWeek(days, -1); } }, icon("chevL")),
             h("strong", { "aria-live": "polite", text: range }),
-            h("button", { type: "button", "aria-label": "Next week", onClick: function () { shiftWeek(days, 1); } }, icon("chevR"))
+            h("button", { type: "button", busy: "week#next", "aria-label": "Next week", onClick: function () { shiftWeek(days, 1); } }, icon("chevR"))
           ]),
-          h("button", { type: "button", class: "cal-btn", text: "This week", onClick: function () { openKey = null; load(withCampaign({})); } })
+          h("button", { type: "button", class: "cal-btn", busy: "week#this", text: "This week", onClick: function () { openKey = null; load(withCampaign({}), "this"); } })
         ])
       ]),
       h("ul", { class: "cal-status-list", "aria-label": "Status" }, listed.map(function (st) {

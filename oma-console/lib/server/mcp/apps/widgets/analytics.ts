@@ -191,7 +191,7 @@ export const analyticsWidget: WidgetSource = {
   function periodPicker(id) {
     var current = currentArgs().dateRange;
     var chosen = RANGES.filter(function (r) { return r[0] === current; })[0];
-    var field = h("button", { type: "button", class: "oa-period-field", "aria-haspopup": "listbox", "aria-expanded": menuOpen ? "true" : "false",
+    var field = h("button", { type: "button", class: "oa-period-field", "aria-haspopup": "listbox", "aria-expanded": menuOpen ? "true" : "false", disabled: busy(),
       onClick: function () { menuOpen = !menuOpen; O.render(); } }, [
       h("span", { text: chosen ? chosen[1] : "Choose…" }), h("span", { class: "oa-period-caret" }, icon(CHEVRON, 16, 1.8))]);
     var menu = menuOpen ? h("div", { class: "oa-menu", role: "listbox", "aria-label": "Period" }, RANGES.map(function (range) {
@@ -402,7 +402,7 @@ export const analyticsWidget: WidgetSource = {
     return h("section", { class: "oa-alert", role: "alert" }, [
       picture("/design-system/objects/lifebuoy.webp", "oa-object"),
       h("div", {}, [h("strong", { text: "Campaign work is paused" }), h("span", { text: str(budget.text) })]),
-      link ? h("button", { type: "button", class: "oa-cushion oa-navy", onClick: function () { O.openLink(link); }, text: "Model settings" }) : null
+      link ? h("button", { type: "button", class: "oa-cushion oa-navy", opens: link, text: "Model settings" }) : null
     ]);
   }
   function taskList(id, tasks, totals) {
@@ -484,7 +484,7 @@ export const analyticsWidget: WidgetSource = {
         ]),
         h("section", { class: "oa-panel" }, [
           h("header", {}, [h("h3", { text: "Recent publications" }),
-            approvals ? h("button", { type: "button", class: "oa-panel-link", text: "Open approvals", onClick: function () { O.openLink(approvals); } }) : null]),
+            approvals ? h("button", { type: "button", class: "oa-panel-link", text: "Open approvals", opens: approvals }) : null]),
           pubs.state !== "ready" ? h("p", { text: "Publication activity is unavailable." })
             : !items.length ? h("p", { class: "oa-panel-empty", text: pubs.skipped ? "Publication previews could not be read." : "No publications yet." })
             : h("ul", { class: "oa-list" }, items.map(function (item) {

@@ -345,7 +345,7 @@ button { font-family: inherit; }
     var key = keyOf(board, id);
     loading[key] = true;
     O.render();
-    return O.callTool("read_kanban_task", { board: board, task_id: id }).then(function (answer) {
+    return O.hold("open/" + key, O.callTool("read_kanban_task", { board: board, task_id: id }).then(function (answer) {
       loading[key] = false;
       opened[key] = answer.data;
       O.render();
@@ -353,14 +353,14 @@ button { font-family: inherit; }
       loading[key] = false;
       notes[key] = { text: error.message, tone: "error" };
       O.render();
-    });
+    }));
   }
   function send(board, id, which, tool, args) {
     var key = keyOf(board, id);
     busy[key] = which;
     notes[key] = { text: "Sending…", tone: "muted" };
     O.render();
-    O.callTool(tool, Object.assign({ board: board, task_id: id }, args)).then(function (answer) {
+    O.hold("task/" + key + "#" + which, O.callTool(tool, Object.assign({ board: board, task_id: id }, args)).then(function (answer) {
       busy[key] = null;
       drafts[key] = "";
       var message = answer.data && answer.data.message ? answer.data.message : "Sent.";
@@ -369,20 +369,20 @@ button { font-family: inherit; }
       busy[key] = null;
       notes[key] = { text: error.message, tone: "error" };
       O.render();
-    });
+    }));
   }
   function refresh() {
     refreshing = true;
     refreshNote = "";
     O.render();
-    O.callTool("list_kanban_tasks", O.isObject(O.view.input) ? O.view.input : {}).then(function (answer) {
+    O.hold("refresh", O.callTool("list_kanban_tasks", O.isObject(O.view.input) ? O.view.input : {}).then(function (answer) {
       refreshing = false;
       O.show(answer.result);
     }, function (error) {
       refreshing = false;
       refreshNote = error.message;
       O.render();
-    });
+    }));
   }
 
   // ---- Pieces
@@ -435,9 +435,9 @@ button { font-family: inherit; }
       onSend(text);
     }
     input = h("input", { "aria-label": placeholder, placeholder: placeholder, value: drafts[key] || "", maxlength: 4000, disabled: pending,
-      onInput: function (event) { drafts[key] = event.target.value; button.disabled = pending || !str(drafts[key]).trim(); },
+      onInput: function (event) { drafts[key] = event.target.value; O.disable(button, pending || !str(drafts[key]).trim()); },
       onKeydown: function (event) { if (event.key === "Enter") { event.preventDefault(); go(); } } });
-    button = h("button", { type: "button", class: "ap-send", "aria-label": sendLabel, title: sendLabel, disabled: pending || !str(drafts[key]).trim(), onClick: go },
+    button = h("button", { type: "button", class: "ap-send", busy: "task/" + key + "#" + (sendLabel === "Comment" ? "comment" : "note"), "aria-label": sendLabel, title: sendLabel, disabled: pending || !str(drafts[key]).trim(), onClick: go },
       [icon("arrowUp", 17, 2.6)]);
     return h("div", { class: "askb oma-write" }, [input, extra || null, button]);
   }
@@ -471,23 +471,23 @@ button { font-family: inherit; }
         threadNode(data, true)
       ]),
       info.stopped && info.block ? h("div", { class: "ap-acts oma-write" }, [
-        h("button", { type: "button", class: "cb pri", disabled: Boolean(pending), onClick: function () {
+        h("button", { type: "button", class: "cb pri", busy: "task/" + key + "#retry", disabled: Boolean(pending), onClick: function () {
           send(board, id, "retry", "answer_blocked_task", { block_event: info.block.event, instructions: "Try again from where the last run stopped." });
         } }, [icon("rotate", 16, 2.6), pending === "retry" ? "Starting…" : "Try again"])
       ]) : null,
       info.block && info.options.length ? h("div", { class: "q-c oma-write", role: "group", "aria-label": "Answers the agent offered" },
         info.options.map(function (option, index) {
-          return h("button", { type: "button", class: "q-o", disabled: Boolean(pending), onClick: function () {
+          return h("button", { type: "button", class: "q-o", busy: "task/" + key + "#option-" + index, disabled: Boolean(pending), onClick: function () {
             send(board, id, "option-" + index, "answer_blocked_task", { block_event: info.block.event, option: index });
           } }, [
             h("span", { class: "qi", "data-tone": TONES[index % TONES.length] }, [icon(answerIcon(str(option)), 22, 2)]),
             h("strong", { text: option }),
-            h("em", { text: pending === "option-" + index ? "Sending…" : "Choose this →" })
+            h("em", { "data-spin": "", text: pending === "option-" + index ? "Sending…" : "Choose this →" })
           ]);
         })) : null,
       info.block ? askBox(key, placeholder, "Send", function (text) {
         send(board, id, "note", "answer_blocked_task", { block_event: info.block.event, instructions: text });
-      }, h("button", { type: "button", class: "qb", disabled: Boolean(pending), title: "Post it as a comment instead of an answer", onClick: function () {
+      }, h("button", { type: "button", class: "qb", busy: "task/" + key + "#comment", disabled: Boolean(pending), title: "Post it as a comment instead of an answer", onClick: function () {
         var text = str(drafts[key]).trim();
         if (!text) { notes[key] = { text: "Write a comment first.", tone: "error" }; O.render(); return; }
         send(board, id, "comment", "comment_on_task", { comment: text });
@@ -540,7 +540,7 @@ button { font-family: inherit; }
     var open = opened[key];
     var group = taskGroup(task.status);
     return h("li", { "data-open": open ? "" : null }, [
-      h("button", { type: "button", class: "cp-task", "aria-expanded": open ? "true" : "false", disabled: loading[key],
+      h("button", { type: "button", class: "cp-task", busy: "open/" + key, "aria-expanded": open ? "true" : "false", disabled: loading[key],
         title: open ? "Close" : "Open", "aria-label": (open ? "Close " : "Open ") + (str(task.title) || "Untitled task"), onClick: function () {
           if (open) { opened[key] = null; O.render(); } else read(task.board, task.id);
         } }, [
@@ -551,7 +551,7 @@ button { font-family: inherit; }
         h("span", { class: "cp-task-meta" }, [
           h("span", { class: "cp-assignee", text: task.assignee ? agentName(task.assignee) : "Unassigned" }),
           several && task.boardName ? h("span", { text: task.boardName }) : null,
-          h("span", {}, loading[key] ? "Opening…" : taskInfo(task)),
+          h("span", { "data-spin": "" }, loading[key] ? "Opening…" : taskInfo(task)),
           task.commentCount ? h("span", { text: task.commentCount + (task.commentCount === 1 ? " comment" : " comments") }) : null
         ])
       ]),
@@ -615,7 +615,7 @@ button { font-family: inherit; }
           h("p", { class: "cp-live", "data-error": unavailable.length || refreshNote ? "" : null }, [h("span", { "aria-hidden": "true" }),
             refreshing ? "Loading…" : where])
         ]),
-        h("button", { type: "button", class: "ds-cushion", disabled: refreshing, onClick: refresh }, [icon("refresh", 15, 2), " Refresh"])
+        h("button", { type: "button", class: "ds-cushion", busy: "refresh", disabled: refreshing, onClick: refresh }, [icon("refresh", 15, 2), " Refresh"])
       ]),
       refreshNote ? h("p", { class: "ds-problem", role: "status", text: refreshNote }) : null,
       unavailable.length ? h("p", { class: "ds-problem", role: "status", text: "Couldn’t read: " + unavailable.map(function (b) { return str(b.name) || str(b.slug); }).join(", ") + "." }) : null,
