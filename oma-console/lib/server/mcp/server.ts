@@ -150,7 +150,8 @@ function registerWidgets(server: McpServer, principal: McpPrincipal, tools: Cons
   }
 }
 
-export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = allTools()): McpServer {
+/** `gone` aborts when the client leaves: a tool that only reads then stops, while one that changes something finishes. */
+export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = allTools(), gone?: AbortSignal): McpServer {
   // The server is stateless, so it can't tailor tools/list to the client's MCP Apps capability: `_meta.ui` and
   // `structuredContent` are always sent, and clients without MCP Apps ignore them and read the text content.
   const server = new McpServer({ name: "oma", title: "Open Marketing Agency", version: mcpServerVersion() },
@@ -172,7 +173,8 @@ export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = a
       },
       ...(meta && { _meta: meta }),
     }, async (input: unknown, extra: { signal: AbortSignal }): Promise<CallToolResult> => {
-      const context: ToolContext = { principal, user: principal.user, signal: extra.signal };
+      const signal = gone && tool.access === "read" ? AbortSignal.any([extra.signal, gone]) : extra.signal;
+      const context: ToolContext = { principal, user: principal.user, signal };
       try {
         const result = await tool.run(input as never, context);
         const structured = tool.app ? structuredResult(result instanceof ToolResultWithImages ? result.value : result) : undefined;
@@ -207,7 +209,7 @@ export async function handleMcpRequest(request: Request, tools?: ConsoleTool[]):
   }
   if (rateLimited(principal.credentialId)) return jsonRpcError(429, "Too many requests. Wait a minute and try again.", { "Retry-After": "60" });
 
-  const server = buildMcpServer(principal, tools);
+  const server = buildMcpServer(principal, tools, request.signal);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   await server.connect(transport);
   try {

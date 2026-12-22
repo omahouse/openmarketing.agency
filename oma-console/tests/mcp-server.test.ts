@@ -48,6 +48,17 @@ const tools: ConsoleTool[] = [
   }),
 ] as ConsoleTool[];
 
+/** Tools that wait, as the chat's do, until their signal aborts or `release` is called. */
+const waiting: { name: string; signal: AbortSignal; release: () => void }[] = [];
+const waitingTools = (["read", "write"] as const).map((access) => defineTool({
+  name: `${access}_and_wait`, title: "Wait", description: "Waits for the MCP endpoint tests.", access, input: {}, covers: [],
+  run: (_input, { signal }) => new Promise((resolve) => {
+    const release = () => resolve({ done: true });
+    signal.addEventListener("abort", release, { once: true });
+    waiting.push({ name: access, signal, release });
+  }),
+})) as ConsoleTool[];
+
 async function connect(key: string | undefined, origin?: string) {
   const client = new Client({ name: "oma-test", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(new URL("http://oma.test/mcp"), {
@@ -249,4 +260,21 @@ test("Settings manages keys for the signed-in owner only, same-origin", async ()
   assert.equal(revoked.status, 200);
   assert.equal(verifyMcpApiKey(body.key), null);
   assert.equal((await mcpKeysResponse(new Request(`${url}?id=${body.record.id}`, { method: "DELETE", headers }), owner)).status, 404);
+});
+
+test("a tool that only reads stops when its client leaves, and one that changes something finishes", async () => {
+  resetMcpRateLimits();
+  const { key } = createMcpApiKey(ownerId, { name: "Leaves early" });
+  const gone = new AbortController();
+  for (const name of ["read_and_wait", "write_and_wait"]) {
+    await handleMcpRequest(new Request("http://oma.test/mcp", {
+      method: "POST", signal: gone.signal,
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } }),
+    }), waitingTools);
+  }
+  while (waiting.length < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+  gone.abort();
+  assert.deepEqual(waiting.map(({ name, signal }) => [name, signal.aborted]), [["read", true], ["write", false]]);
+  for (const { release } of waiting) release();
 });

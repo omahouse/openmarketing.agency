@@ -110,6 +110,8 @@ function refuse(socket, status, reason) {
 }
 
 function relaySocket(request, socket, head, [, campaign, publication, file]) {
+  // A viewer can drop out while the check below still runs. An error nobody listens for would reach the whole server.
+  socket.on("error", () => socket.destroy());
   if (!sameOrigin(request)) return refuse(socket, 403, "Forbidden");
   const cookie = request.headers.cookie;
   void allowedPort(campaign, publication, cookie).then((port) => {

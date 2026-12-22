@@ -65,7 +65,12 @@ test('the publisher\'s browser screen reaches only a signed-in person, while the
 
   // The Console's screen route stand-in: the step waits while `waiting`, for the session cookie only.
   let waiting = true;
-  const consoleServer = createServer((req, res) => {
+  let checking: PromiseWithResolvers<void> | undefined;  // Holds the next access check open.
+  const consoleServer = createServer(async (req, res) => {
+    if (checking) {
+      consoleServer.emit('checking');
+      await checking.promise;
+    }
     const allowed = waiting && req.url === `/api/campaigns/demo/publications/${publication}/browser/screen`
       && req.headers.cookie === 'oma_session=signed-in';
     res.writeHead(allowed ? 200 : 409, { 'Content-Type': 'application/json' })
@@ -101,6 +106,27 @@ test('the publisher\'s browser screen reaches only a signed-in person, while the
   const [echo] = await once(own.socket, 'data') as [Buffer];
   assert.equal(echo.toString(), 'rfb');
   own.socket.destroy();
+
+  // A viewer that drops out while its access is still being checked must not raise an error in the server.
+  const uncaught: Error[] = [];
+  const note = (error: Error) => { uncaught.push(error); };
+  process.on('uncaughtException', note);
+  for (let viewer = 0; viewer < 5; viewer++) {
+    checking = Promise.withResolvers<void>();
+    const checked = once(consoleServer, 'checking');
+    const early = connect(consolePort, '127.0.0.1', () => early.write([`GET ${screenPath}/websockify HTTP/1.1`,
+      `Host: 127.0.0.1:${consolePort}`, `Origin: http://127.0.0.1:${consolePort}`, 'Cookie: oma_session=signed-in',
+      'Connection: Upgrade', 'Upgrade: websocket', '', ''].join('\r\n')));
+    early.on('error', () => {});
+    await checked;
+    early.resetAndDestroy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    checking.resolve();
+    checking = undefined;
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  process.off('uncaughtException', note);
+  assert.deepEqual(uncaught, []);
 
   // Once the step is over, the screen is gone.
   waiting = false;
