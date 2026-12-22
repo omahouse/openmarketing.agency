@@ -302,6 +302,26 @@ def test_a_remake_links_back_waits_for_the_owner_and_is_made_once(home, clock, m
     assert skipped["remade_as"] == {"id": remade["id"], "status": "pending_approval"}
 
 
+@pytest.mark.parametrize("connected", [True, False])
+def test_in_yolo_a_remake_still_waits_for_the_owner_who_can_approve_it(home, clock, monkeypatch, connected):
+    draft = _save(home, "Our plan is 40% off this week only. Buy now!")
+    _skip(home, draft, {"why": ["too_salesy"], "remake": True})
+    path = home / "oma/campaigns/demo/config.yaml"
+    atomic_config_write(path, {**read_mapping(path), "mode": "yolo"})
+    platforms = publications._connected_platforms
+    if not connected:
+        monkeypatch.setattr(publications, "_connected_platforms", lambda _config: set())
+    remake = _remake(home, draft, "Three things our plan now does for you.")
+    assert (remake["status"], remake["approval"]) == ("pending_approval", None)
+
+    # Connecting the platform releases OMA's own drafts, never one the owner asked to see again.
+    monkeypatch.setattr(publications, "_connected_platforms", platforms)
+    assert publications.release_connection_holds(home, "demo") == []
+    approved = publications.approve_publication(home, "demo", remake["id"], 1, "user-1",
+                                                schedule_version=remake["schedule_version"])
+    assert (approved["status"], approved["approval"]["by"]) == ("approved", "user-1") and approved["task_id"]
+
+
 def test_only_a_skip_that_asked_for_it_can_be_made_again(home, clock):
     rejected = _save(home, "Rejected the old way.")
     publications.delete_publication(home, "demo", rejected["id"], 1, "user-1")

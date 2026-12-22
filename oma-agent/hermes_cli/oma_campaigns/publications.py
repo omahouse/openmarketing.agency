@@ -936,7 +936,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
             conn.execute("UPDATE publications SET remake_of = ?, remade_after = ? WHERE id = ?",
                          (remake_of, remade_after, item_id))
         # A draft OMA would approve itself but for a missing connection waits for that connection, not for a person.
-        hold = needs_connection(config, draft) if status == "pending_approval" and _approves_itself(config, draft) else None
+        # A remake waits for the person in any case.
+        hold = (needs_connection(config, draft)
+                if status == "pending_approval" and not remake and _approves_itself(config, draft) else None)
         conn.execute("UPDATE publications SET connection_hold = ? WHERE id = ?", (hold, item_id))
         conn.execute("INSERT INTO publication_revisions VALUES (?, ?, ?)", (item_id, revision, payload))
         record = _view(_row(conn, item_id))
@@ -970,7 +972,7 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
         row = _row(conn, publication_id)
         needs_account = json.loads(row["draft"]).get("account_choice") == "choose"
         if (config.get("mode", DEFAULT_CAMPAIGN_MODE) not in ("approve", "control") and not _needs_person(_view(row))
-                and not needs_account):
+                and not needs_account and not _column(row, "remake_of")):
             raise PublicationError(409, "This campaign does not use manual publication approval.")
         _check_revision(row, revision)
         if row["status"] == "draft":
@@ -1346,7 +1348,7 @@ def release_connection_holds(home: Path, campaign_id: str) -> list[str]:
     released = []
     with connect_campaign_data(directory, write=True) as conn:
         for row in conn.execute(held).fetchall():
-            if not automatic_approval(config, _view(row)):
+            if not automatic_approval(config, _view(row)) or _column(row, "remake_of"):
                 continue
             at = _now()
             conn.execute("UPDATE publications SET status = 'approved', approved_by = NULL, approved_at = ?, "
