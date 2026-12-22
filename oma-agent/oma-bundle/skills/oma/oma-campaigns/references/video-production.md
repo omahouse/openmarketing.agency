@@ -6,10 +6,16 @@ Load this reference when the plan includes Reels, Shorts, YouTube videos, a laun
 
 A campaign made from a play uses the roles and video functions its play names. Set up every other campaign that plans Reels, Shorts or YouTube videos like this:
 
-- **Role:** Add a video maker ([template](../../oma-agents/references/video-maker-template.md)), or give its setup to the role that makes the media. Any role that makes video gets `cinetic`, `cinetic-studio` and `thumbnail-design` in `oma_skills`, and `terminal`. Without them it can only make still cards.
+- **Role:** Add a video maker ([template](../../oma-agents/references/video-maker-template.md)), or give its setup to the role that makes the media. Any role that makes video gets `cinetic`, `cinetic-studio` and `thumbnail-design` in `oma_skills`, and `terminal`. When the brand sells a physical product, it also gets `social-video`. Without them it can only make still cards.
 - **Script:** Give the writer `short-form-video-script`, and `reels-script` when the plan has Reels.
 - **Order:** Queue the writer's script card first. The video card has the script card in its `parents`, and the card that saves the post has the video card in its `parents`. Never queue a video without a finished script to work from.
 - **Look and sound:** Both roles follow [Reels and short video](social-publishing.md#reels-and-short-video).
+
+## Product Video: Social Video
+
+- Use `social-video` for a Reel, Short or 16:9 YouTube video of a physical product. The maker picks ready-made full-screen scenes and writes the words; one command adds the motion and licensed music, renders the film, and checks it. Good results don't depend on a large model.
+- It works from the product photos in the brand record. Ask the owner for clear photos when there are too few; never make up a product picture.
+- It needs the same prerequisites and Remotion license as Cinetic, below. Use Cinetic for a shot that none of its scenes can show.
 
 ## Designed Film: Cinetic
 
