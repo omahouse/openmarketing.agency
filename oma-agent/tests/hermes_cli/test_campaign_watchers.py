@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import sys
 
@@ -141,6 +142,48 @@ def test_a_passing_watcher_starts_where_its_test_stopped_and_wakes_the_orchestra
     assert reported == {item["id"] for item in burst}
 
 
+def test_an_unposted_message_outlives_new_watcher_code(home, inbox, monkeypatch):
+    _, state = inbox
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    _inbox(state, [*HISTORY, _message("m4", timedelta(0))])
+    with monkeypatch.context() as broken:
+        broken.setattr(watchers, "_board", lambda *_args: None)
+        assert watchers.run_due(home, "news", force=True)["card"] is None
+
+    watchers.save_watcher(home, "news", "listmonk", GOOD + "\n")
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    assert watchers.run_due(home, "news", force=True)["new"] == {"listmonk": 1}
+    [(card, _)] = _tasks(home)
+    assert "`m4`" in card.body
+
+
+@pytest.mark.parametrize("failure", ["board locked", "no board"])
+def test_a_message_whose_card_could_not_be_written_is_reported_by_the_next_run(home, inbox, monkeypatch, failure):
+    _, state = inbox
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    _inbox(state, [*HISTORY, _message("m4", timedelta(0))])
+
+    def locked(*_args):
+        raise sqlite3.OperationalError("database is locked")
+
+    with monkeypatch.context() as broken:
+        if failure == "board locked":
+            broken.setattr(watchers, "post_activity", locked)
+            with pytest.raises(sqlite3.OperationalError):
+                watchers.run_due(home, "news", force=True)
+        else:
+            broken.setattr(watchers, "_board", lambda *_args: None)
+            assert watchers.run_due(home, "news", force=True)["card"] is None
+
+    _inbox(state, [*HISTORY, _message("m5", timedelta(0), "lee")])
+    assert watchers.run_due(home, "news", force=True)["new"] == {"listmonk": 2}
+    [(card, _)] = _tasks(home)
+    assert "`m4`" in card.body and "`m5`" in card.body
+    assert watchers.run_due(home, "news", force=True)["new"] == {}, "each is reported once"
+
+
 @pytest.mark.parametrize(("code", "history", "problem"), [
     (GOOD.replace(READ, 'rows = ctx.tool("inbox", "list_messages", {}).get("messages") or []'), HISTORY,
      "Changed-format run"),
@@ -152,6 +195,7 @@ def test_a_passing_watcher_starts_where_its_test_stopped_and_wakes_the_orchestra
      "11 provider calls"),
     (GOOD.replace(READ, 'ctx.tool("inbox", "send_message", {"text": "hi"})\n    ' + READ), HISTORY,
      "changes something"),
+    ("def check(ctx):\n    " + READ + '\n    return {"items": [], "checkpoint": None}', HISTORY, "returned no checkpoint"),
 ])
 def test_the_test_catches_what_breaks_in_production(home, inbox, code, history, problem):
     """A lenient read, re-reporting, a same-second sort crash, refetching too much, and a write."""
