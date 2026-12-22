@@ -601,9 +601,9 @@ export function checkStandaloneModel(input: unknown, { requireKey = false, requi
   return { update: { ...update, ...(header ? { composioHeader: header } : {}) } };
 }
 
-/** Save the shared model, pass the key only to the two sync calls, and confirm both profiles. */
-export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean; requireComposio?: boolean } = {}): Promise<StandaloneModelResult> {
-  const checked = checkStandaloneModel(input, { requireComposio: options.requireComposio });
+/** Check a model update against this installation's catalog as well, still without touching the agents. */
+export async function prepareStandaloneModel(input: unknown, { requireComposio = false } = {}) {
+  const checked = checkStandaloneModel(input, { requireComposio });
   if (!checked.update) return { error: checked.error };
   const catalog = await loadModelCatalog();
   const invalid = catalogError(catalog, checked.update.provider, checked.update.modelKey);
@@ -611,6 +611,14 @@ export async function saveStandaloneModel(input: unknown, options: { requireKey?
   if (catalog && checked.update.speed && !speedsFor(catalog, checked.update).includes(checked.update.speed)) {
     return { error: "This model doesn’t support that speed. Choose Standard or another speed from the list." };
   }
+  return { update: checked.update, catalog };
+}
+
+/** Save the shared model, pass the key only to the two sync calls, and confirm both profiles. */
+export async function saveStandaloneModel(input: unknown, options: { requireKey?: boolean; requireComposio?: boolean } = {}): Promise<StandaloneModelResult> {
+  const checked = await prepareStandaloneModel(input, { requireComposio: options.requireComposio });
+  if (!checked.update) return { error: checked.error };
+  const { catalog } = checked;
   if (options.requireKey && !checked.update.modelKey && takesApiKey(catalog, checked.update.provider)) {
     return { error: "Enter your provider API key to set up both agents." };
   }
@@ -653,7 +661,7 @@ export async function saveStandaloneModel(input: unknown, options: { requireKey?
   }
 }
 
-const campaignUpdate = z.object({
+export const campaignUpdate = z.object({
   revision,
   provider: modelProvider,
   modelId: modelIdentifier,

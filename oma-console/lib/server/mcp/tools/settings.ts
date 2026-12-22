@@ -2,10 +2,13 @@
 
 import { z } from "zod";
 
+import type { AppConfig, AppInventory } from "../../../apps";
 import { appUsage } from "../../../apps-view";
+import { defaultComposioUrl } from "../../../campaign-tools-view";
 import { channelUpdate, whatsappLinkReceipt, whatsappLinkRequest, whatsappLinkStatus } from "../../../channel-settings";
 import { getDb } from "../../../db";
-import { loadAgentWorkspace, saveStandaloneModel, workspaceRequest, WorkspaceRequestError } from "../../agent-workspace";
+import { takesApiKey } from "../../../model-catalog";
+import { loadAgentWorkspace, prepareStandaloneModel, saveStandaloneModel, workspaceRequest, WorkspaceRequestError } from "../../agent-workspace";
 import { analyticsResponse, appsResponse, consoleDomainResponse, hostingResponse } from "../../apps-http";
 import { channelSettingsError, loadChannelSettings } from "../../channels";
 import { ApiError } from "../../common/api-error";
@@ -13,6 +16,7 @@ import { userRead } from "../../common/serialize";
 import { defaultAgentToolsResponse } from "../../default-agent-tools-http";
 import { externalMcpResponse } from "../../external-mcp-http";
 import { findUser } from "../../identity/users";
+import type { IntegrationAuth } from "../../integrations/credentials";
 import { parseMcpIntegrationCreate, parseMcpIntegrationUpdate } from "../../integrations/input";
 import { createIntegration, deleteIntegration, getIntegration, listIntegrations, updateIntegration } from "../../integrations/service";
 import { ownerTimeZoneResponse } from "../../owner-time-zone-http";
@@ -20,16 +24,8 @@ import { rememberAnalytics } from "../../product-analytics";
 import { modelCatalogResponse, providerAuthResponse } from "../../provider-auth-http";
 import { loadSettings } from "../../settings";
 import { callConsoleHandler, defineTool, McpToolError, refreshConsole, type ToolArea, type ToolContext } from "../registry";
-
-/**
- * Secrets never travel through MCP tools: a tool argument reaches the AI client's model provider, the client's
- * transcripts and every other tool in that chat. Owners enter keys, tokens and passwords in Console (or with
- * `oma configure-agents` on the host), and tools here only change the settings around them.
- */
-function secretsInConsole(what: string, where: string): McpToolError {
-  return new McpToolError(`OMA doesn't take ${what} over MCP, so it never passes through this chat. Enter it in Console under ${where}.`,
-    { status: 422, code: "secret_in_console" });
-}
+import { readSecretRequest, secretFormToken, type SecretField } from "../secret-requests";
+import { askOwner, destinationUrl, ownerOrigin, secretInArguments } from "./ask-owner";
 
 const readTimeZone = defineTool({
   name: "read_time_zone",
@@ -87,13 +83,51 @@ const readModelCatalog = defineTool({
     context, { path: "/api/agent/model-catalog", query: { refresh: input.refresh ? 1 : undefined } }),
 });
 
+const AGENT_KEYS = ["model", "composio"] as const;
+type AgentKey = (typeof AGENT_KEYS)[number];
+
+/** Ask for the agents' keys; `checked` is the settings they are saved with. */
+function askForAgentKeys(context: ToolContext, checked: Awaited<ReturnType<typeof prepareStandaloneModel>>, keys: AgentKey[]) {
+  if (!checked.update) throw new McpToolError(checked.error);
+  const { provider, modelId, baseUrl, reasoningEffort, speed, composioUrl } = checked.update;
+  let { revision } = checked.update;
+  const providerName = provider === "custom" ? "Custom provider"
+    : checked.catalog?.providers.find((item) => item.provider === provider)?.name ?? provider;
+  const fields: Record<AgentKey, SecretField> = {
+    model: { name: "model", label: providerName + " API key", hint: `For ${modelId}.`, destination: baseUrl || providerName, maxLength: 4096 },
+    composio: { name: "composio", label: "Composio API key", hint: "Starts with ck_ or ak_.", destination: composioUrl, maxLength: 4096 },
+  };
+  return askOwner(context, {
+    title: keys.length > 1 ? "Add your API keys" : "Add your API key", fields: keys.map((key) => fields[key]), refresh: ["/settings", "/campaigns"],
+    save: async (values, { user }) => {
+      const { completeAgentSetup, needsAgentSetup } = await import("../../agent-setup");
+      const { models, error } = await saveStandaloneModel({ revision, provider, modelId, baseUrl, reasoningEffort, speed, composioUrl,
+        modelKey: values.model ?? "", composioKey: values.composio ?? "" }, { requireKey: needsAgentSetup(user.id), requireComposio: true });
+      if (models && !error) {
+        completeAgentSetup(user.id);
+        return undefined;
+      }
+      if (models && models.revision !== revision) {
+        const ours = models.composioUrl === composioUrl && [models.default, models.maintenance].every((saved) =>
+          saved.provider === provider && saved.modelId === modelId && saved.baseUrl === baseUrl);
+        if (!ours) throw new McpToolError("The agent settings changed after this link was made. Ask your AI client for a new one.");
+        // The settings were saved but a key wasn't synced, so a retry continues from the new revision.
+        revision = models.revision;
+      }
+      throw new McpToolError(error ?? "Couldn’t confirm the keys were saved. Try again.");
+    },
+  });
+}
+
 const saveAgentModel = defineTool({
   name: "save_agent_model",
   title: "Save agent model",
+  app: "secret",
   description: "Set the provider and model both built-in agents use, and optionally the Composio MCP URL, then sync both agents. "
-    + "Omitted reasoning effort, speed and Composio URL keep their saved values. API keys are never taken here: the owner enters the "
-    + "provider API key and Composio key in Console (Settings → Agents) or with `oma configure-agents` on the host, and saves keep "
-    + "them. Agent setup over MCP finishes only for a provider that needs no key or is signed in (start_provider_sign_in).",
+    + "Omitted reasoning effort, speed and Composio URL keep their saved values. API keys are never taken here. When setup "
+    + "or a new Composio URL needs a key, nothing is saved yet: the result has status needs_owner and a Console link where the owner "
+    + "enters it, which saves these settings too. Otherwise saved keys are kept; after switching provider, call request_agent_keys if "
+    + "its key isn't saved.",
   access: "write",
   idempotent: true,
   input: {
@@ -113,19 +147,88 @@ const saveAgentModel = defineTool({
     // The Console form starts from the saved values; an omitted field keeps its saved value the same way.
     const saved = await standaloneModels();
     const sameProvider = saved.default.provider === input.provider.trim().toLowerCase();
-    const result = await saveStandaloneModel({
+    const setup = needsAgentSetup(context.user.id);
+    const update = {
       revision: input.revision, provider: input.provider, modelId: input.model_id,
       baseUrl: input.base_url ?? (sameProvider ? saved.default.baseUrl : ""),
       modelKey: "",
       reasoningEffort: input.reasoning_effort ?? saved.default.reasoningEffort,
       speed: input.speed,
-      composioUrl: input.composio_url ?? saved.composioUrl, composioKey: "",
-    }, { requireKey: needsAgentSetup(context.user.id), requireComposio: true });
-    if (result.error && /\bAPI key\b/.test(result.error)) throw secretsInConsole("API keys", "Settings → Agents (or run oma configure-agents on the host)");
+      composioUrl: input.composio_url ?? (saved.composioUrl || defaultComposioUrl), composioKey: "",
+    };
+    const checked = await prepareStandaloneModel(update, { requireComposio: true });
+    if (!checked.update) throw new McpToolError(checked.error);
+    const keys = AGENT_KEYS.filter((key) => key === "model" ? setup && takesApiKey(checked.catalog, checked.update.provider)
+      : !(saved.hasComposioKey && checked.update.composioUrl === saved.composioUrl));
+    if (keys.length) {
+      if (input.revision !== saved.revision) throw new McpToolError("The agent settings changed. Read them again with read_agent_model.", { status: 409 });
+      return askForAgentKeys(context, checked, keys);
+    }
+    const result = await saveStandaloneModel(update, { requireKey: setup, requireComposio: true });
     if (result.error || !result.models) throw new McpToolError(result.error ?? "Couldn’t confirm both agent syncs. Reload their settings and retry.");
     completeAgentSetup(context.user.id);
     refreshConsole("/settings", "/campaigns");
     return result.models;
+  },
+});
+
+const requestAgentKeys = defineTool({
+  name: "request_agent_keys",
+  title: "Request agent API keys",
+  app: "secret",
+  description: "Get a Console link where the owner enters a new model provider API key, Composio key or both for the built-in agents, with the "
+    + "saved model settings (read_agent_model). Use it to add or replace a key; during first setup use save_agent_model instead. The link "
+    + "works once, for 10 minutes, and needs the owner's Console sign-in. Never ask for a key in chat.",
+  access: "write",
+  input: { keys: z.array(z.enum(AGENT_KEYS)).min(1).max(2).describe("Which keys to ask for: model (the provider's API key), composio, or both.") },
+  covers: ["action:app/actions/workspace.ts#saveStandaloneModelAction"],
+  run: async (input, context) => {
+    const { needsAgentSetup } = await import("../../agent-setup");
+    if (needsAgentSetup(context.user.id)) throw new McpToolError("Choose the model with save_agent_model first; it returns the link for the keys.");
+    const saved = await standaloneModels();
+    const { provider, modelId, baseUrl, reasoningEffort, speed } = saved.default;
+    const checked = await prepareStandaloneModel({ revision: saved.revision, provider, modelId, baseUrl, reasoningEffort, speed,
+      composioUrl: saved.composioUrl || defaultComposioUrl }, { requireComposio: true });
+    if (checked.update && input.keys.includes("model") && !takesApiKey(checked.catalog, provider)) {
+      throw new McpToolError("This provider doesn't take an API key. Accounts sign in with start_provider_sign_in.");
+    }
+    // Saving needs the Composio key too when none is saved.
+    return askForAgentKeys(context, checked, AGENT_KEYS.filter((key) => input.keys.includes(key) || (key === "composio" && !saved.hasComposioKey)));
+  },
+});
+
+const checkSecretRequest = defineTool({
+  name: "check_secret_request",
+  title: "Check secret request",
+  description: "Check whether the owner has entered the secrets on a link from any tool that answered needs_owner: pending, saving, saved or "
+    + "expired. Poll every few seconds while pending. Once saved, `result` is what that tool returns, if anything. Secrets are never returned.",
+  access: "read",
+  input: { request_id: z.string().regex(/^[A-Za-z0-9_-]{32}$/).describe("request_id from the tool that answered needs_owner.") },
+  covers: ["page:app/secrets/[id]/page.tsx"],
+  run: async (input, context) => {
+    const request = readSecretRequest(context.user.id, input.request_id);
+    if (!request) return { status: "expired" };
+    return { status: request.status, asks_for: request.fields.map(({ label }) => label), expires_at: request.expiresAt,
+      ...(request.result !== undefined && { result: request.result }) };
+  },
+});
+
+const openSecretForm = defineTool({
+  name: "open_secret_form",
+  title: "Open secret form",
+  description: "For the form OMA shows in the chat, not for the model: what a needs_owner request asks for and, while it is pending, where the "
+    + "form sends what the owner types and the one-time token it sends it with.",
+  access: "write",
+  idempotent: true,
+  appVisibility: ["app"],
+  input: { request_id: z.string().regex(/^[A-Za-z0-9_-]{32}$/).describe("request_id from the tool that answered needs_owner.") },
+  covers: ["route:app/api/secrets/[id]/route.ts#POST"],
+  run: async (input, context) => {
+    const request = readSecretRequest(context.user.id, input.request_id);
+    if (!request) return { status: "expired" };
+    const token = secretFormToken(context.user.id, request.id, context.principal.credentialId);
+    return { status: request.status, title: request.title, fields: request.fields, expires_at: request.expiresAt,
+      ...(token && { submit_url: `${ownerOrigin(context)}/api/secrets/${request.id}`, token }) };
   },
 });
 
@@ -226,27 +329,60 @@ const setChannelEnabled = defineTool({
   run: (input) => channels({ kind: "enabled", platform: input.platform, enabled: input.enabled }),
 });
 
-/** Channel fields that are secrets; the owner enters them in Console → Channels. */
-const CHANNEL_SECRETS = new Set(["botToken", "appToken", "accessToken", "appSecret", "verifyToken", "serviceAccountJson"]);
+/** Each channel's secret fields, as Console's forms name them. All are needed to connect it, except where `optional`. */
+const CHANNEL_SECRETS: Record<string, { name: string; fields: Array<Omit<SecretField, "destination"> & { optional?: boolean }> }> = {
+  telegram: { name: "Telegram", fields: [{ name: "botToken", label: "Bot token", hint: "From @BotFather.", maxLength: 160 }] },
+  slack: { name: "Slack", fields: [
+    { name: "appToken", label: "App-Level Token", hint: "Starts with xapp-.", maxLength: 4096 },
+    { name: "botToken", label: "Bot User OAuth Token", hint: "Starts with xoxb-.", maxLength: 4096 },
+  ] },
+  discord: { name: "Discord", fields: [{ name: "botToken", label: "Discord bot token", maxLength: 512 }] },
+  whatsapp_cloud: { name: "WhatsApp Cloud", fields: [
+    { name: "accessToken", label: "Access token", maxLength: 4096 },
+    { name: "appSecret", label: "App secret", hint: "32 characters.", maxLength: 32 },
+    { name: "verifyToken", label: "Webhook verify token", hint: "One you choose: 16 or more letters and numbers.", maxLength: 256 },
+  ] },
+  google_chat: { name: "Google Chat", fields: [
+    { name: "serviceAccountJson", label: "Service account JSON", hint: "Paste the whole key file.", maxLength: 8192, multiline: true, optional: true },
+  ] },
+  signal: { name: "Signal", fields: [] },
+};
+const channelSecretNames = ["botToken", "appToken", "accessToken", "appSecret", "verifyToken", "serviceAccountJson"] as const;
 
 const saveChannelConnection = defineTool({
   name: "save_channel_connection",
   title: "Save channel connection",
-  description: "Update a messaging channel: who may message OMA, and its non-secret fields (whatsapp_cloud phoneNumberId; signal "
-    + "httpUrl, account; google_chat subscriptionName). Tokens and secrets (botToken, appToken, accessToken, appSecret, verifyToken, "
-    + "serviceAccountJson) are never taken here: the owner enters them in Console → Channels, and saves keep them. "
-    + "Personal WhatsApp links with start_whatsapp_link instead.",
+  app: "secret",
+  description: "Connect or update a messaging channel: who may message OMA, and its non-secret fields (whatsapp_cloud phoneNumberId; signal "
+    + "httpUrl, account; google_chat subscriptionName). Tokens and secrets are never taken here: when the channel has none saved, or "
+    + "`ask_owner_for` names some to replace, nothing is saved yet and the result has status needs_owner and a Console link where the owner "
+    + "enters them, which saves the rest too. Otherwise saved secrets are kept. Personal WhatsApp links with start_whatsapp_link instead.",
   access: "write",
   idempotent: true,
   input: {
     platform: z.enum(["telegram", "slack", "whatsapp_cloud", "discord", "signal", "google_chat"]).describe("Channel to connect."),
     allowed_users: z.string().min(1).max(4096).describe("Who may message OMA on this channel: user ids or numbers, comma-separated."),
     values: z.record(z.string(), z.string()).optional().describe("Non-secret fields for this platform (see description), by field name."),
+    ask_owner_for: z.array(z.enum(channelSecretNames)).max(3).optional().describe("Secrets the owner should enter or replace through a link: telegram and discord "
+      + "botToken; slack botToken, appToken; whatsapp_cloud accessToken, appSecret, verifyToken; google_chat serviceAccountJson. Missing required ones are always asked for."),
   },
   covers: [CHANNELS_PUT],
-  run: (input) => {
-    if (Object.keys(input.values ?? {}).some((field) => CHANNEL_SECRETS.has(field))) throw secretsInConsole("channel tokens or secrets", "Channels");
-    return channels({ kind: "connection", platform: input.platform, values: { ...input.values, allowedUsers: input.allowed_users } });
+  run: async (input, context) => {
+    if (Object.keys(input.values ?? {}).some((field) => (channelSecretNames as readonly string[]).includes(field))) {
+      throw secretInArguments("channel tokens or secrets", "Name them in ask_owner_for and give the owner the link.");
+    }
+    const { name, fields } = CHANNEL_SECRETS[input.platform];
+    const asked = input.ask_owner_for ?? [];
+    if (asked.some((field) => !fields.some((item) => item.name === field))) throw new McpToolError(`${name} doesn't use that secret.`, { status: 422 });
+    const update = { kind: "connection", platform: input.platform, values: { ...input.values, allowedUsers: input.allowed_users } };
+    if (!channelUpdate.safeParse(update).success) throw new McpToolError("Check the channel settings and try again.", { status: 422 });
+    const saved: string[] = (await channels()).connections[input.platform]?.savedFields ?? [];
+    const needed = fields.filter((field) => asked.some((item) => item === field.name) || (!field.optional && !saved.includes(field.name)));
+    if (!needed.length) return channels(update);
+    return askOwner(context, {
+      title: `Connect ${name}`, fields: needed.map((field) => ({ ...field, destination: name })), refresh: ["/channels"],
+      save: async (secrets) => { await channels({ ...update, values: { ...update.values, ...secrets } }); },
+    });
   },
 });
 
@@ -486,18 +622,33 @@ const listExternalMcps = defineTool({
 const registerExternalMcp = defineTool({
   name: "register_external_mcp",
   title: "Register external MCP",
-  description: "Register a public HTTPS MCP server (port 443) for OMA's agents, with no credentials or with OAuth (then call "
-    + "start_external_mcp_oauth). Servers that need header credentials, such as an API key, are registered in Console under Settings "
-    + "→ External MCP: OMA never takes them over MCP.",
+  app: "secret",
+  description: "Register a public HTTPS MCP server (port 443) for OMA's agents, with no credentials, with OAuth (then call "
+    + "start_external_mcp_oauth) or with header credentials such as an API key. Header values are never taken here: name the headers, and "
+    + "the result has status needs_owner and a Console link where the owner enters the values, which registers the server.",
   access: "write",
   input: {
     name: z.string().min(1).max(120).describe("Display name."),
     url: z.string().min(1).max(2048).describe("Public HTTPS MCP endpoint URL."),
-    auth: z.enum(["none", "oauth"]).optional().describe("none (default) or oauth."),
+    auth: z.enum(["none", "oauth", "headers"]).optional().describe("none (default), oauth, or headers with header_names."),
+    header_names: z.array(z.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/)).min(1).max(8).optional()
+      .describe("With auth headers: the names of the headers the server needs, such as Authorization or X-Api-Key. Names only, never values."),
   },
   covers: [EXTERNAL_POST],
-  run: (input, context) => externalMcps(context, { action: "register", name: input.name, url: input.url,
-    ...(input.auth === "oauth" && { auth: "oauth" }) }),
+  run: async (input, context) => {
+    const server = { action: "register", name: input.name, url: input.url };
+    if (input.auth !== "headers") return externalMcps(context, { ...server, ...(input.auth === "oauth" && { auth: "oauth" }) });
+    const names = [...new Set((input.header_names ?? []).map((name) => name.toLowerCase()))];
+    if (!names.length) throw new McpToolError("Name the headers the server needs in header_names.", { status: 422 });
+    const destination = destinationUrl(input.url);
+    if (!destination.startsWith("https://")) throw new McpToolError("Use a public HTTPS address for the MCP server.", { status: 422 });
+    return askOwner(context, {
+      title: "Connect an MCP server", refresh: ["/external-mcps"],
+      fields: names.map((name) => ({ name, label: `${name} header`, destination, maxLength: 1024,
+        hint: name === "authorization" ? "The whole value, usually Bearer and then the key." : undefined })),
+      save: (headers, later) => externalMcps(later, { ...server, headers }),
+    });
+  },
 });
 
 const testExternalMcp = defineTool({
@@ -591,25 +742,41 @@ const readAppSettings = defineTool({
 const saveAppSettings = defineTool({
   name: "save_app_settings",
   title: "Save app settings",
-  description: "Change an installed app's settings, by field name from read_app_settings; null clears a value. Password fields are "
-    + "set in Console under Settings → Apps, never here. The host applies and checks them (can take a few minutes); a refused change keeps the "
-    + "previous settings.",
+  app: "secret",
+  description: "Change an installed app's settings, by field name from read_app_settings; null clears a value. Passwords are "
+    + "never taken here: name them in `ask_owner_for`, and the result has status needs_owner and a Console link where the owner enters them, "
+    + "which saves the other values too. The host applies and checks them (can take a few minutes); a refused change keeps the previous settings.",
   access: "write",
   idempotent: true,
   input: {
     app_id: appIdInput,
     deployment_id: deploymentInput,
     values: z.record(z.string().regex(/^[A-Z][A-Z0-9_]{0,47}$/), z.string().max(512).nullable()).describe("Setting values by field name."),
+    ask_owner_for: z.array(z.string().regex(/^[A-Z][A-Z0-9_]{0,47}$/)).max(32).optional().describe("Password fields the owner should enter through a link, by field name."),
   },
   covers: [APPS_POST],
   run: async (input, context) => {
     const changed = Object.entries(input.values).filter(([, value]) => value !== null).map(([name]) => name);
-    if (changed.length) {
-      const config = await apps(context, [input.app_id, "config"]) as { fields?: Array<{ name: string; type?: string }> };
-      const passwords = new Set(config.fields?.filter((field) => field.type === "password").map((field) => field.name));
-      if (changed.some((name) => passwords.has(name))) throw secretsInConsole("app passwords", "Settings → Apps");
-    }
-    return apps(context, [input.app_id, "config"], { deployment_id: input.deployment_id, values: input.values });
+    const asked = [...new Set(input.ask_owner_for ?? [])];
+    const save = (later: ToolContext, values: object) => apps(later, [input.app_id, "config"], { deployment_id: input.deployment_id, values });
+    if (!changed.length && !asked.length) return save(context, input.values);
+    const config = await apps(context, [input.app_id, "config"]) as AppConfig;
+    const passwords = new Map(config.fields.filter((field) => field.type === "password").map((field) => [field.name, field]));
+    if (changed.some((name) => passwords.has(name))) throw secretInArguments("app passwords", "Name them in ask_owner_for and give the owner the link.");
+    if (!asked.length) return save(context, input.values);
+    if (asked.some((name) => !passwords.has(name))) throw new McpToolError("ask_owner_for takes only password fields from read_app_settings.", { status: 422 });
+    if (config.deployment_id !== input.deployment_id) throw new McpToolError("The app was replaced. Read its settings again.", { status: 409 });
+    // The app sends X_PASSWORD to X_HOST, so the owner sees that host as this save leaves it, not only the app's name.
+    const usedAt = (name: string) => {
+      const host = config.fields.find((field) => field.type !== "password" && field.name === name.replace(/PASSWORD$/, "HOST"));
+      return host && ((host.name in input.values ? input.values[host.name] : host.value) || host.default);
+    };
+    return askOwner(context, {
+      title: "Add app passwords", refresh: ["/apps"],
+      fields: asked.map((name) => ({ name, label: passwords.get(name)?.label ?? name, hint: passwords.get(name)?.help,
+        destination: [usedAt(name), `the ${input.app_id} app on this host`].filter(Boolean).join(", through "), maxLength: 512, verbatim: true })),
+      save: async (secrets, later) => { await save(later, { ...input.values, ...secrets }); },
+    });
   },
 });
 
@@ -646,24 +813,45 @@ const changeAppDomain = defineTool({
 const planAppChange = defineTool({
   name: "plan_app_change",
   title: "Plan app change",
+  app: "secret",
   description: "Preview an app change: initialize the app host (init), install an app, start/stop/restart/remove a deployment, or turn "
     + "the Camofox browser on or off (camofox). Returns the steps and a plan_id valid for 5 minutes; show the steps to the owner, then "
-    + "run it with confirm_app_change. Removing an app used by a campaign is refused.",
+    + "run it with confirm_app_change. Installing an app with secret settings answers needs_owner with a Console link where the owner enters "
+    + "them; the plan is then `result` in check_secret_request. Removing an app used by a campaign is refused.",
   access: "write",
   input: {
     action: z.enum(["init", "install", "start", "stop", "restart", "remove", "camofox"]).describe("The change to plan."),
     app_id: appIdInput.optional().describe("App id; for install, start, stop, restart and remove."),
     deployment_id: deploymentInput.optional().describe("Deployment id; for start, stop, restart and remove."),
     settings: z.record(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/), z.string().max(4096)).optional()
-      .describe("Non-secret install settings by name (list_apps apps[].settings). Secret ones are entered when installing from Console."),
+      .describe("Non-secret install settings by name (list_apps apps[].settings). The owner enters secret ones through a link."),
+    ask_owner_for: z.array(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/)).max(32).optional()
+      .describe("For install: optional secret settings the owner should also enter. Required ones are always asked for."),
     enabled: z.boolean().optional().describe("For camofox: true to turn it on."),
   },
   covers: [APPS_POST],
   run: async (input, context) => {
-    if (input.action === "install" && input.settings && Object.keys(input.settings).length) {
-      const inventory = await apps(context, []) as { apps?: Array<{ app_id: string; settings?: Array<{ name: string; secret?: boolean }> }> };
-      const secrets = new Set(inventory.apps?.find((app) => app.app_id === input.app_id)?.settings?.filter((item) => item.secret).map((item) => item.name));
-      if (Object.keys(input.settings).some((name) => secrets.has(name))) throw secretsInConsole("secret install settings", "Settings → Apps");
+    if (input.action === "install") {
+      const inventory = await apps(context, []) as AppInventory;
+      const app = inventory.apps.find((item) => item.app_id === input.app_id);
+      const secrets = app?.settings.filter((item) => item.secret) ?? [];
+      if (secrets.some(({ name }) => input.settings && name in input.settings)) {
+        throw secretInArguments("secret install settings", "Leave them out of settings and give the owner the link.");
+      }
+      const asked = input.ask_owner_for ?? [];
+      if (asked.some((name) => !secrets.some((item) => item.name === name))) {
+        throw new McpToolError("ask_owner_for takes only secret settings from list_apps.", { status: 422 });
+      }
+      const needed = secrets.filter(({ name, required }) => required || asked.includes(name));
+      if (app && needed.length) {
+        return askOwner(context, {
+          title: `Install ${app.name}`,
+          fields: needed.map(({ name, description }) => ({ name, label: name, hint: description, destination: `the ${app.name} app on this host`,
+            maxLength: 4096, verbatim: true })),
+          // The plan's steps hide the values, and its id works only for this owner.
+          save: (values, later) => apps(later, ["plan"], { action: "install", app_id: app.app_id, settings: { ...input.settings, ...values } }),
+        });
+      }
     }
     const body = input.action === "init" ? { action: "init" }
       : input.action === "camofox" ? { action: "camofox", enabled: input.enabled }
@@ -748,15 +936,54 @@ const readProfile = defineTool({
 });
 
 const integrationIdInput = z.string().uuid().describe("MCP integration id from list_mcp_integrations.");
-/** Only `none`: bearer, API key and basic credentials go through the REST API (`/api/v1/mcp-integrations`), never over MCP. */
-const integrationAuth = z.object({ type: z.literal("none") });
+/** The kind of credential, never the credential: the owner enters that through a link. */
+const integrationAuth = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("none") }),
+  z.object({ type: z.literal("bearer") }),
+  z.object({ type: z.literal("api_key"), header_name: z.string().min(1).max(128) }),
+  z.object({ type: z.literal("basic"), username: z.string().min(1).max(512) }),
+]);
 const integrationFields = {
   url: z.string().min(1).max(2048),
   transport: z.enum(["streamable_http", "sse"]).optional().describe("MCP transport (default streamable_http)."),
   is_enabled: z.boolean().optional().describe("Whether the integration is in use (default true)."),
   auth: integrationAuth.optional()
-    .describe("{type: \"none\"} for an integration without credentials (and to clear saved ones). Bearer, API key and basic credentials are set through the Console's REST API (/api/v1/mcp-integrations, described at /docs), never here."),
+    .describe("none (also clears saved credentials), bearer, api_key {header_name} or basic {username}. For the last three the owner enters the token, key or password through a Console link; never send it here."),
 };
+
+const integrationErrors: Record<string, string> = {
+  MCP_INTEGRATION_ALREADY_EXISTS: "An MCP integration with this address already exists.",
+  MCP_INTEGRATION_NOT_FOUND: "This MCP integration was removed.",
+  INTEGRATION_AUTH_REQUIRES_HTTPS: "Use HTTPS for an MCP server with credentials.",
+  INTEGRATION_CREDENTIAL_STORAGE_UNAVAILABLE: "This Console can’t store credentials: its encryption key isn’t set.",
+};
+
+/** Ask for an integration's credential, then `save` it with the rest. `destination` is the server it will be sent to. */
+function askForIntegrationSecret(context: ToolContext, auth: Exclude<z.infer<typeof integrationAuth>, { type: "none" }>, destination: string,
+                                 save: (auth: IntegrationAuth) => unknown) {
+  const [label, complete] = auth.type === "bearer" ? ["Bearer token", (secret: string): IntegrationAuth => ({ ...auth, token: secret })] as const
+    : auth.type === "api_key" ? [`API key (${auth.header_name})`, (secret: string): IntegrationAuth => ({ ...auth, key: secret })] as const
+      : [`Password for ${auth.username}`, (secret: string): IntegrationAuth => ({ ...auth, password: secret })] as const;
+  return askOwner(context, {
+    title: "Connect an MCP server",
+    fields: [{ name: "secret", label, destination, maxLength: 8192, verbatim: auth.type === "basic",
+      hint: auth.type === "bearer" ? "Without the word Bearer." : undefined }],
+    save: async ({ secret }) => {
+      try {
+        return save(complete(secret));
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        // Field problems name the rule that failed and never repeat the value.
+        const issue = Array.isArray(error.detail) ? (error.detail[0] as { msg?: string } | undefined)?.msg?.replace(/^Value error, /, "") : undefined;
+        throw new McpToolError(integrationErrors[error.message] ?? (issue ? issue + "." : "Check the credential and try again."));
+      }
+    },
+  });
+}
+
+/** Stands in for the credential while everything around it is checked. */
+const placeholder = (auth: z.infer<typeof integrationAuth>): IntegrationAuth => auth.type === "bearer" ? { ...auth, token: "x" }
+  : auth.type === "api_key" ? { ...auth, key: "x" } : auth.type === "basic" ? { ...auth, password: "x" } : auth;
 
 /** The API body without the fields the caller left out, as a JSON client sends it. */
 const defined = (value: object) => Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined));
@@ -788,7 +1015,10 @@ const readMcpIntegration = defineTool({
 const addMcpIntegration = defineTool({
   name: "add_mcp_integration",
   title: "Add MCP integration",
-  description: "Save an MCP integration on the owner's account (the /api/v1 mcp-integrations resource). Credentials are encrypted and never returned.",
+  app: "secret",
+  description: "Save an MCP integration on the owner's account (the /api/v1 mcp-integrations resource). When `auth` needs a "
+    + "credential, nothing is saved yet: the result has status needs_owner and a Console link where the owner enters it. Credentials are encrypted "
+    + "and never returned.",
   access: "write",
   input: {
     name: z.string().min(1).max(100).describe("Display name."),
@@ -798,14 +1028,22 @@ const addMcpIntegration = defineTool({
     auth: integrationFields.auth,
   },
   covers: [V1 + "POST"],
-  run: async (input, context) => createIntegration(context.user.id, parseMcpIntegrationCreate(defined(input))),
+  run: async (input, context) => {
+    const { auth } = input;
+    if (!auth || auth.type === "none") return createIntegration(context.user.id, parseMcpIntegrationCreate(defined(input)));
+    const { url } = parseMcpIntegrationCreate(defined({ ...input, auth: placeholder(auth) }));
+    return askForIntegrationSecret(context, auth, url,
+      (complete) => createIntegration(context.user.id, parseMcpIntegrationCreate(defined({ ...input, auth: complete }))));
+  },
 });
 
 const updateMcpIntegration = defineTool({
   name: "update_mcp_integration",
   title: "Update MCP integration",
-  description: "Change an MCP integration's name, URL, transport or enabled state, or clear its credentials with auth none. Omitted "
-    + "fields keep their saved values; credentials are set through the Console's REST API (/api/v1/mcp-integrations).",
+  app: "secret",
+  description: "Change an MCP integration's name, URL, transport, enabled state or credentials (auth none clears them). Omitted "
+    + "fields keep their saved values. When `auth` needs a credential, nothing is saved yet: the result has status needs_owner and a Console link "
+    + "where the owner enters it.",
   access: "write",
   idempotent: true,
   input: {
@@ -819,7 +1057,11 @@ const updateMcpIntegration = defineTool({
   covers: [V1 + "PATCH"],
   run: async (input, context) => {
     const { integration_id: id, ...update } = input;
-    return updateIntegration(context.user.id, id, parseMcpIntegrationUpdate(defined(update)));
+    const { auth } = update;
+    if (!auth || auth.type === "none") return updateIntegration(context.user.id, id, parseMcpIntegrationUpdate(defined(update)));
+    const url = parseMcpIntegrationUpdate(defined({ ...update, auth: placeholder(auth) })).url ?? getIntegration(context.user.id, id).url;
+    return askForIntegrationSecret(context, auth, url,
+      (complete) => updateIntegration(context.user.id, id, parseMcpIntegrationUpdate(defined({ ...update, url, auth: complete }))));
   },
 });
 
@@ -867,7 +1109,7 @@ const readHealth = defineTool({
 export const area: ToolArea = {
   tools: [
     readTimeZone, setTimeZone,
-    readAgentModel, readModelCatalog, saveAgentModel,
+    readAgentModel, readModelCatalog, saveAgentModel, requestAgentKeys, checkSecretRequest, openSecretForm,
     startProviderSignIn, checkProviderSignIn, cancelProviderSignIn, disconnectProvider,
     readChannels, setChannelEnabled, saveChannelConnection, setChatRoute, startWhatsappLink, readWhatsappLink, finishWhatsappLink,
     readConsoleUrl, setConsoleUrl, readHosting, changeHosting, readProductAnalytics, setProductAnalytics,
@@ -879,6 +1121,9 @@ export const area: ToolArea = {
     readHealth,
   ],
   excluded: {
+    "route:app/api/secrets/[id]/route.ts#GET": "Lets the secret form in the chat check it can reach Console; it returns nothing about a request.",
+    "route:app/api/secrets/[id]/route.ts#OPTIONS": "The browser's cross-origin preflight for the secret form.",
+    "action:app/actions/secrets.ts#saveSecretRequestAction": "The owner enters secrets here in Console so they never pass through MCP; the tool that needs one makes the link and check_secret_request follows it.",
     "route:app/api/settings/mcp-keys/route.ts#GET": "MCP API keys are managed only by the signed-in owner in Console, never by a key holder.",
     "route:app/api/settings/mcp-keys/route.ts#POST": "A key must not be able to mint further keys; create keys in Console.",
     "route:app/api/settings/mcp-keys/route.ts#DELETE": "Keys are revoked by the owner in Console so a leaked key cannot lock the owner out.",

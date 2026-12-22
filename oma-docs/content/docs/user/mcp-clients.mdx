@@ -181,7 +181,17 @@ Web apps such as Claude.ai and ChatGPT connect from their own servers, so they n
 
 ### Secrets stay out of chat
 
-The MCP tools never take or return an API key, token or password. Anything you type in an AI client's chat goes to that client's model provider and is kept in the client's history, so secrets are entered in the Console instead:
+The MCP tools never take or return an API key, token or password. Anything you type in an AI client's chat goes to that client's model provider and is kept in the client's history, so never type a secret in a message.
+
+When a change needs a secret, some clients show an OMA form in the chat. Others give you a link to your Console. The form sends what you type straight to your Console, not through the chat, so the client's AI model doesn't see it. If the form can't reach your Console, it shows **Open in Console** instead.
+
+1. Use the form, or open the link and sign in if asked.
+2. Check what each secret is for and where it's sent.
+3. Enter it and select **Save**.
+
+The form or link works once, for 10 minutes. The client only learns whether you're done, never the secret. Fill in a form or open a link only if you just asked for the change, and stop if a secret would be sent somewhere you don't expect.
+
+You can also enter secrets in the Console yourself:
 
 | Secret | Where to enter it |
 | --- | --- |
@@ -194,9 +204,7 @@ The MCP tools never take or return an API key, token or password. Anything you t
 | App passwords and secret install settings | **Settings → Apps** |
 | A directory listing's password | The listing in **Approvals** |
 
-The client can still change everything around them: models and providers, channel users, campaign settings, app settings that aren't passwords. A tool that would need a secret answers with where to enter it. Sign-ins that open a link, such as Composio, model provider accounts and OAuth for external MCP servers, work from the client, because the secret goes to the browser, not the chat.
-
-So when you set up OMA from an AI client, add the provider API key and Composio key in **Settings → Agents** first. After that, the client can choose and change models. A provider you sign in to with an account, through `start_provider_sign_in`, needs no key.
+Passwords OMA has saved are never shown in the client; read them in the Console. Sign-ins that open their own link, such as Composio, model provider accounts and OAuth for external MCP servers, also work from the client. A provider you sign in to with an account, through `start_provider_sign_in`, needs no key.
 
 ## Troubleshooting
 
