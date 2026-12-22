@@ -59,6 +59,8 @@ def test_stop_ends_a_running_worker_and_an_answer_resumes_the_same_phase(board, 
     with connect_closing(board=board) as conn:
         stopped = kb.get_task(conn, task)
         assert (stopped.claim_lock, stopped.worker_pid, stopped.current_run_id) == (None, None, None)
+        # Cut off, not finished: a stopped run must not read as proof that the model account works again.
+        assert [row["outcome"] for row in conn.execute("SELECT outcome FROM task_runs WHERE task_id = ?", (task,))] == ["reclaimed"]
         event = kb.latest_block_event(conn, task)["id"]
     resumed = update_workspace_task(board, task, {
         "action": "answer", "author": "me@x.com", "body": "Carry on.", "blockEvent": event})

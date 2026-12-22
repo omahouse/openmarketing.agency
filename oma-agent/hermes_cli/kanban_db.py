@@ -3275,6 +3275,7 @@ def block_task(
     kind: Optional[str] = None, expected_run_id: Optional[int] = None,
     comment_author: Optional[str] = None, user_summary: Optional[str] = None, options: Optional[list[str]] = None,
     questions: Optional[list[dict]] = None, tools: Optional[dict[str, Optional[str]]] = None,
+    run_outcome: str = "blocked",
 ) -> bool:
     """``running``/``ready`` -> ``blocked`` (or ``todo`` / ``triage``, see :func:`_route_block`).
     ``kind='dependency'`` with no incomplete parent is re-kinded to ``needs_input`` (sticky) so
@@ -3282,7 +3283,8 @@ def block_task(
     the loop breaker so a forever-flaky task escalates. True on any transition. A comment author + reason
     records the blocker comment in the same transaction; a ``needs_input`` block keeps the caller-validated
     ``options`` (answers a human may pick), ``questions`` and ``tools`` (the campaign tools it waits for, each with its
-    connection then; see ``oma_campaigns.connect_waits``) on its ``blocked`` event.
+    connection then; see ``oma_campaigns.connect_waits``) on its ``blocked`` event. ``run_outcome`` is what the
+    closed run is recorded as.
 
     An already-``blocked`` card that the failure breaker parked UNTYPED
     (``block_kind IS NULL``, no live run) -- or one created ``blocked`` -- is classified in place when *kind*
@@ -3365,7 +3367,7 @@ def block_task(
         if conn.execute(sql, params).rowcount != 1:
             return False
         run_id = _end_or_synthesize_run(
-            conn, task_id, outcome="blocked", status="blocked", summary=reason, synthesize=bool(reason),
+            conn, task_id, outcome=run_outcome, status=run_outcome, summary=reason, synthesize=bool(reason),
         )
         _append_event(conn, task_id, event_kind, payload, run_id=run_id)
         if comment_author and reason:
@@ -3387,7 +3389,9 @@ def stop_task(conn: sqlite3.Connection, task_id: str, *, reason: str, signal_fn=
     row = conn.execute(
         "SELECT status, claim_lock, worker_pid, worker_started_at FROM tasks WHERE id = ?", (task_id,),
     ).fetchone()
-    if not row or not block_task(conn, task_id, reason=reason):
+    # The run was cut off, so like any reclaimed one it says nothing about whether the model account works.
+    if not row or not block_task(conn, task_id, reason=reason,
+                                 run_outcome="reclaimed" if row["status"] == "running" else "blocked"):
         return False
     if row["status"] == "running":
         termination = _terminate_reclaimed_worker(
