@@ -159,7 +159,9 @@ def save_watcher(home: Path, campaign_id: str, tool: str, code: str, every: int 
         every = _every(every if every is not None else previous.get("every", DEFAULT_EVERY))
         atomic_write_text(_code_path(directory, tool), code)
         # New code starts over: its checkpoint format may differ, and only a passing test schedules it.
-        status[tool] = {"code": _digest(code), "every": every, "saved_at": _stamp(_now()), "tested": False, "error": None}
+        # What the old code found and no card carries yet still waits for one.
+        status[tool] = {"code": _digest(code), "every": every, "saved_at": _stamp(_now()), "tested": False, "error": None,
+                        **({"unposted": previous["unposted"]} if previous.get("unposted") else {})}
         _write_status(directory, status)
     return {"tool": tool, "saved": True, "tested": False, "every": every,
             "next": f"Test it with `{CLI} activity-watcher-test {campaign_id} {tool}`."}

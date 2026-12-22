@@ -142,6 +142,22 @@ def test_a_passing_watcher_starts_where_its_test_stopped_and_wakes_the_orchestra
     assert reported == {item["id"] for item in burst}
 
 
+def test_an_unposted_message_outlives_new_watcher_code(home, inbox, monkeypatch):
+    _, state = inbox
+    watchers.save_watcher(home, "news", "listmonk", GOOD)
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    _inbox(state, [*HISTORY, _message("m4", timedelta(0))])
+    with monkeypatch.context() as broken:
+        broken.setattr(watchers, "_board", lambda *_args: None)
+        assert watchers.run_due(home, "news", force=True)["card"] is None
+
+    watchers.save_watcher(home, "news", "listmonk", GOOD + "\n")
+    assert watchers.try_watcher(home, "news", "listmonk")["passed"]
+    assert watchers.run_due(home, "news", force=True)["new"] == {"listmonk": 1}
+    [(card, _)] = _tasks(home)
+    assert "`m4`" in card.body
+
+
 @pytest.mark.parametrize("failure", ["board locked", "no board"])
 def test_a_message_whose_card_could_not_be_written_is_reported_by_the_next_run(home, inbox, monkeypatch, failure):
     _, state = inbox
