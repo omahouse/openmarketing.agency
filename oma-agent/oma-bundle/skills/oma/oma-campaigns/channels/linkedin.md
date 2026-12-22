@@ -17,7 +17,7 @@ The publisher uses the campaign's authorized official connector and the account 
 - Media is a public https link or a published campaign preview file (`preview`). Pictures go to `LINKEDIN_CREATE_LINKED_IN_POST` as `images`, which takes only file references: run `hermes --run-module hermes_cli.oma_campaigns.media upload <id> <revision> --files` and pass each entry's `file` unchanged, in order.
 
 ## Document posts (PDF carousels)
-A document post has one media item of `kind: document` (the PDF, with the `title` LinkedIn shows on it) and one picture per page (`kind: image`, `role: page`, in page order). The page pictures are the owner's preview in Approvals; never send them, except in the [fallback](#when-linkedin-refuses-the-document). A document post carries nothing else: no other picture, video or cover. LinkedIn takes a PDF of up to 300 pages and 100 MB; a campaign preview file holds at most 10 MB.
+A document post has one media item of `kind: document` (the PDF, with the `title` LinkedIn shows on it) and one picture per page (`kind: image`, `role: page`, in page order). The page pictures are the owner's preview in Approvals; never send them, except in the [fallback](#when-linkedin-refuses-the-document). A document post carries nothing else: no other picture, video or cover. LinkedIn takes a PDF of up to 300 pages and 100 MB; a campaign preview file also holds at most 100 MB.
 
 No Composio tool attaches a document to a post, so the publisher puts the PDF on LinkedIn and then calls LinkedIn's Posts API itself, through the connected account:
 

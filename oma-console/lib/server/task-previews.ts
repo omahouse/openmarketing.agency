@@ -10,7 +10,7 @@ import { z } from "zod";
 import { imageFile } from "@/lib/asset-library";
 import { previewPath } from "@/lib/console-links";
 import { WorkspaceRequestError } from "./agent-workspace";
-import { listPreviews, loadPreviewFile, previewFileUrl, readAssetVersion } from "./previews";
+import { listPreviews, loadPreviewPart, previewFileUrl, readAssetVersion } from "./previews";
 
 const slug = "[a-z0-9]+(?:-[a-z0-9]+)*";
 // A Console link (/previews/<campaign>/<name>?version=3) or a workspace path (oma/previews/<campaign>/<name>/v3).
@@ -106,8 +106,8 @@ async function readPreview({ campaign, name, version }: Ref): Promise<TaskPrevie
   if (!detail) return undefined;
   const link = (path: string) => previewFileUrl(campaign, name, shown.version, path);
   const paths = new Set(detail.files.map((file) => file.path));
-  const kitContent = paths.has(kitFile) ? await loadPreviewFile(campaign, name, shown.version, kitFile) : undefined;
-  const read = kitContent && readKit(kitContent.content, paths, link);
+  const kitContent = paths.has(kitFile) ? await loadPreviewPart(campaign, name, shown.version, kitFile) : undefined;
+  const read = kitContent && readKit(Buffer.from(kitContent.content), paths, link);
   const platforms = read?.items;
   const inKit = new Set(platforms?.flatMap((item) => [item.avatar?.url, item.banner?.url]).filter(Boolean));
   const pictures = detail.files.filter((file) => imageFile.test(file.path)).map((file) => ({ name: fileName(file.path), url: link(file.path) }))

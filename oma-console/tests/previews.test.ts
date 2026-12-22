@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  previewFileHeaders, previewFileResponse, previewSandbox, previewToken, readPreviewToken, validPreviewName,
+  previewFileHeaders, previewFileResponse, previewPartBytes, previewSandbox, previewToken, readPreviewToken, validPreviewName,
 } from "../lib/server/previews";
 
 test("a token opens exactly the version it was minted for", () => {
@@ -48,9 +48,20 @@ test("a framed preview can load its own images and videos", () => {
   assert.match(previewFileHeaders["Content-Security-Policy"], /^sandbox /);
 });
 
+/** A file as the agent serves it: at most one part a request, with every request recorded. */
+function served(content: Uint8Array) {
+  const asked: [number, number][] = [];
+  const read = async (offset: number, length: number) => {
+    asked.push([offset, length]);
+    const part = content.slice(offset, offset + Math.min(length, previewPartBytes));
+    return { mediaType: "video/mp4", size: content.byteLength, content: part };
+  };
+  return { asked, respond: async (range?: string) => (await previewFileResponse(read, range))! };
+}
+
 test("preview files answer byte ranges so videos play and seek", async () => {
-  const content = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  const whole = previewFileResponse(content, "video/mp4");
+  const { respond } = served(new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
+  const whole = await respond();
   assert.equal(whole.status, 200);
   assert.equal(whole.headers.get("accept-ranges"), "bytes");
   assert.equal(whole.headers.get("content-length"), "10");
@@ -63,19 +74,45 @@ test("preview files answer byte ranges so videos play and seek", async () => {
     ["bytes=-3", [7, 8, 9], "bytes 7-9/10"],
   ];
   for (const [range, bytes, contentRange] of cases) {
-    const part = previewFileResponse(content, "video/mp4", range);
+    const part = await respond(range);
     assert.equal(part.status, 206, range);
     assert.equal(part.headers.get("content-range"), contentRange, range);
     assert.equal(part.headers.get("content-length"), String(bytes.length), range);
     assert.deepEqual([...new Uint8Array(await part.arrayBuffer())], bytes, range);
   }
 
-  for (const range of ["bytes=10-", "bytes=5-2"]) {
-    const refused = previewFileResponse(content, "video/mp4", range);
+  for (const range of ["bytes=10-", "bytes=5-2", "bytes=-0"]) {
+    const refused = await respond(range);
     assert.equal(refused.status, 416, range);
     assert.equal(refused.headers.get("content-range"), "bytes */10", range);
   }
   for (const range of ["items=0-1", "bytes=0-1,4-5", "bytes=-"]) {
-    assert.equal(previewFileResponse(content, "video/mp4", range).status, 200, `${range} falls back to the whole file`);
+    assert.equal((await respond(range)).status, 200, `${range} falls back to the whole file`);
   }
+});
+
+test("an empty file is served whole, and a missing one is not served", async () => {
+  const empty = await served(new Uint8Array()).respond();
+  assert.equal(empty.status, 200);
+  assert.equal((await empty.arrayBuffer()).byteLength, 0);
+  assert.equal(await previewFileResponse(async () => undefined), undefined);
+  assert.equal(await previewFileResponse(async () => undefined, "bytes=-5"), undefined);
+});
+
+test("a large file is streamed in parts, and only as far as the browser reads", async () => {
+  const content = new Uint8Array(previewPartBytes * 2 + 5).map((_, index) => index % 251);
+  const whole = served(content);
+  const response = await whole.respond();
+  assert.equal(response.headers.get("content-length"), String(content.byteLength));
+  assert.equal(whole.asked.length, 1, "nothing past the first part is read before the browser asks");
+  assert.ok(Buffer.from(await response.arrayBuffer()).equals(Buffer.from(content)));
+  assert.deepEqual(whole.asked, [[0, previewPartBytes], [previewPartBytes, previewPartBytes], [previewPartBytes * 2, 5]]);
+
+  const seek = served(content);
+  const tail = await seek.respond(`bytes=${previewPartBytes - 2}-${previewPartBytes * 2}`);
+  assert.ok(Buffer.from(await tail.arrayBuffer()).equals(Buffer.from(content.slice(previewPartBytes - 2, previewPartBytes * 2 + 1))));
+
+  const stopped = served(content);
+  await (await stopped.respond("bytes=0-")).body!.cancel();
+  assert.equal(stopped.asked.length, 1, "a closed player reads no more");
 });

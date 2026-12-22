@@ -47,7 +47,7 @@ Take the first task that matches, in this order:
 - Explore and rehearse change the product's data. Reset the test account's sample data before the clean take, or the take shows duplicates.
 - A real wait of 3 s or more plays fast (`speed.mjs`), never cut silently: the badge counts the real seconds and says how much faster.
 - A video passes `qa.py` before it goes on a card; `qa.py` runs the frame check (`frames.py`) and makes the frame sheet. Fix and repeat at most 3 rounds; then the card goes to the founder as blocked, with the reasons.
-- Every MP4 gets a preview under 10 MB (`preview.mjs`), because OMA's approval card cannot play bigger files.
+- Every MP4 gets a preview under 10 MB (`preview.mjs`), so the approval card opens fast.
 
 ## Host tier (Higgsfield)
 - Only when the slot says yes, within the job's credit cap. Quote every paid call first and write it in the ledger. Stop at 90 % of the cap.
@@ -90,7 +90,6 @@ Take the first task that matches, in this order:
 - Targets come only after a 4-week baseline. Never invent targets.
 
 ## Known gaps (until OMA adds them, the play works around them)
-- Approval cards play files up to 10 MB. The kit makes a preview under 10 MB for each MP4 (`preview.mjs`); the card uses the preview, the publication uses the full file.
 - YouTube publication fields for chapters, the captions file, the thumbnail, privacy and the playlist. Until then the publisher adds them in assisted mode.
 - A product that signs in only with Google or another account provider, or that asks for a code at every sign-in. Until OMA can sign in there, ask for an account with an email and password, or record the pages that open without one.
 - A YouTube results collector. Until then the analyst saves the numbers with the YouTube read connection, or the review notes them as missing.
