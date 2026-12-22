@@ -128,6 +128,14 @@ Each campaign type is a **play**: a tested routine with its own roles, schedule,
       <sub><b>Formats</b> a YouTube video, a vertical Short, slides and a written guide</sub>
     </td>
     <td width="50%" valign="top">
+      <h3>📸 Product social</h3>
+      <sub><code>product-social</code></sub><br><br>
+      For a brand that sells a physical product. OMA turns your own product photos into videos, carousels and images for Instagram and YouTube. Every video starts from a script, has licensed music, and passes a check before you see it.<br><br>
+      <sub><b>Formats</b> Reels, Shorts, 16:9 videos, carousels and single images</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
       <h3>🧪 Custom campaigns</h3>
       <sub>designed for your business</sub><br><br>
       Describe what you need in the chat. OMA designs a campaign from its catalog of marketing ideas, and uses the plays above as references.<br><br>
