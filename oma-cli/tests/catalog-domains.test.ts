@@ -30,7 +30,7 @@ async function installFixture(ctx: Context, id: string, routes: Array<typeof pub
       resources: { memory_mb: 0, disk_mb: 0 }, routes: routes.map(route => ({ service: id, ...route })),
       hooks: { setup: hook, verify: hook } }),
     desired_state: 'running', state: 'running', links: {}, domains, outputs: [], installed_at: '', updated_at: '',
-    last_verify: null, last_backup: null,
+    last_verify: { ok: true, at: 'before' }, last_backup: null,
   });
 }
 
