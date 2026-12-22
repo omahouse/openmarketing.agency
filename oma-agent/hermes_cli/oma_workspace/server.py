@@ -2557,12 +2557,10 @@ def operate_workspace_task(conn, task, action, author):
 
     task_id = task.id
     if action == "stop":
-        # Stop the worker, then park the card so the dispatcher doesn't start it again. An answer resumes it.
+        # Park the card, so the dispatcher doesn't start it again, and end its worker. An answer resumes it.
         if task.status not in {"running", "ready"}:
             raise WorkspaceError(409, "Only a running or ready task can be stopped.")
-        if task.status == "running":
-            kanban_db.reclaim_task(conn, task_id, reason=f"Stopped from the Console by {author}.")
-        if not kanban_db.block_task(conn, task_id, reason=f"Stopped from the Console by {author}. Tell it how to continue to resume."):
+        if not kanban_db.stop_task(conn, task_id, reason=f"Stopped from the Console by {author}. Tell it how to continue to resume."):
             raise WorkspaceError(409, "This task changed before it could be stopped. Refresh and check its status.")
     elif action == "complete":
         if task.status not in {"running", "ready", "blocked", "review", "todo"}:
