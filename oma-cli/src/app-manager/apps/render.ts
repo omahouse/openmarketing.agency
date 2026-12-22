@@ -104,6 +104,8 @@ export async function renderApp(
     domains?: string[];
     root?: string;
     restoredConfig?: InstalledApp;
+    /** The app has never finished its setup. */
+    installing?: boolean;
   } = {},
 ) {
   const dir = ctx.appDir(m.id),
@@ -131,6 +133,7 @@ export async function renderApp(
     domains: previous?.domains ?? {},
     tunnel: previous?.tunnel,
     outputs: previous?.outputs ?? [],
+    setup_pending: options.installing || target?.setup_pending,
     installed_at: previous?.installed_at ?? now(),
     updated_at: now(),
     last_verify: previous?.last_verify ?? null,
