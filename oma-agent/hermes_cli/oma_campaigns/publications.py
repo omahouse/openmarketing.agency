@@ -372,9 +372,16 @@ def automatic_approval(config: dict, draft: dict) -> bool:
     return _approves_itself(config, draft) and not needs_connection(config, draft)
 
 
+# Older unsettled publications the first page of a list adds.
+_MAX_UNSETTLED = 200
+
+
 def list_publications(home: Path, campaign_id: str, *, before: int | None = None, limit: int = 30,
                       id: str | None = None) -> dict:
-    """One page of reviewable publications, newest first; with ``id``, only that one (for its own link)."""
+    """One page of reviewable publications, newest first; with ``id``, only that one (for its own link).
+
+    The first page also ends with the older ones that are not settled yet, so what waits for the owner never drops out
+    of sight behind newer posts. ``next_cursor`` still follows the page itself."""
     if type(limit) is not int or not 1 <= limit <= 50 or (
         before is not None and (type(before) is not int or not 0 < before < 2**53)
     ) or (id is not None and (not isinstance(id, str) or not _ID.fullmatch(id) or before is not None)):
@@ -386,7 +393,12 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
             " ORDER BY p.seq DESC LIMIT ?",
             (before, before, id, id, limit + 1),
         ).fetchall() if conn else []
-    publications = [_with_delivery(config, _view(row)) for row in rows[:limit]]
+        unsettled = conn.execute(
+            _SELECT + " WHERE p.status IN ('pending_approval', 'approved', 'publishing') AND p.seq < ?"
+            " ORDER BY p.seq DESC LIMIT ?",
+            (rows[limit - 1]["seq"], _MAX_UNSETTLED),
+        ).fetchall() if before is None and len(rows) > limit else []
+    publications = [_with_delivery(config, _view(row)) for row in [*rows[:limit], *unsettled]]
     mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
     states = with_delivery_states(home, config, publications)
     for item in publications:
