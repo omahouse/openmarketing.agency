@@ -1,7 +1,7 @@
 import { stringify } from 'yaml';
 import { isIP } from 'node:net';
 import { Context } from '../core/context';
-import type { InstalledApp, AppManifest, InstanceConfig } from '../schemas';
+import { AppId, type InstalledApp, type AppManifest, type InstanceConfig } from '../schemas';
 import type { planConsoleIngress } from '../../native-compose';
 import { render, type TemplateContext } from '../catalog/templates';
 import { write, fs, path, hash } from '../core/fs';
@@ -265,8 +265,12 @@ export async function renderRoutes(ctx: Context, app: InstalledApp) {
 }
 export async function syncRoutes(ctx: Context, verify = true) {
   const files: Record<string, string> = {};
-  for (const file of await fs.readdir(ctx.p('system', 'traefik', 'dynamic')).catch(() => []))
+  for (const file of await fs.readdir(ctx.p('system', 'traefik', 'dynamic')).catch(() => [])) {
+    // Before its setup finishes an app can still have its default login, so its route stays unpublished.
+    const id = AppId.safeParse(path.parse(file).name);
+    if (id.success && (await ctx.appOrNull(id.data))?.setup_pending) continue;
     files[file] = await fs.readFile(ctx.p('system', 'traefik', 'dynamic', file), 'utf8');
+  }
   await syncRouteVolume(ctx, files);
   if (!verify) return;
   const running =
