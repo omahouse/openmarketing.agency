@@ -17,6 +17,8 @@ export const PUBLIC_CONSOLE_ENTRYPOINT_PORT = 8092;
 export const publicHttpEntry = 'public-console';
 export const consoleRouteFile = '_oma-core-console.yml';
 export const consolePublicIdentityMiddleware = 'oma-core-console-public-identity';
+/** Marks a request that came through the loopback recovery listener. The Console keeps its sign-in limit apart. */
+export const recoveryHeader = 'X-OMA-Recovery';
 export const consoleNetwork = (ctx: Context) => `${ctx.volumePrefix}core_console`;
 export const ingressProbeHost = (ingress: InstanceConfig['ingress']) =>
   !ingress.bind_address || ingress.bind_address === '0.0.0.0' ? '127.0.0.1' : ingress.bind_address;
@@ -45,14 +47,16 @@ export function consoleRoutes(plan: ReturnType<typeof planConsoleIngress>, backe
       ...(entrypoint === 'websecure' ? { tls: { certResolver: 'letsencrypt' } } : {}) },
   };
   if (origin.hostname !== 'localhost') routers[`${key}-recovery`] = {
-    rule: 'Host(`localhost`)', entryPoints: [recoveryEntry(config)], service: key, middlewares: [`${key}-identity`],
+    rule: 'Host(`localhost`)', entryPoints: [recoveryEntry(config)], service: key, middlewares: [`${key}-loopback`, `${key}-identity`],
   };
   const middlewares = {
     ...(trustedPeers.length ? { [`${key}-peer`]: { ipAllowList: { sourceRange: trustedPeers } } } : {}),
     [`${key}-origin`]: { headers: { customRequestHeaders: {
       Forwarded: '', 'X-Forwarded-Proto': origin.protocol.slice(0, -1), 'X-Forwarded-Host': origin.host,
       'X-Forwarded-Port': origin.port || (origin.protocol === 'https:' ? '443' : '80'),
+      [recoveryHeader]: '', // An empty value removes what the browser sent.
     } } },
+    ...(origin.hostname !== 'localhost' ? { [`${key}-loopback`]: { headers: { customRequestHeaders: { [recoveryHeader]: '1' } } } } : {}),
     [`${key}-identity`]: { headers: { customResponseHeaders: { 'X-OMA-Core': 'console' } } },
     ...(identity ? { [consolePublicIdentityMiddleware]: { headers: { customResponseHeaders: { [publicIdentityHeader]: identity } } } } : {}),
   };

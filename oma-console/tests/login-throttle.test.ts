@@ -6,7 +6,7 @@ import { ApiError } from "../lib/server/common/api-error";
 import { verifyPassword } from "../lib/server/identity/password";
 import {
   FAILURE_WINDOW_MS, MAX_FAILURES_PER_CLIENT, MAX_FAILURES_PUBLIC, admitLogin, clientAddress,
-  recordLoginFailure, recordLoginSuccess, resetLoginThrottle, withPasswordWork,
+  forwardedClient, recordLoginFailure, recordLoginSuccess, resetLoginThrottle, withPasswordWork,
 } from "../lib/server/identity/login-throttle";
 
 const limited = (detail: string) => (error: unknown) => error instanceof ApiError && error.status === 429 && error.detail === detail;
@@ -44,6 +44,21 @@ test("distributed public failures trip the shared limit but loopback recovery ke
   assert.doesNotThrow(() => admitLogin("127.0.0.1", now)());
   assert.doesNotThrow(() => admitLogin("local", now)());
   assert.doesNotThrow(() => admitLogin("192.0.2.200", now + FAILURE_WINDOW_MS)());
+});
+
+test("guessing through the public address never uses up the private recovery address's attempts", () => {
+  resetLoginThrottle();
+  const now = 2_500_000;
+  // Docker publishes both listeners through its gateway, so Traefik reports the same address for each.
+  const through = (recovery?: string) => clientAddress(forwardedClient(new Headers({
+    "x-forwarded-for": "172.18.0.1", ...(recovery === undefined ? {} : { "x-oma-recovery": recovery }),
+  })));
+  for (let i = 0; i < MAX_FAILURES_PUBLIC; i++) recordLoginFailure(through(), now);
+  assert.throws(() => admitLogin(through(), now)(), limited("LOGIN_RATE_LIMITED"));
+  assert.throws(() => admitLogin(through(""), now)(), limited("LOGIN_RATE_LIMITED"));
+  assert.doesNotThrow(() => admitLogin(through("1"), now)());
+  for (let i = 0; i < MAX_FAILURES_PER_CLIENT; i++) recordLoginFailure(through("1"), now);
+  assert.throws(() => admitLogin(through("1"), now)(), limited("LOGIN_RATE_LIMITED"));
 });
 
 test("password work runs at most two at a time and rejects a flood instead of queuing it", async () => {
