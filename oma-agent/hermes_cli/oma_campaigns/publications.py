@@ -1233,7 +1233,7 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
     """Put back a publication a person rejected or cancelled. It waits for approval again (a draft stays a draft), with
     the revision it had when it stopped, and its next release time is the one it had; a time that passed means it
     goes out once approved, as for any late draft."""
-    directory, _config = _campaign(home, campaign_id)
+    directory, config = _campaign(home, campaign_id)
     if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
         raise PublicationError(422, "A valid approver is required.")
     if not campaign_data_exists(directory):
@@ -1246,6 +1246,10 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
         if conn.execute("SELECT 1 FROM publications WHERE id = ?", (publication_id,)).fetchone():
             raise PublicationError(409, "This post is in the campaign already.")
         saved, at = json.loads(stop["publication"]), _now()
+        if saved.get("task_id") and config.get("kanban_board"):
+            # OMA versions that stopped a publication without freeing its card's key left the key on that card.
+            with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=config["kanban_board"]) as board:
+                kanban_db.free_publication_key(board, saved["task_id"])
         columns = [entry[1] for entry in conn.execute("PRAGMA table_info(publications)") if entry[1] != "seq"]
         values = {**saved, **_RESTORE_CLEARS, "id": publication_id, "revision": stop["revision"],
                   "status": "draft" if stop["status"] == "draft" else "pending_approval", "updated_at": at,

@@ -116,6 +116,16 @@ def test_a_cancelled_post_put_back_and_approved_again_gets_a_card_that_runs(home
     assert (_status(approved["task_id"]), _status(again["task_id"])) == ("archived", "scheduled")
 
 
+def test_a_post_cancelled_by_an_older_version_and_put_back_gets_a_card_that_runs(home, clock, monkeypatch):
+    approved = _approve(home, _save(home, "Sale starts Friday."))
+    with monkeypatch.context() as older:
+        older.setattr(kanban_db, "free_publication_key", lambda conn, task_id: None)
+        publications.delete_publication(home, "demo", approved["id"], 1, "user-1")
+    again = _approve(home, publications.restore_publication(home, "demo", approved["id"], "user-1"))
+    assert again["task_id"] != approved["task_id"]
+    assert (_status(approved["task_id"]), _status(again["task_id"])) == ("archived", "scheduled")
+
+
 def test_an_approval_undone_after_its_card_was_archived_queues_a_fresh_card(home, clock):
     approved = _approve(home, _save(home, "Sale starts Friday."))
     with connect_closing(board="campaign-demo") as conn:
