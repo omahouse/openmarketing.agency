@@ -244,6 +244,46 @@ def drop_typed_ask(message: MutableMapping[str, Any]) -> None:
         message["display_metadata"] = {k: v for k, v in metadata.items() if k != TYPED_ASK}
 
 
+# Stable parts of agent.prompt_builder's steer marker (its open line's wording may evolve).
+_STEER_MARKER_LEAD = "[OUT-OF-BAND USER MESSAGE"
+_STEER_MARKER_CLOSE = "[/OUT-OF-BAND USER MESSAGE]"
+
+
+def steer_marker_text(text: Any) -> Optional[str]:
+    """The words inside the first closed steer marker in *text*, or None."""
+    if not isinstance(text, str) or (start := text.find(_STEER_MARKER_LEAD)) == -1:
+        return None
+    nl = text.find("\n", start)
+    start = nl + 1 if nl != -1 else start + len(_STEER_MARKER_LEAD)
+    end = text.find(_STEER_MARKER_CLOSE, start)
+    return (text[start:end].strip() or None) if end != -1 else None
+
+
+def steer_led_text(text: Any) -> Optional[str]:
+    """*text* shown without the steer marker it opens with: the steer's words, then whatever follows the
+    marker (a leftover steer folded in front of the next prompt). None unless *text* opens with a closed marker."""
+    if not isinstance(text, str) or not text.lstrip().startswith(_STEER_MARKER_LEAD):
+        return None
+    words = steer_marker_text(text)
+    if words is None:
+        return None
+    rest = text[text.find(_STEER_MARKER_CLOSE) + len(_STEER_MARKER_CLOSE):].strip()
+    return f"{words}\n\n{rest}" if rest else words
+
+
+def user_steer_display_text(message: Mapping[str, Any]) -> Optional[str]:
+    """What a user row shows in place of a steer marker, or None to show its content as is.
+
+    A steer row shows its words. A row with no ``display_kind`` whose content opens with the marker shows
+    the steer's words and then the rest: older stores hold a leftover steer welded to the next prompt that
+    way, and a replayed steer row loses its kind. Other display kinds keep their own."""
+    kind = message.get("display_kind")
+    text = flatten_message_text(message.get("content"))
+    if kind == STEER_DISPLAY_KIND:
+        return steer_marker_text(text)
+    return None if kind else steer_led_text(text)
+
+
 def withheld_prompt_text(message: Any) -> Optional[str]:
     """The typed text a transcript view shows for a vetoed user row, else None."""
     return _display_metadata_str(message, WITHHELD_PROMPT)
@@ -1320,6 +1360,9 @@ def _merge_consecutive_users(messages: list[dict]) -> tuple[list[dict], int]:
             # A /steer row that ended the previous run is already persisted; merging the next
             # prompt into it would rewrite it in place and re-break replay parity.
             and prev.get("display_kind") != STEER_DISPLAY_KIND
+            # Nor one known only by its marker: a replayed copy loses display_kind, and the merge
+            # would store the steer wrapper welded to the prompt as one plain row.
+            and steer_led_text(prev.get("content")) is None
             # Plain-text only, and never a passive (``observed``) row into an addressed turn: the merged
             # row keeps observed=True, so replay would fold the addressed text into the group context.
             and _plain_text(prev.get("content", "")) and _plain_text(msg.get("content", ""))
