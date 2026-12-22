@@ -69,9 +69,14 @@
 .apx-hint { margin: 12px 0 0; color: #9aa3aa; font-size: 12.5px; }
 .apx-older { align-self: flex-start; margin-top: 16px; text-decoration: none; }
 
-/* Posts: two columns of cards, each as tall as its preview. */
+/* Posts: two columns of short cards. A long post or one with pictures shows its top and fades out; a click opens it whole. */
 .apx-grid { margin-top: 17px; columns: 2; column-gap: 17px; }
 .apx-grid > .apx-card { margin-bottom: 17px; }
+.apx-grid > .apx-card[data-tall] .apx-preview {
+  max-height: 240px;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 56px), transparent);
+}
 @container (max-width: 700px) { .apx-grid { columns: 1; } }
 /* The post card itself lives in components/post-card.css: the campaign page and the chat draw the same one. */
 
@@ -130,6 +135,9 @@
 }
 .apx-close:hover { background: #f7f5f1; color: #14232e; }
 .apx-drawer-body.ap-d { flex: 1; overflow-y: auto; padding: 4px 24px 24px; border-radius: 0; box-shadow: none; }
+/* The open view scrolls as one: its parts keep their own height, or a preview that hides its overflow would be squeezed
+   to fit and cut its words off. */
+.apx-drawer-body.ap-d > *, .apx-rv-body > * { flex-shrink: 0; }
 .apx-rv { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .apx-rv-body { display: flex; flex: 1; flex-direction: column; gap: 4px; overflow-y: auto; padding: 0 24px 16px; }
 .apx-rv-body section { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }

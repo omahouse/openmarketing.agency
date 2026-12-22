@@ -38,7 +38,7 @@ export function PostNote({ tone, children }: { tone?: "wait"; children: ReactNod
 }
 
 export function PostShell({ state, label, mark, name, campaign, where, status, statusState, pager, selected, onOpen, body, note, extra,
-  when, late, buttons, error, live, compact }: {
+  when, late, buttons, error, live, compact, tall }: {
   state: PostCardState;
   /** What a screen reader hears for the card. */
   label: string;
@@ -69,6 +69,8 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
   live?: boolean;
   /** The short form a campaign's Overview shows: tighter, with a glance of the post instead of its preview. */
   compact?: boolean;
+  /** Its post is long or has pictures: where the board keeps cards short, it fades out and opens whole on a click. */
+  tall?: boolean;
 }) {
   function open(event: MouseEvent | KeyboardEvent) {
     if (!onOpen) return;
@@ -79,7 +81,7 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
   }
   return (
     <article className="apx-card" data-state={state} data-selected={selected || undefined} tabIndex={onOpen ? 0 : undefined}
-      data-static={onOpen ? undefined : ""} data-compact={compact || undefined} onClick={onOpen && open} onKeyDown={onOpen && open} aria-live={live ? "polite" : undefined}
+      data-static={onOpen ? undefined : ""} data-compact={compact || undefined} data-tall={tall || undefined} onClick={onOpen && open} onKeyDown={onOpen && open} aria-live={live ? "polite" : undefined}
       aria-label={label}>
       <header className="apx-meta">
         {mark}
@@ -104,7 +106,7 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
 
 /** A post's own preview inside the card, flush and a size down. */
 export function PostBody({ item }: { item: CampaignPublication }) {
-  return <div className="apx-preview"><NativePreview item={item} /></div>;
+  return <div className="apx-preview"><NativePreview item={item} tile /></div>;
 }
 
 /**

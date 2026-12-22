@@ -16,7 +16,7 @@ import { InstagramLook } from "./native/instagram";
 import { MicroblogLook } from "./native/microblog";
 import { PageEditLook } from "./native/page-edit";
 import { livePageEdit } from "@/lib/page-edit";
-import { BlogLook, EmailLook, GenericLook, ListingLook, PinterestLook, ProfileLook, ReviewReplyLook } from "./native/pages";
+import { BlogLook, EmailLook, GenericLook, ListingLook, ListingTile, PinterestLook, ProfileLook, ReviewReplyLook } from "./native/pages";
 import { PullRequestLook } from "./native/pull-request";
 import { linkPattern, type DraftEdit, type Item, type PickedSlide } from "./native/parts";
 import { RedditLook } from "./native/reddit";
@@ -89,9 +89,11 @@ export function editsInPlace(item: Pick<Item, "platform" | "kind">) {
 /**
  * The draft the way it will look where it goes out. With `edit`, its words can be clicked and changed; `full` draws
  * the platform's own bars around it, as the draft editor does; `slide` opens a carousel on the slide the editor picked.
+ * `tile` is for a card on a board: a listing there is a short tile, not the directory's whole page.
  */
-export function NativePreview({ item, edit, full, slide }: { item: Item; edit?: DraftEdit; full?: boolean; slide?: PickedSlide }) {
+export function NativePreview({ item, edit, full, slide, tile }: { item: Item; edit?: DraftEdit; full?: boolean; slide?: PickedSlide; tile?: boolean }) {
   const kind = previewKind(item);
+  if (tile && kind === "listing" && item.kind !== "product-launch") return <ListingTile item={item} />;
   if (item.kind === "product-launch") return <LaunchPreview item={item} />;
   if (kind === "listing") return <ListingLook item={item} />;
   if (kind === "pull-request") return <PullRequestLook item={item} />;

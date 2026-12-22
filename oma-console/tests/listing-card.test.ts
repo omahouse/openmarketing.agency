@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { NativePreview } from "../components/native-preview";
 import { ListingLook } from "../components/native/pages";
 import { listingCard } from "../lib/listing-card";
 import type { CampaignPublication } from "../lib/server/agent-publications";
@@ -22,6 +23,22 @@ test("a listing with fields shows as a product page: name, Visit, chips, About a
   assert.match(html, /<h4>Details<\/h4>[^]*<dt>Pricing Model<\/dt><dd>Free<\/dd>/);
   assert.match(html, /Listing on <b>/);
   assert.doesNotMatch(html, /Name: Adlume|<pre>/, "no raw lines");
+});
+
+test("on a board card a listing is a short tile: logo, name, the product's site, its pitch, a few chips; the page opens in full", () => {
+  const about = "Adlume finds the brands selling to your buyers and labels every ad's hook, offer and call to action. ".repeat(4);
+  const text = ["Tool Name: Adlume", "Your Email: useadlume@gmail.com", "Tool Website: https://useadlume.website/",
+    "Category: AI Marketing, Advertising, Competitor research, Copywriting", "Pricing Model: Freemium", `Description: ${about}`].join("\n");
+  const item = { id: "d2", platform: "aitoolscapital-com", kind: "directory-listing", target: { url: "https://aitoolscapital.com/submit" },
+    content: { text, media: [] } } as unknown as CampaignPublication;
+  const tile = renderToStaticMarkup(createElement(NativePreview, { item, tile: true }));
+  assert.match(tile, /<article class="np np-lt" aria-label="Listing on [^"]+">/);
+  assert.match(tile, /<strong>Adlume<\/strong><span>useadlume\.website<\/span>/, "the product's site, not the directory's form");
+  assert.match(tile, /class="np-lt-pitch">Adlume finds the brands/);
+  assert.match(tile, /<li>AI Marketing<\/li><li>Advertising<\/li><li>Competitor research<\/li><li data-more="">\+1<\/li>/, "three chips and +N");
+  assert.match(tile, /<b>Pricing Model<\/b> Freemium/);
+  assert.doesNotMatch(tile, /useadlume@gmail\.com|np-blog-bar|Visit/, "no contact details, browser bar or Visit on the card");
+  assert.match(renderToStaticMarkup(createElement(NativePreview, { item })), /np-listing-page[^]*>Visit/, "its full page where it opens");
 });
 
 test("labelled lines become a pitch, chip groups, fact tiles and a website", () => {

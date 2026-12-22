@@ -108,6 +108,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
 
   return (
     <PostShell state={state} selected={selected} onOpen={onOpen}
+      tall={item !== null && (item.content.media.length > 0 || item.kind === "product-launch" || item.content.text.length > 280 && !isSubmission(item))}
       label={`${row.type === "task" ? row.task.title : `${platformName(item!.platform)} · ${where}`}${status ? ` · ${status}` : ""}`}
       mark={row.type === "task" ? <CrewAvatar role={row.task.assignee ? agentRole(row.task.assignee) : "lead"} size={18} title="" />
         : <PlatformMark platform={item!.platform} size={14} />}

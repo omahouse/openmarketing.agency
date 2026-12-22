@@ -308,6 +308,49 @@ export function ListingLook({ item }: { item: Item }) {
   </>);
 }
 
+/**
+ * A listing as a card on a board: its logo, name and site, a line or two of its pitch, its first categories and a few
+ * short facts. The directory's full page, with every field sent, is its open view.
+ */
+export function ListingTile({ item }: { item: Item }) {
+  const directory = platformName(item.platform);
+  const card = item.kind === "directory-listing" ? listingCard(item.content.text) : null;
+  const name = item.content.title || card?.name || host(item.target?.url) || "Your product";
+  // The product's own site: a website field, or any field that is one link; the directory's page only as a last resort.
+  const site = card?.website ?? card?.facts.find(({ value }) => /^https?:\/\/\S+$/.test(value))?.value ?? item.target?.url;
+  const logo = logoOf(item);
+  const [from, to] = tintOf(name);
+  const pitch = card ? card.pitch.join(" ") || card.more[0]?.value || "" : item.content.text;
+  const chips = card ? [...new Map(card.groups.flatMap(({ values }) => values).map((value) => [value.toLowerCase(), value])).values()] : [];
+  const facts = card?.facts.filter(({ value }) => !/@|^https?:/.test(value)).slice(0, 3) ?? [];
+  const fields = card ? card.facts.length + card.more.length + card.groups.length + card.pitch.length + (card.website ? 1 : 0) : 0;
+  return (
+    <article className="np np-lt" aria-label={`Listing on ${directory}`}>
+      <header className="np-lt-head">
+        <span className="np-lt-logo" style={{ background: logo ? "#fff" : `linear-gradient(135deg, ${from}, ${to})` }} aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logo ? <img src={logo.url} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="np-lt-name">
+          <strong>{name}</strong>
+          <span>{site ? host(site) : directory}</span>
+        </div>
+        <span className="np-lt-tag">{item.kind === "product-launch" ? "Launch" : "Listing"}</span>
+      </header>
+      {pitch && <p className="np-lt-pitch">{pitch}</p>}
+      {(chips.length > 0 || facts.length > 0) && <ul className="np-lt-chips" aria-label="Categories and details">
+        {chips.slice(0, 3).map((chip) => <li key={chip}>{chip}</li>)}
+        {chips.length > 3 && <li data-more="">+{chips.length - 3}</li>}
+        {facts.map(({ label, value }) => <li key={label} data-fact="" title={label}><b>{label}</b> {value}</li>)}
+      </ul>}
+      <footer className="np-lt-foot">
+        <span>On <b>{directory}</b></span>
+        {fields > 0 && <span>{fields} field{fields === 1 ? "" : "s"} to send</span>}
+      </footer>
+    </article>
+  );
+}
+
 /** A listing or launch whose copy has no fields: its name, then everything sent, as written. */
 function PlainListing({ item, name, site, directory }: { item: Item; name: string; site?: string; directory: string }) {
   return (<>
