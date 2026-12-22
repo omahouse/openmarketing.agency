@@ -74,6 +74,7 @@ test('plain HTTP on a public address warns that keys travel unencrypted', () => 
   const text = mcpText(mcpEndpoint(cwd));
   expect(text).toContain('OMA MCP endpoint: http://203.0.113.10:3000/mcp');
   expect(text).toContain('keys travel unencrypted');
+  expect(text).not.toContain('need only this URL');
 }, 'console:\n  url: http://203.0.113.10:3000\n'));
 
 test('Claude Desktop setup bridges through mcp-remote with the key in env, not args', () => {
@@ -123,4 +124,5 @@ test('status, enable and disable say whether clients can connect and how to chan
   expect(mcpStateText(false, endpoint)).toContain('oma mcp enable');
   expect(mcpText(endpoint)).toContain('The server is off by default. Turn it on with oma mcp enable; oma mcp status shows whether it is on.');
   expect(mcpText(endpoint)).not.toContain('off until you turn it on');
+  expect(mcpText(endpoint)).toContain('need only this URL');
 }, 'console:\n  url: https://console.example.com\n'));
