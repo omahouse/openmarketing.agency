@@ -99,6 +99,13 @@ export async function setAnalyticsEnabled(oma: string, enabled: boolean): Promis
   return setting;
 }
 
+/** Whether the start under way is this installation's first: its Console has never run, so it has no database yet. The
+ * setting itself can't say, because `oma install` and `oma start` write it before the supervisor runs. */
+export function firstStart(oma: string) {
+  try { return !lstatSync(join(oma, 'console', 'oma.sqlite'), { throwIfNoEntry: false }); }
+  catch { return false; }
+}
+
 /** Whether this process may send for the installation, and as whom. */
 export function analyticsIdentity(oma: string, env: Record<string, string | undefined> = process.env) {
   if (analyticsOptedOut(env)) return null;

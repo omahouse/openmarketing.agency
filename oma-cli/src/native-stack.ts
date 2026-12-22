@@ -24,7 +24,7 @@ import { readCatalogHealth, recoverCatalogContainers } from './catalog-health';
 import { incidentJournal, incidentSummary, type IncidentInput } from './incidents';
 import { catalogSubject, coreSubject, dockerFailure, incidentMonitor } from './incident-monitor';
 import { maintenanceEnabled, readMaintenanceSetting, setMaintenanceEnabled } from './maintenance-setting';
-import { ensureAnalyticsSetting, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled } from './product-analytics';
+import { ensureAnalyticsSetting, firstStart, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled } from './product-analytics';
 import { dockerImagePlatform, installedBaseEnv, installedDocker, type NativeDockerPin } from './native-docker';
 import { run as runDocker } from './docker';
 import { progress, trackProgress, warning } from './progress';
@@ -410,7 +410,8 @@ export function nativeStack(dir: string, project: string, checkout = false) {
     await verifyPin(pin);
     const monitoring = pin.settings.incidentMonitoring !== false;
     // Product analytics is on by default; the first start writes the installation's choice and anonymous ID.
-    const usage = await ensureAnalyticsSetting(oma).catch(() => undefined);
+    await ensureAnalyticsSetting(oma).catch(() => undefined);
+    const isFirstStart = firstStart(oma);
     // Read live so `oma maintenance` and Console Settings apply without a restart.
     // Disabled Maintenance still records incidents; it only withholds them from the Maintenance agent.
     const delivering = () => maintenanceEnabled(oma);
@@ -572,7 +573,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       startupComplete();
       phase = 'ready';
       void sendUsageEvents(oma, [{ event: 'stack_started', properties: {
-        first_start: usage?.created ?? false, scope, public_ingress: Boolean(pin.settings.ingress), agent_browser: Boolean(browser()),
+        first_start: isFirstStart, scope, public_ingress: Boolean(pin.settings.ingress), agent_browser: Boolean(browser()),
         $set: { oma_version: version, os: process.platform, arch: process.arch },
       } }], { version, checkout: Boolean(checkout) });
       publicAccessWork = runPublicAccessVerification({ oma, signal: abort.signal, async targets() {

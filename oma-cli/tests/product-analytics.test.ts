@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { chmod, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serveHostAppManager, type AppManagerBackend } from '../src/host-app-manager';
 import {
-  analyticsIdentity, analyticsOptedOut, commandEvent, ensureAnalyticsSetting, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled,
+  analyticsIdentity, analyticsOptedOut, commandEvent, ensureAnalyticsSetting, firstStart, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled,
 } from '../src/product-analytics';
 
 const operator = 'a'.repeat(64), reader = 'b'.repeat(64);
@@ -31,6 +31,14 @@ test('analytics is on by default, with one anonymous installation ID that surviv
   expect(analyticsIdentity(oma, live)).toBeNull();
   await setAnalyticsEnabled(oma, true);
   expect(analyticsIdentity(oma, live)).toBe(first.setting.installId);
+}));
+
+test('the first start is the one before the Console has a database, even though the setting is written earlier', () => withOma(async oma => {
+  await ensureAnalyticsSetting(oma, live);  // As `oma install` and `oma start` do before the supervisor runs.
+  await mkdir(join(oma, 'console'));
+  expect(firstStart(oma)).toBe(true);
+  await writeFile(join(oma, 'console', 'oma.sqlite'), '');
+  expect(firstStart(oma)).toBe(false);
 }));
 
 test('the operator environment opts out: DO_NOT_TRACK, OMA_ANALYTICS=0 and test runs', () => withOma(async oma => {
