@@ -810,6 +810,34 @@ def test_create_blocked_asks_the_person_with_one_click_answers(worker_env):
     assert all("error" in result for result in refused), refused
 
 
+def test_repeating_a_blocked_create_leaves_an_answered_card_alone(worker_env):
+    """The same idempotency_key returns the first card: once answered, it keeps running and is not asked again."""
+    from hermes_cli import kanban_db as kb
+    from hermes_cli import kanban_db_connect as kbc
+    from tools import kanban_tools as kt
+
+    call = {"title": "Request indexing", "user_summary": "Request indexing.", "assignee": "peer",
+            "initial_status": "blocked", "block_reason": "Request indexing for /shop.", "options": ["Done"],
+            "idempotency_key": "index-shop"}
+    card = json.loads(kt._handle_create(call))["task_id"]
+
+    def questions(conn):
+        return [event.id for event in kb.list_events(conn, card)
+                if event.kind == "blocked" and (event.payload or {}).get("kind") == "needs_input"]
+
+    with kbc.connect_closing() as conn:
+        asked = questions(conn)
+        assert len(asked) == 1
+        assert json.loads(kt._handle_create(call))["status"] == "blocked"
+        assert questions(conn) == asked, "it still waits for the first question"
+        assert kb.unblock_task(conn, card) and kb.claim_task(conn, card)
+
+    again = json.loads(kt._handle_create(call))
+    assert (again["ok"], again["task_id"], again["status"]) == (True, card, "running")
+    with kbc.connect_closing() as conn:
+        assert questions(conn) == asked
+
+
 @pytest.mark.parametrize("explicit", [{"workspace_kind": "scratch"}, {"project": ""}])
 @pytest.mark.parametrize("target_scoped", [False, True])
 def test_create_explicit_scratch_ignores_ambient_board_project(

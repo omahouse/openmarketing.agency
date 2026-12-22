@@ -1358,7 +1358,9 @@ def _handle_create(args: dict, **kw) -> str:
         except ValueError as e:
             _check(not replaces, f"kanban_create refused: {e}. Nothing was created or closed.")
             raise
-        if block_reason:
+        # A repeated idempotency_key returns the first card. It may be answered and at work by now: blocking it again
+        # would end its run and ask the person twice.
+        if block_reason and kb.get_task(conn, new_tid).status == "blocked":
             # The person's question, and any one-click answers, ride on the blocker like kanban_block's.
             kb.block_task(conn, new_tid, kind="needs_input", reason=block_reason, options=options, questions=questions,
                           tools=tools)
