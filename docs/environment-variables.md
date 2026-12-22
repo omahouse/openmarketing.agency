@@ -14,6 +14,10 @@ oma-cli:
   OMA_CONSOLE_UID:     # Console container UID and owner of its data and key copies; defaults to 1000, or 10001 if the Agent uses 1000.
   OMA_CONSOLE_GID:     # Console container GID; default 1000.
   OMA_R2_PUBLIC_URL:   # Optional HTTPS release base for source tools or builds without an embedded URL; default https://release.openmarketing.agency.
+  DO_NOT_TRACK:        # 1 turns off product analytics; at oma install/start it is saved in .oma/analytics.json for the Console and agents too.
+  OMA_ANALYTICS:       # 0 does the same as DO_NOT_TRACK=1.
+  OMA_POSTHOG_KEY:     # Optional PostHog project key for a fork's own analytics; default is OMA's project. The Agent and Console read it from their own environments.
+  OMA_POSTHOG_HOST:    # Optional HTTPS PostHog ingestion origin; default https://us.i.posthog.com. Same scope as OMA_POSTHOG_KEY.
 
 
   # Host Docker client settings checked by oma, not forwarded to the services.
@@ -132,6 +136,9 @@ oma-console:
   OMA_ENVIRONMENT:                 # oma sets production for normal runs, development for full-stack dev.
   NODE_ENV:                        # The production image sets production; next dev runs in development mode.
   NEXT_TELEMETRY_DISABLED: "1"      # The image disables Next.js telemetry.
+  OMA_VERSION:                      # Baked into the image; product analytics labels Console events with it.
+  # Product analytics follows the host's .oma/analytics.json, read through the app manager (GET/POST /analytics).
+  # Browser events go to PostHog through the Console's own /ingest route.
   OMA_DATA_DIR: "/app/data"         # Console SQLite and keys; backed by a writable mount from ./.oma/console.
   OMA_CONSOLE_DB_ROLLBACK: "1"      # Requires SQLite DELETE journal mode at startup; does not convert an existing WAL database.
 

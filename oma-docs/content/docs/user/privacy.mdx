@@ -1,0 +1,43 @@
+---
+title: Privacy and product analytics
+description: What anonymous usage data OMA sends to help improve it, what it never sends, and how to turn it off.
+---
+
+OMA sends anonymous **product analytics** to the OMA team: which features run, how campaigns move from created to published, and where setup fails. It never sends your content. It is on by default, and you can turn it off at any time.
+
+## What OMA counts
+
+Each event says which part of OMA sent it (`oma_surface`):
+
+| Part | What it counts |
+| --- | --- |
+| Console (`console`) | Pages you open, by route only (`/campaigns/:id/plan`); clicks by kind of element, with all text masked; signing in, onboarding started, skipped or confirmed, chat messages sent (a count and their length) |
+| CLI (`cli`) | Which commands ran (`start`, `upgrade`, `hosting setup`…), whether they worked and how long they took; each start with the OMA version, the operating system and whether public access or the agent browser is on |
+| Agents (`agent`) | Campaigns created, started and paused, with the play they came from when it ships with OMA; drafts approved; publications published, held for you or failed, with their kind and platform |
+
+Every event from one installation carries the same random **installation ID**, so the team can follow one installation from install to its first published post. It isn't linked to your name or email.
+
+## What OMA never sends
+
+- Your brand material, research, plans, drafts, posts, replies or chat messages
+- Links, page titles, file names, campaign names or account names
+- Email addresses, passwords, keys or tokens
+- Recordings of your screen
+
+The Console sends its page views through its own `/ingest` route, so the address of your Console stays out of them too.
+
+## Turn it off
+
+Any one of these turns it off for the whole installation (the Console, the CLI and your agents):
+
+- In the Console, open **Settings → Privacy** and switch **Product analytics** off.
+- On the host, run `oma analytics disable`. `oma analytics enable` turns it back on, and `oma analytics status` shows the current choice.
+- Set `DO_NOT_TRACK=1` (or `OMA_ANALYTICS=0`) where you run `oma install` or `oma start`. OMA saves the choice as off, and the CLI sends nothing while it is set.
+
+The choice is stored on the host in `.oma/analytics.json` and applies at once, without a restart.
+
+## On this site and openmarketing.agency
+
+The docs and the OMA website count visits the same anonymous way (`docs` and `landing`), and respect your browser's Do Not Track setting. Your choice for this browser:
+
+<AnalyticsChoice />
