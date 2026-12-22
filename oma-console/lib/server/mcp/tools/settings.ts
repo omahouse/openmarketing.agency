@@ -9,7 +9,7 @@ import { channelUpdate, whatsappLinkReceipt, whatsappLinkRequest, whatsappLinkSt
 import { getDb } from "../../../db";
 import { takesApiKey } from "../../../model-catalog";
 import { loadAgentWorkspace, prepareStandaloneModel, saveStandaloneModel, workspaceRequest, WorkspaceRequestError } from "../../agent-workspace";
-import { appsResponse, consoleDomainResponse, hostingResponse } from "../../apps-http";
+import { analyticsResponse, appsResponse, consoleDomainResponse, hostingResponse } from "../../apps-http";
 import { channelSettingsError, loadChannelSettings } from "../../channels";
 import { ApiError } from "../../common/api-error";
 import { userRead } from "../../common/serialize";
@@ -20,6 +20,7 @@ import type { IntegrationAuth } from "../../integrations/credentials";
 import { parseMcpIntegrationCreate, parseMcpIntegrationUpdate } from "../../integrations/input";
 import { createIntegration, deleteIntegration, getIntegration, listIntegrations, updateIntegration } from "../../integrations/service";
 import { ownerTimeZoneResponse } from "../../owner-time-zone-http";
+import { rememberAnalytics } from "../../product-analytics";
 import { modelCatalogResponse, providerAuthResponse } from "../../provider-auth-http";
 import { loadSettings } from "../../settings";
 import { callConsoleHandler, defineTool, McpToolError, refreshConsole, type ToolArea, type ToolContext } from "../registry";
@@ -498,6 +499,35 @@ const setConsoleUrl = defineTool({
   input: { url: z.string().min(1).max(512).describe("New Console URL, without path, query or credentials.") },
   covers: ["route:app/api/settings/console-domain/route.ts#POST"],
   run: (input, context) => callConsoleHandler(consoleDomainResponse, context, { path: "/api/settings/console-domain", body: { url: input.url } }),
+});
+
+const analyticsHandler: typeof analyticsResponse = (request, session) => analyticsResponse(request, session, rememberAnalytics);
+
+const readProductAnalytics = defineTool({
+  name: "read_product_analytics",
+  title: "Read product analytics",
+  description: "Whether this installation sends OMA anonymous product analytics (Settings → Privacy), and its anonymous "
+    + "installation ID. It covers the Console, the CLI and the agents; no content is ever sent.",
+  access: "read",
+  input: {},
+  covers: ["route:app/api/settings/analytics/route.ts#GET", "page:app/(console)/(workspace)/settings/privacy/page.tsx"],
+  run: (_input, context) => callConsoleHandler(analyticsHandler, context, { path: "/api/settings/analytics" }),
+});
+
+const setProductAnalytics = defineTool({
+  name: "set_product_analytics",
+  title: "Turn product analytics on or off",
+  description: "Turn this installation's anonymous product analytics on or off for the Console, the CLI and the agents "
+    + "(the Settings → Privacy switch). Applies at once.",
+  access: "write",
+  idempotent: true,
+  input: { enabled: z.boolean().describe("true to send anonymous usage data to OMA, false to send none.") },
+  covers: ["route:app/api/settings/analytics/route.ts#POST"],
+  run: async (input, context) => {
+    const result = await callConsoleHandler(analyticsHandler, context, { path: "/api/settings/analytics", body: { enabled: input.enabled } });
+    refreshConsole("/settings/privacy");
+    return result;
+  },
 });
 
 const readHosting = defineTool({
@@ -1082,7 +1112,7 @@ export const area: ToolArea = {
     readAgentModel, readModelCatalog, saveAgentModel, requestAgentKeys, checkSecretRequest, openSecretForm,
     startProviderSignIn, checkProviderSignIn, cancelProviderSignIn, disconnectProvider,
     readChannels, setChannelEnabled, saveChannelConnection, setChatRoute, startWhatsappLink, readWhatsappLink, finishWhatsappLink,
-    readConsoleUrl, setConsoleUrl, readHosting, changeHosting,
+    readConsoleUrl, setConsoleUrl, readHosting, changeHosting, readProductAnalytics, setProductAnalytics,
     readDefaultAgentTools, setDefaultAgentTool,
     listExternalMcps, registerExternalMcp, testExternalMcp, revokeExternalMcp, startExternalMcpOauth, checkExternalMcpOauth,
     listApps, readAppSettings, saveAppSettings, readAppDomains, changeAppDomain, planAppChange, confirmAppChange, readAppOperation,
@@ -1099,6 +1129,7 @@ export const area: ToolArea = {
     "route:app/api/settings/mcp-keys/route.ts#DELETE": "Keys are revoked by the owner in Console so a leaked key cannot lock the owner out.",
     "route:app/api/settings/mcp-keys/route.ts#PUT": "Turning the MCP server on or off is for the owner in Console or the host CLI, never for a key holder.",
     "page:app/(console)/(workspace)/settings/mcp/page.tsx": "MCP keys are managed only by the owner in Console.",
+    "route:app/ingest/e/route.ts#POST": "Carries the browser's own product analytics events; there is nothing for a client to do with it.",
     "route:app/mcp/route.ts#GET": "The MCP endpoint itself.",
     "route:app/mcp/route.ts#POST": "The MCP endpoint itself.",
     "route:app/mcp/route.ts#DELETE": "The MCP endpoint itself.",

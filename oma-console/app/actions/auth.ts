@@ -8,6 +8,7 @@ import { clearToken, getAccessToken, setToken } from "@/lib/session";
 import { passwordPolicyError } from "@/lib/password-policy";
 import { signInReturnPath } from "@/lib/secret-links";
 import { workspaceConfigured } from "@/lib/server/agent-workspace";
+import { captureServerEvent } from "@/lib/server/product-analytics";
 import { forwardedClient } from "@/lib/server/identity/login-throttle";
 
 /**
@@ -35,6 +36,7 @@ export async function loginAction(
   }
 
   await setToken(result.data);
+  void captureServerEvent("user_signed_in");
   redirect(signInReturnPath(formData.get("next")) ?? (workspaceConfigured() ? "/agent-setup" : "/campaigns"));
 }
 
@@ -65,6 +67,7 @@ export async function registerAction(
   const signedIn = await api.login(created.data.email, password, forwardedClient(await headers()));
   if (!signedIn.ok) redirect("/login");
   await setToken(signedIn.data);
+  void captureServerEvent("owner_registered", { source: "console" });
   redirect("/onboarding");
 }
 

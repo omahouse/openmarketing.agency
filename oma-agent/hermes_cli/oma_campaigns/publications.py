@@ -21,7 +21,7 @@ from agent.runtime_scope import bind_profile_scope
 from hermes_constants import get_hermes_home
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing, write_txn
-from hermes_cli.oma_campaigns import account_choice, directory_ledger, platform_rules, reply_targets
+from hermes_cli.oma_campaigns import account_choice, directory_ledger, platform_rules, product_analytics, reply_targets
 from hermes_cli.oma_campaigns.directory_catalog import get_directory, has_captcha
 from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
 from hermes_cli.oma_campaigns.launch_catalog import (
@@ -1001,7 +1001,7 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
         elif row["approved_by"] is None:
             raise PublicationError(409, "The publication is no longer awaiting approval.")
         record = _view(_row(conn, publication_id))
-    return _try_enqueue(home, directory, config, record)
+    return _try_enqueue(home, directory, config, product_analytics.publication_approved(home, record, approver))
 
 
 def _store_schedule(conn: sqlite3.Connection, publication_id: str, scheduled_at: str | None) -> dict:
@@ -1659,7 +1659,7 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
                  how="publisher")
         except ExistingListingError:
             pass
-    return _with_block_card(view)
+    return _with_block_card(product_analytics.publication_finished(home, view))
 
 
 # What OMA adds to a recorded result: the publish time, and who dropped a blocked delivery.

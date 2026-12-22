@@ -11,6 +11,7 @@ import { loadOlderChatMessages, sendNativeChatTurn } from "@/lib/server/chat-his
 import { readReplyData } from "@/lib/server/reply-data";
 import { readCampaignPublication } from "@/lib/server/agent-publications";
 import { readBlockedTask } from "@/lib/server/blocked-tasks";
+import { captureServerEvent } from "@/lib/server/product-analytics";
 import { taskKey } from "@/lib/tasks";
 
 async function withUser<T>(operation: (userId: string) => Promise<T>) {
@@ -30,6 +31,7 @@ export async function sendChatMessage(threadId: string, turnId: string, message:
   return withUser(async (userId) => {
     const changes = campaignId ? await readCampaignChanges(campaignId) : undefined;
     const run = await sendNativeChatTurn(userId, { threadId, turnId, message, campaignId });
+    void captureServerEvent("chat_message_sent", { campaign_chat: Boolean(campaignId), characters: message.length });
     return { ...run, changes };
   });
 }

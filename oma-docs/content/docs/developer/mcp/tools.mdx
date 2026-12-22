@@ -3,7 +3,7 @@ title: MCP tool reference
 description: Every tool OMA's MCP server offers, grouped by Console area, with its access level, inputs and widget.
 ---
 
-OMA's MCP server offers 181 tools: 77 read tools that every key can call, and 104 write tools that need a full-access key (`oma:write`). A read-only key never sees the write tools, because the server registers only the tools a key's scopes allow.
+OMA's MCP server offers 183 tools: 78 read tools that every key can call, and 105 write tools that need a full-access key (`oma:write`). A read-only key never sees the write tools, because the server registers only the tools a key's scopes allow.
 
 The descriptions below are the first sentence of each tool's `description` in `oma-console/lib/server/mcp/tools/`. The full description is what MCP clients see, and it also says which ids the tool needs and where to find them. `tests/mcp-docs.test.ts` fails when a tool is added, renamed or removed without updating this page.
 
@@ -156,7 +156,7 @@ The brand, its knowledge and assets, the playbook, generated assets and page des
 
 ## Settings
 
-Agents and their model, providers, channels, external MCP servers, apps, hosting, the Console address and MCP integrations. 49 tools, in `tools/settings.ts`.
+Agents and their model, providers, channels, external MCP servers, apps, hosting, the Console address and MCP integrations, and product analytics. 51 tools, in `tools/settings.ts`.
 
 | Tool | Access | What it does |
 | --- | --- | --- |
@@ -183,6 +183,8 @@ Agents and their model, providers, channels, external MCP servers, apps, hosting
 | `set_console_url` | Write, destructive | Change the public URL this Console is reached at (scheme and host only, such as https://oma.example.com). Inputs: `url`. |
 | `read_hosting` | Read | Read how this OMA installation is reached: hosting mode (local, direct, external, tunnel, managed-tunnel, public-http), Console URL, whether it is applied, connector state, public-access confirmation, and any change in progress. No inputs. |
 | `change_hosting` | Write, destructive, open world | Preview (plan), apply or resume a hosting change, or confirm public access, as Settings → Hosting does. Inputs: `action`, `mode`, `console_url?`, `acme_email?`, `bind_address?`, `http_port?`, `trusted_proxy_ips?`, `provisioning_url?`, `installation_id?`. |
+| `read_product_analytics` | Read | Whether this installation sends OMA anonymous product analytics (Settings → Privacy), and its anonymous installation ID. No inputs. |
+| `set_product_analytics` | Write | Turn this installation's anonymous product analytics on or off for the Console, the CLI and the agents. Applies at once. Inputs: `enabled`. |
 | `read_default_agent_tools` | Read | List the local apps the default agent (the one you chat with) can use, whether each is connected, and the revision for set_default_agent_tool. No inputs. |
 | `set_default_agent_tool` | Write | Connect or disconnect one local app for the default agent. Inputs: `revision`, `id`, `connect`. |
 | `list_external_mcps` | Read | List the external MCP servers registered for OMA's agents: name, URL, status, tool count, auth kind and whether OAuth is authorized. No inputs. |

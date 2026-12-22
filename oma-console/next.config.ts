@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
       { source: "/chat", destination: "/home", permanent: false },
     ];
   },
+  // The browser's product analytics posts to /ingest/e/ (app/ingest), which Next would otherwise redirect to /ingest/e.
+  skipTrailingSlashRedirect: true,
   outputFileTracingIncludes: {
     "/docs/**": ["./node_modules/swagger-ui-dist/swagger-ui.css", "./node_modules/swagger-ui-dist/swagger-ui-bundle.js"],
   },

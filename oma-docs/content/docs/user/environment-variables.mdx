@@ -18,6 +18,7 @@ Set these in the shell where you run `oma`. With `sudo`, pass them on the same c
 | `DOCKER_CONTEXT` | macOS, installs you own | Your current Docker context | The local Docker context to use, such as `desktop-linux` or `colima`. |
 | `OMA_R2_PUBLIC_URL` | Release downloads and app catalog update checks | `https://release.openmarketing.agency` | Release server for CLI builds that don't have one built in. Released binaries use their built-in URL and ignore this. Must be an HTTPS URL without credentials, query or fragment. |
 | `OMA_APPS_ALLOW_EMULATION` | `oma apps install` | Not set | Set to `1` to install an app built for another CPU architecture under emulation. For development only. |
+| `DO_NOT_TRACK`, `OMA_ANALYTICS` | Product analytics | Not set | `DO_NOT_TRACK=1` or `OMA_ANALYTICS=0` turns off OMA's anonymous product analytics. Set where you run `oma install` or `oma start`, it is saved for the whole installation. See [Privacy and product analytics](/docs/user/privacy). |
 | `NO_COLOR` | Startup banner | Not set | Any value prints the banner without color. |
 | `TERM` | Banner and progress | Your terminal | `dumb` turns off the startup banner and live progress output. |
 

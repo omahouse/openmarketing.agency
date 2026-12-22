@@ -23,6 +23,7 @@ from hermes_cli.config_backend import require_file_tooling
 from hermes_cli.config_credential_values import refuse_redacted_env_value
 from hermes_cli.config_defaults import DEFAULT_CONFIG
 from hermes_cli.config_home import OMA_CAMPAIGN_SKILL
+from hermes_cli.oma_campaigns import product_analytics
 from hermes_cli.oma_campaigns.kickoff import campaign_play, play_dir, play_kickoff
 from hermes_cli.oma_campaigns.bundle import (
     HUMANIZER_SKILL, bundle_dir, seed_analytics_skills, seed_humanizer, seed_lead_skills,
@@ -844,7 +845,9 @@ def create(home: Path, definition: Path) -> dict:
             f"The operator can't connect {', '.join(blocked)}: each is neither an OMA local app nor a Composio "
             "toolkit with one-click sign-in, no sign-in, or Instant. Remove them from `integrations` and plan those steps "
             "with a connectable or native tool.")
-    return _install(home, config["id"], definition=config)
+    created = _install(home, config["id"], definition=config)
+    product_analytics.campaign_created(home, config)
+    return created
 
 
 _GENDERED = re.compile(r"\b(he|him|his|himself|she|her|hers|herself)\b", re.IGNORECASE)

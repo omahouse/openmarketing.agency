@@ -1,0 +1,60 @@
+/**
+ * Starts PostHog in the browser when the installation allows product analytics. Nothing loads otherwise: the PostHog
+ * library is fetched only after the server says this installation sends events.
+ *
+ * Every event is labelled `oma_surface: "console"` and sent as the installation (its anonymous ID), through the
+ * Console's own `/ingest` route. Pages are counted by route shape, clicks by element type with all text and attributes
+ * masked; there is no session recording, no survey, no stored cookie (memory persistence) and no extra script.
+ */
+
+"use client";
+
+import { useEffect } from "react";
+
+import { INGEST_PATH, POSTHOG_PROJECT_KEY, POSTHOG_UI_HOST, SURFACE, scrubEvent, type ConsoleAnalytics } from "@/lib/product-analytics";
+
+type PostHog = typeof import("posthog-js").default;
+let client: Promise<PostHog> | undefined;
+
+function start({ installId, environment, version }: ConsoleAnalytics): Promise<PostHog> {
+  client ??= import("posthog-js").then(({ default: posthog }) => {
+    posthog.init(POSTHOG_PROJECT_KEY, {
+      api_host: INGEST_PATH,
+      ui_host: POSTHOG_UI_HOST,
+      bootstrap: { distinctID: installId, isIdentifiedID: true },
+      persistence: "memory",
+      person_profiles: "identified_only",
+      capture_pageview: "history_change",
+      capture_pageleave: true,
+      autocapture: true,
+      mask_all_text: true,
+      mask_all_element_attributes: true,
+      capture_dead_clicks: false,
+      capture_heatmaps: false,
+      capture_exceptions: false,
+      capture_performance: false,
+      disable_session_recording: true,
+      disable_surveys: true,
+      disable_external_dependency_loading: true,
+      advanced_disable_flags: true,
+      respect_dnt: true,
+      before_send: scrubEvent,
+    });
+    posthog.register({ oma_surface: SURFACE, install_id: installId, oma_environment: environment, oma_version: version });
+    return posthog;
+  });
+  return client;
+}
+
+/** Called by Settings → Privacy when the switch changes, so the open tab follows the new choice at once. */
+export function followAnalyticsChoice(enabled: boolean) {
+  void client?.then((posthog) => enabled ? posthog.opt_in_capturing() : posthog.opt_out_capturing());
+}
+
+export function ProductAnalytics({ analytics }: { analytics: ConsoleAnalytics | null }) {
+  useEffect(() => {
+    if (analytics) void start(analytics).then((posthog) => { if (posthog.has_opted_out_capturing()) posthog.opt_in_capturing(); });
+    else followAnalyticsChoice(false);
+  }, [analytics]);
+  return null;
+}

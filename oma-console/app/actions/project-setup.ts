@@ -12,6 +12,7 @@ import {
   describesProject, filesOnlySetup, readProjectFiles, readProjectSetup, retrySavedProjectSetup, sendProjectSetup,
   skipSavedProjectSetup, splitProjectLink, validateProjectDescription, validateProjectLinks, type ProjectSetupAnswers,
 } from "@/lib/server/project-setup";
+import { captureServerEvent } from "@/lib/server/product-analytics";
 
 export type ProjectSetupFormState = { error?: string; message?: string; saved?: boolean };
 
@@ -61,6 +62,7 @@ export async function submitProjectSetup(
     console.error("Project setup failed", error instanceof Error ? error.name : "Unknown error");
     return { message: "Something went wrong while starting. Try again." };
   }
+  void captureServerEvent("onboarding_started", { start: filesOnly ? "files" : described ? "description" : "link", files: files.length });
   goToWorkspace(true);
 }
 
@@ -96,5 +98,6 @@ export async function skipProjectSetup() {
   const user = await requireUser();
   requireAgentSetup(user.id);
   skipSavedProjectSetup(user.id);
+  void captureServerEvent("onboarding_skipped");
   goToWorkspace();
 }

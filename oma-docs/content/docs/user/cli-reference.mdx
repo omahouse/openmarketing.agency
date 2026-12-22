@@ -436,6 +436,18 @@ Lets the Maintenance agent work on incidents, or stops it. It is disabled by def
 
 To stop recording incidents at all, see `maintenance.incidentMonitoring` in the [config reference](/docs/user/config-reference#maintenance). See [Incidents and maintenance](/docs/user/incidents-and-maintenance).
 
+## Product analytics
+
+### oma analytics
+
+```sh
+oma analytics enable [--output text|json]
+oma analytics disable [--output text|json]
+oma analytics status [--output text|json]
+```
+
+Turns OMA's anonymous product analytics on or off for this installation: the Console, the CLI and your agents. It is on by default. `status` also prints the installation's anonymous ID. Changes apply to a running stack at once; no restart is needed. The setting is stored in `.oma/analytics.json`. `DO_NOT_TRACK=1` or `OMA_ANALYTICS=0` where you run `oma install` or `oma start` saves it as off. See [Privacy and product analytics](/docs/user/privacy).
+
 ## CLI self-management
 
 ```sh
