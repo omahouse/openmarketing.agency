@@ -27,12 +27,12 @@ test.skipIf(!installHost)('install sends progress only to text stdout and prefli
 test('Docker transfer stdout does not pollute JSON; warnings remain on stderr', () => {
   for (const json of [false, true]) {
     const result = Bun.spawnSync([process.execPath, '-e', `
-      import { run } from './src/docker';
+      import { runLong } from './src/docker';
       import { progress, warning, withProgressOutput } from './src/progress';
       await withProgressOutput(${json}, async () => {
         await Promise.resolve();
         progress('Pulling Console');
-        run('/bin/sh', ['-c', 'echo loaded; echo "Warning: Docker fixture" >&2'], 'progress');
+        await runLong('/bin/sh', ['-c', 'echo loaded; echo "Warning: Docker fixture" >&2']);
         warning('OMA fixture');
       });
       if (${json}) console.log(JSON.stringify({ changed: true }));

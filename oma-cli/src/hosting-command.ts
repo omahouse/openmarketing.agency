@@ -21,8 +21,9 @@ export const hostingHelp = 'Usage: oma hosting enroll --provisioning-url HTTPS_U
 export const ownerHelp = 'Usage: oma register --email EMAIL [--password-stdin]';
 export const passwordResetHelp = `Usage: oma reset-password [--password-stdin]
 
-Set a new password for the Console owner from the host and sign out every existing
-session. Use it when the owner password is lost; the Console must be running.`;
+Set a new password for the Console owner from the host, sign out every existing
+session and revoke every MCP key. Use it when the owner password is lost; the
+Console must be running.`;
 export const configureAgentsHelp = `Usage: oma configure-agents --settings-stdin
 
 Give both built-in agents a model before the owner's first visit, so the Console

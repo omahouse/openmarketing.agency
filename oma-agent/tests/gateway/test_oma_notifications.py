@@ -138,6 +138,128 @@ async def test_alerts_default_on_for_configured_destinations_and_retry_unsent(wo
     assert send.await_count == 7
 
 
+def _add_drafts(source, count):
+    """More waiting drafts, oldest first; the publication ids."""
+    ids = [f"{number:032x}" for number in range(1, count + 1)]
+    with connect_campaign_data(source / "campaigns" / "demo", write=True) as conn:
+        for number, item in enumerate(ids, 1):
+            conn.execute("INSERT INTO publications(id, revision, status, created_at, updated_at) "
+                         "VALUES (?, 1, 'pending_approval', '', '')", (item,))
+            draft = {**DRAFT, "content": {"title": f"Draft {number}", "text": f"Text {number}"}}
+            conn.execute("INSERT INTO publication_revisions VALUES (?, 1, ?)", (item, json.dumps(draft)))
+    return ids
+
+
+def _telegram_runner(**adapter):
+    return SimpleNamespace(
+        config=GatewayConfig(platforms={Platform.TELEGRAM: PlatformConfig(enabled=True)}),
+        adapters={Platform.TELEGRAM: SimpleNamespace(send_image=AsyncMock(), **adapter)},
+        _thread_metadata_for_target=lambda platform, chat, thread, **kw: {"thread_id": thread} if thread else None,
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("refused", [1, 3], ids=["one", "more than a pass tries"])
+async def test_alerts_a_chat_refuses_never_hold_back_the_others(workspace, refused):
+    home, source, _ = workspace
+    ids = _add_drafts(source, 5)
+    order = [item.key[1] for item in read_attention(home, "approval", for_notification=True)[0]]
+    bad = order[:refused]
+    delivered = []
+
+    async def send(chat, text, **kwargs):
+        if any(f"/approvals/demo/{item}" in text for item in bad):
+            return SendResult(success=False)
+        delivered.append((chat, text))
+        return SendResult(success=True)
+
+    configure(home)
+    service = OmaNotifications(home)
+    for _ in range(4):
+        await service.tick(_telegram_runner(send=send))
+    for item in {PUBLICATION, *ids} - set(bad):
+        assert [chat for chat, text in delivered if f"/approvals/demo/{item}" in text] == [USER, "-100123456789"]
+
+
+@pytest.mark.asyncio
+async def test_alerts_that_waited_out_an_outage_are_sent_although_others_are_always_refused(workspace):
+    home, source, _ = workspace
+    _add_drafts(source, 5)
+    order = [item.key[1] for item in read_attention(home, "approval", for_notification=True)[0]]
+    up, delivered = [], []
+
+    async def send(chat, text, **kwargs):
+        if not up or any(f"/approvals/demo/{item}" in text for item in order[:2]):
+            return SendResult(success=False)
+        delivered.append((chat, text))
+        return SendResult(success=True)
+
+    configure(home)
+    service = OmaNotifications(home)
+    for _ in range(3):  # Long enough that every draft has failed once.
+        await service.tick(_telegram_runner(send=send))
+    up.append(True)
+    for _ in range(4):
+        await service.tick(_telegram_runner(send=send))
+    for item in order[2:]:
+        assert [chat for chat, text in delivered if f"/approvals/demo/{item}" in text] == [USER, "-100123456789"]
+
+
+@pytest.mark.asyncio
+async def test_a_chat_that_is_down_is_tried_only_twice_per_pass_and_kind(workspace):
+    home, source, _ = workspace
+    _add_drafts(source, 5)
+    send = AsyncMock(return_value=SendResult(success=False))
+    configure(home)
+    await OmaNotifications(home).tick(_telegram_runner(send=send))
+    # Two chats: two of the drafts, and the one blocked task.
+    assert send.await_count == 2 * (2 + 1)
+
+
+@pytest.mark.asyncio
+async def test_details_are_sent_once_while_their_alert_keeps_failing(workspace):
+    home, _, _ = workspace
+    details, cards, own_cards = [], [], []
+
+    async def send_details(chat, text, **kwargs):
+        details.append(text)
+        return SendResult(success=True)
+
+    async def send_card(chat, alert, **kwargs):
+        cards.append(alert)
+        if chat == USER:
+            own_cards.append("earlier message about it" in alert.text)
+        return SendResult(success=len(cards) > 4, message_id=str(len(cards)))
+
+    configure(home, allow_actions=True)
+    service = OmaNotifications(home)
+    for _ in range(4):
+        await service.tick(_telegram_runner(send=send_details, send_oma_alert=send_card))
+    assert len(details) == len(set(details)) == 2, "the draft and the blocker, once each"
+    assert own_cards[:3] == [False, False, True], "only a card sent right after its details calls them the preceding message"
+
+
+@pytest.mark.asyncio
+async def test_a_release_time_changed_while_the_alert_kept_failing_is_shown_again(workspace):
+    home, source, _ = workspace
+    details = []
+
+    async def send_details(chat, text, **kwargs):
+        details.append(text)
+        return SendResult(success=True)
+
+    configure(home, allow_actions=True)
+    service = OmaNotifications(home)
+    runner = _telegram_runner(send=send_details, send_oma_alert=AsyncMock(return_value=SendResult(success=False)))
+    await service.tick(runner)
+    with connect_campaign_data(source / "campaigns" / "demo", write=True) as conn:
+        conn.execute("UPDATE publications SET scheduled_at = '2099-01-01T18:00:00Z', "
+                     "schedule_version = schedule_version + 1 WHERE id = ?", (PUBLICATION,))
+    before = len(details)
+    await service.tick(runner)
+    assert len(details) == before + 1 and "2099" in details[-1]
+
+
 INCIDENT_ID = "11111111-1111-4111-8111-111111111111"
 CONSOLE_PROMPTS = [
     ("run-1", "prompt-1", 1, "clarify", {"question": "Which audience should the post target?",
@@ -1307,3 +1429,37 @@ async def test_a_spent_model_account_is_told_once_per_episode(workspace):
     _model_run(task, "rate_limited", started=now - 10, ended=now - 5, billing=True)
     await service.tick(runner)
     assert len(budget_alerts()) == 4, "a new episode is told again"
+
+
+@pytest.mark.asyncio
+async def test_a_spending_limit_that_lasts_for_days_is_told_once(workspace, monkeypatch):
+    """One card tries every five minutes: the first refusal growing older than the window starts no new episode."""
+    from hermes_cli.oma_workspace import model_budget
+
+    home, _, task = workspace
+    configure(home)
+    send = AsyncMock(return_value=SendResult(success=True))
+    runner = SimpleNamespace(
+        config=GatewayConfig(platforms={Platform.TELEGRAM: PlatformConfig(enabled=True)}),
+        adapters={Platform.TELEGRAM: SimpleNamespace(send=send, send_image=AsyncMock(return_value=SendResult(success=True)))},
+        _thread_metadata_for_target=lambda platform, chat, thread, **kw: {"thread_id": thread} if thread else None,
+    )
+    service = OmaNotifications(home)
+    now = start = 5_000_000
+    monkeypatch.setattr(model_budget, "time", SimpleNamespace(time=lambda: now))
+
+    async def alerts_after(outcome):
+        nonlocal now
+        now += 300
+        _model_run(task, outcome, started=now - 20, ended=now - 10, billing=outcome == "rate_limited")
+        await service.tick(runner)
+        return len([call for call in send.await_args_list if call.args[1].startswith("💳")])
+
+    assert await alerts_after("rate_limited") == 2, "one alert for each of the two chats"
+    while now < start + model_budget.EPISODE_WINDOW_SECONDS - 900:
+        now += 300
+        _model_run(task, "rate_limited", started=now - 20, ended=now - 10, billing=True)
+    assert [await alerts_after("rate_limited") for _ in range(8)] == [2] * 8
+
+    assert await alerts_after("completed") == 2
+    assert await alerts_after("rate_limited") == 4, "work succeeded in between: a new episode is told again"

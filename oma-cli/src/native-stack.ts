@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 
 import { freeLoopbackPort, loopbackRequest, nativeAgent, nativeAgentServices, nativeCallerIdentity, resolveNativeAgentUser, resolveNativeInstallUser, validateNativeAgentProject, verifyInstallDockerAccess, type NativeAgentIdentity, type NativeAgentService } from './native-agent';
+import { bootServiceId, removeBootService } from './boot-service';
 import { createForegroundSupervisor } from './foreground-supervisor';
 import { agentSocket, queryAgentSupervisor, serveAgentSupervisor, startAgentSupervisor, stopAgentSupervisor, type AgentSupervisorStatus, type StartupScope } from './native-supervisor';
 import { pruneNativeSnapshots, restoreNativeState, snapshotNativeState } from './native-backup';
@@ -27,7 +28,7 @@ import { maintenanceEnabled, readMaintenanceSetting, setMaintenanceEnabled } fro
 import { bundledCatalogApps } from './app-manager/catalog/bundled';
 import { appEvent, ensureAnalyticsSetting, firstStart, incidentEvent, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled, type UsageEvent } from './product-analytics';
 import { dockerImagePlatform, installedBaseEnv, installedDocker, type NativeDockerPin } from './native-docker';
-import { run as runDocker } from './docker';
+import { runLong } from './docker';
 import { progress, trackProgress, warning } from './progress';
 import { inInstallationDirectory, validateStackProjectDirectory } from './installation-directory';
 import { AppBridgeError } from './host-app-manager';
@@ -50,10 +51,11 @@ type RuntimeArtifacts = Pick<NativeManifest, 'version' | 'images'> & { generatio
 
 type NativePin = { schema: 1; agentUser: string; identity: NativeAgentIdentity; consoleIdentity: NativeAgentIdentity; settings: NativeSettings;
   docker?: NativeDockerPin; consoleImageId?: string; dev?: boolean; generation?: string };
-async function releaseStep<T>(description: string, work: () => Promise<T>): Promise<T> {
+async function releaseStep<T>(description: string, work: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   progress(description);
   try { return await work(); }
   catch (error) {
+    signal?.throwIfAborted();
     if (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)) {
       throw new Error(`Timed out: ${description}. Check this host's connection to the OMA release server, or use a verified offline bundle.`, { cause: error });
     }
@@ -233,9 +235,9 @@ export function nativeStack(dir: string, project: string, checkout = false) {
   const hasPin = () => Boolean(lstatSync(configPath(oma), { throwIfNoEntry: false }));
   const hostDocker = () => dockerConfig ??= installedDocker(hasPin() ? readPin(oma).docker : undefined);
   const docker = (args: string[], extra?: NodeJS.ProcessEnv) => hostDocker().command(args, extra);
-  const dockerProgress = (args: string[]) => {
+  const dockerProgress = (args: string[], signal?: AbortSignal) => {
     const { binary, env } = hostDocker();
-    runDocker(binary, args, 'progress', env);
+    return runLong(binary, args, env, signal);
   };
   const catalogDocker = () => ({ dockerBinary: hostDocker().binary, dockerEnv: hostDocker().env });
   function verifyNativeHost() {
@@ -640,7 +642,11 @@ export function nativeStack(dir: string, project: string, checkout = false) {
   async function withLock<T>(work: () => T | Promise<T>, bridge = false) {
     return withStackOperation(oma, work, bridge);
   }
-  async function apply(command: 'install' | 'upgrade', args: { requested?: string; bundle?: string; dev?: boolean; createProject?: boolean }) {
+  async function apply(command: 'install' | 'upgrade', args: { requested?: string; bundle?: string; dev?: boolean; createProject?: boolean; signal?: AbortSignal }) {
+    const { signal } = args;
+    // Every release request sets its own deadline; an interrupt also ends it.
+    const request = signal ? ((url: string, options: RequestInit) =>
+      fetch(url, { ...options, signal: AbortSignal.any([signal, options.signal!]) })) as typeof fetch : fetch;
     if (callerOwned) validateStackProjectDirectory(dir);
     refuseRetiredState();
     const current = installedNative(oma);
@@ -684,6 +690,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         ...(process.platform === 'darwin' ? { docker: hostDocker().pin } : {}) };
       const prior = current?.version;
       const stage = async (manifest: NativeManifest, archive: string, images?: string) => {
+        signal?.throwIfAborted();
         if (current && command === 'install') {
           if (current.version === manifest.version) return null;
           throw new Error(`OMA ${current.version} is installed. Use oma upgrade.`);
@@ -694,20 +701,21 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         }
         progress('Verifying and staging the native agent release');
         await trackProgress(() => stageNativeAgent(manifest, platform, archive, runtimeDir, identity.uid, identity.gid));
+        signal?.throwIfAborted();
         const image = manifest.images.console;
         progress(images ? 'Loading the bundled Console image into Docker' : 'Pulling the Console image into Docker');
         if (browser()) {
           try { docker(['image', 'inspect', manifest.images.camofox]); }
-          catch { if (args.bundle) throw new Error('Camofox is enabled but its image is not local; load it separately before offline installation.'); dockerProgress(['pull', manifest.images.camofox]); }
+          catch { if (args.bundle) throw new Error('Camofox is enabled but its image is not local; load it separately before offline installation.'); await dockerProgress(['pull', manifest.images.camofox], signal); }
         }
-        if (images) dockerProgress(['load', '-i', images]); else dockerProgress(['pull', image.ref]);
+        await dockerProgress(images ? ['load', '-i', images] : ['pull', image.ref], signal);
         // Existing catalog installations keep their active Traefik pin.
         for (const dependency of [HELPER_IMAGE, ...(!(await catalogConfigured(oma)) ? [TRAEFIK_IMAGE] : [])]) {
           try { docker(['image', 'inspect', dependency]); }
           catch {
             if (args.bundle) throw new Error(`Offline OMA requires the pinned ingress image ${dependency}; load it before installing this bundle.`);
             progress(`Pulling required image ${dependency}`);
-            dockerProgress(['pull', dependency]);
+            await dockerProgress(['pull', dependency], signal);
           }
         }
         const inspect = docker(['image', 'inspect', '--format', '{{.Id}} {{.Os}}/{{.Architecture}}', image.ref]);
@@ -746,7 +754,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
           resumePrevious: async targets => {
             if (current && beforePin) await start(current, beforePin, targets, 'core');
           },
-        });
+        }, signal);
         if (prior) await withCatalogUpgradeLock(oma, transition);
         else await transition();
         // Each snapshot copies the Agent's data; without pruning, upgrades fill the disk.
@@ -759,7 +767,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         progress('Verifying and unpacking the offline bundle');
         return activate(await withNativeBundle(args.bundle, platform, runtimeDir, (m, files) => stage(m, files.agent, files.images)));
       }
-      const releases = await releaseStep('Checking the OMA release index', () => nativeReleases(platform));
+      const releases = await releaseStep('Checking the OMA release index', () => nativeReleases(platform, request), signal);
       const selected = args.requested ? releases.find(release => release.version === args.requested) : releases[0];
       if (!selected) throw new Error(args.requested ? `No native OMA release ${args.requested} in the R2 index.`
         : 'No matching native OMA release in R2. Use a verified local bundle.');
@@ -768,12 +776,12 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       if (prior && compare(version, prior) <= 0) throw new Error(`Native upgrade must be newer than installed OMA ${prior}.`);
       if (format === 'bundle') {
         const staged = await releaseStep(`Downloading the OMA ${version} stack bundle for ${platform}`, () =>
-          withNativeBundleDownload(version, platform, runtimeDir, (manifest, files) => stage(manifest, files.agent, files.images)));
+          withNativeBundleDownload(version, platform, runtimeDir, (manifest, files) => stage(manifest, files.agent, files.images), request), signal);
         return activate(staged);
       }
-      const manifest = await releaseStep(`Fetching the OMA ${version} manifest`, () => nativeRegistryManifest(version));
+      const manifest = await releaseStep(`Fetching the OMA ${version} manifest`, () => nativeRegistryManifest(version, request), signal);
       const staged = await releaseStep(`Downloading the OMA ${version} Agent for ${platform}`, () =>
-        withNativeAgentDownload(manifest, platform, runtimeDir, archive => stage(manifest, archive)));
+        withNativeAgentDownload(manifest, platform, runtimeDir, archive => stage(manifest, archive), request), signal);
       return activate(staged);
     }));
   }
@@ -795,6 +803,9 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       await stop(manifest, pin, ['console', 'agent', 'camofox']);
       // Keep volumes and images, and leave catalog data at its pinned paths.
       compose(['down']);
+      // An uninstalled stack's service would fail at every boot, and `oma service disable` needs an installed stack.
+      try { if (removeBootService(dir)) progress('Removed the boot service'); }
+      catch (error) { warning(`Could not remove the boot service ${bootServiceId(dir)}: ${error instanceof Error ? error.message : String(error)}`); }
       renameSync(join(oma, nativeManifestName), join(oma, retiredManifestName));
     });
     return oma;
@@ -844,11 +855,13 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         return;
       }
       const targets: StackTarget[] = target ? [target] : ['camofox', 'agent', 'console'];
-      if (command !== 'start') await stop(manifest, pin, targets);
+      // Catalog apps and Traefik belong to the whole stack, not to the Agent target.
+      const scope = target ? 'core' : 'stack';
+      if (command !== 'start') await stop(manifest, pin, targets, scope);
       if (command !== 'stop') {
         const existing = await running(manifest);
         try { await start(manifest, pin, targets); }
-        catch (error) { await stop(manifest, pin, targets.filter(name => !existing.includes(name))); throw error; }
+        catch (error) { await stop(manifest, pin, targets.filter(name => !existing.includes(name)), scope); throw error; }
       }
     };
     await (lock === heldOperation ? run() : withLock(run));

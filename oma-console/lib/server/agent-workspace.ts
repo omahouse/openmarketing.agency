@@ -405,7 +405,7 @@ export async function workspaceRequest(
 ): Promise<unknown> {
   // Applying a brand rebuilds the WordPress theme and imports its logo through the host app manager.
   const timeout = path === "/workspace/apps/wordpress/brand" && method === "POST" ? 320_000
-    : path.endsWith("/deploy") ? 130_000 : method === "POST" || path.endsWith("/lifecycle") ? 70_000
+    : path.endsWith("/deploy") ? 130_000 : method === "POST" || /\/(lifecycle|mode)$/.test(path) ? 70_000
     : path === "/workspace/agents/model-catalog?refresh=1" ? 60_000
     : path.endsWith("/tool-connections") || path.endsWith("/tool-sign-in") || path === "/workspace/agents/model-catalog" ? 25_000 : 6_000;
   return exchange(path, method, timeout, body && { type: "application/json", content: JSON.stringify(body) }, headers);

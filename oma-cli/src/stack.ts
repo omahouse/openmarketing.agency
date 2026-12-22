@@ -19,10 +19,10 @@ const requireArtifacts = (stack: ReturnType<typeof runtime>) => {
   return current;
 };
 
-export function applyStack(command: 'install' | 'upgrade', requested?: string, bundle?: string, dev = false) {
+export function applyStack(command: 'install' | 'upgrade', requested?: string, bundle?: string, dev = false, signal?: AbortSignal) {
   const dir = dev ? workingDir() : stackProjectDirectory();
   if (dev) validateStackProjectDirectory(dir);
-  return native(dir).apply(command, { requested, bundle: bundle && resolve(bundle), dev, createProject: !dev });
+  return native(dir).apply(command, { requested, bundle: bundle && resolve(bundle), dev, createProject: !dev, signal });
 }
 
 export async function stackStatus(doctor = false): Promise<StackStatus> {

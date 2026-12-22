@@ -154,3 +154,14 @@ def test_campaign_override_stages_a_named_providers_key_without_a_base_url(bundl
     _record, revision = _campaign(home)
     with pytest.raises(WorkspaceError):
         update_campaign_configuration(source, "demo", _override(revision, provider="custom", setModelKey=True))
+
+
+@pytest.mark.parametrize("agent", ["", "profiles/maintenance"], ids=["default", "maintenance"])
+def test_an_impossible_date_in_an_agents_settings_never_stops_the_workspace(root, signed_in, agent):
+    request = _request(root)
+    config = root.parent / agent / "config.yaml"
+    config.write_text(config.read_text(encoding="utf-8") + "note: 2026-02-30\n", encoding="utf-8")
+    assert load_standalone_models(root) is None
+    with pytest.raises(WorkspaceError, match="invalid YAML") as refused:
+        update_standalone_model(root, request)
+    assert refused.value.status == 422

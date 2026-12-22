@@ -67,6 +67,15 @@ export function clientAddress(forwardedFor: string | null | undefined): string {
   return last && isIP(last.replace(/^::ffff:/, "")) ? last.replace(/^::ffff:/, "") : "local";
 }
 
+/**
+ * The forwarded address to throttle a sign-in by. Docker publishes the private recovery port through its
+ * gateway, so Traefik sees that address and not loopback. Its recovery route marks the request instead, and
+ * its public routes remove the mark.
+ */
+export function forwardedClient(headers: Pick<Headers, "get">): string | null {
+  return headers.get("x-oma-recovery") === "1" ? "127.0.0.1" : headers.get("x-forwarded-for");
+}
+
 export function isLoopback(address: string): boolean {
   return address === "local" || address === "::1" || (isIP(address) === 4 && address.startsWith("127."));
 }

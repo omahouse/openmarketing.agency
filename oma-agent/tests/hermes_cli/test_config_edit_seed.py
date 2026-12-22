@@ -121,15 +121,15 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
     )
     from agent.skill_utils import get_disabled_skill_names
     from agent.skill_commands import build_auto_load_prompt
+    from approval import context as approval_context
     from hermes_cli.config_defaults import DEFAULT_CONFIG
     from hermes_cli.config_effective import load_user_config_effective
     from hermes_cli.config_home import OMA_DENIED_COMMANDS
     from hermes_cli.profiles import create_profile
     from hermes_cli.tools_config import _get_platform_tools
     from model_tools import get_tool_definitions
-    from tools import approval_context
-    from tools.file_tools_write_guards import _protected_instruction_reason
-    from tools.tool_search import BRIDGE_TOOL_NAMES, assemble_tool_defs
+    from tools.builtin.files.guards import _protected_instruction_reason
+    from tools.deferral import BRIDGE_TOOL_NAMES, assemble_tool_defs
 
     root = tmp_path / ".hermes"
     root.mkdir()
@@ -273,7 +273,7 @@ def test_starter_config_applies_oma_policy(tmp_path, monkeypatch, entry):
 
 def test_explicit_instruction_file_protection_still_requires_approval(tmp_path, monkeypatch):
     from hermes_cli.config import atomic_config_write
-    from tools.file_tools_write_guards import _protected_instruction_reason
+    from tools.builtin.files.guards import _protected_instruction_reason
 
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     atomic_config_write(tmp_path / "config.yaml", {"security": {"protected_instruction_files": True}})

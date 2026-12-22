@@ -155,12 +155,17 @@ def _control_cron(profiles: list[Path], *, park: bool, discard_queued: bool = Fa
                 snapshot.unlink()
 
 
-def set_mode(home: Path, campaign_id: str, mode: str) -> dict:
+def set_mode(home: Path, campaign_id: str, mode: str, publishing: dict | None = None) -> dict:
+    """Change the automation policy of a stopped campaign. The ``publishing`` settings chosen with it
+    (``publications.with_publishing``) are saved in the same write, so a refused change leaves all of them as they were."""
+    from hermes_cli.oma_campaigns.publications import reopen_captcha_directories, with_publishing
+
     require_file_tooling("OMA campaign mode")
+    publishing = publishing or {}
     path = _campaign_config_path(_campaigns_dir(home), campaign_id)
     with _install_lock(path):
         config = read_mapping(path)
-        updated = {**config, "mode": mode}
+        updated = with_publishing({**config, "mode": mode}, publishing)
         validate_record("campaign", updated, path)
         status = _status(home, campaign_id, config)
         if status["state"] == "incomplete" or (status["state"] == "installed" and status["lifecycle_state"] != "paused"):
@@ -182,7 +187,8 @@ def set_mode(home: Path, campaign_id: str, mode: str) -> dict:
                 if analyst in profiles:
                     ensure_job(analyst)
             atomic_config_write(path, updated)
-    return {"id": campaign_id, "mode": mode}
+    reopened = reopen_captcha_directories(home, campaign_id) if publishing.get("captcha_directories") == "ask" else {}
+    return {"id": campaign_id, "mode": mode, **publishing, **reopened}
 
 
 def _activate_new_jobs(profiles: list[Path]) -> None:

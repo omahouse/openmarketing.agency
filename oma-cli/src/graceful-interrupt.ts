@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { closeSync, fstatSync, writeSync } from 'node:fs';
-import { progress } from './progress';
+import { progress, progressEnabled } from './progress';
 
 /** The terminal owns the relay; Docker and the lifecycle runner are in a separate session. */
 export async function withGracefulInterrupt(argv: string[], work: (signal: AbortSignal) => Promise<void>) {
@@ -34,8 +34,9 @@ export async function withGracefulInterrupt(argv: string[], work: (signal: Abort
     await new Promise<void>((resolve, reject) => {
       const child = spawn(process.execPath, args, { detached: true, env, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
       let ready = false;
+      const announce = fd === undefined && progressEnabled(); // A signal handler runs outside the command's output scope.
       const stop = () => {
-        if (fd === undefined) progress('Shutdown requested; waiting for OMA to finish.');
+        if (announce) progress('Shutdown requested; waiting for OMA to finish.');
         if (ready) child.kill('SIGINT');
       };
       abort.signal.addEventListener('abort', stop, { once: true });
