@@ -4,6 +4,8 @@ import { chmodSync, chownSync, closeSync, constants, fchmodSync, fchownSync, fst
   mkdtempSync, openSync, readSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import { basename, dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
+import { z } from 'zod';
+
 import type { createForegroundSupervisor } from './foreground-supervisor';
 import type { RecoveryAuthorization } from './catalog-health';
 import { incidentTaskId, type Incident } from './incidents';
@@ -816,5 +818,15 @@ export function nativeAgent(options: NativeAgentOptions, dependencies: NativeAge
     return dispatched ?? 'refused';
   };
 
-  return { setup, start, status, readiness, logPath, credentialDiagnostics, configureCamofox, appManagerCredentials, maintenance, authorizeRecovery };
+  /** Which of these old releases the Agent's data still uses, and what uses each. */
+  async function releasesInUse(versions: string[]) {
+    const release = runtime();
+    const result = await asAgent([release.hermes, '--run-module', 'hermes_cli.oma_workspace.old_releases', ...versions],
+      { env: env(release), timeout: 120_000 });
+    if (result.code !== 0) throw new Error('the Agent could not check what still uses them');
+    return z.record(z.string(), z.string()).parse(JSON.parse(result.stdout));
+  }
+
+  return { setup, start, status, readiness, logPath, credentialDiagnostics, configureCamofox, appManagerCredentials, maintenance, authorizeRecovery,
+    releasesInUse };
 }

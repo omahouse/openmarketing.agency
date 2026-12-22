@@ -69,6 +69,12 @@ There is no command to roll back a finished upgrade. [VERIFY: whether a manual r
 
 Snapshots are not a backup. They live on the same disk as the installation. See [Data and backups](/docs/user/data-and-backups).
 
+## Old releases
+
+Each release takes about 2 GiB in `.oma/agent-runtime/releases/`. After a successful upgrade, OMA keeps the new release and the one you upgraded from, and removes older ones with their Console images.
+
+An older release stays while something still uses it, such as an unfinished onboarding task or a Python environment that a skill made with it. The upgrade prints what that is, and the next upgrade checks again. If OMA can't check, it removes nothing and prints a warning.
+
 ## Upgrade offline
 
 Get the new bundle and its `.sha256` file as described in [Install offline](/docs/user/install#install-offline). If Camofox is on, its pinned image must already be in Docker. Then run, from the project folder:
