@@ -7,7 +7,31 @@ VM launches and auth administration; ``serve`` is the explicit API entry point.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import os
+import sys
 from typing import Callable
+
+#: Deprecation notices, printed once the server is ready (on a terminal's stderr, never for a backend an app
+#: starts for itself) and in --help. The one place to change their wording; the docs and the dashboard's banner
+#: say the same.
+DASHBOARD_DEPRECATION = (
+    "`hermes dashboard` is deprecated: the gateway's Webapp (`hermes webapp`) and Hermes Desktop replace it. "
+    "See what a move would do with `hermes gateway migrate --backends`.")
+SERVE_DEPRECATION = (
+    "`hermes serve` is deprecated as a way to host chats: the gateway is the supported backend for Hermes "
+    "Desktop, the Webapp and the mobile apps.")
+
+
+def print_deprecation_notice(*, headless: bool, isolated: bool) -> None:
+    """One line on a terminal's stderr, called once the ready sentinel is out (so a program reading the merged
+    output still sees the sentinel first, and a refusal prints nothing new). A backend an app starts for itself
+    (``--isolated``, ``HERMES_DESKTOP`` set) gets no line. Never raises."""
+    # The supported OMA API server is headless. Upstream's browser-dashboard
+    # cutover does not deprecate OMA's `serve` or its `dashboard` alias.
+    with contextlib.suppress(Exception):
+        if not headless and not isolated and not os.environ.get("HERMES_DESKTOP") and sys.stderr.isatty():
+            print(f"⚠ {DASHBOARD_DEPRECATION}", file=sys.stderr, flush=True)
 
 
 def _add_server_runtime_args(parser) -> None:
@@ -23,6 +47,8 @@ def _add_server_runtime_args(parser) -> None:
             "(password or OAuth). Bind 127.0.0.1 + tunnel to keep it local.")
     parser.add_argument(
         "--skip-build", action="store_true", help=argparse.SUPPRESS)
+    # A supervisor can restart the API server to load a newer dependency generation.
+    parser.add_argument("--external-supervisor", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--isolated", action="store_true",
         help="When launched from a named profile, run a dedicated server scoped "

@@ -1,0 +1,23 @@
+{
+  "title": "software-development",
+  "pages": [
+    "software-development-ast-grep",
+    "software-development-code-wiki",
+    "software-development-codebase-inspection",
+    "software-development-dogfood",
+    "software-development-github",
+    "software-development-grill-me",
+    "software-development-hermes-agent-skill-authoring",
+    "software-development-inspecting-hermes-desktop-dom",
+    "software-development-node-inspect-debugger",
+    "software-development-pr-lens",
+    "software-development-python-debugpy",
+    "software-development-requesting-code-review",
+    "software-development-rest-graphql-debug",
+    "software-development-simplify-code",
+    "software-development-spike",
+    "software-development-subagent-driven-development",
+    "software-development-systematic-debugging",
+    "software-development-test-driven-development"
+  ]
+}

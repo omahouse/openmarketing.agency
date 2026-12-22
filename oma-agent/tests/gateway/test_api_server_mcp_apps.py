@@ -50,7 +50,7 @@ AUTH = {"Authorization": f"Bearer {KEY}"}
 
 
 def _dispatch(name: str, args: dict, call_id: str) -> str:
-    from tools.approval_context import reset_current_observability_context, set_current_observability_context
+    from approval.context import reset_current_observability_context, set_current_observability_context
     from tools.registry import registry
     tokens = set_current_observability_context(tool_call_id=call_id)
     try:
@@ -126,9 +126,9 @@ def test_mcp_app_tool_call_records_widget_and_serves_app_doors(monkeypatch, tmp_
 
     from gateway.config import PlatformConfig
     from gateway.platforms.api_server import APIServerAdapter
-    from tools import mcp_tool_apps as apps
-    from tools import mcp_tool_discovery as disc
-    from tools import mcp_tool_loop as _loop
+    from tools.mcp import apps
+    from tools.mcp import manager as disc
+    from tools.mcp import runtime as _loop
 
     try:
         names = disc.discover_mcp_tools()
@@ -154,6 +154,5 @@ def test_mcp_app_tool_call_records_widget_and_serves_app_doors(monkeypatch, tmp_
         asyncio.run(_http_checks(adapter))
         asyncio.run(_run_event_flag(adapter))
     finally:
-        from tools.mcp_tool_lifecycle import shutdown_mcp_servers
-        shutdown_mcp_servers()
+        _loop.shutdown_mcp_servers()
         _loop._stop_mcp_loop()

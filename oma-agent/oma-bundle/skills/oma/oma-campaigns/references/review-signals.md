@@ -51,7 +51,7 @@ Every campaign opens the same way, from its first review after it starts, before
 1. **See what is already there.** On each channel the campaign covers, read what the brand already has: posts, articles, profiles, listings, reviews and threads, and the comments and mentions on them. Note what exists so nothing is made twice and new work builds on it. For directories this is the [existing-listing check](directory-listings.md).
 2. **Answer what is waiting.** Save a reply for every comment, mention, review or thread the brand hasn't answered and that deserves one, within the venue's rules. No quota and no schedule, here or later. One deserves an answer when it asks something, brings a lead, a complaint or a correction, or starts a real conversation, and, on a social post or thread, is from the last 14 days: a reply weeks late reads as automated. Reviews stay visible, so any unanswered review deserves one. Skip emoji-only comments, reach comments ("CFBR", "commenting for reach"), single characters, link dumps and sales pitches; list them in the note only.
 3. **Set up the channel.** A profile missing what the campaign needs (link, bio, picture) gets a profile change in Approvals before the first posts ([the profile change](../channels/README.md#the-profile-change)); it never holds the posts back. Corrections to existing directory listings keep the directory workflow's order.
-4. **Make the opening batch.** The first new items on each channel are made together, side by side, even when some go live after the 24-hour window:
+4. **Plan the opening batch.** The first new items on each channel are reserved together as planned posts in the next 3 days, and each one is made a day before it goes live ([how far ahead the team works](#how-far-ahead-the-team-works)). Listings and long-lead work start at once:
 
    | What the channel ships | Opening batch |
    |---|---|
@@ -67,12 +67,12 @@ Every campaign opens the same way, from its first review after it starts, before
 
 The team lead reviews at least daily, so production only needs to cover the next day. Each post can then use what the last review learned, approvals arrive a day at a time, and nothing saved goes stale when the plan changes:
 
-- Save publications, and queue the writing and design cards for them, only for slots that go live in the next 24 hours, early enough to leave time for approval. Every review fills the open slots in that window from what it just learned.
+- Reserve slots only for the next 3 days, as planned posts (the team lead's `oma-campaign-planning` skill). OMA shows them on the calendar and gives the team lead a planning card a day before each one goes live.
+- Save publications, and queue the writing and design cards for them, only for slots that go live in the next 24 hours, early enough to leave time for approval. Each planning card fills its slots from what the last review learned.
 - Weekly figures in a plan ("3 Instagram posts a week") are a pace, not a batch: each slot is made when it comes into the 24-hour window.
 - The plan may keep a rolling outline of upcoming topics, one line each. Nothing beyond 24 hours is drafted, designed or saved as a publication.
 - Exception: work with real lead time (a long article that needs research and review, a newsletter issue, a launch, an ad change awaiting approval, a cohort of review requests) starts as early as its lead time needs. Only the next item of that kind is in progress, never a week's worth.
 - Directory listings and free launch-board submissions are not slots: they start with five and then go three a day, side by side ([pace](directory-listings.md#pace-five-to-start-then-three-a-day)).
-- Exception: the opening batch on each channel is made together at the start even when part of it goes live after the 24-hour window ([how a campaign starts](#how-a-campaign-starts)). The cadence starts after it.
 - Replies and answers have no cadence: a plan never sets a number or a schedule for them ("1 reply a week", "ten replies a week"). Every comment, mention, review or thread that deserves an answer gets one as it arrives, within the venue's rules.
 
 Weekly performance comparisons stay weekly; only production keeps to the 24-hour horizon.

@@ -92,7 +92,7 @@ def set_real_browser(home: Path, campaign_id: str, enabled: bool) -> dict:
 
 
 def _debug_ports(profile: Path) -> list[int]:
-    from tools.browser_launcher import running_instance
+    from browser.launcher import running_instance
 
     root = profile / "browser-profile"
     if not root.is_dir():

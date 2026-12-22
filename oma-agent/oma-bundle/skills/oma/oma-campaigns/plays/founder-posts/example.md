@@ -21,7 +21,7 @@ goals:
   - Café owners know Ines and Rotafox from her posts on LinkedIn and X and start a 14-day trial; track each post's ratio to Ines's median, comments, saves and profile-link trials, with targets after four weeks.
 plans:
   - "Standard tier: LinkedIn on Tuesday, Wednesday and Thursday at 19:00 UK time; X on weekdays at 08:30 (and 13:00 on launch days); one thread and one carousel every two weeks."
-  - "Monday: the four intake questions to Ines (voice note); Tuesday morning: one approval sitting for the week."
+  - "Monday: the four intake questions to Ines (voice note); every day: a few minutes to approve the next day's posts."
   - Every number comes from the Rotafox admin or billing export, with Ines's yes to publish it.
   - The company page posts only launches and features.
 ```
@@ -29,7 +29,7 @@ plans:
 ## Team
 | Agent | Per run | Toolsets | Skills |
 |---|---|---|---|
-| founder-posts__orchestrator | The week's plan (account, function, job, angle, material, time), or the review with each post's ratio to the median | file, web, skills, memory, session_search, kanban, integrations | content-pillars, content-calendar, analytics-and-reporting, voice-builder |
+| founder-posts__orchestrator | The next 3 days' posts reserved and the next day's planned (account, function, job, angle, material, time), or the review with each post's ratio to the median | file, web, skills, memory, session_search, kanban, integrations | content-pillars, content-calendar, analytics-and-reporting, voice-builder |
 | founder-posts__writer | Each post saved as a publication from its function, with the second draft attached | file, web, skills, memory, kanban | x-post, x-thread, linkedin-post, humanizer |
 | founder-posts__designer | The carousel PDF, and the screenshots or clips for launch and feature posts | file, web, skills, memory, kanban | linkedin-carousel, design-and-templates |
 | founder-posts__publisher | Approved posts delivered at their time, URLs recorded | file, web, skills, memory, kanban, integrations | scheduling-and-queue, platform-specs-and-validation |

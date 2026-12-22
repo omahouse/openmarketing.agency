@@ -214,7 +214,7 @@ def test_a_post_waits_for_its_platform_connection_before_it_can_be_approved(bund
 def test_a_missing_connection_never_makes_a_post_the_owners_job(bundle, clock):
     home = _campaign(bundle)
     _connect(home, "linkedin")
-    saved = publications.save_publication(home, "demo", AUTHOR, _reply(target={**THREAD, "elsewhere": False}))
+    publications.save_publication(home, "demo", AUTHOR, _reply(target={**THREAD, "elsewhere": False}))
     [listed] = publications.list_publications(home, "demo")["publications"]
     assert listed["delivery"] == "oma" and "post_by" not in listed and listed["needs_connection"]["platform"] == "x"
     assert not publications.person_sends({"integration_connections": {}}, listed)

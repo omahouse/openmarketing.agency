@@ -21,17 +21,17 @@ REFUSED = ("Refused: only the person merges. OMA opens the pull request and leav
            "request from a new branch, or leave the open one and say that it waits for their merge on GitHub.")
 
 # Tools that run text as a command, as code or as a raw API request.
-_RUNS_TEXT = re.compile(r"terminal|bash|shell|process|execute_code|code_execution|workbench|proxy_execute", re.I)
-_MERGE_TOOL = re.compile(r"^(MERGE_|ENABLE_\w*MERGE|\w*AUTO_?MERGE|UPDATE_A_PULL_REQUEST_BRANCH_AND_MERGE)", re.I)
+_RUNS_TEXT = re.compile(r"terminal|bash|shell|process|execute_code|code_execution|workbench|proxy_execute", re.IGNORECASE)
+_MERGE_TOOL = re.compile(r"^(MERGE_|ENABLE_\w*MERGE|\w*AUTO_?MERGE|UPDATE_A_PULL_REQUEST_BRANCH_AND_MERGE)", re.IGNORECASE)
 _WRITE_TOOL = re.compile(r"CREATE_OR_UPDATE_FILE|COMMIT_MULTIPLE_FILES|PUSH_FILES|DELETE_A?_?FILE|UPDATE_A_REFERENCE|"
-                         r"CREATE_A_COMMIT_ON_BRANCH", re.I)
-_MAIN = re.compile(r"^(refs/)?(heads/)?(main|master|trunk|production)$", re.I)
+                         r"CREATE_A_COMMIT_ON_BRANCH", re.IGNORECASE)
+_MAIN = re.compile(r"^(refs/)?(heads/)?(main|master|trunk|production)$", re.IGNORECASE)
 _MERGE_TEXT = re.compile(
     r"\bgh\s+pr\s+merge\b|/pulls/\d+/merge\b|/repos/[^\s\"']+/merges\b|mergePullRequest|"
     r"enablePullRequestAutoMerge|GITHUB_(MERGE_|ENABLE_\w*MERGE|\w*AUTO_MERGE)\w*|\bmerge_pull_request\b|"
-    r"\bgit\s+push\b[^\n;&|]*?[\s:](refs/heads/)?(main|master)(?=$|[\s;&|\"'])", re.I)
-_ORDER = re.compile(r"\bmerge\s+(it|this|that|#?\d+|pr|pull\s+request|the\s+(pr|pull\s+request))\b", re.I)
-_NOT_AN_ORDER = re.compile(r"\b(not|never|don'?t|won'?t|wait|before|until|i'?ll|i\s+will|we'?ll|i\s+want\s+to)\b[^.\n]*\bmerge\b", re.I)
+    r"\bgit\s+push\b[^\n;&|]*?[\s:](refs/heads/)?(main|master)(?=$|[\s;&|\"'])", re.IGNORECASE)
+_ORDER = re.compile(r"\bmerge\s+(it|this|that|#?\d+|pr|pull\s+request|the\s+(pr|pull\s+request))\b", re.IGNORECASE)
+_NOT_AN_ORDER = re.compile(r"\b(not|never|don'?t|won'?t|wait|before|until|i'?ll|i\s+will|we'?ll|i\s+want\s+to)\b[^.\n]*\bmerge\b", re.IGNORECASE)
 
 
 def _slug(name) -> str:
@@ -113,7 +113,7 @@ def _ordered() -> tuple[str, str] | None:
     target = re.match(r"Pull request #?(\d+) on (\S+) ", task.body or "")
     if not target or not people or not _ORDER.search(people[-1]) or _NOT_AN_ORDER.search(people[-1]):
         return None
-    named = re.search(r"#(\d+)|\bmerge\s+(?:pr|pull\s+request)?\s*(\d+)", people[-1], re.I)
+    named = re.search(r"#(\d+)|\bmerge\s+(?:pr|pull\s+request)?\s*(\d+)", people[-1], re.IGNORECASE)
     if named and (named[1] or named[2]) != target[1]:
         return None
     return target[2].lower(), target[1]

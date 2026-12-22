@@ -24,7 +24,7 @@ JSON_OUTPUT = re.compile(r'"output":\s*"((?:[^"\\]|\\.)*)')
 
 # Start-up and bookkeeping records that never need the operator's attention.
 QUIET_LOGGERS = ("hermes_cli.plugins", "hermes_cli.plugin_capabilities", "agent.prompt_cache_lifecycle",
-                 "tools.environments", "tools.file_tools", "tools.tool_result_storage", "hermes.lint", "agent.lsp")
+                 "terminal_backends", "tools.builtin.files", "tools.results", "hermes.lint", "agent.lsp")
 QUIET_MESSAGES = (
     re.compile(r"check_fn \S+ returned False"),
     re.compile(r"Normalized provider-minted parallel tool-call ids"),

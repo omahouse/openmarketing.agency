@@ -504,7 +504,7 @@ def test_campaign_refuses_unaddressed_content_and_routes_a_legacy_draft_once_add
 
     with connect_closing(board="campaign-demo") as conn:  # the publisher claims from its running task
         spawned = []
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned.append(card.id))
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_, **__: spawned.append(card.id))
         assert spawned == [queued["task_id"]]
     claim = publications.claim_publication(*scope, "demo__publisher", item, 2)
     assert {key: claim[key] for key in addressed} == addressed
@@ -990,7 +990,7 @@ def test_install_generated_records_without_bundle_campaigns(bundle, capsys):
     from hermes_cli.oma_campaigns.install import default_home
     from hermes_cli.oma_campaigns.source import read_mapping
     from hermes_cli.tools_config import _get_platform_tools
-    from tools.file_tools import read_file_tool, write_file_tool
+    from tools.builtin.files.tool import read_file_tool, write_file_tool
 
     home, source, main = bundle
     assert main(["list"]) == 0
@@ -1014,7 +1014,7 @@ def test_install_generated_records_without_bundle_campaigns(bundle, capsys):
     assert not (home / "playbooks").exists()
     assert not (source / "installations").exists()
     config_path = source / "campaigns" / "demo" / "config.yaml"
-    assert set(config_path.parent.iterdir()) == {config_path}
+    assert {path for path in config_path.parent.iterdir() if path.suffix != ".lock"} == {config_path}
     saved = config_path.read_bytes()
     installed = read_mapping(config_path)
     assert installed.pop("plan_tools_reviewed_at")
@@ -1615,7 +1615,7 @@ def test_campaign_sync_keeps_agents_off_the_operators_installed_browsers(bundle,
     from hermes_cli.config_home import OMA_DENIED_COMMANDS
     from hermes_cli.config import atomic_config_replace, read_user_config_raw
     from hermes_cli.oma_campaigns.sync import main as sync
-    from tools import approval_context, approval_floors
+    from approval import context as approval_context, floors as approval_floors
 
     home, _, main = bundle
     assert main(["install", "demo"]) == 0
@@ -2611,7 +2611,7 @@ def test_interrupted_provisioning_is_recorded_in_campaign_config(bundle, capsys,
     config = source / "campaigns" / "demo" / "config.yaml"
     original = config.read_bytes()
     assert read_mapping(config)["installation_state"] == "installing"
-    assert set(config.parent.iterdir()) == {config}
+    assert {path for path in config.parent.iterdir() if path.suffix != ".lock"} == {config}
     assert main(["status", "demo"]) == 0
     status = json.loads(capsys.readouterr().out)
     assert status["state"] == "incomplete"

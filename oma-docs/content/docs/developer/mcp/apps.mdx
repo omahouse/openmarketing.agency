@@ -75,7 +75,7 @@ For `read_campaign_progress`, the campaign's Tasks: status tiles that filter the
 
 ### Calendar
 
-`widgets/calendar.ts`. The Calendar's week board: seven days on an hour grid, each publication as a card at its time with its campaign's colour, platform tile and status, and what has no time yet below it. The status row filters the board. The chevrons and **This week** call `read_publication_calendar` again with `week`.
+`widgets/calendar.ts`. The Calendar's week board: seven days on an hour grid, each publication as a card at its time with its campaign's colour, platform tile and status, and what has no time yet below it. Planned posts, which have no content yet, show as **Planning**. The status row filters the board. The chevrons and **This week** call `read_publication_calendar` again with `week`.
 
 <Screenshot src="/images/mcp-apps/calendar.webp" alt="Calendar widget: a week board with publications placed by time and coloured by campaign" width={752} height={896} />
 
@@ -138,7 +138,7 @@ To add a widget, add a file under `widgets/`, list it in `index.ts`, and name it
 
 ## MCP Apps in the Console chat
 
-The Console chat is also an MCP Apps host, for tools the agent calls on its own MCP servers. The agent keeps an app record for each tool call and serves it on `/v1/mcp-apps/`. `oma-agent/website/docs/user-guide/features/api-server.md` describes that API under "MCP Apps".
+The Console chat is also an MCP Apps host, for tools the agent calls on its own MCP servers. The agent keeps an app record for each tool call and serves it on `/v1/mcp-apps/`. `oma-agent/apps/docs/content/en/user-guide/features/api-server.md` describes that API under "MCP Apps".
 
 On the Console side:
 

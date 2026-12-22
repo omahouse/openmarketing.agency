@@ -39,7 +39,7 @@ def native(tmp_path, monkeypatch):
 
 
 def tick(conn, board, spawned):
-    return dispatch_once(conn, board=board, spawn_fn=lambda task, cwd: spawned.append(task.id))
+    return dispatch_once(conn, board=board, spawn_fn=lambda task, cwd, **__: spawned.append(task.id))
 
 
 def test_off_board_assignment_stays_ready_and_has_a_migration_event(native):
@@ -76,7 +76,7 @@ def test_slot_survives_dispatcher_close_and_reclaims_killed_process(native):
 @pytest.mark.asyncio
 async def test_named_chat_and_real_dispatcher_share_slot_until_execution_returns(native, monkeypatch):
     from hermes_cli.oma_maintenance_slot import try_execution
-    from tools.hosted_tool_policy import hosted_tool_refusal, host_feature_enabled
+    from tools.context import hosted_tool_refusal, host_feature_enabled
 
     adapter = APIServerAdapter(PlatformConfig(enabled=True, extra={"key": "test-gateway-key"}))
     adapter.gateway_runner = SimpleNamespace(config=SimpleNamespace(multiplex_profiles=True), session_authority=None)
@@ -159,7 +159,7 @@ def test_maintenance_worker_uses_the_assignee_profile(monkeypatch, tmp_path, inc
     import hermes_scope
     from agent import managed_worker, runtime_session_store
     from gateway import session_kanban, session_policy, session_worker_construct
-    from tools.hosted_tool_policy import hosted_tool_refusal
+    from tools.context import hosted_tool_refusal
 
     class CapturedAgentConstruction(Exception):
         pass
@@ -202,13 +202,13 @@ def test_maintenance_worker_uses_the_assignee_profile(monkeypatch, tmp_path, inc
 
 
 def test_restricted_runs_keep_allowed_tools_direct_when_tool_search_is_denied(monkeypatch):
-    from model_tools import get_tool_definitions
-    from tools.hosted_tool_policy import restricted_tool_scope
-    from tools.tool_search import BRIDGE_TOOL_NAMES, ToolSearchConfig
+    from tools.schemas import get_tool_definitions
+    from tools.context import restricted_tool_scope
+    from tools.deferral import BRIDGE_TOOL_NAMES, ToolSearchConfig
 
     config = ToolSearchConfig.from_raw({"enabled": "on", "eager_toolsets": ["file", "skills", "memory"],
                                        "listing": "off"})
-    monkeypatch.setattr("tools.tool_search.load_config", lambda: config)
+    monkeypatch.setattr("tools.deferral.load_config", lambda: config)
 
     def offered():
         return {tool["function"]["name"] for tool in get_tool_definitions(enabled_toolsets=["kanban"], quiet_mode=True)}

@@ -62,7 +62,7 @@ def test_undo_is_refused_once_it_is_going_out_or_settled(bundle, clock):
     home = _campaign(bundle)
     item = _listed(home, _approved(home)["id"])
     with connect_closing(board=BOARD) as conn:
-        dispatch_once(conn, board=BOARD, spawn_fn=lambda *_: None)
+        dispatch_once(conn, board=BOARD, spawn_fn=lambda *_, **__: None)
     assert _card(item["task_id"]).status == "running"
     # Its card is running, even before the publisher claims it.
     with pytest.raises(WorkspaceError, match="already going out") as running:

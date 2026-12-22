@@ -60,7 +60,7 @@ def run_cells(home: Path, batch: list[str]) -> list[str]:
     from mcp.client.streamable_http import streamable_http_client
 
     from hermes_cli.oma_workspace.server import composio_credentials
-    from tools.mcp_tool_errors import _make_mcp_body_cap_transport
+    from tools.mcp.errors import _make_mcp_body_cap_transport
 
     router, key = composio_credentials(home / "oma")
     if not isinstance(router, dict) or not router.get("url") or not key:

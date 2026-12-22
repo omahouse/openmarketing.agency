@@ -12,7 +12,7 @@ from hermes_cli.oma_campaigns.schema import validate_record
 from hermes_cli.oma_campaigns.source import _member, campaign_role_id, read_mapping
 from hermes_constants import VALID_REASONING_EFFORTS
 from tools.mcp_approved_http import POLICY_KEY
-from toolsets import resolve_toolset
+from tools.toolsets import resolve_toolset
 
 
 SETTINGS = ("model", "mcp_servers")

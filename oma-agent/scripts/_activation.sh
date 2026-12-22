@@ -146,11 +146,20 @@ hermes_activation_current() {
 # hermes_ensure_env REPO: leave this shell with REPO's environment, doing
 # nothing more when the inherited one is current.
 hermes_ensure_env() {
-    local repo="$1" script
+    local repo="$1" script hook_without_env=0
+    # An ordinary git command must not bootstrap: read before hermes_isolate_home fills the defaults in.
+    if [[ ${__HERMES_GIT_HOOK:-} == 1 ]] &&
+       [[ ${HERMES_HOME:-} != *[![:space:]]* || ${HERMES_RUNTIME_DIR:-} != *[![:space:]]* ]]; then
+        hook_without_env=1
+    fi
     hermes_isolate_home
     # An environment activated against the account's store is never current.
     if ! hermes_names_account_home "${__HERMES_ACTIVATED:-}" && hermes_activation_current "$repo"; then
         return 0
+    fi
+    if [[ $hook_without_env == 1 ]]; then
+        echo "git hook needs the Hermes dev environment: run 'source ./activate' at the checkout root, then retry" >&2
+        return 1
     fi
     hermes_sync "$repo" || {
         echo "setup failed" >&2
