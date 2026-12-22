@@ -40,6 +40,31 @@ def test_stop_parks_a_ready_task_until_answered(board):
     assert resumed["status"] == "ready"
 
 
+@pytest.mark.parametrize("phase", ["ready", "review"])
+def test_stop_ends_a_running_worker_and_an_answer_resumes_the_same_phase(board, monkeypatch, phase):
+    ended = []
+    monkeypatch.setattr(kb, "_terminate_reclaimed_worker",
+                        lambda pid, lock, **_kwargs: ended.append((pid, bool(lock))) or {"terminated": True})
+    task = _task(board)
+    with connect_closing(board=board) as conn:
+        if phase == "review":
+            conn.execute("UPDATE tasks SET status = 'review' WHERE id = ?", (task,))
+            conn.commit()
+        assert (kb.claim_review_task if phase == "review" else kb.claim_task)(conn, task)
+        conn.execute("UPDATE tasks SET worker_pid = 4242 WHERE id = ?", (task,))
+        conn.commit()
+
+    assert update_workspace_task(board, task, {"action": "stop", "author": "me@x.com"}) == {"status": "blocked"}
+    assert ended == [(4242, True)]
+    with connect_closing(board=board) as conn:
+        stopped = kb.get_task(conn, task)
+        assert (stopped.claim_lock, stopped.worker_pid, stopped.current_run_id) == (None, None, None)
+        event = kb.latest_block_event(conn, task)["id"]
+    resumed = update_workspace_task(board, task, {
+        "action": "answer", "author": "me@x.com", "body": "Carry on.", "blockEvent": event})
+    assert resumed["status"] == phase
+
+
 def test_a_blocked_task_never_continues_without_an_answer(board):
     task = _task(board)
     update_workspace_task(board, task, {"action": "stop", "author": "me@x.com"})

@@ -3379,6 +3379,26 @@ def block_task(
     return True
 
 
+def stop_task(conn: sqlite3.Connection, task_id: str, *, reason: str, signal_fn=None) -> bool:
+    """A person's Stop: block a running or ready card and end its worker. False when the card changed meanwhile.
+
+    The card is blocked before its worker is ended, as in :func:`archive_task`. Reclaiming it first would put it back
+    in ``ready`` or ``review`` for the dispatcher to start again, and a card in ``review`` can't be blocked."""
+    row = conn.execute(
+        "SELECT status, claim_lock, worker_pid, worker_started_at FROM tasks WHERE id = ?", (task_id,),
+    ).fetchone()
+    if not row or not block_task(conn, task_id, reason=reason):
+        return False
+    if row["status"] == "running":
+        termination = _terminate_reclaimed_worker(
+            row["worker_pid"], row["claim_lock"], signal_fn=signal_fn, started_at=row["worker_started_at"])
+        with write_txn(conn):
+            _append_event(conn, task_id, "stop_worker_termination", termination)
+        # As in reclaim_task: a person stepped in, so the card gets a fresh retry budget.
+        _clear_failure_counter(conn, task_id)
+    return True
+
+
 def _route_block(
     kind: Optional[str], reason: Optional[str], source_status: str, *,
     prev_kind: Optional[str], prev_recurrences: int,
