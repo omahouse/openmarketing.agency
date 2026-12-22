@@ -580,6 +580,12 @@ export const publicationWidget: WidgetSource = {
   function campaignOf(pub) { return str(pub.campaignId) || str(input().campaign_id) || str(input().campaign); }
   function keyOf(pub) { return campaignOf(pub) + "/" + str(pub.id); }
   function ids(pub) { return { campaign_id: campaignOf(pub), publication_id: str(pub.id) }; }
+  /** Whether the chat edits the draft's words in place; a launch, listing, pull request or profile update it can't. */
+  function editsHere(pub) { return ["listing", "launch", "pull-request", "profile"].indexOf(shape(pub)) < 0; }
+  /** The draft's editor page in the Console (draftEditorPath), or "" when the Console's address is unknown. */
+  function editorLink(pub) {
+    return O.consoleLink("/campaigns/" + encodeURIComponent(campaignOf(pub)) + "/drafts/" + encodeURIComponent(str(pub.id)) + "?from=approvals");
+  }
   function note(key, text, tone) { notes[key] = { text: text, tone: tone }; }
   function current(pub) { return fresh[keyOf(pub)] || pub; }
 
@@ -950,9 +956,11 @@ export const publicationWidget: WidgetSource = {
     var status = str(pub.status), pending = status === "pending_approval";
     var form = formOf(key);
     var choosing = pending && pub.accountChoice === "choose" && list(pub.accountOptions).length > 0;
-    var editable = pending && O.canWrite() && ["listing", "launch", "pull-request", "profile"].indexOf(shape(pub)) < 0;
+    var editable = pending && O.canWrite() && editsHere(pub);
+    // A launch or listing is edited field by field, which the chat can't: Edit opens the Console's editor instead.
+    var elsewhere = pending && O.canWrite() && !editsHere(pub) ? editorLink(pub) : "";
     if (form.text === undefined || form.mode !== "edit") { form.text = str(c.text); form.title = c.title === undefined ? undefined : str(c.title); }
-    var editing = form.mode === "edit";
+    var editing = editable && form.mode === "edit";
     var refs = {};
     function dirty() { return form.text !== str(c.text) || (c.title !== undefined && form.title !== str(c.title)); }
     function refresh() {
@@ -992,6 +1000,8 @@ export const publicationWidget: WidgetSource = {
           onClick: function () { form.why = !form.why; O.render(); } }) : null,
         editable && !editing ? h("button", { type: "button", class: "cb wh q-cush", onClick: function () { openForm(pub, key, "edit"); } },
           [icon("pencil", 15, 2), "Edit"]) : null,
+        elsewhere ? h("button", { type: "button", class: "cb wh q-cush", onClick: function () { O.openLink(elsewhere); } },
+          [icon("pencil", 15, 2), "Edit in Console", icon("arrowUpRight", 13, 2)]) : null,
         approve
       ]);
     }
@@ -1211,7 +1221,10 @@ export const publicationWidget: WidgetSource = {
     var direct = state === "approval" && approvesOnCard(pub, now) && !(b && b.over);
     var buttons = [];
     if (state === "approval") {
-      buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", onClick: function () { opened[key] = true; openForm(pub, key, "edit"); } }));
+      // Words the chat edits in place open the review in edit mode; a launch or listing opens the Console's editor.
+      var editor = editsHere(pub) ? null : editorLink(pub);
+      if (editsHere(pub)) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", onClick: function () { opened[key] = true; openForm(pub, key, "edit"); } }));
+      else if (editor) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", onClick: function () { O.openLink(editor); } }));
       var approve = h("button", { type: "button", class: "apx-ink oma-write", text: "Approve", onClick: function () {
         if (direct) write(pub, approve, "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub)));
         else open();
