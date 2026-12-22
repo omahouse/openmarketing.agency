@@ -2398,6 +2398,10 @@ def run_job(
     from cron.scheduler_authority import job_executes_in_gateway
     from cron.scheduler_pregate import owner_prepared, pregate_and_submit
     if job_executes_in_gateway(job) and owner_execution is None:  # gates first: a suppressed tick admits nothing
+        from cron.scheduler_oma import result_before_admission
+        early = result_before_admission(job, _get_hermes_home(), SILENT_MARKER)
+        if early is not None:
+            return early
         return pregate_and_submit(job, extra_prompt=extra_prompt, cancel_event=cancel_event, execution_id=execution_id)
     job_id = job["id"]
     job_name = str(job.get("name") or job.get("prompt") or job_id or "cron job")

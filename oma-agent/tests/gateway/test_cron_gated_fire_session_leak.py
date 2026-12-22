@@ -623,3 +623,45 @@ def test_an_admitted_identity_is_never_gated_again(owner, monkeypatch):
     edited = owner_prepared(owner_run, dict(job, script='gate.py'), None)
     assert edited['monitor_ok'] and edited['prerun_script'] is None
     assert owner_prepared(owner_run, dict(job, monitor_script='other.py'), None)['monitor_ok'] is False
+
+
+def test_a_finished_run_leaves_the_gateways_memory_and_still_answers(owner, monkeypatch):
+    """Each fire is a conversation of its own that nobody views, so no viewer's close ever retired it: the gateway
+    kept every run, with its frozen policy, until it restarted."""
+    from gateway import session_cron, session_retirement
+    from gateway.config import Platform
+    from gateway.session_contract import SessionActor, SessionRef
+    from gateway.session_local_recovery import local_adapter_map
+    jobs = _jobs(owner.home)
+    monkeypatch.setattr(session_retirement, 'RESTORED_IDLE_S', 0.05)  # how long a finished run stays
+
+    async def probe():
+        _, authority, db = await _serve(owner.home)
+        try:
+            rows = [await _fire(owner, authority, db, jobs['real'], agent=True) for _ in range(3)]
+            sids = {row['target_session_id'] for row in rows}
+            policies = local_adapter_map(authority)[Platform.LOCAL].policies
+            await async_wait_until(lambda: not sids & set(authority.sessions), timeout=5, what='the runs to leave memory')
+            assert not sids & set(policies)
+            # One that somebody reads, or that is busy when its time comes, stays until that ends.
+            viewer = SessionActor('test-owner', authority.profile_id, frozenset(
+                {'session:read', 'session:operator'}), 'viewer')
+            read = rows[2]['target_session_id']
+            subscription = (await authority.attach(viewer, SessionRef(authority.profile_id, read))).subscription_id
+            await asyncio.sleep(0.2)
+            assert read in authority.sessions
+            live = authority.sessions[read]
+            async with live.mutation_lock:
+                await authority.detach(viewer, subscription)
+                await asyncio.sleep(0.2)
+                assert read in authority.sessions
+            await async_wait_until(lambda: read not in authority.sessions, timeout=5, what='the read run to leave memory')
+            receipt = dict(session_id=rows[0]['target_session_id'], admission_id=rows[0]['admission_id'])
+            state = await session_cron.operation(authority, 'status', receipt)
+            assert state['status'] == 'terminal' and state['result'][0] is True
+            assert policies[receipt['session_id']].source == 'cron'
+            await _retry(owner, authority, db, jobs['real'], rows[1])
+        finally:
+            _stop(authority, db)
+
+    asyncio.run(probe())

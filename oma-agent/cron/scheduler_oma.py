@@ -48,6 +48,18 @@ def _with_review_steps(job: dict, home: Path, extra_prompt: Optional[str]) -> Op
     return f"{extra_prompt}\n\n{steps}" if extra_prompt else steps
 
 
+def result_before_admission(job: dict, home: Path, silent: str) -> Optional[_RunResult]:
+    """The activity watchers' result, or None for a job the gateway has to run.
+
+    The watchers never reach a model and run every few minutes. Admitted to the gateway, each run would leave a
+    session row, a receipt and a route behind."""
+    from hermes_cli.oma_campaigns.watchers_cron import JOB_ID, run_scheduled
+
+    if job["id"] != JOB_ID:
+        return None
+    return run_scheduled(home, job, str(job.get("name") or JOB_ID), silent)
+
+
 def managed_job_result(job: dict, job_id: str, job_name: str, extra_prompt: Optional[str], cancel_event, home: Path,
                        silent: str) -> tuple[Optional[_RunResult], Optional[str]]:
     """``(early_result, extra_prompt)``: a result ends the fire here; otherwise the prompt continues."""
