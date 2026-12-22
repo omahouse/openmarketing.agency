@@ -1,8 +1,8 @@
 /** Maps the public auth and protected account endpoints to the identity services. */
 
-import { notFound } from "../common/api-error";
+import { apiError, notFound } from "../common/api-error";
 import { userRead } from "../common/serialize";
-import { empty, json, readJson, readText } from "../http";
+import { empty, fromAnotherSite, json, readJson, readText } from "../http";
 import { loadSettings } from "../settings";
 import { parseLoginForm } from "./auth-input";
 import { requireUser } from "./authenticate";
@@ -23,7 +23,12 @@ async function auth(request: Request, path: string): Promise<Response> {
   if (request.method !== "POST") throw notFound();
   switch (path) {
     case "register": {
-      if (!loadSettings().registrationEnabled) throw notFound();
+      const settings = loadSettings();
+      if (!settings.registrationEnabled) throw notFound();
+      // Before the owner registers, a page they visit could take the only account of a Console on their computer.
+      if (fromAnotherSite(request) && !settings.corsOrigins.includes(request.headers.get("origin") ?? "")) {
+        throw apiError(403, "Create the account from the Console.");
+      }
       const user = await registerUser(parseUserCreate(await readJson(request)));
       return json(userRead(user), 201);
     }
