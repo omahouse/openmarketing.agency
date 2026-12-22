@@ -25,7 +25,7 @@ test("a listing with fields shows as a product page: name, Visit, chips, About a
   assert.doesNotMatch(html, /Name: Adlume|<pre>/, "no raw lines");
 });
 
-test("on a board card a listing is a short tile: logo, name, the product's site, its pitch, a few chips; the page opens in full", () => {
+test("on a board card a listing is what its form gets: the product, its short fields, then its answers; the page opens in full", () => {
   const about = "Adlume finds the brands selling to your buyers and labels every ad's hook, offer and call to action. ".repeat(4);
   const text = ["Tool Name: Adlume", "Your Email: useadlume@gmail.com", "Tool Website: https://useadlume.website/",
     "Category: AI Marketing, Advertising, Competitor research, Copywriting", "Pricing Model: Freemium", `Description: ${about}`].join("\n");
@@ -33,13 +33,19 @@ test("on a board card a listing is a short tile: logo, name, the product's site,
     content: { text, media: [] } } as unknown as CampaignPublication;
   const tile = renderToStaticMarkup(createElement(NativePreview, { item, tile: true }));
   assert.match(tile, /<article class="np np-lt" aria-label="Listing on aitoolscapital\.com">/);
-  assert.match(tile, /<strong>Adlume<\/strong><span>useadlume\.website · Freemium<\/span>/, "the product's site and price, not the directory's form");
-  assert.match(tile, /class="np-lt-pitch">Adlume finds the brands/);
-  assert.match(tile, /<li>AI Marketing<\/li><li>Advertising<\/li><li>Competitor research<\/li><li data-more="">\+1<\/li>/, "three chips and +N");
-  assert.doesNotMatch(tile, /useadlume@gmail\.com|np-blog-bar|Visit|Your Name/, "no contact details, browser bar or Visit on the card");
-  // A listing with no description field reads its "why" rather than its logo's caption.
-  const kit = { ...item, content: { text: "Tool Name: Adlume\nLogo: Adlume logo from the listing kit\nWhy should we review it: Competitor ad research for small agencies.\nYour Name: Adlume Team", media: [] } } as unknown as CampaignPublication;
-  assert.match(renderToStaticMarkup(createElement(NativePreview, { item: kit, tile: true })), /class="np-lt-pitch">Competitor ad research for small agencies\.<\/p>/);
+  assert.match(tile, /<strong>Adlume<\/strong><span>useadlume\.website<\/span>/, "the product's site, not the directory's form");
+  assert.match(tile, /<dl class="np-lt-facts"><div><dt>Your Email<\/dt><dd>useadlume@gmail\.com<\/dd><\/div><div><dt>Pricing Model<\/dt><dd>Freemium<\/dd><\/div><\/dl>/,
+    "the short fields, in the form's order");
+  assert.match(tile, /<dl class="np-lt-answers"><div><dt>Category<\/dt>[^]*?<dt>Description<\/dt><dd>Adlume finds the brands/, "then the long ones");
+  assert.doesNotMatch(tile, /np-blog-bar|Visit|Tool Name/, "no browser bar or Visit on the card, and its name once");
+  // A question is a label too, and a picture's caption is left to the open view.
+  const kit = { ...item, content: { text: "Tool Name: Adlume\nLogo: Adlume logo from the listing kit\nWhy should we review it?: Competitor ad research for small agencies.\nYour Name: Adlume Team", media: [] } } as unknown as CampaignPublication;
+  const asked = renderToStaticMarkup(createElement(NativePreview, { item: kit, tile: true }));
+  assert.match(asked, /<dt>Why should we review it\?<\/dt><dd>Competitor ad research for small agencies\.<\/dd>/);
+  assert.doesNotMatch(asked, /listing kit/);
+  // Copy with no fields is shown as written.
+  const plain = { ...item, content: { title: "Adlume", text: "Competitor ad research.", media: [] } } as unknown as CampaignPublication;
+  assert.match(renderToStaticMarkup(createElement(NativePreview, { item: plain, tile: true })), /<p class="np-lt-text">Competitor ad research\.<\/p>/);
   assert.match(renderToStaticMarkup(createElement(NativePreview, { item })), /np-listing-page[^]*<span>useadlume\.website<\/span>[^]*>Visit/,
     "its full page where it opens, with the product's own site");
 });
@@ -63,6 +69,8 @@ test("labelled lines become a pitch, chip groups, fact tiles and a website", () 
     { label: "Product Type", value: "SaaS" }, { label: "Monetization", value: "Freemium" }, { label: "Pricing Model", value: "Free" },
     { label: "Status", value: "Preview" },
   ]);
+  assert.deepEqual(card.fields.map(({ label }) => label),
+    ["Categories", "Industries", "Use Case", "Product Type", "Monetization", "Pricing Model", "Status", "Note"], "every field but the name and the site, in order");
 });
 
 test("JSON fields read the same way, lists split into chips, and plain text stays plain", () => {

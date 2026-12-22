@@ -24,11 +24,13 @@ const questions: Partial<Record<CampaignPublication["status"], string>> = {
   failed: "Cancel this post? OMA stops trying to send it. You can put it back from History.",
 };
 
-export function DeletePublication({ campaignId, publication, className = "cb wh q-cush", verb = "Cancel", onDone, onError }: {
+export function DeletePublication({ campaignId, publication, className = "cb wh q-cush", verb = "Cancel", icon, onDone, onError }: {
   campaignId: string; publication: Pick<CampaignPublication, "id" | "revision" | "status" | "deliveryState">;
   className?: string;
   /** "Delete" for a draft still waiting in Approvals; "Cancel" for one already on its way. */
   verb?: "Cancel" | "Delete";
+  /** Only its icon, as on a card: the word is its label and its tooltip. */
+  icon?: boolean;
   onDone: (message: string) => void;
   /** Says why it couldn't be deleted, where the detail shows its other problems; an empty message clears it. */
   onError: (message: string) => void;
@@ -52,7 +54,9 @@ export function DeletePublication({ campaignId, publication, className = "cb wh 
     });
   }
 
+  const Mark = verb === "Delete" ? Trash2 : Ban;
+  if (icon) return <button type="button" className={className} disabled={busy} aria-label={verb} title={verb} onClick={remove}>
+    <Mark size={14} strokeWidth={1.7} aria-hidden="true" /></button>;
   return <button type="button" className={className} disabled={busy} onClick={remove}>
-    {verb === "Delete" ? <Trash2 size={15} aria-hidden="true" /> : <Ban size={15} aria-hidden="true" />}
-    {busy ? (verb === "Delete" ? "Deleting…" : "Cancelling…") : verb}</button>;
+    <Mark size={15} aria-hidden="true" />{busy ? (verb === "Delete" ? "Deleting…" : "Cancelling…") : verb}</button>;
 }

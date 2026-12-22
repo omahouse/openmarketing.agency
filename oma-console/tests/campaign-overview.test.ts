@@ -197,11 +197,11 @@ test("shows what needs the reviewer: missing tools, then one deck with the listi
   assert.doesNotMatch(render([asking("d-g2", "g2", ["Year founded"])]), />Later</, "with nothing after it, there is no Later");
 
   const drafts = render([blog, xReply, redditReply]);
-  assert.match(drafts, /<article class="apx-card" data-state="approval"[^>]*aria-label="Reddit · [^"]+"><header class="apx-meta">[^]*?<strong>Reddit<\/strong>[^]*?<span class="apx-where">Launch<\/span><span class="apx-status" data-state="approval"><i aria-hidden="true"><\/i>Needs approval<\/span><span class="cmp-pager">[^]*?<span>1 of 3<\/span>/,
+  assert.match(drafts, /<article class="apx-card" data-state="approval"[^>]*aria-label="Reddit · [^"]+"><header class="apx-meta">[^]*?<strong>Reddit<\/strong>[^]*?<span class="apx-where">Launch<\/span><span class="cmp-pager">[^]*?<span>1 of 3<\/span>[^]*?<button type="button" class="apx-expand"/,
     "the reply in r/selfhosted leads, on the same card as in Approvals, with the deck's pager in its head");
-  assert.match(drafts, /<div class="apx-preview">[^]*?aria-label="Preview on Reddit"/, "the post as its platform shows it, as on the Approvals board");
+  assert.match(drafts, /<div class="apx-preview" data-opens="true"[^]*?aria-label="Preview on Reddit"/, "the post as its platform shows it, as on the Approvals board");
   assert.doesNotMatch(drafts, /apx-glance|View in Approvals|Ask for changes/, "no separate compact card: a click opens it in Approvals");
-  assert.match(drafts, /<a class="apx-soft" href="\/campaigns\/launch\/drafts\/p-reddit">Edit<\/a>/,
+  assert.match(drafts, /<a class="apx-icon" aria-label="Edit" title="Edit" href="\/campaigns\/launch\/drafts\/p-reddit">/,
     "Edit opens the draft's own editor, which comes back to the campaign");
   assert.equal(drafts.match(/class="cmp-dlayer"/g)?.length, 2, "two more drafts stack under the card");
   assert.match(drafts, /<h2 id="cmp-activities-h">Activities<\/h2>[^]*?href="\/campaigns\/launch\?view=activity"[^>]*>See all</);
@@ -396,9 +396,9 @@ test("puts what waits on the reviewer first in the deck, each on the same card a
   const card = html.match(/<div class="cmp-deck">[^]*?<\/article>/)?.[0] ?? "";
   assert.match(card, /<article class="apx-card" data-state="blocked"[^>]*aria-label="Write the comparison page · Needs you">[^]*?<strong>Publisher<\/strong>[^]*?<span class="apx-status" data-state="blocked"><i aria-hidden="true"><\/i>Needs you<\/span><span class="cmp-pager">[^]*?<span>1 of 4<\/span>/,
     "what holds things up comes first: the task, then the held listing, the listing to check and the draft");
-  assert.match(card, /<div class="apx-task"><h3>Write the comparison page<\/h3><\/div><div class="apx-brief"><div class="doc-prose"><p>I need the brand&#x27;s pricing page URL/,
-    "its title, then its words as plain text, as in Approvals");
-  assert.match(card, /aria-label="Answers the agent offered"><button type="button" class="apx-choice">Use \/pricing<\/button><button type="button" class="apx-choice">Skip the comparison<\/button>/);
+  assert.match(card, /OMA needs an answer<\/p><h3>Write the comparison page<\/h3><div class="apx-brief"><div class="doc-prose"><p>I need the brand&#x27;s pricing page URL/,
+    "what OMA needs, its title, then its words, as in Approvals");
+  assert.match(card, /aria-label="Answers to pick"><button type="button" class="apx-choice" aria-pressed="false">Use \/pricing<\/button><button type="button" class="apx-choice" aria-pressed="false">Skip the comparison<\/button>/);
   assert.match(card, /placeholder="Or type your own answer…"/, "answered right on the card");
   assert.doesNotMatch(html, /cmp-bq|WAITING ON YOU|#fde4e4|>Blocked</, "no pink blocker card and no Blocked label");
   assert.match(html, /<h2 id="cmp-waiting-h" class="cmp-h2">Waiting for you<\/h2><span class="cmp-count">6<\/span><a class="cmp-see-all" href="\/approvals\?campaign=launch">See all/,

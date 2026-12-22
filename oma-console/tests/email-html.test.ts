@@ -52,6 +52,12 @@ test("draws an HTML newsletter in a frame where nothing runs, and lists it by it
   const markdown = renderToStaticMarkup(createElement(NativePreview, { item: newsletter("## Setup\n\nRun it **locally**.", "Local LLM") }));
   assert.doesNotMatch(markdown, /<iframe/);
   assert.match(markdown, /<strong>locally<\/strong>/);
+
+  // On a card, the opened email alone: no inbox around it, and no desktop and phone switch.
+  const tile = renderToStaticMarkup(createElement(NativePreview, { item: newsletter("Run it **locally**.", "Local LLM"), tile: true }));
+  assert.match(tile, /<h3>Local LLM<\/h3><span aria-hidden="true">Inbox<\/span>[^]*?<b>Presentation Pulse<\/b><br\/><span>to your subscribers<\/span>[^]*?<strong>locally<\/strong>/);
+  assert.doesNotMatch(tile, /np-inbox|Desktop/);
+  assert.match(renderToStaticMarkup(createElement(NativePreview, { item: newsletter(html, "Canva"), tile: true })), /<div class="np-mt-body" data-html="true"><iframe class="np-email-html"/);
 });
 
 const article = `<p>If you only know your U.S. half size, size down.</p>

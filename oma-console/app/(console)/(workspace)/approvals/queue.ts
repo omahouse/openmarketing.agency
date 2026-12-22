@@ -330,9 +330,10 @@ export function publicationWhen(item: CampaignPublication, now: number, issue = 
   const by = item.delivery === "person" ? time(item.postBy) : null;
   if (by !== null && !issue) return by > now ? `Post it by ${format(new Date(by))}` : "Its thread may have gone cold";
   const at = item.delivery === "person" ? null : time(item.scheduledAt);
-  if (at === null) return item.status === "pending_approval" ? "Goes out when you approve it" : "";
+  const shape = draftShape(item);
+  if (at === null) return item.status === "pending_approval" ? `${shape === "newsletter" || shape === "listing" ? "Sends" : "Goes out"} when you approve it` : "";
   if (at <= now && (issue || item.status === "pending_approval")) return `Was due ${format(new Date(at))}`;
-  return `${livePageEdit(item) ? "Changes the page" : "Goes live"} ${format(new Date(at))}`;
+  return `${livePageEdit(item) ? "Changes the page" : shape === "newsletter" ? "Sends" : "Goes live"} ${format(new Date(at))}`;
 }
 
 /** Markdown as plain words, for a card's one line: links keep their words, and marks go. */

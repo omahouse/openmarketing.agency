@@ -1,4 +1,4 @@
-/** Verifies Approvals: blockers up front in red, drafts drawn as their platforms show them, and a draft's own editor. */
+/** Verifies Approvals: what waits on the reviewer up front, drafts drawn as their platforms show them, and a draft's own editor. */
 
 import assert from "node:assert/strict";
 import Module, { createRequire } from "node:module";
@@ -44,8 +44,11 @@ const { CampaignOverviewPanel } = require("../components/campaign-overview.tsx")
 const { videoShape } = require("../components/native/parts.tsx") as typeof import("../components/native/parts");
 const { hiddenParts, kitText, previewTexts } = require("../app/(console)/(workspace)/approvals/task-previews.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/task-previews");
-const { clipsOnCard } = require("../app/(console)/(workspace)/approvals/post-card.tsx") as
-  typeof import("../app/(console)/(workspace)/approvals/post-card");
+const { askHeading } = require("../app/(console)/(workspace)/approvals/task-answer.tsx") as
+  typeof import("../app/(console)/(workspace)/approvals/task-answer");
+const { cutsOnCard } = require("../components/post-shell.tsx") as typeof import("../components/post-shell");
+const { longWords, taskLink } = require("../app/(console)/(workspace)/approvals/task-panel.tsx") as
+  typeof import("../app/(console)/(workspace)/approvals/task-panel");
 
 /** The panes refresh the page after an action, so they render inside the app router. */
 function render(element: ReactElement) {
@@ -107,14 +110,14 @@ test("a blocked task's card reads its words as its review does, offers the files
   assert.match(card, /<a href="https:\/\/example\.com\/p\/1"[^>]*>the post<\/a>/);
   assert.match(card, /<strong>Unapprove<\/strong>/);
   assert.doesNotMatch(card, /\*\*|\]\(/, "no raw Markdown left");
-  assert.match(card, /<button type="button" class="apx-viewall"><svg[^]*?<\/svg>View all<small>2 files<\/small><\/button>/,
-    "View all says what else the open view holds");
+  assert.match(card, /<button type="button" class="apx-need-row"><svg[^]*?<\/svg><span>2 files<\/span>/, "one row says what else the open view holds");
   assert.doesNotMatch(card, /apx-files|download="/, "no downloads on the card: they're in its open view");
-  assert.match(card, /<form class="bqf" data-compact="true">[^]*?The files it asks for[^]*?Add files/, "an upload box right on the card");
+  assert.match(card, /<form class="bqf" id="([^"]+)" data-compact="">[^]*?The files it asks for[^]*?Add files[^]*?<\/form>[^]*<footer class="apx-foot">[^]*?>Skip<\/button><button type="submit" form="\1" class="apx-ink">Send answers<\/button>/,
+    "an upload box right on the card, sent from the card's foot");
   assert.doesNotMatch(card, />(Answer|Open)<\/button>/, "the answer box is the action: no button opens a sheet to answer in");
 });
 
-test("a task's card shows the start of long words, three files and +N, and View all says what else it holds", () => {
+test("a task's card shows the start of long words and one row for its files, and its open view holds them all", () => {
   const kit: TaskPreview = { campaign: "launch", name: "product-hunt-profile", title: "Product Hunt profile", version: 1,
     open: "/previews/launch/product-hunt-profile?version=1", files: [],
     pictures: ["slide-01.png", "slide-02.png", "thumbnail.png"].map((name) => ({ name, url: `/api/previews/launch/product-hunt-profile/1/${name}` })),
@@ -129,18 +132,21 @@ test("a task's card shows the start of long words, three files and +N, and View 
 
   const long = "Set up your Product Hunt profile with the images in the kit, then reply here so OMA closes this card.\n\n"
     + "1. Open your profile.\n2. Upload the logo.\n3. Paste the headline.\n4. Paste the about text.";
-  assert.equal(clipsOnCard(long), true);
-  assert.equal(clipsOnCard("Which logo should the launch post use?"), false);
+  assert.equal(longWords(long), true);
+  assert.equal(longWords("Which logo should the launch post use?"), false);
   const task: BlockedTask = { ...blockedTask("t7", "2035-01-01T06:00:00+00:00", []), title: "Set up your Product Hunt profile",
     summary: long, previews: [kit] };
   assert.deepEqual(hiddenParts(task), ["Profile kit", "4 files"]);
   const board = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } }));
   const card = board.match(/<article class="apx-card"[^]*?<\/article>/)?.[0] ?? "";
   assert.match(card, /class="apx-brief" data-clip="true"/, "long words fade out on the card");
-  assert.match(card, />View all<small>Profile kit · 4 files<\/small>/);
+  assert.match(card, /<button type="button" class="apx-need-row"><svg[^]*?<\/svg><span>Profile kit · 4 files<\/span>/);
+  assert.doesNotMatch(card, />See more</, "the row opens the same view, so there is no second way to it");
   assert.doesNotMatch(card, /download="|apx-files/, "the card says what's there; the files download in its open view");
-  // A step the person does themselves ends "reply here": "Done" is one click, beside "Skip it".
-  assert.match(card, /aria-label="Quick replies"><button type="button" class="apx-choice" data-quick="">Done<\/button><button type="button" class="apx-choice" data-quick="">Skip it<\/button>/);
+  // A step the person does themselves ends "reply here": "Done" is there to pick, and Skip is in the foot.
+  assert.match(card, /<p class="apx-need-tag"><i aria-hidden="true"><\/i>OMA needs you<\/p>/);
+  assert.match(card, /aria-label="Answers to pick"><button type="button" class="apx-choice" aria-pressed="false">Done<\/button><\/div>/);
+  assert.match(card, /<button type="button" class="apx-soft">Skip<\/button><button type="submit" form="[^"]+" class="apx-ink" disabled="">Send answer<\/button>/);
   assert.match(card, /placeholder="Or type your own answer…"/);
 
   // Opened, it holds the whole kit: each field to copy, each picture to download, and its words as a text file.
@@ -153,14 +159,53 @@ test("a task's card shows the start of long words, three files and +N, and View 
   assert.match(view, /aria-label="Quick replies"[^]*>Done<\/button>/, "the same quick replies in the open view");
 });
 
-test("puts blockers on the board as red cards, oldest first, and answers a task with the answers its agent offered", () => {
+test("a card is cut only when its post hides more than a little, and opens in full from its icon", () => {
+  assert.equal(cutsOnCard(481), false);
+  assert.equal(cutsOnCard(521), false, "40 pixels aren't worth hiding: it is shown whole");
+  assert.equal(cutsOnCard(522), true);
+  assert.equal(cutsOnCard(470, 423), true, "a card with a note under its post has less room for the post");
+
+  const post = publication("w1", "pending_approval", "One good jacket.", { platform: "x", rationale: "It answers what buyers ask most." });
+  const card = render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Launch", skipped: 0, items: [post] }] }))
+    .match(/<article class="apx-card"[^]*<\/footer>/)?.[0] ?? "";
+  assert.match(card, /<header class="apx-meta">[^]*?<button type="button" class="apx-expand" aria-label="Open in full"[^]*?<\/header>/);
+  assert.match(card, /^<article class="apx-card" data-state="approval"[^>]*aria-label="X · [^"]*Needs approval"/, "its state is in its label");
+  assert.doesNotMatch(card, /apx-status|It answers what buyers ask most/, "no chip for what the whole page is for, and why OMA wrote it is in the open view");
+  assert.match(card, /<button type="button" class="apx-icon" aria-label="Delete" title="Delete">[^]*?<a class="apx-icon" aria-label="Edit" title="Edit"[^]*?>Approve<\/button>/,
+    "Delete and Edit are icons with their words as labels");
+});
+
+test("a task's box says whether OMA needs an answer or a hand, and links the one page it is about", () => {
+  const ask = (options: string[], extra: Partial<BlockedTask> = {}) => ({ ...blockedTask("t9", "2035-01-01T06:00:00+00:00", options), ...extra });
+  const html = (task: BlockedTask) => render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } })).match(/<article class="apx-card"[^]*<\/footer>/)?.[0] ?? "";
+  assert.equal(askHeading(ask(["Missa", "Someone else"])), "OMA needs an answer");
+  assert.equal(askHeading(ask(["I merged it on GitHub", "I will not merge it"])), "OMA needs you", "answers in their own voice say what they did");
+  assert.equal(askHeading(ask([], { summary: "Add the badge, then reply here." })), "OMA needs you");
+  assert.equal(askHeading(ask([], { stopped: true })), "OMA paused this");
+
+  assert.match(html(ask(["Missa", "Someone else"])), />Skip<\/button><button type="submit"/, "a question can be skipped");
+  assert.doesNotMatch(html(ask(["I merged it on GitHub", "I will not merge it"])), />Skip<\/button>/, "a step has its own way out");
+  assert.doesNotMatch(html(ask(["Use /pricing", "Skip the comparison"])), />Skip<\/button>/, "and so has a question that offers one");
+
+  const pull = "https://github.com/acme/site/pull/15";
+  assert.equal(taskLink({ summary: "Review it and merge it.", details: `Merge ${pull}.` })?.href, pull, "without the full stop after it");
+  assert.equal(taskLink({ summary: `See ${pull} and https://acme.com/a` }), null, "two pages: neither is the one it is about");
+  assert.equal(taskLink({ summary: "See https://oma.example/previews/launch/kit?version=1" }), null, "OMA's own previews show in the open view");
+  assert.match(html(ask([], { summary: `Merge ${pull}` })), /<a class="apx-need-row" href="https:\/\/github\.com\/acme\/site\/pull\/15"[^]*?<span>github\.com\/acme\/site\/pull\/15<\/span>/);
+
+  const step = { ...ask([]), browserStep: { reason: "Solve the check.", url: "https://acme.com", askedAt: "2035-01-01T06:00:00+00:00" } } as unknown as BlockedTask;
+  assert.match(html(step), />Open browser<\/button>/, "a step in the publisher's browser opens it");
+  assert.doesNotMatch(html(step), /apx-say|Send answer/, "rather than asking for words");
+});
+
+test("puts blockers on the board as warm cards, oldest first, and answers a task with the answers its agent offered", () => {
   const groups = [{ id: "launch", name: "Product Launch", skipped: 0, items: [xReply, failedPost, publication("p0", "published", "Already live")] }];
   const blocked = { items: [blockedTask("t1", "2035-01-01T06:00:00+00:00", ["Use the blue logo", "Use the green logo"])], more: 0 };
   const board = render(createElement(ApprovalQueue, { groups, blocked }));
   assert.match(board, /<h1><svg[^]*?<\/svg>Approvals<\/h1><p>Posts and replies OMA drafted\. Nothing goes out until you say so\.<\/p>/);
   assert.match(board, /aria-selected="true">Posts<em>2<\/em><\/button><button[^>]*aria-selected="false">Replies<em>1<\/em>/,
     "the reply waits on its own tab");
-  assert.match(board, />All 2<\/button>[^]*>Needs approval 0<\/button>[^]*>Waiting for you 2<\/button>/);
+  assert.match(board, />All<em>2<\/em><\/button>[^]*>Needs approval<em>0<\/em><\/button>[^]*>Waiting for you<em>2<\/em><\/button>/);
   assert.doesNotMatch(board, /Already live/, "what went out waits on nobody");
   assert.equal(board.match(/class="apx-card" data-state="blocked"/g)?.length, 2, "each waits on the reviewer");
   assert.equal(board.match(/<span class="apx-status" data-state="blocked"><i aria-hidden="true"><\/i>Needs you<\/span>/g)?.length, 2,
@@ -170,13 +215,13 @@ test("puts blockers on the board as red cards, oldest first, and answers a task 
   assert.doesNotMatch(board, />Answer<\/button>/, "a task answered on its card has no button that opens a sheet to answer in");
   assert.doesNotMatch(board, /role="dialog"/, "nothing opens until the reviewer picks it");
   // The card takes the answer itself: the offered answers as buttons, then a field for the person's own.
-  assert.match(board, new RegExp(/<div class="apx-answer"><div class="apx-choices" role="group" aria-label="Answers the agent offered">/.source
-    + /<button type="button" class="apx-choice">Use the blue logo<\/button><button type="button" class="apx-choice">Use the green logo<\/button>/.source));
-  assert.match(board, /<form class="apx-say">[^]*?placeholder="Or type your own answer…"[^]*?aria-label="Send the answer" disabled=""/);
+  assert.match(board, new RegExp(/<div class="apx-answer"><div class="apx-choices" role="group" aria-label="Answers to pick">/.source
+    + /<button type="button" class="apx-choice" aria-pressed="false">Use the blue logo<\/button><button type="button" class="apx-choice" aria-pressed="false">Use the green logo<\/button>/.source));
+  assert.match(board, /<form id="([^"]+)">[^]*?class="apx-say"[^>]*placeholder="Or type your own answer…"[^]*?<button type="submit" form="\1" class="apx-ink" disabled="">Send answer<\/button>/,
+    "Send answer waits until there is one");
   const open = render(createElement(ApprovalQueue, { groups: [], blocked: { more: 0, items: [blockedTask("t4", "2035-01-01T06:00:00+00:00", [])] } }));
-  assert.match(open, /aria-label="Quick replies"><button type="button" class="apx-choice" data-quick="">Skip it<\/button><\/div>/,
-    "a question with no answers offered gets the replies people give most, and a field");
-  assert.match(open, /placeholder="Or type your own answer…"/);
+  assert.match(open, /placeholder="Type your answer…"[^]*?<button type="button" class="apx-soft">Skip<\/button>/,
+    "a question with no answers offered gets a field, and a way to carry on without one");
   assert.doesNotMatch(open, />Done<\/button>/, "Done only where the task asks the person to do something and reply");
 
   // The task opened from its link: its question, and each answer as a card to choose.
@@ -215,7 +260,7 @@ test("puts blockers on the board as red cards, oldest first, and answers a task 
   assert.match(paused, /<pre>[^<]*Last error:\npid 29627 exited with code 130/, "and only in the technical details");
 
   const more = render(createElement(ApprovalQueue, { groups: [], blocked: { ...blocked, more: 2 } }));
-  assert.match(more, />Waiting for you 3<\/button>/);
+  assert.match(more, />Waiting for you<em>3<\/em><\/button>/);
   assert.match(more, /2 more tasks need you\. Answer these first and the rest show up here\./);
 
   // Clicking a card opens it in full over the board; a card has no button that hands it to the chat.
@@ -350,7 +395,7 @@ test("asks for what a held publication needs: answers, a browser step, a passwor
     groups: [{ id: "seo", name: "Listings", skipped: 0, items: [item] }], initial: { campaignId: "seo", publicationId: item.id } }));
 
   const questions = open({ ...listing, needsInput: { message: "Tracxn needs the founding date.", questions: ["Founding date (month and year)"] } });
-  assert.match(questions, /aria-selected="true">Waiting for you 1<\/button>/);
+  assert.match(questions, /aria-selected="true">Waiting for you<em>1<\/em><\/button>/);
   assert.match(questions, /has questions about your brand<\/h2>/);
   assert.match(questions, /<label[^>]*>Founding date \(month and year\)<\/label>/);
   assert.match(questions, /name="operation" value="answer"/);

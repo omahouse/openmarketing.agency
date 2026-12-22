@@ -1,13 +1,13 @@
 /**
- * The finished work a blocked task hands the reviewer: on its card, only what its open view holds ("View all · Profile
- * kit · 8 files"); in that view, a profile kit per platform, each field with a Copy button, its words as a text file and
- * each picture with a download, or another preview's pictures and files.
+ * The finished work a blocked task hands the reviewer: on its card, only what there is ("Profile kit · 8 files"); in its
+ * open view, a profile kit per platform, each field with a Copy button, its words as a text file and each picture with a
+ * download, or another preview's pictures and files.
  */
 
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Check, Copy, Download, Maximize2 } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Download } from "lucide-react";
 
 import { PlatformMark } from "@/components/native-preview";
 import { platformName } from "@/lib/publication-labels";
@@ -96,14 +96,6 @@ export function hiddenParts(task: BlockedTask) {
     kit && (kit.kitTitle ?? "Profile kit"),
     files > 0 && `${files} ${files === 1 ? "file" : "files"}`,
   ].filter((part): part is string => Boolean(part));
-}
-
-/** Under a task's words on its card: "View all" when the card leaves something out, and what, if words can't hint at it. */
-export function CardMore({ task, clipped, onOpen }: { task: BlockedTask; clipped: boolean; onOpen: () => void }) {
-  const parts = hiddenParts(task);
-  if (!clipped && !task.details && !parts.length) return null;
-  return <button type="button" className="apx-viewall" onClick={onOpen}>
-    <Maximize2 size={12} strokeWidth={2.2} aria-hidden="true" />View all{parts.length > 0 && <small>{parts.join(" · ")}</small>}</button>;
 }
 
 export function TaskPreviews({ previews }: { previews: TaskPreview[] }) {

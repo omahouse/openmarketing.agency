@@ -22,8 +22,8 @@ export function BlockQuestionsForm({ questions, busy, onSend, compact }: {
   busy: boolean;
   /** Sends the answer text; true once it reached the agent. */
   onSend: (body: string, skipped: boolean) => Promise<boolean>;
-  /** On an Approvals card: small fields and pill buttons, in the card's own look. */
-  compact?: boolean;
+  /** On a card: small fields in the card's own look. The card's foot has the buttons, and sends the form by this id. */
+  compact?: string;
 }) {
   const id = useId();
   const [values, setValues] = useState<string[]>(() => questions.map(() => ""));
@@ -106,7 +106,7 @@ export function BlockQuestionsForm({ questions, busy, onSend, compact }: {
       // A card that asks only for the settings is answered by saving them.
       if (questions.length === 1) void onSend(formAnswer(questions, [answer]), false);
     }} />)}
-  <form className="bqf" data-compact={compact || undefined} onSubmit={(event) => {
+  <form className="bqf" id={compact} data-compact={compact ? "" : undefined} onSubmit={(event) => {
     event.preventDefault();
     const found = uploading ? "Wait until the files finish uploading."
       : picked.flat().some(({ state }) => state === "failed") ? "Remove the files that didn’t upload, or try them again."
@@ -183,12 +183,10 @@ export function BlockQuestionsForm({ questions, busy, onSend, compact }: {
               disabled={busy} onChange={(event) => set(index, event.target.value)} />}
     </div>)}
     {problem && <p className="ds-problem" role="alert">{problem}</p>}
-    <div className="bqf-acts">
+    {!compact && <div className="bqf-acts">
       <button type="button" className="bqf-skip" disabled={busy} onClick={() => void onSend(skippedForm, true)}>Skip this time</button>
-      {compact
-        ? <button type="submit" className="bqf-send" disabled={busy}>{busy ? "Sending…" : uploading ? "Uploading…" : "Send answers"}</button>
-        : <Cushion type="submit" tone="navy" disabled={busy}>
-          <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Sending…" : uploading ? "Uploading…" : "Send answers"}</Cushion>}
-    </div>
+      <Cushion type="submit" tone="navy" disabled={busy}>
+        <Check size={16} strokeWidth={2.8} aria-hidden="true" />{busy ? "Sending…" : uploading ? "Uploading…" : "Send answers"}</Cushion>
+    </div>}
   </form></>;
 }

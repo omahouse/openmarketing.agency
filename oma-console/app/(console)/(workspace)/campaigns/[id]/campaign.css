@@ -389,10 +389,9 @@ a.cmp-tile:hover { border-color: #dedad3; }
 .cmp-dq-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .cmp-dq-actions > span { color: var(--ds-muted); font-size: 12.5px; font-weight: 600; }
 
-/* The deck: the open card on top, the next one tilted out from under it, as a stack of posts. */
-.cmp-deck { position: relative; }
-/* The cards still to come lie flat under the open one, their edges peeking out below it: a neat stack, not a fan. */
-.cmp-deck { padding-bottom: 14px; }
+/* The deck: the open card on top. The cards still to come lie flat under it, their edges peeking out below: a neat stack,
+   not a fan. */
+.cmp-deck { position: relative; padding-bottom: 14px; }
 .cmp-dlayer {
   position: absolute; inset: 7px 10px 7px; border: 1px solid #ece9e4; border-radius: 12px; background: #f7f5f1;
 }

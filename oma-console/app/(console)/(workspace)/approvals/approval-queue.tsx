@@ -1,9 +1,8 @@
 /**
  * Approvals: everything that waits on the reviewer, as the design draws it. Posts are cards, each drawn the way its
  * platform will show it, under "All", "Needs approval" and "Waiting for you"; replies are rows of the comment and OMA's
- * answer, on their own tab, with a busy post's replies folded together. Clicking a card opens it in full, centred over
- * the board, with what moves it on; "Ask OMA" on a card opens it in the chat beside the page. With nothing waiting,
- * it shows what went out today and what comes next.
+ * answer, on their own tab, with a busy post's replies folded together. A card opens in full, centred over the board,
+ * with what moves it on. With nothing waiting, it shows what went out today and what comes next.
  */
 
 "use client";
@@ -289,8 +288,8 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
         <div className="apx-toolbar">
           <div className="apx-tabs" role="tablist" aria-label={section === "posts" ? "Filter posts" : "Filter replies"}>
             {section === "posts" ? tabs.map(({ id, label, count }) => <button key={id} type="button" role="tab" aria-selected={tab === id}
-              data-empty={count === 0 || undefined} onClick={() => setTab(id)}>{label} {count}</button>)
-              : <button type="button" role="tab" aria-selected="true">All {replyRows.length}</button>}
+              data-empty={count === 0 || undefined} onClick={() => setTab(id)}>{label}<em>{count}</em></button>)
+              : <button type="button" role="tab" aria-selected="true">All<em>{replyRows.length}</em></button>}
           </div>
           <div className="apx-tools">
             {campaigns.length > 1 && <span className="apx-campaign">

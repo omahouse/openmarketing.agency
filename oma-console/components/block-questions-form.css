@@ -29,7 +29,8 @@
 .bqf-file button { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--ds-muted); cursor: pointer; }
 .bqf-file button:hover:not(:disabled) { background: var(--ds-well-deep); color: var(--ds-ink); }
 
-/* The questions form on a card: a small label and hint, white fields like the answer box, and small pill buttons. */
+/* The questions form on a card: a small label and hint, and white fields like the answer line. Its buttons are in the
+   card's foot. */
 .bqf[data-compact] { gap: 10px; margin: 0; }
 .bqf[data-compact] .bqf-q { gap: 4px; }
 .bqf[data-compact] .bqf-q > label { color: #14232e; font-size: 13px; font-weight: 600; line-height: 18px; }
@@ -49,15 +50,6 @@
 .bqf[data-compact] .bqf-drop { padding: 8px 10px; border-width: 1px; border-radius: 10px; }
 .bqf[data-compact] .bqf-note { font-size: 12px; }
 .bqf[data-compact] .bqf-file { font-size: 12px; }
-.bqf[data-compact] .bqf-acts { align-items: center; gap: 12px; }
-.bqf[data-compact] .bqf-skip { color: #6b7680; font-size: 12px; font-weight: 600; }
-.bqf[data-compact] .bqf-skip:hover { color: #14232e; text-decoration: none; }
-.bqf-send {
-  padding: 6px 12px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #45423f 0%, #262422 55%, #151413 100%);
-  color: #fff; font: inherit; font-size: 12px; font-weight: 600; line-height: normal; cursor: pointer;
-}
-.bqf-send:hover { filter: brightness(1.15); }
-.bqf-send:disabled { cursor: default; opacity: 0.55; filter: none; }
 
 /* An app_settings question: the app's own settings form inside the card, saved on the host. */
 .bqf-app { padding: 14px 16px; border: 1.5px solid var(--ds-edge); border-radius: 14px; background: var(--ds-panel); }

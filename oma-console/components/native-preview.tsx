@@ -9,15 +9,15 @@
 
 import type { ReactNode } from "react";
 
-import { LaunchPreview } from "@/components/launch-preview";
+import { LaunchPreview, ProductHuntTile } from "@/components/launch-preview";
 import { blogs, docsPage, draftShape, newsletters, threadParts } from "@/lib/draft-identity";
 import { FeedLook } from "./native/feeds";
 import { InstagramLook } from "./native/instagram";
 import { MicroblogLook } from "./native/microblog";
 import { PageEditLook } from "./native/page-edit";
 import { livePageEdit } from "@/lib/page-edit";
-import { BlogLook, EmailLook, GenericLook, ListingLook, ListingTile, PinterestLook, ProfileLook, ReviewReplyLook } from "./native/pages";
-import { PullRequestLook } from "./native/pull-request";
+import { BlogLook, EmailLook, EmailTile, GenericLook, ListingLook, ListingTile, PinterestLook, ProfileLook, ReviewReplyLook } from "./native/pages";
+import { PullRequestLook, PullRequestTile } from "./native/pull-request";
 import { linkPattern, type DraftEdit, type Item, type PickedSlide } from "./native/parts";
 import { RedditLook } from "./native/reddit";
 import { ChatLook, HackerNewsLook } from "./native/talk";
@@ -89,11 +89,17 @@ export function editsInPlace(item: Pick<Item, "platform" | "kind">) {
 /**
  * The draft the way it will look where it goes out. With `edit`, its words can be clicked and changed; `full` draws
  * the platform's own bars around it, as the draft editor does; `slide` opens a carousel on the slide the editor picked.
- * `tile` is for a card on a board: a listing there is a short tile, not the directory's whole page.
+ * `tile` is for a card on a board: a page of its own (a listing, an email, a pull request, a Product Hunt launch) is
+ * drawn there as its short version, not whole.
  */
 export function NativePreview({ item, edit, full, slide, tile }: { item: Item; edit?: DraftEdit; full?: boolean; slide?: PickedSlide; tile?: boolean }) {
   const kind = previewKind(item);
-  if (tile && kind === "listing" && item.kind !== "product-launch") return <ListingTile item={item} />;
+  if (tile) {
+    if (item.kind === "product-launch" && item.platform === "product-hunt") return <ProductHuntTile item={item} />;
+    if (kind === "listing" && item.kind !== "product-launch") return <ListingTile item={item} />;
+    if (kind === "pull-request") return <PullRequestTile item={item} />;
+    if (kind === "email") return <EmailTile item={item} />;
+  }
   if (item.kind === "product-launch") return <LaunchPreview item={item} />;
   if (kind === "listing") return <ListingLook item={item} />;
   if (kind === "pull-request") return <PullRequestLook item={item} />;

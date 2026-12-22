@@ -26,33 +26,39 @@
 .apx-all:hover:not(:disabled) { filter: drop-shadow(0 3px 4px #1f334038) brightness(1.15); }
 .apx-all:disabled { cursor: progress; opacity: 0.7; }
 
-/* Posts or Replies: a warm well with the chosen one raised in white. */
-.apx-switch {
-  display: inline-flex; align-self: flex-start; gap: 2px; margin-top: 30px; padding: 3px; border-radius: 12px; background: #f4f2ee;
-  box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
-}
+/* Posts or Replies: the page's two halves, the chosen one underlined. */
+.apx-switch { display: flex; margin-top: 22px; border-bottom: 1px solid #ece9e4; }
 .apx-switch button {
-  display: inline-flex; align-items: center; gap: 8px; height: 29px; padding: 0 14px; border: 0; border-radius: 10px; background: none;
-  color: #6e6e74; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent;
+  background: none; color: #6e6e74; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
 }
-.apx-switch button em { padding: 1px 7px; border-radius: 999px; background: #e8e5df; color: #6b7680; font-size: 11px; font-style: normal; font-weight: 600; }
-.apx-switch button[aria-selected="true"] { background: #fff; color: #18181b; box-shadow: 0 1px 2px #1b1b220f, 0 2px 6px #1b1b2214; }
-.apx-switch button[aria-selected="true"] em { background: #14232e; color: #fff; }
+.apx-switch button em { color: #848e95; font-size: 12px; font-style: normal; font-weight: 600; }
+.apx-switch button[aria-selected="true"] { border-bottom-color: #14232e; color: #14232e; }
+.apx-switch button:hover { color: #14232e; }
 
 .apx-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 30px; }
-.apx-switch + .apx-toolbar { margin-top: 32px; }
-.apx-tabs { display: flex; }
-.apx-tabs button {
-  height: 40px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: #6e6e74; font: inherit;
-  font-size: 14px; font-weight: 500; cursor: pointer;
+.apx-switch + .apx-toolbar { margin-top: 20px; }
+/* Which cards to show: a warm well with the chosen one raised in white, each with its count. */
+.apx-tabs {
+  display: inline-flex; gap: 2px; padding: 4px; border-radius: 14px; background: #f4f2ee;
+  box-shadow: inset 0 -1px 1px #ffffffcc, inset 0 0 1px #3d33240f, inset 0 2px 5px #3d33241f;
 }
-.apx-tabs button[aria-selected="true"] { border-bottom-color: #276392; color: #18181b; }
+.apx-tabs button {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border: 0; border-radius: 10px; background: none;
+  color: #5d6870; font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.apx-tabs button em { padding: 1px 6px; border-radius: 999px; background: #e9e5de; font-size: 11px; font-style: normal; font-weight: 600; line-height: 14px; }
+.apx-tabs button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px #1a1a2114; color: #14232e; font-weight: 600; }
+.apx-tabs button[aria-selected="true"] em { background: #14232e; color: #fff; }
 .apx-tabs button[data-empty]:not([aria-selected="true"]) { opacity: 0.6; }
-.apx-tabs button:hover { color: #18181b; }
-.apx-tabs button:focus-visible { outline: 2px solid #276392; outline-offset: -2px; border-radius: 6px; }
+.apx-tabs button:hover { color: #14232e; }
+:is(.apx-tabs, .apx-switch) button:focus-visible { outline: 2px solid #276392; outline-offset: -2px; }
 .apx-tools { display: flex; align-items: center; gap: 16px; }
 /* The campaign filter: its name and a chevron, with the native select laid over them to choose. */
-.apx-campaign { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; color: #14232e; font-size: 13px; font-weight: 500; }
+.apx-campaign {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; background: #fff;
+  color: #14232e; font-size: 12px; font-weight: 500;
+}
 .apx-campaign > span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .apx-campaign select { position: absolute; inset: 0; width: 100%; opacity: 0; font: inherit; cursor: pointer; }
 .apx-campaign > svg:last-child { color: #6b7680; }
@@ -69,11 +75,11 @@
 .apx-hint { margin: 12px 0 0; color: #9aa3aa; font-size: 12.5px; }
 .apx-older { align-self: flex-start; margin-top: 16px; text-decoration: none; }
 
-/* Posts: two columns of short cards; the card itself (and how a long one fades) is in components/post-card.css. */
-.apx-grid { margin-top: 17px; columns: 2; column-gap: 17px; }
-.apx-grid > .apx-card { margin-bottom: 17px; }
+/* Posts: two columns of cards. The card itself, and how a long one ends, is in components/post-card.css: the campaign
+   page and the chat draw the same one. */
+.apx-grid { margin-top: 16px; columns: 2; column-gap: 16px; }
+.apx-grid > .apx-card { margin-bottom: 16px; }
 @container (max-width: 700px) { .apx-grid { columns: 1; } }
-/* The post card itself lives in components/post-card.css: the campaign page and the chat draw the same one. */
 
 /* Replies: the comment, OMA's answer under it, and Edit and Approve at the right. */
 .apx-replies { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
@@ -256,6 +262,8 @@
   .apx-page { padding: 28px 18px 56px; }
   .apx-search { width: 100%; }
   .apx-tools { flex-wrap: wrap; width: 100%; }
+  .apx-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .apx-tabs button { padding: 0 9px; }
   .apx-drawer { --apx-top: 8px; width: calc(100vw - 16px); border-radius: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {

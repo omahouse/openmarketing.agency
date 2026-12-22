@@ -135,6 +135,29 @@ export function EmailLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   </div>;
 }
 
+/** A newsletter as a card on a board: the email opened in an inbox, without the inbox itself and the phone view. */
+export function EmailTile({ item }: { item: Item }) {
+  const now = useNow();
+  const { name } = who(item);
+  const from = [item.account.handle, item.account.id].find((value) => /^[^@\s]+@[^@\s]+$/.test(value ?? ""));
+  const list = item.account.displayName || item.account.id;
+  const at = sendAt(item, now);
+  const text = item.content.text;
+  return (
+    <article className="np np-mt" aria-label="Preview as an email">
+      <header className="np-mt-subject"><h3>{item.content.title?.trim() || "(no subject)"}</h3><span aria-hidden="true">Inbox</span></header>
+      <div className="np-mt-from">
+        <Face item={item} size={32} />
+        <p><b>{name}</b>{from && <span> &lt;{from}&gt;</span>}<br /><span>to {list && list !== name ? list : "your subscribers"}</span></p>
+        {at && <time dateTime={at.toISOString()} suppressHydrationWarning>
+          {at.toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "")}</time>}
+      </div>
+      <div className="np-mt-body" data-html={isHtmlEmail(text) || undefined}>
+        {isHtmlEmail(text) ? <EmailFrame html={text} phone={false} /> : markdown(text)}</div>
+    </article>
+  );
+}
+
 /** A blog article's page fields (slug, description, byline…): the publisher sets them on the post, so they show
  * beside the article, never inside it. A live page's field shows its value now when it changes. */
 function PageDetails({ fields }: { fields: PageField[] }) {
@@ -308,14 +331,12 @@ export function ListingLook({ item }: { item: Item }) {
   </>);
 }
 
-/** Fields about the person sending or the files attached, which say nothing about the product on a card. */
-const offCard = /logo|icon|image|screenshot|banner|media|e-?mail|contact|your name|full name|phone|password|submitter|founder|twitter|linkedin/i;
-/** Fields that say what the product is, best first, for a card's two lines when the listing has no tagline. */
-const pitchLike = [/tagline|one.?liner|short/i, /desc|about|summary|overview|what/i, /why|special|unique/i];
+/** A field that hands over a picture. Its link says nothing on a card: the logo shows, and the open view has the rest. */
+const pictureField = /logo|icon|image|screenshot|banner|thumbnail|media/i;
 
 /**
- * A listing as a card on a board, the way a store shows a search result: its logo, its name, its site and price, two
- * lines of what it is and its first categories. The directory's full page, with every field sent, is its open view.
+ * A listing as a card on a board: the product, then every field the directory's form gets, in its order. Short ones sit
+ * in two columns, and each longer one reads as a question with its answer. The directory's full page is its open view.
  */
 export function ListingTile({ item }: { item: Item }) {
   const card = item.kind === "directory-listing" ? listingCard(item.content.text) : null;
@@ -324,28 +345,27 @@ export function ListingTile({ item }: { item: Item }) {
   const site = card?.website ?? card?.facts.find(({ value }) => /^https?:\/\/\S+$/.test(value))?.value ?? item.target?.url;
   const logo = logoOf(item);
   const [from, to] = tintOf(name);
-  const about = card?.more.filter(({ label }) => !offCard.test(label)) ?? [];
-  const pitch = card ? card.pitch[0] ?? pitchLike.map((like) => about.find(({ label }) => like.test(label))).find(Boolean)?.value
-    ?? about[0]?.value ?? "" : item.content.text;
-  const price = card?.facts.find(({ label }) => /pric|monetiz|cost|plan/i.test(label))?.value;
-  const chips = card ? [...new Map(card.groups.flatMap(({ values }) => values).map((value) => [value.toLowerCase(), value])).values()] : [];
+  const isShort = ({ value }: { value: string }) => value.length <= 40 && !value.includes("\n");
+  const isPicture = ({ label, value }: { label: string; value: string }) => pictureField.test(label) && (/^https?:\/\/\S+$/.test(value) || isShort({ value }));
+  const fields = card?.fields.filter((field) => field.value !== site && !isPicture(field)) ?? [];
+  const facts = fields.filter(isShort);
+  const answers = fields.filter((field) => !isShort(field));
   return (
     <article className="np np-lt" aria-label={`Listing on ${platformName(item.platform)}`}>
       <header className="np-lt-head">
-        <span className="np-lt-logo" style={{ background: logo ? "#fff" : `linear-gradient(135deg, ${from}, ${to})` }} aria-hidden="true">
+        <span className="np-lt-logo" style={{ background: logo ? "#f3f7ff" : `linear-gradient(135deg, ${from}, ${to})` }} aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {logo ? <img src={logo.url} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase()}
         </span>
-        <div className="np-lt-name">
-          <strong>{name}</strong>
-          <span>{[site && host(site), price].filter(Boolean).join(" · ")}</span>
-        </div>
+        <div className="np-lt-name"><strong>{name}</strong>{site && <span>{host(site)}</span>}</div>
       </header>
-      {pitch && <p className="np-lt-pitch">{pitch}</p>}
-      {chips.length > 0 && <ul className="np-lt-chips" aria-label="Categories">
-        {chips.slice(0, 3).map((chip) => <li key={chip}>{chip}</li>)}
-        {chips.length > 3 && <li data-more="">+{chips.length - 3}</li>}
-      </ul>}
+      {facts.length > 0 && <dl className="np-lt-facts">
+        {facts.map(({ label, value }, index) => <div key={`${index}-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>}
+      {answers.length > 0 && <dl className="np-lt-answers">
+        {answers.map(({ label, value }, index) => <div key={`${index}-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>}
+      {!card && item.content.text && <p className="np-lt-text">{item.content.text}</p>}
     </article>
   );
 }

@@ -5,7 +5,7 @@
  */
 
 import type { ReactNode } from "react";
-import { Bookmark, CalendarDays, Check, ImageIcon, Link2, Pin, Plus, Share, Triangle, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, Bookmark, CalendarDays, Check, ImageIcon, Link2, Pin, Play, Plus, Share, Triangle, TriangleAlert } from "lucide-react";
 
 import { ExpandPreview } from "@/components/expand-preview";
 import { platformName } from "@/lib/publication-labels";
@@ -293,6 +293,57 @@ function launchProblems(item: Item, data: Data, platform: string) {
   });
 }
 
+function Problems({ problems }: { problems: string[] }) {
+  if (!problems.length) return null;
+  return <ul className="np-ph-problems" aria-label="Fix before approving">
+    {problems.map((problem) => <li key={problem}><TriangleAlert size={14} aria-hidden="true" />{problem}</li>)}
+  </ul>;
+}
+
+/**
+ * A Product Hunt launch as a card on a board: the top of its launch page at the card's width, with the film, the first
+ * pictures, the description, its tags and the maker's first comment. The whole page is its open view.
+ */
+export function ProductHuntTile({ item }: { item: Item }) {
+  const data = launchFields(item) ?? {};
+  const productName = item.content.title || "Your product";
+  const logo = httpsImage(data.thumbnail_url);
+  const film = youtubeId(data.video_url);
+  const pictures = list(data.gallery_urls).map(httpsImage).filter(Boolean);
+  const maker = item.account.displayName || item.account.handle || "You";
+  const comment = text(data.first_comment);
+  const topics = list(data.topics);
+  return (
+    <article className="np np-pht" aria-label="Product Hunt launch, as it will look">
+      <Problems problems={launchProblems(item, data, item.platform)} />
+      <header className="np-pht-head">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <span className="np-pht-logo">{logo ? <img src={logo} alt="" referrerPolicy="no-referrer" /> : <ImageIcon size={18} aria-hidden="true" />}</span>
+        <div><h3>{productName}</h3><p>{text(data.tagline)}</p></div>
+      </header>
+      <div className="np-pht-acts" aria-hidden="true"><span>Visit website<ArrowUpRight size={12} strokeWidth={2} /></span>
+        <span data-up=""><Triangle size={9} fill="currentColor" />Upvote</span></div>
+      <nav className="np-pht-tabs" aria-hidden="true"><span data-on="">Overview</span><span>Launches</span><span>Reviews</span><span>Team</span></nav>
+      {film && <div className="np-pht-film">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`https://i.ytimg.com/vi/${film}/hqdefault.jpg`} alt={`${productName} launch film`} referrerPolicy="no-referrer" />
+        <span aria-hidden="true"><Play size={16} fill="currentColor" /></span></div>}
+      {pictures.length > 0 && <ul className="np-pht-gallery" aria-label="Gallery">
+        {pictures.slice(0, 3).map((src, index) => <li key={src}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={`Gallery image ${index + 1}`} referrerPolicy="no-referrer" />
+          {index === 2 && pictures.length > 3 && <span aria-hidden="true">+{pictures.length - 3}</span>}</li>)}
+      </ul>}
+      {text(data.description) && <p className="np-pht-text">{text(data.description)}</p>}
+      {topics.length > 0 && <ul className="np-pht-tags" aria-label="Launch tags">{topics.map((topic) => <li key={topic}>{topic}</li>)}</ul>}
+      {comment && <section className="np-pht-comment" aria-label="Your first comment">
+        <span aria-hidden="true">{maker.slice(0, 1).toUpperCase()}</span>
+        <div><p><b>{maker}</b><em>Maker</em></p><p className="np-pht-text">{comment}</p></div>
+      </section>}
+    </article>
+  );
+}
+
 /**
  * A Product Hunt launch drawn as its launch page: the header with the logo, name and tagline, the description, the
  * gallery with the film first, pricing and launch tags, and the maker's pinned first comment, with the sidebar. A bar on
@@ -315,9 +366,7 @@ function ProductHuntPage({ item, full }: { item: Item; full?: boolean }) {
       {!full && <div className="np-ph-bar">
         <ExpandPreview title={`${productName} on Product Hunt`}><ProductHuntPage item={item} full /></ExpandPreview>
       </div>}
-      {problems.length > 0 && <ul className="np-ph-problems" aria-label="Fix before approving">
-        {problems.map((problem) => <li key={problem}><TriangleAlert size={14} aria-hidden="true" />{problem}</li>)}
-      </ul>}
+      <Problems problems={problems} />
       <div className="np-ph-page">
         <div className="np-ph-main">
           <header className="np-ph-head">

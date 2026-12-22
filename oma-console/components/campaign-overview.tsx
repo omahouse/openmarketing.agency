@@ -340,7 +340,7 @@ function WaitingDeck({ campaignId, campaignName, blockers, issues, ask, items, p
   const pager = <DeckPager position={index + 1} total={cards.length} onMove={(step) => setSelected(cards[index + step]?.id ?? current.id)} />;
   return (
     <div className="cmp-deck">
-      {/* The cards still to come lie under this one, the next tilted out from behind it. */}
+      {/* The cards still to come lie flat under this one, their edges showing below it. */}
       {left > 1 && <span aria-hidden="true" className="cmp-dlayer" data-depth="2" />}
       {left > 0 && <span aria-hidden="true" className="cmp-dlayer" data-depth="1" />}
       {current.kind === "listing"

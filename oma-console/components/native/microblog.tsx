@@ -60,6 +60,7 @@ export function MicroblogLook({ item, edit }: { item: Item; edit?: DraftEdit }) 
         <div className="np-mb-body">
           <div className="np-mb-who"><strong>{name}</strong>{handle && <span> @{handle}</span>}
             <span> · {target ? "your reply" : parts.length > 1 ? `${index + 1}/${parts.length}` : "now"}</span></div>
+          {(app === "x" || app === "threads") && <MoreHorizontal size={16} aria-hidden="true" className="np-mb-more" />}
           {replying && index === 0 && app !== "threads" && <span className="np-mb-replying">Replying to <span className="np-link">{replying}</span></span>}
           <Words className="np-mb-text" value={part} label={parts.length > 1 ? `post ${index + 1} of the thread` : target ? "the reply" : "the post"}
             edit={edit && { setText: (value) => setPart(index, value) }} />
