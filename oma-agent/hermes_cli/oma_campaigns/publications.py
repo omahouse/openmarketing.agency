@@ -1085,8 +1085,9 @@ def unapprove_publication(home: Path, campaign_id: str, publication_id: str, rev
             card = board_conn.execute("SELECT status FROM tasks WHERE id = ?", (row["task_id"],)).fetchone()
             if card is not None and card[0] == "running":
                 raise PublicationError(409, "This publication is already going out, so its approval can't be undone.")
-            if card is not None and card[0] not in ("done", "archived") \
-                    and not kanban_db.archive_idle_publication_task(board_conn, row["task_id"]):
+            if card is not None and card[0] in ("done", "archived"):
+                kanban_db.free_publication_key(board_conn, row["task_id"])
+            elif card is not None and not kanban_db.archive_idle_publication_task(board_conn, row["task_id"]):
                 raise PublicationError(409, "This publication is already going out, so its approval can't be undone.")
         conn.execute("UPDATE publications SET status = 'pending_approval', approved_by = NULL, approved_at = NULL, "
                      "task_id = NULL, claim_token = NULL, result = NULL, delivery_attempts = 0, retry_reason = NULL, "
@@ -1179,6 +1180,8 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
                 card = kanban_db.get_task(board, row["task_id"])
                 if card and card.status not in ("done", "archived"):
                     kanban_db.archive_task(board, row["task_id"])
+                if card:  # Put back and approved again, the same revision queues a fresh card.
+                    kanban_db.free_publication_key(board, row["task_id"])
         skipped = _view(row) if reason or owner_skip else None
         words = owner_skip.words() if owner_skip else reason.strip() if reason else None
         saved = {key: row[key] for key in row.keys() if key != "draft"}
@@ -1209,7 +1212,7 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
     """Put back a publication a person rejected or cancelled. It waits for approval again (a draft stays a draft), with
     the revision it had when it stopped, and its next release time is the one it had; a time that passed means it
     goes out once approved, as for any late draft."""
-    directory, _config = _campaign(home, campaign_id)
+    directory, config = _campaign(home, campaign_id)
     if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
         raise PublicationError(422, "A valid approver is required.")
     if not campaign_data_exists(directory):
@@ -1222,6 +1225,10 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
         if conn.execute("SELECT 1 FROM publications WHERE id = ?", (publication_id,)).fetchone():
             raise PublicationError(409, "This post is in the campaign already.")
         saved, at = json.loads(stop["publication"]), _now()
+        if saved.get("task_id") and config.get("kanban_board"):
+            # OMA versions that stopped a publication without freeing its card's key left the key on that card.
+            with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=config["kanban_board"]) as board:
+                kanban_db.free_publication_key(board, saved["task_id"])
         columns = [entry[1] for entry in conn.execute("PRAGMA table_info(publications)") if entry[1] != "seq"]
         values = {**saved, **_RESTORE_CLEARS, "id": publication_id, "revision": stop["revision"],
                   "status": "draft" if stop["status"] == "draft" else "pending_approval", "updated_at": at,

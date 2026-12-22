@@ -4004,6 +4004,20 @@ def archive_idle_publication_task(conn: sqlite3.Connection, task_id: str) -> boo
         return True
 
 
+def free_publication_key(conn: sqlite3.Connection, task_id: str) -> None:
+    """Free the key of a closed publication card its publication no longer uses, so approving the same revision again
+    queues a fresh card instead of finding this one, which never runs again."""
+    with write_txn(conn, allow_nested=True):
+        conn.execute(
+            """
+            UPDATE tasks SET idempotency_key = idempotency_key || ':undone:' || lower(hex(randomblob(4)))
+             WHERE id = ? AND created_by = 'oma-publications' AND status IN ('done', 'archived')
+               AND idempotency_key NOT LIKE '%:undone:%'
+            """,
+            (task_id,),
+        )
+
+
 # --- Worker context builder (what a spawned worker sees) ---
 
 def build_worker_context(conn: sqlite3.Connection, task_id: str) -> str:
