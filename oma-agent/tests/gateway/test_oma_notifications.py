@@ -1497,3 +1497,31 @@ async def test_a_spending_limit_that_lasts_for_days_is_told_once(workspace, monk
 
     assert await alerts_after("completed") == 2
     assert await alerts_after("rate_limited") == 4, "work succeeded in between: a new episode is told again"
+
+
+@pytest.mark.asyncio
+async def test_alerts_wait_for_the_end_of_the_owners_night_and_none_is_lost(workspace, monkeypatch):
+    from datetime import datetime
+
+    from hermes_cli.oma_workspace import preferences
+
+    home, _, _ = workspace
+    configure(home)
+    clock = ["23:00"]
+    monkeypatch.setattr(preferences, "owner_now",
+                        lambda _home: datetime.fromisoformat(f"2035-01-02T{clock[0]}:00+01:00"))
+    send = AsyncMock(return_value=SendResult(success=True, message_id="m1"))
+    runner = SimpleNamespace(
+        config=GatewayConfig(platforms={Platform.TELEGRAM: PlatformConfig(enabled=True)}),
+        adapters={Platform.TELEGRAM: SimpleNamespace(send=send)},
+        _thread_metadata_for_target=lambda *_args, **_kwargs: None,
+    )
+    notifications = OmaNotifications(home)
+    await notifications.tick(runner)
+    assert {call.args[0] for call in send.await_args_list} == {"-100123456789"}  # the team's group
+    preferences.set_muted(home, "questions", True)
+    clock[0] = "10:00"
+    await notifications.tick(runner)
+    private = [call.args[1] for call in send.await_args_list if call.args[0] == USER]
+    assert len(private) == 1 and "needs approval" in private[0]
+    assert len(read_attention(home, "blocker")[0]) == 1  # a muted question still waits in OMA

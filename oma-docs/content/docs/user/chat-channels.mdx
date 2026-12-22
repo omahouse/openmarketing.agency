@@ -114,6 +114,18 @@ To act by command, the chat must be set up as an alert destination with `allow_a
 - `/blockers show <board/task>` shows the full reason and comments for a blocked task.
 - `/blockers reply <board/task> <message>` adds your answer to a blocked task.
 
+## Change how OMA talks to you
+
+Tell OMA in the chat, in your own words. OMA saves it and confirms it in one line. For example:
+
+- "Nothing before 9 in the morning" sets your quiet hours. Alerts wait until they end, and no alert is lost.
+- "Stop telling me about launches" keeps a topic out of your chats. You can do this for drafts, questions, problems or launches, and for one campaign only.
+- "Keep it shorter" is saved as a note that OMA follows in new chats too.
+
+Ask "What are my preferences?" to see them, or ask OMA to forget one. Everything that stays out of the chat is still in the Console.
+
+Quiet hours are 21:00 to 10:00 until you change them. They start to work when your time zone is saved under **Settings**, and only in your private chats. OMA still tells you at once when your AI model limit is reached, or when a Console chat waits for your answer.
+
 ## Send alerts to another chat
 
 By default, alerts go to your own chat on each connected channel. To send them to another chat, such as a team group, edit `.oma/agent/config.yaml` in your OMA folder:

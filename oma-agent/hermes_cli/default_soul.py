@@ -66,6 +66,7 @@ _PREVIOUS_OMA_SOUL_SHA256 = frozenset({
     "61d703d67cfa902a1775c28c7d7db2699b4794055114833747acecaeb06b01e1",  # before Console-only checks
     "bdecbe2032d6968cb2f8be65553ba6e699a463f2126e017670294273693c465e",  # before "waits for your approval"
     "bbf40f82b2272a6449781dcd7a5c70300a779ddb5916b8d5062a50a58bc35069",  # before the Tasks page went away
+    "e9b85175260843aff89ce95b69a2bc90800b9cc12a798f6f3ab15f9854dd6620",  # before the owner's preferences
 })
 
 # Auto-seeded SOUL.md content that carries zero user intent, so a matching file is safe to upgrade
