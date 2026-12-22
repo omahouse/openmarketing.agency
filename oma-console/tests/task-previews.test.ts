@@ -53,7 +53,7 @@ test("reads a profile kit per platform, with copyable fields and its pictures as
           editedBy: "", files: files.map((path) => ({ path, size: 10, editable: false })) };
       }
       if (url.pathname === "/workspace/previews/social/profile-kit/2/files/kit.json") {
-        return { mediaType: "application/json", content: Buffer.from(JSON.stringify(kit)).toString("base64") };
+        return { mediaType: "application/json", size: 10, content: Buffer.from(JSON.stringify(kit)).toString("base64") };
       }
       throw new real.WorkspaceRequestError(404, "Not found.");
     },
@@ -118,7 +118,7 @@ test("reads a kit that names itself, such as reply notes, with each item's link 
           editedBy: "", files: files.map((path) => ({ path, size: 10, editable: false })) };
       }
       if (url.pathname === "/workspace/previews/launch/ph-reply-notes/4/files/kit.json") {
-        return { mediaType: "application/json", content: Buffer.from(JSON.stringify(kit)).toString("base64") };
+        return { mediaType: "application/json", size: 10, content: Buffer.from(JSON.stringify(kit)).toString("base64") };
       }
       throw new real.WorkspaceRequestError(404, "Not found.");
     },

@@ -1,11 +1,16 @@
 """Static previews: published once per version, listed newest first, and read back without leaving the folder."""
 
+from base64 import b64decode
+from hashlib import sha256
 import json
 import os
+from threading import Thread
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 import pytest
 
-from hermes_cli.oma_workspace import previews
+from hermes_cli.oma_workspace import previews, server
 
 
 @pytest.fixture
@@ -124,3 +129,57 @@ def test_deleting_the_last_versions_one_by_one_keeps_the_highest_number(home, tm
         previews.delete(home / "oma", "newsletter", "issue-template", version)
     assert previews.list_previews(home / "oma") == []
     assert previews.publish("newsletter", "issue-template", site)["version"] == 4
+
+
+def test_a_large_file_is_read_in_parts_that_make_up_the_file(home, tmp_path, monkeypatch):
+    monkeypatch.setattr(previews, "PART_SIZE", 4)
+    video = tmp_path / "film.mp4"
+    video.write_bytes(b"0123456789")
+    previews.publish("social", "film", video)
+    root = home / "oma"
+
+    parts = [previews.read_preview_part(root, "social", "film", 1, "film.mp4", offset, 100) for offset in (0, 4, 8, 12)]
+    assert [content for content, _, _ in parts] == [b"0123", b"4567", b"89", b""]
+    assert {(media, size) for _, media, size in parts} == {("video/mp4", 10)}
+    assert previews.read_preview_part(root, "social", "film", 1, "film.mp4", 2, 3)[0] == b"234"
+    assert previews.preview_file_digest(root, "social", "film", 1, "film.mp4") == (sha256(b"0123456789").hexdigest(), "video/mp4")
+    for path in ("../film.mp4", "preview.json", "other.mp4"):
+        with pytest.raises(previews.PreviewError):
+            previews.read_preview_part(root, "social", "film", 1, path)
+
+
+def test_a_video_far_over_the_old_limit_publishes_and_one_over_100_mb_names_the_limit(home, tmp_path):
+    video = tmp_path / "film.mp4"
+    with open(video, "wb") as handle:
+        handle.truncate(100 * 1024 * 1024)
+    assert previews.publish("social", "film", video)["version"] == 1
+    assert previews.read_preview_part(home / "oma", "social", "film", 1, "film.mp4", 100 * 1024 * 1024 - 1)[0] == b"\0"
+    with open(video, "ab") as handle:
+        handle.write(b"x")
+    with pytest.raises(previews.PreviewError, match="film.mp4 is larger than 100 MB"):
+        previews.publish("social", "film", video)
+
+
+def test_the_console_asks_for_a_file_part_by_part(home, tmp_path, monkeypatch):
+    monkeypatch.setattr(previews, "PART_SIZE", 4)
+    video = tmp_path / "film one.mp4"
+    video.write_bytes(b"0123456789")
+    previews.publish("social", "film", video)
+    key = "a" * 64
+
+    def get(query):
+        url = f"http://127.0.0.1:{http.server_address[1]}/workspace/previews/social/film/1/files/film%20one.mp4{query}"
+        with urlopen(Request(url, headers={"Authorization": f"Bearer {key}"}), timeout=5) as response:
+            answer = json.load(response)
+        assert (answer["mediaType"], answer["size"]) == ("video/mp4", 10)
+        return b64decode(answer["content"])
+
+    with server.WorkspaceHTTPServer(("127.0.0.1", 0), home / "oma", key) as http:
+        Thread(target=http.serve_forever, daemon=True).start()
+        try:
+            assert [get(f"?offset={offset}&length=4") for offset in (0, 4, 8)] == [b"0123", b"4567", b"89"]
+            assert get("") == b"0123", "without a range it is the first part"
+            with pytest.raises(HTTPError, match="404"):
+                get("?offset=-1&length=4")
+        finally:
+            http.shutdown()

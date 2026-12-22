@@ -14,7 +14,10 @@ Agents publish with ``hermes --run-module hermes_cli.oma_workspace.previews publ
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
+from hashlib import sha256
 import json
 import mimetypes
 import os
@@ -24,14 +27,16 @@ import shutil
 import stat
 import sys
 from secrets import token_hex
+from typing import BinaryIO
 
 from hermes_constants import get_default_hermes_root, get_hermes_home
 from utils.files import atomic_write_text
 
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MAX_FILES = 500
-MAX_FILE_SIZE = 10 * 1024 * 1024  # Fits one Console workspace response once base64-encoded.
-MAX_TOTAL_SIZE = 50 * 1024 * 1024
+MAX_FILE_SIZE = 100 * 1024 * 1024
+MAX_TOTAL_SIZE = 200 * 1024 * 1024
+PART_SIZE = 4 * 1024 * 1024  # One part of a file: base64-encoded it stays well below the Console's 16 MB response limit.
 MAX_VERSIONS = 200
 HIGHEST = ".highest-versions"  # In a campaign's folder: the highest deleted version of each asset.
 META = "preview.json"
@@ -119,8 +124,10 @@ def publish(campaign: str, name: str, source: Path, *, title: str = "", entry: s
     if source.is_file() and not source.is_symlink():
         entry = source.name
         files = [(source.name, source, source.stat().st_size)]
-        if file_parts(entry) is None or files[0][2] > MAX_FILE_SIZE:
+        if file_parts(entry) is None:
             raise PreviewError(422, "This file can't be published as a preview.")
+        if files[0][2] > MAX_FILE_SIZE:
+            raise PreviewError(422, f"{entry} is larger than {MAX_FILE_SIZE // 1024 // 1024} MB.")
     elif source.is_dir() and not source.is_symlink():
         files = _collect(source)
     else:
@@ -193,8 +200,9 @@ def list_previews(root: Path, campaign: str | None = None) -> list[dict]:
     return result
 
 
-def read_preview_file(root: Path, campaign: str, name: str, version: int, path: str) -> tuple[bytes, str]:
-    """One file of a published version, read without following symlinks, with its media type."""
+@contextmanager
+def _open_preview_file(root: Path, campaign: str, name: str, version: int, path: str) -> Iterator[tuple[BinaryIO, int]]:
+    """One file of a published version and its size, opened without following symlinks."""
     missing = PreviewError(404, "This preview file is not available.")
     parts = file_parts(path)
     if not valid_slug(campaign) or not valid_slug(name) or not isinstance(version, int) or version < 1 or not parts:
@@ -214,16 +222,43 @@ def read_preview_file(root: Path, campaign: str, name: str, version: int, path: 
             info = os.fstat(handle.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_FILE_SIZE:
                 raise missing
-            content = handle.read(MAX_FILE_SIZE + 1)
+            yield handle, info.st_size
     except OSError:
         raise missing from None
     finally:
         for fd in reversed(fds):
             os.close(fd)
-    media = mimetypes.guess_type(parts[-1])[0] or "application/octet-stream"
+
+
+def media_type(path: str) -> str:
+    media = mimetypes.guess_type(path)[0] or "application/octet-stream"
     if media.startswith("text/") or media in {"application/javascript", "application/json", "image/svg+xml"}:
         media += "; charset=utf-8"
-    return content, media
+    return media
+
+
+def read_preview_file(root: Path, campaign: str, name: str, version: int, path: str) -> tuple[bytes, str]:
+    """One whole file of a published version, with its media type."""
+    with _open_preview_file(root, campaign, name, version, path) as (handle, size):
+        return handle.read(size), media_type(path)
+
+
+def read_preview_part(root: Path, campaign: str, name: str, version: int, path: str, offset: int = 0,
+                      length: int = PART_SIZE) -> tuple[bytes, str, int]:
+    """Up to ``PART_SIZE`` bytes of a file from ``offset``, with its media type and full size. A published version
+    never changes, so parts read one after another make up the file. Past its end a part is empty."""
+    with _open_preview_file(root, campaign, name, version, path) as (handle, size):
+        handle.seek(offset)
+        return handle.read(min(length, PART_SIZE)), media_type(path), size
+
+
+def preview_file_digest(root: Path, campaign: str, name: str, version: int, path: str) -> tuple[str, str]:
+    """A file's SHA-256 and media type, without holding the whole file in memory."""
+    digest = sha256()
+    with _open_preview_file(root, campaign, name, version, path) as (handle, _):
+        while part := handle.read(PART_SIZE):
+            digest.update(part)
+    return digest.hexdigest(), media_type(path)
 
 
 _EDITABLE = {"application/javascript", "application/json", "image/svg+xml", "application/xml"}

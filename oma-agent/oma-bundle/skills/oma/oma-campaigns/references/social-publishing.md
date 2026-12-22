@@ -66,7 +66,7 @@ If the command fails because Composio isn't connected, finish with `error` and `
 On LinkedIn, a carousel is a PDF document: LinkedIn shows it one page at a time with a page counter, and readers swipe through it. Make one when the point reads well as steps, a list or a short story.
 
 1. **Design the pages** as pictures of one size, 1080 × 1350 (4:5) or 1080 × 1080: a hook page, one idea per page in large type, and a last page with the brand and what to do next. Most carousels have 5 to 12 pages.
-2. **Make the PDF** from those pictures in page order, in `terminal` (for example with Pillow: `first.save("carousel.pdf", save_all=True, append_images=rest)`). LinkedIn takes up to 300 pages and 100 MB; a preview file holds at most 10 MB.
+2. **Make the PDF** from those pictures in page order, in `terminal` (for example with Pillow: `first.save("carousel.pdf", save_all=True, append_images=rest)`). LinkedIn takes up to 300 pages and 100 MB; a preview file also holds at most 100 MB.
 3. **Publish one preview** with the PDF and the page pictures beside it: `carousel.pdf`, `01.jpg`, `02.jpg` and so on.
 4. **Save the post** with one `document` item for the PDF, with its `title` (LinkedIn shows it on the document) and `alt_text`, then one `image` item with `role: page` per page, in page order:
 

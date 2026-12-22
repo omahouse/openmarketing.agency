@@ -26,7 +26,7 @@ import {
 import { listWorkspacePublications, loadAgentWorkspace, publicationRevision, WorkspaceRequestError } from "../../agent-workspace";
 import { loadAsset, loadAssetLibrary } from "../../asset-library";
 import { readBlockedTask, type BlockedTask } from "../../blocked-tasks";
-import { findPreview, loadPreviewFile, previewFileUrl, previewSandbox, previewToken, validPreviewName } from "../../previews";
+import { findPreview, loadPreviewPart, previewFileUrl, previewSandbox, previewToken, validPreviewName } from "../../previews";
 import {
   answerWorkspaceTask, listWorkspaceTasks, operateWorkspaceTask, postTaskComment, readTaskRun, readTaskRuns, readWorkspaceTask,
   type TaskOperation,
@@ -1029,10 +1029,11 @@ const readPreviewFile = defineTool({
     if (!preview) throw new McpToolError("This preview is not available.");
     const shown = preview.versions.find((item) => item.version === input.version) ?? preview.versions[0];
     const path = input.path || shown.entry;
-    const file = await loadPreviewFile(input.campaign, input.name, shown.version, path);
+    // One part is more than this tool returns of any file.
+    const file = await loadPreviewPart(input.campaign, input.name, shown.version, path);
     if (!file) throw new McpToolError("This preview file is not available.");
     return { campaign: input.campaign, name: input.name, version: shown.version, path, mediaType: file.mediaType,
-      size: file.content.byteLength, ...fileOut(file.content, file.mediaType, input.include_binary) };
+      size: file.size, ...fileOut(Buffer.from(file.content), file.mediaType, input.include_binary) };
   },
 });
 
