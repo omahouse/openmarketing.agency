@@ -6,7 +6,11 @@
  *
  * It is on by default and the reader is told once, with a way to turn it off that stays off in this browser. Do Not
  * Track is respected. Every event carries `oma_surface: "docs"`; the cookie is shared with openmarketing.agency, so a
- * visitor who came from the landing page is one person in PostHog. No session recording, no surveys, no extra scripts.
+ * visitor who came from the landing page is one person in PostHog.
+ *
+ * Visits are also recorded (clicks, scrolling and the page as shown, with every field masked) while Session replay is on
+ * in the PostHog project. The recorder is part of this site and loads once the page is idle. No surveys, no feature
+ * flags, no scripts from elsewhere.
  */
 
 import { useEffect, useState } from 'react';
@@ -36,16 +40,32 @@ function analytics(): Promise<PostHog> | undefined {
       capture_dead_clicks: false,
       capture_heatmaps: false,
       capture_exceptions: false,
-      disable_session_recording: true,
+      capture_performance: false,
+      disable_session_recording: true, // until the recorder is here
+      session_recording: { maskAllInputs: true, recordHeaders: false, recordBody: false },
+      enable_recording_console_log: false,
       disable_surveys: true,
       disable_external_dependency_loading: true,
-      advanced_disable_flags: true,
+      advanced_disable_feature_flags: true,
       respect_dnt: true,
     });
     posthog.register({ oma_surface: 'docs', oma_environment: local ? 'development' : 'production' });
+    if (!local) whenIdle(() => void record(posthog).catch(() => {}));
     return posthog;
   });
   return client;
+}
+
+function whenIdle(run: () => void) {
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 5_000 });
+  else setTimeout(run, 2_000);
+}
+
+/** Starts the recorder. PostHog's own rules still apply: nothing is recorded after "Turn off" or with Do Not Track. */
+async function record(posthog: PostHog) {
+  if (posthog.has_opted_out_capturing()) return;
+  await import('posthog-js/dist/posthog-recorder');
+  posthog.set_config({ disable_session_recording: false });
 }
 
 function choose(on: boolean) {
@@ -77,7 +97,7 @@ export function Analytics() {
       className="fixed bottom-4 left-4 z-50 flex w-[min(380px,calc(100%-2rem))] flex-col gap-3 rounded-2xl border border-fd-border bg-fd-card p-4 text-fd-card-foreground shadow-lg"
     >
       <p className="text-sm text-fd-muted-foreground">
-        We count visits to these docs anonymously to see which pages help. No ads, no tracking across other sites.{' '}
+        We count and record visits to these docs anonymously, never what you type, to see which pages help. No ads, no tracking across other sites.{' '}
         <a className="underline" href="/docs/user/privacy">How it works</a>
       </p>
       <div className="flex items-center justify-end gap-3">

@@ -3,7 +3,7 @@ title: Privacy and product analytics
 description: What anonymous usage data OMA sends to help improve it, what it never sends, and how to turn it off.
 ---
 
-OMA sends anonymous **product analytics** to the OMA team: which features run, how campaigns move from created to published, and where setup fails. It never sends your content. It is on by default, and you can turn it off at any time.
+OMA sends anonymous **product analytics** to the OMA team: which features run, how campaigns move from created to published, where setup fails and where OMA itself breaks. It never sends your content. It is on by default, and you can turn it off at any time.
 
 ## What OMA counts
 
@@ -24,6 +24,10 @@ A name is sent only when it is public: a tool, app or play that ships with OMA, 
 
 Every event from one installation carries the same random **installation ID**, so the team can follow one installation from install to its first published post. It isn't linked to your name or email.
 
+When something breaks in the Console, the CLI or your agents, OMA sends an **error report**: the kind of error (such as `TypeError`), where in OMA's own code it happened, and the page or command. The error's message stays with you, because it can quote your content.
+
+After a post is published, Home asks you once how well OMA is working for you. If you pick a number from 1 to 5, only that number is sent. You can close the question instead.
+
 The Console's events also carry the browser's name and version, operating system, language, time zone and screen size.
 
 Like any request, an event arrives from an IP address. Events from an installation show PostHog, the service OMA uses for analytics, the public address of the host OMA runs on. PostHog can work out a rough location from it, such as the country or city. The address of whoever has the Console open isn't passed on.
@@ -34,7 +38,7 @@ Like any request, an event arrives from an IP address. Events from an installati
 - Links, page titles, file names, campaign names or account names
 - Email addresses, passwords, keys, access tokens or your sign-in
 - Anything you type into a field, or the text of an error
-- Recordings of your screen
+- Recordings of your screen in the Console
 
 The Console's server hands its browser events on without your sign-in cookie or the address of your Console.
 
@@ -50,6 +54,10 @@ The choice is stored on the host in `.oma/analytics.json` and needs no restart. 
 
 ## On this site and openmarketing.agency
 
-The docs and the OMA website count visits as `docs` and `landing`: the pages you open, what you click and the site that sent you, with the same browser details and your IP address. They keep a random visitor ID in a cookie for up to a year, and respect your browser's Do Not Track setting. Each site keeps its own choice. Yours for the docs, in this browser:
+The docs and the OMA website count visits as `docs` and `landing`: the pages you open, what you click and the site that sent you, with the same browser details and your IP address. They keep a random visitor ID in a cookie for up to a year, and respect your browser's Do Not Track setting.
+
+Visits to these two sites may also be **recorded**: the page as you see it, with your clicks, scrolling and mouse movement, so the team can see where a page confuses people. Whatever you type in a field is replaced with asterisks before it leaves your browser. PostHog deletes a recording after 30 days. The Console is never recorded, because it shows your brand material and drafts.
+
+Turning analytics off stops the recordings too. Each site keeps its own choice. Yours for the docs, in this browser:
 
 <AnalyticsChoice />

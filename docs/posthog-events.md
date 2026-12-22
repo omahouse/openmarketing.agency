@@ -18,6 +18,9 @@ landing page (`posthog-js` 1.467.3). [How to check it again](#check-this-page-ag
 - [What the owner changes](#what-the-owner-changes)
 - [What the agents do](#what-the-agents-do)
 - [Console events](#console-events)
+- [Error reports](#error-reports)
+- [The survey](#the-survey)
+- [Recordings of the websites](#recordings-of-the-websites)
 - [Landing page and docs events](#landing-page-and-docs-events)
 - [What posthog-js adds in the browser](#what-posthog-js-adds-in-the-browser)
 - [What travels with the request](#what-travels-with-the-request)
@@ -132,6 +135,9 @@ What a person does with OMA, in order, and the event that shows it. For "did the
 | [`mcp_tool_called`](#ai-clients-and-settings) | console (server) | Claude, ChatGPT or another AI client used an OMA tool | `tool`, `access`, `outcome`, `duration_ms` |
 | [`mcp_key_created`, `mcp_key_revoked`, `mcp_server_switched`](#ai-clients-and-settings) | console (server) | Settings → AI clients | `can_write`, `expires`, `enabled` |
 | [`hosting_changed`, `console_url_changed`, `maintenance_switched`](#ai-clients-and-settings) | console (server) | Hosting and Maintenance settings | `action`, `mode`, `enabled` |
+| [`$exception`](#error-reports) | cli, agent, console | Something broke that OMA didn't expect, or a command stopped with an error | the error's class and place, `part`, `route`, `command`, `code` |
+| [`survey shown`, `survey sent`, `survey dismissed`](#the-survey) | console (server) | Home's one question about OMA | the survey's ID, a number from 1 to 5 |
+| [`$snapshot`](#recordings-of-the-websites) | docs, landing | A recorded visit | see the section |
 | [`install_command_copied`](#landing-page-and-docs-events) | landing | The install command was copied | `manager` |
 | [`$pageview`](#what-posthog-js-adds-in-the-browser) | console, docs, landing | A page opened | see the section |
 | [`$pageleave`](#what-posthog-js-adds-in-the-browser) | console, docs, landing | A page was closed or left | see the section |
@@ -497,6 +503,47 @@ The agent sends the rest of onboarding: [`onboarding_plan_steered`](#campaigns-a
 | `console_url_changed` | none | Not the address |
 | `maintenance_switched` | `enabled` | Whether the Maintenance agent gets incidents |
 
+## Error reports
+
+`$exception`, for PostHog's error tracking. Code: `errorEvent` in `oma-cli/src/product-analytics.ts`,
+`oma-agent/hermes_cli/oma_campaigns/error_reports.py`, and `oma-console/lib/error-reports.ts` with
+`oma-console/lib/server/error-reports.ts`.
+
+| Property | From | Meaning |
+| --- | --- | --- |
+| `$exception_list` | all | The error, and on the agent up to four that caused it |
+| └ `type` | all | Its class, such as `TypeError` |
+| └ `value` | all | Always `Message not sent` |
+| └ `stacktrace` | all | At most 50 steps: function, file, line, and whether it is OMA's own code. A file is a path inside OMA or a library; any other, with its function, is `other` |
+| `$exception_level` | all | `error`; from the CLI `warning` when OMA stopped a command with advice of its own |
+| `$issue_name`, `$issue_description` | all | Made from the fields here |
+| `$exception_fingerprint` | console | The part, the class and the route: what makes one issue |
+| `part` | agent, console | agent: `workspace` (a request), `worker` or `campaigns` (a command). console: `browser`, `page`, `API`, `action` or `proxy` |
+| `route` | console | The route's shape, such as `/campaigns/:id/plan` |
+| `command`, `code` | cli | The counted command, else `internal` or `other`; the system's error code, such as `ENOENT`, or `null` |
+
+The same error is sent once an hour by the agent and the Console's server, and once per page load by the browser (at most ten).
+Not sent: a browser extension's error, a cancelled request, and a client that went away.
+
+## The survey
+
+Home asks "How well is OMA working for you?" once a post has been published in the last seven days. It stays until the person
+answers or closes it, then never returns for them. It isn't shown while analytics is off or to a browser that sends
+Do Not Track. Code: `oma-console/lib/survey.ts`.
+
+| Event | Property | Meaning |
+| --- | --- | --- |
+| all | `$survey_id` | The survey in the PostHog project |
+| `survey sent` | `$survey_response_<question id>` | The number, 1 to 5. There is no text field |
+| | `$survey_questions`, `$survey_completed` | The question above; always `true` |
+
+## Recordings of the websites
+
+While **Session replay** is on in the PostHog project, the landing page and the docs send `$snapshot` events to `/ingest/s/`:
+the page's elements and text as shown, with mouse movement, clicks, scrolling and window size. Every field's value is masked in
+the browser. Console output, request headers and request bodies are not recorded. PostHog keeps a recording for 30 days. The
+Console never records: `disable_session_recording` is set and it never loads PostHog's settings.
+
 ## Landing page and docs events
 
 Code: `src/components/Analytics.tsx` in the `oma-landing` repo, and `oma-docs/components/analytics.tsx`.
@@ -583,11 +630,12 @@ From an installation (`cli`, `agent`, `console`):
 - Campaign names, account names, handles, the owner's email address
 - The link given at onboarding, links to published posts, the Console's own address, file paths or hostnames
 - Passwords, keys, tokens or the sign-in cookie
-- Error messages: only that something failed, and for a refused setup step its HTTP status
+- Error messages: only that something failed, for a refused setup step its HTTP status, and in an [error report](#error-reports)
+  the error's class and place in OMA's code
 - Names an owner can choose, unless they match a list OMA ships or a public one: any other tool, app, play, role, provider or
   model is sent as `other`, `custom` or `null`
 
-From any surface: screen recordings, heatmaps, surveys, what is typed into a field, console logs or exceptions. Feature
+From any surface: heatmaps, what is typed into a field or console logs. From the Console: recordings. Feature
 flags are off, and no extra PostHog script is loaded.
 
 ## What isn't counted
