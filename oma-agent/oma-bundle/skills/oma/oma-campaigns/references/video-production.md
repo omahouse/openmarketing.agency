@@ -13,7 +13,7 @@ Load this reference when the plan includes a launch film, feature video, teaser,
 - Add `openscreen-demo` and `openscreen-capture` to the maker's `oma_skills` and `openscreen` to campaign `integrations`. The OpenScreen catalog app needs an x86_64 host and a connection in **Campaign → Tools**. Workspace exposes it through the `oma-openscreen` MCP server. A role can use both OpenScreen and Cinetic for different outputs.
 - Instruct the role to load `openscreen-demo` with `skill_view` and call `capture` on `oma-openscreen`, not `scripts/capture.mjs` or `startRecording`; the managed app has no screen.
 - Record shipped features only, at a public or staging URL the app can reach (not host `localhost`), with secrets and personal data out of frame.
-- Keep takes, projects, and exports under `/srv/oma-media/<agent-id>/` **inside the managed app**. Use 16:9 at 30 fps unless the destination needs vertical 9:16.
+- Keep takes, projects, and exports under `/srv/oma-media/<agent-id>/` **inside the managed app**, which removes files that nobody has used for 30 days. Use 16:9 at 30 fps unless the destination needs vertical 9:16.
 - Use `uploadMedia` to bring a voiceover or logo from `saves/` into OpenScreen. Call `saveExport` on the final MP4 or GIF and hand the copy in `saves/openscreen/` to the publisher. If OpenScreen is unavailable, use an authorized recorder or existing cleared footage. If capture isn't possible, make an annotated walkthrough from cleared screenshots or deliver a script and shot list. Don't present a mockup as live footage.
 
 ## Media Rights

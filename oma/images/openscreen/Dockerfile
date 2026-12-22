@@ -31,7 +31,7 @@ RUN npm ci --omit=dev --no-audit --no-fund \
     && npx playwright install --with-deps chromium \
     && rm -rf /root/.npm /var/lib/apt/lists/*
 
-COPY bridge.mjs entrypoint.sh ./
+COPY bridge.mjs old-media.mjs entrypoint.sh ./
 COPY capture.mjs /opt/openscreen-capture/capture.mjs
 
 # Unprivileged runtime user. A new media volume starts owned by it (Docker copies this ownership).
