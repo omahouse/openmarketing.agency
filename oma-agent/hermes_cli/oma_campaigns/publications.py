@@ -372,7 +372,11 @@ def automatic_approval(config: dict, draft: dict) -> bool:
     return _approves_itself(config, draft) and not needs_connection(config, draft)
 
 
-# Older unsettled publications the first page of a list adds.
+# Older unsettled publications the first page of a list adds: those that wait or go out, and those that stopped on an
+# error the owner hasn't dropped, which Approvals counts as theirs to settle. A listing the directory already holds is not.
+_UNSETTLED = ("(p.status IN ('pending_approval', 'approved', 'publishing') OR (p.status = 'failed' "
+              "AND json_extract(p.result, '$.error') IS NOT NULL AND json_extract(p.result, '$.dropped_by') IS NULL "
+              "AND COALESCE(json_extract(p.result, '$.next_step'), '') != 'already_listed'))")
 _MAX_UNSETTLED = 200
 
 
@@ -394,8 +398,7 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
             (before, before, id, id, limit + 1),
         ).fetchall() if conn else []
         unsettled = conn.execute(
-            _SELECT + " WHERE p.status IN ('pending_approval', 'approved', 'publishing') AND p.seq < ?"
-            " ORDER BY p.seq DESC LIMIT ?",
+            _SELECT + f" WHERE {_UNSETTLED} AND p.seq < ? ORDER BY p.seq DESC LIMIT ?",
             (rows[limit - 1]["seq"], _MAX_UNSETTLED),
         ).fetchall() if before is None and len(rows) > limit else []
     publications = [_with_delivery(config, _view(row)) for row in [*rows[:limit], *unsettled]]

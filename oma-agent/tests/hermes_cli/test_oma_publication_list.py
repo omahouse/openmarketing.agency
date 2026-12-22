@@ -1,5 +1,6 @@
 """The publications list is a page of the newest, and its first page never leaves out an older one that still waits."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -44,6 +45,18 @@ def test_the_first_page_keeps_older_publications_that_still_wait(home):
     older = publications.list_publications(home, "demo", limit=3, before=page["next_cursor"])
     assert [item["id"] for item in older["publications"]] == [newer[0], settled, waits]
     assert older["next_cursor"] is None
+
+
+def test_the_first_page_keeps_an_older_failure_until_the_owner_drops_it(home):
+    stopped, dropped, listed = (_save(home, number, "failed") for number in range(1, 4))
+    newer = [_save(home, number, "published") for number in range(4, 7)]
+    error = {"error": "The delivery stopped before it finished."}
+    with connect_campaign_data(home / "oma/campaigns/demo", write=True) as conn:
+        for item, result in ((stopped, error), (dropped, {**error, "dropped_by": "user-1"}),
+                             (listed, {**error, "next_step": "already_listed"})):
+            conn.execute("UPDATE publications SET result = ? WHERE id = ?", (json.dumps(result), item))
+    page = publications.list_publications(home, "demo", limit=2)
+    assert [item["id"] for item in page["publications"]] == [*reversed(newer[1:]), stopped]
 
 
 def test_a_waiting_publication_on_the_first_page_is_listed_once(home):
