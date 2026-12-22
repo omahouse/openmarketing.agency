@@ -1,7 +1,7 @@
 """Read open workspace items that need the operator's attention."""
 
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from pathlib import Path
 import re
@@ -22,7 +22,7 @@ from hermes_cli.oma_workspace.links import approval_path, blocked_task_path
 from hermes_cli.sqlite_safe_read import connect_tracked
 
 AttentionKind = Literal["approval", "blocker"]
-WorkspaceAlertKind = Literal[AttentionKind, "incident", "input", "launch", "model_budget"]
+WorkspaceAlertKind = Literal[AttentionKind, "post_card", "incident", "input", "launch", "model_budget"]
 AlertKind = Literal[WorkspaceAlertKind, "console_input", "tool_approval"]
 _PUBLICATION_TITLE = re.compile(r"Publish publication ([a-f0-9]{32})")
 _WORKER_EXIT = re.compile(r"^pid [0-9]+ exited with code (-?[0-9]+)")
@@ -31,7 +31,7 @@ _TASK_REF = re.compile(r"([a-z0-9][a-z0-9_-]{0,63})/([a-z0-9][a-z0-9_-]{0,63})")
 
 @dataclass(frozen=True)
 class AttentionItem:
-    key: tuple[str, str, int]
+    key: tuple
     label: str
     path: str
     reason: str = ""
@@ -44,6 +44,7 @@ class AttentionItem:
     needs_input: bool = False
     choices: tuple[str, ...] = ()
     operator_handoff: bool = False
+    chat: tuple[str, str] | None = None  # Only this chat (platform, id) asked for it.
     cut: bool = False  # The alert shows only part of the command to approve.
 
 
@@ -131,6 +132,25 @@ def _pending_approvals(home: Path, directory: Path) -> list[AttentionItem]:
     _, config = _campaign(home, directory.name)
     name = _chat_text(config["name"], 100) or directory.name
     return [_publication_item(directory.name, name, row) for row in pending]
+
+
+def _post_cards(home: Path) -> list[AttentionItem]:
+    """The cards the owner asked for in a chat, each for the exact revision and release time it was asked for."""
+    from hermes_cli.oma_campaigns.owner_posts import requested_cards
+
+    items = []
+    for card, _post in requested_cards(home):
+        directory, config = _campaign(home, card["campaign"])
+        with connect_campaign_data(directory) as conn:
+            row = conn.execute("SELECT p.*, r.draft FROM publications p JOIN publication_revisions r ON "
+                               "r.publication_id = p.id AND r.revision = p.revision WHERE p.id = ? AND p.revision = ? "
+                               "AND p.schedule_version = ?",
+                               (card["id"], card["revision"], card["schedule_version"])).fetchone() if conn else None
+        if row is not None:
+            item = _publication_item(card["campaign"], _chat_text(config["name"], 100) or card["campaign"], row)
+            items.append(replace(item, key=(*item.key, card["what"], card["request"], card["result"]),
+                                 chat=(card["platform"], card["chat_id"])))
+    return items
 
 
 def _launch_pages(home: Path, directory: Path) -> list[AttentionItem]:
@@ -304,6 +324,8 @@ def read_attention(home: Path, kind: WorkspaceAlertKind, *, for_notification: bo
                               operator_handoff=incident.operator_handoff)
                 for incident in read_open_incident_alerts()
             ], False
+        if kind == "post_card":
+            return _post_cards(home), False
         if kind == "input":
             try:
                 return _onboarding_attention(home), False

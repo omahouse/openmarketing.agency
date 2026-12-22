@@ -4,6 +4,7 @@ Every alert gets a short code. Platforms with buttons send ``oma:<action>:<code>
 platform also accepts a reply to the alert or a typed ``<action> <code> [text]``:
 
 * publication approval: ``approve``
+* a post's card the owner asked for: ``post`` (approve it, post it now or try it again, as its button says)
 * blocked task: ``comment`` and ``unblock``
 * incident: ``fix`` (asks Maintenance to fix it)
 * onboarding plan ready: ``confirm``, or ``comment`` with the changes wanted
@@ -36,7 +37,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 PREFIX = "oma:"
-ACTIONS = ("approve", "unblock", "comment", "allow", "deny", "fix", "confirm")
+ACTIONS = ("approve", "post", "unblock", "comment", "allow", "deny", "fix", "confirm")
 ACTION_PATTERN = "|".join(ACTIONS)  # adapters match button ids with this
 _CODE = r"[0-9a-f]{8}"
 _CALLBACK = re.compile(rf"oma:({ACTION_PATTERN}):({_CODE})")
@@ -48,14 +49,17 @@ _FIX_WORDS = frozenset(("fix", "fix it", "retry", "yes", "ok", "okay"))
 _CONFIRM_WORDS = _APPROVE_WORDS | {"confirm", "confirmed"}
 # Which alert kinds each action applies to; ``comment`` carries text whose meaning depends on the kind.
 _ACTION_KINDS = {
-    "approve": ("approval",), "unblock": ("blocker",), "comment": ("blocker", "input", "console_input"),
+    "approve": ("approval",), "post": ("post_card",), "unblock": ("blocker",), "comment": ("blocker", "input", "console_input"),
     "allow": ("tool_approval",), "deny": ("tool_approval",), "fix": ("incident",), "confirm": ("input",),
 }
 _RECORD_KINDS = frozenset(kind for kinds in _ACTION_KINDS.values() for kind in kinds)
 _CONSOLE_KINDS = frozenset(("tool_approval", "console_input"))
 PERSONAL_ALERT_PLATFORMS = frozenset(("discord", "slack", "signal", "whatsapp"))
-PERSONAL_ALERT_KINDS = frozenset(("approval", "blocker", *_CONSOLE_KINDS))
+PERSONAL_ALERT_KINDS = frozenset(("approval", "post_card", "blocker", *_CONSOLE_KINDS))
 _COMMENT_TITLES = {"blocker": "Answer the task", "input": "Request plan changes", "console_input": "Answer OMA"}
+# What the owner asked to do with a post, and the button that does it.
+POST_CARDS = {"approve": ("📝 Approve this post?", "Approve and queue"), "now": ("🚀 Post this now?", "Post now"),
+              "retry": ("🔁 Try this post again?", "Try again now")}
 _STORE_LIMIT = 500
 _COMMENT_LIMIT = 4000
 _LOCK = threading.Lock()
@@ -175,6 +179,12 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
         icon = "⏳ " if item.key[1] == "usage-limit" else "💳 "
         lines = [icon + item.label] + (["", "Model settings: " + link] if link else [])
         return OmaAlert(kind, code, "\n".join(lines), (), "", "")
+    if kind == "post_card":
+        title, button = POST_CARDS[item.key[3]]
+        above = "The full post is in the message above." if details_above else item.preview
+        lines = [title, item.label, above, "See it in OMA: " + link if link else ""]
+        return OmaAlert(kind, code, "\n\n".join(filter(None, lines)), (AlertButton(button, "post", code, "primary"),),
+                        "", f'Reply "yes" to this message, or send: post {code}')
     if kind == "approval":
         # A reason here means the platform told OMA to wait, and the post is back for a new yes.
         lines = ["📝 Not posted yet: this needs your OK again" if item.reason else "📝 A publication needs approval",
@@ -349,6 +359,20 @@ def _approve(home: Path, record: dict, actor: str) -> ActionResult:
     return ActionResult(True, f"✅ Approved by {actor}. {detail}", final=True)
 
 
+def _post(home: Path, record: dict, actor: str) -> ActionResult:
+    from agent.runtime_scope import bind_profile_scope
+    from hermes_cli.oma_campaigns.owner_posts import tapped
+    from hermes_cli.oma_campaigns.publications import PublicationError
+
+    try:
+        with bind_profile_scope(home, hydrate_secrets=False):
+            done = tapped(home, record["key"], record["schedule_version"], actor)
+    except PublicationError as exc:
+        # The card is for one exact version of the post: once that is gone, only a new card can act.
+        return ActionResult(False, f"{exc} Ask OMA for this post again to get a new card.", final=True)
+    return ActionResult(True, f"✅ {actor}: {done}", final=True)
+
+
 def _answer_task(conn, task_id: str, block_event_id: int, actor: str, body: str) -> ActionResult:
     """Record the person's answer and continue the task. When it can't continue on this alert's question, the text
     stays on the task as a note, and the reply says why the task did not move."""
@@ -464,6 +488,8 @@ def _apply(home: Path, record: dict, actor: str, action: str, body: str) -> Acti
     try:
         if record["kind"] == "approval":
             return _approve(home, record, actor)
+        if record["kind"] == "post_card":
+            return _post(home, record, actor)
         if record["kind"] == "incident":
             return _fix(home, record, actor)
         if record["kind"] == "input":
@@ -583,7 +609,7 @@ def close_answered_prompt(run_id: str, prompt_id: str, generation: int, kind: st
     task.add_done_callback(_BACKGROUND.discard)
 
 
-_TAP_LABELS = {"approve": "Approve and queue", "unblock": "Unblock", "fix": "Retry Maintenance",
+_TAP_LABELS = {"approve": "Approve and queue", "post": "the post's button", "unblock": "Unblock", "fix": "Retry Maintenance",
                "confirm": "Confirm plan", "allow": "Approve once", "deny": "Deny"}
 
 
@@ -773,6 +799,8 @@ def _reply_action(kind: str, text: str) -> str:
     word = text.lower().rstrip(".! ")
     if kind == "approval":
         return "approve" if word in _APPROVE_WORDS else "hint"
+    if kind == "post_card":
+        return "post" if word in _APPROVE_WORDS else "hint"
     if kind == "tool_approval":
         return "allow" if word in _APPROVE_WORDS else "deny" if word in _DENY_WORDS else "hint"
     if kind == "incident":
@@ -786,6 +814,7 @@ def _reply_action(kind: str, text: str) -> str:
 
 _HINTS = {
     "approval": 'Reply "approve" to approve this publication (code {code}).',
+    "post_card": 'Reply "yes" to do this (code {code}).',
     "tool_approval": 'Reply "approve" to run it once, or "deny" (code {code}).',
     "incident": 'Reply "fix" to ask Maintenance to retry this incident (code {code}).',
 }

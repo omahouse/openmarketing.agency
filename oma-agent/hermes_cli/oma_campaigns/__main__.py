@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 
+from hermes_cli.oma_campaigns import owner_posts
 from hermes_cli.oma_campaigns.analytics import campaign_dir, list_analytics, save_observations
 from hermes_cli.oma_campaigns.analytics_cron import analyst_profile, analytics_status
 from hermes_cli.oma_campaigns.delete import delete_campaign
@@ -306,15 +307,8 @@ _CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
 
 def _answer(home: Path, args) -> dict:
     """Only a chat with the default agent carries the owner's answer; a card's run or a schedule has no owner in it."""
-    profile = get_hermes_home().resolve()
-    if (profile != get_default_hermes_root(home=profile).resolve() or os.environ.get("HERMES_KANBAN_TASK")
-            or os.environ.get("HERMES_CRON_SESSION")):
-        raise ValueError("Only the default agent records the owner's answer, in its chat with them.")
-    platform = os.environ.get("HERMES_SESSION_PLATFORM") or "console"
-    name = os.environ.get("HERMES_SESSION_ACTOR_NAME") or os.environ.get("HERMES_SESSION_USER_NAME") or "Owner"
-    channel = "console" if platform == "api_server" else platform
-    return answer(home, args.id, args.task_id, args.question_id, sys.stdin.read(16 * 1024),
-                  f"{' '.join(name.split())[:80]} ({channel})")
+    actor = owner_posts.owner_chat_actor()
+    return answer(home, args.id, args.task_id, args.question_id, sys.stdin.read(16 * 1024), actor)
 
 
 def _save_analytics(home: Path, campaign_id: str) -> dict:
@@ -567,6 +561,7 @@ def main(argv=None) -> int:
     answers.add_argument("id")
     answers.add_argument("task_id")
     answers.add_argument("question_id", type=int, help="The question_id that waiting shows for the task")
+    owner_posts.add_command(commands)
     commands.add_parser("overview", help="Every campaign at a glance: what it waits for from its owner, what its "
                         "team is doing and has just done, and its publications by status")
     lifecycle = commands.add_parser("lifecycle", help="Pause or resume an installed campaign")
@@ -676,6 +671,8 @@ def main(argv=None) -> int:
         "link-tools": lambda home, args: link(home, args.id),
         "waiting": lambda home, args: waiting(home, args.id),
         "answer": _answer,
+        "posts": owner_posts.run_command,
+        "post": owner_posts.run_command,
         "overview": lambda home, args: overview(home),
         "lifecycle": lambda home, args: resume(home, args.id) if args.state == "resumed" else set_lifecycle(home, args.id, args.state),
         "mode": _mode,

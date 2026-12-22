@@ -15,7 +15,8 @@ SHIPPED = ("before-paused-create", "before-generated-assets", "before-public-fil
            "before-status-layout", "before-plain-words", "before-chat-layouts", "before-composio-files",
            "before-planned-edits", "before-owner-time-zone", "before-start-with-create",
            "before-campaign-comms", "before-overview", "before-console-only", "before-file-cards",
-           "before-approval-wording", "before-no-tasks-page", "before-preferences")
+           "before-approval-wording", "before-no-tasks-page", "before-preferences",
+           "before-post-controls")
 
 
 @pytest.mark.parametrize("shipped", SHIPPED)
@@ -48,7 +49,7 @@ def test_upgrades_previous_stock_oma_profile_opening(tmp_path, monkeypatch):
 
 # The persona this build ships. An edit to SOUL.md changes it: add the old text as a fixture in SHIPPED and its
 # fingerprint to _PREVIOUS_OMA_SOUL_SHA256 first, or every stock install keeps the old persona for good.
-CURRENT = "6a4d479712c8e699f4a196fbd6a50a375d97a73a9da0145d6243d9ef63321798"
+CURRENT = "14bd1321a4b7772e8c7a390b5cc9084137b9ca939f3f4f778b3f9e776cae34d5"
 
 
 def test_a_persona_edit_keeps_installs_upgrading():
