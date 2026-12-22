@@ -7,13 +7,18 @@ import { MCP_PATH } from "./endpoint";
 
 type Owner = { id: string } | null;
 
-/** Where MCP clients connect: the configured public Console origin, else the origin this request reached. */
-export function mcpEndpointUrl(request: Request): string {
+/** The configured public Console origin, else the origin this request reached. */
+export function requestConsoleOrigin(request: Request): string {
   const configured = URL.parse(process.env.OMA_APP_URL ?? "")?.origin;
   const url = new URL(request.url);
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || url.protocol.replace(/:$/, "");
-  return (configured ?? (host ? `${proto}://${host}` : url.origin)) + MCP_PATH;
+  return configured ?? (host ? `${proto}://${host}` : url.origin);
+}
+
+/** Where MCP clients connect. */
+export function mcpEndpointUrl(request: Request): string {
+  return requestConsoleOrigin(request) + MCP_PATH;
 }
 
 export async function mcpKeysResponse(request: Request, getOwner: () => Promise<Owner>): Promise<Response> {

@@ -32,6 +32,7 @@ import {
   type TaskOperation,
 } from "../../workspace-tasks";
 import { defineTool, McpToolError, refreshConsole, withImages, type ToolArea, type ToolContext } from "../registry";
+import { askOwner } from "./ask-owner";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Shared inputs and helpers
@@ -582,16 +583,32 @@ const readListingAccountTool = defineTool({
 const answerListingAccountTool = defineTool({
   name: "answer_listing_account",
   title: "Answer listing account",
-  description: "For a directory listing held on `needsPassword`: let OMA reset the password of the owner's existing account there "
-    + "through the inbox. The listing is then queued again. To give the current password instead, the owner answers in Console's "
-    + "Approvals: OMA never takes passwords over MCP.",
+  app: "secret",
+  description: "For a directory listing held on `needsPassword`: get the password of the owner's existing account there, or "
+    + "set `reset: true` to let OMA reset it through the inbox. The listing is then queued again. The password is never taken here: without "
+    + "`reset` the result has status needs_owner and a Console link where the owner enters it.",
   access: "write",
   input: {
     campaign_id: campaignId, publication_id: publicationIdInput, revision: revisionInput,
-    reset: z.literal(true).describe("true: OMA resets the password through the inbox."),
+    reset: z.boolean().optional().describe("true: OMA resets the password through the inbox instead of asking the owner for it."),
   },
   covers: [publicationAction],
   run: (input, context) => publicationChange(context, async () => {
+    if (!input.reset) {
+      const listing = await readListingAccount(input.campaign_id, input.publication_id);
+      if (!listing.needs_password) throw new McpToolError("This listing isn't waiting for a password.", { status: 409 });
+      const publication = await readCampaignPublication(input.campaign_id, input.publication_id);
+      if (publication?.revision !== input.revision) throw new McpToolError("This publication changed. Read it again and retry.", { status: 409 });
+      const title = publication.content.title;
+      return askOwner(context, {
+        title: "Add your directory password", refresh: ["/approvals", "/calendar", ["/campaigns/[id]", "page"]],
+        fields: [{ name: "password", label: "Directory account password", maxLength: 256, destination: "OMA’s agents, to sign in to the directory",
+          hint: (title ? `For the listing “${excerpt(title, 80)}”` : "For the listing") + (listing.account ? ` (${listing.account.email}).` : ".") }],
+        save: async ({ password }) => {
+          await answerListingAccount(input.campaign_id, input.publication_id, { revision: input.revision, approver: context.user.id, password });
+        },
+      });
+    }
     const answered = await answerListingAccount(input.campaign_id, input.publication_id,
       { revision: input.revision, approver: context.user.id, reset: true });
     return { message: answered.task_id ? "Thanks. The listing is queued again." : "Saved · waiting for publisher" };
