@@ -39,7 +39,12 @@ Only the signed-in owner manages keys: in the Console through `/api/settings/mcp
 No tool takes or returns an API key, token or password. A secret in a tool argument reaches the client's model provider, its transcripts and every other tool in that chat. So:
 
 - Inputs have no secret fields: no provider or Composio keys, campaign model keys, product passwords, channel tokens, header credentials, MCP integration credentials, app passwords or listing passwords.
-- A call that would set one fails with `secret_in_console` (`422`), and its message names the Console page where the owner enters it.
+- A tool that needs one takes the settings around it and returns `status: "needs_owner"` with a link to `/secrets/<id>` on the Console. The signed-in owner enters the secret there, which also saves the settings. The client polls `check_secret_request` for `pending`, `saving`, `saved` or `expired`, and gets the tool's non-secret result once saved.
+- These tools set `app: "secret"`, so a client with MCP Apps can show the [secret form](/docs/developer/mcp/apps#secret-form) in the chat. The form posts what the owner types straight to `POST /api/secrets/<id>` on the Console, not through a tool call. If it can't reach the Console, it shows a button that opens the link.
+- The form gets a one-time token from `open_secret_form`, which only a full-access key can call. The token stands in for the Console sign-in on that one request: it can submit it once, can't read anything, and stops working when the request expires, that key is revoked or the MCP server is turned off. The link page still needs a sign-in.
+- In a tool, call `askOwner` (`lib/server/mcp/tools/ask-owner.ts`) with the fields, where each one is sent, and the save step. Check everything that isn't secret first, so the client hears about mistakes instead of the owner.
+- A request (`lib/server/mcp/secret-requests.ts`) never keeps the secret, belongs to one owner, works once and lasts 10 minutes. It's held in memory, so a Console restart ends it.
+- Channel tokens, app passwords and secret install settings sent as arguments anyway are refused with `secret_in_console` (`422`). Other secret arguments aren't part of any schema, so they're dropped.
 - Results never include a stored secret. `read_listing_account`, for example, replaces the password with a note.
 - Sign-ins that open a link still work: Composio, provider accounts and external MCP OAuth. The secret goes to the browser, not the chat.
 
@@ -56,6 +61,9 @@ All paths are under `oma-console/`.
 | `lib/server/mcp/keys.ts`, `keys-http.ts` | Key creation, verification, expiry and revocation, and the Console's key routes. |
 | `lib/server/mcp/registry.ts` | `defineTool`, the `ToolArea` type, `McpToolError` and helpers that call Console code as the owner. |
 | `lib/server/mcp/tools/*.ts` | One file per Console area: `chat`, `campaigns`, `approvals`, `workspace`, `settings`, `onboarding`. `tools/index.ts` joins them and rejects duplicate names. |
+| `lib/server/mcp/secret-requests.ts`, `tools/ask-owner.ts` | Requests for the owner to enter a secret, and `askOwner`, which tools call to make one. |
+| `lib/server/mcp/secret-form-http.ts`, `app/api/secrets/[id]/route.ts` | Where the secret form checks it can reach the Console and posts what the owner typed. Its one-time token authorizes it, not a session cookie. |
+| `app/secrets/[id]/` | The page a secret link opens, for the signed-in owner. |
 | `lib/server/mcp/apps/` | The MCP Apps widgets. See [MCP Apps](/docs/developer/mcp/apps). |
 | `scripts/owner-bootstrap.ts` | Host-only key commands for `oma mcp key`. |
 
@@ -111,6 +119,7 @@ node --import tsx --test --test-concurrency=1 tests/mcp-*.test.ts
 | `tests/mcp-parity.test.ts` | Every Console entry point has a tool or a reason |
 | `tests/mcp-docs.test.ts` | The [tool reference](/docs/developer/mcp/tools) lists exactly the registered tools |
 | `tests/mcp-apps.test.ts` | Widgets, their resources and the tools they call |
+| `tests/mcp-secret-requests.test.ts` | Secret links, the secret form's token and its route |
 | `tests/mcp-<area>.test.ts` | Each area's tools against a fake Workspace |
 | `tests/mcp-settings-ui.test.ts` | The **Settings → AI clients** page |
 | `tests/mcp-keys-migration.test.ts`, `tests/mcp-key-expiry-migration.test.ts` | Key table upgrades |
