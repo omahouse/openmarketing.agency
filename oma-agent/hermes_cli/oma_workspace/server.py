@@ -113,7 +113,7 @@ def valid_id(record_id):
 def parse_record(source, record_id=None):
     try:
         data = safe_load(source)
-    except (UnicodeError, YAMLError, RecursionError):
+    except (ValueError, YAMLError, RecursionError):  # ValueError: not UTF-8, or a date that doesn't exist.
         raise WorkspaceError(422, "This workspace record contains invalid YAML.") from None
     if not isinstance(data, dict) or not valid_id(data.get("id")):
         raise WorkspaceError(422, "This workspace record has an invalid ID.")
@@ -1405,7 +1405,7 @@ def load_standalone_models(root):
     try:
         with standalone_model_files(root) as files:
             return standalone_model_state(files)
-    except (OSError, WorkspaceError, UnicodeError, YAMLError, RecursionError):
+    except (OSError, WorkspaceError, ValueError, YAMLError, RecursionError):
         return None
 
 
@@ -1549,7 +1549,7 @@ def update_standalone_model(root, request):
             return {"revisions": revisions}
     except (FileNotFoundError, NotADirectoryError):
         raise WorkspaceError(404, "Both standalone agents must be installed before saving their models.") from None
-    except (UnicodeError, YAMLError, RecursionError):
+    except (ValueError, YAMLError, RecursionError):
         raise WorkspaceError(422, "An agent configuration contains invalid YAML.") from None
 
 
