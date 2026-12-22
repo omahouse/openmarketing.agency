@@ -232,6 +232,30 @@ def test_waiting_for_one_delivery_does_not_repeat_the_successful_account(bundle,
     assert publications.get_publication(home, "demo", AUTHOR, first["id"]) == done
 
 
+def test_a_post_that_went_out_from_the_connected_account_shows_that_account(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1", "handle": "rotafox"},
+                                                                 "scheduled_at": publications._now()})
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    _task, token = _running_claim(home, approved)
+
+    def finish(**result):
+        return publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 1, token, result)
+
+    used = {"id": "77", "handle": "inesduarte"}
+    receipt = {"provider_id": "18", "url": "https://x.com/inesduarte/status/18"}
+    for wrong in ({"error": "Refused", "account": used}, {**receipt, "account": "inesduarte"}, {**receipt, "account": {}}):
+        with pytest.raises(publications.PublicationError):
+            finish(**wrong)
+    for _replay in range(2):
+        done = finish(**receipt, account=used)
+        assert done["status"] == "published" and done["account"] == used and "account" not in done["result"]
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["account"] == used
+    with pytest.raises(publications.PublicationError, match="different result"):
+        finish(**receipt)
+
+
 def test_a_short_platform_wait_goes_out_again_by_itself_without_a_board_write(bundle, clock, monkeypatch):
     home = _campaign(bundle)
     saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})
@@ -383,7 +407,7 @@ def test_agents_are_told_how_to_pick_accounts_media_and_waits(bundle):
     home = _campaign(bundle)
     writer = (home / "profiles/demo__worker/SOUL.md").read_text(encoding="utf-8")
     publisher = (home / "profiles/demo__publisher/SOUL.md").read_text(encoding="utf-8")
-    assert "Never take the account from a handle in brand research" in writer
+    assert "Never take the account from a handle in the plan, the intake or brand research" in writer
     assert "one explicit `account` per save" in writer
     assert "save a separate publication for each account" in writer
     assert str(home / "oma/brand") in writer

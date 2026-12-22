@@ -240,6 +240,10 @@ def _view(row: sqlite3.Row) -> dict:
                 "source": "human" if row["approved_by"] else "automatic"}
     draft = _chosen(row, json.loads(row["draft"]))
     result = json.loads(row["result"]) if row["result"] else None
+    if result and "account" in result:
+        # It went out from the campaign's connected account, not the one its writer saved.
+        draft = {**draft, "account": result["account"]}
+        result = {key: value for key, value in result.items() if key != "account"}
     waits = _column(row, "delivery_attempts", 0)
     return {
         **draft,
@@ -1590,12 +1594,13 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
         raise PublicationError(403, "Only the campaign publisher can record a result.")
     # note: one sentence for the owner when it went out in another form than approved, such as a LinkedIn document's
     # pages posted as pictures after LinkedIn refused the PDF.
-    if not isinstance(result, dict) or set(result) not in (
+    # account: the connected account that posted it, when the writer saved another one.
+    if not isinstance(result, dict) or set(result) - ({"account"} if "provider_id" in result else set()) not in (
             {"provider_id"}, {"provider_id", "url"}, {"provider_id", "note"}, {"provider_id", "url", "note"},
             {"error"}, {"error", "next_step"}, {"error", "next_step", "questions"}, {"error", "dropped"}):
         raise PublicationError(422, "Supply a provider receipt or a definitive error.")
     if any(not isinstance(value, str) or not value.strip() or len(value) > 2048
-           for key, value in result.items() if key not in ("questions", "dropped")):
+           for key, value in result.items() if key not in ("questions", "dropped", "account")):
         raise PublicationError(422, "Invalid publication result.")
     if "dropped" in result and result["dropped"] is not True:
         raise PublicationError(422, "dropped must be true: the owner chose on this card that it doesn't go out.")
@@ -1620,12 +1625,21 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
         if (row["status"] in ("published", "failed") or (row["status"] == "approved" and row["result"])) \
                 and compare_digest(row["claim_token"] or "", receipt_key):
             saved = _view(row)
-            if {key: value for key, value in saved["result"].items() if key not in _RECORDED} != recorded:
+            if {key: value for key, value in json.loads(row["result"]).items() if key not in _RECORDED} != recorded:
                 raise PublicationError(409, "A different result is already recorded for this claim.")
             replayed = saved
         else:
             if row["status"] != "publishing" or not compare_digest(row["claim_token"] or "", token):
                 raise PublicationError(409, "The publisher does not own this claim.")
+            if "account" in result:
+                draft = _chosen(row, json.loads(row["draft"]))
+                if draft.get("kind") not in ("post", "reply"):
+                    raise PublicationError(422, "Only a post or a reply records the account it went out from.")
+                try:
+                    _draft_json({**{key: value for key, value in draft.items() if key not in _ACCOUNT_KEYS},
+                                 "account": result["account"]})
+                except ValueError as error:
+                    raise PublicationError(422, f"Invalid account in the result: {str(error)[:300]}") from None
             at = _now()
             # An error the owner can act on keeps the publication approved with its claim released, and the publisher
             # blocks its own card with it (``block_card``): the card is where it stands. Nothing here writes the board,
@@ -1662,6 +1676,7 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
     return _with_block_card(product_analytics.publication_finished(home, view))
 
 
+_ACCOUNT_KEYS = ("account", "account_options", "account_choice")
 # What OMA adds to a recorded result: the publish time, and who dropped a blocked delivery.
 _RECORDED = ("published_at", "dropped_by", "dropped_at")
 

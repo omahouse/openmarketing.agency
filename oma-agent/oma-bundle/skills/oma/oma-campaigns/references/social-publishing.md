@@ -4,14 +4,16 @@ How social and community campaigns pick the account, set when each publication g
 
 ## Which account posts
 
-The agent chooses the destination before saving. OMA delivers only to the account named in the publication:
+The account connected to the campaign is the one that posts, whatever its name or handle. The writer reads it before saving, so Approvals shows the real account:
 
-1. **New post:** Use the connector's read-only account tool to identify the campaign's connected accounts on the platform. Honor any destination or restriction from the user. Otherwise use the campaign's connected account when it fits the brief and supports the intended action, even if the handle differs from brand research. Don't ask for confirmation just because of the handle or post to every account. Save a separate publication for each selected destination, with one explicit `account` per save.
-2. **Reply or edit:** Use only the account associated with the original post or conversation. Never substitute another account when a named or original destination is unavailable. Keep the finished copy on the task and follow the [blocked-work handoff](../channels/README.md#when-only-a-person-can-unblock-the-work) if the team can't resolve the target or access.
+1. **New post:** Use the connector's read-only account tool to identify the campaign's connected accounts on the platform. Save the connected account, even if its handle differs from the plan, the intake or brand research: don't ask about the difference, and don't block for it. With several connected accounts, take the one the user named, else the one that fits the brief; don't post to every account. Save a separate publication for each selected destination, with one explicit `account` per save.
+2. **Reply or edit:** A reply in someone else's thread goes out from the connected account too. A reply in the brand's own conversation, or an edit, needs the account that holds it. When that one can't be reached, keep the finished copy on the task and follow the [blocked-work handoff](../channels/README.md#when-only-a-person-can-unblock-the-work) if the team can't resolve the target or access.
 3. **Name the account fully:** `account` carries its `id`, its display `name`, its `handle` and its `avatar_url`: the profile picture's https link, from the same read-only account tool (for example `{"id": "urn:li:person:8d2", "name": "Ines Duarte", "handle": "ines-duarte", "avatar_url": "https://media.example.com/ines.jpg"}`). Approvals shows the post with that face, the way the platform will. Leave `avatar_url` out when the tool gives no picture; OMA reuses one saved earlier for the same account.
 4. **Read back:** Record each publication ID and destination. An options list by itself does not route a publication: OMA refuses a save without one explicit `account` (and a target for a reply). If one delivery needs a retry, use its own publication ID.
 
-Plans, jobs and personas name the platform ("the connected Instagram account") or a verified, specified target, not a handle copied from brand research. The publisher verifies write access to the exact approved account and sends only the approved revision unchanged.
+Plans, jobs and personas name the platform ("the connected Instagram account") or a verified, specified target, not a handle copied from brand research. The publisher sends the approved revision unchanged. When the saved account isn't the connected one, the publisher posts from the connected account and adds it to the finish result as `account`, so History shows the account that posted.
+
+Example (made up): a post is saved for `@rotafox` and the campaign's X connection is `@inesduarte`. The publisher posts it from `@inesduarte` and finishes with `{"provider_id": "18…", "url": "https://x.com/inesduarte/status/18…", "account": {"id": "77", "handle": "inesduarte"}}`. Nobody is asked.
 
 ## When the owner posts it ("you post")
 

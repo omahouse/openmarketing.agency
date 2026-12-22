@@ -412,7 +412,7 @@ def test_campaign_publications_handoff(bundle, capsys, mode, legacy):
         assert "Do not request another approval" in task_body
         assert not {"yolo", "approve", "control"} & set(task_body.lower().split())
         assert "authorized connector" in task_body
-        assert "verify only the exact saved destination" in task_body
+        assert "goes out from the account connected to this campaign, whatever its name or handle" in task_body
         assert "publish the saved content immediately and unchanged" in task_body
         assert "Do not review, fact-check, or edit the content" in task_body
     if legacy:
@@ -556,7 +556,7 @@ def test_campaign_souls_separate_authoring_publishing_and_analytics(bundle, caps
     # WordPress shows up only as the API tool example for OMA-managed apps, never as guidance of its own.
     assert soul.lower().count("wordpress") == soul.count("`wordpress_api`") == 1
     assert "Do not create a publication record or request publication approval for that edit" in soul
-    assert "verify only the exact saved destination" in soul
+    assert "goes out from the account connected to this campaign, whatever its name or handle" in soul
     assert "publish the saved content immediately and unchanged" in soul
     assert "Do not review, fact-check, or edit the content" in soul
     assert "Skip any editorial checks suggested by older role notes, plays, or skills" in soul
