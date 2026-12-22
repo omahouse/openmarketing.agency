@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 
 import { freeLoopbackPort, loopbackRequest, nativeAgent, nativeAgentServices, nativeCallerIdentity, resolveNativeAgentUser, resolveNativeInstallUser, validateNativeAgentProject, verifyInstallDockerAccess, type NativeAgentIdentity, type NativeAgentService } from './native-agent';
+import { bootServiceId, removeBootService } from './boot-service';
 import { createForegroundSupervisor } from './foreground-supervisor';
 import { agentSocket, queryAgentSupervisor, serveAgentSupervisor, startAgentSupervisor, stopAgentSupervisor, type AgentSupervisorStatus, type StartupScope } from './native-supervisor';
 import { pruneNativeSnapshots, restoreNativeState, snapshotNativeState } from './native-backup';
@@ -778,6 +779,9 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       await stop(manifest, pin, ['console', 'agent', 'camofox']);
       // Keep volumes and images, and leave catalog data at its pinned paths.
       compose(['down']);
+      // An uninstalled stack's service would fail at every boot, and `oma service disable` needs an installed stack.
+      try { if (removeBootService(dir)) progress('Removed the boot service'); }
+      catch (error) { warning(`Could not remove the boot service ${bootServiceId(dir)}: ${error instanceof Error ? error.message : String(error)}`); }
       renameSync(join(oma, nativeManifestName), join(oma, retiredManifestName));
     });
     return oma;

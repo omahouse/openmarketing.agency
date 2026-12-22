@@ -264,12 +264,12 @@ To remove the stack, run this from the project folder:
 oma uninstall
 ```
 
-This stops the Agent, Console, ingress, tunnel connector and apps, and removes the core containers. It keeps:
+This stops the Agent, Console, ingress, tunnel connector and apps, and removes the core containers and the [auto-start](/docs/user/auto-start) service, if you enabled it. It keeps:
 
 - all data in `.oma`
 - app containers, volumes and images
 - DNS records
 
-It also renames `.oma/oma-native-stack.json` to `.oma/oma-native-stack.uninstalled.json`, so a later install can't reuse the old data by accident. To bring the same installation back, rename the file to its old name, then run `oma reconfigure` and `oma start`.
+It also renames `.oma/oma-native-stack.json` to `.oma/oma-native-stack.uninstalled.json`, so a later install can't reuse the old data by accident. To bring the same installation back, rename the file to its old name, then run `oma reconfigure` and `oma start`. If you used auto-start, run `oma service enable` again.
 
 To remove a standalone CLI, run `~/.local/bin/oma cli uninstall`. It removes only the binary and does not touch the stack. Uninstall the stack first. For a package-manager install (npm, pnpm, Yarn, Bun, Deno, pipx, uv or pip), remove the CLI with that tool.
