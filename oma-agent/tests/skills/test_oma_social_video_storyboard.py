@@ -281,3 +281,97 @@ def test_a_film_that_fits_a_preview_keeps_its_full_quality(tmp_path, monkeypatch
     with open(silent, "ab") as handle:
         handle.truncate(101 * film.MB)
     assert film.small_enough(silent, 180, tmp_path) != silent and len(calls) == 2
+
+
+# ------------------------------------------------------------------------------------------------ footage of people
+
+CLIP = {"type": "clip", "clip": "walking", "start": 1, "focus": 0.6, "words": "Out the door.", "seconds": 2.2}
+
+
+def with_clips(*clips):
+    scenes = copy.deepcopy(GOOD["scenes"])
+    for n, clip in zip((1, 3), clips):
+        scenes[n] = {**CLIP, **clip}
+    return board(scenes=scenes)
+
+
+def test_a_clip_takes_a_video_instead_of_a_photo():
+    scene = sb.check(with_clips({}), PHOTOS, SETS).scenes[1]
+    assert (scene.clip, scene.start, scene.focus, scene.photos) == ("walking", 1.0, 0.6, [])
+    text = "\n".join(mistakes(with_clips({"clip": None, "photo": "mug-blue"}, {"start": "3", "focus": 2, "words": "Later."})))
+    for part in ('"photo" is not a field here', '"clip" is missing', '"start" is the second of the clip', '"focus" is from 0 (left) to 1 (right)'):
+        assert part in text
+
+
+def test_every_second_scene_may_be_a_clip():
+    drop, closeup, swap, _, end = GOOD["scenes"]
+    one, two, three = ({**CLIP, "start": n, "words": f"Moment {n}."} for n in range(3))
+    assert len(sb.check(board(scenes=[drop, one, closeup, two, swap, three, end]), PHOTOS, SETS).scenes) == 7
+    assert any('scenes 2 and 3 are both "clip"' in m for m in mistakes(board(scenes=[drop, one, two, swap, end])))
+
+
+@pytest.fixture
+def footage(tmp_path):
+    """A brand with a wide clip of its own: red on the left, blue on the right. Beside it a stock clip with its record, and one of unknown origin."""
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("ffmpeg is not installed")
+    folder = record(tmp_path, "name: Tidewell\n" + COLOURS)
+    halves = "color=red:s=320x180:r=25:d=4[a];color=blue:s=320x180:r=25:d=4[b];[a][b]hstack"
+    (folder / "videos").mkdir()
+    own = folder / "videos" / "walking.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-filter_complex", halves, "-c:v", "libx264", "-pix_fmt", "yuv420p", str(own)], check=True, timeout=60)
+    clips = tmp_path / "clips"
+    clips.mkdir()
+    for name in ("stock.mp4", "found.mp4"):
+        shutil.copyfile(own, clips / name)
+    (clips / "licences.json").write_text(json.dumps({"items": [{"file": "assets/stock.mp4", "title": "Morning walk", "page": "https://stock.example/1",
+                                                                "licence": "Free", "licence_url": "https://stock.example/licence", "limits": "people need clearance"}]}))
+    return brands.load(folder), tmp_path
+
+
+def test_a_clip_is_the_brands_own_or_has_a_licence_record(footage):
+    from sv import film, sound
+    brand, folder = footage
+    made = sb.check(with_clips({}, {"clip": "clips/stock.mp4", "words": "Around the corner."}), PHOTOS, SETS)
+    film.check_clips(made, folder, brand)
+    own, stock = (Path(made.scenes[n].clip) for n in (1, 3))
+    assert own == brand.videos["walking"] and stock == folder / "clips" / "stock.mp4"
+    assert "own footage: walking.mp4" in sound.clip_credit(brand, own, film.clip_record(own))
+    line = sound.clip_credit(brand, stock, film.clip_record(stock))
+    assert "Morning walk" in line and "https://stock.example/licence" in line and "people need clearance" in line
+
+    wrong = sb.check(with_clips({"clip": "clips/found.mp4"}, {"start": 3.5, "words": "Too late."}), PHOTOS, SETS)
+    lost = sb.check(with_clips({"clip": "walkin"}), PHOTOS, SETS)
+    with pytest.raises(sb.Mistakes) as e:
+        film.check_clips(wrong, folder, brand)
+    assert "nobody can say where found.mp4 is from" in e.value.list[0] and "4.0 s long; it can't show 2.2 s from second 3.5" in e.value.list[1]
+    with pytest.raises(sb.Mistakes, match='Did you mean "walking"'):
+        film.check_clips(lost, folder, brand)
+
+
+@pytest.mark.parametrize("shape, focus, side", [((90, 160), 0.0, "red"), ((90, 160), 1.0, "blue"), ((160, 90), 0.5, "both")])
+def test_a_clip_fills_a_tall_and_a_wide_frame_and_holds_its_last_picture(footage, shape, focus, side):
+    image = pytest.importorskip("PIL.Image")
+    from sv import film
+    brand, folder = footage
+    scene = sb.Scene("clip", [], "", 2.0, clip=str(brand.videos["walking"]), start=3.0, focus=focus)
+    film.clip_frames(scene, shape, folder / "frames", 60)
+    frames = sorted((folder / "frames").iterdir())
+    assert [frames[0].name, frames[-1].name] == ["0000.jpg", "0059.jpg"] and len(frames) == 60  # one second of film left, two asked for
+    last = image.open(frames[-1])
+    left, right = (last.getpixel((x, shape[1] // 2)) for x in (4, shape[0] - 5))
+    assert last.size == shape
+    assert (left[0] > 150, right[2] > 150) == (side in ("red", "both"), side in ("blue", "both"))
+
+
+def test_an_hdr_clip_is_brought_down_or_refused(footage, monkeypatch):
+    from sv import film
+    brand, folder = footage
+    made = sb.check(with_clips({}), PHOTOS, SETS)
+    monkeypatch.setattr(film, "look_at", lambda path: (4.0, True))
+    assert "tonemap" in film.clip_filter(brand.videos["walking"])
+    monkeypatch.setattr(film, "run", lambda *args, **_: "tonemap")
+    with pytest.raises(sb.Mistakes, match="walking.mp4 is HDR"):
+        film.check_clips(made, folder, brand)
+    monkeypatch.setattr(film, "run", lambda *args, **_: "tonemap zscale")
+    film.check_clips(made, folder, brand)

@@ -1,6 +1,6 @@
 ---
 name: social-video
-version: 1
+version: 2
 description: >-
   Makes a finished Reel, Short or YouTube video of a physical product from the brand's own photos: you pick
   full-screen scenes and write a few words in a storyboard, one command checks it, cuts the product out, sets
@@ -8,14 +8,14 @@ description: >-
 humanize: false
 ---
 
-# Social video (v1)
+# Social video (v2)
 
 You choose the scenes and the words. The program does the rest: sets, light, motion, cut-outs, music, effects, cuts on
 the beat, loudness, cover, credits and checks. You write no code and no coordinates.
 
 ## When to use it
 
-- A Reel or Short (10 to 30 seconds, 9:16) or a YouTube video (30 to 180 seconds, 16:9) about a **physical product**
+- An ad, Reel or Short (10 to 30 seconds, 9:16) or a YouTube video (30 to 180 seconds, 16:9) about a **physical product**
   that has photos in the brand record.
 - For software shown by screen captures use `short-video` (9:16) or `launch-film` (16:9) instead.
 - When the idea needs a shot no scene here can show, build that video with `cinetic`.
@@ -50,7 +50,7 @@ Commands run in `terminal`. `<skill>` is this skill's folder, `<brand>` the bran
 | `music` | 2 or 3 mood words (`"warm acoustic relaxed"`), or a track id from `social_video.py music "<mood words>"` |
 | `scenes` | the scenes in order; the last one is `end` |
 
-Every scene has `type`, `photo` (one name, or a list), `words` and `seconds`. Optional: `more` (a second, smaller line) and `set`
+Every scene has `type`, `photo` (one name, or a list; a `clip` has `clip`), `words` and `seconds`. Optional: `more` (a second, smaller line) and `set`
 (a brand colour name for the room; leave it out and a fitting one is picked). Put `*stars*` around one word to mark it.
 
 | Type | What it shows | Good for | Takes |
@@ -62,6 +62,7 @@ Every scene has `type`, `photo` (one name, or a list), `words` and `seconds`. Op
 | `duo` | two products come in from opposite edges | a pair, two ranges | 2 photos |
 | `pile` | products drop in until the frame is full | the whole range | 1 to 6 photos, no `more` |
 | `photo` | a whole photo, its layers moving apart | people, places, product in use | 1 photo, any kind |
+| `clip` | real footage fills the frame | somebody using the product, life around it | `clip` instead of `photo`; `start`, `focus` |
 | `snap` | the small parts on the product fly in and snap on | charms, buttons, add-ons | 1 photo listed with parts |
 | `word` | one huge word, the product in front of it and behind it | the word to remember | `words` up to 11 letters |
 | `split` | two halves, each growing in turn | this or that | 2 photos, 2 `labels`, no `more` |
@@ -88,6 +89,33 @@ Every scene has `type`, `photo` (one name, or a list), `words` and `seconds`. Op
   ]
 }
 ```
+
+## People in the video
+
+An ad feels alive when somebody uses the product. `clip` puts real footage in any format: ad, Reel, Short or YouTube video.
+
+```json
+{"type": "clip", "clip": "walking", "start": 3, "focus": 0.6, "words": "Out the door.", "seconds": 2.2}
+```
+
+`clip` is the name of one of the brand's own videos (its `videos` folder), or the path of a video file. `start` is the second where the
+scene begins. `focus` is the part of a wide clip that stays in a tall frame: 0 left, 0.5 middle, 1 right. The clip's own sound is not used.
+
+1. **See the clips:** `... social_video.py clips <brand> --out OUT/clips.jpg` (or give it files), then open the picture. Read what happens
+   in it, not the file's name. Take the seconds where something happens and is easy to understand on a phone.
+2. **Tell one small story:** before, putting it on or picking it up, using it, the feeling. Three or four words a scene. `Heels off.` `Clogs on.`
+   `Out the door.` A product scene stands between two clips.
+
+Where people come from, best first:
+
+- **The brand's own clips and photos of somebody using the product.** Give this moment the longest scene.
+- **Free stock footage** for life around the product. Fetch it with Cinetic: `node kit/scripts/assets.mjs search "<words>" --kind video --people
+  --out stock.json`, then `get "#1" --from stock.json --to OUT/clips`. This keeps the licence record; without one the clip is refused.
+  - Nobody in it may seem to wear, use, own or recommend the product. When you sell shoes, do not show their shoes. No claim about the
+    product on their picture.
+  - The licence does not clear the people, brands or landmarks in a clip. Take clips where no face, logo or famous place can be recognised:
+    hands, feet, somebody from behind.
+- Never make up a person or a customer.
 
 ## What makes it good
 

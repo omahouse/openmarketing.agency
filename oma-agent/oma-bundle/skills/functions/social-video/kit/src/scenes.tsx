@@ -323,6 +323,21 @@ const Lifestyle: View = ({ s }) => {
   );
 };
 
+// ------------------------------------------------------------------------------------------------ clip
+
+/** Real footage, one picture a frame: exact in every render, with nothing to decode in the browser. */
+const Clip: View = ({ s }) => {
+  const f = useCurrentFrame();
+  const { W, H, tall } = useShape();
+  const box: Box = tall ? { x: 72, y: 236, w: W - 144, h: 430 } : { x: 104, y: H * 0.54, w: W * 0.6, h: H * 0.36 };
+  return (
+    <AbsoluteFill style={{ overflow: 'hidden', background: '#111' }}>
+      <Img src={staticFile(`${s.clip}/${String(f).padStart(4, '0')}.jpg`)} style={{ width: W, height: H }} />
+      <Copy s={s} box={box} plate valign={tall ? 'top' : 'bottom'} />
+    </AbsoluteFill>
+  );
+};
+
 // ------------------------------------------------------------------------------------------------ snap
 
 const Snap: View = ({ s }) => {
@@ -621,6 +636,6 @@ const End: View = ({ s }) => {
 };
 
 export const SCENES: Record<string, View> = {
-  drop: Drop, closeup: Closeup, slide: Slide, swap: Swap, duo: Duo, pile: Pile, photo: Lifestyle, snap: Snap, word: BigWord,
+  drop: Drop, closeup: Closeup, slide: Slide, swap: Swap, duo: Duo, pile: Pile, photo: Lifestyle, clip: Clip, snap: Snap, word: BigWord,
   split: Split, step: Step, bands: Bands, float: Float, end: End,
 };

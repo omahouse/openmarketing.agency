@@ -151,7 +151,14 @@ def mix(silent, out, track, effects, found, folder, seconds, video=("-c:v", "cop
     return level, peak
 
 
-def credits(track, effects, found, brand, photos):
+def clip_credit(brand, path, record):
+    if record is None:
+        return f"- {brand.name}'s own footage: {path.name}. Publish it only when everyone who can be recognised in it has said yes."
+    return (f"- Stock footage: \"{record.get('title') or path.name}\". Page: {record.get('page')}. Licence: {record.get('licence')}, {record.get('licence_url')}. "
+            f"Limits: {record.get('limits') or 'none noted'}. The people in it have nothing to do with the brand.")
+
+
+def credits(track, effects, found, brand, photos, clips=()):
     a = track.about
     by = f" by {a['artist']}" if a.get("artist") else ""
     lines = ["# Credits", "", "## Sound",
@@ -161,6 +168,7 @@ def credits(track, effects, found, brand, photos):
         info = found[ident]
         lines.append(f"- Effect: \"{info.get('title') or ident}\". Page: {info.get('page')}. Licence: {info.get('licence')}.")
     lines += ["", "## Pictures", f"- {brand.name}'s own photos, from the brand record: {', '.join(photos)}.",
+              *[clip_credit(brand, path, record) for path, record in clips],
               "- The sets, light, water and tools around the product are drawn by this function.",
               "", "## Must be in the caption or description", a.get("credit") or "None.", ""]
     return "\n".join(lines)

@@ -57,6 +57,7 @@ def checked(file):
     data = storyboard.read(file)
     brand = brand_of(data, file)
     board = storyboard.check(data, brand.photos, brand.sets)
+    film.check_clips(board, Path(file).parent, brand)
     if len(sound_tracks := music_ids()) and "-" in board.music and " " not in board.music and board.music not in sound_tracks:
         raise storyboard.Mistakes([f'There is no track "{board.music}".{storyboard.nearest(board.music, sound_tracks)} Use an id from the music command, or mood words.'])
     names = list(dict.fromkeys(n for s in board.scenes for n in s.photos))
@@ -90,6 +91,25 @@ def photos_command(args):
         does = "cut-out: every scene" if p.cut else f"whole photo: closeup and photo only ({p.why})"
         print(f"  {p.name:<24} {p.color}  {does}{f'; {len(p.parts)} parts: snap' if p.parts else ''}")
     print(f"Set colours: {', '.join(record.sets)}")
+    if record.videos:
+        print(f"Videos of its own: {', '.join(record.videos)}. Look at them with the clips command.")
+    return 0
+
+
+def clips_command(args):
+    from sv import brand, film
+    files = []
+    for name in args.clips:
+        path = Path(name).expanduser().resolve()
+        files += list(brand.load(path).videos.values()) if (path / "config.yaml").is_file() else [path]
+    lost = [str(p) for p in files if not p.is_file()]
+    if lost or not files:
+        print(f"There is no file at {', '.join(lost)}." if lost else "The brand record has no videos folder with clips in it.")
+        return 1
+    out = Path(args.out).resolve()
+    with tempfile.TemporaryDirectory(dir=film.cache()) as tmp:
+        film.clip_sheet(files, out, Path(tmp))
+    print(f"Look at {out}: one row a clip, each picture with its second.")
     return 0
 
 
@@ -122,6 +142,9 @@ def staged(args, job):
     track = sound.fetch(film.cinetic(), folder, board.music, board.seconds, film.FPS)
     made = film.plan(board, brand, photos, track.beat)
     site, plan = film.stage(home, made, brand, photos, job)
+    for scene, drawn in zip(board.scenes, made["scenes"]):
+        if scene.clip:
+            film.clip_frames(scene, (made["width"], made["height"]), site / "public" / drawn["clip"], drawn["frames"] + film.CLIP_TAIL)
     return board, brand, track, made, home, site, plan
 
 
@@ -170,7 +193,7 @@ def make_command(args):
         print(f"Sound: {level:.1f} LUFS, peak {peak:.1f} dBTP, {len(effects)} effects, \"{track.about.get('title')}\" ({track.about['id']}).")
         shutil.copyfile(cover, out / "cover.jpg")
     shown = list(dict.fromkeys(Path(brand.photos[n]).name for s in board.scenes for n in s.photos))
-    (out / "CREDITS.md").write_text(sound.credits(track, effects, found, brand, shown), encoding="utf-8")
+    (out / "CREDITS.md").write_text(sound.credits(track, effects, found, brand, shown, [(Path(c), film.clip_record(Path(c))) for c in dict.fromkeys(s.clip for s in board.scenes if s.clip)]), encoding="utf-8")
     if Path(args.storyboard).resolve() != out / "storyboard.json":
         shutil.copyfile(args.storyboard, out / "storyboard.json")
     print(f"Made {out / 'video.mp4'}: {seconds:.1f} seconds, {(out / 'video.mp4').stat().st_size / film.MB:.1f} MB. Checking it ...")
@@ -190,6 +213,10 @@ def main(argv=None):
     p.add_argument("brand")
     p.add_argument("--out", default="photos.jpg")
     p.set_defaults(run=photos_command)
+    p = commands.add_parser("clips")
+    p.add_argument("clips", nargs="+", help="video files, or the brand's folder for its own videos")
+    p.add_argument("--out", default="clips.jpg")
+    p.set_defaults(run=clips_command)
     p = commands.add_parser("music")
     p.add_argument("mood")
     p.set_defaults(run=music_command)

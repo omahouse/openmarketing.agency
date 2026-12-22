@@ -10,7 +10,7 @@ export type Photo = {
 export type SetColors = { wall: string; floor: string; ink: string; accent: string; onAccent: string };
 export type Scene = {
   type: string; from: number; frames: number; photos: Photo[]; words: string; more?: string; labels?: string[];
-  action?: string; number?: number; set: SetColors; sets: SetColors[]; first?: boolean; last?: boolean; seed: number; turn: string;
+  action?: string; number?: number; clip?: string; set: SetColors; sets: SetColors[]; first?: boolean; last?: boolean; seed: number; turn: string;
 };
 export type Brand = { name: string; url: string; ink: string; paper: string; accent: string; font: string; fontFile?: string; mark?: string; markShape: number; markTone: 'dark' | 'light' | 'tile' };
 export type Film = { width: number; height: number; fps: number; beat: number; frames: number; brand: Brand; scenes: Scene[] };

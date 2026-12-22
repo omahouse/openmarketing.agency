@@ -6,7 +6,7 @@ For maintainers. The agent only needs `SKILL.md`.
 |---|---|
 | `src/timing.mjs` | When things happen in each scene. The scenes and the sound both read it |
 | `src/basics.tsx` | The room, the light, the block, the product with its shadows, the words, the motion curves |
-| `src/scenes.tsx` | The 14 scenes, each for both shapes |
+| `src/scenes.tsx` | The 15 scenes, each for both shapes |
 | `src/actions.tsx` | What is done to the product in a `step` |
 | `src/index.tsx` | The film: scenes in order and how one arrives over the last |
 | `render.mjs` | Builds the scenes once, draws stills and the film |
