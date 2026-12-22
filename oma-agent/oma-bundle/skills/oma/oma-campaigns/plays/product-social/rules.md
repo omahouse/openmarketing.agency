@@ -39,7 +39,19 @@ With few photos:
 
 - Ask for missing photos once, on one card, with the first table and the number that is missing. Keep working meanwhile. New photos go into the brand record, then the video maker updates the photo list.
 - Never generate, redraw or recolour a product. A colour with no photo is not shown.
-- Never ask a person to film.
+
+### Clips of somebody using it
+The best ads show a person with the product. Ask the owner once, on one card, for 3 or 4 phone clips of 5 to 10 seconds, held upright, in daylight:
+1. Putting it on, opening it or picking it up.
+2. Using it, close to the product.
+3. Using it, the whole person, on the move.
+4. The good moment after.
+
+- Everybody who can be recognised has said yes to being shown in ads. The card asks the owner to confirm it.
+- The clips go into the brand record's `videos` folder. The video maker looks at them with the `clips` command and adds them to the photo list.
+- Clips are a help, not a condition. Never wait for them, and never ask twice. Until they come, use the brand's photos of the product in use, and free stock
+  clips for life around the product (`social-video`, "People in the video").
+- At least one Reel in three has a person in it, when there is a photo or a clip for it.
 
 ## Product facts
 The orchestrator keeps one file, `product-facts.md`, in the campaign folder. Every post takes its facts from it.
@@ -174,7 +186,7 @@ OMA's watchers bring new comments to the orchestrator's "New activity" card; it 
 - No silent video, and no slideshow: no still cards that zoom, pan or fade.
 - Every video has licensed music and its own `CREDITS.md`. A credit line that the licence asks for is in the caption or description before the post is saved.
 - Two posts never use the same media file. A new video never uses a track of the last three videos, or the opening scene of the one before it.
-- Only real photos of the product. No made-up product pictures, customers, reviews, ratings, results or numbers. A real review is used only with its source and the customer's yes.
+- Only real photos and clips of the product. A person in stock footage never seems to use, own or recommend it. No made-up product pictures, customers, reviews, ratings, results or numbers. A real review is used only with its source and the customer's yes.
 - Price, stock and online ordering come from the brand record. If ordering is not open, nothing says buy.
 - Follow `channels/instagram.md` and `channels/youtube.md`. Nothing goes out around Approvals.
 - The roles that read comments have no `terminal`. The video maker, who has it, reads no comments, messages or web pages.

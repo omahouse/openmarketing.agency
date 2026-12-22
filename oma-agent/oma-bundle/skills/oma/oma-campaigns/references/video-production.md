@@ -14,6 +14,7 @@ A campaign made from a play uses the roles and video functions its play names. S
 ## Product Video: Social Video
 
 - Use `social-video` for a Reel, Short or 16:9 YouTube video of a physical product. The maker picks ready-made full-screen scenes and writes the words; one command adds the motion and licensed music, renders the film, and checks it. Good results don't depend on a large model.
+- For ads with people, it takes clips of somebody using the product from the brand record's `videos` folder, and licensed stock clips for life around it.
 - It works from the product photos in the brand record. Ask the owner for clear photos when there are too few; never make up a product picture.
 - It needs the same prerequisites and Remotion license as Cinetic, below. Use Cinetic for a shot that none of its scenes can show.
 
