@@ -3,7 +3,7 @@
  * plain words, the agent's summary of its question or why OMA stopped it, as the campaign's Overview does.
  */
 
-import type { BlockQuestion } from "@/lib/block-questions";
+import { withFileAsk, type BlockQuestion } from "@/lib/block-questions";
 import { blockedReason, type TaskBoard, type TaskThread } from "../tasks";
 import { readBrowserStep, type BrowserStep } from "./agent-live-browser";
 import { readCampaignPublication } from "./agent-publications";
@@ -76,10 +76,14 @@ async function blockedTask(board: TaskBoard, task: TaskBoard["tasks"][number], c
   const details = !text.stopped && reason && squash(reason) !== squash(text.summary) ? reason : undefined;
   const linked = detail ? await previews([detail.blockReason, ...detail.comments.map(({ body }) => body), detail.body])
     .catch(() => []) : [];
+  // A question that asks for pictures, videos or files in words gets a place to upload them, as a `files` question does.
+  const questions = detail?.block && !text.stopped && !detail.block.tools?.length
+    ? withFileAsk(detail.block.questions, [task.title, text.summary, details]) : detail?.block?.questions;
+  const block = detail?.block && { ...detail.block, ...(questions && { questions }) };
   return {
     board: board.slug, boardName: board.name, id: task.id, ...named, assignee: task.assignee,
     createdAt: task.createdAt, ...text, ...taskThread(detail), ...(details && { details }), ...(linked.length && { previews: linked }),
-    ...(campaign && { campaign }), ...(detail?.block && { block: detail.block }), ...(browserStep && { browserStep }),
+    ...(campaign && { campaign }), ...(block && { block }), ...(browserStep && { browserStep }),
   };
 }
 

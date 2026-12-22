@@ -17,6 +17,7 @@ import { PlatformMark, characterBudget } from "@/components/native-preview";
 import { PostBody, PostNote, PostShell, postPreview } from "@/components/post-shell";
 import { canEditCopy } from "@/components/publication-editor";
 import { SkipDraft } from "@/components/skip-draft";
+import { MarkdownContent } from "@/components/workspace-document";
 import { agentDisplayName } from "@/lib/agent-name";
 import { connectToApprove } from "@/lib/connect-to-approve";
 import { draftEditorPath } from "@/lib/console-links";
@@ -26,6 +27,7 @@ import { platformName, sentListing } from "@/lib/publication-labels";
 import { approvedLine, approvesOnCard, blockedLine, cardState, cardWhen, fixLabel, isSubmission, type Row } from "./queue";
 import { canDelete, DeletePublication } from "./delete-publication";
 import { answersOnCard, TaskAnswer } from "./task-answer";
+import { CardDownloads } from "./task-previews";
 
 const stateWords = { approval: "Needs approval", blocked: "Blocked", ready: "Ready to post", linked: "" } as const;
 const statusWords: Partial<Record<string, string>> = { approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out" };
@@ -84,7 +86,11 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
 
   const preview = item ? postPreview(item) : null;
   let note: ReactNode = null;
-  if (state === "blocked") note = <PostNote tone="red">{blockedLine(row)}</PostNote>;
+  // A task's words are the agent's Markdown: steps, links and bold read as they do in its review, not as one run-on line.
+  if (state === "blocked" && row.type === "task") note = <div className="apx-note apx-note-md" data-tone="red">
+    <CircleAlert size={14} strokeWidth={2} aria-hidden="true" />
+    <MarkdownContent text={row.task.summary || row.task.reason || row.task.title} /></div>;
+  else if (state === "blocked") note = <PostNote tone="red">{blockedLine(row)}</PostNote>;
   else if (preview?.note) note = <PostNote>{preview.note}</PostNote>;
 
   return (
@@ -96,7 +102,9 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
       campaign={campaign} where={row.type === "task" ? where ?? "" : campaign?.name ?? where ?? ""}
       status={status} statusState={asked && state === "approval" ? "asked" : state}
       body={row.type === "task" ? <div className="apx-task"><h3>{row.task.title}</h3></div> : <PostBody item={preview!.shown} />}
-      note={note} extra={row.type === "task" && <TaskAnswer task={row.task} onDone={onDone} />}
+      note={note} extra={row.type === "task" && <>
+        {row.task.previews?.length ? <CardDownloads previews={row.task.previews} /> : null}
+        <TaskAnswer task={row.task} onDone={onDone} /></>}
       when={when} error={error || deleteError}
       buttons={<>
         {state === "approval" && <>

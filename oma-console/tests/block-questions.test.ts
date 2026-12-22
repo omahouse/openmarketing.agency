@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { appName, formAnswer, formProblem, maxQuestionFiles, settingsAnswer, skippedForm, withProposed, type BlockQuestion } from "../lib/block-questions";
+import { appName, asksForFiles, fileAsk, formAnswer, formProblem, maxQuestionFiles, settingsAnswer, skippedForm, withFileAsk, withProposed,
+  type BlockQuestion } from "../lib/block-questions";
 import type { AppConfig } from "../lib/apps";
 import { taskDetail } from "../lib/tasks";
 
@@ -109,4 +110,33 @@ test("a card's app settings question keeps its app and values, and without an ap
     { ...base, app: "listmonk", values: { SMTP_HOST: "smtp.resend.com" } });
   assert.equal(detail({ ...base, app: "../etc" })?.type, "text");
   assert.equal(detail(base)?.type, "text");
+});
+
+test("a task whose words ask the person for pictures, videos or files gets an upload box; OMA's own steps don't", () => {
+  for (const asks of [
+    "Upload the product photos you want in the launch post.",
+    "1. Open the brand folder.\n2. Upload **two** screenshots of the dashboard.",
+    "Please send us a 30-second video of the app in use.",
+    "Can you share your logo as an SVG?",
+    "Record a short clip of the checkout, then reply done.",
+  ]) assert.ok(asksForFiles([asks]), asks);
+  for (const doesNot of [
+    // The card in Approvals that asked only to unapprove two posts.
+    "Unapproving each post puts it back for approval, which lets OMA attach its image.\n3. That's all. OMA attaches the "
+      + "icon-browser screenshot to the LinkedIn post and the bell's detail view to the X post.",
+    "OMA uploads the film to YouTube once you approve it.",
+    "Download the banner and upload it to your X profile.",
+    "Take a look at the screenshots and pick one.",
+    "Which logo should the launch post use?",
+  ]) assert.ok(!asksForFiles([doesNot]), doesNot);
+
+  const asked = ["Upload the product photos."];
+  assert.deepEqual(withFileAsk(undefined, asked), fileAsk, "no questions: a files box and a note");
+  assert.equal(withFileAsk(undefined, ["Which logo?"]), undefined, "nothing asked for: left as it was");
+  const own: BlockQuestion[] = [{ label: "Which launch day?", type: "text", hint: "", optional: false }];
+  assert.deepEqual(withFileAsk(own, asked), [...own, fileAsk[0]], "the agent's questions first, then the upload box");
+  const files: BlockQuestion[] = [{ label: "Product photos", type: "files", hint: "", optional: false }];
+  assert.equal(withFileAsk(files, asked), files, "a files question already takes them");
+  assert.equal(formAnswer(fileAsk, ["", ""], [[{ name: "a.png", path: "oma/uploads/kept/0123456789abcdef/a.png" }], []]),
+    "The files it asks for: 1 file saved in oma/uploads/kept/: 0123456789abcdef/a.png\nAnything to add: skipped");
 });

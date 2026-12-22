@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { fileAsk } from "../lib/block-questions";
 import { readBlockedTask, readBlockedTasks } from "../lib/server/blocked-tasks";
 import type { CampaignPublication } from "../lib/server/agent-publications";
 import type { TaskBoard, TaskDetail } from "../lib/tasks";
@@ -81,6 +82,19 @@ test("a person step shows the agent's instructions and the previews it links, re
   assert.equal(step.details, reason, "the instructions the summary shortens stay on the card");
   assert.deepEqual(step.previews, kit);
   assert.ok(asked[0].includes(reason), "the block reason and comments are searched for preview links");
+});
+
+test("a task whose words ask for pictures or videos gets an upload box, unless its agent asked for files or tools", async () => {
+  const read = (blockReason: string, block: TaskDetail["block"]) => async (_board: string, id: string) => detail(id, { blockReason, block });
+  const shown = async (blockReason: string, block: TaskDetail["block"]) => (await readBlockedTasks(campaigns,
+    async () => [board("campaign-launch", [task("t7", "blocked")])], read(blockReason, block))).items[0].block;
+  const asks = "Upload two screenshots of the dashboard so the launch posts can carry them.";
+  assert.deepEqual((await shown(asks, { event: 2, options: [] }))?.questions, fileAsk);
+  assert.deepEqual(await shown("Which logo should the launch post use?", { event: 2, options: [] }), { event: 2, options: [] });
+  const files = [{ label: "Screenshots", type: "files" as const, hint: "", optional: false }];
+  assert.deepEqual((await shown(asks, { event: 2, options: [], questions: files }))?.questions, files);
+  const tools = [{ id: "youtube", name: "YouTube" }];
+  assert.equal((await shown(asks, { event: 2, options: [], tools }))?.questions, undefined, "connecting is the whole answer");
 });
 
 test("reads one task for the chat's card while it is still blocked", async () => {

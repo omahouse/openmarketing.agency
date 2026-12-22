@@ -12,6 +12,7 @@ import {
   replyItems, rowSummary, rowTimes, sameTimeAhead, taskKey, type Row,
 } from "../app/(console)/(workspace)/approvals/queue";
 import { AskOmaContext } from "../components/ask-oma";
+import { fileAsk } from "../lib/block-questions";
 import { missedTime } from "../lib/campaign-overview";
 import { draftEditorPath } from "../lib/console-links";
 import { draftAboutPrefix, draftThreadId } from "../lib/draft-chat";
@@ -82,6 +83,27 @@ const blockedTask = (id: string, createdAt: string, options: string[]): BlockedT
   summary: "Which logo should the launch post use?", stopped: false, reason: "Which logo should the launch post use?",
   createdAt: Date.parse(createdAt) / 1000, comments: [], commentsOmitted: 0,
   campaign: { id: "launch", name: "Product Launch" }, block: { event: 4, options },
+});
+
+test("a blocked task's card reads its words as its review does, offers the files it hands over, and takes uploads it asks for", () => {
+  const task: BlockedTask = {
+    ...blockedTask("t6", "2035-01-01T06:00:00+00:00", []), title: "Add the launch screenshots",
+    summary: "Both posts need their media.\n\n1. Open [the post](https://example.com/p/1) — click **Unapprove**.\n2. Upload two screenshots of the dashboard.",
+    block: { event: 7, options: [], questions: fileAsk },
+    previews: [{ campaign: "launch", name: "launch-kit", title: "Launch kit", version: 2, open: "/previews/launch/launch-kit?version=2",
+      pictures: [{ name: "hero.png", url: "/api/previews/launch/launch-kit/2/hero.png" }],
+      files: [{ name: "film.mp4", url: "/api/previews/launch/launch-kit/2/film.mp4" }] }],
+  };
+  const board = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } }));
+  const card = board.match(/<article class="apx-card"[^]*?<\/article>/)?.[0] ?? "";
+  assert.match(card, /<div class="apx-note apx-note-md" data-tone="red"><svg[^]*?<\/svg><div class="doc-prose"><p>Both posts need their media\.<\/p>/,
+    "the agent's Markdown, not one run-on line");
+  assert.match(card, /<a href="https:\/\/example\.com\/p\/1"[^>]*>the post<\/a>/);
+  assert.match(card, /<strong>Unapprove<\/strong>/);
+  assert.doesNotMatch(card, /\*\*|\]\(/, "no raw Markdown left");
+  assert.match(card, /<ul class="apx-files" aria-label="Files to download"><li><a href="\/api\/previews\/launch\/launch-kit\/2\/hero\.png" download="hero\.png"/);
+  assert.match(card, /download="film\.mp4"/, "every file it hands over, pictures and others");
+  assert.match(card, /<form class="bqf" data-compact="true">[^]*?The files it asks for[^]*?Add files/, "an upload box right on the card");
 });
 
 test("puts blockers on the board as red cards, oldest first, and answers a task with the answers its agent offered", () => {

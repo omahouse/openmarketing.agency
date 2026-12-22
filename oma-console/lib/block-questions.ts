@@ -110,5 +110,33 @@ export function withProposed(config: AppConfig, proposed: Record<string, string>
 /** An app's name from its id, for a card that names no other: "listmonk" reads "Listmonk". */
 export const appName = (app: string) => app.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 
+const mediaWords = String.raw`(?:photo(?:graph)?s?|images?|pictures?|pics?|videos?|clips?|footage|screenshots?|screen ?recordings?|recordings?|`
+  + String.raw`logos?|headshots?|files?|media|assets?|graphics?|banners?|thumbnails?|artwork|gifs?|mp4s?|pngs?|jpe?gs?|svgs?|pdfs?)`;
+// The person is the one asked: the verb opens the sentence or step, or follows "please", "you", "can you" and the like.
+const asksFor = new RegExp(String.raw`(?:^|\b(?:please|you|you’ll|you'll|you can|can you|could you|would you|need you to|ask you to|for you to|just)\s+)`
+  + String.raw`(?:upload|send|share|provide|give|drop|attach|add|record|film|shoot|take(?! a look)|supply|reply with)\b[^.!?]{0,80}?\b${mediaWords}\b`, "i");
+// "Upload the banner to your X profile" hands the person OMA's files to post themselves, which is a download, not an upload.
+const elsewhere = /\b(?:to|on)\s+(?:your\s+|the\s+|its\s+)?(?:x|twitter|linkedin|instagram|facebook|threads|tiktok|youtube|reddit|product hunt|profile|page|account|site|website|channel|feed|story|bio|post)\b/i;
+
+/** Whether a blocked task's words ask the person for pictures, videos or other files, rather than OMA doing something with its own. */
+export function asksForFiles(texts: (string | null | undefined)[]) {
+  return texts.flatMap((text) => (text ?? "").split(/(?<=[.!?])\s+|\n+/))
+    .map((sentence) => sentence.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "").replace(/[*_`]/g, "").trim())
+    .some((sentence) => asksFor.test(sentence) && !elsewhere.test(sentence));
+}
+
+/** The form a task gets when its words ask for files but its agent asked no `files` question: a place to upload them, and a note. */
+export const fileAsk: BlockQuestion[] = [
+  { label: "The files it asks for", type: "files", hint: "", optional: false },
+  { label: "Anything to add", type: "text", hint: "", optional: true },
+];
+
+/** A blocked task's questions with an upload box added when its words ask for files and no question takes them. */
+export function withFileAsk(questions: BlockQuestion[] | undefined, texts: (string | null | undefined)[]) {
+  const asked = questions ?? [];
+  if (asked.some(({ type }) => type === "files") || !asksForFiles(texts)) return questions;
+  return asked.length ? [...asked, fileAsk[0]] : fileAsk;
+}
+
 /** What a skipped form tells the agent. */
 export const skippedForm = "The person skipped these questions this time. Carry on without the answers.";

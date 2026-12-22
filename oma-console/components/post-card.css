@@ -61,6 +61,26 @@
 }
 .apx-note > svg { flex: none; margin-top: 1px; }
 .apx-note[data-tone="red"] { background: #fdeeee; color: #c4272d; }
+/* A blocked task's words on its card, as its review sets them: dark text on the pink, links and numbered steps a size down. */
+.apx-note-md { padding: 10px 12px; }
+.apx-note-md > svg { margin-top: 2px; }
+.apx-note-md > .doc-prose { flex: 1; gap: 6px; min-width: 0; color: #3d3d42; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.apx-note-md > .doc-prose p { max-width: none; }
+.apx-note-md > .doc-prose a { color: var(--ds-link); }
+.apx-note-md > .doc-prose :is(.doc-steps, .doc-points) { gap: 6px; }
+.apx-note-md > .doc-prose .doc-steps > li { grid-template-columns: 20px minmax(0, 1fr); gap: 8px; }
+.apx-note-md > .doc-prose .doc-steps > li::before { width: 18px; height: 18px; font-size: 10.5px; }
+/* The files a blocked task hands over, each a download, right on its card. */
+.apx-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.apx-files a {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 38px; box-sizing: border-box; padding: 4px 10px 4px 4px; border: 1px solid #e8e4dc; border-radius: 10px;
+  background: #fff; color: #14232e; font-size: 12px; font-weight: 600; text-decoration: none;
+}
+.apx-files a:hover { border-color: #d6d1c7; background: #f7f5f1; }
+.apx-files img { flex: none; width: 28px; height: 28px; border-radius: 6px; background: #f4f2ee; object-fit: cover; }
+.apx-files a > svg:first-child { flex: none; margin-left: 6px; color: #6b7680; }
+.apx-files span { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apx-files a > svg:last-child { flex: none; color: var(--ds-link); }
 /* Answering a blocked task on its card: the offered answers as soft pills, then one field with a round send button. */
 .apx-answer { display: flex; flex-direction: column; gap: 8px; }
 .apx-answer > .ds-problem { margin: 0; font-size: 12px; }

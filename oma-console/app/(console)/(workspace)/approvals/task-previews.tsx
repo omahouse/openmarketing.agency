@@ -6,7 +6,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Check, Copy, Download } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Download, FileText } from "lucide-react";
 
 import { PlatformMark } from "@/components/native-preview";
 import { platformName } from "@/lib/publication-labels";
@@ -51,6 +51,32 @@ function KitCard({ item, profile }: { item: KitPlatform; profile: boolean }) {
       </div>)}
     </dl>
   </section>;
+}
+
+/** Every file a task's previews hand over, each once: a kit's pictures, then the other pictures, then the other files. */
+export function previewDownloads(previews: TaskPreview[]) {
+  const seen = new Set<string>();
+  return previews.flatMap((preview) => [
+    ...(preview.kit ?? []).flatMap((item) => [item.avatar, item.banner].filter((file): file is PreviewFile => Boolean(file))
+      .map((file) => ({ ...file, picture: true }))),
+    ...preview.pictures.map((file) => ({ ...file, picture: true })),
+    ...preview.files.map((file) => ({ ...file, picture: false })),
+  ]).filter(({ url }) => !seen.has(url) && Boolean(seen.add(url)));
+}
+
+/** On a blocked task's card: the files it hands over, each with a download, so the reviewer needn't open the task. */
+export function CardDownloads({ previews }: { previews: TaskPreview[] }) {
+  const files = previewDownloads(previews);
+  if (!files.length) return null;
+  return <ul className="apx-files" aria-label="Files to download">
+    {files.map((file) => <li key={file.url}>
+      <a href={file.url} download={file.name} title={`Download ${file.name}`}>
+        {/* A signed preview file, shown small. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {file.picture ? <img src={file.url} alt="" /> : <FileText size={14} aria-hidden="true" />}
+        <span>{file.name}</span><Download size={13} aria-hidden="true" /></a>
+    </li>)}
+  </ul>;
 }
 
 export function TaskPreviews({ previews }: { previews: TaskPreview[] }) {
