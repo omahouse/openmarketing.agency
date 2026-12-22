@@ -20,6 +20,7 @@ from gateway.config import Platform
 from gateway.config_loader import load_legacy_gateway_json
 from gateway.delivery import looks_like_telegram_private_chat_id, resolve_delivery_transport
 from gateway.oma_alert_actions import PERSONAL_ALERT_KINDS, PERSONAL_ALERT_PLATFORMS, bind_runner, build_alert, remember_alert
+from gateway import oma_chat_arrival
 from gateway.oma_chat_notes import add as add_chat_note
 from gateway.session_identity import identity_of
 from hermes_cli.oma_workspace.links import valid_console_url as _console_url
@@ -44,6 +45,8 @@ _CONSOLE_KINDS = ("console_input", "tool_approval")
 _KINDS: tuple[AlertKind, ...] = ("approval", "blocker", "incident", "input", "launch", "model_budget", *_CONSOLE_KINDS)
 # Informational alerts: nothing to act on, so no alert code is kept for replies.
 _INFO_KINDS = frozenset(("launch", "model_budget"))
+# What one hello replaces when it piled up. A spent model account and a waiting Console chat always go out themselves.
+_PILE_KINDS = frozenset(("approval", "blocker", "incident", "input", "launch"))
 _ACTION_DM_REQUIRED = "Use an OMA-authorized direct chat for this action."
 _INTERVAL = 15
 _SEND_TIMEOUT = 12
@@ -320,6 +323,7 @@ class OmaNotifications:
         policy = await asyncio.to_thread(AlertPolicy, self.home)
         resolved = not connected
         console_items = None
+        found: list[tuple[AlertKind, list[AttentionItem]]] = []
         for kind in _KINDS:
             try:
                 if kind in _CONSOLE_KINDS:
@@ -337,9 +341,63 @@ class OmaNotifications:
                     ))
                     settings = replace(settings, destinations=settings.destinations + tuple(filter(None, private_targets)))
                     resolved = True
-                await self._deliver(runner, kind, items, settings, path, receipts, policy)
+                found.append((kind, items))
             except (OSError, sqlite3.Error, ValueError):
                 logger.warning("OMA %s notification scan could not finish.", kind)
+        greeted = await self._greet(runner, found, settings, path, receipts, policy)
+        for kind, items in found:
+            # A chat that is due a hello gets nothing else from the pile, also while the hello can't be delivered.
+            rest = settings if kind not in _PILE_KINDS else replace(
+                settings, destinations=tuple(target for target in settings.destinations if target not in greeted))
+            try:
+                await self._deliver(runner, kind, items, rest, path, receipts, policy)
+            except (OSError, sqlite3.Error, ValueError):
+                logger.warning("OMA %s notification scan could not finish.", kind)
+
+    async def _greet(self, runner, found, settings, path, receipts, policy) -> set[Destination]:
+        """Send one hello to each direct chat whose person comes back to a pile of alerts, and take the pile as told.
+        Returns the chats that were due one."""
+        due = set()
+        for target in settings.destinations:
+            if not target.direct_chat:
+                continue
+            waiting = {kind: [target.receipt(kind, item) for item in items] for kind, items in found
+                       if kind in _PILE_KINDS}
+            pile = [receipt for group in waiting.values() for receipt in group if receipt not in receipts]
+            try:
+                why = await asyncio.to_thread(
+                    oma_chat_arrival.hello_due, self.home, target.platform, target.chat_id, len(pile))
+                if not why:
+                    # Nothing piled up, so a later burst goes out as usual.
+                    await asyncio.to_thread(oma_chat_arrival.settled, self.home, target.platform, target.chat_id)
+                    continue
+                due.add(target)
+                if why != "start" and policy.holds("approval", direct_chat=True):
+                    continue
+                text = await asyncio.to_thread(
+                    oma_chat_arrival.hello, self.home, target.platform, target.chat_id,
+                    {kind: len(group) for kind, group in waiting.items()})
+                if not await self._send_text(runner, target, text):
+                    continue
+                receipts.update(pile)
+                await asyncio.to_thread(atomic_json_write, path, sorted(receipts), mode=0o600)
+                await asyncio.to_thread(oma_chat_arrival.settled, self.home, target.platform, target.chat_id)
+                await asyncio.to_thread(add_chat_note, self.home, target.platform, target.chat_id, "assistant", text)
+            except (OSError, sqlite3.Error, ValueError):
+                logger.warning("OMA could not welcome a chat back on %s.", target.platform)
+        return due
+
+    async def _send_text(self, runner, target: Destination, text: str) -> bool:
+        try:
+            if (route := self._route(runner, target)) is None:
+                return False
+            platform, transport, metadata = route
+            result = await asyncio.wait_for(transport.send(platform, target.chat_id, text, metadata),
+                                            timeout=_SEND_TIMEOUT)
+            return getattr(result, "success", False) is True
+        except Exception:
+            logger.debug("OMA message send failed on %s.", target.platform)
+            return False
 
     async def _personal_destination(self, platform: str, user_id: str, adapter) -> Destination | None:
         if platform == "signal":

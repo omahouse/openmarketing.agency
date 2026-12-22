@@ -963,6 +963,11 @@ class GatewayTurnPrepareMixin:
 
         await self._hmwa_first_contact_notes(source, history, turn_sidecar_notes, internal=event.internal)
 
+        if not event.internal:
+            from gateway.oma_chat_arrival import context_note
+            if _oma_note := await context_note(source, session_entry.session_id):
+                turn_sidecar_notes.append(_oma_note)
+
         # Voice channel state rides the user message ONLY when changed (in the system prompt it
         # forced a rebuild + prompt-cache re-key per message).
         _vc_note = self._voice_channel_sidecar_note(event, source, session_key)
