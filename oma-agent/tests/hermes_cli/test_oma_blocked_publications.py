@@ -202,7 +202,7 @@ def test_trying_again_at_a_time_holds_the_same_card_until_then(bundle, clock):
         publication_retry.retry_blocked_publication(*retry)
     # Before its time the board keeps it held, and nothing can claim it.
     with connect_closing(board=BOARD) as conn:
-        dispatch_once(conn, board=BOARD, spawn_fn=lambda *_: None)
+        dispatch_once(conn, board=BOARD, spawn_fn=lambda *_, **__: None)
     assert _card(blocked["task_id"]).status == "scheduled"
     with pytest.raises(publications.PublicationError, match="not available"):
         publications.claim_publication(home, "demo", PUBLISHER, blocked["id"], 1)

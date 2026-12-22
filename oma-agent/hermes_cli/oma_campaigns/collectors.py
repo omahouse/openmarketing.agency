@@ -200,7 +200,8 @@ def _execute(home: Path, profile: Path, campaign_id: str, measure: dict, code: s
                "PYTHONPATH": _child_pythonpath()}
         try:
             done = subprocess.run([sys.executable, "-m", "hermes_cli.oma_campaigns.collector_child"], input=payload,
-                                  capture_output=True, text=True, timeout=TIMEOUT, cwd=scratch, env=env, check=False)
+                                  capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT, cwd=scratch,
+                                  env=env, check=False)
         except subprocess.TimeoutExpired:
             raise CollectorError(f"The collector didn't finish within {TIMEOUT} seconds.") from None
     if len(done.stdout) > MAX_OUTPUT:

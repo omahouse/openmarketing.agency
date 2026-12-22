@@ -38,10 +38,11 @@ def _sent_message(result: SendResult) -> Optional[dict]:
     return message if isinstance(message, dict) else None
 
 
-def _slash_user() -> Optional[str]:
-    """The person whose slash command this turn answers in private, if any."""
-    from plugins.platforms.slack.adapter import _slash_user_id
-    return _slash_user_id.get()
+def _slash_user(chat_id: str) -> Optional[str]:
+    """The person whose slash command this turn answers in private in *chat_id*, if any."""
+    from plugins.platforms.slack.adapter_slash_reply import _slash_reply_context
+    owner = _slash_reply_context.get()
+    return owner["user_id"] if owner and owner["channel_id"] == chat_id else None
 
 
 class SlackReplyButtonsMixin:
@@ -60,7 +61,7 @@ class SlackReplyButtonsMixin:
         client = self._client_for(channel, metadata)
         text = _escape(reply_buttons.as_text(labels))
         if not result.message_id:
-            user_id = _slash_user()
+            user_id = _slash_user(chat_id)
             if not user_id:
                 raise RuntimeError("the reply left no Slack message to put buttons after")
             # A slash command's reply is private, so its options are too: a line only that person sees. The base's

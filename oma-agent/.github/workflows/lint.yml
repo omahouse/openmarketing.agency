@@ -100,6 +100,11 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && inputs.python }}
         run: just check --only config-readers
 
+      # Every .env read goes through hermes_cli.dotenv_parser so launch and routed profiles agree.
+      - name: Forbid .env readers that bypass the dotenv seam
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && inputs.python }}
+        run: just check --only dotenv-readers
+
       - name: Forbid profile creation outside the provisioning entry point
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && inputs.python }}
         run: just check --only profile-create-entry

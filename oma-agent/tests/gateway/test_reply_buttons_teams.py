@@ -164,7 +164,7 @@ async def test_an_unknown_or_malformed_tap_is_acknowledged_and_sends_nothing(ada
 
 @pytest.mark.asyncio
 async def test_an_approval_click_is_not_taken_for_a_reply_button(adapter, monkeypatch):
-    monkeypatch.setattr("tools.approval.has_blocking_approval", lambda _key: False)
+    monkeypatch.setattr("approval.gate.has_blocking_approval", lambda _key: False)
     response = await adapter._on_card_action(_tap({"hermes_action": "approve_once", "session_key": "s1"}))
     assert response.body.card.body[-1].text == teams.t("platform.shared.approval_expired")
     adapter.handle_message.assert_not_awaited()

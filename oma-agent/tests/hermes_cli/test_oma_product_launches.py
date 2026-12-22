@@ -67,7 +67,7 @@ def _approve(home, payload):
         # The publisher ends each card after its delivery; one card per profile runs at a time.
         for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
             assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
         body = conn.execute("SELECT body FROM tasks WHERE id = ?", (approved["task_id"],)).fetchone()[0]
     return saved["id"], body
 

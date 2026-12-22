@@ -211,7 +211,7 @@ def test_the_publisher_gets_the_pdf_and_only_asks_for_the_pages_to_fall_back(bun
 
 def _running_claim(home: Path, publication: dict) -> str:
     with connect_closing(board="campaign-demo") as conn:
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
     return publications.claim_publication(home, "demo", PUBLISHER, publication["id"], 1)["claim_token"]
 
 

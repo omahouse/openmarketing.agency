@@ -10,7 +10,7 @@ from secrets import compare_digest, token_urlsafe
 from threading import Event, Lock, Thread
 import time
 
-from tools.mcp_dashboard_oauth import DashboardOAuthFlow, dashboard_oauth_flow, get_dashboard_oauth_flow
+from tools.mcp.auth.flows import DashboardOAuthFlow, dashboard_oauth_flow, get_dashboard_oauth_flow
 
 from .errors import WorkspaceError
 from .integration_bindings import private_directory
@@ -35,13 +35,13 @@ def redirect_uri(value) -> str:
 
 
 def authorized(home, ident) -> bool:
-    from tools.mcp_oauth import HermesTokenStorage
+    from tools.mcp.auth.storage import HermesTokenStorage
 
     return HermesTokenStorage(ident, hermes_home=private_directory(home)).has_cached_tokens()
 
 
 def forget(home, ident) -> None:
-    from tools.mcp_oauth import remove_oauth_tokens
+    from tools.mcp.auth.storage import remove_oauth_tokens
 
     remove_oauth_tokens(ident, hermes_home=private_directory(home))
 
@@ -60,17 +60,17 @@ def runtime_flow(ident):
 
 def provider(home, ident, url, callback):
     """The SDK auth for one endpoint. Build it inside :func:`runtime_flow` or :func:`begin`'s worker."""
-    from tools import mcp_oauth
-    from tools.mcp_oauth_manager import HermesMCPOAuthProvider
-    from tools.mcp_oauth_provider import build_provider_kwargs
+    from tools.mcp.auth.coordinator import HermesMCPOAuthProvider, build_provider_kwargs
+    from tools.mcp.auth.flows import apply_oauth_provider_defaults
+    from tools.mcp.auth.storage import HermesTokenStorage
 
     token_home = private_directory(home)
-    storage = mcp_oauth.HermesTokenStorage(ident, hermes_home=token_home)
+    storage = HermesTokenStorage(ident, hermes_home=token_home)
     flow = get_dashboard_oauth_flow()
     if (flow is None or flow.flow_id == _REFRESH_ONLY) and not storage.has_cached_tokens():
         # Registering a client here would bind it to no Console callback; wait for an authorization.
         raise ValueError("Authorize this External MCP in Console.")
-    cfg = mcp_oauth.apply_oauth_provider_defaults(
+    cfg = apply_oauth_provider_defaults(
         {"redirect_uri": callback, "application_type": "web"} if callback else {"application_type": "web"},
         server_name=ident, server_url=url)
     auth = HermesMCPOAuthProvider(server_name=ident, server_url=url,

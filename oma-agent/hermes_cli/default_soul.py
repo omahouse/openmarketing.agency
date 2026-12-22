@@ -64,7 +64,7 @@ _PREVIOUS_OMA_SOUL_SHA256 = frozenset({
     "b42932dd45bbd6f1f5f431b8794853339ced4bae9144f3dbae1741a975bd7e98",  # before campaign comms
     "034226913797af2c77ae9a66a190ef5bbb457ebca93411d5e891c8b14b686855",  # before the campaign overview
     "61d703d67cfa902a1775c28c7d7db2699b4794055114833747acecaeb06b01e1",  # before Console-only checks
-    "bdecbe2032d6968cb2f8be65553ba6e699a463f2126e017670294273693c465e",  # before pull-request wording
+    "bdecbe2032d6968cb2f8be65553ba6e699a463f2126e017670294273693c465e",  # before "waits for your approval"
     "bbf40f82b2272a6449781dcd7a5c70300a779ddb5916b8d5062a50a58bc35069",  # before the Tasks page went away
 })
 

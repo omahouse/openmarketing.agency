@@ -51,7 +51,7 @@ def test_cli_resume_recap_unwraps_it():
 def test_timeline_prompt_preview_unwraps_it():
     from persistence.sqlite.conversation._store.timeline import _prompt_preview
 
-    assert _prompt_preview(None, MERGED, None, 0) == " ".join(SHOWN.split())
+    assert _prompt_preview(None, MERGED, None, 0, None) == " ".join(SHOWN.split())
 
 
 def test_a_bare_steer_without_display_kind_shows_only_its_words():

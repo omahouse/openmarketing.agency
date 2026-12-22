@@ -50,7 +50,7 @@ def test_worker_completion_dispatches_a_plan_advancing_follow_up(campaign):
         assert len(list_notify_subs(conn, task_id)) == 1
         turns = []
 
-        def spawn(task, _workspace):
+        def spawn(task, _workspace, **_):
             turns.append((task, kb.build_worker_context(conn, task.id)))
 
         dispatch_once(conn, board=BOARD, spawn_fn=spawn)
@@ -84,7 +84,7 @@ def test_each_profile_runs_one_card_at_a_time(campaign, profile):
         cards = [kb.create_task(conn, title=f"Batch {n}", assignee=profile) for n in (1, 2, 3)]
         unrelated = kb.create_task(conn, title="Other role's card", assignee=other)
         spawned = []
-        dispatch_once(conn, board=BOARD, spawn_fn=lambda task, _: spawned.append(task.id))
+        dispatch_once(conn, board=BOARD, spawn_fn=lambda task, _, **__: spawned.append(task.id))
         running, = [task_id for task_id in spawned if task_id in cards]
         assert unrelated in spawned
         waiting = [kb.get_task(conn, task_id) for task_id in cards if task_id != running]
@@ -95,7 +95,7 @@ def test_each_profile_runs_one_card_at_a_time(campaign, profile):
         assert current is not None
         assert kb.complete_task(conn, running, summary="Done.", expected_run_id=current.current_run_id)
         spawned.clear()
-        dispatch_once(conn, board=BOARD, spawn_fn=lambda task, _: spawned.append(task.id))
+        dispatch_once(conn, board=BOARD, spawn_fn=lambda task, _, **__: spawned.append(task.id))
         assert len([task_id for task_id in spawned if task_id in cards]) == 1
 
 
@@ -175,5 +175,5 @@ def test_control_mode_does_not_dispatch_the_automatic_follow_up(campaign):
         follow_up, = [task for task in kb.list_tasks(conn) if task.id != task_id]
         assert kb.claim_task(conn, follow_up.id) is None
         turns = []
-        result = dispatch_once(conn, board=BOARD, spawn_fn=lambda task, _: turns.append(task.id))
+        result = dispatch_once(conn, board=BOARD, spawn_fn=lambda task, _, **__: turns.append(task.id))
         assert not turns and not result.spawned

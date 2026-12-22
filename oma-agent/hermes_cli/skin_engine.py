@@ -468,9 +468,9 @@ def get_active_skin_name() -> str:
     return _active_skin_name
 
 
-def configured_skin_name(config: dict) -> str:
+def configured_skin_name(config: object) -> str:
     """Resolve a profile skin with the same default for raw and merged config."""
-    display = config.get("display")
+    display = config.get("display") if isinstance(config, dict) else None
     name = display.get("skin") if isinstance(display, dict) else None
     return name.strip() if isinstance(name, str) and name.strip() else DEFAULT_DISPLAY_SKIN
 

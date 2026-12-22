@@ -21,13 +21,13 @@ from .runtime_logs import readable_log
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 SESSION_ID = re.compile(r"[A-Za-z0-9_-]{1,200}")
-UUID = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}", re.I)
+UUID = re.compile(r"[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}", re.IGNORECASE)
 CHAT_PREFIX = re.compile(r"oma_[a-f0-9]{32}_")
 TASK_FILE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\.log(?:\.1)?")
 CRON_FILE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.md")
 LOG_FILE = re.compile(r"(?:agent|gateway|errors)\.log(?:\.[0-9]+)?")
 LOG_SESSION = re.compile(r"^\d{4}-\d\d-\d\d [\d:.,]+ [A-Z]+ \[([^\]]+)\] ")
-SECRET_NAME = re.compile(r"(?:^|_)(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)(?:_|$)", re.I)
+SECRET_NAME = re.compile(r"(?:^|_)(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)(?:_|$)", re.IGNORECASE)
 PAGE_SIZE = 30
 MESSAGE_SIZE = 25
 LOG_PAGE_SIZE = 24_000

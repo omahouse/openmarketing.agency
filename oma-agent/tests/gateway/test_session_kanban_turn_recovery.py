@@ -88,7 +88,7 @@ def test_an_outage_halt_in_a_goal_continuation_stops_before_the_judge(tmp_path, 
     the loop must stop without judging or blocking, so the worker's exit 75 requeues the card."""
     path, context, frame = _claimed_frame(tmp_path, monkeypatch, goal_mode=True)
     judged = []
-    monkeypatch.setattr("hermes_cli.goals.judge_goal",
+    monkeypatch.setattr("hermes_cli.goals.kanban_loop.judge_goal",
                         lambda *a, **k: judged.append(a) or ("continue", "keep going", False, False, False))
     halted = {"completed": True, "final_response": "Stopped: browser unreachable.",
               "turn_exit_reason": "guardrail_halt", "guardrail": {"service_unreachable": True}}

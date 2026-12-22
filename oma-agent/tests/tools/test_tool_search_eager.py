@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from tools.registry import discover_builtin_tools, registry
-from tools.tool_search import (
+from tools.deferral import (
     BRIDGE_TOOL_NAMES,
     ToolSearchConfig,
     assemble_tool_defs,

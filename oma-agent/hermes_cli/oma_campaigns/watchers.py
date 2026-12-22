@@ -307,7 +307,8 @@ def _execute(profile: Path, campaign_id: str, code: str, checkpoint, since: date
                "PYTHONPATH": _child_pythonpath()}
         try:
             done = subprocess.run([sys.executable, "-m", "hermes_cli.oma_campaigns.watcher_child"], input=payload,
-                                  capture_output=True, text=True, timeout=TIMEOUT, cwd=scratch, env=env, check=False)
+                                  capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT, cwd=scratch,
+                                  env=env, check=False)
         except subprocess.TimeoutExpired:
             raise WatcherError(f"The watcher didn't finish within {TIMEOUT} seconds.") from None
     if len(done.stdout) > MAX_OUTPUT:
@@ -459,7 +460,7 @@ def run_due(home: Path, campaign_id: str, profile: Path | None = None, *, force:
         return None
 
     def run(entry):
-        tool, code, state = entry
+        _tool, code, state = entry
         try:
             return _execute(profile, campaign_id, code, state.get("checkpoint"), now if state.get("checkpoint") is None else None)
         except WatcherError as error:

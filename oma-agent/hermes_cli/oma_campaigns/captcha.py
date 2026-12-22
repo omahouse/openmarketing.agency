@@ -12,6 +12,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from terminal_backends.local import build_subprocess_env
+
 NOT_INSTALLED = ("OMA's CAPTCHA solver isn't installed on this host. Carry on with the CAPTCHA steps without it "
                  "(look again, the checkbox, the puzzle with browser_vision, a later retry, then the person).")
 
@@ -47,6 +49,6 @@ def run(args: list[str]) -> int:
         print(json.dumps({"status": "error", "error": NOT_INSTALLED}))
         return 1
     binary, models = found
-    env = {**os.environ}
+    env = build_subprocess_env(scrub_secrets=False, inherit_profile_home=False)
     env.setdefault("OMA_CAPTCHA_MODELS", str(models))
     return subprocess.run([str(binary), *args], env=env, check=False).returncode

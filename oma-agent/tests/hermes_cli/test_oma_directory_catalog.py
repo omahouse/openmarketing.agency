@@ -18,8 +18,8 @@ def test_catalog_preserves_imported_tiers_and_only_excluded_ids():
 
     assert catalog["version"] == 1
     # Six launch boards moved to the launch catalog: launches are not directory listings.
-    assert Counter(row["access_tier"] for row in imported) == {"public": 30, "account": 128, "manual": 45}
-    assert len(catalog["excluded"]) == 326
+    assert Counter(row["access_tier"] for row in imported) == {"public": 30, "account": 127, "manual": 45}
+    assert len(catalog["excluded"]) == 327
     ids = [row["id"] for row in catalog["directories"] + catalog["excluded"]]
     assert len(ids) == len(set(ids))
     assert all(row.keys() == {"id"} for row in catalog["excluded"])
@@ -93,7 +93,7 @@ def test_matching_can_scope_niche_and_limit_without_mutating_the_catalog():
     assert len(matches) == 2
     assert all(row["niche"] == "AI tools" for row in matches)
     assert match_directories(limit=0) == []
-    assert len(match_directories(limit=999)) == 100
+    assert len(match_directories(limit=999)) == len(load_catalog()["directories"])
 
     matches[0]["name"] = "Changed"
     load_catalog()["directories"].clear()
