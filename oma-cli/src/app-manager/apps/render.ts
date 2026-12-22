@@ -104,6 +104,8 @@ export async function renderApp(
     domains?: string[];
     root?: string;
     restoredConfig?: InstalledApp;
+    /** The app has never finished its setup. */
+    installing?: boolean;
   } = {},
 ) {
   const dir = ctx.appDir(m.id),
@@ -125,12 +127,13 @@ export async function renderApp(
     catalog: version,
     fingerprint: await fingerprint(root, m.id),
     manifest: m,
-    desired_state: previous?.desired_state ?? 'running',
+    desired_state: options.installing ? 'running' : previous?.desired_state ?? 'running',
     state: previous?.state ?? 'running',
     links: options.links ?? previous?.links ?? {},
     domains: previous?.domains ?? {},
     tunnel: previous?.tunnel,
     outputs: previous?.outputs ?? [],
+    setup_pending: options.installing || target?.setup_pending,
     installed_at: previous?.installed_at ?? now(),
     updated_at: now(),
     last_verify: previous?.last_verify ?? null,

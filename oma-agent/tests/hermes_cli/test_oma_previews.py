@@ -100,4 +100,27 @@ def test_delete_a_version_or_the_whole_asset(home, tmp_path):
         previews.delete(root, "newsletter", "issue-template", 2)
     assert previews.delete(root, "newsletter", "issue-template") == {"versions": []}
     assert previews.list_previews(root) == []
-    assert not [name for name in os.listdir(root / "previews" / "newsletter") if name.startswith(".")]
+    assert os.listdir(root / "previews" / "newsletter") == [previews.HIGHEST], "no deleted files stay behind"
+
+
+@pytest.mark.parametrize("deleted", [2, None], ids=["newest version", "whole asset"])
+def test_a_deleted_version_number_is_never_used_again(home, tmp_path, deleted):
+    site = _site(tmp_path)
+    for _ in range(2):
+        previews.publish("newsletter", "issue-template", site)
+    root = home / "oma"
+    previews.delete(root, "newsletter", "issue-template", deleted)
+    (site / "index.html").write_text("<h1>Another picture</h1>")
+    assert previews.publish("newsletter", "issue-template", site)["version"] == 3
+    with pytest.raises(previews.PreviewError):
+        previews.read_preview_file(root, "newsletter", "issue-template", 2, "index.html")
+
+
+def test_deleting_the_last_versions_one_by_one_keeps_the_highest_number(home, tmp_path):
+    site = _site(tmp_path)
+    for _ in range(3):
+        previews.publish("newsletter", "issue-template", site)
+    for version in (3, 1, 2):
+        previews.delete(home / "oma", "newsletter", "issue-template", version)
+    assert previews.list_previews(home / "oma") == []
+    assert previews.publish("newsletter", "issue-template", site)["version"] == 4

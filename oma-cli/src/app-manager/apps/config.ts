@@ -35,6 +35,16 @@ function checkValue(field: Field, value: string) {
     throw invalid(`${field.label} must be an email address.`);
 }
 
+/** A saved password goes only to the host it was entered for: X_PASSWORD must be entered again when X_HOST changes. */
+function passwordForNewHost(fields: Field[], previous: Record<string, string>, env: Record<string, string>, change: ConfigChange) {
+  const host = (from: Record<string, string>, field: Field) => (from[CONFIG_PREFIX + field.name] ?? field.default ?? '').trim().toLowerCase();
+  return fields.find(field => {
+    if (field.type !== 'password' || !env[CONFIG_PREFIX + field.name] || change.values[field.name]) return false;
+    const target = fields.find(other => other.name === field.name.replace(/PASSWORD$/, 'HOST') && other !== field);
+    return !!target && host(previous, target) !== host(env, target);
+  });
+}
+
 async function configurable(ctx: Context, id: string) {
   const app = await ctx.app(id);
   if (!app.manifest.config.length || !app.manifest.hooks.configure)
@@ -79,6 +89,11 @@ export async function changeConfig(ctx: Context, id: string, change: ConfigChang
       for (const [name, value] of Object.entries(change.values)) {
         if (value === null || value === '') delete env[CONFIG_PREFIX + name];
         else env[CONFIG_PREFIX + name] = value;
+      }
+      const locked = passwordForNewHost(app.manifest.config, previous, env, change);
+      if (locked) {
+        const reason = `The host changed, so a person must enter the ${locked.label} again in the same save. The saved one is only for the previous host.`;
+        throw new OmaError('CONFIG_REJECTED', reason, 1, undefined, { reason });
       }
       const values: Record<string, string> = {};
       for (const field of app.manifest.config) {

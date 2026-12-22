@@ -562,16 +562,16 @@ def test_the_console_saves_reply_approval_with_the_mode(bundle, monkeypatch):
     monkeypatch.setattr(server, "run_campaign_command", lambda root, command, env: commands.append(command[3:]))
     revision = sha256(record.read_bytes()).hexdigest()
     saved = server.update_campaign_mode(source, "demo", {"revision": revision, "mode": "approve", "replies": "auto"})
-    assert commands == [["mode", "demo", "approve"], ["replies", "demo", "auto"]]
+    assert commands == [["mode", "demo", "approve", "--replies=auto"]]
     assert saved["replies"] == "approve" and saved["captchas"] == "ask"  # The stubbed commands wrote nothing.
     commands.clear()
     server.update_campaign_mode(source, "demo", {"revision": revision, "mode": "approve", "captchas": "skip"})
-    assert commands == [["mode", "demo", "approve"], ["captcha-directories", "demo", "skip"]]
+    assert commands == [["mode", "demo", "approve", "--captcha-directories=skip"]]
     commands.clear()
     # The owner's badge choice, asked once before the first start, saves the same way.
     assert saved["badges"] is None and saved["asksBadges"] is False
     server.update_campaign_mode(source, "demo", {"revision": revision, "mode": "approve", "badges": "owner"})
-    assert commands == [["mode", "demo", "approve"], ["badge-directories", "demo", "owner"]]
+    assert commands == [["mode", "demo", "approve", "--badge-directories=owner"]]
     listing = record.read_bytes().replace(b"id: demo", b"id: demo\nplay: directory-listings\nbadge_directories: skip", 1)
     assert server.campaign_configuration(listing)["asksBadges"] and server.campaign_configuration(listing)["badges"] == "skip"
     commands.clear()
@@ -583,6 +583,81 @@ def test_the_console_saves_reply_approval_with_the_mode(bundle, monkeypatch):
                 {"revision": revision, "mode": "approve", "badges": "sometimes"}):
         with pytest.raises(server.WorkspaceError):
             server.update_campaign_mode(source, "demo", bad)
+
+
+def _console_mode_change(bundle, monkeypatch, after_command=lambda: None):
+    """The Console's save of a stopped campaign's mode, its commands run in this process."""
+    from hashlib import sha256
+    import subprocess
+
+    from hermes_cli.oma_workspace import server
+
+    _campaign(bundle)
+    _home, source, cli = bundle
+    assert cli(["lifecycle", "demo", "paused"]) == 0
+    record = source / "campaigns/demo/config.yaml"
+
+    def run(root, command, env):
+        status = cli(command[3:])
+        after_command()
+        if status:
+            raise subprocess.CalledProcessError(status, command[0])
+
+    monkeypatch.setattr(server, "run_campaign_command", run)
+
+    def save(**update):
+        return server.update_campaign_mode(source, "demo", {"revision": sha256(record.read_bytes()).hexdigest(), **update})
+
+    return save, record
+
+
+def test_a_mode_and_its_publishing_settings_are_saved_whole_or_not_at_all(bundle, clock, monkeypatch):
+    from contextlib import ExitStack
+
+    from hermes_cli.oma_campaigns.install import _install_lock
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+
+    started = []
+
+    def start_another_operation():
+        """Another campaign operation starts as soon as the Console's command ends, and is still running."""
+        if not started:
+            started.append(True)
+            running.enter_context(_install_lock(record))
+
+    save, record = _console_mode_change(bundle, monkeypatch, start_another_operation)
+    with ExitStack() as running:
+        saved = save(mode="yolo", replies="auto", captchas="skip", badges="github")
+        assert (saved["mode"], saved["replies"], saved["captchas"], saved["badges"]) == ("yolo", "auto", "skip", "github")
+        assert "github" in read_mapping(record)["integrations"]
+
+        before = record.read_bytes()
+        with pytest.raises(WorkspaceError, match="Could not change the campaign mode") as refused:
+            save(mode="approve", replies="approve", captchas="ask")
+        assert refused.value.status == 412 and record.read_bytes() == before
+
+
+@pytest.mark.parametrize("module, failing, update", [
+    # Control is saved before its schedules are parked, and a restart parks the rest.
+    ("lifecycle", "_control_cron", {"mode": "control"}),
+    # Listings that stopped at a CAPTCHA are queued again after the choice is saved.
+    ("directory_existing", "unskip", {"mode": "yolo", "captchas": "ask"}),
+])
+def test_a_mode_that_was_saved_before_its_command_failed_is_never_told_as_refused(
+        bundle, clock, monkeypatch, module, failing, update):
+    import importlib
+
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+
+    save, record = _console_mode_change(bundle, monkeypatch)
+
+    def fail(*args, **kwargs):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(importlib.import_module(f"hermes_cli.oma_campaigns.{module}"), failing, fail)
+    with pytest.raises(WorkspaceError, match="Could not confirm the campaign mode. Reload its settings.") as unsure:
+        save(**update)
+    assert unsure.value.status == 503 and read_mapping(record)["mode"] == update["mode"]
 
 
 def test_every_post_gets_its_own_image_or_video(bundle, clock):

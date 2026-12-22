@@ -791,6 +791,10 @@
         "type": "string"
       }
     },
+    "setup_pending": {
+      "type": "boolean",
+      "const": true
+    },
     "installed_at": {
       "type": "string"
     },

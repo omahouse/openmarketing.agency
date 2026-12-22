@@ -372,9 +372,20 @@ def automatic_approval(config: dict, draft: dict) -> bool:
     return _approves_itself(config, draft) and not needs_connection(config, draft)
 
 
+# Older unsettled publications the first page of a list adds: those that wait or go out, and those that stopped on an
+# error the owner hasn't dropped, which Approvals counts as theirs to settle. A listing the directory already holds is not.
+_UNSETTLED = ("(p.status IN ('pending_approval', 'approved', 'publishing') OR (p.status = 'failed' "
+              "AND json_extract(p.result, '$.error') IS NOT NULL AND json_extract(p.result, '$.dropped_by') IS NULL "
+              "AND COALESCE(json_extract(p.result, '$.next_step'), '') != 'already_listed'))")
+_MAX_UNSETTLED = 200
+
+
 def list_publications(home: Path, campaign_id: str, *, before: int | None = None, limit: int = 30,
                       id: str | None = None) -> dict:
-    """One page of reviewable publications, newest first; with ``id``, only that one (for its own link)."""
+    """One page of reviewable publications, newest first; with ``id``, only that one (for its own link).
+
+    The first page also ends with the older ones that are not settled yet, so what waits for the owner never drops out
+    of sight behind newer posts. ``next_cursor`` still follows the page itself."""
     if type(limit) is not int or not 1 <= limit <= 50 or (
         before is not None and (type(before) is not int or not 0 < before < 2**53)
     ) or (id is not None and (not isinstance(id, str) or not _ID.fullmatch(id) or before is not None)):
@@ -386,7 +397,11 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
             " ORDER BY p.seq DESC LIMIT ?",
             (before, before, id, id, limit + 1),
         ).fetchall() if conn else []
-    publications = [_with_delivery(config, _view(row)) for row in rows[:limit]]
+        unsettled = conn.execute(
+            _SELECT + f" WHERE {_UNSETTLED} AND p.seq < ? ORDER BY p.seq DESC LIMIT ?",
+            (rows[limit - 1]["seq"], _MAX_UNSETTLED),
+        ).fetchall() if before is None and len(rows) > limit else []
+    publications = [_with_delivery(config, _view(row)) for row in [*rows[:limit], *unsettled]]
     mode = config.get("mode", DEFAULT_CAMPAIGN_MODE)
     states = with_delivery_states(home, config, publications)
     for item in publications:
@@ -408,11 +423,12 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
             if listing := listing_state(item, attempt):
                 item["listing_state"] = listing
         state, hold, _reason = (states or {}).get(item["task_id"], (None, False, None))
-        held = item["status"] == "approved" and bool(item["scheduled_at"] and hold and state == "scheduled")
+        # A card its publisher parked for a later try has no publication hold, but waits for its time all the same.
+        held = item["status"] == "approved" and bool(item["scheduled_at"] and state == "scheduled")
         future_hold = held and _waiting(item["scheduled_at"])
         if held:
             item["schedule_editable"] = True
-        if future_hold:
+        if future_hold and hold:
             item["scheduled_hold"] = True
         if future_hold and (automatic_approval(config, item) or item["approval"]["source"] == "human"):
             item["can_post_now"] = True
@@ -571,9 +587,9 @@ def _calendar_campaign(home: Path, campaign_id: str, start: str, end: str,
     with_listing_states(home, campaign_id, views)
     items = [_calendar_item(campaign_id, config, view) for view in views]
     for item in items:
-        state, hold, _reason = (states or {}).get(item["task_id"], (None, False, None))
-        if item["status"] == "approved" and item["scheduled_at"] and hold and state == "scheduled":
-            # Only a release hold that has not started can move; the same rule as the Approvals queue.
+        state, _hold, _reason = (states or {}).get(item["task_id"], (None, False, None))
+        if item["status"] == "approved" and item["scheduled_at"] and state == "scheduled":
+            # Only one that waits for its time can move; the same rule as the Approvals queue.
             item["schedule_editable"] = True
     return items, len(rows) > _CALENDAR_LIMIT
 
@@ -912,7 +928,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
             conn.execute("UPDATE publications SET remake_of = ?, remade_after = ? WHERE id = ?",
                          (remake_of, remade_after, item_id))
         # A draft OMA would approve itself but for a missing connection waits for that connection, not for a person.
-        hold = needs_connection(config, draft) if status == "pending_approval" and _approves_itself(config, draft) else None
+        # A remake waits for the person in any case.
+        hold = (needs_connection(config, draft)
+                if status == "pending_approval" and not remake and _approves_itself(config, draft) else None)
         conn.execute("UPDATE publications SET connection_hold = ? WHERE id = ?", (hold, item_id))
         conn.execute("INSERT INTO publication_revisions VALUES (?, ?, ?)", (item_id, revision, payload))
         if planned is not None:
@@ -948,8 +966,9 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
     with connect_campaign_data(directory, write=True) as conn:
         row = _row(conn, publication_id)
         needs_account = json.loads(row["draft"]).get("account_choice") == "choose"
-        if (config.get("mode", DEFAULT_CAMPAIGN_MODE) not in ("approve", "control") and not _needs_person(_view(row))
-                and not needs_account):
+        # A draft can wait in yolo mode too: one the owner put back, or one saved before the mode changed.
+        if (config.get("mode", DEFAULT_CAMPAIGN_MODE) not in ("approve", "control") and row["status"] != "pending_approval"
+                and not _needs_person(_view(row)) and not needs_account and not _column(row, "remake_of")):
             raise PublicationError(409, "This campaign does not use manual publication approval.")
         _check_revision(row, revision)
         if row["status"] == "draft":
@@ -992,10 +1011,13 @@ def _store_schedule(conn: sqlite3.Connection, publication_id: str, scheduled_at:
 
 
 def _check_task_hold(board_conn: sqlite3.Connection, row: sqlite3.Row, publisher: str) -> None:
+    """The card waits for the release time and no run has it. A card held for a later try ran before, and one its
+    publisher parked itself has no publication hold: the board releases all of them by the same time
+    (``kanban_db._release_held_publications``), so the owner can change it for all of them."""
     held = board_conn.execute(
         "SELECT 1 FROM tasks WHERE id = ? AND assignee = ? AND created_by = 'oma-publications' "
-        "AND idempotency_key = ? AND status = 'scheduled' AND publication_hold = 1 "
-        "AND started_at IS NULL AND claim_lock IS NULL AND current_run_id IS NULL",
+        "AND idempotency_key = ? AND status = 'scheduled' "
+        "AND claim_lock IS NULL AND current_run_id IS NULL",
         (row["task_id"], publisher, f"oma-publication:{row['id']}:{row['revision']}"),
     ).fetchone()
     if not held:
@@ -1085,8 +1107,9 @@ def unapprove_publication(home: Path, campaign_id: str, publication_id: str, rev
             card = board_conn.execute("SELECT status FROM tasks WHERE id = ?", (row["task_id"],)).fetchone()
             if card is not None and card[0] == "running":
                 raise PublicationError(409, "This publication is already going out, so its approval can't be undone.")
-            if card is not None and card[0] not in ("done", "archived") \
-                    and not kanban_db.archive_idle_publication_task(board_conn, row["task_id"]):
+            if card is not None and card[0] in ("done", "archived"):
+                kanban_db.free_publication_key(board_conn, row["task_id"])
+            elif card is not None and not kanban_db.archive_idle_publication_task(board_conn, row["task_id"]):
                 raise PublicationError(409, "This publication is already going out, so its approval can't be undone.")
         conn.execute("UPDATE publications SET status = 'pending_approval', approved_by = NULL, approved_at = NULL, "
                      "task_id = NULL, claim_token = NULL, result = NULL, delivery_attempts = 0, retry_reason = NULL, "
@@ -1179,6 +1202,8 @@ def delete_publication(home: Path, campaign_id: str, publication_id: str, revisi
                 card = kanban_db.get_task(board, row["task_id"])
                 if card and card.status not in ("done", "archived"):
                     kanban_db.archive_task(board, row["task_id"])
+                if card:  # Put back and approved again, the same revision queues a fresh card.
+                    kanban_db.free_publication_key(board, row["task_id"])
         skipped = _view(row) if reason or owner_skip else None
         words = owner_skip.words() if owner_skip else reason.strip() if reason else None
         saved = {key: row[key] for key in row.keys() if key != "draft"}
@@ -1209,7 +1234,7 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
     """Put back a publication a person rejected or cancelled. It waits for approval again (a draft stays a draft), with
     the revision it had when it stopped, and its next release time is the one it had; a time that passed means it
     goes out once approved, as for any late draft."""
-    directory, _config = _campaign(home, campaign_id)
+    directory, config = _campaign(home, campaign_id)
     if not isinstance(approver, str) or not 0 < len(approver) <= 128 or not approver.isprintable() or not approver.strip():
         raise PublicationError(422, "A valid approver is required.")
     if not campaign_data_exists(directory):
@@ -1222,6 +1247,10 @@ def restore_publication(home: Path, campaign_id: str, publication_id: str, appro
         if conn.execute("SELECT 1 FROM publications WHERE id = ?", (publication_id,)).fetchone():
             raise PublicationError(409, "This post is in the campaign already.")
         saved, at = json.loads(stop["publication"]), _now()
+        if saved.get("task_id") and config.get("kanban_board"):
+            # OMA versions that stopped a publication without freeing its card's key left the key on that card.
+            with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=config["kanban_board"]) as board:
+                kanban_db.free_publication_key(board, saved["task_id"])
         columns = [entry[1] for entry in conn.execute("PRAGMA table_info(publications)") if entry[1] != "seq"]
         values = {**saved, **_RESTORE_CLEARS, "id": publication_id, "revision": stop["revision"],
                   "status": "draft" if stop["status"] == "draft" else "pending_approval", "updated_at": at,
@@ -1294,8 +1323,10 @@ def _ask_to_merge(home: Path, config: dict, view: dict) -> None:
         )
         # Give the parked card its question, so the blocker alert and the Overview show the link. Not as a comment:
         # a pull request link in a comment holds the card back from the publisher (the dispatcher's active_pr guard).
-        kanban_db.block_task(conn, task_id, kind="needs_input", reason=reason,
-                             options=[MERGED_ON_GITHUB, NOT_MERGING])
+        # Only while it is parked: a receipt recorded twice finds the first card, which the person may have answered.
+        if kanban_db.get_task(conn, task_id).status == "blocked":
+            kanban_db.block_task(conn, task_id, kind="needs_input", reason=reason,
+                                 options=[MERGED_ON_GITHUB, NOT_MERGING])
 
 
 def _try_ask_to_merge(home: Path, config: dict, view: dict) -> None:
@@ -1325,7 +1356,7 @@ def release_connection_holds(home: Path, campaign_id: str) -> list[str]:
     released = []
     with connect_campaign_data(directory, write=True) as conn:
         for row in conn.execute(held).fetchall():
-            if not automatic_approval(config, _view(row)):
+            if not automatic_approval(config, _view(row)) or _column(row, "remake_of"):
                 continue
             at = _now()
             conn.execute("UPDATE publications SET status = 'approved', approved_by = NULL, approved_at = ?, "
@@ -1775,9 +1806,21 @@ def campaign_badge_route(home: Path, campaign_id: str) -> str:
     return badge_route(config)
 
 
+def with_publishing(config: dict, settings: dict) -> dict:
+    """The campaign record with these publishing settings (``replies``, ``captcha_directories``,
+    ``badge_directories``). Choosing GitHub for badges adds it to the campaign's tools, so the campaign's Connections
+    ask for it before the badge pull request is needed."""
+    from hermes_cli.oma_campaigns.connection_state import selected_ids
+
+    updated = {**config, **settings}
+    selected = selected_ids(config)
+    if settings.get("badge_directories") == "github" and "github" not in selected:
+        updated["integrations"] = [*selected, "github"]
+    return updated
+
+
 def set_badge_directories(home: Path, campaign_id: str, value: str) -> dict:
-    """Save the owner's choice for badge directories. Choosing GitHub adds it to the campaign's tools, so the
-    campaign's Connections ask for it before the badge pull request is needed."""
+    """Save the owner's choice for badge directories."""
     from hermes_cli.config import atomic_config_write
     from hermes_cli.oma_campaigns.connection_state import selected_ids
     from hermes_cli.oma_campaigns.install import _install_lock
@@ -1788,11 +1831,8 @@ def set_badge_directories(home: Path, campaign_id: str, value: str) -> dict:
     path = _campaign_config_path(_campaigns_dir(home), campaign_id)
     with _install_lock(path):
         current = read_mapping(path)
-        updated = {**current, "badge_directories": value}
-        selected = selected_ids(current)
-        added = value == "github" and "github" not in selected
-        if added:
-            updated["integrations"] = [*selected, "github"]
+        updated = with_publishing(current, {"badge_directories": value})
+        added = value == "github" and "github" not in selected_ids(current)
         validate_record("campaign", updated, path)
         atomic_config_write(path, updated)
     return {"id": campaign_id, "badge_directories": value, "github_added": added, "route": badge_route(updated)}
@@ -1816,23 +1856,28 @@ def set_reply_approval(home: Path, campaign_id: str, value: str) -> dict:
 
 
 def set_captcha_directories(home: Path, campaign_id: str, value: str) -> dict:
-    """Skip directories with a CAPTCHA (the default), or let a person clear them: then every directory skipped for
-    its CAPTCHA can be drafted again, and every listing that stopped at one is queued again under its approval."""
+    """Skip directories with a CAPTCHA (the default), or let a person clear them, also those skipped before."""
     from hermes_cli.config import atomic_config_write
     from hermes_cli.oma_campaigns.install import _install_lock
 
-    from .directory_existing import unskip
-
     if value not in CAPTCHA_DIRECTORIES:
         raise PublicationError(422, "Choose skip or ask.")
-    directory, config = _campaign(home, campaign_id)
+    _campaign(home, campaign_id)
     path = _campaign_config_path(_campaigns_dir(home), campaign_id)
     with _install_lock(path):
         updated = {**read_mapping(path), "captcha_directories": value}
         validate_record("campaign", updated, path)
         atomic_config_write(path, updated)
-    if value == "skip":
-        return {"id": campaign_id, "captcha_directories": value, "cleared": [], "queued": []}
+    reopened = reopen_captcha_directories(home, campaign_id) if value == "ask" else {"cleared": [], "queued": []}
+    return {"id": campaign_id, "captcha_directories": value, **reopened}
+
+
+def reopen_captcha_directories(home: Path, campaign_id: str) -> dict:
+    """Once a person clears CAPTCHAs: every directory skipped for its CAPTCHA can be drafted again, and every listing
+    that stopped at one is queued again under its approval."""
+    from .directory_existing import unskip
+
+    directory, config = _campaign(home, campaign_id)
     cleared = unskip(home, campaign_id, "captcha")
     records = []
     if campaign_data_exists(directory):
@@ -1845,7 +1890,7 @@ def set_captcha_directories(home: Path, campaign_id: str, value: str) -> dict:
                     records.append(_view(_row(conn, row["id"])))
     _directory, config = _campaign(home, campaign_id)
     queued = [_try_enqueue(home, directory, config, record)["id"] for record in records]
-    return {"id": campaign_id, "captcha_directories": value, "cleared": cleared, "queued": queued}
+    return {"cleared": cleared, "queued": queued}
 
 
 def remember_facts(home: Path, campaign_id: str, answers: object) -> dict:

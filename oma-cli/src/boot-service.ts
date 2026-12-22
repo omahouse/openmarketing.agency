@@ -199,6 +199,13 @@ export function disableBootService(dir: string, host = defaultBootHost()): BootS
   return bootServiceStatus(dir, host);
 }
 
+/** For uninstall: remove the service if this installation enabled one, without needing systemd otherwise. */
+export function removeBootService(dir: string, host = defaultBootHost()): boolean {
+  if (!existsSync(serviceFile(host, dir))) return false;
+  disableBootService(dir, host);
+  return true;
+}
+
 /** Wait for the pinned Docker engine, which may still be starting at boot. */
 export async function waitForDocker(probe: () => boolean, { timeoutMs = 10 * 60_000, intervalMs = 3000,
   sleep = (ms: number): Promise<unknown> => Bun.sleep(ms), now = Date.now } = {}) {

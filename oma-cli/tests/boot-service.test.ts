@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bootServiceId, bootServiceStatus, disableBootService, enableBootService, launchdPlist, systemdUnit, waitForDocker, type BootHost } from '../src/boot-service';
+import { bootServiceId, bootServiceStatus, disableBootService, enableBootService, launchdPlist, removeBootService, systemdUnit, waitForDocker, type BootHost } from '../src/boot-service';
 
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
@@ -65,6 +65,15 @@ test('enabling a user stack writes, enables and lingers without starting OMA now
 
   expect(disableBootService(dir, fake)).toMatchObject({ installed: false, enabled: false });
   expect(existsSync(file)).toBe(false);
+});
+
+test('uninstalling a stack that never enabled the service runs no service command', () => {
+  const { fake, calls } = host();
+  expect(removeBootService(dir, fake)).toBe(false);
+  expect(calls).toEqual([]);
+  enableBootService(dir, fake);
+  expect(removeBootService(dir, fake)).toBe(true);
+  expect(bootServiceStatus(dir, fake)).toMatchObject({ installed: false, enabled: false });
 });
 
 test('without lingering permission the user is told the sudo command', () => {

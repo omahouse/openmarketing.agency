@@ -90,7 +90,7 @@ oma reset-password
 
 It asks for the new password twice. To pass it from a script, pipe one line into `oma reset-password --password-stdin`.
 
-The password needs at least 10 characters and no more than 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol. Resetting signs out every existing session.
+The password needs at least 10 characters and no more than 72 bytes, with an uppercase letter, a lowercase letter, a number and a symbol. Resetting signs out every existing session and revokes every MCP key, so create new keys for your [AI clients](/docs/user/mcp-clients) afterwards.
 
 If no account exists yet, the command stops with `This Console installation has no owner yet. Use oma register.` See [Hosting modes](/docs/user/hosting-modes) for creating the account from the host.
 

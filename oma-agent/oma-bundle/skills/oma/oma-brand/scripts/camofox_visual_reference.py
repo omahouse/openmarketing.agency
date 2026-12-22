@@ -200,7 +200,7 @@ def run(tab, url, output, *, name=None, inventory=None, approved_ids=(), width=1
 
 def _public_url(url):
     from tools.browser_url_policy import evaluate_url_safety, url_is_private
-    from tools.url_safety import is_safe_url
+    from utils.url_safety import is_safe_url
 
     if urlsplit(url).scheme not in ("http", "https") or url_is_private(url) or not is_safe_url(url):
         raise PageBlocked("Only public HTTP(S) brand pages can be captured")

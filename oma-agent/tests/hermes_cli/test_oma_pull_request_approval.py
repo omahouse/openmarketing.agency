@@ -91,6 +91,11 @@ def test_a_pull_request_waits_for_a_person_before_the_publisher_opens_it(bundle,
             dispatch_once(conn, board="campaign-demo", spawn_fn=lambda task, *_, **__: spawned.append(task.id))
         assert merge.id in spawned
 
+    # Replayed once more, the receipt leaves the answered card at work.
+    publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 1, claim["claim_token"], receipt)
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.get_task(conn, merge.id).status == "running"
+
 
 def test_a_pull_request_approved_hours_after_it_was_written_opens_at_once(bundle, clock, monkeypatch):
     home = _campaign(bundle, "approve")

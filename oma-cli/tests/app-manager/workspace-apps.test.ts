@@ -48,7 +48,7 @@ async function slot(ctx: Context, id: string, fields: Partial<InstalledApp> & { 
   await writeJson(ctx.p('apps', id, 'app.lock.json'), {
     id, manifest, version: manifest.version, catalog: '1.0', fingerprint: '',
     desired_state: 'running', state: 'running', links: {}, domains: {}, outputs: [],
-    installed_at: 'before', updated_at: 'before', last_verify: null, last_backup: null, ...fields,
+    installed_at: 'before', updated_at: 'before', last_verify: { ok: true, at: 'before' }, last_backup: null, ...fields,
   });
 }
 

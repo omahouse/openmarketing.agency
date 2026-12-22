@@ -160,7 +160,8 @@ class TelegramChannel(FakeChannel):
     async def tap(self, message: Sent, label: str) -> None:
         data = message.action_id(label)
         query = _TelegramQuery(self, message, data)
-        await self.adapter._handle_oma_alert_callback(query, data, {"chat_id": int(self.chat_id), "thread_id": None})
+        await self.adapter._handle_oma_alert_callback(
+            query, data, {"chat_id": int(self.chat_id), "chat_type": "supergroup", "thread_id": None})
         if query.toast:
             self.record(self.chat_id, query.toast).from_bot = True
 

@@ -159,7 +159,9 @@ def save_watcher(home: Path, campaign_id: str, tool: str, code: str, every: int 
         every = _every(every if every is not None else previous.get("every", DEFAULT_EVERY))
         atomic_write_text(_code_path(directory, tool), code)
         # New code starts over: its checkpoint format may differ, and only a passing test schedules it.
-        status[tool] = {"code": _digest(code), "every": every, "saved_at": _stamp(_now()), "tested": False, "error": None}
+        # What the old code found and no card carries yet still waits for one.
+        status[tool] = {"code": _digest(code), "every": every, "saved_at": _stamp(_now()), "tested": False, "error": None,
+                        **({"unposted": previous["unposted"]} if previous.get("unposted") else {})}
         _write_status(directory, status)
     return {"tool": tool, "saved": True, "tested": False, "every": every,
             "next": f"Test it with `{CLI} activity-watcher-test {campaign_id} {tool}`."}
@@ -285,6 +287,10 @@ def _clean_item(item, index: int) -> dict:
 def validate_result(result) -> tuple[list[dict], object]:
     if not isinstance(result, dict) or not isinstance(result.get("items"), list) or "checkpoint" not in result:
         raise WatcherError("check(ctx) must return {\"items\": [...], \"checkpoint\": <JSON>}.")
+    if result["checkpoint"] is None:
+        # Without a position in time every run looks like the first one, whose items are history and never reported.
+        raise WatcherError("check(ctx) returned no checkpoint. Return one on every run, also when there is nothing new: "
+                           "start from ctx.since.")
     if len(result["items"]) > MAX_ITEMS:
         raise WatcherError(f"check(ctx) returned {len(result['items'])} items; return at most {MAX_ITEMS} per run "
                             "and leave the rest for the next run.")
@@ -421,7 +427,10 @@ def _ready(directory: Path, config: dict, now: datetime, force: bool) -> list[tu
 
 
 def _settle(directory: Path, results: list, now: datetime) -> tuple[dict[str, list[dict]], list[dict]]:
-    """Record each run; return the items nobody has seen yet and the failures, each with its runs failed in a row."""
+    """Record each run; return the items no card carries yet and the failures, each with its runs failed in a row.
+
+    New items stay in the tool's ``unposted`` until :func:`_posted` says a card carries them: the checkpoint has moved
+    past them, so a card that could not be written would lose them for good."""
     fresh, failures = {}, []
     with _locked(directory):
         status = _read_status(directory)
@@ -437,17 +446,33 @@ def _settle(directory: Path, results: list, now: datetime) -> tuple[dict[str, li
                 if not known:
                     entry.pop("waiting", None)  # The outage should be over: this failure counts again.
                 failures.append({"tool": tool, "error": str(outcome), "failed_runs": failed_runs, "known_outage": known})
+                if entry.get("unposted"):
+                    fresh[tool] = entry["unposted"]
                 continue
             seen = list(entry.get("seen") or [])
             known = set(seen)
             new = [item for item in outcome["items"] if item["id"] not in known]
             if entry.get("checkpoint") is not None and new:
-                fresh[tool] = new
+                entry["unposted"] = [*(entry.get("unposted") or []), *new]
+            if entry.get("unposted"):
+                fresh[tool] = entry["unposted"]
             entry.pop("waiting", None)
             entry.update(last_ok=True, error=None, failed_runs=0, checkpoint=outcome["checkpoint"],
                          seen=(seen + [item["id"] for item in new])[-SEEN:])
         _write_status(directory, status)
     return fresh, failures
+
+
+def _posted(directory: Path, fresh: dict[str, list[dict]]) -> None:
+    """A card carries these items now: they need no other."""
+    with _locked(directory):
+        status = _read_status(directory)
+        for tool, items in fresh.items():
+            entry, posted = status.get(tool) or {}, {item["id"] for item in items}
+            left = [item for item in entry.pop("unposted", []) if item["id"] not in posted]
+            if left:
+                entry["unposted"] = left
+        _write_status(directory, status)
 
 
 def run_due(home: Path, campaign_id: str, profile: Path | None = None, *, force: bool = False) -> dict | None:
@@ -474,6 +499,8 @@ def run_due(home: Path, campaign_id: str, profile: Path | None = None, *, force:
               "new": {tool: len(items) for tool, items in fresh.items()}, "failed": failures}
     if fresh:
         result["card"] = post_activity(home, campaign_id, config, fresh)
+        if result["card"] is not None:
+            _posted(directory, fresh)
     # A recorded outage (``wait_watcher``) already has its diagnosis: no new card until it should be over.
     repeated = [failure for failure in failures if failure["failed_runs"] >= REPAIR_AFTER and not failure["known_outage"]]
     if repeated:

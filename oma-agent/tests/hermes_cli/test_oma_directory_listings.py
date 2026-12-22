@@ -1,7 +1,10 @@
 """Exercise directory delivery through native approval, the publisher task, and background recovery."""
 
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 import json
+from threading import Barrier, BrokenBarrierError
 
 import pytest
 
@@ -145,6 +148,80 @@ def test_lost_submission_response_never_sends_again(directory_campaign):
     _tick(home, provider, 3700)
     assert directory_listings.submission_status(home, "demo", publication_id)["detail"] == "submission-outcome-uncertain"
     assert publications.get_publication(home, "demo", PUBLISHER, publication_id)["status"] == "failed"
+
+
+def test_a_queued_listing_the_directory_no_longer_has_ends_after_a_day(directory_campaign):
+    from hermes_cli.oma_campaigns import directory_existing, history
+
+    home, _ = directory_campaign
+    publication_id = _prepare(home)
+    provider = FixtureProvider()
+    provider.mail_received = True
+    directory_listings.start_submission(home, "demo", PUBLISHER, publication_id, 1, provider=provider, now=100)
+    # Still in the directory's queue after 90 days: OMA keeps waiting.
+    for now in (100, 120, 165, 90 * 86400):
+        _tick(home, provider, now)
+
+    def waiting():
+        return publications.get_publication(home, "demo", PUBLISHER, publication_id)["status"] == "publishing"
+
+    assert waiting() and directory_listings.submission_status(home, "demo", publication_id)["state"] == "queued"
+
+    # One odd answer, then the queue again; then a check that failed in between. Neither ends it, nor counts later.
+    queued, gone, start = provider.receipt, {"status": "missing"}, 100 * 86400
+    for now, receipt in ((start, gone), (start + 3600, queued), (start + 86400, gone)):
+        provider.receipt = receipt
+        _tick(home, provider, now)
+    directory_listings.note_failed_check(home, publication_id)
+    start += 86400 + 3600
+    for now in range(start, start + 86400, 3600):
+        _tick(home, provider, now)
+        assert waiting()
+
+    # A whole day of the same answer: the listing is gone, and the owner reads why.
+    _tick(home, provider, start + 86400)
+    failed = publications.get_publication(home, "demo", PUBLISHER, publication_id)
+    assert failed["status"] == "failed" and failed["result"]["next_step"] == "manual"
+    assert "Toolfound no longer has this submission" in failed["result"]["error"]
+    [event] = [row for row in history.campaign_history(home)["items"] if row["event"] == "failed"]
+    assert event["reason"] == failed["result"]["error"]
+    assert directory_ledger.due(home, 200 * 86400) == []
+
+    # It went out once, and it still counts as sent: neither this copy nor another draft goes there again.
+    assert len(provider.submissions) == 1
+    assert "toolfound-mcp" in directory_existing.submitted(home, "demo", "demo.example")
+    another = _prepare(home)
+    with pytest.raises(ValueError, match="It is not sent twice"):
+        directory_listings.start_submission(home, "demo", PUBLISHER, another, 1, provider=provider, now=start + 86400)
+    assert len(provider.submissions) == 1
+
+
+def test_an_article_sent_to_an_editor_waits_on_after_its_mail_left_the_sent_folder(directory_campaign):
+    """FeedMyStartup's check only finds OMA's own mail in Gmail: deleting it takes nothing off the editor's desk."""
+    home, _ = directory_campaign
+    article = json.dumps({"article": "Teams review product configuration in one place. " * 120,
+                          "images": ["https://www.demo.example/a.png", "https://www.demo.example/b.png"]})
+    publication_id = _prepare(home, {**DRAFT, "platform": "feedmystartup",
+                                    "content": {"title": "Demo", "text": article}})
+
+    class Provider(FixtureProvider):
+        def status(self, url, submission_id=None, **_):
+            return self.receipt
+
+        def submit(self, url, email, name, description, *, account_id):
+            self.submissions.append(url)
+            self.receipt = {"status": "queued", "submission_id": "sent-mail"}
+            return self.receipt
+
+    provider = Provider()
+    directory_listings.start_submission(home, "demo", PUBLISHER, publication_id, 1, provider=provider, now=100)
+    _tick(home, provider, 100)
+    provider.receipt = {"status": "missing"}
+    for day in range(2, 9):
+        _tick(home, provider, day * 86400)
+    assert directory_listings.submission_status(home, "demo", publication_id)["state"] == "queued"
+    assert publications.get_publication(home, "demo", PUBLISHER, publication_id)["status"] == "publishing"
+    assert provider.submissions == [PRODUCT]
 
 
 def test_existing_listing_is_not_attributed_to_the_current_revision(directory_campaign):
@@ -842,6 +919,74 @@ def test_a_publisher_whose_shell_may_not_write_the_board_parks_the_listing_card_
     _reclaim(home, publication_id, task)
 
 
+@pytest.mark.parametrize("parked", [False, True], ids=["held-by-retry", "parked-by-the-publisher"])
+def test_the_owner_moves_or_releases_a_listing_held_for_a_later_try(directory_campaign, monkeypatch, parked):
+    from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
+    from hermes_cli.oma_workspace.server import WorkspaceError, campaign_publications
+
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    task = publications.get_publication(home, "demo", PUBLISHER, publication_id)["task_id"]
+    clock = _frozen_clock(monkeypatch)
+
+    def listed():
+        [item] = publications.list_publications(home, "demo", id=publication_id)["publications"]
+        return item
+
+    def ask(operation, item, **fields):
+        return campaign_publications(home / "oma", "demo", publication_id=publication_id, operation=operation,
+                                     request={"revision": 1, "schedule_version": item["schedule_version"],
+                                              "status": "approved", **fields})
+
+    def hold(token):
+        at = (clock[0] + timedelta(hours=1)).isoformat()
+        if parked:
+            monkeypatch.setenv(DELEGATED_CHILD_ENV_MARKER, str(kanban_db.kanban_home()))
+        waiting = publications.retry_publication(home, "demo", PUBLISHER, publication_id, 1, token, at, "The form fails")
+        if parked:
+            monkeypatch.delenv(DELEGATED_CHILD_ENV_MARKER)
+            # Until the publisher's own tool parks the card, its run is still going.
+            with pytest.raises(WorkspaceError, match="no longer held"):
+                ask("post-now", listed(), approver="operator")
+            with connect_closing(board="campaign-demo") as conn:
+                assert kanban_db.schedule_task(conn, task, reason=waiting["park_card"]["reason"],
+                                               expected_run_id=kanban_db.get_task(conn, task).current_run_id)
+
+    def spawned():
+        with connect_closing(board="campaign-demo") as conn:
+            return [card for card, *_ in dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None).spawned]
+
+    # While it is being sent the owner can neither move nor release it.
+    for operation, fields in (("post-now", {"approver": "operator"}),
+                              ("schedule", {"scheduled_at": (clock[0] + timedelta(hours=9)).isoformat()})):
+        with pytest.raises(WorkspaceError, match="no longer"):
+            ask(operation, listed(), **fields)
+
+    hold(token)
+    held = listed()
+    assert held["schedule_editable"] and held["can_post_now"]
+    later = (clock[0] + timedelta(hours=5)).isoformat()
+    moved = ask("schedule", held, scheduled_at=later)
+    assert (moved["scheduled_at"], moved["task_id"], moved["approval"]) == (later, task, held["approval"])
+    clock[0] += timedelta(hours=2)  # its first retry time passed: the owner's time counts now
+    assert task not in spawned()
+    clock[0] += timedelta(hours=4)
+    token = _reclaim(home, publication_id, task)
+
+    hold(token)
+    released = ask("post-now", listed(), approver="operator")
+    assert released["scheduled_at"] is None and released["task_id"] == task
+    with pytest.raises(WorkspaceError, match="no longer"):
+        ask("post-now", listed(), approver="operator")
+    token = _reclaim(home, publication_id, task)
+    assert task not in spawned()
+    publications.finish_publication(home, "demo", PUBLISHER, publication_id, 1, token,
+                                    {"provider_id": "tracxn-com:demo", "url": "https://tracxn.com/d/demo"})
+    assert listed()["status"] == "published"
+    with pytest.raises(WorkspaceError, match="no longer"):
+        ask("post-now", listed(), approver="operator")
+
+
 def test_a_captcha_waits_in_the_open_tab_until_a_person_presses_done(directory_campaign):
     from hermes_cli.oma_workspace.server import WorkspaceError, campaign_publications
 
@@ -1083,6 +1228,37 @@ def test_paid_and_social_sign_in_directories_are_skipped_and_earlier_submissions
     assert (dodo["listed"], dodo["url"]) == (True, "https://index.example/demo")
     assert [item["directory"] for item in directory_existing.load(home, "demo").values()
             if item.get("skipped") == "paid"] == ["tracxn-com"]
+
+
+def test_parallel_listing_checks_keep_what_every_agent_saved(directory_campaign, monkeypatch):
+    from hermes_cli.oma_campaigns import directory_existing
+
+    home, _ = directory_campaign
+    directory_existing.record(home, "demo", "tracxn-com", listed=True, url="https://tracxn.com/d/companies/demo")
+    directory_existing.skip(home, "demo", "weliketools-com", "captcha")
+    changes = (
+        lambda: directory_existing.record(home, "demo", "openalternative-co", listed=False),
+        lambda: directory_existing.skip(home, "demo", "aivalley-ai", "broken"),
+        lambda: directory_existing.badge(home, "demo", "launched-tools", rule="Free with its badge", route="skip"),
+        lambda: directory_existing.mark_reviewed(home, "demo", "tracxn-com", outcome="accurate"),
+        lambda: directory_existing.unskip(home, "demo", "captcha"),
+    )
+    # Every change waits after its read until the others have read too, unless they are kept out until its write.
+    together, load = Barrier(len(changes)), directory_existing.load
+
+    def read(*args):
+        records = load(*args)
+        with suppress(BrokenBarrierError):
+            together.wait(timeout=1)
+        return records
+
+    monkeypatch.setattr(directory_existing, "load", read)
+    with ThreadPoolExecutor(len(changes)) as pool:
+        for change in [pool.submit(change) for change in changes]:
+            change.result(timeout=30)
+    saved = load(home, "demo")
+    assert set(saved) == {"tracxn-com", "openalternative-co", "aivalley-ai", "launched-tools"}
+    assert saved["tracxn-com"]["review"] == "accurate"
 
 
 def test_directory_search_leaves_out_social_sign_in_only_directories_unless_asked():

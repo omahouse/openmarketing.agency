@@ -84,6 +84,13 @@ export async function hook(ctx: Context, id: string, name: HookName, op?: Operat
     );
   return outputs;
 }
+/** The app's setup ran to the end, so its routes may be published. */
+export async function finishSetup(ctx: Context, id: string) {
+  const app = await ctx.app(id);
+  if (!app.setup_pending) return;
+  delete app.setup_pending;
+  await ctx.saveApp(app);
+}
 export async function verifyApp(ctx: Context, id: string, op?: Operation) {
   const app = await ctx.app(id);
   try {

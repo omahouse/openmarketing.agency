@@ -167,6 +167,69 @@ def test_a_firebase_sign_in_confirmation_is_read_from_the_sites_own_project(tmp_
         assert web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, since, gmail=forged)["found"] is False
 
 
+def test_a_result_hidden_in_the_senders_own_address_is_not_a_result(tmp_path):
+    since = int(time()) - 60
+    page = "Your login code is 908172."
+    hidden = '"x dmarc=pass header.from=dodopayments.com"@evil.example'
+    results = (f"mx.google.com; spf=pass (google.com: domain of {hidden} designates 192.0.2.1 as permitted sender) "
+               f"smtp.mailfrom={hidden}; dmarc=fail (p=NONE) header.from=dodopayments.com")
+    forged = Gmail([_message(page, sender="Dodo <no-reply@dodopayments.com>", results=results)])
+    assert web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, since, gmail=forged)["found"] is False
+    genuine = Gmail([_message(page, sender="Dodo <no-reply@dodopayments.com>",
+                              results="mx.google.com; dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=dodopayments.com")])
+    assert web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, since, gmail=genuine)["code"] == "908172"
+
+
+def test_mail_to_a_longer_address_is_not_the_listing_inbox(tmp_path):
+    message = _message("Your login code is 908172.")
+    to = next(header for header in message["payload"]["headers"] if header["name"] == "To")
+    for value, found in ((f"other-{EMAIL}", False), (f"{EMAIL}.evil.example", False), (f"Listings <{EMAIL.upper()}>", True)):
+        to["value"] = value
+        result = web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, int(time()) - 60, gmail=Gmail([message]))
+        assert result["found"] is found, value
+
+
+PASS = "dmarc=pass header.from=dodopayments.com"
+DELIVERED = "from mail.sender.example (mail.sender.example [192.0.2.1]) by {} with ESMTPS id 1; Mon, 1 Jan 2024 00:00:00 +0000"
+
+
+@pytest.mark.parametrize(("host", "stamps", "received", "extra", "found"), [
+    # The receiving server's own name: the IMAP host's domain, a known alias, or the server that delivered the mail.
+    ("imap.example.net", [f"mx.example.net; {PASS}"], [], {}, True),
+    ("imap.fastmail.com", [f"mx6.messagingengine.com; {PASS}"], [], {}, True),
+    ("imap.gmail.com", [f"mx.google.com; {PASS}"], ["2002:a05:7300:8c1e:b0:2a4:5d1c:1f0a"], {}, True),
+    ("imap.gmail.com", [f"mx.evil.example; {PASS}"], ["2002:a05:7300:8c1e:b0:2a4:5d1c:1f0a"], {}, False),
+    ("imappro.zoho.com", [f"mx.zohomail.com; {PASS}"], [], {}, True),
+    ("mail.shop.example", [f"cp7.hosting.example; {PASS}"], ["cp7.hosting.example"], {}, True),
+    ("outlook.office365.com", [f"spf=pass smtp.mailfrom=dodopayments.com; {PASS}"], [], {}, True),
+    ("imap.example.net", [f"stamp.elsewhere.example; {PASS}"], [], {"authserv_id": "stamp.elsewhere.example"}, True),
+    # A result the sender wrote, on a server that adds none or adds its own on top.
+    ("imap.example.net", [f"mx.google.com; {PASS}"], ["mx.example.net"], {}, False),
+    ("imap.example.net", [f"mx.evil.example; {PASS}"], ["mx.example.net", "mx.evil.example"], {}, False),
+    ("imap.example.net", ["mx.example.net; dmarc=fail header.from=dodopayments.com", f"mx.example.net; {PASS}"], [], {}, False),
+    ("imap.example.net", [PASS], ["mx.example.net"], {}, False),
+    ("imap.example.net", [f"mx.example.net; {PASS}"], [], {"authserv_id": "stamp.elsewhere.example"}, False),
+    ("imap.example.net", [], ["mx.example.net"], {}, False),
+])
+def test_imap_mail_is_trusted_only_by_its_own_servers_checks(tmp_path, host, stamps, received, extra, found):
+    from email.utils import format_datetime
+    from datetime import datetime, UTC
+    from hermes_cli.oma_campaigns.directory_imap import ImapMailbox, normalize
+
+    lines = [f"Received: {DELIVERED.format(name)}" for name in received]
+    lines += [f"Authentication-Results: {stamp}" for stamp in stamps]
+    lines += ["From: Dodo <hello@dodopayments.com>", f"To: {EMAIL}", "Subject: Your login code",
+              f"Date: {format_datetime(datetime.now(UTC))}", "", "Your login code is 908172."]
+    imap = ImapMailbox({"host": host, "username": EMAIL, "password": "app-password", **extra})
+    message = normalize("\r\n".join(lines).encode(), imap.settings)
+    assert "app-password" not in repr(message)
+    imap.fetch = lambda since: [message]
+    result = web.directory_inbox(tmp_path, "dodopayments-com", EMAIL, int(time()) - 60, imap=imap)
+    assert result["found"] is found
+    # Mail that fails the check is still named to the owner, without its code.
+    assert found or (result["mismatch"][0]["from"] == "hello@dodopayments.com" and "908172" not in repr(result))
+
+
 def test_code_shown_only_as_an_image_is_handed_to_vision(tmp_path):
     since = int(time()) - 60
     png = urlsafe_b64encode(b"\x89PNG fake").decode()

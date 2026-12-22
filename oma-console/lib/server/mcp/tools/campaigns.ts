@@ -25,7 +25,7 @@ import {
   workspaceId, workspaceRequest, WorkspaceRequestError, type AgentWorkspace, type CampaignConfigurationResult, type SavedCampaign,
 } from "../../agent-workspace";
 import {
-  generateAnalytics, prepareCampaignDashboard, queryAnalytics, queryLegacyAnalytics, readOrStartAnalytics, requireAnalyticsCampaign,
+  generateAnalytics, prepareCampaignDashboard, queryAnalytics, queryLegacyAnalytics, readOrStartAnalytics, readSavedAnalytics, requireAnalyticsCampaign,
 } from "../../analytics";
 import { campaignActivityQuery, readCampaignActivity } from "../../campaign-activity";
 import { readCampaignBlockers } from "../../campaign-blockers";
@@ -911,7 +911,7 @@ const readAnalyticsTool = defineTool({
   title: "Read campaign dashboard",
   app: "analytics",
   description: "Read a campaign's Results dashboard. Without `dateRange`: the saved dashboard (its OpenUI `source` program) and "
-    + "whether one is being generated; the first read of a started campaign starts designing it. With `dateRange`: the "
+    + "whether one is being generated; the first read of a started campaign starts designing it, unless the key is read-only. With `dateRange`: the "
     + "dashboard's data for that range (measurements, sources and records).",
   access: "read",
   input: {
@@ -925,7 +925,9 @@ const readAnalyticsTool = defineTool({
     try {
       if (dateRange) return legacy ? await queryLegacyAnalytics(id, dateRange) : await queryAnalytics(key, dateRange);
       await requireAnalyticsCampaign(id);
-      return dashboardView(await readOrStartAnalytics(key));
+      // Designing a dashboard is a paid model run, so a read-only key gets what is saved.
+      const read = context.principal.scopes.includes("oma:write") ? readOrStartAnalytics : readSavedAnalytics;
+      return dashboardView(await read(key));
     } catch (error) {
       routeFailure(error, "Couldn’t load analytics. Try refreshing the report.");
     }

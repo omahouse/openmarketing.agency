@@ -15,7 +15,7 @@ import { ingressHelp, readIngressSetup, runDirectIngress } from './ingress-comma
 import { parseTunnelCommand, tunnelHelp } from './managed-tunnel-command';
 import { cliHostingSettings, configureAgentsHelp, hostingHelp, ownerHelp, passwordResetHelp, runAgentConfiguration, runCliHostingChange, runHostedConsoleProvision, runHostedTunnelStart, runHostingEnrollment, runOwnerPasswordReset, runOwnerRegistration } from './hosting-command';
 import { stackProjectDirectory } from './installation-directory';
-import { withProgressOutput } from './progress';
+import { warning, withProgressOutput } from './progress';
 import { run } from './docker';
 import { printStartupBanner } from './startup-banner';
 import type { CommandOutcome } from './product-analytics';
@@ -262,7 +262,7 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
     if (args.length === 1 && ['--help', '-h'].includes(args[0])) return console.log(passwordResetHelp);
     const { positional, output } = outputOptions(args);
     await runOwnerPasswordReset(positional);
-    return emit(output, { passwordReset: true }, 'The Console owner password was changed. Existing sessions were signed out.');
+    return emit(output, { passwordReset: true }, 'The Console owner password was changed. Existing sessions were signed out and MCP keys were revoked.');
   }
   if (command === 'configure-agents') {
     if (args.length === 1 && ['--help', '-h'].includes(args[0])) return console.log(configureAgentsHelp);
@@ -403,8 +403,20 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
         if (positional.length > 1 || positional[0]?.startsWith('--')) return invalid();
         if (positional.length) requested = versionArg(positional[0]);
       }
-      const result = await withProgressOutput(output, () => applyStack(command, requested, bundle, dev));
-      return emit(output, result, result.changed ? `OMA ${result.version} ${command === 'install' ? 'installed. Run oma start.' : 'upgraded.'}` : `OMA ${result.version} is unchanged.`);
+      const apply = async (signal?: AbortSignal) => {
+        const result = await applyStack(command, requested, bundle, dev, signal);
+        emit(output, result, result.changed ? `OMA ${result.version} ${command === 'install' ? 'installed. Run oma start.' : 'upgraded.'}` : `OMA ${result.version} is unchanged.`);
+      };
+      if (command === 'install') return withProgressOutput(output, apply);
+      // Killed halfway, an upgrade leaves the installation between two releases; interrupted here, it rolls back.
+      return withProgressOutput(output, () => withGracefulInterrupt([command, ...args], async signal => {
+        try { await apply(signal); }
+        catch (error) {
+          if (!signal.aborted || error !== signal.reason) throw error;
+          warning('Upgrade interrupted. OMA is still on its previous release.');
+          process.exitCode = 130;
+        }
+      }));
     }
     case 'uninstall': {
       if (positional.length) return invalid();
