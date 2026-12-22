@@ -313,7 +313,8 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   assert.match(html, /aria-label="Preview on X"/);
   assert.match(html, /<span class="nck">43 \/ 280 characters<\/span>/, "X counts a link as 23 characters");
   assert.doesNotMatch(html, /Says it’s our account/, "the review leaves out OMA's checks");
-  assert.match(html, />Why this one\?<\/button>/);
+  assert.match(html, /<p class="apx-note"><svg[^]*?<\/svg><span>[^<]+<\/span><\/p>/, "why OMA wrote it, in full and in plain view");
+  assert.doesNotMatch(html, /Why this one\?/, "not hidden behind a button");
   assert.match(html, /href="\/campaigns\/launch\/drafts\/x1\?from=approvals"><svg[^]*?<\/svg>Edit<\/a>/);
   assert.doesNotMatch(html, /Ask for changes/, "changes are made in Edit");
   assert.match(html, /<div class="ap-dock">[^]*?Edit<\/a>[^]*?Approve<\/button>/, "the actions sit in the pinned dock");

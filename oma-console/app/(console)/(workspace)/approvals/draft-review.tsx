@@ -19,6 +19,7 @@ import { NativePreview, characterBudget, editsInPlace, titleBudget } from "@/com
 import { SkipDraft } from "@/components/skip-draft";
 import { remadeLine } from "@/lib/skip-reasons";
 import { canEditCopy } from "@/components/publication-editor";
+import { PostNote } from "@/components/post-shell";
 import { PublicationNote } from "@/components/publication-note";
 import { useNow } from "@/components/use-now";
 import { goesOutAt, missedTime } from "@/lib/campaign-overview";
@@ -132,7 +133,6 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
   const { id, revision, status, scheduleVersion, content, rationale } = publication;
   // The browser's minute, once the page runs there; times that depend on it wait for it.
   const now = useNow();
-  const [why, setWhy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, start] = useTransition();
@@ -219,10 +219,11 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
     {budget?.over && <p role="status" className="ds-problem">
       {platformName(publication.platform)} allows {numbers.format(budget.limit)} characters and this is {numbers.format(budget.used)}.
       Edit it down before you approve it, or the platform may refuse it.</p>}
+    {/* Why OMA wrote it, in full: the card shows its first sentence under the post, so the open view shows all of it there. */}
+    {rationale && <PostNote>{rationale}</PostNote>}
 
     {isSubmission(publication) && !keylessRoutes.has(publication.platform) && <ListingSignIn key={id} campaignId={campaignId} publicationId={id} />}
 
-    {why && rationale && <p className="why">{rationale}</p>}
     {pending && person && <div className="ap-acts">{skip}</div>}
     {choosing && <p className="ap-account">
       <label htmlFor={accountField}>Post from</label>
@@ -247,7 +248,6 @@ export function DraftReview({ entry, head, linked, asked, others = [], onDone }:
         {busy ? "Saving…" : "Save changes"}</button>
     </div>}
     {pending && <div className="ap-acts">
-      {rationale && <button type="button" className="qb" onClick={() => setWhy(!why)} aria-expanded={why}>Why this one?</button>}
       {canDelete(publication) && <DeletePublication verb="Delete" campaignId={campaignId} publication={publication} className="cb wh q-cush ml"
         onDone={onDone} onError={setError} />}
       {canEditCopy(publication) && !dirty && <Link className={"cb wh q-cush" + (canDelete(publication) ? "" : " ml")} href={draftEditorPath(campaignId, id, "approvals")}>
