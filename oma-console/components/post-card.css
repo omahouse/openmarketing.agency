@@ -25,7 +25,6 @@
   65%, 100% { border-color: #d1d9eb; }
 }
 .apx-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.apx-meta > .cmp-pager { margin-left: auto; }
 .apx-meta > svg { flex: none; }
 .apx-meta strong { flex: none; color: #14232e; font-size: 12px; font-weight: 600; }
 .apx-dot { flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--harbor-dot, #aea28c); }
@@ -40,6 +39,9 @@
 .apx-status[data-state="ready"] { background: #e3f4e8; color: #2d6e41; }
 .apx-status[data-state="asked"] { background: #fdf3dc; color: #8a5a00; }
 .apx-status[data-state="linked"] { background: #f0efeb; color: #6e6e73; }
+/* With no campaign to name, as on the campaign's own page, it only keeps what follows at the head's far end. */
+.apx-where:empty { flex: 1 1 0; }
+.apx-end { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
 /* Opens the card in full: a small icon at the end of its head, on a target big enough to hit. */
 .apx-expand {
   display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; margin: -4px -5px -4px 0; padding: 0; border: 0;

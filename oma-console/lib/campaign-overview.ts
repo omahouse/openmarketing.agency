@@ -15,9 +15,10 @@ import { personPosts, readyToPost, youPostApproved } from "./you-post";
 
 const submissions = new Set(["directory-listing", "product-launch"]);
 
-/** Drafts the reviewer still has to approve, oldest first so the queue is worked in order. */
+/** Everything the reviewer still has to approve, as Approvals counts it: posts, replies, directory listings and product
+ * launches, oldest first so the queue is worked in order. */
 export function waitingForYou(publications: CampaignPublication[]) {
-  return publications.filter(({ status, kind }) => status === "pending_approval" && !submissions.has(kind)).reverse();
+  return publications.filter(({ status }) => status === "pending_approval").reverse();
 }
 
 /** A waiting draft's tab label and card title, such as "r/selfhosted" and "Reply in r/selfhosted". */
@@ -115,15 +116,15 @@ export type CampaignBlocker = {
   publicationId?: string;
 } & TaskThread;
 
-/** A blocked delivery card whose publication is already listed as stuck is one problem, not two: the publication's
- * row, where the owner tries it again or drops it, stands for both. */
-export function unseenBlockers<T extends { publicationId?: string }>(blockers: readonly T[],
-  issues: readonly Pick<PublicationIssue, "id" | "stuck">[]): T[] {
-  const shown = new Set(issues.filter(({ stuck }) => stuck).map(({ id }) => id));
+/** A blocked delivery card whose publication the Overview shows already is one problem, not two: the publication's own
+ * card, or the form that asks for its listing's details, stands for both, as in Approvals. */
+export function unseenBlockers<T extends { publicationId?: string }>(blockers: readonly T[], publications: CampaignPublication[]): T[] {
+  const stuck = publicationIssues(publications).filter((issue) => issue.stuck);
+  const shown = new Set([...stuck, ...(listingAsk(publications)?.listings ?? [])].map(({ id }) => id));
   return blockers.filter(({ publicationId }) => !publicationId || !shown.has(publicationId));
 }
 
-/** A publication that can't go further without the reviewer, other than a post or reply to approve. */
+/** A publication that can't go further without the reviewer, other than one to approve. */
 export type PublicationIssue = {
   id: string;
   platform: string;
@@ -131,12 +132,12 @@ export type PublicationIssue = {
   detail: string;
   /** What the reviewer does about it on the publication's own page. */
   action: string;
-  /** It stopped until the reviewer acts, as a password or a failure does; a listing to check only waits its turn. */
+  /** It stopped until the reviewer acts, as a password or a failure does; one they post themselves only waits its turn. */
   stuck: boolean;
 };
 
-/** Publications held on the reviewer: a listing to approve, a password, a step in the publisher's browser or a
- * failed delivery. Listings waiting on brand details are left out; the Overview asks for those itself. */
+/** Publications held on the reviewer: a password, a step in the publisher's browser, a failed delivery, or an approved
+ * post they publish themselves. Listings waiting on brand details are left out; the Overview asks for those itself. */
 export function publicationIssues(publications: CampaignPublication[]): PublicationIssue[] {
   return publications.flatMap((item): PublicationIssue[] => {
     const listing = submissions.has(item.kind);
@@ -151,11 +152,6 @@ export function publicationIssues(publications: CampaignPublication[]): Publicat
     }
     if (readyToPost(item)) {
       return [{ ...base, title: `${name} is ready for you to post`, detail: youPostApproved, action: "Post it yourself", stuck: false }];
-    }
-    if (listing && item.status === "pending_approval") {
-      const what = item.kind === "product-launch" ? "launch" : "listing";
-      return [{ ...base, title: `The ${name} ${what} is ready for approval`,
-        detail: `Check it before Publisher submits it.`, action: "Review", stuck: false }];
     }
     // Mail that names the directory came from another sender: OMA didn't open it, and the owner decides.
     if (item.blocked?.nextStep === "sender_mismatch") {

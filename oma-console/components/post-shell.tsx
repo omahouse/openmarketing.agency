@@ -83,9 +83,12 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
         {campaign && <i className="apx-dot" data-tint={campaignTone(campaign)} aria-hidden="true" />}
         <span className="apx-where">{where ?? campaign?.name ?? ""}</span>
         {status && <span className="apx-status" data-state={statusState ?? state}><i aria-hidden="true" />{status}</span>}
-        {pager}
-        {onOpen && <button type="button" className="apx-expand" aria-label="Open in full" title="Open in full" onClick={onOpen}>
-          <OmaIcon name="expand" size={15} /></button>}
+        {/* Together, so where the head is too narrow for one row they take the next one as a pair. */}
+        {(pager || onOpen) && <span className="apx-end">
+          {pager}
+          {onOpen && <button type="button" className="apx-expand" aria-label="Open in full" title="Open in full" onClick={onOpen}>
+            <OmaIcon name="expand" size={15} /></button>}
+        </span>}
       </header>
       <div className="apx-rule" aria-hidden="true" />
       {body}

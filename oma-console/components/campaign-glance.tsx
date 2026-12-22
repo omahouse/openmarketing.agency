@@ -63,7 +63,7 @@ export function Glance({ campaignId, word, tone, waiting, next, publications, ka
         <span className="cmp-atg-word" aria-hidden="true"><HarborWord word={word} tone={tone} /></span>
       </div>
       <div className="cmp-atg-tiles">
-        <Tile label="Waiting for you" dot="amber" value={waiting}
+        <Tile label="Approvals" dot="amber" value={waiting}
           note={waiting ? next ? `Next: ${next}` : "Waiting for your answer" : "Nothing waiting on you"} href="#cmp-waiting" />
         <Tile label="Published" dot="green" value={published.length}
           note={!published.length ? "Nothing out yet" : platforms.length === 1 ? published.length === 1 ? `On ${platforms[0]}`

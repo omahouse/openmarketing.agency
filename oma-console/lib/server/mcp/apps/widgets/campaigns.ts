@@ -352,6 +352,10 @@ const SCRIPT = String.raw`
     ]);
   }
 
+  /** "X post", "GitHub pull request", "G2 listing", "Product Hunt launch". */
+  var KIND_WORDS = { "directory-listing": "listing", "product-launch": "launch" };
+  function draftName(item) { return O.platform(item.platform) + " " + (KIND_WORDS[str(item.kind)] || O.words(item.kind).toLowerCase() || "post"); }
+
   function overview(campaign, data) {
     var id = str(data.id) || str(campaign.id);
     var name = str(data.name) || str(campaign.name) || id;
@@ -371,7 +375,7 @@ const SCRIPT = String.raw`
     var listing = list(publications.listingQuestions).length ? 1 : 0;
     var waitingCount = blocked.length + more + issues + waiting.length + listing;
     var next = blocked[0] ? str(blocked[0].title) : listing ? "Listing details"
-      : waiting[0] ? O.platform(waiting[0].platform) + " " + (str(waiting[0].kind) || "post") : "";
+      : waiting[0] ? draftName(waiting[0]) : "";
     var kanban = O.isObject(data.kanban) ? data.kanban : campaign.kanban;
     var tasks = O.isObject(kanban) && kanban.state === "ready" && O.isObject(kanban.counts) ? taskGroups(kanban.counts) : null;
     var left = tasks ? tasks.running + tasks.todo + tasks.attention : 0;
@@ -415,14 +419,14 @@ const SCRIPT = String.raw`
       h("section", { class: "cmp-atg", "data-tint": tone }, [
         h("div", { class: "cmp-atg-head" }, [h("h2", { text: "At a glance" }), h("span", { class: "cmp-atg-word", "aria-hidden": "true" }, harborWord(word, tone))]),
         h("div", { class: "cmp-atg-tiles" }, [
-          tile("Waiting for you", "amber", waitingCount, waitingCount ? next ? "Next: " + next : "Waiting for your answer" : "Nothing waiting on you"),
+          tile("Approvals", "amber", waitingCount, waitingCount ? next ? "Next: " + next : "Waiting for your answer" : "Nothing waiting on you"),
           tile("Tasks done", "slate", tasks ? tasks.done : "–", !tasks ? "The board isn’t available"
             : left ? left + " left for the team" : tasks.all ? "Nothing left to do" : "No tasks yet")
         ])
       ]),
       h("section", { class: "cmp-card cmp-waiting" }, [
         h("div", { class: "cmp-section-head" }, [
-          h("h2", { class: "cmp-h2", text: "Waiting for you" }),
+          h("h2", { class: "cmp-h2", text: "Approvals" }),
           waitingCount ? h("span", { class: "cmp-count", text: String(waitingCount) }) : null,
           approvals ? h("button", { type: "button", class: "cmp-see-all", onClick: function () { O.openLink(approvals); } }, ["See all", chevronIcon()]) : null
         ]),
@@ -445,7 +449,7 @@ const SCRIPT = String.raw`
           var path = logoPath(item.platform);
           return h("li", {}, [
             h("span", { class: "cmp-glance-mark" }, path ? art(path, 14) : null),
-            h("span", { class: "cmp-glance-what", text: O.platform(item.platform) + " " + (str(item.kind) || "post") }),
+            h("span", { class: "cmp-glance-what", text: draftName(item) }),
             h("span", { class: "cmp-glance-when", text: "Waiting for approval" })
           ]);
         })) : null,

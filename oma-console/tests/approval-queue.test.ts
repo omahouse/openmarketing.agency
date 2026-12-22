@@ -199,6 +199,32 @@ test("a task's box says whether OMA needs an answer or a hand, and links the one
   assert.doesNotMatch(html(step), /apx-say|Send answer/, "rather than asking for words");
 });
 
+test("a post is in the same state, with the same buttons, on its campaign's page as in Approvals", () => {
+  const form = { platform: "g2", kind: "directory-listing" } as const;
+  const kinds: [string, CampaignPublication["status"], Partial<CampaignPublication>, string, string[]][] = [
+    ["a post to approve", "pending_approval", {}, "approval", ["Delete", "Edit", "Approve"]],
+    ["a listing to approve", "pending_approval", form, "approval", ["Delete", "Edit", "Approve"]],
+    ["a launch to approve", "pending_approval", { platform: "product-hunt", kind: "product-launch" }, "approval", ["Delete", "Edit", "Approve"]],
+    ["a pull request to approve", "pending_approval", { platform: "github", kind: "pull-request" }, "approval", ["Delete", "Edit", "Approve"]],
+    ["an approved post the owner publishes", "approved", { delivery: "person" }, "ready", ["Post it"]],
+    ["a post whose platform isn't connected", "pending_approval", { needsConnection: { platform: "linkedin", connect: "composio" } }, "blocked", ["Skip", "Connect"]],
+    ["a post that failed", "failed", { deliveryIssue: { error: "LinkedIn refused it.", nextStep: null } }, "blocked", ["See what happened"]],
+    ["a listing that needs a password", "failed", { ...form, needsPassword: { message: "It was refused." } }, "blocked", ["Add password"]],
+  ];
+  const card = (html: string) => {
+    const [, state, foot] = html.match(/<article class="apx-card" data-state="(\w+)"[^]*?<footer class="apx-foot">([^]*?)<\/footer>/) ?? [];
+    return [state, [...(foot ?? "").matchAll(/<(?:button|a)\b([^>]*)>(?:<svg[^]*?<\/svg>)?([^<]*)/g)]
+      .map(([, attributes, words]) => words || attributes.match(/aria-label="([^"]+)"/)?.[1])];
+  };
+  for (const [what, status, extra, state, buttons] of kinds) {
+    const item = publication("k1", status, "One good jacket.", extra);
+    assert.deepEqual(card(render(createElement(ApprovalQueue, { groups: [{ id: "launch", name: "Launch", skipped: 0, items: [item] }] }))), [state, buttons],
+      `${what} in Approvals`);
+    assert.deepEqual(card(render(createElement(CampaignOverviewPanel, { campaignId: "launch", campaignName: "Launch", publications: [item], missingTools: [],
+      agents: {}, update: async () => ({}), blockers: { items: [], more: 0 }, running: false }))), [state, buttons], `${what} on its campaign's page`);
+  }
+});
+
 test("opened in the chat, what needs the reviewer is marked like its card, and a draft that waits for an OK is not", () => {
   const review = (item: CampaignPublication) => render(createElement(PublicationReview, { campaign: "launch", campaignName: "Launch", item, onDone: () => {} }));
   assert.match(review(failedPost), /<section class="ap-d rb-review" data-state="blocked" aria-label="Needs you">/, "the dashed edge goes by this state");

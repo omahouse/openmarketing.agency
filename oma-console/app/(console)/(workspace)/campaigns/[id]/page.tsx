@@ -99,7 +99,7 @@ async function Detail({ params, searchParams }: Props) {
     view === "assets" ? loadAssetLibrary(saved.id) : undefined,
     view === "assets" ? undefined : listPreviews(saved.id).then((previews) => previews.length, () => undefined)]);
   // A blocked delivery card whose publication the Overview lists already is that one problem, shown once.
-  const blockers = { ...found, items: unseenBlockers(found.items, publicationIssues(published.items)) };
+  const blockers = { ...found, items: unseenBlockers(found.items, published.items) };
   const agents = campaignAgentIds(records, saved);
   const waiting = waitingForYou(published.items).length;
   // The Overview tab counts everything there that waits on the reviewer: the listings' details are one card in its deck.

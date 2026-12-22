@@ -242,7 +242,7 @@ export const RUNTIME_JS = `
     todo: ["To do", ""], ready: ["Ready", ""], triage: ["Triage", ""], archived: ["Archived", ""]
   };
   var PLATFORMS = { linkedin: "LinkedIn", x: "X", twitter: "X", youtube: "YouTube", tiktok: "TikTok", github: "GitHub",
-    wordpress: "WordPress", producthunt: "Product Hunt", hackernews: "Hacker News", listmonk: "Email", email: "Email" };
+    wordpress: "WordPress", producthunt: "Product Hunt", "product-hunt": "Product Hunt", hackernews: "Hacker News", listmonk: "Email", email: "Email" };
   function platform(name) { var key = str(name).toLowerCase(); return PLATFORMS[key] || words(name); }
   function badge(text, tone) { return h("span", { class: "badge" + (tone ? " " + tone : ""), text: text }); }
   function statusBadge(status, label) {

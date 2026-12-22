@@ -24,7 +24,7 @@ import { RunView } from "@/components/campaign-run-view";
 import { ToolSyncFailed } from "@/components/campaign-tool-sync";
 import { PlatformMark } from "@/components/native-preview";
 import { PostCard } from "@/app/(console)/(workspace)/approvals/post-card";
-import { entryKey, taskKey, type Row } from "@/app/(console)/(workspace)/approvals/queue";
+import { entryKey, isSubmission, taskKey, type Row } from "@/app/(console)/(workspace)/approvals/queue";
 import { useCampaignFeed } from "@/components/use-campaign-feed";
 import { useNow } from "@/components/use-now";
 import {
@@ -131,7 +131,7 @@ export function CampaignOverviewPanel({ campaignId, campaignName = "", publicati
       <div className="cmp-ovcols">
         <section id="cmp-waiting" className="cmp-card cmp-waiting" aria-labelledby="cmp-waiting-h">
           <div className="cmp-section-head">
-            <h2 id="cmp-waiting-h" className="cmp-h2">Waiting for you</h2>
+            <h2 id="cmp-waiting-h" className="cmp-h2">Approvals</h2>
             {waitingCount > 0 && <span className="cmp-count">{waitingCount}</span>}
             <Link className="cmp-see-all" href={approvalsPath(campaignId)}>See all<ChevronRight size={14} strokeWidth={2} aria-hidden="true" /></Link>
           </div>
@@ -302,8 +302,8 @@ const directoryStates = { done: "Listed", sent: "In review", you: "Needs you", q
 
 /**
  * The deck's cards, in the order they hold someone up: tasks waiting on the reviewer and stuck publications first;
- * then the listings' details, since Publisher waits on them; then listings to check and the drafts, oldest first.
- * Each is the same card the Approvals board draws.
+ * then the listings' details, since Publisher waits on them; then what the reviewer posts themselves and what waits for
+ * a yes, oldest first. Each is the same card in the same state as on the Approvals board.
  */
 type DeckCard = { id: string; kind: "row"; row: Row } | { id: string; kind: "listing"; ask: ListingAsk };
 const listingCard = "listing-details";
@@ -320,9 +320,11 @@ function WaitingDeck({ campaignId, campaignName, blockers, issues, ask, items, p
   // Settled cards leave the deck at once; the page's refresh then drops them for good.
   const [answered, setAnswered] = useState<string[]>([]);
   const entry = (publication: CampaignPublication) => ({ campaignId, campaignName, publication });
+  // Only what stopped is an issue. An approved post the reviewer publishes is still a draft, ready to post, as in Approvals.
   const issueRows = (stuck: boolean) => issues.filter((issue) => issue.stuck === stuck).flatMap((issue): DeckCard[] => {
     const publication = publications.find(({ id }) => id === issue.id);
-    return publication ? [{ id: `issue:${issue.id}`, kind: "row", row: { type: "issue", key: entryKey(campaignId, issue.id), campaignId, entry: entry(publication) } }] : [];
+    return publication ? [{ id: `issue:${issue.id}`, kind: "row",
+      row: { type: stuck ? "issue" : "draft", key: entryKey(campaignId, issue.id), campaignId, entry: entry(publication) } }] : [];
   });
   const cards: DeckCard[] = [
     ...blockers.map((task): DeckCard => ({ id: taskKey(task), kind: "row", row: { type: "task", key: taskKey(task), campaignId, task } })),
@@ -384,12 +386,13 @@ function DeckPager({ position, total, onMove }: { position: number; total: numbe
 const hashtag = /(?<![\w#])#[\p{L}\p{N}_]+/gu;
 
 /**
- * A draft's words as its card shows them: a post leads with its caption's first line, as it reads on the platform,
- * and a reply keeps what it answers as its title. The tags come out; they go on their own line.
+ * A draft's words as its card shows them: a post leads with its caption's first line, as it reads on the platform, a
+ * reply keeps what it answers as its title, and a listing, whose text is a form's fields, says where it goes. The tags
+ * come out; they go on their own line.
  */
 export function postWords(item: CampaignPublication) {
   const lines = item.content.text.replace(hashtag, "").split("\n").map((line) => line.trim()).filter(Boolean);
-  const own = !answersSomeone(draftShape(item)) && lines.length > 0;
+  const own = !isSubmission(item) && !answersSomeone(draftShape(item)) && lines.length > 0;
   return { heading: own ? lines[0] : draftLabels(item).title, lines, own };
 }
 

@@ -67,7 +67,8 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
   onDone: (message: string) => void;
   /** "‹ 2 of 5 ›" in its head, where a page shows its cards one at a time, as a campaign's Overview does. */
   pager?: ReactNode;
-  /** It sits on its campaign's Overview: its editor returns there, not to Approvals. */
+  /** It sits on its campaign's Overview: its head says its state rather than the campaign's name, and its editor returns
+   * there, not to Approvals. */
   inCampaign?: boolean;
 }) {
   const state = cardState(row);
@@ -98,9 +99,9 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
       mark={row.type === "task" ? <CrewAvatar role={row.task.assignee ? agentRole(row.task.assignee) : "lead"} size={18} title="" />
         : <PlatformMark platform={item!.platform} size={14} />}
       name={row.type === "task" ? agent : platformName(item!.platform)}
-      campaign={campaign} where={row.type === "task" ? where ?? "" : campaign?.name ?? where ?? ""}
-      // Waiting for a yes is what the page is for, so only a card that is anything else says its state.
-      status={state === "approval" && !asked ? undefined : status} statusState={asked && state === "approval" ? "asked" : state}
+      campaign={inCampaign ? null : campaign} where={inCampaign ? "" : row.type === "task" ? where ?? "" : campaign?.name ?? where ?? ""}
+      // On the Approvals board its tabs say what waits for a yes. A campaign shows one card at a time, so there it says so.
+      status={state === "approval" && !asked && !inCampaign ? undefined : status} statusState={asked && state === "approval" ? "asked" : state}
       body={row.type === "task" ? <TaskPanel task={row.task} answer={answer} onOpen={onOpen} /> : <PostBody item={item!} onOpen={onOpen} noted={stuck} />}
       note={stuck && <PostNote tone="wait">{blockedLine(row)}</PostNote>}
       when={when} error={error || deleteError}

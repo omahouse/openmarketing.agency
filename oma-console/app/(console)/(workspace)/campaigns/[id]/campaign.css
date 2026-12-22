@@ -288,7 +288,7 @@ a.cmp-tile:hover { border-color: #dedad3; }
 @media (max-width: 1000px) { .cmp-page { padding: 20px 18px 56px; } }
 @media (prefers-reduced-motion: reduce) { .cmp-agent-line { animation: none; } }
 
-/* Waiting for you: its count in a small warm pill, "See all" to Approvals at the far end. */
+/* Approvals: its count in a small warm pill, "See all" to the Approvals page at the far end. */
 .cmp-waiting { gap: 12px; padding: 32px 28px; }
 .cmp-waiting .cmp-section-head { gap: 8px; }
 .cmp-waiting .cmp-h2 { color: #14232e; font-family: var(--font); font-size: 13px; font-weight: 600; letter-spacing: 0; }
