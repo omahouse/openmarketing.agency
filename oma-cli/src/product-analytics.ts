@@ -156,8 +156,11 @@ const counted: Record<string, readonly string[]> = {
   mcp: ['enable', 'disable', 'key'], apps: ['install', 'remove', 'update', 'init'], updates: [], versions: [],
 };
 
+/** How a command ended: `stopped` is Ctrl+C or a signal. */
+export type CommandOutcome = 'success' | 'failure' | 'stopped';
+
 /** The `cli_command_ran` event for a finished command, or null when the command isn't counted. */
-export function commandEvent(argv: string[], outcome: 'success' | 'failure', durationMs: number): UsageEvent | null {
+export function commandEvent(argv: string[], outcome: CommandOutcome, durationMs: number): UsageEvent | null {
   const [command, word] = argv;
   if (!command || !Object.hasOwn(counted, command) || argv.some(arg => arg === '--help' || arg === '-h')) return null;
   return { event: 'cli_command_ran', properties: {

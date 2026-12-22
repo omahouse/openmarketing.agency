@@ -18,6 +18,7 @@ import { stackProjectDirectory } from './installation-directory';
 import { withProgressOutput } from './progress';
 import { run } from './docker';
 import { printStartupBanner } from './startup-banner';
+import type { CommandOutcome } from './product-analytics';
 
 const help = `OMA CLI
 
@@ -561,7 +562,7 @@ async function analyticsFirstRun(oma: string) {
 }
 
 /** Counts a finished command for product analytics. Never fails the command and waits at most two seconds. */
-async function countCommand(argv: string[], outcome: 'success' | 'failure', started: number) {
+async function countCommand(argv: string[], outcome: CommandOutcome, started: number) {
   try {
     const { commandEvent, sendUsageEvents } = await import('./product-analytics');
     const event = commandEvent(argv, outcome, performance.now() - started);
@@ -573,15 +574,18 @@ async function countCommand(argv: string[], outcome: 'success' | 'failure', star
 
 if (import.meta.main) {
   const argv = process.argv.slice(2), started = performance.now();
-  let outcome: 'success' | 'failure' = 'success';
+  // A long command runs in a second copy of this process (`withGracefulInterrupt`); only the first one is counted.
+  const relayed = process.env.OMA_STACK_RUNNER === '1';
+  let outcome: CommandOutcome = 'success';
   if (['start', 'restart', 'dev', 'dev-start', 'dev-setup'].includes(argv[0] ?? '') && !argv.includes('--help')) {
     try { await analyticsFirstRun(join(stackProjectDirectory(), '.oma')); } catch { /* not an installation directory */ }
   }
   try { await main(argv); }
   catch (error) { console.error(`oma: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1; outcome = 'failure'; }
-  if (process.exitCode && process.exitCode !== 0) outcome = 'failure';
+  // Ctrl+C is how a foreground command ends, not a failure.
+  if (process.exitCode && process.exitCode !== 0) outcome = [130, 143].includes(Number(process.exitCode)) ? 'stopped' : 'failure';
   if (argv[0] === 'install' && outcome === 'success' && !argv.includes('--help')) {
     try { await analyticsFirstRun(join(stackProjectDirectory(), '.oma')); } catch { /* not an installation directory */ }
   }
-  await countCommand(argv, outcome, started);
+  if (!relayed) await countCommand(argv, outcome, started);
 }
