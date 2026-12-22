@@ -12,7 +12,7 @@
 //   node scripts/sfx.mjs music <shortlist id> [--as bed]  fetch a shortlist track with its licence and credit
 //   node scripts/sfx.mjs music <url> --as <name> --page <url> --licence <id> [--credit "..."]
 //                                                   any other track whose licence page you have read (recorded in
-//                                                   public/music/music.json)
+//                                                   public/music/music.json); a name already in use gets the new track
 //   node scripts/sfx.mjs analyze public/music/bed.mp3   the track's tempo (from its kicks) and sections: where it is quiet,
 //                                                   where it lifts or drops; put the film's turns on them
 //   node scripts/sfx.mjs fit public/music/bed.mp3 --hit 104 --len 284 [--enter 8] [--cuts 12,44,182]
@@ -24,6 +24,7 @@
 // The catalogue (scripts/sfx-catalogue.json) lists recordings whose licence allows commercial films, each with
 // its onset (lead) measured so <Sfx at={frame}> can land the transient exactly on the frame.
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
@@ -281,14 +282,20 @@ ${list.length} tracks${mood.length ? `, ordered by fit to "${flag('mood')}"` : '
   ensure(dir);
   const ext = path.extname(new URL(url).pathname) || '.mp3';
   const out = path.join(dir, `${name}${ext}`);
-  if (!fs.existsSync(out)) console.log(`got ${name} (${Math.round((await download(url, out)) / 1024)} kB)`);
   const idxPath = path.join(dir, 'music.json');
   const idx = readJson(idxPath, {});
+  const sha256 = () => crypto.createHash('sha256').update(fs.readFileSync(out)).digest('hex');
+  // the name is the film's choice, not the track's: keep the file only when it is this very track, or the credits
+  // would name a song that is not in the film
+  const there = fs.existsSync(out);
+  if (there && idx[name]?.url === url && idx[name].sha256 === sha256()) console.log(`have ${name}`);
+  else console.log(`${there ? 'replaced' : 'got'} ${name} (${Math.round((await download(url, out)) / 1024)} kB)`);
   idx[name] = {
     src: `music/${name}${ext}`,
     title: t?.title,
     artist: t?.artist,
     url,
+    sha256: sha256(),
     page: t ? t.page_url : flag('page'),
     licence,
     licenceUrl: LICENCE_URLS[licence],
