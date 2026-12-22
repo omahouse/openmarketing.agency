@@ -12,6 +12,7 @@ import {
   describesProject, filesOnlySetup, readProjectFiles, readProjectSetup, retrySavedProjectSetup, sendProjectSetup,
   skipSavedProjectSetup, splitProjectLink, validateProjectDescription, validateProjectLinks, type ProjectSetupAnswers,
 } from "@/lib/server/project-setup";
+import { captureServerEvent } from "@/lib/server/product-analytics";
 
 export type ProjectSetupFormState = { error?: string; message?: string; saved?: boolean };
 
@@ -61,6 +62,7 @@ export async function submitProjectSetup(
     console.error("Project setup failed", error instanceof Error ? error.name : "Unknown error");
     return { message: "Something went wrong while starting. Try again." };
   }
+  void captureServerEvent("onboarding_started", { start: filesOnly ? "files" : described ? "description" : "link", files: files.length, retried: false });
   goToWorkspace(true);
 }
 
@@ -73,6 +75,12 @@ export async function retryProjectSetup() {
   } catch (error) {
     console.error("Project setup retry failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "Couldn’t retry project setup. Try again." };
+  }
+  const setup = readProjectSetup(user.id)?.setup;
+  if (setup?.status === "done") {
+    void captureServerEvent("onboarding_started", {
+      start: setup.description ? "description" : setup.websiteUrl || setup.githubUrl ? "link" : "files", files: setup.files?.length ?? 0, retried: true,
+    });
   }
   goToWorkspace(true);
 }
@@ -90,11 +98,13 @@ export async function answerProjectSetupPrompt(input: unknown) {
     console.error("Project setup response failed", error instanceof Error ? error.name : "Unknown error");
     return "Couldn’t send your response to project setup. Try again.";
   }
+  void captureServerEvent("onboarding_question_answered");
 }
 
 export async function skipProjectSetup() {
   const user = await requireUser();
   requireAgentSetup(user.id);
   skipSavedProjectSetup(user.id);
+  void captureServerEvent("onboarding_skipped");
   goToWorkspace();
 }

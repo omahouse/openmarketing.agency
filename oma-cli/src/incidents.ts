@@ -116,12 +116,16 @@ export function incidentHistory(oma: string, query: IncidentQuery = {}) {
   try { return readPage(db, query); } finally { db?.close(); }
 }
 
-export function incidentJournal(oma: string) {
+/** What a journal tells its owner about: a new incident, not each repeat of it, and a recovery. */
+export type IncidentChange = { state: 'opened' | 'recovered'; source: IncidentInput['source']; target: string; app_id: string | null;
+  reason: IncidentInput['evidence']['reason']; open_ms: number };
+
+export function incidentJournal(oma: string, changed: (change: IncidentChange) => void = () => {}) {
   const db = openJournal(oma, false)!;
   const read = db.query<Row, [string]>(`SELECT ${fields} FROM incident WHERE id = ?`);
   function get(id: string) { const row = read.get(incidentId.parse(id)); return row ? decode(row) : null; }
   const list = (query: IncidentQuery = {}) => readPage(db, query);
-  const record = db.transaction((value: IncidentInput, now = Date.now()) => {
+  const save = db.transaction((value: IncidentInput, now: number) => {
     const input = inputSchema.parse(value);
     const subject = keyFor(input), payload = JSON.stringify(input.evidence);
     const existing = db.query<{ id: string }, [string, number, string, string, string]>(`UPDATE incident SET
@@ -132,13 +136,22 @@ export function incidentJournal(oma: string) {
       (id, subject, source, target, app_id, instance_id, deployment_id, first_seen, last_seen, occurrences, state, evidence, delivery)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'open', ?, 'pending')`,
       [id, subject, input.source, input.target, input.app_id, input.instance_id, input.deployment_id, now, now, payload]);
-    return get(id)!;
+    return { incident: get(id)!, opened: !existing };
   }).immediate;
+  function record(value: IncidentInput, now = Date.now()) {
+    const { incident, opened } = save(value, now);
+    if (opened) changed({ state: 'opened', source: incident.source, target: incident.target, app_id: incident.app_id,
+      reason: incident.evidence.reason, open_ms: 0 });
+    return incident;
+  }
   function recover(subject: Pick<IncidentInput, 'source' | 'target' | 'instance_id' | 'deployment_id'>, now = Date.now()) {
-    db.run(`UPDATE incident SET state = 'recovered', last_seen = MAX(last_seen, ?), revision = revision + 1,
+    const closed = db.query<Row, [number, string]>(`UPDATE incident SET state = 'recovered', last_seen = MAX(last_seen, ?), revision = revision + 1,
       sent = CASE WHEN NOT attempted AND source != 'core' THEN revision + 1 ELSE sent END,
       delivery = CASE WHEN NOT attempted AND source != 'core' THEN 'skipped' ELSE delivery END,
-      retry_at = 0 WHERE subject = ? AND state = 'open'`, [now, keyFor(subject)]);
+      retry_at = 0 WHERE subject = ? AND state = 'open' RETURNING ${fields}`).all(now, keyFor(subject)).map(decode);
+    for (const { source, target, app_id, evidence, first_seen, last_seen } of closed) {
+      changed({ state: 'recovered', source, target, app_id, reason: evidence.reason, open_ms: last_seen - first_seen });
+    }
   }
   function claimCatalogRecovery(id: string) {
     // Keep the legacy column neutral on rollback; recovery never delays delivery.

@@ -90,6 +90,14 @@ async function assertPage(path, text, headers) {
   return html;
 }
 
+/** Checks whose chat sits beside a page: the named campaign's, or the workspace's when none is named. */
+function assertChat(html, campaign) {
+  assert.match(html, /<aside id="workspace-conversation"/);
+  // The chat's props, as the server streams them to the browser.
+  const id = html.match(/\\"campaignId\\":\\"([a-z0-9-]+)\\"/)?.[1];
+  assert.equal(id, campaign, campaign ? "the chat must be the campaign's own" : "the chat must be the workspace's");
+}
+
 async function assertConsoleStyles(html) {
   // Check the styles the browser receives, including the console's Tailwind mappings.
   const stylesheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]);
@@ -192,7 +200,7 @@ try {
   })).status, 403);
 
   for (const path of ["/campaigns", "/settings", "/channels", "/approvals"]) {
-    await assertPage(path, "Workspace chat", headers);
+    assertChat(await assertPage(path, "Ask OMA</h2>", headers));
   }
   // Channels is in the rail on every page, and no longer one of the Settings tabs.
   const settingsPage = await assertPage("/settings", 'href="/channels"', headers);
@@ -217,9 +225,10 @@ try {
   assert.match(dashboardPage, /<nav class="rail" aria-label="Main">/);
   await assertPage("/campaigns", 'aria-label="Open navigation"', headers);
   await assertPage("/campaigns", 'aria-controls="workspace-conversation" aria-expanded="false"', headers);
-  // The chat sits on the right and can be minimized; the server keeps it the way the user left it.
+  // The chat sits on the right and can be closed; the server keeps it the way the user left it.
   assert.match(dashboardPage, /data-chat-minimized="false"/);
-  assert.match(dashboardPage, /aria-controls="workspace-conversation-body" aria-expanded="true" aria-label="Minimize chat"/);
+  assert.match(dashboardPage, /aria-label="Close chat"/);
+  assert.doesNotMatch(dashboardPage, /aria-label="Open chat"/);
   const minimizedPage = await assertPage("/campaigns", 'data-chat-minimized="true"', { cookie: headers.cookie + "; oma-chat-minimized=1" });
   assert.match(minimizedPage, /aria-expanded="false" aria-label="Open chat"/);
   // A link that asks for a chat, such as "New campaign", brings a minimized chat back.
@@ -244,10 +253,9 @@ try {
   assert.equal((await retryDesign("user-supplied instructions")).status, 404, "Unknown retry hints are rejected before generation.");
   const researchStatus = "/api/workspace/layouts?kind=research&id=fixture&documentId=9876abcd1234def0";
   assert.equal((await request(researchStatus, { headers })).status, 503);
-  // A campaign's chat lives in its Overview, so the shell's side chat stays out of a campaign's page.
-  const campaignPage = await assertPage("/campaigns/fixture?view=deploy", "Loading campaign", headers);
-  assert.ok(!campaignPage.includes('id="workspace-conversation"'), "the side chat stays out of a campaign's page");
-  await assertPage("/campaigns/fixture/connect", "Campaign chat", headers);
+  // A campaign's page and its connect step have the campaign's own chat beside them, not the workspace's.
+  assertChat(await assertPage("/campaigns/fixture?view=deploy", "Loading campaign", headers), "fixture");
+  assertChat(await assertPage("/campaigns/fixture/connect", "Ask OMA</h2>", headers), "fixture");
   const lifecyclePath = "/api/campaigns/fixture/lifecycle";
   assert.ok([307, 401].includes((await request(lifecyclePath)).status));
   assert.equal((await request("/api/campaigns/bad!/lifecycle", { headers })).status, 404);

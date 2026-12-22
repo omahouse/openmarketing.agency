@@ -11,6 +11,7 @@ import { loadOlderChatMessages, sendNativeChatTurn } from "@/lib/server/chat-his
 import { readReplyData } from "@/lib/server/reply-data";
 import { readCampaignPublication } from "@/lib/server/agent-publications";
 import { readBlockedTask } from "@/lib/server/blocked-tasks";
+import { captureServerEvent } from "@/lib/server/product-analytics";
 import { taskKey } from "@/lib/tasks";
 
 async function withUser<T>(operation: (userId: string) => Promise<T>) {
@@ -30,12 +31,17 @@ export async function sendChatMessage(threadId: string, turnId: string, message:
   return withUser(async (userId) => {
     const changes = campaignId ? await readCampaignChanges(campaignId) : undefined;
     const run = await sendNativeChatTurn(userId, { threadId, turnId, message, campaignId });
+    void captureServerEvent("chat_message_sent", { campaign_chat: Boolean(campaignId), characters: message.length });
     return { ...run, changes };
   });
 }
 
 export async function steerChatMessage(handle: string, message: string, campaignId?: string) {
-  return withUser((userId) => steerAgentRun(userId, handle, { message, campaignId }));
+  return withUser(async (userId) => {
+    const steered = await steerAgentRun(userId, handle, { message, campaignId });
+    void captureServerEvent("chat_message_steered", { campaign_chat: Boolean(campaignId), characters: message.length });
+    return steered;
+  });
 }
 
 export async function readOlderChatMessages(threadId: string, offset: number, campaignId?: string) {
@@ -62,7 +68,11 @@ export async function syncCompletedCampaignChat(id: string, handle: string, prev
 }
 
 export async function answerChatPrompt(handle: string, prompt: unknown) {
-  return withUser((userId) => answerAgentPrompt(userId, handle, prompt, "default"));
+  return withUser(async (userId) => {
+    const answered = await answerAgentPrompt(userId, handle, prompt, "default");
+    void captureServerEvent("chat_question_answered");
+    return answered;
+  });
 }
 
 /** What the team lead's OMA blocks show in this chat: the campaigns, the publications a week either side, and the tasks that wait for the person. */

@@ -37,6 +37,8 @@ export type ConsoleDomainControl = {
   stage(url: string): Promise<ConsoleDomainStatus>;
 };
 type BridgeRequest = AppRequest | { action: 'camofox'; enabled: boolean };
+/** A finished app operation, as product analytics counts it. */
+export type AppChange = { action: string; app_id: string | null; outcome: 'success' | 'failure'; duration_ms: number };
 export type AppCredentialApplication = 'wordpress' | 'ghost' | 'listmonk' | 'umami' | 'openscreen' | 'shlink';
 export type AppCredentialTarget<App extends string = string> = { instance_id: string; app_id: App; deployment_id: string };
 export type WordPressTarget = AppCredentialTarget<'wordpress'>;
@@ -200,14 +202,18 @@ const opaqueId = () => randomBytes(16).toString('hex');
 
 /** Capabilities are process-local and belong to this listener's single configured backend. */
 export function serveHostAppManager({ port, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance,
-  consolePolicy, incidentReader, incidentRecovery, afterInstall, now = () => performance.now() }: {
+  analytics, consolePolicy, incidentReader, incidentRecovery, afterInstall, appChanged, now = () => performance.now() }: {
   port: number; operatorKey: string; inventoryKey: string; provisionKey?: string; adapter: AppManagerBackend; now?: () => number;
   /** Runs after each install, before the operation reports success: it gives the app its public address. Never fails the install. */
   afterInstall?: (appId: string) => Promise<unknown>;
+  /** Told about each operation that finished, for product analytics. */
+  appChanged?: (change: AppChange) => void;
   camofox?: CamofoxControl;
   consoleDomain?: ConsoleDomainControl;
   hosting?: import('./hosting-settings').HostingSettingsControl;
   maintenance?: MaintenanceControl;
+  /** Product analytics for this installation: on or off, and the installation's anonymous ID. */
+  analytics?: import('./product-analytics').AnalyticsControl;
   consolePolicy?: () => ConsoleEditPolicy;
   incidentReader?: { key: string; journal: IncidentReader };
   incidentRecovery?: { key: string; recover(id: string, ticket: string): Promise<CatalogRecoveryStatus> };
@@ -262,6 +268,7 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
       const plan = queue.shift()!;
       const op = plan.operation!;
       const request = plan.request!;
+      const began = now();
       op.status = 'running';
       active = (async () => {
         try {
@@ -291,6 +298,9 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
           op.error = error instanceof AppBridgeError ? error.message : request.action === 'camofox'
             ? 'Camofox could not be changed. Check the OMA supervisor log.' : errors.failed[1];
         } finally {
+          appChanged?.({ action: request.action === 'camofox' ? request.enabled ? 'enable' : 'disable' : request.action,
+            app_id: request.action === 'camofox' ? 'camofox' : request.action === 'init' ? null : request.app_id,
+            outcome: op.status === 'succeeded' ? 'success' : 'failure', duration_ms: now() - began });
           // Don't retain settings (possibly secrets) in operation receipts.
           delete plan.request;
           delete plan.preview;
@@ -537,6 +547,16 @@ export function serveHostAppManager({ port, operatorKey, inventoryKey, provision
           if (!only(input, ['enabled']) || typeof input.enabled !== 'boolean') throw new AppBridgeError('invalid');
           if (closing) throw new AppBridgeError('unavailable');
           return reply(await maintenance.set(input.enabled));
+        }
+        throw new AppBridgeError('missing');
+      }
+      if (pathname === '/analytics' && analytics && canWrite) {
+        if (request.method === 'GET') return reply(await bounded(() => analytics.status()));
+        if (request.method === 'POST') {
+          const input = await parseJson(request, 256);
+          if (!only(input, ['enabled']) || typeof input.enabled !== 'boolean') throw new AppBridgeError('invalid');
+          if (closing) throw new AppBridgeError('unavailable');
+          return reply(await analytics.set(input.enabled));
         }
         throw new AppBridgeError('missing');
       }

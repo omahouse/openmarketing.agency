@@ -18,6 +18,7 @@ import { stackProjectDirectory } from './installation-directory';
 import { warning, withProgressOutput } from './progress';
 import { run } from './docker';
 import { printStartupBanner } from './startup-banner';
+import type { CommandOutcome } from './product-analytics';
 
 const help = `OMA CLI
 
@@ -35,6 +36,7 @@ const help = `OMA CLI
   oma service enable|disable|status    Start this stack automatically at boot
   oma incidents list [CURSOR]          Read host incident history, even if Agent is down
   oma maintenance enable|disable|status Let the Maintenance agent work on incidents (default: disabled)
+  oma analytics enable|disable|status  Send anonymous usage data to help improve OMA (default: enabled)
   oma logs <target> [--follow]         Service logs (agent, gateway, kanban, workspace, console, camofox)
   oma camofox enable|disable|status    Manage the optional browser
   oma dev CONSOLE_SOURCE [IMAGE]       Watch console source in a native dev install
@@ -527,6 +529,22 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
       return emit(output, result, result.enabled ? 'Maintenance: enabled. New incidents are assigned to the Maintenance agent.'
         : 'Maintenance: disabled. Incidents are still recorded but not assigned to the Maintenance agent.');
     }
+    case 'analytics': {
+      const [verb] = positional;
+      const usage = 'Usage: oma analytics enable|disable|status [--output text|json]\n\n' +
+        'OMA sends anonymous usage events (which features run, never your content) to help improve it. It is on by default.\n' +
+        'DO_NOT_TRACK=1 or OMA_ANALYTICS=0 in the environment also turns it off. Changes apply to a running stack at once.';
+      if (positional.length === 1 && ['--help', '-h'].includes(verb)) return console.log(usage);
+      if (positional.length !== 1 || !['enable', 'disable', 'status'].includes(verb)) throw new Error(usage);
+      const { requireHostingInstallation } = await import('./hosting-command');
+      const { oma } = requireHostingInstallation(appProject());
+      const { analyticsOptedOut, ensureAnalyticsSetting, setAnalyticsEnabled } = await import('./product-analytics');
+      const result = verb === 'status' ? (await ensureAnalyticsSetting(oma)).setting : await setAnalyticsEnabled(oma, verb === 'enable');
+      const overridden = result.enabled && analyticsOptedOut();
+      return emit(output, { ...result, overridden }, !result.enabled ? 'Product analytics: off. OMA sends no usage events.'
+        : overridden ? 'Product analytics: on, but DO_NOT_TRACK or OMA_ANALYTICS=0 in this environment stops this command from sending.'
+        : `Product analytics: on. Anonymous installation ID ${result.installId}.`);
+    }
     case 'logs': {
       const [target, follow] = positional;
       if (output || positional.length > 2 || ![...targets, 'gateway', 'kanban', 'workspace'].includes(target) || (follow && !['--follow', '-f'].includes(follow))) return invalid();
@@ -546,7 +564,40 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
   }
 }
 
+/** Before a stack starts for the first time, writes the analytics setting and tells the operator once. Best effort. */
+async function analyticsFirstRun(oma: string) {
+  try {
+    const { analyticsNotice, ensureAnalyticsSetting } = await import('./product-analytics');
+    const { setting, created } = await ensureAnalyticsSetting(oma);
+    if (created && setting.enabled) console.error(analyticsNotice);
+  } catch { /* Another account owns this installation; the supervisor writes the setting at start. */ }
+}
+
+/** Counts a finished command for product analytics. Never fails the command and waits at most two seconds. */
+async function countCommand(argv: string[], outcome: CommandOutcome, started: number) {
+  try {
+    const { commandEvent, sendUsageEvents } = await import('./product-analytics');
+    const event = commandEvent(argv, outcome, performance.now() - started);
+    if (!event) return;
+    const dir = stackProjectDirectory();
+    await sendUsageEvents(join(dir, '.oma'), [event], { version, checkout: Boolean(isCheckout(dir)) });
+  } catch { /* No installation here, or none we may read. */ }
+}
+
 if (import.meta.main) {
-  try { await main(process.argv.slice(2)); }
-  catch (error) { console.error(`oma: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1; }
+  const argv = process.argv.slice(2), started = performance.now();
+  // A long command runs in a second copy of this process (`withGracefulInterrupt`); only the first one is counted.
+  const relayed = process.env.OMA_STACK_RUNNER === '1';
+  let outcome: CommandOutcome = 'success';
+  if (['start', 'restart', 'dev', 'dev-start', 'dev-setup'].includes(argv[0] ?? '') && !argv.includes('--help')) {
+    try { await analyticsFirstRun(join(stackProjectDirectory(), '.oma')); } catch { /* not an installation directory */ }
+  }
+  try { await main(argv); }
+  catch (error) { console.error(`oma: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1; outcome = 'failure'; }
+  // Ctrl+C is how a foreground command ends, not a failure.
+  if (process.exitCode && process.exitCode !== 0) outcome = [130, 143].includes(Number(process.exitCode)) ? 'stopped' : 'failure';
+  if (argv[0] === 'install' && outcome === 'success' && !argv.includes('--help')) {
+    try { await analyticsFirstRun(join(stackProjectDirectory(), '.oma')); } catch { /* not an installation directory */ }
+  }
+  if (!relayed) await countCommand(argv, outcome, started);
 }

@@ -25,6 +25,8 @@ import { readCatalogHealth, recoverCatalogContainers } from './catalog-health';
 import { incidentJournal, incidentSummary, type IncidentInput } from './incidents';
 import { catalogSubject, coreSubject, dockerFailure, incidentMonitor } from './incident-monitor';
 import { maintenanceEnabled, readMaintenanceSetting, setMaintenanceEnabled } from './maintenance-setting';
+import { bundledCatalogApps } from './app-manager/catalog/bundled';
+import { appEvent, ensureAnalyticsSetting, firstStart, incidentEvent, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled, type UsageEvent } from './product-analytics';
 import { dockerImagePlatform, installedBaseEnv, installedDocker, type NativeDockerPin } from './native-docker';
 import { runLong } from './docker';
 import { progress, trackProgress, warning } from './progress';
@@ -410,6 +412,9 @@ export function nativeStack(dir: string, project: string, checkout = false) {
     const pin = readPin(oma);
     await verifyPin(pin);
     const monitoring = pin.settings.incidentMonitoring !== false;
+    // Product analytics is on by default; the first start writes the installation's choice and anonymous ID.
+    await ensureAnalyticsSetting(oma).catch(() => undefined);
+    const isFirstStart = firstStart(oma);
     // Read live so `oma maintenance` and Console Settings apply without a restart.
     // Disabled Maintenance still records incidents; it only withholds them from the Maintenance agent.
     const delivering = () => maintenanceEnabled(oma);
@@ -452,6 +457,9 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       lastWarning = performance.now();
       warning(message);
     };
+    const count = async (event: (apps: ReadonlySet<string>) => UsageEvent) => {
+      await sendUsageEvents(oma, [event(await bundledCatalogApps())], { version, checkout: Boolean(checkout) });
+    };
     const recordIncident = (incident: IncidentInput) => {
       if (!monitoring) return;
       try { journal?.record(incident); }
@@ -490,7 +498,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       try { await work; } finally { browserWork = undefined; }
     }
     try {
-      try { journal = incidentJournal(oma); }
+      try { journal = incidentJournal(oma, change => { void count(apps => incidentEvent(change, apps)).catch(() => {}); }); }
       catch { warn('The OMA incident journal is unavailable. Check host storage and permissions.'); }
       ({ credentialsChanged } = await agent.start());
       abort.signal.throwIfAborted();
@@ -535,6 +543,11 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         }),
         hosting,
         maintenance: { status: async () => readMaintenanceSetting(oma), set: enabled => setMaintenanceEnabled(oma, enabled) },
+        analytics: {
+          status: async () => readAnalyticsSetting(oma) ?? (await ensureAnalyticsSetting(oma)).setting,
+          set: enabled => setAnalyticsEnabled(oma, enabled),
+        },
+        appChanged: change => { void count(apps => appEvent(change, apps)).catch(() => {}); },
         camofox: { status: () => browserStatus(), set: (enabled, expected, report) => setSupervisedBrowser(enabled, { expected, report }) },
       });
       // This supervisor already holds the installation's primary socket, so a
@@ -566,6 +579,10 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       if (operation) assertStackOperation(oma, operation);
       startupComplete();
       phase = 'ready';
+      void sendUsageEvents(oma, [{ event: 'stack_started', properties: {
+        first_start: isFirstStart, scope, public_ingress: Boolean(pin.settings.ingress), agent_browser: Boolean(browser()),
+        $set: { oma_version: version, os: process.platform, arch: process.arch },
+      } }], { version, checkout: Boolean(checkout) });
       publicAccessWork = runPublicAccessVerification({ oma, signal: abort.signal, async targets() {
         if (!isCurrent() || stackOperationRunning(oma)) return [];
         const ctx = new Context({ home: join(oma, 'catalog-apps'), quiet: true, lockTimeout: '0' });

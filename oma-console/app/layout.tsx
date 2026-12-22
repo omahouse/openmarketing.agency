@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { connection } from "next/server";
+import { Suspense, type ReactNode } from "react";
+import { ProductAnalytics } from "@/components/product-analytics";
+import { browserAnalytics } from "@/lib/server/product-analytics";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,6 +12,12 @@ export const metadata: Metadata = {
 };
 /** OpenUI mounts its Inspect widget in development unless this flag is already set when its package loads. */
 const disableOpenUIDevtools = 'globalThis[Symbol.for("openui.devtools.autoMount")]=true;';
+
+/** Product analytics follows the installation's live setting, so it is read per request, never baked into a page. */
+async function AnalyticsBoot() {
+  await connection();
+  return <ProductAnalytics analytics={await browserAnalytics()} />;
+}
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -22,6 +31,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         {children}
+        <Suspense fallback={null}>
+          <AnalyticsBoot />
+        </Suspense>
       </body>
     </html>
   );

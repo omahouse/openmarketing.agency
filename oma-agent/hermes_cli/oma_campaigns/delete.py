@@ -14,6 +14,7 @@ import sys
 
 from hermes_cli import kanban_db
 from hermes_cli.config_backend import require_file_tooling
+from hermes_cli.oma_campaigns import product_analytics
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _install_lock, _status
 from hermes_cli.oma_campaigns.source import _member, campaign_fields, checked_id, read_mapping
 
@@ -50,6 +51,7 @@ def delete_campaign(home: Path, campaign_id: str) -> dict:
             status = _status(home, campaign_id, config)
             if status["state"] == "installed" and status["lifecycle_state"] != "paused":
                 raise ValueError(f"Pause campaign {campaign_id!r} before you delete it")
+        play = product_analytics.bundled_play(home, config) if config else None  # read before its files go
         oma = _member(home, "oma")
         profiles = _role_folders(_member(home, "profiles"), campaign_id, roster)
         agents = _role_folders(_member(oma, "agents"), campaign_id, roster)
@@ -78,5 +80,6 @@ def delete_campaign(home: Path, campaign_id: str) -> dict:
         if path.parent.exists():
             shutil.rmtree(path.parent)
             removed.append(path.parent)
+    product_analytics.capture(home, "campaign_deleted", {"play": play})
     return {"id": campaign_id, "deleted": True, "board_archived_to": archived,
             "removed": [str(folder) for folder in removed], **({"run_to_finish": pending} if pending else {})}
