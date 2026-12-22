@@ -9,6 +9,8 @@ import { after, test } from "node:test";
 import { getDb } from "../lib/db";
 import { controlPlane } from "../lib/server/control-plane";
 import { MAX_FAILURES_PER_CLIENT, resetLoginThrottle } from "../lib/server/identity/login-throttle";
+import { resetOwnerPassword } from "../lib/server/identity/users";
+import { createMcpApiKey, listMcpApiKeys, verifyMcpApiKey } from "../lib/server/mcp/keys";
 
 const directory = mkdtempSync(join(tmpdir(), "oma-test-"));
 process.env.OMA_DATA_DIR = directory;
@@ -67,6 +69,26 @@ test("concurrent signup creates one account and login requires its password", as
   assert.equal(changed.status, 200);
   assert.equal((await request("users/me", "GET", undefined, successor.access_token)).status, 401);
   assert.equal((await request("auth/jwt/login", "POST", { username: user.email, password: "Updated-Passw0rd!" })).status, 200);
+});
+
+test("a changed or reset password revokes the MCP keys made before it", async () => {
+  // The previous test leaves one owner whose password is "Updated-Passw0rd!".
+  const { id, email } = getDb().prepare("SELECT id, email FROM users WHERE slot = 1").get() as { id: string; email: string };
+  const signIn = async (password: string) =>
+    (await (await request("auth/jwt/login", "POST", { username: email, password })).json()).access_token as string;
+  const token = await signIn("Updated-Passw0rd!");
+
+  const first = createMcpApiKey(id, { name: "Laptop" }).key;
+  assert.equal((await request("users/me", "PATCH", { email }, token)).status, 200);
+  assert.ok(verifyMcpApiKey(first), "a new email address keeps the keys");
+  assert.equal((await request("users/me", "PATCH", { password: "Changed-Passw0rd!" }, token)).status, 200);
+  assert.equal(verifyMcpApiKey(first), null);
+
+  const second = createMcpApiKey(id, { name: "Laptop" }).key;
+  assert.ok(verifyMcpApiKey(second));
+  assert.ok(await resetOwnerPassword("Updated-Passw0rd!"));
+  assert.equal(verifyMcpApiKey(second), null);
+  assert.deepEqual(listMcpApiKeys(id), []);
 });
 
 test("repeated failed sign-ins from one address get 429 even with the right password", async () => {

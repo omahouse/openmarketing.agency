@@ -260,7 +260,7 @@ export async function main([command, ...args]: string[], { hasNativeStack, proje
     if (args.length === 1 && ['--help', '-h'].includes(args[0])) return console.log(passwordResetHelp);
     const { positional, output } = outputOptions(args);
     await runOwnerPasswordReset(positional);
-    return emit(output, { passwordReset: true }, 'The Console owner password was changed. Existing sessions were signed out.');
+    return emit(output, { passwordReset: true }, 'The Console owner password was changed. Existing sessions were signed out and MCP keys were revoked.');
   }
   if (command === 'configure-agents') {
     if (args.length === 1 && ['--help', '-h'].includes(args[0])) return console.log(configureAgentsHelp);

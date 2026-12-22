@@ -174,6 +174,7 @@ Web apps such as Claude.ai and ChatGPT connect from their own servers, so they n
 
 - **A full-access key acts as you.** It can do anything the Console owner can, including approve and publish posts. Treat it like your password. Use a read-only key when the client only needs to look.
 - **Revoke leaked keys.** If a key may have leaked, for example into a shared file or a repository, revoke it in **Settings → AI clients** and create a new one.
+- **A new password revokes every key.** When the owner's password is changed or reset, all keys stop working. Create new ones for your clients.
 - **Keep keys out of shared files.** Prefer environment variables or a client's secret store over config files you share or commit.
 - **Rate limit.** Each key can make 300 calls per minute. Above that, the server answers `429 Too Many Requests`; wait a minute and retry.
 - **Browsers on other sites are blocked.** A request a browser sends from a web page on another site gets `403 Forbidden`. Only pages on your Console's own address or on `localhost` may call the endpoint from a browser. Desktop and command-line clients don't send a browser origin, so they aren't affected.
