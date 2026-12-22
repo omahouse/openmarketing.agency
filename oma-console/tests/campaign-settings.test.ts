@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   changeCampaignRunState, saveCampaignConfiguration, saveCampaignMode, saveCampaignPlan, syncCampaignChatChanges,
+  workspaceRequest,
 } from "../lib/server/agent-workspace";
 
 test("saves a campaign's YAML settings, then POSTs only the requested credentials", async (t) => {
@@ -300,4 +301,18 @@ test("saves a campaign's YAML settings, then POSTs only the requested credential
   assert.deepEqual(requests.slice(), [
     pause(inputRevision), { method: "POST", path: base + "/sync", body: { revision: "2".repeat(64) } }, resume,
   ]);
+});
+
+test("waits for a mode change as long as the agent gives its command, so a saved mode isn't called failed", async (t) => {
+  const { timeout } = AbortSignal;
+  const waits: number[] = [];
+  t.mock.method(AbortSignal, "timeout", (ms: number) => {
+    waits.push(ms);
+    return timeout.call(AbortSignal, ms);
+  });
+  const previous = process.env.OMA_WORKSPACE_SOCKET;
+  process.env.OMA_WORKSPACE_SOCKET = join(tmpdir(), "oma-no-agent-here");
+  t.after(() => previous === undefined ? delete process.env.OMA_WORKSPACE_SOCKET : process.env.OMA_WORKSPACE_SOCKET = previous);
+  await assert.rejects(workspaceRequest("/workspace/campaigns/seo/mode", { mode: "yolo" }));
+  assert.ok(waits[0] > 60_000, `waits ${waits[0]} ms; the agent stops its command after 60 seconds`);
 });

@@ -363,6 +363,11 @@ def _search_properties(home, args):
     return check(home, args.hosts)
 
 
+def _mode(home, args):
+    chosen = {name: getattr(args, name) for name in ("replies", "captcha_directories", "badge_directories")}
+    return set_mode(home, args.id, args.mode, {name: value for name, value in chosen.items() if value})
+
+
 def _replies(home, args):
     from .publications import set_reply_approval
 
@@ -539,6 +544,9 @@ def main(argv=None) -> int:
     mode = commands.add_parser("mode", help="Change the automation policy of a stopped campaign")
     mode.add_argument("id")
     mode.add_argument("mode", choices=("yolo", "approve", "control"))
+    for option, values in (("replies", ("approve", "auto")), ("captcha-directories", ("skip", "ask")),
+                           ("badge-directories", ("github", "owner", "skip"))):
+        mode.add_argument(f"--{option}", choices=values, help=f"Save this choice with the mode; see the {option} command")
     _add_plan_commands(commands)
     commands.add_parser("campaigns", help="Default agent or team lead: list the installed campaigns, their goals, "
                         "and when their learnings last changed")
@@ -638,7 +646,7 @@ def main(argv=None) -> int:
         "waiting": lambda home, args: waiting(home, args.id),
         "overview": lambda home, args: overview(home),
         "lifecycle": lambda home, args: resume(home, args.id) if args.state == "resumed" else set_lifecycle(home, args.id, args.state),
-        "mode": lambda home, args: set_mode(home, args.id, args.mode),
+        "mode": _mode,
         "replies": _replies,
         "captcha-directories": _captcha_directories,
         "badge-directories": _badge_directories,

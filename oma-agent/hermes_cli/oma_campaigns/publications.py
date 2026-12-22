@@ -1796,9 +1796,21 @@ def campaign_badge_route(home: Path, campaign_id: str) -> str:
     return badge_route(config)
 
 
+def with_publishing(config: dict, settings: dict) -> dict:
+    """The campaign record with these publishing settings (``replies``, ``captcha_directories``,
+    ``badge_directories``). Choosing GitHub for badges adds it to the campaign's tools, so the campaign's Connections
+    ask for it before the badge pull request is needed."""
+    from hermes_cli.oma_campaigns.connection_state import selected_ids
+
+    updated = {**config, **settings}
+    selected = selected_ids(config)
+    if settings.get("badge_directories") == "github" and "github" not in selected:
+        updated["integrations"] = [*selected, "github"]
+    return updated
+
+
 def set_badge_directories(home: Path, campaign_id: str, value: str) -> dict:
-    """Save the owner's choice for badge directories. Choosing GitHub adds it to the campaign's tools, so the
-    campaign's Connections ask for it before the badge pull request is needed."""
+    """Save the owner's choice for badge directories."""
     from hermes_cli.config import atomic_config_write
     from hermes_cli.oma_campaigns.connection_state import selected_ids
     from hermes_cli.oma_campaigns.install import _install_lock
@@ -1809,11 +1821,8 @@ def set_badge_directories(home: Path, campaign_id: str, value: str) -> dict:
     path = _campaign_config_path(_campaigns_dir(home), campaign_id)
     with _install_lock(path):
         current = read_mapping(path)
-        updated = {**current, "badge_directories": value}
-        selected = selected_ids(current)
-        added = value == "github" and "github" not in selected
-        if added:
-            updated["integrations"] = [*selected, "github"]
+        updated = with_publishing(current, {"badge_directories": value})
+        added = value == "github" and "github" not in selected_ids(current)
         validate_record("campaign", updated, path)
         atomic_config_write(path, updated)
     return {"id": campaign_id, "badge_directories": value, "github_added": added, "route": badge_route(updated)}
@@ -1837,23 +1846,28 @@ def set_reply_approval(home: Path, campaign_id: str, value: str) -> dict:
 
 
 def set_captcha_directories(home: Path, campaign_id: str, value: str) -> dict:
-    """Skip directories with a CAPTCHA (the default), or let a person clear them: then every directory skipped for
-    its CAPTCHA can be drafted again, and every listing that stopped at one is queued again under its approval."""
+    """Skip directories with a CAPTCHA (the default), or let a person clear them, also those skipped before."""
     from hermes_cli.config import atomic_config_write
     from hermes_cli.oma_campaigns.install import _install_lock
 
-    from .directory_existing import unskip
-
     if value not in CAPTCHA_DIRECTORIES:
         raise PublicationError(422, "Choose skip or ask.")
-    directory, config = _campaign(home, campaign_id)
+    _campaign(home, campaign_id)
     path = _campaign_config_path(_campaigns_dir(home), campaign_id)
     with _install_lock(path):
         updated = {**read_mapping(path), "captcha_directories": value}
         validate_record("campaign", updated, path)
         atomic_config_write(path, updated)
-    if value == "skip":
-        return {"id": campaign_id, "captcha_directories": value, "cleared": [], "queued": []}
+    reopened = reopen_captcha_directories(home, campaign_id) if value == "ask" else {"cleared": [], "queued": []}
+    return {"id": campaign_id, "captcha_directories": value, **reopened}
+
+
+def reopen_captcha_directories(home: Path, campaign_id: str) -> dict:
+    """Once a person clears CAPTCHAs: every directory skipped for its CAPTCHA can be drafted again, and every listing
+    that stopped at one is queued again under its approval."""
+    from .directory_existing import unskip
+
+    directory, config = _campaign(home, campaign_id)
     cleared = unskip(home, campaign_id, "captcha")
     records = []
     if campaign_data_exists(directory):
@@ -1866,7 +1880,7 @@ def set_captcha_directories(home: Path, campaign_id: str, value: str) -> dict:
                     records.append(_view(_row(conn, row["id"])))
     _directory, config = _campaign(home, campaign_id)
     queued = [_try_enqueue(home, directory, config, record)["id"] for record in records]
-    return {"id": campaign_id, "captcha_directories": value, "cleared": cleared, "queued": queued}
+    return {"cleared": cleared, "queued": queued}
 
 
 def remember_facts(home: Path, campaign_id: str, answers: object) -> dict:
