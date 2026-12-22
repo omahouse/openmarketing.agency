@@ -7,7 +7,7 @@ import { json, now } from './core/fs';
 import { assert, OmaError } from './core/errors';
 import { catalogMetadata, fingerprint, listManifests, resolveOrder } from './catalog';
 import { render } from './catalog/templates';
-import { generatedRouteOrigin, privateRouteUrl, templateContext } from './routing';
+import { generatedRouteOrigin, privateRouteUrl, syncRoutes, templateContext } from './routing';
 import { containers } from './docker';
 import { ensureDeploymentId } from './apps/deployments';
 import { applyInstall, applyLifecycle, applyRemoval, hostname, installPlan, removalPlan } from './apps';
@@ -39,7 +39,17 @@ export async function migrateDeployments(ctx: Context): Promise<void> {
   }, Number(ctx.opts.lockTimeout ?? 120) * 1000);
   try {
     if (!await configured(ctx)) return;
-    for (const app of await ctx.apps()) await ensureDeploymentId(ctx, app);
+    let unfinished = false;
+    for (const app of await ctx.apps()) {
+      await ensureDeploymentId(ctx, app);
+      // Older versions published an app whose install was cut short. The check runs right after the setup and records
+      // its result either way, so an app without one never finished its setup. OMA checks Traefik differently.
+      if (app.id === 'traefik' || app.last_verify || app.setup_pending) continue;
+      await ctx.saveApp({ ...await ctx.app(app.id), setup_pending: true });
+      unfinished = true;
+    }
+    // Docker may not answer yet; the next app change or start publishes the routes again without these apps.
+    if (unfinished) await syncRoutes(ctx, false).catch(() => {});
   } finally {
     await release();
   }

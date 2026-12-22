@@ -340,6 +340,8 @@ export async function verify(ctx: Context, ids: string[], options: any) {
             if (!options.repair) throw e;
             await backupBeforeChange(ctx, app.id, op);
             await hook(ctx, app.id, 'setup', op);
+            await finishSetup(ctx, app.id);
+            await syncRoutes(ctx);
             await verifyApp(ctx, app.id, op);
           }
           results.push({ app: app.id, ok: true });

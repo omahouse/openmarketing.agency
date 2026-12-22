@@ -127,7 +127,7 @@ export async function renderApp(
     catalog: version,
     fingerprint: await fingerprint(root, m.id),
     manifest: m,
-    desired_state: previous?.desired_state ?? 'running',
+    desired_state: options.installing ? 'running' : previous?.desired_state ?? 'running',
     state: previous?.state ?? 'running',
     links: options.links ?? previous?.links ?? {},
     domains: previous?.domains ?? {},

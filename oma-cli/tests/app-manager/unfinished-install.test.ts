@@ -9,10 +9,10 @@ import { writeJson } from '../../src/app-manager/core/fs';
 import { Operation, planFor } from '../../src/app-manager/core/operation';
 import { untar } from '../../src/app-manager/core/tar';
 import { loadManifest } from '../../src/app-manager/catalog';
-import { installOne } from '../../src/app-manager/apps';
+import { installOne, verify } from '../../src/app-manager/apps';
 import { renderApp } from '../../src/app-manager/apps/render';
 import { syncRoutes } from '../../src/app-manager/routing';
-import { inventory, perform } from '../../src/app-manager/workspace-apps';
+import { inventory, migrateDeployments, perform } from '../../src/app-manager/workspace-apps';
 
 const dirs: string[] = [];
 afterEach(async () => { for (const dir of dirs.splice(0)) await fs.rm(dir, { recursive: true, force: true }); });
@@ -28,7 +28,9 @@ case " $* " in
   *'/tmp/routes'*) cat > published.tar;;
   ' compose '*' ps '*) printf '%s\\n' '[{"Service":"umami","State":"running","Health":"healthy"}]';;
   *' sh -s '*) input=$(cat); hook=$(printf '%s' "$input" | sed -n "s/^export OMA_HOOK='\\(.*\\)'$/\\1/p"); echo "$hook" >> hooks.log
-    [ "$hook" != setup ] || [ ! -f setup-fails ] || exit 1;;
+    [ ! -f "$hook-fails" ] || exit 1
+    [ "$hook" != setup ] || rm -f needs-setup
+    [ "$hook" != verify ] || [ ! -f needs-setup ] || exit 1;;
   ' run '*) cat > /dev/null;;
 esac
 `, { mode: 0o700 });
@@ -99,6 +101,44 @@ test('an install cut short before this record existed is finished, not skipped',
   await ctx.saveApp(older);
   expect(await install()).not.toHaveProperty('skipped');
   expect(await hooks()).toEqual(['setup', 'verify']);
+});
+
+test('an update withdraws the route of an app that an older version left unfinished, and Restart finishes it', async () => {
+  const { ctx, interrupt, install, hooks, published } = await manager();
+  const { setup_pending, ...older } = await interrupt();
+  await ctx.saveApp(older);
+  expect(await published()).toEqual(['umami.yml']);
+  await migrateDeployments(ctx);
+  expect(Object.keys(untar(await fs.readFile(ctx.p('published.tar'))))).toEqual([]);
+  const { deployment_id } = await ctx.app('umami');
+  await perform(ctx, { action: 'restart', instance_id: 'inst_test', app_id: 'umami', deployment_id: deployment_id! });
+  expect(await hooks()).toContain('setup');
+  expect(await published()).toEqual(['umami.yml']);
+
+  // An app whose check ran, even one that failed it, had finished its setup.
+  await fs.writeFile(ctx.p('verify-fails'), '');
+  await ctx.saveApp({ ...await ctx.app('umami'), state: 'failed' });
+  await expect(install()).rejects.toThrow('umami verify failed');
+  await migrateDeployments(ctx);
+  expect(await published()).toEqual(['umami.yml']);
+});
+
+test('a repair that runs the setup publishes the app', async () => {
+  const { ctx, interrupt, hooks, published } = await manager();
+  await interrupt();
+  // The first check fails because the setup never ran.
+  await fs.writeFile(ctx.p('needs-setup'), '');
+  await verify(ctx, ['umami'], { repair: true });
+  expect(await hooks()).toEqual(['verify', 'setup', 'verify']);
+  expect(await published()).toEqual(['umami.yml']);
+});
+
+test('installing an unfinished app that was stopped starts it', async () => {
+  const { ctx, interrupt, install, published } = await manager();
+  await ctx.saveApp({ ...await interrupt(), desired_state: 'stopped', state: 'stopped' });
+  await install();
+  expect(await ctx.app('umami')).toMatchObject({ desired_state: 'running', state: 'running' });
+  expect(await published()).toEqual(['umami.yml']);
 });
 
 test('the Console shows an install that was cut short as failed, and Restart finishes it', async () => {
