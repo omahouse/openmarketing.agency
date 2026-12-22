@@ -130,7 +130,7 @@ test("Slack setup shows the app wizard and the three OMA fields before optional 
     "Pick features", "Add Bot Scopes", "User scopes", "Bot events", "Workspace events",
     "chat:write", "im:history", "im:read", "im:write", "users:read", "message.im", "Review your app", "Create and Install",
     "Copy member ID", "App-Level Token", "xapp-", "Bot User OAuth Token", "xoxb-", "Allowed Slack member IDs",
-    "Connect Slack", "Refresh status", "Hello", "!approval", "!blockers",
+    "Connect Slack", "Connected", "Hello", "!approval", "!blockers",
   ]) {
     assert.ok(text.includes(step), `Missing Slack guide step: ${step}`);
   }
@@ -255,6 +255,27 @@ test("a channel's dialog shows its fields, Connect or Save, and Disconnect or Re
   assert.match(linked, /Your agent answers you in <strong>Message yourself<\/strong>/);
   assert.match(linked, /Disconnect WhatsApp/);
   assert.doesNotMatch(linked, /class="chn-qr"|Save connection<\/button>/);
+});
+
+test("a saved channel's note says what the gateway did at once, not to wait 30 seconds", (t) => {
+  const { savedToast } = channelsView(t);
+  const slack = (state: string | null, extra: object = {}) => channelSettings.parse({
+    ...allChannels,
+    connections: { ...allChannels.connections, slack: { ...unconfigured, configured: true, state, ...extra } },
+  });
+  const connect = { kind: "connection", platform: "slack", values: { allowedUsers: "U01" } } as const;
+  const text = (toast: { title: string; detail: unknown }) =>
+    `${toast.title}: ${renderToStaticMarkup(createElement("p", null, toast.detail as never))}`;
+
+  assert.match(text(savedToast(connect, slack("connected"))), /^Slack connected: .*Hello/);
+  assert.match(text(savedToast(connect, slack("connecting"))), /^Slack saved: .*Connecting now\./);
+  assert.match(text(savedToast({ kind: "enabled", platform: "slack", enabled: true }, slack("connected"))), /^Slack reconnected/);
+  assert.match(text(savedToast({ kind: "enabled", platform: "slack", enabled: false }, slack(null, { disabled: true }))),
+    /^Slack disconnected: .*stopped\./);
+  assert.match(text(savedToast(connect, { ...slack(null), gatewayRunning: false })), /^Slack saved: .*when the gateway starts/);
+  for (const state of ["connected", "connecting", null]) {
+    assert.doesNotMatch(text(savedToast(connect, slack(state))), /30 seconds/);
+  }
 });
 
 test("connection toggle accepts an explicit boolean and a supported channel", () => {

@@ -23,6 +23,7 @@ from hermes_cli.config import (
     require_env_writable, require_readable_config_before_write,
 )
 from hermes_cli.config_backend import write_config_key
+from hermes_cli.gateway_platform_live import reconcile_running_gateway_platforms
 from hermes_cli.profiles import validate_profile_name
 from hermes_constants import named_profile_is_live, reset_hermes_home_override, set_hermes_home_override
 
@@ -417,6 +418,13 @@ def _save_route(home, config, request):
         raise ChannelSettingsError(409, "Could not update the gateway configuration. Reload Channels and try again.") from None
 
 
+def apply_channels_now(home: Path):
+    """Ask the gateway serving ``home`` to start, restart or stop its channels now (``reconcile-platforms``) instead
+    of at its 30-second settings check. The gateway waits up to ten seconds for a connect and keeps connecting after
+    it answers. None when no gateway answered: one that starts later reads the saved settings itself."""
+    return reconcile_running_gateway_platforms("default", home)
+
+
 def update_channel_settings(home: Path, request):
     """Apply a channel or route update while the workspace service holds its edit lock."""
     if not isinstance(request, dict):
@@ -430,4 +438,6 @@ def update_channel_settings(home: Path, request):
         _save_route(home, config, request)
     else:
         raise ChannelSettingsError(422, "Choose a channel or chat route to update.")
+    if request["kind"] != "route":  # routes are read per message; a channel's adapter has to be (re)built
+        apply_channels_now(home)
     return read_channel_settings(home)

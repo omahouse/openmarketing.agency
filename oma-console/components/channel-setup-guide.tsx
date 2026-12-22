@@ -249,7 +249,7 @@ export function ChannelGuidePanel({ platform }: { platform: PersonalChannel | "s
                 ["Bot User OAuth Token", <><code>xoxb-</code> token</>],
                 ["Allowed Slack member IDs", "Your member ID"],
               ]} />
-              <p>Select <strong>Connect Slack</strong>. After up to 30 seconds, select <strong>Refresh status</strong>.</p>
+              <p>Select <strong>Connect Slack</strong>. It connects in a few seconds and the tile shows <strong>Connected</strong>.</p>
             </li>
             <li>
               <strong>Send a test message</strong>

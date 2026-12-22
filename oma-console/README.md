@@ -66,7 +66,7 @@ A campaign's Plan tab shows **The plan in full** below its flow animation, desig
 
 Open **Channels** (the **@** in the rail, `/channels`) on the full OMA stack. Select WhatsApp, Telegram, Discord, or Slack on the map; its dialog has the short steps, and **Full setup guide** has all of them. OMA stores linked-device credentials and bot tokens in the gateway’s default profile. Leave a saved credential field blank when you want to keep its current value.
 
-Select a configured channel and choose **Disconnect** to stop its connection in OMA, or **Reconnect** to resume with the saved setup. The gateway checks for changes every 30 seconds. Disconnecting can take longer while a reply is in progress. To remove the linked device from your WhatsApp account, use **Linked devices** in WhatsApp on your phone.
+Select a configured channel and choose **Disconnect** to stop its connection in OMA, or **Reconnect** to resume with the saved setup. The gateway applies the change at once. Disconnecting can take longer while a reply is in progress. To remove the linked device from your WhatsApp account, use **Linked devices** in WhatsApp on your phone.
 
 ### Connect Telegram
 
@@ -110,7 +110,7 @@ Use a Discord server you own or can manage. If you need one, click **+** in Disc
 To get your Slack tokens, follow **Create a Slack app** in the OMA Slack setup guide. Once you have the `xapp-` and `xoxb-` tokens, follow the connection steps below. [Slack app creation steps](../oma-agent/apps/docs/content/en/user-guide/messaging/slack.md#create-a-slack-app-and-get-tokens)
 
 1. In your Slack workspace, click your profile picture, then **Profile → More (⋯) → Copy member ID**.
-2. In OMA, open **Channels**, select **Slack** and enter the tokens from the same app in **App-Level Token (xapp-)** and **Bot User OAuth Token (xoxb-)**. Paste your ID into **Allowed Slack member IDs**. Select **Connect Slack**, wait up to 30 seconds, then select **Refresh status** and look for **Connected**.
+2. In OMA, open **Channels**, select **Slack** and enter the tokens from the same app in **App-Level Token (xapp-)** and **Bot User OAuth Token (xoxb-)**. Paste your ID into **Allowed Slack member IDs**. Select **Connect Slack**; it connects in a few seconds and the tile shows **Connected**.
 3. In Slack, open your app under **Apps → Messages** and send `Hello`. Send `!approval` to see pending publications or `!blockers` to see blocked tasks in the same chat.
 
 Keep only your own ID in **Allowed Slack member IDs** to get approvals, blockers, and questions in this DM. If the app stays silent, check that `message.im` is listed under **Event Subscriptions → Subscribe to bot events** and that you saved your own member ID. [Slack troubleshooting](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/slack#troubleshooting)

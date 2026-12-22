@@ -44,7 +44,7 @@ from . import DEFAULT_WORKSPACE_PORT
 from .calendar import publication_calendar
 from .history import history_page
 from .blocked_tasks import answer_blocked_task, blocker, task_block_reason
-from .channels import ChannelSettingsError, read_channel_settings, update_channel_settings
+from .channels import ChannelSettingsError, apply_channels_now, read_channel_settings, update_channel_settings
 from .custom_mcp import MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
 from . import composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
@@ -1889,7 +1889,7 @@ def manage_whatsapp_link(home, request):
                 or not isinstance(pairing_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{22}", pairing_id)):
             raise WorkspaceError(422, "Invalid WhatsApp setup action.")
         path = base + pairing_id
-        # OMA's supervisor owns the gateway. Its profile watcher reloads the saved settings.
+        # OMA's supervisor owns the gateway, so it isn't restarted: the save is applied live below.
         method, body = {"status": ("GET", None), "apply": ("POST", '{"mode":"self-chat","restart_gateway":false}'),
                         "cancel": ("DELETE", None)}[action]
         if action == "apply":
@@ -1907,6 +1907,8 @@ def manage_whatsapp_link(home, request):
     if action in ("apply", "cancel"):
         if result.get("ok") is not True:
             raise WorkspaceError(502, "The agent could not complete WhatsApp setup.")
+        if action == "apply":
+            apply_channels_now(home)  # the gateway starts WhatsApp now, not at its next settings check
         return {"ok": True}
 
     pairing_id = result.get("pairing_id")
