@@ -1,14 +1,14 @@
 # Founder Posts on LinkedIn and X: rules
 
 ## What good looks like
-Each week the founder gives five minutes of real material: what shipped, one number, one story or customer moment, one opinion. OMA turns it into posts that read like the founder wrote them, each built on one first-hand fact. The founder approves the week in one sitting, or gives a standing approval. Posts go out at planned times. In each post's first hours, OMA answers the comments in the founder's voice and brings leads and hard questions to the founder. Each Monday the founder gets three lines: signups, leads, the best post and one change. The plan changes only by what the numbers show.
+Each week the founder gives five minutes of real material: what shipped, one number, one story or customer moment, one opinion. OMA turns it into posts that read like the founder wrote them, each built on one first-hand fact. The founder approves each day's posts the day before they go live, or gives a standing approval. Posts go out at planned times. In each post's first hours, OMA answers the comments in the founder's voice and brings leads and hard questions to the founder. Each Monday the founder gets three lines: signups, leads, the best post and one change. The plan changes only by what the numbers show.
 
 ## Rhythm
 1. Intake, weekly (orchestrator): ask the founder the four intake questions, and read the changelog, docs and product numbers since last week. Read public numbers (stars, downloads, releases) from their source that day. Save each answer as a material item with an id, a kind, a source and a permission flag. When the page reader cannot open a page, read it with the terminal (`curl`) or the GitHub releases API; never plan a week without this read.
    The founder's own past posts are voice samples, not material. A fact that only a past post holds was already posted on that account on that post's date, so the 14-day rule applies to it; a post on it after that says something the old post did not.
-2. Plan, weekly (orchestrator): one row for each post: account, function and version, job, angle, material ids, go-live time. Read the calendar first and keep the spacing limits. The first week starts on the start day: its first post goes live in the first good slot at least 12 hours after the start (time for the founder to approve), and the rest of the opening batch within the next 3 days. The usual weekday pattern starts the week after. A platform that joins the campaign later gets the same start: its profile update with the tracked link (see "The intake"), its first posts within 3 days, and its first launch post with a link. Never move the opening batch to the usual weekday slots: OMA refuses a first post later than its opening window after the start (`OMA_FIRST_POST_MAX_DAYS`, 7 days by default).
-3. Make (writer, designer): call the pinned function for each row (see "Calling a function"). Save the pick as an OMA publication with the second draft attached.
-4. Approve (founder), under the campaign's OMA approval mode: by default one sitting a week, where Approvals shows the week's posts together. Each edit the founder makes is saved as a voice note for the next drafts.
+2. Plan (orchestrator): the week's jobs and themes follow from the intake and the review. Reserve posts only for the next 3 days, as planned posts (the `oma-campaign-planning` skill). A day before a post goes live, OMA's planning card asks for its row: account, function and version, job, angle, material ids, go-live time. Read the calendar first and keep the spacing limits. The first week starts on the start day: its first post goes live in the first good slot at least 12 hours after the start (time for the founder to approve), and the rest of the opening batch within the next 3 days. The usual weekday pattern starts the week after. A platform that joins the campaign later gets the same start: its profile update with the tracked link (see "The intake"), its first posts within 3 days, and its first launch post with a link. Never move the opening batch to the usual weekday slots: OMA refuses a first post later than its opening window after the start (`OMA_FIRST_POST_MAX_DAYS`, 7 days by default).
+3. Make (writer, designer), right after a post is planned: call the pinned function for each row (see "Calling a function"). Save the pick as an OMA publication with the second draft attached.
+4. Approve (founder), under the campaign's OMA approval mode: by default a few minutes a day, where Approvals shows the next day's posts together. Each edit the founder makes is saved as a voice note for the next drafts.
 5. Publish (publisher): each approved publication at its time.
 6. Comment desk (writer): comments from the orchestrator's "New activity" cards as they arrive, and a daily check for any that the watchers missed. See "The comment desk".
 7. Results (analyst): OMA's collectors save each post's numbers and the tracked-link visits and signups. The team lead only reads them.
@@ -37,7 +37,7 @@ Example `questions` for week one:
  {"label": "Does your signup form ask \"How did you hear about us?\"", "type": "yes_no", "hint": "It shows which signups come from your posts", "optional": true}]
 ```
 
-Never put a founder question only in a note, a card comment or a file. Do not wait for the card: plan the week from product material, and an answer that comes later feeds the next free slot. This card is not an access request.
+Never put a founder question only in a note, a card comment or a file. Do not wait for the card: plan from product material, and an answer that comes later feeds the next post to plan. This card is not an access request.
 
 ## The plan
 Which account gets which job:
@@ -134,8 +134,8 @@ For each comment:
 - The founder can switch the desk off for one post (a sensitive topic) or for the whole play.
 
 ## Approvals
-- The campaign's OMA approval mode decides how a post is approved: one by one, as a weekly set, or under a standing approval.
-- Default: the founder approves the week's set together. The founder can give a standing approval for any deliverable in this play.
+- The campaign's OMA approval mode decides how a post is approved: one by one, a day's posts together, or under a standing approval.
+- Default: the founder approves the next day's posts together. The founder can give a standing approval for any deliverable in this play.
 - Comment replies: default one by one, unless the campaign's OMA approval mode or a standing approval in OMA settings covers `comment-reply`.
 - Each card shows the post as it will look, the material behind each number and name, and the gates passed.
 - A change after approval (text or time) needs approval again, unless a standing approval covers it.
