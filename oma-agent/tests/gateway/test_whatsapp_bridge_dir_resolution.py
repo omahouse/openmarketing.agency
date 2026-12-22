@@ -89,6 +89,60 @@ def test_existing_mirror_is_refreshed_from_the_install_tree_and_keeps_its_deps(t
     assert (mirror / "node_modules" / "dep" / "index.js").read_text() == "// installed\n"
 
 
+def _seal(tree: Path) -> None:
+    """Make a tree read-only the way a sealed OMA release is (dirs 0o555, files 0o444)."""
+    for path in sorted(tree.rglob("*"), reverse=True):
+        path.chmod(0o555 if path.is_dir() else 0o444)
+    tree.chmod(0o555)
+
+
+def _owner_writable(path: Path) -> bool:
+    return bool(path.stat().st_mode & 0o200)
+
+
+def test_mirror_of_a_sealed_release_is_writable_so_npm_can_install(tmp_path, monkeypatch):
+    """A sealed release ships the bridge read-only; copytree keeps those modes, so the mirror was read-only too and
+    pairing failed with "npm install failed for WhatsApp bridge" (npm can't write package-lock.json or node_modules).
+    Both a first copy and an existing read-only mirror end up writable by their owner, and the refresh still lands."""
+    install_root = tmp_path / "install"
+    install_bridge = install_root / "scripts" / "whatsapp-bridge"
+    _seed_install_tree(install_bridge)
+    (install_bridge / "lib").mkdir()
+    (install_bridge / "lib" / "helper.js").write_text("// helper\n")
+    hermes_home = tmp_path / "hermes_home"
+    hermes_home.mkdir()
+    monkeypatch.setattr("hermes_cli._startup_fast.project_root_str", lambda: str(install_root))
+    monkeypatch.setattr("hermes_constants.get_hermes_home", lambda: hermes_home)
+    _real_touch = Path.touch
+
+    def _fake_touch(self, *a, **kw):  # root ignores the modes below, so the probe is refused here as well
+        if self.name == ".write_test" and install_bridge in self.parents:
+            raise PermissionError("read-only install tree")
+        return _real_touch(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "touch", _fake_touch)
+    _seal(install_bridge)
+    mirror = hermes_home / "scripts" / "whatsapp-bridge"
+    try:
+        assert whatsapp_common.resolve_whatsapp_bridge_dir() == mirror
+        for path in (mirror, mirror / "package.json", mirror / "lib", mirror / "lib" / "helper.js"):
+            assert _owner_writable(path), path
+
+        # A mirror an older build left read-only is repaired, and refreshed from a newer release.
+        _seal(mirror)
+        install_bridge.chmod(0o755)
+        (install_bridge / "bridge.js").chmod(0o644)
+        (install_bridge / "bridge.js").write_text("// new bridge\n")
+        _seal(install_bridge)
+        assert whatsapp_common.resolve_whatsapp_bridge_dir() == mirror
+        assert (mirror / "bridge.js").read_text() == "// new bridge\n"
+        assert _owner_writable(mirror) and _owner_writable(mirror / "bridge.js")
+    finally:
+        for tree in (install_bridge, mirror):
+            for path in (tree, *tree.rglob("*")):
+                path.chmod(0o755 if path.is_dir() else 0o644)
+
+
 def test_sealed_bundle_mirrors_without_probing_install_tree(tmp_path, monkeypatch):
     """A user-writable sealed desktop bundle (macOS .app) must mirror to HERMES_HOME
     without touching or unlinking .write_test inside the signed bundle."""
