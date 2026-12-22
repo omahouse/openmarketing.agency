@@ -939,7 +939,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         hold = needs_connection(config, draft) if status == "pending_approval" and _approves_itself(config, draft) else None
         conn.execute("UPDATE publications SET connection_hold = ? WHERE id = ?", (hold, item_id))
         conn.execute("INSERT INTO publication_revisions VALUES (?, ?, ?)", (item_id, revision, payload))
-        record = _view(_row(conn, item_id))
+        record = product_analytics.publication_saved(home, _view(_row(conn, item_id)))
     if automatic:
         record = _try_enqueue(home, directory, config, record)
     return {**record, "warnings": warnings} if warnings else record

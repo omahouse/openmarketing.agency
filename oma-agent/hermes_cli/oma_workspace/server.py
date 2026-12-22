@@ -48,7 +48,7 @@ from .channels import ChannelSettingsError, read_channel_settings, update_channe
 from .custom_mcp import MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
 from . import composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
-from . import campaign_instructions, default_tools, owner_time, plan_flow, previews, task_trace, team_state, uploads, wordpress_brand
+from . import campaign_instructions, default_tools, owner_events, owner_time, plan_flow, previews, task_trace, team_state, uploads, wordpress_brand
 from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
 from .kanban_projection import progress_content, progress_task, progress_text, progress_timestamp
@@ -3324,7 +3324,7 @@ class WorkspaceHTTPServer(ThreadingHTTPServer):
         super().__init__(address, AuthenticatedWorkspaceHandler)
 
 
-class AuthenticatedWorkspaceHandler(WorkspaceHandler):
+class AuthenticatedWorkspaceHandler(owner_events.CountedRequests, WorkspaceHandler):
     server: WorkspaceHTTPServer
 
     def parse_request(self):
@@ -3368,6 +3368,7 @@ def main():
         from hermes_cli.oma_campaigns.directory_listings import DirectoryRecoveryWorker
         from .app_installs import AppInstallWorker
         from .publication_recovery import PublicationRecoveryWorker
+        from .usage_worker import UsageWorker
 
         pending = pending_campaign_pauses(server.root)
         if pending:
@@ -3380,13 +3381,12 @@ def main():
         directories = DirectoryRecoveryWorker(server.root.parent)
         # A campaign the default agent started with `lifecycle <id> resumed` never passed through Workspace.
         plans = MonitoringPlanWorker(server.root, monitoring_completion)
+        usage = UsageWorker(server.root.parent)
         try:
             server.serve_forever()
         finally:
-            plans.stop()
-            installs.stop()
-            directories.stop()
-            recovery.stop()
+            for worker in (usage, plans, installs, directories, recovery):
+                worker.stop()
 
 
 if __name__ == "__main__":
