@@ -1,12 +1,28 @@
 /** The AI model account ran out of money: the campaign says so once, in plain words, and a held task says why it waits. */
 
 import assert from "node:assert/strict";
+import Module, { createRequire } from "node:module";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { ModelBudgetAlert } from "../components/campaign-overview";
 import { plainFailure, taskFailureLine } from "../lib/campaign-overview";
+
+// The campaign page draws the Approvals cards, whose server actions need a request; these tests render without one.
+const require = createRequire(import.meta.url);
+for (const [path, exports] of Object.entries<Record<string, unknown>>({
+  "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) },
+  "../app/actions/tasks.ts": { answerBlockedTask: async () => ({}), operateTask: async () => ({}) },
+  "../app/actions/chat.ts": { sendChatMessage: async () => ({ ok: true }) },
+})) {
+  const resolved = require.resolve(path);
+  if (require.cache[resolved]) continue;
+  const stub = new Module(resolved);
+  stub.exports = exports;
+  stub.loaded = true;
+  require.cache[resolved] = stub;
+}
+const { ModelBudgetAlert } = require("../components/campaign-overview.tsx") as typeof import("../components/campaign-overview");
 
 const budget = {
   text: "Your AI model account (OpenRouter) reached its spending limit, so campaign work is paused. "
