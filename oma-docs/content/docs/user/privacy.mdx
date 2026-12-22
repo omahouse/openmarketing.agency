@@ -11,9 +11,16 @@ Each event says which part of OMA sent it (`oma_surface`):
 
 | Part | What it counts |
 | --- | --- |
-| Console (`console`) | Pages you open, by route only (`/campaigns/:id/plan`); clicks by kind of element, with all text masked; signing in, onboarding started, skipped or confirmed, chat messages sent (a count and their length) |
-| CLI (`cli`) | Which commands ran (`start`, `upgrade`, `hosting setup`…), whether they worked and how long they took; each start with the OMA version, the operating system and whether public access or the agent browser is on |
-| Agents (`agent`) | Campaigns created, started and paused, with the play they came from when it ships with OMA; drafts approved; publications published, held for you or failed, with their kind and platform |
+| Console (`console`) | Pages you open, by route only (`/campaigns/:id/plan`); clicks by kind of element, with all text masked; signing in and out; onboarding started, skipped, changed or confirmed, and which research reports you open; chat messages sent (a count and their length); hosting, Maintenance and AI client settings by kind; the OMA tools your AI clients call, by the tool's name |
+| CLI (`cli`) | Which commands ran (`start`, `upgrade`, `hosting setup`…), whether they worked and how long they took; each start with the OMA version, the operating system and whether public access or the agent browser is on; apps installed, removed, started or stopped; and incidents, by the kind of problem |
+| Agents (`agent`) | Campaigns created, started, paused or changed, with the play they came from when it ships with OMA; drafts written, edited, skipped (with the reasons you pick), approved and published, with their kind and platform |
+| | The AI provider and model you choose, the tools and channels you connect, and whether connecting them worked |
+| | Tasks your agents finish: the agent's role, how the task ended, how long it took, and the model, tokens and estimated cost |
+| | Once a day: how many campaigns, waiting drafts and published posts you have, which channels are on, and the tokens and estimated cost for each model |
+
+Token counts and cost show roughly what the installation spends on AI. They never include what was asked or answered.
+
+A name is sent only when it is public: a tool, app or play that ships with OMA, or a model from the public model lists. Your own endpoint, a fine-tuned model or an app you added counts as "custom" or "other".
 
 Every event from one installation carries the same random **installation ID**, so the team can follow one installation from install to its first published post. It isn't linked to your name or email.
 
@@ -25,7 +32,7 @@ Like any request, an event arrives from an IP address. Events from an installati
 
 - Your brand material, research, plans, drafts, posts, replies or chat messages
 - Links, page titles, file names, campaign names or account names
-- Email addresses, passwords, keys, tokens or your sign-in
+- Email addresses, passwords, keys, access tokens or your sign-in
 - Anything you type into a field, or the text of an error
 - Recordings of your screen
 
@@ -39,7 +46,7 @@ Any one of these turns it off for the whole installation (the Console, the CLI a
 - On the host, run `oma analytics disable`. `oma analytics enable` turns it back on, and `oma analytics status` shows the current choice.
 - Set `DO_NOT_TRACK=1` (or `OMA_ANALYTICS=0`) where you run `oma install` or `oma start`. OMA saves the choice as off, and the CLI sends nothing while it is set.
 
-The choice is stored on the host in `.oma/analytics.json` and needs no restart. After `oma analytics disable`, a Console that is already running follows within 30 seconds.
+The choice is stored on the host in `.oma/analytics.json` and needs no restart. After `oma analytics disable`, a Console that is already running follows within 30 seconds. If you turn it back on later, what happened in between isn't sent.
 
 ## On this site and openmarketing.agency
 
