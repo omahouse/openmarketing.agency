@@ -44,21 +44,22 @@ class AttentionItem:
     needs_input: bool = False
     choices: tuple[str, ...] = ()
     operator_handoff: bool = False
+    cut: bool = False  # The alert shows only part of the command to approve.
 
 
-def _chat_text(value: object, limit: int) -> str:
+def _chat_text(value: object, limit: int | None) -> str:
     if not isinstance(value, str):
         return ""
     redacted = redact_credential_shapes(value, force=True, redact_url_credentials=True)
     return " ".join(redacted.translate(str.maketrans("@<>`", "＠＜＞｀")).split())[:limit]
 
 
-def _chat_block(value: object, limit: int) -> str:
-    """Like ``_chat_text`` but keeps paragraph breaks so a caption preview stays readable."""
+def _chat_block(value: object, limit: int | None) -> str:
+    """Like ``_chat_text`` but keeps paragraph breaks so a caption preview stays readable, and ends a cut text with …"""
     if not isinstance(value, str):
         return ""
-    text = "\n".join(part for part in (_chat_text(line, limit) for line in value.split("\n")) if part)
-    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+    text = "\n".join(part for part in (_chat_text(line, None) for line in value.split("\n")) if part)
+    return text if limit is None or len(text) <= limit else text[:limit - 1].rstrip() + "…"
 
 
 def detail_text(value: str) -> str:

@@ -145,6 +145,13 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
                         "Reply to this message with the changes you want.",
                         f'Reply "confirm" to this message, or send: confirm {code}\n'
                         f"To change the plan, reply with the changes, or send: comment {code} <changes>")
+    if kind == "tool_approval" and item.cut:
+        lines = ["🔔 An OMA Console action needs approval", item.label,
+                 "Command (first part):\n" + item.reason if item.reason else "",
+                 "This is too long to show in full here. Read all of it in OMA before you approve it"
+                 + (": " + link if link else ".")]
+        return OmaAlert(kind, code, "\n\n".join(filter(None, lines)), (AlertButton("Deny", "deny", code, "danger"),),
+                        "", f'Reply "deny" to this message, or send: deny {code}')
     if kind == "tool_approval":
         lines = ["🔔 An OMA Console action needs approval", item.label,
                  "Command:\n" + item.reason if item.reason else "", "Open in OMA: " + link if link else "",
@@ -266,6 +273,7 @@ def remember_alert(home: Path, kind: str, item: AttentionItem, platform: str, ch
             "kind": kind, "key": list(item.key), "label": item.label, "at": time.time(),
             "schedule_version": item.schedule_version, "messages": messages[-20:],
             **({"choices": list(item.choices)} if item.choices else {}),
+            **({"cut": True} if item.cut else {}),
             **({"discord_dm_approval": discord_approval} if discord_approval else {}),
             **({"personal_deliveries": deliveries} if deliveries else {}),
             **({"alerts": alerts[-20:]} if alerts else {}),
@@ -456,6 +464,8 @@ async def _answer_console(record: dict, actor: str, action: str, body: str) -> A
     if adapter is None:
         return ActionResult(False, "OMA can't reach this Console chat right now. Open OMA to continue.")
     run_id, prompt_id, generation = record["key"]
+    if action == "allow" and record.get("cut"):
+        return ActionResult(False, "This alert shows only part of what will run. Open OMA to read all of it and approve it there.")
     if record["kind"] == "tool_approval":
         kind, field, value = "approval", "choice", "once" if action == "allow" else "deny"
         done = f"✅ Approved once by {actor}." if action == "allow" else f"🚫 Denied by {actor}."
