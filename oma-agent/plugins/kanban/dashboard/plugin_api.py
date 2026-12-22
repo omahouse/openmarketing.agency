@@ -781,11 +781,11 @@ _STATUS_HANDLERS: dict[str, Any] = {
     "triage": lambda conn, tid, p: _drag_to(conn, tid, "triage")}
 
 
-def _check_closable(conn, task_id: str) -> None:
+def _check_closable(conn, task_id: str, *, archive: bool = False) -> None:
     """Raises ``_StatusRejected`` for the card of an approved post nothing else would send."""
-    from hermes_cli.oma_campaigns.completion import UNSENT_DELIVERY, unsent_delivery
+    from hermes_cli.oma_campaigns.completion import UNSENT_DELIVERY, archive_leaves_unsent, unsent_delivery
 
-    if unsent_delivery(conn, kanban_db.get_task(conn, task_id)):
+    if (archive_leaves_unsent if archive else unsent_delivery)(conn, kanban_db.get_task(conn, task_id)):
         raise _StatusRejected(f"This task can't be closed: {UNSENT_DELIVERY}")
 
 
@@ -829,7 +829,7 @@ def _patch_status(conn, task_id: str, payload: UpdateTaskBody, review_assignee_d
     s = payload.status
     if s == "archived":
         with _map_errors(400, _StatusRejected):
-            _check_closable(conn, task_id)
+            _check_closable(conn, task_id, archive=True)
         ok = kanban_db.archive_task(conn, task_id)
     else:
         with _map_errors(400, _StatusRejected, ValueError):
@@ -1023,7 +1023,7 @@ def _bulk_apply_one(conn, tid: str, payload: BulkTaskBody, board: Optional[str],
     """Apply the bulk patch to one task, recording refusals in ``entry`` without aborting the
     remaining ops — except a rejected status verb (``_StatusRejected`` propagates)."""
     if payload.archive:
-        _check_closable(conn, tid)
+        _check_closable(conn, tid, archive=True)
         if not kanban_db.archive_task(conn, tid):
             entry.update(ok=False, error="archive refused")
     if payload.status is not None and not payload.archive:

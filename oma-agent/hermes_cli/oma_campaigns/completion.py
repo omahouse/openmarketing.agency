@@ -10,7 +10,7 @@ from hermes_cli.oma_campaigns.plan_flow_card import queue_flow_card
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
 
 _FOLLOW_UP_AUTHOR = "oma-completion-follow-up"
-# Why the owner can't close such a card (see ``unsent_delivery``).
+# Why such a card can't be closed.
 UNSENT_DELIVERY = ("it sends an approved post or listing that hasn't gone out, and nothing else would send it. "
                    "To stop it, cancel it in Approvals.")
 _HANDOFF_AUTHORS = {_FOLLOW_UP_AUTHOR, "oma-completion-review", TRIAGE_AUTHOR}
@@ -18,7 +18,7 @@ _HANDOFF_AUTHORS = {_FOLLOW_UP_AUTHOR, "oma-completion-review", TRIAGE_AUTHOR}
 
 def unsent_delivery(conn: sqlite3.Connection, task: kanban_db.Task | None) -> bool:
     """Whether *task* is the open delivery card of an approved publication that no run has claimed. Only that card
-    sends it, so completing or archiving the card would leave the publication approved and unsent for good. One whose last try stopped
+    sends it, so completing the card would leave the publication approved and unsent for good. One whose last try stopped
     on an error is not meant: closing its card makes that error final (``publication_retry.block_unblocked_errors``)."""
     if task is None or task.created_by != "oma-publications" or task.status in ("done", "archived"):
         return False
@@ -32,6 +32,12 @@ def unsent_delivery(conn: sqlite3.Connection, task: kanban_db.Task | None) -> bo
             ).fetchone() is not None
     except (OSError, ValueError, sqlite3.Error):
         return False  # campaign data OMA can't read right now never keeps a card open
+
+
+def archive_leaves_unsent(conn: sqlite3.Connection, task: kanban_db.Task | None) -> bool:
+    """Whether archiving *task* would strand a post that is still due to go out. A blocked card may be archived: closing
+    it is how the owner gives up on a delivery OMA approved itself."""
+    return task is not None and task.status != "blocked" and unsent_delivery(conn, task)
 
 
 def queue_completion_follow_up(conn: sqlite3.Connection, task_id: str) -> None:

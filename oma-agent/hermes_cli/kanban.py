@@ -1147,12 +1147,12 @@ def _cmd_archive(args: argparse.Namespace) -> int:
         return _err("choose either task_ids to archive or --rm archived task_ids")
     if not ids and not purge_ids:
         return _err("at least one task_id is required")
-    from hermes_cli.oma_campaigns.completion import UNSENT_DELIVERY, unsent_delivery
+    from hermes_cli.oma_campaigns.completion import UNSENT_DELIVERY, archive_leaves_unsent
     with kbc.connect_closing() as conn:
         if purge_ids:
             return _bulk_apply(purge_ids, lambda tid: kb.delete_archived_task(conn, tid), lambda tid: f"Deleted {tid}",
                                lambda tid: f"cannot delete {tid} (must already be archived)")
-        unsent = {tid for tid in ids if unsent_delivery(conn, kb.get_task(conn, tid))}
+        unsent = {tid for tid in ids if archive_leaves_unsent(conn, kb.get_task(conn, tid))}
         return _bulk_apply(ids, lambda tid: tid not in unsent and kb.archive_task(conn, tid), lambda tid: f"Archived {tid}",
                            lambda tid: f"cannot archive {tid}" + (f": {UNSENT_DELIVERY}" if tid in unsent else ""))
 

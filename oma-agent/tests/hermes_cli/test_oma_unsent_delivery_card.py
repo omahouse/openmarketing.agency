@@ -1,6 +1,6 @@
-"""A delivery card can't be completed or archived while the approved publication it delivers was never claimed: nothing else would
-send it, so it would stay approved and unsent for good. The publisher delivers it, or blocks its card for the owner, who
-cancels the post in Approvals to stop it."""
+"""A delivery card can't be completed, or archived before it blocked, while the approved publication it delivers was
+never claimed: nothing else would send it, so it would stay approved and unsent for good. The publisher delivers it, or
+blocks its card for the owner, who cancels the post in Approvals to stop it."""
 
 import json
 
@@ -116,6 +116,15 @@ def test_the_owner_is_sent_to_approvals_to_stop_an_unsent_post(bundle, clock, ac
     publications.finish_publication(home, "demo", PUBLISHER, sent["id"], 1, token, {"provider_id": "1"})
     assert update_workspace_task(BOARD, sent["task_id"], {"action": action, "author": "me@x.com"}) == {
         "status": {"complete": "done", "archive": "archived"}[action]}
+
+
+def test_the_owner_can_still_close_a_blocked_delivery(bundle, clock):
+    """In yolo mode OMA approved the post, so there is no approval to undo: closing the card is the way to give up."""
+    home = _campaign(bundle, "yolo")
+    task = _approved(home)["task_id"]
+    with connect_closing(board=BOARD) as conn:
+        assert kanban_db.block_task(conn, task, reason="X is not connected.", kind="needs_input")
+    assert update_workspace_task(BOARD, task, {"action": "archive", "author": "me@x.com"}) == {"status": "archived"}
 
 
 @pytest.mark.parametrize("command", ["complete {} --result 'Nothing to do.'", "archive {}"])
