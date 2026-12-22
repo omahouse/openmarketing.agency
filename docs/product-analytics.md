@@ -1,8 +1,8 @@
 # Product analytics (PostHog)
 
 OMA sends anonymous product analytics to OMA's PostHog project (project `836393`, US cloud,
-`https://us.i.posthog.com`). This page is for the OMA team: how it is wired, what each event means, and how to
-set up and check the PostHog project. The user-facing page is
+`https://us.i.posthog.com`). This page is for the OMA team: how it is wired, and how to set up and check the PostHog
+project. Every event and property is in [Everything OMA sends to PostHog](./posthog-events.md). The user-facing page is
 [Privacy and product analytics](../oma-docs/content/docs/user/privacy.mdx).
 
 ## How it fits together
@@ -31,34 +31,15 @@ its home, never sends. Test runs never send (`NODE_ENV=test` for the CLI and Con
 (`/campaigns/:id/plan`), replaces the host with `console`, drops titles and referrers, and masks all text and attributes
 in clicks. No session recording, surveys, heatmaps, feature flags or external scripts are loaded on any surface.
 
-**Ad blockers.** The Console sends through its own `/ingest` route (Next rewrites); the landing page through the
-Worker's `/ingest`; the docs through `https://openmarketing.agency/ingest` (override with `NEXT_PUBLIC_POSTHOG_HOST`).
+**Ad blockers.** The Console's browser events go to its own `/ingest/e/` route (`oma-console/app/ingest/e/route.ts`), and
+its server hands on only the event body: never the sign-in cookie, the Console's address or any other browser header. The
+landing page sends through the Worker's `/ingest`, which drops cookies; the docs through
+`https://openmarketing.agency/ingest` (override with `NEXT_PUBLIC_POSTHOG_HOST`).
 
-## Event catalog
+## Events
 
-Every event has `oma_surface`. Install-side events also have `install_id`, `oma_version` and `oma_environment`
-(`production` or `development`; checkouts and `dev-*` releases are `development`).
-
-| Event | Surface | Properties |
-| --- | --- | --- |
-| `$pageview`, `$pageleave`, `$autocapture` | landing, docs, console | Console: route shape only |
-| `install_command_copied` | landing | `manager` (npm, pnpm, bun, pipx, uv) |
-| `stack_started` | cli | `first_start`, `scope`, `public_ingress`, `agent_browser`, `$set` (version, os, arch) |
-| `cli_command_ran` | cli | `command`, `subcommand` (known words only), `outcome`, `duration_ms`, `os`, `arch` |
-| `owner_registered` | console | `source` |
-| `user_signed_in` | console | |
-| `onboarding_started` | console | `start` (link, description, files), `files` |
-| `onboarding_skipped` | console | |
-| `onboarding_plan_change_requested` | console | `files` |
-| `onboarding_plan_confirmed` | console | `campaigns_left_out` |
-| `chat_message_sent` | console | `campaign_chat`, `characters` |
-| `campaign_created` | agent | `play` (shipped plays only, else null), `mode`, `roles`, `tools` |
-| `campaign_started` | agent | `play`, `first_start`, `mode` |
-| `campaign_paused` | agent | `play` |
-| `publication_approved` | agent | `kind`, `platform` |
-| `publication_finished` | agent | `kind`, `platform`, `outcome` (published, held, failed) |
-
-Add an event in the surface's own module, keep it to kinds and counts, add it to this table and to the user page.
+[Everything OMA sends to PostHog](./posthog-events.md) lists every event and property, what travels with each request, what
+is never sent, and what isn't counted. Update it with every change to an event.
 
 ## Set up the PostHog project
 
@@ -73,16 +54,18 @@ In PostHog (project `836393`):
    `https://docs.openmarketing.agency`.
 4. **Settings → Project → Session replay, Surveys, Heatmaps:** leave off. OMA's code disables them anyway.
 5. **Data management → Properties:** describe `oma_surface`, `install_id`, `oma_version` and `oma_environment`, and
-   mark the events above as verified so they show first in pickers.
+   mark our own events in [the list](./posthog-events.md#all-events-at-a-glance) as verified so they show first in pickers.
 
 ## Insights to build
 
 - **Activation funnel** (aggregated by unique persons, 14-day window): `stack_started` where `first_start = true` →
   `user_signed_in` or `owner_registered` → `onboarding_started` → `onboarding_plan_confirmed` → `campaign_started`
-  where `first_start = true` → `publication_approved` → `publication_finished` where `outcome = published`.
+  where `first_start = true` → `publication_approved` → `publication_finished` where `outcome = published`. Posts the
+  owner sends themselves have no `publication_finished`, so the last step undercounts them.
 - **Active installations:** unique persons with any event where `oma_surface` is `console`, `cli` or `agent`,
   weekly; break down by `oma_version`.
-- **Where installs fail:** `cli_command_ran` where `outcome = failure`, broken down by `command` and `os`.
+- **Failing commands:** `cli_command_ran` where `outcome = failure`, broken down by `command` and `os`. A first
+  `oma install` that fails isn't in it: there is no installation ID yet.
 - **Publishing health:** `publication_finished` broken down by `outcome`, then by `platform`.
 - **Plays in use:** `campaign_started` broken down by `play`.
 - **Website to install:** landing `$pageview` → `install_command_copied` → docs `$pageview` on `/docs/user/quickstart`.
@@ -108,4 +91,5 @@ In PostHog (project `836393`):
 
 A fork can send to its own project: `OMA_POSTHOG_KEY` and `OMA_POSTHOG_HOST` for the CLI (and the Agent and Console
 when set in their environments); `NEXT_PUBLIC_POSTHOG_KEY` (and `NEXT_PUBLIC_POSTHOG_HOST` for the docs) at build time
-for the websites. The Console's `/ingest` rewrite targets OMA's US host at build time (`lib/product-analytics.ts`).
+for the websites. The Console's browser events always carry the key in `oma-console/lib/product-analytics.ts`, so change
+`POSTHOG_PROJECT_KEY` there as well.

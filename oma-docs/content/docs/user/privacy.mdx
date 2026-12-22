@@ -17,14 +17,19 @@ Each event says which part of OMA sent it (`oma_surface`):
 
 Every event from one installation carries the same random **installation ID**, so the team can follow one installation from install to its first published post. It isn't linked to your name or email.
 
+The Console's events also carry the browser's name and version, operating system, language, time zone and screen size.
+
+Like any request, an event arrives from an IP address. Events from an installation show PostHog, the service OMA uses for analytics, the public address of the host OMA runs on. PostHog can work out a rough location from it, such as the country or city. The address of whoever has the Console open isn't passed on.
+
 ## What OMA never sends
 
 - Your brand material, research, plans, drafts, posts, replies or chat messages
 - Links, page titles, file names, campaign names or account names
-- Email addresses, passwords, keys or tokens
+- Email addresses, passwords, keys, tokens or your sign-in
+- Anything you type into a field, or the text of an error
 - Recordings of your screen
 
-The Console sends its page views through its own `/ingest` route, so the address of your Console stays out of them too.
+The Console's server hands its browser events on without your sign-in cookie or the address of your Console.
 
 ## Turn it off
 
@@ -34,10 +39,10 @@ Any one of these turns it off for the whole installation (the Console, the CLI a
 - On the host, run `oma analytics disable`. `oma analytics enable` turns it back on, and `oma analytics status` shows the current choice.
 - Set `DO_NOT_TRACK=1` (or `OMA_ANALYTICS=0`) where you run `oma install` or `oma start`. OMA saves the choice as off, and the CLI sends nothing while it is set.
 
-The choice is stored on the host in `.oma/analytics.json` and applies at once, without a restart.
+The choice is stored on the host in `.oma/analytics.json` and needs no restart. After `oma analytics disable`, a Console that is already running follows within 30 seconds.
 
 ## On this site and openmarketing.agency
 
-The docs and the OMA website count visits the same anonymous way (`docs` and `landing`), and respect your browser's Do Not Track setting. Your choice for this browser:
+The docs and the OMA website count visits as `docs` and `landing`: the pages you open, what you click and the site that sent you, with the same browser details and your IP address. They keep a random visitor ID in a cookie for up to a year, and respect your browser's Do Not Track setting. Each site keeps its own choice. Yours for the docs, in this browser:
 
 <AnalyticsChoice />
