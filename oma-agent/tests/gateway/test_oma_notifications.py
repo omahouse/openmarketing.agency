@@ -710,7 +710,7 @@ async def test_connected_personal_channels_receive_both_alerts_and_retry(workspa
             assert publication_card.args[0] == blocker_card.args[0] == chat_id
             assert [button.label for button in publication_card.args[1].buttons] == ["Approve and queue"]
             assert publication_card.kwargs["metadata"]["oma_discord_dm_approval"] is True
-            assert [button.label for button in blocker_card.args[1].buttons] == ["Comment", "Unblock"]
+            assert [button.label for button in blocker_card.args[1].buttons] == ["Answer", "Unblock"]
             assert blocker_card.kwargs["metadata"]["oma_personal_alert"] is True
         elif platform == Platform.SLACK:
             assert len(alerts) == 2
@@ -827,9 +827,14 @@ async def test_automatic_personal_alerts_accept_approval_comments_and_console_an
     comment = incoming("restart gateway", "blocker")
     coerce_plaintext_gateway_command(comment)
     assert comment.text == "/restart"
-    assert "Comment added" in await intercept(comment)
+    assert "The task continues" in await intercept(comment)
     with connect_closing(board="default") as conn:
         assert [comment.body for comment in kanban_db.list_comments(conn, task)] == ["restart gateway"]
+        assert kanban_db.get_task(conn, task).status == "ready"
+        # The same question again, so the rest of this test still has an open alert.
+        conn.execute("UPDATE tasks SET status = 'blocked' WHERE id = ?", (task,))
+        conn.execute("DELETE FROM task_events WHERE task_id = ? AND kind = 'unblocked'", (task,))
+        conn.commit()
     assert await intercept(incoming("/stop", "console_input")) is None
     assert "Answer sent" in await intercept(incoming("/campaign/assets", "console_input"))
     assert respond.await_args.args[2] == {
@@ -856,7 +861,8 @@ async def test_automatic_personal_alerts_accept_approval_comments_and_console_an
         oma_alert_actions.remember_alert(home, "blocker", item, platform.value, chat, new_message_id)
         new_reply = incoming("Use the existing account.", "blocker")
         new_reply.reply_to_message_id = new_message_id
-        assert "Comment added" in await intercept(new_reply)
+        new_reply.text = "Which account do you mean?"
+        assert await intercept(new_reply) is None  # a question goes to the agent
         atomic_config_replace(home / "config.yaml", {})
 
     if slack:
@@ -922,7 +928,7 @@ async def test_discord_upgrades_pending_alerts_and_binds_actions_to_the_dm_messa
     cards = {call.args[1].kind: call.args[1] for call in adapter.send_oma_alert.await_args_list}
     assert set(cards) == set(sent_ids)
     assert adapter.send_oma_alert.await_count == len(sent_ids)
-    assert [button.label for button in cards["blocker"].buttons] == ["Comment", "Unblock"]
+    assert [button.label for button in cards["blocker"].buttons] == ["Answer", "Unblock"]
     assert "preceding message" in cards["blocker"].button_text
     assert "Choose the correct account." in adapter.send.await_args.args[1]
     code = item_code("approval", item)
@@ -961,20 +967,20 @@ async def test_discord_upgrades_pending_alerts_and_binds_actions_to_the_dm_messa
     comment = await act_on_personal_alert(
         "discord", chat_id, user_id, sent_ids["blocker"], "Ana", "comment", blocker_code, "Use the brand account.",
     )
-    assert comment.ok and not comment.final
+    assert comment.ok and comment.final and "The task continues" in comment.message
     origin = SessionSource(Platform.DISCORD, chat_id, chat_type="dm", user_id=user_id, user_name="Ana")
     assert canonical_identity(origin, runner=runner, adapter=adapter, primary_home=home)
     reply = MessageEvent(text="Access granted.", source=origin, reply_to_message_id=sent_ids["blocker"])
-    assert "Comment added" in await intercept(reply)
+    assert "Note saved by Ana (discord). This task no longer waits" in await intercept(reply)
     with connect_closing(board="default") as conn:
         assert [comment.body for comment in kanban_db.list_comments(conn, task)] == [
             "Use the brand account.", "Access granted.",
         ]
-        assert kanban_db.get_task(conn, task).status == "blocked"
+        assert kanban_db.get_task(conn, task).status == "ready"
     resumed = await act_on_personal_alert(
         "discord", chat_id, user_id, sent_ids["blocker"], "Ana", "unblock", blocker_code,
     )
-    assert resumed.ok and resumed.final
+    assert not resumed.ok and resumed.final and "no longer blocked" in resumed.message
     assert read_attention(home, "blocker") == ([], False)
 
     answer = await act_on_personal_alert(
@@ -1045,14 +1051,17 @@ async def test_alert_chat_can_approve_comment_and_unblock(workspace, bundle):
     refused = await act("telegram", "-100999", "Ana", "approve", approval)
     assert not refused.ok and "not set up" in refused.message
 
-    # A blocker code cannot approve, and a reply to the blocker alert becomes a comment.
+    # A blocker code cannot approve; a question about the blocker is the agent's; an answer continues the task.
     assert "does not apply" in await intercept(chat_event(f"approve {blocker}"))
+    assert await intercept(chat_event("Which account do you mean?", reply_to=blocker_message)) is None
+    with connect_closing(board="default") as conn:
+        assert kanban_db.list_comments(conn, task) == [] and kanban_db.get_task(conn, task).status == "blocked"
     reply = await intercept(chat_event("Use the brand account.", reply_to=blocker_message))
-    assert reply.startswith("💬 Comment added by Ana (telegram)")
+    assert reply == "▶️ Answered by Ana (telegram). The task continues."
     with connect_closing(board="default") as conn:
         comments = kanban_db.list_comments(conn, task)
     assert [(c.author, c.body) for c in comments] == [("Ana (telegram)", "Use the brand account.")]
-    assert (await intercept(chat_event(f"unblock {blocker}"))).startswith("▶️ Unblocked by Ana (telegram)")
+    assert read_attention(home, "blocker") == ([], False)
     again = await act("telegram", "-100123456789", "Ana", "unblock", blocker)
     assert not again.ok and again.final and "no longer blocked" in again.message
 
@@ -1060,6 +1069,9 @@ async def test_alert_chat_can_approve_comment_and_unblock(workspace, bundle):
         assert kanban_db.block_task(conn, task, kind="capability", reason="Grant access to the account.")
     stale = await act("telegram", "-100123456789", "Ana", "unblock", blocker)
     assert not stale.ok and stale.final and "newer blocker" in stale.message
+    # An answer to the old alert is kept as a note; it does not answer the newer question.
+    late = await intercept(chat_event("Done.", reply_to=blocker_message))
+    assert late.startswith("💬 Note saved by Ana (telegram).") and "newer question" in late
     assert read_attention(home, "blocker")[0][0].reason == "Grant access to the account."
 
     approved = await act("telegram", "-100123456789", "Ana", "approve", approval, thread_id="22")
@@ -1087,10 +1099,10 @@ async def test_configured_google_chat_blocker_uses_the_printed_actions(workspace
     await OmaNotifications(home).tick(runner)
     code = item_code("blocker", read_attention(home, "blocker")[0][0])
     alert = next(call.args[1] for call in send.await_args_list if f"unblock {code}" in call.args[1])
-    assert f"comment {code} <your note>" in alert
+    assert f"comment {code} <your answer>" in alert
     source = SessionSource(platform, chat_id, chat_type="dm", user_id="users/oma-test", user_name="Ana")
-    assert "Comment added" in await intercept(MessageEvent(text=f"comment {code} Check the brand account.", source=source))
-    assert "Unblocked" in await intercept(MessageEvent(text=f"unblock {code}", source=source))
+    assert "The task continues" in await intercept(
+        MessageEvent(text=f"comment {code} Check the brand account.", source=source))
     with connect_closing(board="default") as conn:
         assert [comment.body for comment in kanban_db.list_comments(conn, task)] == ["Check the brand account."]
     assert read_attention(home, "blocker") == ([], False)

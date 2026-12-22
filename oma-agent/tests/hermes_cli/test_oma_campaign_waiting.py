@@ -1,12 +1,17 @@
 """The chat answers "does the team need anything from me?" from one command, not by reading the campaign's files."""
 
+import io
 from pathlib import Path
 
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db as kb
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns import publications, waiting
+from hermes_cli.oma_campaigns.history import campaign_history
 from hermes_yaml import safe_dump
+from tests import oma_campaign_fixtures
+
+bundle = oma_campaign_fixtures.bundle
 
 BOARD = "campaign-posts"
 
@@ -61,3 +66,48 @@ def test_a_step_the_owner_does_by_hand_says_when_it_is_late(tmp_path: Path, monk
     assert late["note"] == "Late: it was due 3 days ago. Do it now, or skip it."
     assert late["url"].endswith("c" * 32)
     assert (soon["id"], soon["late"], soon["note"]) == ("d" * 32, False, "Do it by 6 Jan, 18:00 UTC.")
+
+
+def _ask(conn, task: str, reason: str, **kwargs) -> int:
+    assert kb.block_task(conn, task, reason=reason, kind="needs_input", **kwargs)
+    return kb.latest_block_event(conn, task)["id"]
+
+
+def test_an_answer_in_the_chat_closes_the_question_and_continues_the_task(bundle, monkeypatch, capsys):
+    home, _, main = bundle
+    assert main(["install", "demo"]) == 0
+    board = "campaign-demo"
+    with connect_closing(board=board) as conn:
+        task = kb.create_task(conn, title="Link the store", assignee="demo__worker")
+        old = _ask(conn, task, "Which store?")
+        assert kb.unblock_task(conn, task)
+        _ask(conn, task, "Oslo or Bergen?", options=["Oslo", "Bergen"])
+    [question] = waiting.waiting(home, "demo")["questions"]
+    assert question["options"] == ["Oslo", "Bergen"] and question["question_id"] != old
+
+    def answer(question_id: int, text: str) -> int:
+        monkeypatch.setattr("sys.stdin", io.StringIO(text))
+        return main(["answer", "demo", task, str(question_id)])
+
+    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("HERMES_SESSION_ACTOR_NAME", "Ana")
+    capsys.readouterr()
+    # An older question, an empty answer and a card's own run record nothing.
+    assert answer(old, "Bergen") == 1 and "waiting demo" in capsys.readouterr().err
+    assert answer(question["question_id"], " ") == 1
+    monkeypatch.setenv("HERMES_KANBAN_TASK", task)
+    assert answer(question["question_id"], "Bergen") == 1
+    monkeypatch.delenv("HERMES_KANBAN_TASK")
+    with connect_closing(board=board) as conn:
+        assert kb.list_comments(conn, task) == [] and kb.get_task(conn, task).status == "blocked"
+
+    assert answer(question["question_id"], "Bergen: link the Bergen store.\n") == 0
+    with connect_closing(board=board) as conn:
+        assert [(c.author, c.body) for c in kb.list_comments(conn, task)] == [
+            ("Ana (telegram)", "Bergen: link the Bergen store.")]
+        assert kb.get_task(conn, task).status == "ready"
+    assert waiting.waiting(home, "demo")["questions"] == []
+    # It counts as a person's answer wherever OMA looks for one.
+    assert publications._card_answer_author(home, board, task) == "Ana (telegram)"
+    [event] = [item for item in campaign_history(home)["items"] if item["event"] == "answered"]
+    assert event["by"] == "Ana (telegram)" and event["task"]["id"] == task

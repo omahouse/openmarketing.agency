@@ -14,7 +14,7 @@ from hermes_cli.oma_campaigns.install import configure, create, default_home, in
 from hermes_cli.oma_campaigns.integrations import brand_candidates
 from hermes_cli.oma_campaigns.lifecycle import set_lifecycle, set_mode
 from hermes_cli.oma_campaigns.tool_links import link, link_connected_tools, resume
-from hermes_cli.oma_campaigns.waiting import app_login, waiting
+from hermes_cli.oma_campaigns.waiting import answer, app_login, waiting
 from hermes_cli.oma_campaigns.waiting import waiting
 from hermes_cli.oma_campaigns.overview import overview
 from hermes_cli.oma_campaigns.liaison import campaign_learnings, campaign_state, list_campaigns
@@ -304,6 +304,19 @@ _CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
                     "quota": _quota}
 
 
+def _answer(home: Path, args) -> dict:
+    """Only a chat with the default agent carries the owner's answer; a card's run or a schedule has no owner in it."""
+    profile = get_hermes_home().resolve()
+    if (profile != get_default_hermes_root(home=profile).resolve() or os.environ.get("HERMES_KANBAN_TASK")
+            or os.environ.get("HERMES_CRON_SESSION")):
+        raise ValueError("Only the default agent records the owner's answer, in its chat with them.")
+    platform = os.environ.get("HERMES_SESSION_PLATFORM") or "console"
+    name = os.environ.get("HERMES_SESSION_ACTOR_NAME") or os.environ.get("HERMES_SESSION_USER_NAME") or "Owner"
+    channel = "console" if platform == "api_server" else platform
+    return answer(home, args.id, args.task_id, args.question_id, sys.stdin.read(16 * 1024),
+                  f"{' '.join(name.split())[:80]} ({channel})")
+
+
 def _save_analytics(home: Path, campaign_id: str) -> dict:
     limit = 256 * 1024
     payload = sys.stdin.read(limit + 1)
@@ -549,6 +562,11 @@ def main(argv=None) -> int:
     elsewhere.add_argument("--tool", action="append", help="Only this tool id (repeat for more)")
     commands.add_parser("waiting", help="What the campaign waits for from its owner: drafts to approve, "
                         "steps the owner does by hand (late ones marked late) and cards that ask the owner something").add_argument("id")
+    answers = commands.add_parser("answer", help="Default agent: record what the owner answered in this chat to one "
+                                  "question from waiting, as text on stdin, and continue its task")
+    answers.add_argument("id")
+    answers.add_argument("task_id")
+    answers.add_argument("question_id", type=int, help="The question_id that waiting shows for the task")
     commands.add_parser("overview", help="Every campaign at a glance: what it waits for from its owner, what its "
                         "team is doing and has just done, and its publications by status")
     lifecycle = commands.add_parser("lifecycle", help="Pause or resume an installed campaign")
@@ -657,6 +675,7 @@ def main(argv=None) -> int:
             "campaign_id": args.id, "plan": None, "note": "No monitoring plan is saved yet; collect what the goals ask for."},
         "link-tools": lambda home, args: link(home, args.id),
         "waiting": lambda home, args: waiting(home, args.id),
+        "answer": _answer,
         "overview": lambda home, args: overview(home),
         "lifecycle": lambda home, args: resume(home, args.id) if args.state == "resumed" else set_lifecycle(home, args.id, args.state),
         "mode": _mode,

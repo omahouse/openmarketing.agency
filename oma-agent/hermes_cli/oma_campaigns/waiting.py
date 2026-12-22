@@ -87,6 +87,7 @@ def your_steps(home: Path, campaign_id: str, now: datetime | None = None) -> lis
 def _questions(home: Path, board: str) -> list[dict]:
     from hermes_cli import kanban_db
     from hermes_cli.kanban_db_connect import connect_closing
+    from hermes_cli.oma_workspace.blocked_tasks import block_options
     from hermes_cli.oma_workspace.links import blocked_task_path, link
 
     out = []
@@ -96,9 +97,31 @@ def _questions(home: Path, board: str) -> list[dict]:
             payload = json.loads(event["payload"] or "{}") if event and event["kind"] == "blocked" else {}
             if (payload.get("kind") or task.block_kind) == "dependency":
                 continue  # waits on another card, not on the owner
-            out.append({"id": task.id, "title": task.title, "question": payload.get("reason") or "",
+            options = block_options(event)
+            out.append({"id": task.id, "question_id": event["id"] if event else 0, "title": task.title,
+                        "question": payload.get("reason") or "", **({"options": options} if options else {}),
                         "url": link(blocked_task_path(board, task.id), home)})
     return out
+
+
+def answer(home: Path, campaign_id: str, task_id: str, question_id: int, text: str, author: str) -> dict:
+    """Record what the owner said in the chat as the answer to one open question, and continue its task."""
+    from hermes_cli.kanban_db_connect import connect_closing
+    from hermes_cli.oma_workspace.blocked_tasks import answer_blocked_task
+    from hermes_cli.oma_workspace.errors import WorkspaceError
+
+    if campaign_id not in {item["id"] for item in installed(home)}:
+        raise ValueError(f"No installed campaign {campaign_id!r}.")
+    board = read_mapping(_campaign_config_path(_campaigns_dir(home), campaign_id)).get("kanban_board")
+    if not board:
+        raise ValueError("This campaign has no board.")
+    try:
+        with connect_closing(board=board) as conn:
+            saved = answer_blocked_task(conn, task_id, {"action": "answer", "author": author, "body": text,
+                                                        "blockEvent": question_id})
+    except WorkspaceError as exc:
+        raise ValueError(f"{exc} Read `waiting {campaign_id}` for what is open now.") from None
+    return {"campaign_id": campaign_id, "task_id": task_id, **saved}
 
 
 def app_login(home: Path, campaign: dict) -> dict | None:
