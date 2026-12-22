@@ -206,7 +206,12 @@ Level 2: skill_view(name, path)  → Specific reference file       (varies)
 The agent only loads the full skill content when it actually needs it.
 
 In OMA Agent, `skills_search(query)` also searches the shared OMA bundle by name, description,
-and category. Shared skills are not listed in the system prompt by default: their names and
+and category. A query can be several descriptive words: a skill whose name is in the query comes first,
+then skills matching every word, then partial matches, with name matches and rarer words counting more.
+Skills matching every word are always all returned; partial matches only fill the list up to 10, and a
+`note` says when results match only in part or were left out.
+
+Shared skills are not listed in the system prompt by default: their names and
 descriptions appear on demand in search results. Use `skill_view(name)` to load a result.
 A skill installed into the active profile takes precedence over a shared copy with the same
 name and can appear in that profile's prompt. Campaign-private source skills are not searchable.

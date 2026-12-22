@@ -27,7 +27,7 @@ The publisher, through the official Instagram API on a professional (business or
 - The API fetches each file from a public https link. Images are JPEG. Feed images are 4:5 to 1.91:1; Reels are vertical 9:16.
 - A post whose only media is one video goes out as a Reel (`media_type` `REELS`, the video as `video_url` or `video_file`). A media item with `role: cover` is the Reel's cover: pass its `url` as `cover_url`. The campaign makes Reels itself ([Reels and short video](../references/social-publishing.md#reels-and-short-video)): about one post in three, alongside carousels and single images.
 - Captions are at most 2,200 characters and 30 hashtags. Links in captions don't work: say "link in bio".
-- Music from Instagram's library can't be added through the API. Use audio that is in the video file and that the brand owns or licenses, or none.
+- Music from Instagram's library can't be added through the API. Every Reel carries its own sound in the video file, from audio the brand owns or licenses.
 - Stories posted through the API have no stickers or links.
 
 ## Profile

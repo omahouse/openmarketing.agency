@@ -9,7 +9,9 @@ import copy
 import hashlib
 import json
 import logging
+import math
 import os
+import re
 import sys
 import threading
 import time
@@ -509,21 +511,77 @@ def _host_skills(fn):
     return gated
 
 
+# Words that say nothing about a skill; they never make a partial match on their own.
+_SEARCH_FILLER = frozenset(
+    "a an and for from how i in into is it my need of on or skill skills that the this to use using want with your".split())
+_PARTIAL_MATCH_LIMIT = 10
+_NAME_WORD_WEIGHT = 3
+
+
+def _search_words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text)
+
+
+def _search_word_pattern(word: str) -> re.Pattern[str]:
+    """*word* where a text word starts, so "motion" is not found in "promotion" and "reel" is in "reels".
+    A short word must match whole, or "ad" would find "add"."""
+    stem = word[:-1] if len(word) > 4 and word.endswith("s") else word
+    return re.compile(rf"\b{re.escape(stem)}" + ("" if len(stem) > 3 else r"s?\b"))
+
+
+def _rank_skills(query: str, skills: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int, int]:
+    """Skills matching the casefolded *query*, best first, as ``(matches, partial, left_out)`` counts.
+
+    Order: a skill whose whole name is in the query, then skills matching every word, then by score. A
+    matched word scores more the fewer skills contain it, and ``_NAME_WORD_WEIGHT`` times that in the name.
+    Skills containing every term are never cut: a category or name lookup must list them all. Partial
+    matches only top the list up to ``_PARTIAL_MATCH_LIMIT``, without those far below the best one."""
+    terms = [term.strip(",.;:!?\"'()") or term for term in query.split()]
+    phrase = f" {' '.join(_search_words(query))} "
+    patterns = {w: _search_word_pattern(w) for w in _search_words(query) if w not in _SEARCH_FILLER}
+    texts = [f"{s['load_name']} {s['description'] or ''} {s['category'] or ''}".casefold() for s in skills]
+    weights = {word: math.log(1 + len(texts) / max(1, sum(1 for text in texts if pattern.search(text))))
+               for word, pattern in patterns.items()}
+    full, partial = [], []
+    for skill, text in zip(skills, texts):
+        name = skill["load_name"].casefold().rpartition("/")[2]
+        hits = [word for word, pattern in patterns.items() if pattern.search(text)]
+        score = sum(weights[word] * (_NAME_WORD_WEIGHT if patterns[word].search(name) else 1) for word in hits)
+        named = f" {' '.join(_search_words(name))} " in phrase
+        rank = (not named, len(hits) < len(patterns), -score, skill["category"] or "", skill["load_name"])
+        if all(term in text for term in terms):
+            full.append((rank, skill))
+        elif hits or named:
+            partial.append((rank, skill))
+    if full and len(terms) == 1:  # a name or category lookup that found its target
+        partial = []
+    partial.sort(key=lambda row: row[0])
+    floor = max((-rank[2] for rank, _ in partial), default=0) / 3
+    named_count = sum(1 for rank, _ in partial if not rank[0])
+    room = max(_PARTIAL_MATCH_LIMIT - len(full), named_count)
+    kept = [row for row in partial if not row[0][0] or -row[0][2] >= floor][:room]
+    matches = [skill for _, skill in sorted(full + kept, key=lambda row: row[0])]
+    return matches, len(kept), len(partial) - len(kept)
+
+
 @_host_skills
 def skills_search(query: str) -> str:
     """Find matching skill metadata without loading content or altering installed skills."""
-    if not isinstance(query, str) or not (words := query.casefold().split()):
+    if not isinstance(query, str) or not query.strip():
         return _fail("Provide a nonempty skill search query.")
-    results = []
+    catalog = [skill for skill in _skill_catalog(include_bundle=True) if skill["load_name"]]
+    matches, partial, left_out = _rank_skills(query.casefold(), catalog)
     sources = {TIER_LOCAL: "profile", _TIER_OMA_BUNDLE: "oma-bundle"}
-    for skill in _skill_catalog(include_bundle=True):
-        name, category, description = skill["load_name"], skill["category"], skill["description"]
-        searchable = f"{name} {description or ''} {category or ''}".casefold()
-        if name and all(word in searchable for word in words):
-            results.append({"name": name, "category": category, "description": description,
-                            "source": sources.get(skill["tier"], "configured")})
-    return _json({"success": True, "skills": sort_skills(results), "count": len(results),
-                  "hint": "Use skill_view(name) to load a matching skill."})
+    results = [{"name": skill["load_name"], "category": skill["category"], "description": skill["description"],
+                "source": sources.get(skill["tier"], "configured")} for skill in matches]
+    notes = []
+    if partial:
+        notes.append(f"{partial} of {len(results)} results match only some of the query words.")
+    if left_out:
+        notes.append(f"{left_out} weaker partial matches were left out; search other words to see more.")
+    return _json({"success": True, "skills": results, "count": len(results),
+                  **({"note": " ".join(notes)} if notes else {}),
+                  "hint": "Best match first. Use skill_view(name) to load a matching skill."})
 
 
 @_host_skills
@@ -1064,11 +1122,12 @@ def skill_view(
 
 SKILLS_SEARCH_SCHEMA = {
     "name": "skills_search",
-    "description": "Find skills by name, description, or category in this profile and the shared OMA bundle. "
+    "description": "Find skills by name, description, or category in this profile and the shared OMA bundle, "
+                   "best match first. Several descriptive words are fine: a skill need not match them all. "
                    "Use skill_view to load a match.",
     "parameters": {
         "type": "object",
-        "properties": {"query": {"type": "string", "description": "Case-insensitive search terms"}},
+        "properties": {"query": {"type": "string", "description": "Skill name, category, or words describing the task"}},
         "required": ["query"],
     },
 }

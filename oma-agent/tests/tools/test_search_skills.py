@@ -56,6 +56,56 @@ def test_search_resolves_profile_and_shared_bundle(tmp_path, monkeypatch):
     assert "research-market" not in prompt and "Summarize market evidence." not in prompt
 
 
+def _search_names(query):
+    return [row["name"] for row in json.loads(skills_tool.skills_search(query))["skills"]]
+
+
+def test_descriptive_queries_find_seeded_video_skills(tmp_path, monkeypatch):
+    """The two searches a live agent made; both used to return nothing."""
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    seed_bundle(Path(__file__).resolve().parents[2] / "oma-bundle", tmp_path)
+
+    assert _search_names("cinetic kinetic type motion film vertical")[0] == "cinetic"
+    # `cinetic` itself shares only "video" with this one; its sibling names kinetic typography.
+    assert "cinetic-studio" in _search_names("kinetic typography video render")[:3]
+
+
+def test_search_ranks_whole_name_then_coverage_then_name_words(tmp_path, monkeypatch):
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    shared = tmp_path / "oma-bundle" / "skills"
+    _skill(shared, "a", "described-partly", "Notes on podcast captions.")
+    _skill(shared, "a", "described-fully", "Edit podcast captions with a zoetrope.")
+    _skill(shared, "b", "podcast-captions-kit", "Edit with a zoetrope.")
+    _skill(shared, "b", "captions-of-podcast", "Cut an episode.")
+    _skill(shared, "z", "zoetrope", "Spin pictures.")
+    _skill(shared, "a", "unrelated", "Accredited emails.")
+
+    assert _search_names("Zoetrope, edit captions for podcasts") == [
+        "zoetrope", "podcast-captions-kit", "described-fully", "captions-of-podcast"]
+    # Two words in the name beat three in the description.
+    assert _search_names("podcast captions notes today")[:3] == [
+        "captions-of-podcast", "podcast-captions-kit", "described-partly"]
+
+
+def test_partial_matches_are_capped_and_full_matches_are_not(tmp_path, monkeypatch):
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    shared = tmp_path / "oma-bundle" / "skills"
+    for number in range(40):
+        _skill(shared, "media", f"clip-{number:02}", "Plan the video content for a brand.")
+    _skill(shared, "media", "zoetrope", "Spin pictures.")
+
+    partial = json.loads(skills_tool.skills_search("the best video content for a zoetrope"))
+    assert partial["skills"][0]["name"] == "zoetrope"
+    assert 1 <= partial["count"] == len(partial["skills"]) <= 10
+    assert "only some of the query words" in partial["note"] and "left out" in partial["note"]
+
+    full = json.loads(skills_tool.skills_search("video content"))
+    assert full["count"] == len(full["skills"]) == 40
+    assert "note" not in full
+    # Filler words alone are not a match.
+    assert _search_names("quantum for the chromodynamics") == []
+
+
 def test_search_preserves_named_profile_selection(tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     profile = tmp_path / "profiles" / "worker"
