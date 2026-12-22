@@ -228,7 +228,8 @@ const startProjectSetup = defineTool({
   description: "Start onboarding from the owner's website or GitHub repository link, a few words describing the business "
     + "(when there is no link), or files alone. oma-agent then researches the brand, its market and its public posts, "
     + "and drafts campaigns. Upload files first with upload_onboarding_file and pass what it returned. Once started, "
-    + "follow it with read_onboarding_progress. Does nothing new once setup has started.",
+    + "follow it with read_onboarding_progress. Does nothing new once setup has started; until then, other details replace "
+    + "the saved ones.",
   access: "write",
   openWorld: true,
   input: {

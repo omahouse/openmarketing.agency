@@ -114,7 +114,7 @@ test("saves the project first and retries the same board after a lost delivery",
   assert.equal(isProjectSetupComplete(queued), false);
 
   responseStatus = 200;
-  assert.deepEqual(await sendProjectSetup(id, { ...setup, websiteUrl: "https://different.example.test/" }), { ok: true });
+  assert.deepEqual(await sendProjectSetup(id, setup), { ok: true });
   assert.deepEqual(requests, Array.from({ length: 2 }, () => ({
     path: "/workspace/onboarding/start", method: "POST", url: setup.websiteUrl, saved: true,
   })));
@@ -131,6 +131,45 @@ test("saves the project first and retries the same board after a lost delivery",
   skipOnboarding(id);
   assert.deepEqual(readProjectSetup(id)?.agent, { status: "skipped", history: [] });
   assert.equal(readProjectSetup(id)?.delivery?.boardStarted, true);
+});
+
+test("a mistyped link can be corrected until its board has started", async () => {
+  const id = "typo";
+  db.prepare("INSERT INTO users (id, email, hashed_password) VALUES (?, ?, ?)").run(id, "typo@example.test", "fixture-hash");
+  const typo = { status: "done" as const, websiteUrl: "https://exmaple.com/", githubUrl: null };
+  const correct = { ...typo, websiteUrl: "https://example.com/" };
+  responseStatus = 503;
+  assert.equal((await sendProjectSetup(id, typo)).ok, false);
+  const first = readProjectSetup(id)!.delivery!.turnId;
+
+  // The agent never took the typo, so the corrected link replaces it.
+  assert.equal((await sendProjectSetup(id, correct)).ok, false);
+  assert.deepEqual(readProjectSetup(id)?.setup, correct);
+  assert.notEqual(readProjectSetup(id)?.delivery?.turnId, first, "a late answer to the typo can't count for the correction");
+  responseStatus = 200;
+  assert.deepEqual(await retrySavedProjectSetup(id), {});
+  assert.equal(requests.at(-1)?.url, correct.websiteUrl);
+
+  // Once a board has started, its link stays.
+  assert.deepEqual(await sendProjectSetup(id, typo), { ok: true });
+  assert.deepEqual(readProjectSetup(id)?.setup, correct);
+  assert.equal(requests.length, 3);
+});
+
+test("a correction gives way to a board the agent did start", async () => {
+  const id = "lost-answer";
+  db.prepare("INSERT INTO users (id, email, hashed_password) VALUES (?, ?, ?)").run(id, "lost@example.test", "fixture-hash");
+  const started = { status: "done" as const, websiteUrl: "https://example.com/", githubUrl: null };
+  responseStatus = 503;
+  await sendProjectSetup(id, started);
+  const saved = readProjectSetup(id);
+  responseStatus = 409;
+  const changed = await sendProjectSetup(id, { ...started, websiteUrl: "https://other.example.test/" });
+  assert.match(changed.ok ? "" : changed.error, /already started from https:\/\/example\.com\//);
+  assert.deepEqual(readProjectSetup(id), saved, "the details the board runs on are back");
+  responseStatus = 200;
+  assert.deepEqual(await retrySavedProjectSetup(id), {});
+  assert.equal(requests.at(-1)?.url, started.websiteUrl);
 });
 
 test("the one-link form starts a board directly for a GitHub repository", async () => {
