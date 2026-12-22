@@ -658,7 +658,7 @@ Know these gaps before reading a chart:
 - **An app's settings and domains.** Saving them has no event.
 - **AI usage of deleted sessions.** When deleting some lowers a model's total, that day has no `ai_usage_daily` for the model.
 - **An incident that stops OMA itself** may not get out before the process ends.
-- **Browsers with Do Not Track on, known bots, and test runs** send nothing.
+- **Browsers with Do Not Track on, known bots, and test runs** send nothing. Global Privacy Control doesn't count as Do Not Track.
 - **Events that can't be delivered** are dropped by the CLI, the agent and the Console's server. They don't retry.
 
 ## Adding or changing an event

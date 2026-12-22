@@ -38,7 +38,7 @@ function start({ installId, environment, version }: ConsoleAnalytics): Promise<P
       disable_surveys: true,
       disable_external_dependency_loading: true,
       advanced_disable_flags: true,
-      respect_dnt: true,
+      respect_dnt: false, // PostHog's version also obeys Global Privacy Control, so ProductAnalytics checks Do Not Track itself
       before_send: scrubEvent,
     });
     posthog.register({ oma_surface: SURFACE, install_id: installId, oma_environment: environment, oma_version: version });
@@ -75,9 +75,11 @@ export function captureUsage(event: string, properties: Record<string, string | 
   void client?.then((posthog) => posthog.capture(event, properties)).catch(() => {});
 }
 
+/** Do Not Track keeps a browser out. Global Privacy Control doesn't: it asks a site not to sell or share personal data, which
+ * OMA never does, and browsers such as Brave send it for everyone. */
 export function ProductAnalytics({ analytics }: { analytics: ConsoleAnalytics | null }) {
   useEffect(() => {
-    if (analytics) void start(analytics).then((posthog) => { if (posthog.has_opted_out_capturing()) posthog.opt_in_capturing(); });
+    if (analytics && navigator.doNotTrack !== "1") void start(analytics).then((posthog) => { if (posthog.has_opted_out_capturing()) posthog.opt_in_capturing(); });
     else followAnalyticsChoice(false);
   }, [analytics]);
   return null;

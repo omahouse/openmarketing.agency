@@ -144,7 +144,8 @@ Running it:
 ## Check that events arrive
 
 - **Landing and docs:** open the site, accept the notice, click around; PostHog **Activity** shows `$pageview` with
-  `oma_surface = landing|docs` within a minute. `respect_dnt` means a browser with Do Not Track on sends nothing.
+  `oma_surface = landing|docs` within a minute. A browser with Do Not Track on sends nothing. Global Privacy Control, which
+  Brave sends for everyone, doesn't stop it, so `respect_dnt` stays off: PostHog's version obeys both.
 - **Installation:** on a stack, `oma analytics status` prints the installation ID. Start the stack, open the Console and
   sign in, then filter Activity by `install_id = <that ID>`: `stack_started`, `cli_command_ran`, `user_signed_in` and
   Console `$pageview` events appear as one person. Start a campaign for `campaign_started`.

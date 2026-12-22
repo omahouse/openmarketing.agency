@@ -89,7 +89,7 @@ test('the dev bridge and standalone CLI share the short operation lock, not the 
   await mkdir(lock, { mode: 0o700 });
   const before = await lstat(session);
   const cli = new URL('./project-cli-fixture.ts', import.meta.url).pathname;
-  const set = Bun.spawnSync([process.execPath, cli, 'console', 'domain', 'set', newUrl], { cwd: dir, env: { PATH: dir } });
+  const set = Bun.spawnSync([process.execPath, cli, 'console', 'domain', 'set', newUrl], { cwd: dir, env: { PATH: dir, NODE_ENV: 'test' } });
   expect(set.exitCode).toBe(1);
   expect(set.stderr.toString()).toContain('retry');
   expect(await readFile(file, 'utf8')).toBe(original);

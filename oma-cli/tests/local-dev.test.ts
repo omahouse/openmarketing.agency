@@ -58,7 +58,7 @@ async function withControl(cwd: string, reply: (request: string) => string, use:
 function spawnStart(cwd: string, command: 'dev' | 'dev-start') {
   // An isolated PATH prevents a mistaken duplicate start from reaching any real Docker daemon.
   const args = command === 'dev' ? ['dev', join(cwd, 'oma-console')] : [command];
-  return Bun.spawn([process.execPath, cli, ...args], { cwd, env: { PATH: cwd }, stderr: 'pipe', stdout: 'ignore' });
+  return Bun.spawn([process.execPath, cli, ...args], { cwd, env: { PATH: cwd, NODE_ENV: 'test' }, stderr: 'pipe', stdout: 'ignore' });
 }
 
 async function start(cwd: string, command: 'dev' | 'dev-start') {
