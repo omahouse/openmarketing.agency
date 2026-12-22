@@ -94,22 +94,6 @@
 .apx-viewall small { overflow: hidden; color: #9aa3aa; font-size: 11.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .apx-viewall:hover { text-decoration: underline; text-underline-offset: 2px; }
 .apx-viewall:focus-visible { outline: 2px solid #276392; outline-offset: 2px; border-radius: 4px; }
-/* The first files a task hands over, each a download, and "+N" for the rest in its open view. */
-.apx-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.apx-files a {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; box-sizing: border-box; padding: 3px 9px 3px 3px; border: 1px solid #ece9e4; border-radius: 9px;
-  background: #fff; color: #14232e; font-size: 12px; font-weight: 600; text-decoration: none;
-}
-.apx-files a:hover { border-color: #d6d1c7; background: #f7f5f1; }
-.apx-files img { flex: none; width: 24px; height: 24px; border-radius: 6px; background: #f4f2ee; object-fit: cover; }
-.apx-files a > svg:first-child { flex: none; margin-left: 5px; color: #6b7680; }
-.apx-files span { min-width: 0; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.apx-files a > svg:last-child { flex: none; color: var(--ds-link); }
-.apx-files-more {
-  min-width: 32px; height: 32px; box-sizing: border-box; padding: 0 10px; border: 1px solid #ece9e4; border-radius: 9px; background: #f7f5f1;
-  color: #45515c; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
-}
-.apx-files-more:hover { border-color: #d6d1c7; background: #efece6; color: #14232e; }
 /* Answering a task on its card: one box, the replies offered as small chips over a borderless field and a send button. */
 .apx-answer { display: flex; flex-direction: column; gap: 8px; }
 .apx-answer > .ds-problem { margin: 0; font-size: 12px; }

@@ -42,7 +42,7 @@ const { ApprovalQueue } = require("../app/(console)/(workspace)/approvals/approv
 const { DraftEditor } = require("../components/draft-editor.tsx") as typeof import("../components/draft-editor");
 const { CampaignOverviewPanel } = require("../components/campaign-overview.tsx") as typeof import("../components/campaign-overview");
 const { videoShape } = require("../components/native/parts.tsx") as typeof import("../components/native/parts");
-const { cardFiles, hiddenParts, kitText, previewTexts } = require("../app/(console)/(workspace)/approvals/task-previews.tsx") as
+const { hiddenParts, kitText, previewTexts } = require("../app/(console)/(workspace)/approvals/task-previews.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/task-previews");
 const { clipsOnCard } = require("../app/(console)/(workspace)/approvals/post-card.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/post-card");
@@ -109,8 +109,7 @@ test("a blocked task's card reads its words as its review does, offers the files
   assert.doesNotMatch(card, /\*\*|\]\(/, "no raw Markdown left");
   assert.match(card, /<button type="button" class="apx-viewall"><svg[^]*?<\/svg>View all<small>2 files<\/small><\/button>/,
     "View all says what else the open view holds");
-  assert.match(card, /<ul class="apx-files" aria-label="Files to download"><li><a href="\/api\/previews\/launch\/launch-kit\/2\/hero\.png" download="hero\.png"/);
-  assert.match(card, /download="film\.mp4"/, "every file it hands over, pictures and others");
+  assert.doesNotMatch(card, /apx-files|download="/, "no downloads on the card: they're in its open view");
   assert.match(card, /<form class="bqf" data-compact="true">[^]*?The files it asks for[^]*?Add files/, "an upload box right on the card");
   assert.doesNotMatch(card, />(Answer|Open)<\/button>/, "the answer box is the action: no button opens a sheet to answer in");
 });
@@ -139,9 +138,7 @@ test("a task's card shows the start of long words, three files and +N, and View 
   const card = board.match(/<article class="apx-card"[^]*?<\/article>/)?.[0] ?? "";
   assert.match(card, /class="apx-brief" data-clip="true"/, "long words fade out on the card");
   assert.match(card, />View all<small>Profile kit · 4 files<\/small>/);
-  assert.equal(card.match(/<li><a href=/g)?.length, cardFiles, "only the first files, so the card stays short");
-  assert.match(card, /download="product-hunt-profile\.txt"[^]*?download="logo-512\.png"[^]*?download="slide-01\.png"[^]*?aria-label="See all 5 files">\+2<\/button>/,
-    "the kit's words first, then its pictures, and +N for the rest");
+  assert.doesNotMatch(card, /download="|apx-files/, "the card says what's there; the files download in its open view");
   // A step the person does themselves ends "reply here": "Done" is one click, beside "Skip it".
   assert.match(card, /aria-label="Quick replies"><button type="button" class="apx-choice" data-quick="">Done<\/button><button type="button" class="apx-choice" data-quick="">Skip it<\/button>/);
   assert.match(card, /placeholder="Or type your own answer…"/);

@@ -28,7 +28,7 @@ import { platformName, sentListing } from "@/lib/publication-labels";
 import { approvedLine, approvesOnCard, blockedLine, cardState, cardWhen, fixLabel, isSubmission, type Row } from "./queue";
 import { canDelete, DeletePublication } from "./delete-publication";
 import { answersOnCard, TaskAnswer } from "./task-answer";
-import { CardDownloads, CardMore } from "./task-previews";
+import { CardMore } from "./task-previews";
 
 const stateWords = { approval: "Needs approval", blocked: "Needs you", ready: "Ready to post", linked: "" } as const;
 const statusWords: Partial<Record<string, string>> = { approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out" };
@@ -117,7 +117,6 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
       body={row.type === "task" ? <div className="apx-task"><h3>{row.task.title}</h3></div> : <PostBody item={preview!.shown} />}
       note={note} extra={row.type === "task" && <>
         <CardMore task={row.task} clipped={clipped} onOpen={onOpen} />
-        <CardDownloads task={row.task} onOpen={onOpen} />
         <TaskAnswer task={row.task} onDone={onDone} /></>}
       when={when} error={error || deleteError}
       buttons={<>
