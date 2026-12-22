@@ -15,6 +15,17 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: [...devOrigins],
   // Emits .next/standalone for a minimal container image (see Dockerfile).
   output: "standalone",
+  headers() {
+    // Another site, or an app on a subdomain next to the Console's, must not show these pages in a frame and trick the
+    // owner into clicking. Files agents publish (`/static`) may be embedded; previews and API files bring their own policy.
+    return [{
+      source: "/((?!api/|static/|preview-files/|mcp$).*)",
+      headers: [
+        { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      ],
+    }];
+  },
   redirects() {
     return [
       { source: "/playbooks/:id", destination: "/campaigns/:id", permanent: true },
