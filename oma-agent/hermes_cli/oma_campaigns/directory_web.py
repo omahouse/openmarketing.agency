@@ -182,8 +182,8 @@ SENDING_SERVICES = {
 # (noreply@<project>.firebaseapp.com), signed with the service's DKIM key, and link back to that host.
 AUTH_SERVICES = {"firebaseapp.com"}
 # Mail hosts that write their checks under another domain than the one people connect to.
-_STAMPS_AS = {"fastmail.com": "messagingengine.com", "zoho.com": "zohomail.com", "zoho.eu": "zohomail.eu",
-              "zoho.in": "zohomail.in", "me.com": "icloud.com", "aol.com": "yahoo.com"}
+_STAMPS_AS = {"gmail.com": "google.com", "googlemail.com": "google.com", "fastmail.com": "messagingengine.com",
+              "zoho.com": "zohomail.com", "zoho.eu": "zohomail.eu", "zoho.in": "zohomail.in", "me.com": "icloud.com", "aol.com": "yahoo.com"}
 # Microsoft leaves its name out of the checks it writes on every message.
 _UNNAMED_STAMPS = {"office365.com", "outlook.com"}
 _MISMATCH_LIMIT = 3

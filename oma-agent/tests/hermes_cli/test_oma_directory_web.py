@@ -197,6 +197,8 @@ DELIVERED = "from mail.sender.example (mail.sender.example [192.0.2.1]) by {} wi
     # The receiving server's own name: the IMAP host's domain, a known alias, or the server that delivered the mail.
     ("imap.example.net", [f"mx.example.net; {PASS}"], [], {}, True),
     ("imap.fastmail.com", [f"mx6.messagingengine.com; {PASS}"], [], {}, True),
+    ("imap.gmail.com", [f"mx.google.com; {PASS}"], ["2002:a05:7300:8c1e:b0:2a4:5d1c:1f0a"], {}, True),
+    ("imap.gmail.com", [f"mx.evil.example; {PASS}"], ["2002:a05:7300:8c1e:b0:2a4:5d1c:1f0a"], {}, False),
     ("imappro.zoho.com", [f"mx.zohomail.com; {PASS}"], [], {}, True),
     ("mail.shop.example", [f"cp7.hosting.example; {PASS}"], ["cp7.hosting.example"], {}, True),
     ("outlook.office365.com", [f"spf=pass smtp.mailfrom=dodopayments.com; {PASS}"], [], {}, True),
