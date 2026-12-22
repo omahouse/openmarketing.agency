@@ -13,9 +13,11 @@ from pathlib import Path
 
 from . import brand as brands
 from . import photos as pictures
+from .storyboard import Mistakes, nearest
 
 KIT = Path(__file__).resolve().parents[2] / "kit"
 FPS = 30
+CLIP_TAIL = 12  # frames a clip runs on under the next scene; more than TURN in kit/src/timing.mjs
 TURN_LEAD = 5  # frames a scene starts before its beat; LEAD in kit/src/timing.mjs
 TURNS = ("slab", "push", "iris", "lift")
 CUT_OUT = "1.31.1"  # onnxruntime-node (MIT)
@@ -163,17 +165,104 @@ def plan(board, brand, photos, beat):
         sets = []
         for p in kinds:
             sets.append(brands.choose_set(brand, p.color if p.cut else p.ground, used + [x["wall"] for x in sets], s.set if not sets else "", s.type == "float"))
+        if s.type == "clip":
+            sets.append(brands.choose_set(brand, brand.accent, used, s.set))
         one = brands.choose_set(brand, kinds[0].color, used + [x["wall"] for x in sets], s.set) if s.type == "bands" else sets[0]
         used.append(one["wall"])
         scenes.append({
             "type": s.type, "from": starts[i], "frames": (starts[i + 1] if i + 1 < len(starts) else total) - starts[i], "words": s.words, "more": s.more or None,
-            "labels": s.labels or None, "action": s.action or None, "number": s.number or None, "set": one, "sets": sets, "first": i == 0,
+            "labels": s.labels or None, "action": s.action or None, "number": s.number or None, "clip": f"clips/{i}" if s.clip else None, "set": one, "sets": sets, "first": i == 0,
             "last": i == len(board.scenes) - 1, "seed": i, "turn": TURNS[i % len(TURNS)],
             "photos": [{"name": p.name, "dir": f"photos/{n}", "cut": p.cut, "color": p.color, "ground": p.ground, "width": p.width, "height": p.height,
                         "box": p.box, "cut_width": p.cut_width, "cut_height": p.cut_height, "parts": p.parts} for n, p in zip(s.photos, kinds)],
         })
     return {"width": shape.width, "height": shape.height, "fps": FPS, "beat": beat * FPS, "frames": total, "scenes": scenes,
             "brand": {"name": brand.name, "url": brand.url, "ink": brand.ink, "paper": brand.paper, "accent": brand.accent, "font": "BrandFont"}}
+
+
+def find_clip(name, folder, brand):
+    """The file a storyboard means: one of the brand's videos by name, else a path."""
+    if name in brand.videos:
+        return brand.videos[name]
+    path = Path(name).expanduser()
+    return path if path.is_absolute() else folder / path
+
+
+def look_at(path):
+    """A clip's length in seconds, and whether it is HDR, as many phones film."""
+    said = json.loads(run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "format=duration:stream=color_transfer", "-of", "json", path],
+                          what="reading a clip"))
+    return float(said["format"]["duration"]), (said["streams"] or [{}])[0].get("color_transfer") in ("arib-std-b67", "smpte2084")
+
+
+def check_clips(board, folder, brand):
+    """Sets every clip's whole path. Mistakes when one is missing or too short, or nobody can say where it is from."""
+    wrong = []
+    for n, s in enumerate(board.scenes, 1):
+        if s.type != "clip":
+            continue
+        path, where = find_clip(s.clip, folder, brand), f"scene {n} (clip)"
+        if not path.is_file():
+            wrong.append(f"{where}: there is no file at {path}.{nearest(s.clip, brand.videos)}")
+            continue
+        s.clip = str(path)
+        length, hdr = look_at(path)
+        if s.start + s.seconds > length:
+            wrong.append(f"{where}: {path.name} is {length:.1f} s long; it can't show {s.seconds:g} s from second {s.start:g}.")
+        if path not in brand.videos.values() and clip_record(path) is None:
+            wrong.append(f"{where}: nobody can say where {path.name} is from. Put the brand's own clips in {brand.folder / 'videos'}. "
+                         "Fetch stock clips with cinetic's assets.mjs get, which writes licences.json.")
+        if hdr and "zscale" not in run(["ffmpeg", "-hide_banner", "-filters"]):
+            wrong.append(f"{where}: {path.name} is HDR, and this machine's ffmpeg can't turn it into normal colours. Export it as SDR.")
+    if wrong:
+        raise Mistakes(wrong)
+
+
+def clip_record(path):
+    """What cinetic's assets.mjs wrote down about a stock clip: its source, page and licence."""
+    for up in list(path.parents)[:4]:
+        for file in (up / "licences.json", up / "assets" / "licences.json"):
+            if file.is_file():
+                for row in json.loads(file.read_text(encoding="utf-8")).get("items", []):
+                    if Path(row.get("file") or "").name == path.name:
+                        return row
+    return None
+
+
+def clip_filter(path):
+    """Phone HDR brought down to normal colours; nothing for any other clip. HDR puts normal white at 203 nits, its brightest light near 1000."""
+    return ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:desat=0:peak=4.93,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
+            if look_at(path)[1] else "")
+
+
+def clip_frames(scene, shape, out, count):
+    """The clip as one picture a frame, cut to the film's shape. Its last picture holds when it ends under the next scene."""
+    out.mkdir(parents=True)
+    w, h = shape
+    run(["ffmpeg", "-v", "error", "-ss", scene.start, "-i", scene.clip, "-an", "-vf",
+         f"{clip_filter(scene.clip)}fps={FPS},scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,"
+         f"crop={w}:{h}:(iw-ow)*{scene.focus}:(ih-oh)/2,setsar=1,tpad=stop_mode=clone:stop_duration=2",
+         "-frames:v", count, "-start_number", 0, "-q:v", 2, out / "%04d.jpg"], what="reading a clip")
+
+
+def clip_sheet(files, out, job):
+    """One row a clip: eight moments, each with its second, so a scene's `start` can be read off."""
+    from PIL import Image, ImageDraw, ImageFont
+    w, h, top = 300, 300, 26
+    sheet = Image.new("RGB", (8 * w, len(files) * (h + 2 * top)), "white")
+    draw, font = ImageDraw.Draw(sheet), ImageFont.load_default(18)
+    for row, path in enumerate(files):
+        length, _ = look_at(path)
+        y = row * (h + 2 * top)
+        draw.text((6, y + 3), f"{path.name}   {length:.1f} s", "black", font)
+        for i in range(8):
+            second = round(length * (i + 0.5) / 8, 1)
+            shot = job / f"{row}-{i}.jpg"
+            run(["ffmpeg", "-v", "error", "-ss", second, "-i", path, "-frames:v", 1, "-vf", f"{clip_filter(path)}scale={w - 6}:{h}:force_original_aspect_ratio=decrease", shot],
+                what="reading a clip")
+            sheet.paste(Image.open(shot), (i * w + 3, y + 2 * top))
+            draw.text((i * w + 6, y + top + 2), f"{second:g} s", "black", font)
+    sheet.save(out, quality=88)
 
 
 def stage(home, film, brand, photos, job):

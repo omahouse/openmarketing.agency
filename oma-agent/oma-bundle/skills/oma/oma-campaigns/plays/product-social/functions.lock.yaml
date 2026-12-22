@@ -5,6 +5,6 @@
 # comment-reply answers in a founder's voice and gives prices in public; weekly-review reads founder-posts metrics;
 # brand-look serves the tutorial kit (social-video reads the brand record itself).
 play: product-social
-play_version: 1
+play_version: 2
 functions:
-  social-video: 1
+  social-video: 2

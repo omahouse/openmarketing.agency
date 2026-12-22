@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 PICTURES = (".webp", ".png", ".jpg", ".jpeg")
+VIDEOS = (".mp4", ".mov", ".m4v", ".webm")
 FONTS = (".woff2", ".woff", ".ttf", ".otf")
 NOT_A_SET = re.compile(r"danger|error|warning|success|line|border|muted|ink|text", re.I)  # colours with another job
 WANT_TEXT = 4.5  # contrast of the words against their set
@@ -27,6 +28,7 @@ class Brand:
     font: Path | None = None
     mark: Path | None = None
     sets: dict = field(default_factory=dict)  # the colours a set may have
+    videos: dict = field(default_factory=dict)  # name -> file, its own footage
 
 
 def rgb(color):
@@ -144,8 +146,9 @@ def load(folder):
     named = [v for k, v in colors.items() if re.search(r"accent|primary|brand", k, re.I)]
     free = [v for k, v in colors.items() if not NOT_A_SET.search(k)]
     accent = named[0] if named else max(free or ["#ffb703"], key=saturation)
+    videos = {p.stem: p for p in sorted((folder / "videos").glob("*")) if p.suffix.lower() in VIDEOS}
     return Brand(folder, str(record.get("name") or folder.name), site, colors, ink, lightest if light(lightest) > 0.8 else "#ffffff",
-                 accent, {p.stem: p for p in photos}, display_font(folder, record), mark_of(folder, record), set_colors(colors, accent, ink))
+                 accent, {p.stem: p for p in photos}, display_font(folder, record), mark_of(folder, record), set_colors(colors, accent, ink), videos)
 
 
 def set_colors(colors, accent, ink):

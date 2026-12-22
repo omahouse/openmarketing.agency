@@ -46,6 +46,7 @@ KINDS = {
     "duo": Kind("two products come in from opposite edges and fill the frame", "a pair, two ranges", (2, 2)),
     "pile": Kind("products drop in and pile up until the frame is full", "the whole range, plenty", (1, 6), more=0, seconds=(2.4, 5.0)),
     "photo": Kind("a whole photo fills the frame, its layers moving apart", "people, places, the product in use", cut=False),
+    "clip": Kind("real footage fills the frame", "somebody using the product, life around it", (0, 0), cut=False),
     "snap": Kind("the small parts on the product fly in and snap on one by one", "charms, buttons, add-ons", seconds=(2.4, 6.0)),
     "word": Kind("one huge word, the product passing behind and in front of it", "the one word to remember", words=11, more=30),
     "split": Kind("two halves, each growing in turn", "this or that, before choosing", (2, 2), words=26, more=0, labels="must",
@@ -67,7 +68,7 @@ ON_SCREEN_TWICE = 2  # a scene type may come back this often in a short video (3
 
 
 def fields_of(kind):
-    out = ["type", "photo", "words"]
+    out = ["type", *(["clip", "start", "focus"] if kind == "clip" else ["photo"]), "words"]
     if KINDS[kind].more:
         out.append("more")
     if KINDS[kind].labels:
@@ -88,6 +89,9 @@ class Scene:
     action: str = ""
     number: int = 0
     set: str = ""
+    clip: str = ""  # one of the brand's videos by name, or a video file, beside the storyboard or with its whole path
+    start: float = 0.0  # where in the clip the scene begins, in seconds
+    focus: float = 0.5  # which part stays in a narrower frame: 0 its left edge, 1 its right edge
 
 
 @dataclass
@@ -178,13 +182,15 @@ class Checker:
         for name in raw:
             if name not in fields:
                 self.wrong.append(f'{where}: "{name}" is not a field here.{nearest(name, fields)} Use only: {", ".join(fields)}.')
-        photos = self.photo_list(where, raw.get("photo"), rule)
+        photos = [] if kind == "clip" else self.photo_list(where, raw.get("photo"), rule)
         wide = 1 if fmt.width < fmt.height else 1.25  # a wide frame has room for a few more letters
         words = self.text(where, "words", raw.get("words"), round(rule.words * wide) if kind != "word" else rule.words, needed=True)
         more = self.text(where, "more", raw.get("more"), round(rule.more * wide)) if rule.more else ""
         scene = Scene(kind, photos, words, 0.0, more, self.labels(where, raw.get("labels"), rule, len(photos)))
         if kind == "step":
             self.step(where, raw, scene)
+        if kind == "clip":
+            self.clip(where, raw, scene)
         self.seconds(where, raw.get("seconds"), rule, scene)
         scene.set = self.set_name(where, raw.get("set"))
         return scene
@@ -238,6 +244,18 @@ class Checker:
         else:
             scene.number = number or 0
 
+    def clip(self, where, raw, scene):
+        if not isinstance(raw.get("clip"), str) or not raw["clip"].strip():
+            self.wrong.append(f'{where}: "clip" is missing. Give the name of one of the brand\'s videos, or the path of a video file.')
+            return
+        scene.clip = raw["clip"].strip()
+        for name, high, says in (("start", 3600, "the second of the clip where the scene begins"), ("focus", 1, "from 0 (left) to 1 (right)")):
+            value = raw.get(name, getattr(scene, name))
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= high:
+                self.wrong.append(f'{where}: "{name}" is {says}, a number without quotes.')
+            else:
+                setattr(scene, name, float(value))
+
     def seconds(self, where, value, rule, scene):
         low, high = rule.seconds
         if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -270,7 +288,7 @@ class Checker:
         for i in range(1, len(types)):
             if types[i] == types[i - 1]:
                 self.wrong.append(f'scenes {i} and {i + 1} are both "{types[i]}". Put another type between them, or change one.')
-        for kind in sorted(set(types) - {"step"}):
+        for kind in sorted(set(types) - {"step", "clip"}):  # every second scene may be a clip
             limit = ON_SCREEN_TWICE + long
             if types.count(kind) > limit:
                 self.wrong.append(f'"{kind}" is used {types.count(kind)} times, at most {limit}. Change some to types you have not used.')
@@ -279,7 +297,7 @@ class Checker:
         if len(set(types)) < min(fmt.types, len(KINDS)):
             unused = [k for k in KINDS if k not in types]
             self.wrong.append(f"Only {len(set(types))} different scene types, at least {fmt.types}. Not used yet: {', '.join(unused)}.")
-        shown = {p for s in scenes for p in s.photos}
+        shown = {p for s in scenes for p in s.photos or [s.clip]}
         want = min(fmt.photos, len(self.photos))
         if len(shown) < want:
             unused = [p for p in self.photos if p not in shown]
