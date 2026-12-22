@@ -19,6 +19,7 @@ import { draftAboutPrefix, draftThreadId } from "../lib/draft-chat";
 import { draftHeadline, shapeLabel } from "../lib/draft-identity";
 import type { CampaignPublication } from "../lib/server/agent-publications";
 import type { BlockedTask } from "../lib/server/blocked-tasks";
+import type { TaskPreview } from "../lib/server/task-previews";
 
 // The pages' server actions need a request, and these tests render without one.
 const require = createRequire(import.meta.url);
@@ -41,6 +42,8 @@ const { ApprovalQueue } = require("../app/(console)/(workspace)/approvals/approv
 const { DraftEditor } = require("../components/draft-editor.tsx") as typeof import("../components/draft-editor");
 const { CampaignOverviewPanel } = require("../components/campaign-overview.tsx") as typeof import("../components/campaign-overview");
 const { videoShape } = require("../components/native/parts.tsx") as typeof import("../components/native/parts");
+const { TaskFull, kitText, previewTexts } = require("../app/(console)/(workspace)/approvals/task-previews.tsx") as
+  typeof import("../app/(console)/(workspace)/approvals/task-previews");
 
 /** The panes refresh the page after an action, so they render inside the app router. */
 function render(element: ReactElement) {
@@ -101,9 +104,36 @@ test("a blocked task's card reads its words as its review does, offers the files
   assert.match(card, /<a href="https:\/\/example\.com\/p\/1"[^>]*>the post<\/a>/);
   assert.match(card, /<strong>Unapprove<\/strong>/);
   assert.doesNotMatch(card, /\*\*|\]\(/, "no raw Markdown left");
-  assert.match(card, /<ul class="apx-files" aria-label="Files to download"><li><a href="\/api\/previews\/launch\/launch-kit\/2\/hero\.png" download="hero\.png"/);
+  assert.match(card, /<ul class="apx-files" aria-label="Files to download"><li><button type="button" class="apx-files-open"><svg[^]*?<\/svg><span>View in full<\/span><\/button><\/li><li><a href="\/api\/previews\/launch\/launch-kit\/2\/hero\.png" download="hero\.png"/);
   assert.match(card, /download="film\.mp4"/, "every file it hands over, pictures and others");
   assert.match(card, /<form class="bqf" data-compact="true">[^]*?The files it asks for[^]*?Add files/, "an upload box right on the card");
+});
+
+test("a blocked task's card downloads its kit's words as text and opens everything it asks in a dialog", () => {
+  const kit: TaskPreview = { campaign: "launch", name: "product-hunt-profile", title: "Product Hunt profile", version: 1,
+    open: "/previews/launch/product-hunt-profile?version=1", pictures: [], files: [],
+    kit: [{ platform: "product-hunt", account: "useadlume", where: "Your profile → Edit", url: "https://www.producthunt.com/@useadlume",
+      fields: [{ label: "Headline", value: "Building Adlume" }, { label: "About", value: "I build Adlume, & more." }],
+      avatar: { name: "logo-512.png", url: "/api/previews/launch/product-hunt-profile/1/logo-512.png" } }] };
+  assert.equal(kitText(kit), "Profile kit\n\nProduct Hunt · useadlume\n\nYour profile → Edit\n\nhttps://www.producthunt.com/@useadlume"
+    + "\n\nHeadline:\nBuilding Adlume\n\nAbout:\nI build Adlume, & more.\n");
+  const [text] = previewTexts([kit]);
+  assert.equal(text.name, "product-hunt-profile.txt");
+  assert.equal(decodeURIComponent(text.url.replace("data:text/plain;charset=utf-8,", "")), kitText(kit));
+
+  const task: BlockedTask = { ...blockedTask("t7", "2035-01-01T06:00:00+00:00", []), title: "Set up your Product Hunt profile",
+    summary: "Set up your profile with the images in the kit.", previews: [kit] };
+  const board = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } }));
+  const card = board.match(/<article class="apx-card"[^]*?<\/article>/)?.[0] ?? "";
+  assert.match(card, /<span>View all text<\/span>[^]*?download="product-hunt-profile\.txt"[^]*?download="logo-512\.png"/,
+    "the kit's words first, then its pictures");
+
+  // What the dialog shows: the task's words in full, the kit's fields to copy and its pictures to download.
+  const full = render(createElement(TaskFull, { task }));
+  assert.match(full, /<b>WAITING ON YOU<\/b><div class="doc-prose"><p>Set up your profile with the images in the kit\.<\/p>/);
+  assert.deepEqual([...full.matchAll(/<dd>([^<]*)<\/dd>/g)].map(([, value]) => value), ["Building Adlume", "I build Adlume, &amp; more."]);
+  assert.match(full, /aria-label="Copy Product Hunt headline"/);
+  assert.match(full, /download="logo-512\.png"/);
 });
 
 test("puts blockers on the board as red cards, oldest first, and answers a task with the answers its agent offered", () => {

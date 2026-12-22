@@ -103,7 +103,7 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
       status={status} statusState={asked && state === "approval" ? "asked" : state}
       body={row.type === "task" ? <div className="apx-task"><h3>{row.task.title}</h3></div> : <PostBody item={preview!.shown} />}
       note={note} extra={row.type === "task" && <>
-        {row.task.previews?.length ? <CardDownloads previews={row.task.previews} /> : null}
+        <CardDownloads task={row.task} />
         <TaskAnswer task={row.task} onDone={onDone} /></>}
       when={when} error={error || deleteError}
       buttons={<>
