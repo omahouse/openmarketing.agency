@@ -223,6 +223,11 @@ test("Settings manages keys for the signed-in owner only, same-origin", async ()
   assert.equal(blank.status, 422);
   const badExpiry = await mcpKeysResponse(new Request(url, { method: "POST", headers, body: JSON.stringify({ name: "Cursor", expiresInDays: 45 }) }), owner);
   assert.equal(badExpiry.status, 422);
+  const before = listMcpApiKeys((await owner())!.id).length;
+  const sessions = [await owner(), null]; // The password changed while the request was still arriving.
+  const late = await mcpKeysResponse(new Request(url, { method: "POST", headers, body: JSON.stringify({ name: "Late" }) }), async () => sessions.shift() ?? null);
+  assert.equal(late.status, 401);
+  assert.equal(listMcpApiKeys((await owner())!.id).length, before);
   const created = await mcpKeysResponse(new Request(url, { method: "POST", headers, body: JSON.stringify({ name: "Cursor", scopes: ["oma:read"], expiresInDays: 90 }) }), owner);
   assert.equal(created.status, 201);
   const body = await created.json() as { key: string; record: { id: string; scopes: string[]; expiresAt: string | null }; endpoint: string };

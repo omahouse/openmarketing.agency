@@ -33,6 +33,8 @@ export async function mcpKeysResponse(request: Request, getOwner: () => Promise<
     if (request.method === "POST") {
       if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) return json({ error: "Expected a JSON request." }, 415);
       const body = await readJson(request, 2048) as { name?: unknown; scopes?: unknown; expiresInDays?: unknown } | null;
+      // The password may have changed while the body arrived, which ended this session and revoked every key.
+      if ((await getOwner())?.id !== owner.id) return json({ error: "Sign in to manage AI client keys." }, 401);
       const { key, record } = createMcpApiKey(owner.id, body ?? {});
       return json({ key, record, endpoint: mcpEndpointUrl(request) }, 201);
     }
