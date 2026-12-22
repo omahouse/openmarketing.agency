@@ -63,3 +63,14 @@ def test_a_killed_operation_does_not_block_the_next(config):
     with _install_lock(config):
         pass
     assert not lock_folder(config).exists()
+
+
+def test_a_lock_folder_that_cannot_be_removed_does_not_block_the_next(config):
+    stray = lock_folder(config) / "stray"
+    with pytest.raises(OSError):
+        with _install_lock(config):
+            stray.touch()
+    stray.unlink()
+    with _install_lock(config):
+        pass
+    assert not lock_folder(config).exists()

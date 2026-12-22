@@ -210,9 +210,11 @@ def _install_lock(config_path: Path):
         yield
     finally:
         # Older versions read the folder itself as the lock, so it must not outlive the operation.
-        with suppress(FileNotFoundError):
-            lock.rmdir()
-        os.close(fd)
+        try:
+            with suppress(FileNotFoundError):
+                lock.rmdir()
+        finally:
+            os.close(fd)
 
 
 def _archived_tombstone(board: str) -> bool:
