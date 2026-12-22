@@ -108,7 +108,7 @@ def test_a_published_post_is_done_with_its_link(campaign, monkeypatch):
     from hermes_cli.kanban_db_dispatch import dispatch_once
 
     with connect_closing(board=BOARD) as conn:
-        dispatch_once(conn, board=BOARD, spawn_fn=lambda *_: None)
+        dispatch_once(conn, board=BOARD, spawn_fn=lambda *_, **__: None)
     claim = publications.claim_publication(home, "demo", "demo__publisher", sent["id"], 1)
     assert [item["id"] for item in _state(home, source)["doing"] if item["source"] == "publication"] == [sent["id"]]
     publications.finish_publication(home, "demo", "demo__publisher", sent["id"], 1, claim["claim_token"],

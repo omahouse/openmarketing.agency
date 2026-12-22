@@ -253,7 +253,7 @@ def test_setup_cards_follow_the_connected_tools(home):
     # Watcher setup never starves the campaign's own work: a card queued later still runs first.
     with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=BOARD) as conn:
         research = kb.create_task(conn, board=BOARD, assignee="news__orchestrator", title="Research the buyers")
-        assert [row["id"] for row in _lane_rows(conn, "ready")][0] == research  # Dispatch order.
+        assert next(row["id"] for row in _lane_rows(conn, "ready")) == research  # Dispatch order.
         assert {task.priority for task in kb.list_tasks(conn) if task.id != research} == {watchers.SETUP_PRIORITY}
 
     watchers.skip_watcher(home, "news", "listmonk", "Newsletters have no inbound messages.")
@@ -395,5 +395,5 @@ def test_a_second_campaign_joins_the_open_wallet_card(home, inbox):
     assert watchers.wallet_link(["Instant wallet is empty. Add credits here: https://dashboard.composio.dev/~/or"]) == \
         watchers.COMPOSIO_DASHBOARD
     assert watchers.ask_for_wallet(home, radio, config, ["reddit"], [WALLET]) == first
-    [(card, comments)] = _wallet_cards(home)
+    [(_card, comments)] = _wallet_cards(home)
     assert [comment.body for comment in comments] == ["Also paused: Radio show's activity checks on reddit."]

@@ -43,7 +43,7 @@ from hermes_cli.oma_campaigns.source import (
 from hermes_cli.profile_provision import ProfileCreateRequest, provision_profile
 from hermes_cli.profiles import get_profile_dir, profile_exists
 from hermes_constants import get_hermes_home
-from toolsets import resolve_toolset
+from tools.toolsets import resolve_toolset
 from tools.skills_sync import bundled_skill_names, sync_skills
 from utils.files import atomic_write_text
 

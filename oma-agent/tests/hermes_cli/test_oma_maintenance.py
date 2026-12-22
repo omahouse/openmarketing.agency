@@ -387,7 +387,7 @@ def test_host_gate_holds_the_exact_live_kanban_run_until_dispatch(running_case, 
 def recovery_terminal(installation, running_case, monkeypatch):
     from agent.delegation_context import RECOVERY_TICKET_ENV
     from gateway.session_managed_worker import _worker_env
-    from tools.environments import local
+    from terminal_backends import local
 
     profile = installation / "profiles" / "maintenance"
     monkeypatch.setenv("HOME", str(installation))

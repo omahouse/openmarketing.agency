@@ -60,7 +60,7 @@ def valid_console_url(value: object) -> str:
         return ""
     try:
         url = urlsplit(value)
-        url.port  # Reject invalid ports rather than emitting an unusable link.
+        _ = url.port  # Reject invalid ports rather than emitting an unusable link.
     except ValueError:
         return ""
     supported = url.scheme == "https" or (url.scheme == "http" and url.hostname in {"127.0.0.1", "localhost", "::1"})

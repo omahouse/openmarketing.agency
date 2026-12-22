@@ -63,7 +63,7 @@ def test_a_teammate_block_queues_one_triage_that_later_blocks_join(campaign):
             assert [event.payload for event in queued] == [{"triage": triage.id}]
 
         spawned = []
-        dispatch_once(conn, board=BOARD, spawn_fn=lambda task, _: spawned.append(task.id))
+        dispatch_once(conn, board=BOARD, spawn_fn=lambda task, _, **__: spawned.append(task.id))
         assert spawned == [triage.id]
         third = _worker_blocks(conn, "Draft the newsletter")
         newer = [task for task in _triage_cards(conn) if task.id != triage.id]

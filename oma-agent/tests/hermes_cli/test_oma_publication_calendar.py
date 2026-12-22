@@ -55,7 +55,7 @@ def test_calendar_places_scheduled_published_and_legacy_unscheduled_publications
     sent = save(home)
     sent = publications.approve_publication(home, "demo", sent["id"], 1, "operator", schedule_version=sent["schedule_version"])
     with connect_closing(board="campaign-demo") as conn:  # the publisher claims from its running task
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
     claim = publications.claim_publication(home, "demo", PUBLISHER, sent["id"], 1)
     publications.finish_publication(home, "demo", PUBLISHER, sent["id"], 1, claim["claim_token"],
                                     {"provider_id": "x-1", "url": "https://x.com/demo/status/1",

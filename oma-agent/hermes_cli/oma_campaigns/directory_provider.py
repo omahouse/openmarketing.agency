@@ -46,7 +46,7 @@ def _call_router(home, tool, arguments):
     import httpx2
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
-    from tools.mcp_tool_errors import _make_mcp_body_cap_transport
+    from tools.mcp.errors import _make_mcp_body_cap_transport
     from hermes_cli.oma_workspace.server import composio_credentials
 
     router, key = composio_credentials(home / "oma")

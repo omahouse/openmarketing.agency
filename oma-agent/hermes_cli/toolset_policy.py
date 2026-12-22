@@ -27,8 +27,8 @@ def profile_enabled_toolsets(config: dict) -> list[str] | None:
 
 def _profile_tool_names(config: dict, selected: list[str]) -> set[str]:
     from agent.skill_utils import parse_config_string_list
-    from model_tools import _apply_toolset_selection
-    from tools.mcp_tool_common import mcp_server_enabled
+    from tools.toolsets import _apply_toolset_selection
+    from tools.mcp.models import mcp_server_enabled
     from tools.registry import registry
 
     tools: set[str] = set()
@@ -60,7 +60,7 @@ def restrict_profile_tool_names(tools: set[str]) -> set[str]:
 def profile_allows_toolset(name: str) -> bool:
     """Gate post-registry tool families (memory providers and context engines) too."""
     from hermes_cli.config import load_config_readonly
-    from toolsets import resolve_toolset
+    from tools.toolsets import resolve_toolset
 
     config = load_config_readonly()
     selected = profile_enabled_toolsets(config)
@@ -79,7 +79,7 @@ def resolve_profile_toolsets(config: dict, platform: str, selected: list[str]) -
     caller's document. Tool membership, not just labels, handles composite bundles.
     """
     from hermes_cli import tools_config as tc
-    from toolsets import resolve_toolset
+    from tools.toolsets import resolve_toolset
 
     if not selected:
         return set()

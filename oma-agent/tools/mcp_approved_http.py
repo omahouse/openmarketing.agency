@@ -10,7 +10,7 @@ import stat
 
 import anyio
 
-from tools.mcp_tool_errors import _make_mcp_body_cap_transport
+from tools.mcp.errors import _make_mcp_body_cap_transport
 
 POLICY_KEY = "oma_approved_endpoint"
 MAX_BODY = 1024 * 1024

@@ -15,7 +15,7 @@ SHIPPED = ("before-paused-create", "before-generated-assets", "before-public-fil
            "before-status-layout", "before-plain-words", "before-chat-layouts", "before-composio-files",
            "before-planned-edits", "before-owner-time-zone", "before-start-with-create",
            "before-campaign-comms", "before-overview", "before-console-only", "before-file-cards",
-           "before-pull-request-wording", "before-no-tasks-page")
+           "before-approval-wording", "before-no-tasks-page")
 
 
 @pytest.mark.parametrize("shipped", SHIPPED)

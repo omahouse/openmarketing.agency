@@ -234,7 +234,9 @@ def test_a_card_parked_until_a_time_wakes_at_that_time_and_not_before(kanban_hom
         assert kb.schedule_task(conn, untimed, reason="run next week")
         conn.execute("UPDATE tasks SET status = 'running' WHERE id = ?", (child,))
         assert kb.schedule_task(conn, child, reason="SCHEDULED_UNTIL=2026-12-18T08:10:00+00:00.")
-        parked = kb.list_events(conn, timed)[-1].created_at
+        assert kb.get_task(conn, timed).scheduled_until == 1797581400
+        parked = kb.list_events(conn, timed)[-1]
+        assert parked.payload["scheduled_until"] == 1797581400
 
         monkeypatch.setattr(kb.time, "time", lambda: 1797581399)  # 08:09:59Z
         kb.recompute_ready(conn)
@@ -243,14 +245,15 @@ def test_a_card_parked_until_a_time_wakes_at_that_time_and_not_before(kanban_hom
         monkeypatch.setattr(kb.time, "time", lambda: 1797581400)  # 08:10:00Z
         kb.recompute_ready(conn)
         assert kb.get_task(conn, timed).status == "ready"
+        assert kb.get_task(conn, timed).scheduled_until is None
         assert kb.get_task(conn, untimed).status == "scheduled"  # no time: an orchestrator unblocks it
         assert kb.get_task(conn, child).status == "todo"  # its parent is still open
-        assert any(e.kind == "schedule_due" for e in kb.list_events(conn, timed))
+        assert any(e.kind == "unblocked" and e.payload["deadline"] == 1797581400
+                   for e in kb.list_events(conn, timed))
 
-    # A time in the past still waits a minute, so a card cannot wake and park again in a loop.
-    assert kb.scheduled_until("SCHEDULED_UNTIL=2020-01-01T00:00:00Z", parked) == parked + kb.MIN_SCHEDULE_SECONDS
-    assert kb.scheduled_until("SCHEDULED_UNTIL=2026-12-18T08:10:00", 0) == 1797581400  # no zone means UTC
-    assert kb.scheduled_until("SCHEDULED_UNTIL=soon", 0) is None and kb.scheduled_until(None, 0) is None
+        # A marker that cannot be read refuses the park instead of leaving one nobody wakes.
+        with pytest.raises(ValueError):
+            kb.schedule_task(conn, untimed, reason="SCHEDULED_UNTIL=soon")
 
 
 def test_a_timed_park_stays_parked_while_its_campaign_is_paused(kanban_home, monkeypatch):
@@ -434,7 +437,8 @@ def test_rate_limit_exit_requeues_without_counting_failure(
         # The card says in plain words that it waits and retries by itself (the campaign page
         # shows this text); the respawn guard reads the run outcome, never this text.
         assert task.last_failure_error == kb.RATE_LIMITED_REQUEUE_ERROR
-        assert not _kbd._RESPAWN_BLOCKER_RE.search(task.last_failure_error)
+        from hermes_cli.kanban_db_respawn_guard import _RESPAWN_BLOCKER_RE
+        assert not _RESPAWN_BLOCKER_RE.search(task.last_failure_error)
 
         # A ``rate_limited`` run outcome was recorded (not ``crashed``).
         outcomes = [
@@ -646,11 +650,11 @@ def test_infrastructure_spawn_refusal_never_charges_the_card(
     never parks the card as a bare ``blocked``, the run is tagged
     ``infrastructure`` and the guard spaces the retries. A control spawn
     failure on the same card still counts."""
-    from tools import process_registry
+    from gateway import systemd_scope
 
-    monkeypatch.setattr(process_registry, "_is_supervised_gateway_process", lambda: True)
+    monkeypatch.setattr(systemd_scope, "_is_supervised_gateway_process", lambda: True)
     monkeypatch.setenv("INVOCATION_ID", "managed-gateway")
-    monkeypatch.setattr(process_registry, "_systemd_run_user_scope_available", lambda: False)
+    monkeypatch.setattr(systemd_scope, "_systemd_run_user_scope_available", lambda: False)
     monkeypatch.setenv("HERMES_KANBAN_RATE_LIMIT_COOLDOWN_SECONDS", "0")
 
     def spawn_via_real_boundary(task, workspace, board=None):
@@ -1726,7 +1730,7 @@ def test_resolve_hermes_argv_module_actually_runs():
 def test_default_spawn_pins_repo_root_on_module_worker_pythonpath(tmp_path, monkeypatch):
     """The dispatcher's worker must carry the import context of the install that spawned it.
 
-    The worker is always ``sys.executable -m hermes_cli.kanban_worker_client`` (it only submits
+    The worker is always ``sys.executable -P -m hermes_cli.kanban_worker_client`` (it only submits
     the claim to the profile owner), and the worker env scrub strips Hermes-owned PYTHONPATH
     entries, so a bare module child died on import and the board auto-blocked (#122299,
     #122487, #122500). The spawned env must put the running install's root first on
@@ -1766,11 +1770,9 @@ def test_default_spawn_pins_repo_root_on_module_worker_pythonpath(tmp_path, monk
         claim_expires=None, tenant=None, branch_name=None,
     )
 
-    for resolved in ([sys.executable, "-m", "hermes_cli.main"], ["/opt/hermes/bin/hermes"]):
-        monkeypatch.setattr(kbd, "_resolve_hermes_argv", lambda resolved=resolved: resolved)
-        kbd._default_spawn(task, str(tmp_path / "ws"))
-        assert captured["cmd"][-3:] == [sys.executable, "-m", "hermes_cli.kanban_worker_client"]
-        assert captured["env"]["PYTHONPATH"].split(os.pathsep)[0] == root
+    kbd._default_spawn(task, str(tmp_path / "ws"))
+    assert captured["cmd"][-4:] == [sys.executable, "-P", "-m", "hermes_cli.kanban_worker_client"]
+    assert captured["env"]["PYTHONPATH"].split(os.pathsep)[0] == root
 
 
 # ---------------------------------------------------------------------------

@@ -7,7 +7,7 @@ browser like a catalog entry.
 """
 
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 from functools import lru_cache
 from importlib.resources import files
 import json
@@ -97,7 +97,7 @@ def add_directory(url: str, *, name: str | None = None, submission_url: str | No
              "cost": cost, "domain_rating": domain_rating, "sign_in": [], "captcha": "Not checked",
              "account_requirements": [],
              "agent_api": None, "notes": notes or "", "added": True,
-             "evidence": {"checked_on": datetime.now(timezone.utc).date().isoformat(), "url": submit,
+             "evidence": {"checked_on": datetime.now(UTC).date().isoformat(), "url": submit,
                           "source": "added by a campaign"}}
     path = _added_path()
     path.parent.mkdir(parents=True, exist_ok=True)

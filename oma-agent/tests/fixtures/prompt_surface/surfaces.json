@@ -2,10 +2,10 @@
   "cli-code.claude": {
     "prompt_tokens": {
       "context": 134,
-      "stable": 2261,
+      "stable": 2267,
       "volatile": 613
     },
-    "tool_tokens": 9559,
+    "tool_tokens": 10407,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -13,6 +13,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -37,7 +38,7 @@
       "stable": 1656,
       "volatile": 613
     },
-    "tool_tokens": 9559,
+    "tool_tokens": 10407,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -45,6 +46,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -69,7 +71,7 @@
       "stable": 2078,
       "volatile": 612
     },
-    "tool_tokens": 9559,
+    "tool_tokens": 10407,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -77,6 +79,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -101,7 +104,7 @@
       "stable": 2851,
       "volatile": 609
     },
-    "tool_tokens": 9715,
+    "tool_tokens": 10487,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -109,6 +112,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -133,7 +137,7 @@
       "stable": 1656,
       "volatile": 613
     },
-    "tool_tokens": 9559,
+    "tool_tokens": 10407,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -141,6 +145,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -162,10 +167,10 @@
   "cron.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1643,
+      "stable": 1450,
       "volatile": 613
     },
-    "tool_tokens": 9559,
+    "tool_tokens": 10407,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -173,6 +178,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -194,10 +200,10 @@
   "desktop.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1926,
+      "stable": 1963,
       "volatile": 614
     },
-    "tool_tokens": 10215,
+    "tool_tokens": 11062,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -205,6 +211,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "react_to_message",
@@ -230,7 +237,7 @@
       "stable": 1777,
       "volatile": 614
     },
-    "tool_tokens": 9559,
+    "tool_tokens": 10407,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -238,6 +245,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",
@@ -262,7 +270,7 @@
       "stable": 1869,
       "volatile": 614
     },
-    "tool_tokens": 9559,
+    "tool_tokens": 10407,
     "tools": [
       "browser_cdp",
       "browser_dialog",
@@ -270,6 +278,7 @@
       "clarify",
       "delegate_task",
       "execute_code",
+      "manage_connections",
       "memory",
       "patch",
       "read_file",

@@ -167,6 +167,8 @@ def test_the_submitter_exits_host_storage_for_a_full_disk(monkeypatch, capsys, e
     async def refused(_params, _board_db):
         raise exc
 
+    # The worker adopts its run before it submits; the board itself isn't under test here.
+    monkeypatch.setattr(kanban_worker_client, "_register_worker", lambda _params, _board_db: True)
     monkeypatch.setattr(kanban_worker_client, "run", refused)
     assert kanban_worker_client.main() == rc
     assert f"{KANBAN_WORKER_EXIT_TRAILER}{rc}" in capsys.readouterr().err

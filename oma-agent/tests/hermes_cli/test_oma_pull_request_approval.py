@@ -59,7 +59,7 @@ def test_a_pull_request_waits_for_a_person_before_the_publisher_opens_it(bundle,
         assert card.assignee == PUBLISHER and card.title == f"Open pull request {saved['id']}"
         assert "never merge" in card.body and "Never push to the base branch" in card.body
         spawned = []
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda task, *_: spawned.append(task.id))
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda task, *_, **__: spawned.append(task.id))
         assert spawned == [approved["task_id"]]
     claim = publications.claim_publication(home, "demo", PUBLISHER, saved["id"], 1)
     receipt = {"provider_id": "42", "url": "https://github.com/acme/site/pull/42"}
@@ -88,7 +88,7 @@ def test_a_pull_request_waits_for_a_person_before_the_publisher_opens_it(bundle,
         assert kanban_db.unblock_task(conn, merge.id)
         spawned = []
         for _ in range(3):  # Completing the delivery card also queues the orchestrator's follow-up.
-            dispatch_once(conn, board="campaign-demo", spawn_fn=lambda task, *_: spawned.append(task.id))
+            dispatch_once(conn, board="campaign-demo", spawn_fn=lambda task, *_, **__: spawned.append(task.id))
         assert merge.id in spawned
 
 
