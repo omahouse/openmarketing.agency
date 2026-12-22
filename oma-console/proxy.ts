@@ -55,7 +55,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       // Sandboxed previews send no session cookie; their signed path token authorizes them.
       pathname.startsWith("/preview-files/") ||
       // Files agents publish for anyone with the link.
-      pathname.startsWith("/static/")) {
+      pathname.startsWith("/static/") ||
+      // Product analytics on its way to PostHog: sent before sign-in too, and never a page.
+      pathname === "/ingest" || pathname.startsWith("/ingest/")) {
     return NextResponse.next();
   }
 
@@ -92,7 +94,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   } else if (!authenticated && !isPublic(pathname) && pathname !== "/api/agent/activity"
       && pathname !== "/api/apps" && !pathname.startsWith("/api/apps/") && pathname !== "/api/external-mcps"
       && pathname !== "/api/settings/console-domain" && pathname !== "/api/settings/hosting"
-      && pathname !== "/api/settings/default-tools" && pathname !== "/api/settings/mcp-keys"
+      && pathname !== "/api/settings/default-tools" && pathname !== "/api/settings/mcp-keys" && pathname !== "/api/settings/analytics"
       && pathname !== "/api/incidents" && !pathname.startsWith("/api/incidents/") && pathname !== "/api/approvals/waiting") {
     // These endpoints return their own JSON 401 after checking the session.
     const loginUrl = new URL("/login", request.url);

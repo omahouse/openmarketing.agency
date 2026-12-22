@@ -7,6 +7,7 @@ import { planFiles, planRequest } from "@/lib/onboarding-attachments";
 import { requireAgentSetup } from "@/lib/server/agent-setup";
 import { workspaceId, WorkspaceRequestError } from "@/lib/server/agent-workspace";
 import { confirmOnboarding, requestOnboardingChanges, steerOnboardingChanges } from "@/lib/server/onboarding-progress";
+import { captureServerEvent } from "@/lib/server/product-analytics";
 import { readProjectSetup } from "@/lib/server/project-setup";
 
 export type ConfirmState = { error?: string; confirmed?: boolean };
@@ -33,6 +34,7 @@ export async function confirmPlan(_previous: ConfirmState, form: FormData): Prom
     console.error("Onboarding confirmation failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "Couldn’t confirm your plan. Try again." };
   }
+  void captureServerEvent("onboarding_plan_confirmed", { campaigns_left_out: leaveOut.length });
   // No revalidatePath here: an action that revalidates re-renders the page it was called from, and the plan page,
   // now past review, would redirect to Home mid-voyage. The screen opens Home itself once the boat lands, and Home
   // is rendered fresh on arrival.
@@ -56,6 +58,7 @@ export async function requestPlanChanges(_previous: ChangesState, form: FormData
     console.error("Plan change request failed", error instanceof Error ? error.name : "Unknown error");
     return { error: "Couldn’t send your changes. Try again." };
   }
+  void captureServerEvent("onboarding_plan_change_requested", { files: files.length });
   return { sent: text };
 }
 

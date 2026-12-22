@@ -19,6 +19,12 @@ const MAINTENANCE_ERRORS: Record<number, string> = {
   400: "The host rejected this Maintenance change.",
   404: "This host doesn’t support switching Maintenance here. Update the OMA host runtime or run oma maintenance enable|disable on the host.",
 };
+const ANALYTICS_PATH = "/analytics";
+const analyticsStatus = z.object({ enabled: z.boolean(), installId: z.uuid() });
+const ANALYTICS_ERRORS: Record<number, string> = {
+  400: "The host rejected this change to product analytics.",
+  404: "This host doesn’t support switching product analytics here. Update the OMA host runtime or run oma analytics enable|disable on the host.",
+};
 const hostingInputMode = z.enum(["local", "direct", "external", "tunnel", "managed-tunnel"]);
 const hostingMode = z.enum([...hostingInputMode.options, "public-http"]);
 const hostingFields = {
@@ -323,6 +329,37 @@ export async function maintenanceResponse(request: Request, session: () => Promi
   } catch (error) {
     if (error instanceof ApiError && error.status !== 503) return json({ error: error.detail }, error.status);
     return json({ error: "Maintenance settings are unavailable. Check that the OMA host app manager is running." }, 503);
+  }
+}
+
+/** The installation's product analytics setting; null when the host can’t say (an older host, or no host at all). */
+export async function readAnalytics(): Promise<z.infer<typeof analyticsStatus> | null> {
+  try { return await managerRequest(await appManager(), ANALYTICS_PATH, analyticsStatus, undefined, { errors: ANALYTICS_ERRORS, timeoutMs: 5_000 }); }
+  catch { return null; }
+}
+
+/** Settings → Privacy: reads and switches the installation's product analytics on the host. */
+export async function analyticsResponse(request: Request, session: () => Promise<{ id: string } | null>,
+  changed: (setting: z.infer<typeof analyticsStatus>) => void = () => {}) {
+  try {
+    if (!await session()) return json({ error: "Sign in to manage product analytics." }, 401);
+    if (new URL(request.url).search) return json({ error: "This endpoint doesn’t take query parameters." }, 422);
+    if (request.method === "POST") {
+      if (!sameOriginPost(request)) return json({ error: "Change product analytics from Settings." }, 403);
+      if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+        return json({ error: "Send an application/json request." }, 415);
+      }
+      const input = z.strictObject({ enabled: z.boolean() }).safeParse(await readJson(request, 256));
+      if (!input.success) return json({ error: "Choose whether product analytics is on." }, 422);
+      const setting = await managerRequest(await appManager(), ANALYTICS_PATH, analyticsStatus, input.data, { errors: ANALYTICS_ERRORS });
+      changed(setting);
+      return json(setting);
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "Method not allowed." }, 405);
+    return json(await managerRequest(await appManager(), ANALYTICS_PATH, analyticsStatus, undefined, { errors: ANALYTICS_ERRORS }));
+  } catch (error) {
+    if (error instanceof ApiError && error.status !== 503) return json({ error: error.detail }, error.status);
+    return json({ error: "Product analytics settings are unavailable. Check that the OMA host app manager is running." }, 503);
   }
 }
 

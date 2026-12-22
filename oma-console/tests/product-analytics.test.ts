@@ -1,0 +1,148 @@
+/** Product analytics in the Console: route shapes only, the installation's own choice, and Settings → Privacy. */
+
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import Module, { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { NextRequest } from "next/server";
+
+import { routeShape, scrubEvent } from "../lib/product-analytics";
+import { analyticsResponse, readAnalytics } from "../lib/server/apps-http";
+import { analyticsOptedOut, browserAnalytics, captureServerEvent, rememberAnalytics } from "../lib/server/product-analytics";
+
+// The sign-in proxy reaches `server-only` modules, which load only on the server under Next.js.
+const require = createRequire(import.meta.url);
+const serverOnly = new Module(require.resolve("server-only"));
+serverOnly.exports = {};
+serverOnly.loaded = true;
+require.cache[require.resolve("server-only")] = serverOnly;
+
+const origin = "http://console.test";
+const key = "e".repeat(64);
+const installId = "0c9b0d42-8f3e-4a51-9c55-0b0b7f2b6a11";
+const live = { OMA_ENVIRONMENT: "production", OMA_VERSION: "1.2.3" };
+
+test("pages are counted by route shape: no names, IDs, search text or hostnames", () => {
+  assert.equal(routeShape("/campaigns/acme-spring-launch/plan"), "/campaigns/:id/plan");
+  assert.equal(routeShape("/campaigns/acme?view=tasks&status=blocked&q=secret+plan"), "/campaigns/:id?status=blocked&view=tasks");
+  assert.equal(routeShape("/previews/0c9b0d42/brand-kit.png"), "/previews/:id/:id");
+  assert.equal(routeShape("/settings/privacy"), "/settings/privacy");
+  assert.equal(routeShape("/?view=Acme Corp"), "/");
+  const event = scrubEvent({
+    properties: { $current_url: "https://console.brand.example/brand/acme?tab=voice", $pathname: "/brand/acme", $host: "console.brand.example",
+      title: "Acme launch · OMA", $referrer: "https://mail.example/inbox/123", $referring_domain: "mail.example", $event_type: "click" },
+    $set_once: { $initial_current_url: "https://console.brand.example/campaigns/acme", $initial_referrer: "https://x.example" },
+  });
+  assert.deepEqual(event, {
+    properties: { $current_url: "https://console/brand/:id?tab=voice", $pathname: "/brand/:id", $host: "console", $event_type: "click" },
+    $set_once: { $initial_current_url: "https://console/campaigns/:id" },
+  });
+});
+
+test("the operator environment and test runs opt the Console out", () => {
+  assert.equal(analyticsOptedOut({ DO_NOT_TRACK: "1" }), true);
+  assert.equal(analyticsOptedOut({ OMA_ANALYTICS: "0" }), true);
+  assert.equal(analyticsOptedOut({ NODE_ENV: "test" }), true);
+  assert.equal(analyticsOptedOut(live), false);
+});
+
+test("server events go to PostHog as the installation, labelled as the Console, only while analytics is on", async () => {
+  const sent: Array<{ url: string; body: { api_key: string; batch: Array<{ event: string; distinct_id: string; properties: object }> } }> = [];
+  const fetcher = (async (url: string, init: RequestInit) => {
+    sent.push({ url, body: JSON.parse(String(init.body)) });
+    return new Response("{}");
+  }) as unknown as typeof fetch;
+  rememberAnalytics({ enabled: true, installId });
+  assert.deepEqual(await browserAnalytics(live), { installId, environment: "production", version: "1.2.3" });
+  assert.equal(await captureServerEvent("user_signed_in", { first: true }, { env: live, fetcher }), true);
+  assert.equal(sent[0].url, "https://us.i.posthog.com/batch/");
+  assert.match(sent[0].body.api_key, /^phc_/);
+  assert.deepEqual(sent[0].body.batch[0].event, "user_signed_in");
+  assert.equal(sent[0].body.batch[0].distinct_id, installId);
+  assert.deepEqual(sent[0].body.batch[0].properties, { first: true, oma_surface: "console", install_id: installId, oma_version: "1.2.3",
+    oma_environment: "production", $lib: "oma-console-server" });
+
+  assert.equal(await captureServerEvent("x", {}, { env: { ...live, DO_NOT_TRACK: "1" }, fetcher }), false);
+  rememberAnalytics({ enabled: false, installId });
+  assert.equal(await browserAnalytics(live), null);
+  assert.equal(await captureServerEvent("x", {}, { env: live, fetcher }), false);
+  rememberAnalytics(null);
+  assert.equal(await captureServerEvent("x", {}, { env: live, fetcher }), false);
+  assert.equal(sent.length, 1);
+  const failing = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
+  rememberAnalytics({ enabled: true, installId });
+  assert.equal(await captureServerEvent("x", {}, { env: live, fetcher: failing }), false);
+  rememberAnalytics(null);
+});
+
+async function bridge(t: TestContext) {
+  let enabled = true;
+  const calls: Array<{ method?: string; body?: unknown }> = [];
+  const server = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined;
+    calls.push({ method: req.method, body });
+    res.setHeader("Content-Type", "application/json");
+    if (req.url !== "/analytics" || req.headers.authorization !== `Bearer ${key}`) { res.statusCode = 404; res.end("{}"); return; }
+    if (req.method === "POST") enabled = body.enabled;
+    res.end(JSON.stringify({ enabled, installId }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.close(); });
+  const address = server.address();
+  assert(address && typeof address !== "string");
+  const dir = await mkdtemp(join(tmpdir(), "oma-analytics-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, "key");
+  await writeFile(file, `${key}\n`, { mode: 0o600 });
+  for (const [name, value] of Object.entries({ OMA_APP_MANAGER_URL: `http://127.0.0.1:${address.port}`, OMA_APP_MANAGER_API_KEY_FILE: file })) {
+    const old = process.env[name];
+    process.env[name] = value;
+    t.after(() => { if (old === undefined) delete process.env[name]; else process.env[name] = old; });
+  }
+  return calls;
+}
+
+const call = (body?: unknown, { user = "owner" as string | null, site = origin } = {}, changed?: (setting: unknown) => void) =>
+  analyticsResponse(new Request(origin + "/api/settings/analytics", body === undefined ? undefined : {
+    method: "POST", headers: { origin: site, "content-type": "application/json" }, body: JSON.stringify(body),
+  }), async () => user ? { id: user } : null, changed);
+
+test("Settings → Privacy reads and switches the installation's setting through the private operator bridge", async (t) => {
+  const calls = await bridge(t);
+  const seen: unknown[] = [];
+  assert.deepEqual(await (await call()).json(), { enabled: true, installId });
+  assert.deepEqual(await (await call({ enabled: false }, {}, (setting) => seen.push(setting))).json(), { enabled: false, installId });
+  assert.deepEqual(seen, [{ enabled: false, installId }]);
+  assert.deepEqual(await readAnalytics(), { enabled: false, installId });
+  assert.deepEqual(calls.map(({ method, body }) => ({ method, body })), [
+    { method: "GET", body: undefined }, { method: "POST", body: { enabled: false } }, { method: "GET", body: undefined },
+  ]);
+});
+
+test("a privacy change needs a session, a same-origin write and a boolean-only body", async (t) => {
+  const calls = await bridge(t);
+  assert.equal((await call(undefined, { user: null })).status, 401);
+  assert.equal((await call({ enabled: false }, { site: "https://other.example.test" })).status, 403);
+  assert.equal((await call({ enabled: "no" })).status, 422);
+  assert.equal((await call({ enabled: false, installId: "x" })).status, 422);
+  assert.equal(calls.length, 0);
+});
+
+test("events on their way to PostHog pass the sign-in check; the privacy API answers its own 401", async () => {
+  const { proxy } = await import("../proxy");
+  for (const path of ["/ingest/e/", "/ingest/static/array.js", "/ingest/batch/"]) {
+    const response = await proxy(new NextRequest(origin + path, { method: "POST" }));
+    assert.equal(response.headers.get("location"), null, path);
+  }
+  const settings = await proxy(new NextRequest(origin + "/api/settings/analytics"));
+  assert.equal(settings.headers.get("location"), null);
+  const page = await proxy(new NextRequest(origin + "/settings/privacy"));
+  assert.match(page.headers.get("location") ?? "", /\/login\?next=%2Fsettings%2Fprivacy$/);
+});
