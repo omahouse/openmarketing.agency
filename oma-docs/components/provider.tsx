@@ -5,12 +5,11 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import { type ReactNode } from 'react';
 
 export function Provider({ children }: { children: ReactNode }) {
-  // Open in light mode for everyone; dark mode only when the reader picks it. The storage key is new so an
-  // earlier "system" or "dark" choice from the first release does not carry over.
+  // Follow the reader's system theme until they pick light or dark with the switch.
   return (
     <RootProvider
       search={{ SearchDialog }}
-      theme={{ defaultTheme: 'light', enableSystem: false, storageKey: 'oma-docs-theme' }}
+      theme={{ defaultTheme: 'system', enableSystem: true, storageKey: 'oma-docs-theme' }}
     >
       {children}
       <Analytics />
