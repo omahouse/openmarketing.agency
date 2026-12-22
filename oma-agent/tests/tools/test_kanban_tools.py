@@ -1674,7 +1674,8 @@ def test_child_filed_by_another_profile_keeps_parent_project_only_in_its_workspa
     child_ws = {"same-dir": {"workspace_kind": "dir", "workspace_path": str(repo)},
                 "omitted": {}}.get(case, {"workspace_kind": "dir", "workspace_path": str(other)})
     payload = json.loads(kt._handle_create(
-        {"title": "builder child", "assignee": "default", "parents": [parent_id], **child_ws}))
+        {"title": "builder child", "user_summary": "Build the child task.", "assignee": "default",
+         "parents": [parent_id], **child_ws}))
     assert payload.get("ok") is True, payload
     with kbc.connect_closing() as conn:
         child = kb.get_task(conn, payload["task_id"])

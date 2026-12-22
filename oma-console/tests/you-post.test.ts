@@ -187,9 +187,9 @@ test("the campaign page never says OMA sends it, and counts an approved one as w
     tasks: { answer: async () => ({}), operate: async () => ({}) }, running: false,
   }));
   assert.match(card, /You post this one from your own account once you approve it\. OMA doesn’t post it\./);
-  assert.match(card, /<\/svg>Approve<\/button>/);
+  assert.match(card, /class="apx-ink">Approve<\/button>/);
   assert.match(card, /<input type="hidden" name="operation" value="approve"\/>/, "its time can't pass, so it is a plain approval");
-  assert.doesNotMatch(card, /goes out|was due|Approve and|Pick a new time/);
+  assert.doesNotMatch(card, /goes out|was due|Approve and|Pick a new time/i);
 });
 
 test("on the campaign page, a draft OMA sends whose time passed posts now, as its button says", () => {
@@ -198,8 +198,8 @@ test("on the campaign page, a draft OMA sends whose time passed posts now, as it
     campaignId: "demo", publications: [late], missingTools: [], agents: {}, update: async () => ({}), blockers: { items: [], more: 0 },
     tasks: { answer: async () => ({}), operate: async () => ({}) }, running: false,
   }));
-  assert.match(card, /was due/);
-  assert.match(card, /<\/svg>Approve and post now<\/button>/);
+  assert.match(card, /Was due/);
+  assert.match(card, /class="apx-ink">Approve and post now<\/button>/);
   // A plain approval would be refused once the time passed (schedule_expired).
   assert.match(card, /<input type="hidden" name="operation" value="post-now"\/>/);
   assert.match(card, />Pick a new time<\/a>/);
