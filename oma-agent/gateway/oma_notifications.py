@@ -194,9 +194,11 @@ class OmaNotifications:
     def __init__(self, home: Path):
         self.home = home
         self.actions = ChannelActions(home)
-        # Alerts that failed on the last pass, by chat and kind, and those whose details did arrive.
-        self._unsent: dict[tuple[Destination, AlertKind], set[str]] = {}
-        self._detailed: set[str] = set()
+        # Alerts that failed, by chat and kind, with the number of their last try, and the alerts whose details did
+        # arrive, with the release time version they showed.
+        self._unsent: dict[tuple[Destination, AlertKind], dict[str, int]] = {}
+        self._tries = 0
+        self._detailed: dict[str, int | None] = {}
 
     def settings(self) -> Settings:
         with bind_profile_scope(self.home, hydrate_secrets=False):
@@ -351,17 +353,22 @@ class OmaNotifications:
             return
         for target in settings.destinations:
             sent = 0
-            failed: set[str] = set()
+            failures = 0
             waiting = [(target.receipt(kind, item), item) for item in items]
-            # An alert that can't be delivered goes last, so it never keeps the others from this chat.
-            unsent = self._unsent.get((target, kind), set())
-            for receipt, item in sorted(waiting, key=lambda pair: pair[0] in unsent):
+            # New alerts go first, then those that waited longest since their last try, so alerts that can't be
+            # delivered never keep the others from this chat.
+            unsent = self._unsent[target, kind] = {
+                receipt: number for receipt, number in self._unsent.get((target, kind), {}).items()
+                if any(receipt == other for other, _ in waiting)}
+            for receipt, item in sorted(waiting, key=lambda pair: unsent.get(pair[0], 0)):
                 if receipt in receipts:
                     continue
                 sent_id = await self._send_alert(runner, target, kind, item, settings.console_url)
                 if sent_id is None:
-                    failed.add(receipt)
-                    if len(failed) >= _FAILURE_LIMIT:
+                    self._tries += 1
+                    unsent[receipt] = self._tries
+                    failures += 1
+                    if failures >= _FAILURE_LIMIT:
                         break
                     continue
                 text = build_alert(kind, item, settings.console_url).text
@@ -380,13 +387,11 @@ class OmaNotifications:
                     await self._send_image(runner, target, item.image_url)
                 receipts.add(receipt)
                 await asyncio.to_thread(atomic_json_write, path, sorted(receipts), mode=0o600)
-                self._detailed.discard(receipt)
+                unsent.pop(receipt, None)
+                self._detailed.pop(receipt, None)
                 sent += 1
                 if sent >= _ALERT_LIMIT:
                     break
-            # Those not tried again this pass keep their place at the back.
-            self._unsent[target, kind] = failed | {receipt for receipt, _ in waiting
-                                                   if receipt in unsent and receipt not in receipts}
 
     def _route(self, runner, target: Destination):
         from gateway.run import _interim_metadata
@@ -429,20 +434,23 @@ class OmaNotifications:
                 metadata["oma_discord_dm_approval"] = True
             if personal:
                 metadata["oma_personal_alert"] = True
-            details = ""
+            details, sent_before = "", False
             if kind in _ACTION_KINDS and (target.has_private_details() or personal) and not transport.is_relay:
                 details = await asyncio.to_thread(self._private_details, kind, item)
                 if details is None:
                     return None  # Refresh a stale snapshot before sending the corresponding controls.
-                if details and (receipt := target.receipt(kind, item)) not in self._detailed:
+                receipt = target.receipt(kind, item)
+                # If the alert itself failed, the next pass sends only that, unless the release time changed meanwhile.
+                sent_before = receipt in self._detailed and self._detailed[receipt] == item.schedule_version
+                if details and not sent_before:
                     # The normal text path can split a long draft or deliver it as a file.
                     detail_send = await asyncio.wait_for(
                         transport.send(platform, target.chat_id, details, metadata), timeout=_SEND_TIMEOUT,
                     )
                     if getattr(detail_send, "success", False) is not True:
                         return None
-                    self._detailed.add(receipt)  # If the alert itself fails, the next pass sends only that.
-            alert = build_alert(kind, item, url, details_above=bool(details))
+                    self._detailed[receipt] = item.schedule_version
+            alert = build_alert(kind, item, url, details_above=bool(details), details_earlier=sent_before)
             if not alert.buttons or not (target.actionable or discord_dm or personal):
                 # Informational alerts don't grant permission to act on a new source or route.
                 send = transport.send(platform, target.chat_id, alert.text, metadata)
