@@ -915,11 +915,18 @@ def _handle_complete(args: dict, **kw) -> str:
     _check(summary or result, "provide at least one of: summary (preferred), result")
     _require_dict_metadata(metadata)
     metadata = _stamp_worker_session_metadata(tid, metadata)
+    from hermes_cli.oma_campaigns.completion import unsent_delivery
     with _board(args.get("board")) as (kb, conn):
         # Goal-mode pre-completion judge gate (Issue #38367). Prevent workers from bypassing the auxiliary
         # judge by calling kanban_complete before acceptance criteria are met. Only enforce when a judge is
         # actually reachable — see _goal_judge_available for why an unavailable judge fails open.
         task = kb.get_task(conn, tid)
+        _check(not unsent_delivery(conn, task),
+               "kanban_complete refused: the approved publication this card delivers isn't claimed and has no result, "
+               "and nothing else would send it. Nothing changed. Claim it, deliver it and record the result, as the "
+               "card says; if it already went out, claim it and record that receipt, never send it again. When `retry` "
+               "answered `park_card`, park the card with kanban_schedule. When it can't go out, block the card with "
+               "kanban_block, kind needs_input, and say exactly why, so the owner decides.")
         _goal_gate("kanban_complete", task, tid, (summary or result or "").strip())
         try:
             ok = kb.complete_task(

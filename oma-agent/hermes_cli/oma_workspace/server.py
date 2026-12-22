@@ -2556,6 +2556,7 @@ def workspace_task_detail(home, slug, task_id):
 def operate_workspace_task(conn, task, action, author):
     """The owner's Stop, Mark done and Archive buttons, through the board's own transitions."""
     from hermes_cli import kanban_db
+    from hermes_cli.oma_campaigns.completion import UNSENT_DELIVERY, archive_leaves_unsent, unsent_delivery
 
     task_id = task.id
     if action == "stop":
@@ -2569,12 +2570,18 @@ def operate_workspace_task(conn, task, action, author):
             raise WorkspaceError(409, "This task can't be marked done from its current status.")
         if task.status == "todo":
             raise WorkspaceError(409, "This task still waits on other tasks. Finish or archive those first.")
+        if unsent_delivery(conn, task):
+            raise WorkspaceError(409, "This task sends an approved post or listing that hasn't gone out, and nothing "
+                                      "else would send it. To stop it, cancel it in Approvals, or tell the publisher "
+                                      "on this task not to send it.")
         try:
             done = kanban_db.complete_task(conn, task_id, result=f"Marked done from the Console by {author}.", force=True)
         except ValueError as error:
             raise WorkspaceError(409, "This task couldn't be marked done: " + str(error)[:300]) from None
         if not done:
             raise WorkspaceError(409, "This task still waits on other tasks, or it changed. Refresh and check its status.")
+    elif archive_leaves_unsent(conn, task):
+        raise WorkspaceError(409, f"This task can't be archived: {UNSENT_DELIVERY}")
     elif not kanban_db.archive_task(conn, task_id):
         raise WorkspaceError(409, "This task changed before it could be archived. Refresh and check its status.")
     updated = kanban_db.get_task(conn, task_id)
