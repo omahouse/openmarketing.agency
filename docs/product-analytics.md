@@ -75,6 +75,8 @@ Whether they stay:
 - **Active installations:** unique persons with `installation_active`, weekly; break down by `oma_version`, or by
   `campaigns_running` for the ones that really run something.
 - **Trust:** `campaign_mode_changed` broken down by `mode`.
+- **Planning ahead:** unique persons with `planned_post_added` or `planned_post_changed`, weekly; and how many
+  `publication_drafted` have `planned = true`.
 
 Whether the work is good:
 

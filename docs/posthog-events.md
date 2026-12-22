@@ -77,6 +77,7 @@ What a person does with OMA, in order, and the event that shows it. For "did the
 | Confirms it, and the campaigns are set up | `onboarding_plan_confirmed`, `campaign_created`, `onboarding_finished` |
 | Connects tools and channels | `tool_sign_in_started`, `tool_connected`, `channel_connected`, `app_changed` |
 | Starts a campaign | `campaign_started`, or `campaign_start_refused` |
+| Plans posts on the calendar | `planned_post_added`, `planned_post_changed` |
 | Reviews the first draft | `publication_drafted`, then `publication_approved`, `publication_edited` or `publication_skipped` |
 | It goes out | `publication_finished` with `outcome = published`, or `publication_posted_by_owner` |
 | Trusts OMA with more | `campaign_mode_changed` to `yolo` |
@@ -95,12 +96,13 @@ What a person does with OMA, in order, and the event that shows it. For "did the
 | [`campaign_started`](#campaign_started) | agent | A campaign started or resumed | `play`, `first_start`, `mode` |
 | [`campaign_paused`](#campaign_paused) | agent | A campaign finished pausing | `play` |
 | [`campaign_deleted`](#campaign_deleted) | agent | A campaign was deleted | `play` |
-| [`publication_drafted`](#publication_drafted) | agent | An agent saved a draft, or a new version of it | `kind`, `platform`, `status`, `revision`, `remake`, `role` |
+| [`publication_drafted`](#publication_drafted) | agent | An agent saved a draft, or a new version of it | `kind`, `platform`, `status`, `revision`, `remake`, `planned`, `role` |
 | [`publication_approved`](#publication_approved) | agent | The owner approved a draft | `kind`, `platform`, `revision`, `remake`, `hours_since_draft` |
 | [`publication_finished`](#publication_finished) | agent | OMA's publisher recorded a result | `kind`, `platform`, `outcome`, `hours_since_draft` |
 | [`publication_skipped`](#drafts-and-publications) | agent | The owner said no to a draft | the draft, `stopped`, `reasons`, `has_note`, `remake` |
 | [`publication_posted_by_owner`](#drafts-and-publications) | agent | The owner posted it themselves | the draft, `has_link` |
 | [`publication_edited`, `publication_rescheduled`, `publication_sent_now`, `publication_approval_undone`, `publication_restored`, `publication_retried`, `publication_dropped`, `publication_question_answered`, `publication_step_done`](#drafts-and-publications) | agent | The owner did that to a draft or post | the draft |
+| [`planned_post_added`, `planned_post_changed`, `planned_post_removed`](#planned-posts) | agent | The owner planned a post on the calendar, before anyone wrote it | `kind`, `platform`, `play`, `has_topic`, `moved`, `has_reason` |
 | [`model_selected`](#models-and-ai-providers) | agent | An AI model was saved | `provider`, `model`, `scope`, `reasoning_effort`, `speed`, `new_key`, `own_endpoint`, the result |
 | [`provider_sign_in_started`, `provider_sign_in_finished`, `provider_signed_out`](#models-and-ai-providers) | agent | Signing in to an AI provider with an account | `provider`, `result` |
 | [`channel_connected`, `channel_setup_started`, `channel_switched`, `channel_chat_assigned`](#channels-and-tools) | agent | Telegram, Slack and the other chat channels | `channel` |
@@ -240,8 +242,8 @@ These properties come up more than once:
   `null` for a custom campaign or the owner's own play, because its name could name the brand.
 - **`kind`**: `post`, `reply`, `directory-listing`, `product-launch`, `pull-request` or `profile-update`.
 - **`platform`**: where the publication goes. For posts and replies, a platform such as `x`, `linkedin` or `reddit`. For
-  directory listings and launches, the ID of the directory or launch site, including any a campaign added to OMA's own
-  catalog. Never an account name.
+  directory listings and launches, the ID of the directory or launch site. `other` for one that isn't on OMA's lists, such as
+  a directory a campaign added or the brand's own blog under its own name. Never an account name.
 - **`role`**: `orchestrator`, `writer`, `designer`, `researcher`, `publisher`, `analyst`, `scout`, `producer`, `video-maker`,
   `engineer`, `auditor`, `maintenance` or `default` (the main agent). `other` for a role a custom campaign made up.
 - **`provider`** and **`model`**: the AI provider's ID and the model's public name. `provider` is `custom` for the owner's own
@@ -285,6 +287,7 @@ Sent on every start and resume.
 | `status` | `draft`, `pending_approval` or `approved` | `approved` means it went on without the owner: `yolo` mode, or replies that need no approval. `draft` still lacks its exact destination |
 | `revision` | integer | `1` is a new draft, more is a new version |
 | `remake` | boolean | Made again after the owner skipped an earlier one |
+| `planned` | boolean | It took the place of a post planned on the calendar |
 
 ### `publication_approved`
 
@@ -363,6 +366,18 @@ Each has **the draft**: `kind`, `platform`, `play` and `hours_since_draft`.
 | `publication_question_answered`, `publication_step_done` | | A listing's questions were answered; a step only a person can do is done |
 | `publication_retried`, `publication_dropped` | | After a problem: try again, or give up |
 
+### Planned posts
+
+A place on the calendar for a post nobody has written yet. Each has `kind` (`post`, `pull-request` or `profile-update`),
+`platform` and `play`. Only the owner's own changes are counted; what the team lead plans shows in `posts_planned` on
+[`installation_active`](#installation_active).
+
+| Event | Property | Meaning |
+| --- | --- | --- |
+| `planned_post_added` | `has_topic` | Whether they wrote what it is about. The topic and the note are not sent |
+| `planned_post_changed` | `moved` | Whether its time changed. The time is not sent |
+| `planned_post_removed` | `has_reason` | Whether they wrote why. The reason is not sent |
+
 ### Campaigns and tasks
 
 | Event | Property | Meaning |
@@ -422,7 +437,7 @@ Once a day (UTC) while OMA runs. This is the event for retention: a stack that w
 | `campaigns`, `campaigns_running` | integer | |
 | `plays_running` | list | The shipped plays among them |
 | `modes` | list | The modes in use |
-| `drafts_waiting`, `publications_queued`, `publications_published`, `publications_failed` | integer | As they stand now. The last two are totals so far |
+| `posts_planned`, `drafts_waiting`, `publications_queued`, `publications_published`, `publications_failed` | integer | As they stand now. The last two are totals so far |
 | `channels` | list | The channels that are set up and on |
 | `tools` | integer | How many different tools the campaigns list |
 | `provider`, `model` | string or null | The main agent's |

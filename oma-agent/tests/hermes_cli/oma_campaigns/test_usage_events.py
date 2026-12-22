@@ -127,6 +127,13 @@ def test_only_public_provider_and_model_names_are_sent():
     assert product_analytics.provider_and_model("", "") == {"provider": None, "model": None}
 
 
+def test_a_place_to_publish_is_named_only_when_it_is_on_omas_lists():
+    for name in ("x", "linkedin", "wordpress", "github", "google-com", "product-hunt", "newsletter"):
+        assert product_analytics.platform_of(name) == name
+    assert product_analytics.platform_of("acme-blog") == "other"
+    assert product_analytics.platform_of(None) is None
+
+
 def test_the_service_counts_a_drafts_way_to_the_owner_and_back(bundle, sent):
     home, source, cli = bundle
     path = source / "campaigns/demo/config.yaml"
@@ -135,22 +142,26 @@ def test_the_service_counts_a_drafts_way_to_the_owner_and_back(bundle, sent):
     assert cli(["lifecycle", "demo", "resumed"]) == 0
     draft = publications.save_publication(home, "demo", WRITER, POST)
     assert named(sent, "publication_drafted") == [
-        {"kind": "post", "platform": "x", "status": "pending_approval", "revision": 1, "remake": False, "role": "other"}]
+        {"kind": "post", "platform": "x", "status": "pending_approval", "revision": 1, "remake": False, "planned": False,
+         "role": "other"}]
 
     server = WorkspaceHTTPServer(("127.0.0.1", 0), home / "oma", KEY)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
     def post(operation: str, body: dict, key: str = KEY) -> int:
-        request = Request(f"http://127.0.0.1:{server.server_port}/workspace/campaigns/demo/publications/{draft['id']}/{operation}",
+        return send(f"publications/{draft['id']}/{operation}", body, key)[0]
+
+    def send(path: str, body: dict, key: str = KEY) -> tuple[int, dict]:
+        request = Request(f"http://127.0.0.1:{server.server_port}/workspace/campaigns/demo/{path}",
                           data=json.dumps(body).encode(), method="POST",
                           headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
         try:
             with urlopen(request, timeout=10) as response:
-                return response.status
+                return response.status, json.load(response)
         except HTTPError as error:
             with error:
-                return error.code
+                return error.code, {}
 
     try:
         assert post("edit", {"revision": 1, "approver": "owner@acme.example", "text": "Acme, reworded"}) == 200
@@ -159,6 +170,16 @@ def test_the_service_counts_a_drafts_way_to_the_owner_and_back(bundle, sent):
                                "skip": {"why": ["too_salesy", "off_brand"], "note": "Acme never shouts", "remake": True}}) == 200
         assert post("restore", {"approver": "owner@acme.example"}, key="0" * 64) == 401
         assert post("restore", {"approver": "owner@acme.example"}) == 200
+
+        status, planned = send("planned-posts", {"go_live_at": "2098-01-01T09:00:00Z", "platform": "acme-blog",
+                                                 "topic": "Acme's new pricing", "note": "Ask Acme's CEO"})
+        assert status == 200
+        change = f"planned-posts/{planned['id']}"
+        status, moved = send(f"{change}/update", {"version": planned["version"], "go_live_at": "2098-01-02T09:00:00Z"})
+        assert status == 200
+        assert send(f"{change}/remove", {"version": planned["version"]})[0] == 409, "Someone else changed it."
+        assert usage_worker._active(home, {"demo": read_mapping(path)})["posts_planned"] == 1
+        assert send(f"{change}/remove", {"version": moved["version"], "reason": "Acme changed its mind"})[0] == 200
     finally:
         server.shutdown()
         server.server_close()
@@ -168,6 +189,10 @@ def test_the_service_counts_a_drafts_way_to_the_owner_and_back(bundle, sent):
     assert named(sent, "publication_skipped") == [
         {**facts, "stopped": "skipped", "reasons": ["off_brand", "too_salesy"], "has_note": True, "remake": True}]
     assert named(sent, "publication_restored") == [facts]
+    place = {"kind": "post", "platform": "other", "play": None}
+    assert named(sent, "planned_post_added") == [{**place, "has_topic": True}]
+    assert named(sent, "planned_post_changed") == [{**place, "moved": True}]
+    assert named(sent, "planned_post_removed") == [{**place, "has_reason": True}]
 
     assert cli(["lifecycle", "demo", "paused"]) == 0
     delete_campaign(home, "demo")

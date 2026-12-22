@@ -97,7 +97,7 @@ def _publication(change: Change) -> dict:
                                (publication,)).fetchone()
             created = json.loads(row[0]).get("created_at") if row else None
     draft = json.loads(row[1]) if row else {}
-    return {"kind": draft.get("kind"), "platform": draft.get("platform"),
+    return {"kind": draft.get("kind"), "platform": product_analytics.platform_of(draft.get("platform")),
             "hours_since_draft": product_analytics.hours_since(created), **_play(change)}
 
 
@@ -127,6 +127,17 @@ def _publication_changed(change: Change) -> Event | None:
         "person-done": "publication_step_done",
     }.get(operation)
     return (name, _publication(change)) if name else None  # an approval is counted where it is recorded
+
+
+def _planned_post(change: Change) -> Event:
+    """A planned post on the calendar, before anyone has written it. Its topic, note and account are left out."""
+    post = {"kind": change.answer.get("kind"), "platform": product_analytics.platform_of(change.answer.get("platform")),
+            **_play(change)}
+    if change.parts[1] == "update":
+        return "planned_post_changed", {**post, "moved": "go_live_at" in change.body}
+    if change.parts[1] == "remove":
+        return "planned_post_removed", {**post, "has_reason": bool(change.body.get("reason"))}
+    return "planned_post_added", {**post, "has_topic": bool(change.body.get("topic"))}
 
 
 # Models and providers
@@ -274,6 +285,7 @@ _ROUTES: tuple[tuple[str, re.Pattern[str], Callable[[Change], Event | None]], ..
         ("POST", r"/workspace/agents/default/tools", _default_tool),
         ("POST", r"/workspace/external-mcps", _external_mcp),
         ("POST", rf"{_CAMPAIGN}/publications/([a-f0-9]+)/([a-z-]+)", _publication_changed),
+        ("POST", rf"{_CAMPAIGN}/planned-posts(?:/[a-f0-9]{{32}}/(update|remove))?", _planned_post),
         ("PUT", rf"{_CAMPAIGN}/mode", _mode),
         ("PUT", rf"{_CAMPAIGN}/lifecycle", _lifecycle),
         ("PUT", rf"{_CAMPAIGN}/instructions(/undo|/apply)?", _instructions),

@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from functools import lru_cache
+from importlib.resources import files
 import json
 import logging
 import os
@@ -34,6 +36,9 @@ _BUNDLED_PLAYS = Path("oma-bundle") / "skills" / "oma" / "oma-campaigns" / "play
 ROLES = frozenset({"analyst", "auditor", "default", "designer", "engineer", "maintenance", "orchestrator", "producer",
                    "publisher", "researcher", "scout", "video-maker", "writer"})
 OTHER = "other"
+# Places to publish that OMA has no connector or rules for.
+_PLACES = frozenset({"blog", "bluesky", "dev-to", "email", "hacker-news", "mastodon", "medium", "newsletter", "producthunt",
+                     "substack", "twitter"})
 
 
 def _opted_out() -> bool:
@@ -128,6 +133,26 @@ def role_of(profile: object) -> str | None:
     return role if role in ROLES else OTHER
 
 
+@lru_cache(maxsize=1)
+def _platforms() -> frozenset[str]:
+    schemas = files("hermes_cli.oma_campaigns").joinpath("schemas")
+
+    def read(name: str) -> dict:
+        return json.loads(schemas.joinpath(name).read_text(encoding="utf-8-sig"))
+
+    return _PLACES.union(read("integrations.json"), read("platform-rules.json")["platforms"],
+                         (item["id"] for item in read("directory-catalog.json")["directories"]),
+                         (item["id"] for item in read("launch-catalog.json")["launches"]))
+
+
+def platform_of(value: object) -> str | None:
+    """Where a post goes: a platform, directory or launch site on OMA's lists, else ``other``. A campaign and the owner can
+    write any name there, so it could be the brand's own blog."""
+    if not isinstance(value, str) or not value:
+        return None
+    return value if value in _platforms() else OTHER
+
+
 def provider_and_model(provider: object, model: object) -> dict:
     """The AI provider and model as public names. A provider Hermes doesn't ship is ``custom``; a model that isn't in the
     public lists (a fine-tune, an own deployment) is ``other``, because either name could be the company's."""
@@ -163,12 +188,13 @@ def hours_since(value: object, until: datetime | None = None) -> float | None:
     return round(max(0.0, ((until or datetime.now(UTC)) - at).total_seconds()) / 3600, 1)
 
 
-def publication_saved(home: Path, view: dict) -> dict:
+def publication_saved(home: Path, view: dict, *, planned: bool = False) -> dict:
     """Counts a draft an agent saved, or saved again (``revision``). ``status`` is ``approved`` when the campaign's
-    mode sent it on without asking the owner."""
+    mode sent it on without asking the owner; ``planned`` when it took a planned post's place on the calendar."""
     capture(home, "publication_drafted", {
-        "kind": view.get("kind"), "platform": view.get("platform"), "status": view.get("status"),
-        "revision": view.get("revision"), "remake": bool(view.get("remake_of")), "role": role_of(view.get("author"))})
+        "kind": view.get("kind"), "platform": platform_of(view.get("platform")), "status": view.get("status"),
+        "revision": view.get("revision"), "remake": bool(view.get("remake_of")), "planned": planned,
+        "role": role_of(view.get("author"))})
     return view
 
 
@@ -181,7 +207,7 @@ def publication_approved(home: Path, record: dict, approver: str) -> dict:
         fresh = False
     if record.get("status") == "approved" and approval.get("by") == approver and fresh:
         capture(home, "publication_approved", {
-            "kind": record.get("kind"), "platform": record.get("platform"), "revision": record.get("revision"),
+            "kind": record.get("kind"), "platform": platform_of(record.get("platform")), "revision": record.get("revision"),
             "remake": bool(record.get("remake_of")), "hours_since_draft": hours_since(record.get("created_at"))})
     return record
 
@@ -190,6 +216,6 @@ def publication_finished(home: Path, view: dict) -> dict:
     """Counts a publisher's result: published, held for the owner (an error they can act on) or failed."""
     outcome = {"published": "published", "failed": "failed"}.get(str(view.get("status")), "held")
     capture(home, "publication_finished", {
-        "kind": view.get("kind"), "platform": view.get("platform"), "outcome": outcome,
+        "kind": view.get("kind"), "platform": platform_of(view.get("platform")), "outcome": outcome,
         "hours_since_draft": hours_since(view.get("created_at"))})
     return view

@@ -27,7 +27,7 @@ from threading import Event, Thread
 import time
 
 from hermes_cli import kanban_db
-from hermes_cli.oma_campaigns import product_analytics
+from hermes_cli.oma_campaigns import planned_posts, product_analytics
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir
 from hermes_cli.oma_campaigns.source import DEFAULT_CAMPAIGN_MODE, read_mapping
 from hermes_cli.oma_campaigns.storage import campaign_data_exists, connect_campaign_data
@@ -213,6 +213,8 @@ def _publications(home: Path, configs: dict[str, dict]) -> Counter:
                 with connect_campaign_data(directory) as conn:
                     counts.update(dict(conn.execute("SELECT status, COUNT(*) FROM publications GROUP BY status").fetchall())
                                   if conn else {})
+                    counts["posts_planned"] += len(planned_posts._rows(
+                        conn, f"{planned_posts._OPEN} AND go_live_at > ?", datetime.now(UTC).isoformat()))
         except (OSError, sqlite3.Error, ValueError):
             continue
     return counts
@@ -245,7 +247,7 @@ def _active(home: Path, configs: dict[str, dict]) -> dict:
         "campaigns": len(installed), "campaigns_running": len(running),
         "plays_running": sorted({play for config in running if (play := product_analytics.bundled_play(home, config))}),
         "modes": sorted({str(config.get("mode") or DEFAULT_CAMPAIGN_MODE) for config in running}),
-        "drafts_waiting": publications["pending_approval"], "publications_queued": publications["approved"],
+        "posts_planned": publications["posts_planned"], "drafts_waiting": publications["pending_approval"], "publications_queued": publications["approved"],
         "publications_published": publications["published"], "publications_failed": publications["failed"],
         "channels": _channels(home), "tools": len({tool for config in installed for tool in config.get("integrations") or []}),
         **main, "$set": {"campaigns": len(installed), "main_provider": main["provider"], "main_model": main["model"]}}
