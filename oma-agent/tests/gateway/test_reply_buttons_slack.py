@@ -12,7 +12,7 @@ from gateway.config import PlatformConfig
 from gateway.platforms.base import SendResult
 from gateway.platforms.event import MessageType
 from gateway.session import build_session_key
-from plugins.platforms.slack import adapter as slack_adapter
+from plugins.platforms.slack import adapter_slash_reply as slash_reply
 from plugins.platforms.slack.adapter import SlackAdapter
 
 LABELS = ["✅ Approve #12", "👀 Review #12", "📋 Full report", "⏸️ Pause Bean"]
@@ -97,11 +97,10 @@ async def test_attach_raises_when_it_cannot_show_the_buttons():
 async def test_a_private_slash_reply_keeps_its_options_private():
     adapter = _adapter()
     client = adapter._app.client
-    token = slack_adapter._slash_user_id.set("U_ALICE")
-    try:  # the reply went to Alice alone, through the slash command's response_url
+    command = {"response_url": "https://hooks.slack.test/commands/1"}
+    slash_reply.attach_reply_owner(command, "U_ALICE", "C_OPS", "T1")
+    with slash_reply.raw_owner_bound(command):  # the reply went to Alice alone, through the response_url
         await adapter.attach_reply_buttons("C_OPS", SendResult(success=True), LABELS[:2])
-    finally:
-        slack_adapter._slash_user_id.reset(token)
     client.chat_postEphemeral.assert_awaited_once_with(channel="C_OPS", user="U_ALICE", text=OPTIONS)
     client.chat_postMessage.assert_not_awaited()
 

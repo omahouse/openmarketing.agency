@@ -88,6 +88,7 @@ def test_override_is_read_from_the_active_profile(homes):
             reset_hermes_home_override(token)
 
 
+@pytest.mark.platforms("posix")
 def test_baked_docker_path_after_pm(homes):
     baked_binary = homes / "opt" / "chrome"
     baked_binary.parent.mkdir()
@@ -100,6 +101,20 @@ def test_baked_docker_path_after_pm(homes):
     assert browser_runtime.chromium_executable() == str(binary)
 
 
+@pytest.mark.platforms("windows")
+def test_windows_ignores_a_baked_path_file(homes):
+    """No image bakes one on Windows, and any account may create ``<drive>:\\etc\\hermes``."""
+    baked_binary = homes / "opt" / "chrome.exe"
+    baked_binary.parent.mkdir()
+    baked_binary.write_bytes(b"x")
+    browser_runtime.BAKED_EXECUTABLE_FILE.parent.mkdir()
+    browser_runtime.BAKED_EXECUTABLE_FILE.write_text(f"{baked_binary}\n", encoding="utf-8")
+    assert browser_runtime.chromium_executable() is None
+    assert browser_runtime.baked_marker_present() is False
+    assert browser_runtime.chromium_missing_hint() == "Chromium is not installed: run `hermes pm install chromium`."
+
+
+@pytest.mark.platforms("posix")
 def test_baked_path_to_a_missing_binary_is_ignored_and_hinted(homes):
     browser_runtime.BAKED_EXECUTABLE_FILE.parent.mkdir()
     browser_runtime.BAKED_EXECUTABLE_FILE.write_text(str(homes / "gone"), encoding="utf-8")
@@ -138,7 +153,7 @@ def test_child_processes_launch_hermes_chromium_never_the_users_browser(homes, m
     they start the user's installed Chrome, which on macOS asks for a keychain the agent's HOME doesn't have."""
     import subprocess
 
-    from tools.environments.local import build_subprocess_env
+    from terminal_backends.local import build_subprocess_env
 
     binary, _ = _fake_pm_chromium(homes / "tools")
     binary.write_text('#!/bin/sh\nprintf "%s\\n" "$0" "$@"\n', encoding="utf-8")  # echoes how it was started
@@ -159,7 +174,7 @@ def test_child_browser_refuses_rather_than_falling_back_when_none_is_installed(h
 
     env = {"HERMES_HOME": str(homes / "home")}
     browser_runtime.pin_child_browser(env)
-    refused = subprocess.run([env["CHROME_PATH"], "about:blank"], capture_output=True, text=True)
+    refused = subprocess.run([env["CHROME_PATH"], "about:blank"], capture_output=True, text=True, check=False)
     assert refused.returncode == 1
     assert "hermes pm install chromium" in refused.stderr and "user's own browser is never used" in refused.stderr
 

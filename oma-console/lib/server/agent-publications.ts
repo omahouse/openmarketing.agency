@@ -387,6 +387,48 @@ export async function changeCampaignPublicationSchedule(campaignId: string, id: 
   return result.data;
 }
 
+const plannedChange = z.object({
+  id: publicationId, version: publicationRevision, go_live_at: publicationScheduleTimestamp, plan_at: publicationScheduleTimestamp,
+  platform: z.string(), topic: z.string().nullable(),
+});
+
+export type PlannedPostFields = {
+  go_live_at?: string; platform?: string; kind?: "post" | "pull-request" | "profile-update";
+  account?: { id: string; name?: string } | null; topic?: string | null; note?: string | null;
+};
+
+/** `path` is the planned post's id and operation; without one, the request adds a planned post. */
+async function plannedPostRequest(campaignId: string, input: PlannedPostFields & { version?: number; reason?: string },
+  path?: { id: string; operation: "update" | "remove" }) {
+  if (!workspaceId.safeParse(campaignId).success || (path && !publicationId.safeParse(path.id).success)) {
+    throw new WorkspaceRequestError(404, "Planned post not found.");
+  }
+  if (input.go_live_at !== undefined && !publicationScheduleTimestamp.safeParse(input.go_live_at).success) {
+    throw new WorkspaceRequestError(422, "Choose a valid time and try again.");
+  }
+  const saved = plannedChange.safeParse(await workspaceRequest(
+    `/workspace/campaigns/${campaignId}/planned-posts${path ? `/${path.id}/${path.operation}` : ""}`, input, "POST"));
+  if (!saved.success || (path && saved.data.id !== path.id) || saved.data.version !== (input.version ?? 0) + 1) {
+    throw new WorkspaceRequestError(502, "The agent workspace returned an invalid planned post update.");
+  }
+  return saved.data;
+}
+
+/** Plan a post on any future day: a place on the calendar whose content OMA makes a day before it goes live. */
+export async function addPlannedPost(campaignId: string, fields: PlannedPostFields) {
+  return plannedPostRequest(campaignId, fields);
+}
+
+/** Change a planned post; with a new time, its planning moves too. */
+export async function updatePlannedPost(campaignId: string, id: string, version: number, fields: PlannedPostFields) {
+  return plannedPostRequest(campaignId, { ...fields, version }, { id, operation: "update" });
+}
+
+/** Take a planned post off the calendar, so its content isn't made. */
+export async function removePlannedPost(campaignId: string, id: string, version: number, reason?: string) {
+  return plannedPostRequest(campaignId, { version, ...(reason && { reason }) }, { id, operation: "remove" });
+}
+
 const blockedAction = z.object({ revision: publicationRevision, approver: z.string().min(1).max(128),
   result_digest: z.string().regex(/^[a-f0-9]{64}$/) });
 
@@ -477,13 +519,31 @@ const calendarItem = z.object({
   /** A directory listing that went out: "sent" until a check finds it live on the directory. */
   ...(item.listing_state && { listingState: item.listing_state }),
 }));
+/** A place the campaign reserved for a post it has not made yet, shown on the calendar as a draft in planning. */
+const plannedPost = z.object({
+  campaign_id: workspaceId, campaign_name: z.string(), id: publicationId, version: publicationRevision,
+  kind: z.enum(["post", "pull-request", "profile-update"]), platform: z.string(),
+  account: z.object({ id: z.string(), name: z.string().optional() }).nullish(),
+  topic: z.string().nullish(), go_live_at: publicationScheduleTimestamp, plan_at: publicationScheduleTimestamp,
+}).transform((item) => ({
+  campaignId: item.campaign_id, campaignName: item.campaign_name, id: item.id, revision: 1, status: "draft" as const,
+  kind: item.kind, platform: item.platform, account: item.account ? item.account.name || item.account.id : "",
+  title: item.topic ?? "", excerpt: "", mediaCount: 0, approvalSource: null, url: "", error: "",
+  scheduledAt: item.go_live_at, scheduleVersion: item.version, scheduleEditable: true,
+  at: item.go_live_at, basis: "scheduled" as const, planned: true as const, planAt: item.plan_at,
+}));
 const calendarPage = z.object({
   start: z.string(), end: z.string(), publications: z.array(z.unknown()), truncated: z.boolean(),
+  planned_posts: z.array(z.unknown()).optional(),
   unavailable_campaigns: z.array(z.string()),
 });
 
-export type CalendarPublication = z.infer<typeof calendarItem>;
+/** `planned`: it is a planned post, with no publication yet; its id and `scheduleVersion` are the planned
+ *  post's, and OMA starts its content at `planAt`. */
+export type CalendarPublication = z.infer<typeof calendarItem> & { planned?: true; planAt?: string };
 export type PublicationCalendar = {
+  /** Apart from the publications, which other pages count. Missing when none were read. */
+  planned?: CalendarPublication[];
   publications: CalendarPublication[]; skipped: number; truncated: boolean; unavailableCampaigns: string[];
 };
 
@@ -503,5 +563,11 @@ export async function loadPublicationCalendar(range: { start: string; end: strin
     if (parsed.success) publications.push(parsed.data);
     else skipped++;
   }
-  return { publications, skipped, truncated: page.data.truncated, unavailableCampaigns: page.data.unavailable_campaigns };
+  const planned: CalendarPublication[] = [];
+  for (const item of page.data.planned_posts ?? []) {
+    const parsed = plannedPost.safeParse(item);
+    if (parsed.success) planned.push(parsed.data);
+    else skipped++;
+  }
+  return { publications, planned, skipped, truncated: page.data.truncated, unavailableCampaigns: page.data.unavailable_campaigns };
 }

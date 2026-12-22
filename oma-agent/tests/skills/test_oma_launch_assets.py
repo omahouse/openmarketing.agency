@@ -33,7 +33,7 @@ def _chromium():
 
 def _run(*args, env=None, cwd=None):
     return subprocess.run([sys.executable, "-I", *map(str, args)], capture_output=True, text=True, timeout=300,
-                          env=env, cwd=cwd)
+                          env=env, cwd=cwd, check=False)
 
 
 def _ffmpeg(*args):

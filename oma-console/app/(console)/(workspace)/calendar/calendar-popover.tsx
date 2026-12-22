@@ -98,7 +98,7 @@ export function CalendarPopover({ item, look, zone, formats, anchor, onClose }: 
       done();
     });
   }
-  const about = () => `About the ${boardStatus(item) === "blocker" ? "blocked " : ""}${destinationLabel(item)} “${headline(item)}” in ${item.campaignName} (publication ${item.id}): `;
+  const about = () => `About the ${boardStatus(item) === "blocker" ? "blocked " : ""}${destinationLabel(item)} “${headline(item)}” in ${item.campaignName} (${item.planned ? "planned post" : "publication"} ${item.id}): `;
 
   // Beside the card, on whichever side has room, a little above it as the design sets it, never off the screen, and
   // with its pointer on the card.

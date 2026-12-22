@@ -769,7 +769,7 @@ def test_external_mcp_runtime_uses_same_policy_as_probes(tmp_path, monkeypatch, 
     import json
     import anyio
     from tools import mcp_approved_http as policy
-    from tools.mcp_tool import MCPServerTask, sdk_httpx
+    from tools.mcp.connection import MCPServerTask, sdk_httpx
 
     path = tmp_path / "registry.json"
     monkeypatch.setenv("OMA_EXTERNAL_MCP_ENDPOINTS_FILE", str(path))
@@ -790,6 +790,9 @@ def test_external_mcp_runtime_uses_same_policy_as_probes(tmp_path, monkeypatch, 
         seen.append(body["method"])
         if body["method"] == "notifications/initialized":
             return httpx.Response(202)
+        if body["method"] == "server/discover":
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": body["id"],
+                                             "error": {"code": -32601, "message": "Method not found"}})
         if body["method"] == "initialize":
             result = {"protocolVersion": body["params"]["protocolVersion"],
                       "serverInfo": {"name": "fixture", "version": "1"}, "capabilities": {"tools": {}}}
@@ -818,7 +821,7 @@ def test_external_mcp_runtime_uses_same_policy_as_probes(tmp_path, monkeypatch, 
                 await MCPServerTask("oma-external-wordpress")._run_approved_http(config)
 
     anyio.run(check)
-    assert set(seen) == {"initialize", "notifications/initialized", "tools/list"}
+    assert set(seen) == {"server/discover", "initialize", "notifications/initialized", "tools/list"}
 
 
 def test_default_agent_saves_composio_with_other_connections():
@@ -1025,7 +1028,7 @@ def _fake_router(monkeypatch, body):
     import contextlib
 
     import mcp
-    import mcp.client.streamable_http as streamable_http
+    from mcp.client import streamable_http
 
     calls = []
 
@@ -1079,7 +1082,7 @@ def test_toolkit_connections_counts_a_toolkit_that_needs_no_sign_in(monkeypatch)
     import contextlib
 
     import mcp
-    import mcp.client.streamable_http as streamable_http
+    from mcp.client import streamable_http
     from hermes_cli.oma_workspace import custom_mcp
 
     calls = []

@@ -17,7 +17,7 @@ import anyio
 from anyio.from_thread import start_blocking_portal
 
 from hermes_cli.oma_campaigns.collectors import ALLOWED_IMPORTS, BLOCKED_NAMES
-from tools.mcp_tool_common import mcp_field
+from tools.mcp.models import mcp_field
 
 TOOL_TIMEOUT = 60
 

@@ -38,6 +38,8 @@ const draft = {
   scheduled_at: "2035-01-01T09:30:00+00:00", schedule_version: 3, schedule_editable: true, can_post_now: true,
 };
 
+const plannedId = "e".repeat(32);
+
 type Call = { method?: string; path?: string; body?: Record<string, unknown> };
 const calls: Call[] = [];
 const server = createServer(async (request, response) => {
@@ -74,6 +76,12 @@ const server = createServer(async (request, response) => {
   if (path === "/workspace/tasks/default/t1" && request.method === "POST") {
     if (body?.blockEvent === 99) return json({ message: "The task server is down." }, 503);
     return json({ status: "running", answer: "Blue" });
+  }
+  if (path.startsWith("/workspace/campaigns/demo/planned-posts")) {
+    if (body?.version === 9) return json({ message: "This planned post changed. Read it again before you change it." }, 409);
+    // OMA plans a post that is under a day away at once, so `plan_at` can carry the clock's microseconds.
+    return json({ campaign_id: "demo", id: plannedId, version: Number(body?.version ?? 0) + 1, kind: "post", platform: "x", account: null,
+      topic: body?.topic ?? null, go_live_at: "2035-01-03T03:15:00+00:00", plan_at: "2035-01-02T03:15:00.123456+00:00" });
   }
   json({ message: "Unknown workspace request." }, 404);
 });
@@ -190,6 +198,34 @@ test("writes forward the reviewed revision with the key's owner as approver and 
   const answered = await call(client, "answer_blocked_task", { board: "default", task_id: "t1", block_event: 7, option: 1 });
   assert.equal(answered.json().message, "Sent. The task continues (In progress).");
   assert.deepEqual(calls.at(-1)!.body, { action: "choose", option: 1, author: "owner@example.test", blockEvent: 7 });
+  await client.close();
+});
+
+test("planned posts are added, changed and removed, and a stale version keeps oma-agent's words", async () => {
+  const client = await connect(ownerKey);
+  const path = "/workspace/campaigns/demo/planned-posts";
+  const given = { go_live_at: "2035-01-03T09:00:00+05:45", platform: "x", account: { id: "acct" }, topic: "Release notes" };
+  const added = await call(client, "add_planned_post", { campaign_id: "demo", ...given });
+  assert.equal(added.isError, false, added.text);
+  assert.deepEqual([added.json().planned_post.id, added.json().planned_post.version], [plannedId, 1]);
+  assert.deepEqual(calls.at(-1), { method: "POST", path, body: given });
+
+  const planned = { campaign_id: "demo", planned_id: plannedId };
+  const updated = await call(client, "update_planned_post", { ...planned, version: 1, topic: null, note: "Mention the new API" });
+  assert.equal(updated.json().planned_post.version, 2);
+  assert.deepEqual(calls.at(-1), { method: "POST", path: `${path}/${plannedId}/update`, body: { version: 1, topic: null, note: "Mention the new API" } });
+
+  const removed = await call(client, "remove_planned_post", { ...planned, version: 2, reason: "Too early" });
+  assert.deepEqual(removed.json(), { message: "Planned post removed.", planned_post: { id: plannedId, removed: true } });
+  assert.deepEqual(calls.at(-1), { method: "POST", path: `${path}/${plannedId}/remove`, body: { version: 2, reason: "Too early" } });
+
+  const stale = await call(client, "remove_planned_post", { ...planned, version: 9 });
+  assert.equal(stale.isError, true);
+  assert.match(stale.text, /Read it again before you change it/);
+  const sent = calls.length;
+  assert.match((await call(client, "update_planned_post", { ...planned, version: 2 })).text, /at least one field/);
+  assert.match((await call(client, "add_planned_post", { campaign_id: "demo", platform: "x", go_live_at: "Friday" })).text, /valid time/);
+  assert.equal(calls.length, sent, "an invalid change never reaches oma-agent");
   await client.close();
 });
 

@@ -5,7 +5,8 @@ personas tell agents to run, passes."""
 import pytest
 
 from hermes_cli.config_home import OMA_DENIED_COMMANDS
-from tools import approval_context, approval_floors
+from approval import context as approval_context
+from approval import floors as approval_floors
 
 INSTALL = "/home/owner/oma-site/.oma"
 

@@ -48,7 +48,7 @@ from .channels import ChannelSettingsError, read_channel_settings, update_channe
 from .custom_mcp import MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
 from . import composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
-from . import campaign_instructions, default_tools, owner_events, owner_time, plan_flow, previews, task_trace, team_state, uploads, wordpress_brand
+from . import campaign_instructions, default_tools, owner_events, owner_time, plan_flow, planned_posts, previews, task_trace, team_state, uploads, wordpress_brand
 from .dashboard import request_local_dashboard
 from .errors import WorkspaceError, reply_with
 from .kanban_projection import progress_content, progress_task, progress_text, progress_timestamp
@@ -3010,7 +3010,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         }.get(self.path)
         if handler:
             return handler()
-        if served := campaign_instructions.route(self.path):
+        if served := campaign_instructions.route(self.path) or planned_posts.route(self.path):
             return served(self)
         monitoring = re.fullmatch(r"/workspace/campaigns/([a-z0-9]+(?:-[a-z0-9]+)*)/monitoring", self.path)
         if monitoring:

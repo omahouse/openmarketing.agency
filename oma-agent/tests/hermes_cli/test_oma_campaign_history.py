@@ -111,7 +111,7 @@ def test_approvals_and_what_went_out_are_listed_with_who_did_them(home, clock):
                                                 schedule_version=draft["schedule_version"])
     clock[0] = datetime(2035, 1, 2, 9, 1, tzinfo=UTC)
     with connect_closing(board="campaign-demo") as conn:
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
     claim = publications.claim_publication(home, "demo", PUBLISHER, draft["id"], 1)
     publications.finish_publication(home, "demo", PUBLISHER, draft["id"], 1, claim["claim_token"],
                                     {"provider_id": "42", "url": "https://x.com/demo/status/42",

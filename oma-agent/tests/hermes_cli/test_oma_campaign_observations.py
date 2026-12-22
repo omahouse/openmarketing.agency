@@ -92,7 +92,7 @@ def test_managed_refresh_counts_local_publications_without_discovering_mcp(tmp_p
     def unexpected_mcp(*args, **kwargs):
         pytest.fail("Local refresh must not discover any provider tools")
 
-    monkeypatch.setattr("tools.mcp_tool_discovery.discover_mcp_tools", unexpected_mcp)
+    monkeypatch.setattr("tools.mcp.manager.discover_mcp_tools", unexpected_mcp)
     with connect_campaign_data(campaign, write=True) as conn:
         conn.execute("""INSERT INTO publications(id, revision, status, created_at, updated_at, result)
                         VALUES ('one', 1, 'published', '2020-01-01', '2020-01-02', ?)""",

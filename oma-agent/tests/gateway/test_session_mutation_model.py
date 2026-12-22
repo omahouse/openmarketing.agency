@@ -49,7 +49,9 @@ def test_model_commit_republishes_session_info(monkeypatch):
 
     _project_committed(authority, SessionRef("profile", "session"), "model", {})
 
-    assert published == [("session", {"model": "switched"}, "session.info")]
+    assert published[0] == ("session", {"model": "switched"}, "session.info")
+    # The switched route re-sends the whole prompt: every viewer's cache indicator goes cold now.
+    assert published[1:] == [("session", {"prompt_cache_warm_until": 0.0}, "session.usage")]
 
 
 @pytest.mark.platforms("linux")
@@ -695,7 +697,8 @@ async def test_large_context_guard_reads_the_persisted_anchor_with_no_resident_a
     large-context guard must measure from the session's persisted usage anchor; reading only a live
     agent let the switch right after another one apply with no prompt."""
     from types import SimpleNamespace
-    from agent.usage_anchor import USAGE_ANCHOR_MODEL_CONFIG_KEY, capture_usage_anchor
+    from agent.usage_anchor import capture_usage_anchor
+    from persistence.workers.vocabulary import USAGE_ANCHOR_MODEL_CONFIG_KEY
     from gateway import run
     from gateway.config import GatewayConfig
     from gateway.session import SessionStore

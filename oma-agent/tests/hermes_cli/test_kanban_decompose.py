@@ -336,7 +336,10 @@ def test_campaign_reply_from_decomposition_queues_only_through_publications(camp
     from hermes_cli.oma_campaigns.source import read_mapping
 
     config = campaign_board / "oma/campaigns/demo/config.yaml"
-    atomic_config_write(config, {**read_mapping(config), "mode": mode})
+    # Approval waits for the platform's connection, so the campaign has Instagram connected.
+    atomic_config_write(config, {**read_mapping(config), "mode": mode, "integrations": ["instagram"],
+                                 "integration_connections": {"composio": {"source": "composio",
+                                                                          "integrations": ["instagram"]}}})
     author, publisher = "demo__writer", "demo__publisher"
     with kbc.connect_closing() as conn:
         task_id = kb.create_task(conn, title="Draft a reply", triage=True)

@@ -44,7 +44,7 @@ from hermes_cli.oma_campaigns.source import (
 from hermes_cli.profile_provision import ProfileCreateRequest, provision_profile
 from hermes_cli.profiles import get_profile_dir, profile_exists
 from hermes_constants import get_hermes_home
-from toolsets import resolve_toolset
+from tools.toolsets import resolve_toolset
 from tools.skills_sync import bundled_skill_names, sync_skills
 from utils.files import atomic_write_text
 
@@ -514,7 +514,11 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
                       "with a UTC offset (for example `2035-01-01T09:30:00+05:45`), taken from the campaign plan or "
                       "chosen for the platform and audience in the owner's time zone. Space posts on the same account: "
                       "read the times already taken with `hermes --run-module hermes_cli.oma_campaigns.publications "
-                      "calendar` first. For a reply or anything urgent, say "
+                      "calendar` first. Reserve the campaign's posts only for the next 3 days, as planned posts, and "
+                      "have each one's content made a day before it goes live, when OMA's planning card asks for it: "
+                      "load `oma-campaign-planning` with `skill_view` before you plan, move or remove a post. Where a "
+                      "play or plan says to plan or draft a whole week at once, keep its cadence and themes, but follow "
+                      "this. For a reply or anything urgent, say "
                       "to post as soon as approved. The writer saves that time as the publication's `scheduled_at`. "
                       "When a person asks in a chat for setup, research or other work of many steps, including "
                       "starting a setup over, queue it as tasks for your roster (a play's own kickoff tasks when it "
@@ -649,7 +653,9 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
         "account's other scheduled posts, and note the time you chose on the task. For a reply or anything urgent, use "
         "the current time. OMA holds delivery until then and shows it on the campaign calendar; anything approved "
         "after its time goes out once approved. When you update a publication, keep the `scheduled_at` that `show` "
-        "returns unless your task moves it: a reviewer may have changed it. "
+        "returns unless your task moves it: a reviewer may have changed it. When your task names a planned post, save "
+        "its draft with `--planned <id>` and that post's go-live time, so the draft takes its place on the calendar; if "
+        "OMA says the time changed, save again with the time it gives. "
         "Name every destination the same way: `platform` is the platform ID (for example `wordpress`, `ghost` or `listmonk`) "
         "and `account` is the site, publication or mailing list it goes to. For a newsletter, use kind `post` with the "
         "subject as title and the body as text. "

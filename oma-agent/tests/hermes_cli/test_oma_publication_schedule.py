@@ -63,7 +63,7 @@ def test_writer_approval_reschedule_and_due_dispatch(bundle, clock, mode):
         assert not kanban_db.unblock_task(conn, task)
         assert kanban_db.claim_task(conn, task) is None
         spawned_early = []
-        assert not dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned_early.append(card.id)).spawned
+        assert not dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_, **__: spawned_early.append(card.id)).spawned
         assert not spawned_early
     with pytest.raises(publications.PublicationError):
         publications.claim_publication(home, "demo", PUBLISHER, ident, 1)
@@ -80,7 +80,7 @@ def test_writer_approval_reschedule_and_due_dispatch(bundle, clock, mode):
         assert kanban_db.claim_task(conn, task) is None
         clock[0] += timedelta(hours=1)
         spawned = []
-        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned.append(card.id))
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_, **__: spawned.append(card.id))
         assert spawned == [task] and result.spawned[0][0] == task
     with pytest.raises(publications.PublicationError):
         publications.change_publication_schedule(home, "demo", ident, 1, later["schedule_version"],

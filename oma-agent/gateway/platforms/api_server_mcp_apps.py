@@ -10,8 +10,8 @@ from typing import Any
 
 from aiohttp import web
 
-from tools import mcp_tool_app_calls as _app_calls
-from tools import mcp_tool_apps as _apps
+from tools.mcp import app_calls as _app_calls
+from tools.mcp import apps as _apps
 
 logger = logging.getLogger("gateway.platforms.api_server")
 

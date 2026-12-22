@@ -19,6 +19,7 @@ import pytest
 from hermes_cli import kanban_db as kb
 from hermes_cli import kanban_db_connect as kbc
 from hermes_cli import kanban_db_dispatch as kbd
+from hermes_cli.kanban_db_respawn_guard import _RESPAWN_BLOCKER_RE
 from hermes_cli.oma_workspace import model_budget
 from hermes_cli.oma_workspace.kanban_projection import progress_task
 
@@ -146,7 +147,7 @@ def test_the_card_text_is_a_plain_wait_that_names_the_reset():
     waiting = progress_task({"id": "t_1", "last_failure_error": kb.USAGE_LIMIT_REQUEUE_ERROR + " [owner note]"})
     assert waiting["waiting"] is True and waiting["failure"] == kb.USAGE_LIMIT_REQUEUE_ERROR
     assert "few minutes" not in waiting["failure"]
-    assert not kbd._RESPAWN_BLOCKER_RE.search(kb.USAGE_LIMIT_REQUEUE_ERROR)
+    assert not _RESPAWN_BLOCKER_RE.search(kb.USAGE_LIMIT_REQUEUE_ERROR)
     plain = progress_task({"id": "t_2", "last_failure_error": kb.RATE_LIMITED_REQUEUE_ERROR})
     assert plain["waiting"] is True and plain["failure"] == kb.RATE_LIMITED_REQUEUE_ERROR
     failed = progress_task({"id": "t_3", "last_failure_error": "The page did not load."})

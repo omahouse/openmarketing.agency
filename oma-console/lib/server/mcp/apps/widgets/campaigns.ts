@@ -579,7 +579,8 @@ const SCRIPT = String.raw`
 
 /** The Console's light look, ported from campaigns.css, campaigns/[id]/campaign.css and the design system's tokens. */
 const CSS = String.raw`
-body { padding: 0; background: #fff; }
+/* The page is always the Console's white, so keep everything on it (runtime base controls, native inputs) light on a dark host. */
+body { padding: 0; background: #fff; color-scheme: light; }
 #app { gap: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 

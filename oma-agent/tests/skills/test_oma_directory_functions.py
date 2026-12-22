@@ -87,7 +87,7 @@ FIT_DESCRIPTION = ("Product teams that plan in calls lose decisions to notes nob
 
 def _run(*args, cwd=None, env=None):
     return subprocess.run([sys.executable, "-I", *map(str, args)], capture_output=True, text=True, timeout=300,
-                          cwd=cwd, env=env)
+                          cwd=cwd, env=env, check=False)
 
 
 def _gates(tmp_path, inp, out, *extra):
@@ -294,7 +294,7 @@ def _fake_kit(out, blank=None, wrong=None):
             sizes[f"screen-{n:02d}-{label}.png"] = (width, height)
     for name, (w, h) in sizes.items():
         if name == wrong:
-            w, h = w + 10, h
+            w += 10
         source = "color=c=white" if name == blank else "testsrc2"
         _png(out / name, w, h, source=source)
         if name.startswith(("cover", "screen")):

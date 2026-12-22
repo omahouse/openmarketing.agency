@@ -63,7 +63,7 @@ def _gates(tmp_path, function, inp, out, script="gates_launch.py"):
     (tmp_path / "out.json").write_text(json.dumps(out))
     run = subprocess.run([sys.executable, "-I", str(FUNCTIONS / function / "scripts" / script),
                           str(tmp_path / "in.json"), str(tmp_path / "out.json"), "--json"],
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, timeout=60, check=False)
     verdict = json.loads(run.stdout)
     assert run.returncode == (0 if verdict["pass"] else 1)
     return verdict
@@ -227,7 +227,7 @@ def test_claim_check_pack_hides_the_writers_reasoning(tmp_path):
     (tmp_path / "in.json").write_text(json.dumps(_input(moment="page", material_ids=["m1", "m2", "o1", "o2"])))
     (tmp_path / "out.json").write_text(json.dumps(out))
     run = subprocess.run([sys.executable, "-I", str(FUNCTIONS / "launch-page" / "scripts" / "claimcheck.py"), "pack",
-                          str(tmp_path / "in.json"), str(tmp_path / "out.json")], capture_output=True, text=True, timeout=60)
+                          str(tmp_path / "in.json"), str(tmp_path / "out.json")], capture_output=True, text=True, timeout=60, check=False)
     pack = json.loads(run.stdout)
     assert "secret plan" not in run.stdout
     assert {i["id"] for i in pack["items"]} == {"m1", "m2", "o1", "o2"}

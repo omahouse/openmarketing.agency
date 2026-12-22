@@ -167,7 +167,7 @@ class Discover(unittest.TestCase):
         pages[f"https://{MAIN}/wp-json/wp/v2/posts?per_page=50&order=asc&_fields=guid"] = (200, {}, json.dumps([{"guid": {"rendered": f"https://{COPY}/?p=7"}}]))
         pages[f"https://{COPY}/pricing"] = html("Rotafox pricing", f"https://{COPY}/pricing")
         pages[f"https://{docs}/"] = pages[f"https://{docs_copy}/"] = html("Rotafox docs start", f"https://{docs}/", links=[f"https://{docs_copy}/"])
-        pages[f"https://www.google.test/"] = html("Elsewhere")
+        pages["https://www.google.test/"] = html("Elsewhere")
         was, sh.public = sh.public, lambda host: host in (MAIN, COPY, docs, docs_copy)
         try:
             found = sh.discover(SITE | {"hosts": [{"host": docs, "role": "docs"}]}, Web(pages))

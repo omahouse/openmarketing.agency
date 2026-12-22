@@ -6,7 +6,7 @@ import pytest
 
 from hermes_cli.config import atomic_config_write
 from tools.registry import registry
-from tools.tool_search import BRIDGE_TOOL_NAMES, ToolSearchConfig, assemble_tool_defs
+from tools.deferral import BRIDGE_TOOL_NAMES, ToolSearchConfig, assemble_tool_defs
 
 
 def _names(result):
@@ -23,7 +23,7 @@ def _names(result):
     ],
 )
 def test_whole_file_toolset_changes_disclosure(selection, visible):
-    import model_tools
+    from tools import schemas as model_tools
 
     defs = model_tools.get_tool_definitions(
         enabled_toolsets=["file", "terminal"], quiet_mode=True, skip_tool_search_assembly=True,
@@ -35,7 +35,7 @@ def test_whole_file_toolset_changes_disclosure(selection, visible):
 
 @pytest.mark.parametrize("policy_key", ["eager_toolsets", "defer_toolsets"])
 def test_late_members_of_plugin_toolset_follow_the_same_policy(policy_key):
-    import model_tools
+    from tools import schemas as model_tools
 
     config = ToolSearchConfig.from_raw({policy_key: ["disclosure-plugin"]})
     registered = []
@@ -60,7 +60,7 @@ def test_late_members_of_plugin_toolset_follow_the_same_policy(policy_key):
 
 
 def test_disclosure_toolsets_never_enable_globally_disabled_toolsets(tmp_path, monkeypatch):
-    import model_tools
+    from tools import schemas as model_tools
 
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     atomic_config_write(tmp_path / "config.yaml", {
@@ -72,8 +72,8 @@ def test_disclosure_toolsets_never_enable_globally_disabled_toolsets(tmp_path, m
 
 @pytest.mark.parametrize("key", ["eager_toolsets", "defer_toolsets"])
 def test_composite_includes_apply_to_every_member(monkeypatch, key):
-    import model_tools
-    import toolsets
+    from tools import schemas as model_tools
+    from tools import toolsets
 
     monkeypatch.setitem(toolsets.TOOLSETS, "disclosure-bundle", {
         "description": "File tools via an included toolset", "tools": [], "includes": ["file"],
@@ -88,7 +88,7 @@ def test_composite_includes_apply_to_every_member(monkeypatch, key):
 
 @pytest.mark.parametrize("bad", ["file", [1], {"file"}, ("file",)])
 def test_invalid_defer_toolset_policy_warns_and_preserves_legacy_behavior(bad, caplog):
-    import model_tools
+    from tools import schemas as model_tools
 
     defs = model_tools.get_tool_definitions(
         enabled_toolsets=["file", "terminal"], quiet_mode=True, skip_tool_search_assembly=True,

@@ -111,7 +111,9 @@ a saved publication, not a send. Ask the writer to save the exact content and
 destination and record the publication ID on the card. Give every publication
 card its exact go-live time as an ISO-8601 timestamp with a UTC offset, taken
 from the plan or chosen for the platform and audience, and space posts on the
-same account; the writer saves it as the publication's release time. If the
+same account; the writer saves it as the publication's release time. When the
+card names a planned post, put its id and its exact go-live time on the
+writer's card, to save with `--planned <id>`. If the
 destination is unknown, save a draft and flag what is missing. Preserve any
 prerequisite owner decision; do not treat it as publication approval. Do not
 create a delivery card or ask the writer to branch on campaign mode. OMA owns
