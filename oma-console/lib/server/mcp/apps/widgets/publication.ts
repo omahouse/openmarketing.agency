@@ -73,28 +73,29 @@ const widgetCss = `
 .omaw.apx-page { display: flex; flex-direction: column; width: 100%; padding: 4px 2px 8px; container-type: inline-size; }
 .omaw .apx-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .omaw .apx-title { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.omaw .apx-title h1 { display: flex; align-items: center; gap: 8px; margin: 0; color: #1f1f1f; font-size: 22px; font-weight: 500; letter-spacing: -0.015em; line-height: normal; }
+.omaw .apx-title h1 { display: flex; align-items: center; gap: 8px; margin: 0; color: light-dark(#1f1f1f, #f2f2f2); font-size: 22px; font-weight: 500; letter-spacing: -0.015em; line-height: normal; }
 .omaw .apx-title h1 svg { width: 22px; height: 22px; }
-.omaw .apx-title p { margin: 0; color: #6e6e74; font-size: 16px; font-weight: 400; line-height: 20px; }
+.omaw .apx-title p { margin: 0; color: light-dark(#6e6e74, #a9b1b9); font-size: 16px; font-weight: 400; line-height: 20px; }
 .omaw.apx-page > .ds-problem { margin: 16px 0 0; }
 .omaw .apx-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
 .omaw .apx-tabs { display: flex; }
-.omaw .apx-tabs button { height: 40px; padding: 0 12px; border-bottom: 2px solid transparent; color: #6e6e74; font-size: 14px; font-weight: 500; }
-.omaw .apx-tabs button[aria-selected="true"] { border-bottom-color: #276392; color: #18181b; }
+.omaw .apx-tabs button { height: 40px; padding: 0 12px; border-bottom: 2px solid transparent; color: light-dark(#6e6e74, #a9b1b9); font-size: 14px; font-weight: 500; }
+.omaw .apx-tabs button[aria-selected="true"] { border-bottom-color: light-dark(#276392, #8ab4ff); color: light-dark(#18181b, #f2f2f2); }
 .omaw .apx-tabs button[data-empty]:not([aria-selected="true"]) { opacity: 0.6; }
-.omaw .apx-tabs button:hover:not(:disabled) { background: none; color: #18181b; }
+.omaw .apx-tabs button:hover:not(:disabled) { background: none; color: light-dark(#18181b, #f2f2f2); }
 .omaw .apx-tabs button:focus-visible { outline: 2px solid #276392; outline-offset: -2px; border-radius: 6px; }
 .omaw .apx-grid { display: flex; flex-direction: column; gap: 17px; margin-top: 17px; }
-.omaw .apx-none { margin: 24px 0; color: #6e6e74; font-size: 14px; }
-.omaw .apx-hint { margin: 12px 0 0; color: #9aa3aa; font-size: 12.5px; }
+.omaw .apx-none { margin: 24px 0; color: light-dark(#6e6e74, #a9b1b9); font-size: 14px; }
+.omaw.apx-none { color: light-dark(#14232e, #f2f2f2); }
+.omaw .apx-hint { margin: 12px 0 0; color: light-dark(#9aa3aa, #a9b1b9); font-size: 12.5px; }
 .omaw .cu-sea { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 180px; margin-top: 20px; padding: 24px;
-  border: 1px solid #ece9e4; border-radius: 14px; background: linear-gradient(180deg, #f4fbfd 0%, #d3ebf3 100%); text-align: center; }
+  border: 1px solid #ece9e4; border-radius: 14px; background: linear-gradient(180deg, #f4fbfd 0%, #d3ebf3 100%); color: #14232e; color-scheme: light; text-align: center; }
 .omaw .cu-sea strong { color: #14232e; font-size: 17px; font-weight: 600; }
 .omaw .cu-sea span { max-width: 460px; color: #46606a; font-size: 13px; line-height: 1.45; }
 
 /* The post card (components/post-card.css). */
 .omaw .apx-card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; overflow: hidden;
-  border: 1px solid #ece9e4; border-radius: 14px; background: #fff; cursor: pointer; transition: box-shadow 0.2s ease; }
+  border: 1px solid #ece9e4; border-radius: 14px; background: #fff; color: #14232e; color-scheme: light; cursor: pointer; transition: box-shadow 0.2s ease; }
 .omaw .apx-card:hover { box-shadow: inset 0 2px 3px #ffffffcc, inset 0 -1px 3px #8c85781a, 0 20px 40px #1f4d731f, 0 10px 24px #1b1b221a, 0 1px 2px #1b1b220f; }
 .omaw .apx-card:focus-visible { outline: 2px solid #276392; outline-offset: 2px; }
 .omaw .apx-card[data-state="blocked"] { border-style: dashed; border-color: #e7a3ab; }
@@ -142,7 +143,7 @@ const widgetCss = `
 .omaw .apx-card > .ds-problem { font-size: 12px; }
 
 /* A review and a blocker, as the chat opens them (approvals.css .ap-d and the .rb-review overrides, reply-blocks.css). */
-.omaw .ap-d { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px; border-radius: 18px; background: #fff;
+.omaw .ap-d { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px; border-radius: 18px; background: #fff; color: #14232e; color-scheme: light;
   box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.08), 0 12px 26px -20px rgba(10, 37, 48, 0.5); }
 .omaw .ap-dh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .omaw .ap-dh > strong { color: #14232e; font-size: 14px; font-weight: 600; }
@@ -188,7 +189,7 @@ const widgetCss = `
 .omaw .ap-time label { color: #0a2530; font-weight: 600; }
 .omaw .ap-time .ds-input { width: auto; height: 36px; }
 .omaw .ap-time .qb.ap-reject { margin-left: auto; }
-.omaw .ds-problem { margin: 0; color: #a33a1a; font-size: 13.5px; font-weight: 700; line-height: 1.45; }
+.omaw .ds-problem { margin: 0; color: light-dark(#a33a1a, #ff9b9b); font-size: 13.5px; font-weight: 700; line-height: 1.45; }
 .omaw .flash { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: linear-gradient(180deg, #e7f7ec 0%, #d6f1e0 100%);
   color: #245a40; font-size: 14px; font-weight: 700; }
 .omaw .flash svg { flex: none; color: #2e9e62; }
