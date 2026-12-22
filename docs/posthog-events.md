@@ -244,7 +244,8 @@ three files under `oma-agent/hermes_cli`:
 These properties come up more than once:
 
 - **`play`**: the ID of the play the campaign came from, only when that play ships with OMA (`buying-intent-listening`,
-  `directory-listings`, `founder-posts`, `product-hunt-launch`, `seo-blog-engine`, `technical-seo-sweep`, `tutorials`).
+  `directory-listings`, `founder-posts`, `product-hunt-launch`, `product-social`, `seo-blog-engine`, `technical-seo-sweep`,
+  `tutorials`).
   `null` for a custom campaign or the owner's own play, because its name could name the brand.
 - **`kind`**: `post`, `reply`, `directory-listing`, `product-launch`, `pull-request` or `profile-update`.
 - **`platform`**: where the publication goes. For posts and replies, a platform such as `x`, `linkedin` or `reddit`. For

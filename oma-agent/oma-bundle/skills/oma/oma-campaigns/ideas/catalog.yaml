@@ -683,7 +683,7 @@ ideas:
   for:
   - All
   section: Instagram
-  example: null
+  example: product-social
 - id: 68
   name: Daily Reels
   what: One scripted, captioned Reel a day.
@@ -693,7 +693,7 @@ ideas:
   for:
   - All
   section: Instagram
-  example: null
+  example: product-social
 - id: 69
   name: Comment-to-DM giveaway
   what: Everyone who comments the keyword gets the resource or code by DM.
@@ -849,7 +849,7 @@ ideas:
   for:
   - Ecom
   section: TikTok
-  example: null
+  example: product-social
 - id: 85
   name: Viral format remakes
   what: Breaks down top niche videos and remakes their formats.
@@ -899,7 +899,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: null
+  example: product-social
 - id: 90
   name: Thumbnail and title testing
   what: 2 or 3 options per video; keeps the best click-through.
@@ -918,7 +918,7 @@ ideas:
   for:
   - All
   section: YouTube
-  example: null
+  example: product-social
 - id: 92
   name: Product walkthrough series
   what: Narrated feature demos, organized into a playlist.
