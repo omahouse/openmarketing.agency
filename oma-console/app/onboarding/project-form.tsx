@@ -1,7 +1,8 @@
 /**
  * Takes what onboarding starts from: one link (a website or a GitHub repository), or, for a business without one, a few
  * words describing it, plus any files about the business (a deck, a menu, a logo). Files are saved in the agent
- * workspace as soon as they're picked; they alone are enough to start. Keeps everything when sending fails.
+ * workspace as soon as they're picked; they alone are enough to start. Keeps everything when sending fails, and all of
+ * it can still be corrected before trying again.
  */
 
 "use client";
@@ -41,17 +42,15 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
   const [uploads, setUploads] = useState<Upload[]>(() => initialFiles.map((saved) => ({
     key: saved.id, name: saved.name, size: saved.size, status: "ready", saved })));
   const fileInput = useRef<HTMLInputElement>(null);
-  const locked = pending || needsRetry || Boolean(state.saved);
-  const value = needsRetry ? initialLink : link;
   const error = state.error ?? state.message;
-  const trimmed = value.trim();
-  const described = describes(value);
+  const trimmed = link.trim();
+  const described = describes(link);
   const files = uploads.flatMap(({ status, saved }) => status === "ready" && saved ? [saved] : []);
   const uploading = uploads.some(({ status }) => status === "uploading");
   const plausible = !trimmed ? files.length > 0
     : described ? [...trimmed].length >= descriptionMin : trimmed.length > 3 && trimmed.indexOf(".") > 0;
   // The button waits for something link-shaped, a sentence or a file; the server still checks it properly.
-  const ready = (plausible && !uploading) || needsRetry;
+  const ready = !uploading && (plausible || (needsRetry && Boolean(trimmed) && link === initialLink));
   const start = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const business = described || (!trimmed && files.length > 0);
@@ -76,7 +75,7 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
   }
 
   function attach(list: FileList | File[]) {
-    if (locked) return;
+    if (pending) return;
     for (const file of [...list].slice(0, Math.max(0, maxFiles - uploads.length))) {
       const key = crypto.randomUUID();
       const tooBig = file.size > maxAttachmentBytes;
@@ -95,9 +94,9 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
 
   return (
     <form className="flow-start-form" action={action} aria-label="Start onboarding" aria-busy={pending} onSubmit={holdUntilReady}
-      onDragOver={(event) => { if (!locked && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+      onDragOver={(event) => { if (!pending && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
       onDrop={(event) => {
-        if (locked || !event.dataTransfer.files.length) return;
+        if (pending || !event.dataTransfer.files.length) return;
         event.preventDefault();
         attach(event.dataTransfer.files);
       }}>
@@ -110,10 +109,10 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
       <div className="flow-field" data-invalid={Boolean(state.error) || undefined} data-empty={!trimmed || undefined}
         data-described={described || undefined}>
         <PenLine className="flow-field-icon" size={16} strokeWidth={1.6} aria-hidden="true" />
-        {trimmed && !described && !hasScheme.test(value) && <span className="flow-field-scheme" aria-hidden="true">https://</span>}
+        {trimmed && !described && !hasScheme.test(link) && <span className="flow-field-scheme" aria-hidden="true">https://</span>}
         <textarea ref={field} id="project-link" name="projectUrl" rows={1} autoComplete="off" autoCapitalize={described ? "sentences" : "none"}
           spellCheck={described} maxLength={2048} placeholder="Paste a link, or describe what you do"
-          autoFocus={!locked} readOnly={locked} value={value} onChange={(event) => setLink(event.target.value)} onKeyDown={sendOnEnter}
+          autoFocus={!pending} readOnly={pending} value={link} onChange={(event) => setLink(event.target.value)} onKeyDown={sendOnEnter}
           onPaste={(event) => {
             if (!event.clipboardData.files.length) return;
             event.preventDefault();
@@ -121,7 +120,7 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
           }}
           aria-invalid={Boolean(state.error)} aria-describedby={error ? "project-link-error" : "project-link-hint"} />
         <button type="button" className="flow-attach" aria-label="Attach files about your business" title="Attach files"
-          disabled={locked || uploads.length >= maxFiles} onClick={() => fileInput.current?.click()}>
+          disabled={pending || uploads.length >= maxFiles} onClick={() => fileInput.current?.click()}>
           <Paperclip size={16} strokeWidth={2} aria-hidden="true" />
         </button>
         <Cushion ref={start} type="submit" size="control" tone="coal" className="flow-go" disabled={pending}
@@ -137,16 +136,16 @@ export function ProjectForm({ initialLink, initialFiles = [], needsRetry }: {
           <FileText size={14} aria-hidden="true" />
           <span>{name}</span>
           <em role={status === "failed" ? "alert" : undefined}>{status === "uploading" ? "Attaching…" : status === "failed" ? problem : fileSize(size)}</em>
-          {!locked && <button type="button" aria-label={`Remove ${name}`}
+          {!pending && <button type="button" aria-label={`Remove ${name}`}
             onClick={() => setUploads((current) => current.filter((item) => item.key !== key))}><X size={13} aria-hidden="true" /></button>}
         </li>)}
       </ul>}
       {error
         ? <p className="flow-start-note flow-start-error" id="project-link-error" role="alert">{error}</p>
         : <p className="flow-start-note" id="project-link-hint" role={pending ? "status" : undefined}>
-          {pending ? <><span className="ds-live" aria-hidden="true" />Casting off for <strong>{business ? "your business" : domainOf(value) || "your brand"}</strong>
+          {pending ? <><span className="ds-live" aria-hidden="true" />Casting off for <strong>{business ? "your business" : domainOf(link) || "your brand"}</strong>
             <Link href="/onboarding/progress" className="ds-quiet-link" data-tone="soft">Follow along</Link></>
-            : needsRetry ? "Your details are saved. Press Try again to send them to oma-agent again."
+            : needsRetry ? "Your details are saved. Correct them if needed, then press Try again."
             : !trimmed && files.length ? "OMA reads your files and looks for your public pages from them."
             : described ? "No website yet? That’s fine. OMA looks for your public profiles from this."
             : "Free and open source · Takes about 15 minutes"}

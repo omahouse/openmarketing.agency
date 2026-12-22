@@ -4,6 +4,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 import { getDb } from "@/lib/db";
@@ -67,16 +68,23 @@ export function skipSavedProjectSetup(userId: string) {
   `).run(userId).changes === 1;
 }
 
-export async function sendProjectSetup(userId: string, answers: CompletedAnswers):
-  Promise<{ ok: true } | { ok: false; error: string }> {
+type Delivery = { ok: true } | { ok: false; error: string; status?: number };
+
+/**
+ * Save what onboarding starts from and hand it to oma-agent. Until a board has started, other details replace the saved
+ * ones, so a mistyped link that never reached the agent can be corrected.
+ */
+export async function sendProjectSetup(userId: string, answers: CompletedAnswers): Promise<Delivery> {
   const db = getDb();
   const existing = readProjectSetup(userId);
   if (isProjectSetupComplete(existing)) return { ok: true };
 
-  if (!existing?.delivery) {
+  const earlier = existing?.delivery && existing.setup.status === "done" && !isDeepStrictEqual(existing.setup, answers)
+    ? existing : undefined;
+  if (!existing?.delivery || earlier) {
     const delivery = { turnId: randomUUID() };
 
-    // Store the original link before contacting the runtime. It is also the board's retry key.
+    // Store the link before contacting the runtime. It is also the board's retry key.
     db.prepare(`
       UPDATE users SET onboarding_state = json_set(
         CASE WHEN json_extract(onboarding_state, '$.kind') = 'project-setup' THEN onboarding_state
@@ -84,18 +92,29 @@ export async function sendProjectSetup(userId: string, answers: CompletedAnswers
         '$.setup', json(?), '$.delivery', json(?)
       )
       WHERE id = ? AND (json_extract(onboarding_state, '$.kind') IS NOT 'project-setup'
-        OR (json_extract(onboarding_state, '$.setup.status') = 'done' AND json_type(onboarding_state, '$.delivery') IS NULL))
-    `).run(JSON.stringify(answers), JSON.stringify(delivery), userId);
+        OR (json_extract(onboarding_state, '$.setup.status') = 'done'
+          AND json_extract(onboarding_state, '$.delivery.turnId') IS ?
+          AND json_type(onboarding_state, '$.delivery.boardStarted') IS NULL))
+    `).run(JSON.stringify(answers), JSON.stringify(delivery), userId, earlier?.delivery?.turnId ?? null);
   }
 
   const project = readProjectSetup(userId);
   if (isProjectSetupComplete(project)) return { ok: true };
   if (project?.setup.status !== "done" || !project.delivery) throw new Error("Project setup could not be prepared.");
-  return deliverBoard(userId, project.setup, project.delivery.turnId);
+  const result = await deliverBoard(userId, project.setup, project.delivery.turnId);
+  if (result.ok || result.status !== 409 || earlier?.setup.status !== "done") return result;
+
+  // The agent did get the earlier details; only its answer was lost. Bring them back, so a retry carries on with them.
+  db.prepare(`
+    UPDATE users SET onboarding_state = json_set(onboarding_state, '$.setup', json(?), '$.delivery', json(?))
+    WHERE id = ? AND json_extract(onboarding_state, '$.delivery.turnId') = ?
+      AND json_type(onboarding_state, '$.delivery.boardStarted') IS NULL
+  `).run(JSON.stringify(earlier.setup), JSON.stringify(earlier.delivery), userId, project.delivery.turnId);
+  const link = earlier.setup.websiteUrl ?? earlier.setup.githubUrl;
+  return { ...result, error: `oma-agent already started from ${link ?? "your earlier details"}. Reload this page to carry on with ${link ? "it" : "them"}.` };
 }
 
-async function deliverBoard(userId: string, setup: CompletedAnswers, turnId: string):
-  Promise<{ ok: true } | { ok: false; error: string }> {
+async function deliverBoard(userId: string, setup: CompletedAnswers, turnId: string): Promise<Delivery> {
   const url = setup.websiteUrl ?? setup.githubUrl;
   const files = setup.files?.length ? { files: setup.files.map(({ id }) => id) } : {};
   const start = url ? { url, ...files } : setup.description ? { description: setup.description, ...files }
@@ -108,7 +127,8 @@ async function deliverBoard(userId: string, setup: CompletedAnswers, turnId: str
     if (!board.success) return { ok: false, error: "Your link is saved. oma-agent returned an invalid onboarding board." };
   } catch (error) {
     if (!(error instanceof WorkspaceRequestError)) throw error;
-    return { ok: false, error: [409, 422].includes(error.status) ? error.message : "Your link is saved. Check oma-agent and try again." };
+    return { ok: false, status: error.status,
+      error: [409, 422].includes(error.status) ? error.message : "Your link is saved. Check oma-agent and try again." };
   }
 
   getDb().prepare(`
