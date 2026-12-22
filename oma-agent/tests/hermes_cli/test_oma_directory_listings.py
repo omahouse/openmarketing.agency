@@ -1,7 +1,10 @@
 """Exercise directory delivery through native approval, the publisher task, and background recovery."""
 
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 import json
+from threading import Barrier, BrokenBarrierError
 
 import pytest
 
@@ -1083,6 +1086,37 @@ def test_paid_and_social_sign_in_directories_are_skipped_and_earlier_submissions
     assert (dodo["listed"], dodo["url"]) == (True, "https://index.example/demo")
     assert [item["directory"] for item in directory_existing.load(home, "demo").values()
             if item.get("skipped") == "paid"] == ["tracxn-com"]
+
+
+def test_parallel_listing_checks_keep_what_every_agent_saved(directory_campaign, monkeypatch):
+    from hermes_cli.oma_campaigns import directory_existing
+
+    home, _ = directory_campaign
+    directory_existing.record(home, "demo", "tracxn-com", listed=True, url="https://tracxn.com/d/companies/demo")
+    directory_existing.skip(home, "demo", "weliketools-com", "captcha")
+    changes = (
+        lambda: directory_existing.record(home, "demo", "openalternative-co", listed=False),
+        lambda: directory_existing.skip(home, "demo", "aivalley-ai", "broken"),
+        lambda: directory_existing.badge(home, "demo", "launched-tools", rule="Free with its badge", route="skip"),
+        lambda: directory_existing.mark_reviewed(home, "demo", "tracxn-com", outcome="accurate"),
+        lambda: directory_existing.unskip(home, "demo", "captcha"),
+    )
+    # Every change waits after its read until the others have read too, unless they are kept out until its write.
+    together, load = Barrier(len(changes)), directory_existing.load
+
+    def read(*args):
+        records = load(*args)
+        with suppress(BrokenBarrierError):
+            together.wait(timeout=1)
+        return records
+
+    monkeypatch.setattr(directory_existing, "load", read)
+    with ThreadPoolExecutor(len(changes)) as pool:
+        for change in [pool.submit(change) for change in changes]:
+            change.result(timeout=30)
+    saved = load(home, "demo")
+    assert set(saved) == {"tracxn-com", "openalternative-co", "aivalley-ai", "launched-tools"}
+    assert saved["tracxn-com"]["review"] == "accurate"
 
 
 def test_directory_search_leaves_out_social_sign_in_only_directories_unless_asked():

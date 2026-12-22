@@ -25,6 +25,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from tools.skill_usage import skill_file_lock
+
 from . import directory_ledger as ledger
 from .directory_catalog import get_directory, social_sign_in_only
 from .directory_provider import DirectoryProviderError
@@ -85,6 +87,12 @@ def load(home: Path, campaign_id: str) -> dict[str, dict]:
     return {key: value for key, value in records.items() if isinstance(value, dict)} if isinstance(records, dict) else {}
 
 
+def _locked(home: Path, campaign_id: str):
+    """Held from a change's read to its write: agents check directories in parallel, and each write saves them all."""
+    path = _path(home, campaign_id)
+    return skill_file_lock(_member(path.parent, f".{path.name}.lock"))
+
+
 def _save(home: Path, campaign_id: str, records: dict) -> None:
     path = _path(home, campaign_id)
     temporary = path.with_name(f".{path.name}.{uuid4().hex}")
@@ -113,19 +121,21 @@ def record(home: Path, campaign_id: str, directory_id: str, *, listed: bool, url
             raise ExistingListingError("Give the listing's public link.")
     if not listed and url:
         raise ExistingListingError("A directory without the product has no listing link.")
-    records = load(home, campaign_id)
-    if directory_id not in records and len(records) >= _MAX_RECORDS:
-        raise ExistingListingError("Too many listing checks saved.")
-    previous = records.get(directory_id) or {}
-    entry = {"directory": directory_id, "name": name, "listed": listed, "checked_at": _now(), "how": how}
-    if url:
-        entry["url"] = url
-    if not listed:
-        entry.update({key: previous[key] for key in ("skipped", "detail", "badge", "badge_rule") if key in previous})
-    if previous.get("reviewed_at") and listed:
-        entry["reviewed_at"] = previous["reviewed_at"]
-    records[directory_id] = entry
-    _save(home, campaign_id, records)
+    with _locked(home, campaign_id):
+        records = load(home, campaign_id)
+        if directory_id not in records and len(records) >= _MAX_RECORDS:
+            raise ExistingListingError("Too many listing checks saved.")
+        previous = records.get(directory_id) or {}
+        entry = {"directory": directory_id, "name": name, "listed": listed, "checked_at": _now(), "how": how}
+        if url:
+            entry["url"] = url
+        if not listed:
+            entry.update({key: previous[key] for key in ("skipped", "detail", "badge", "badge_rule")
+                          if key in previous})
+        if previous.get("reviewed_at") and listed:
+            entry["reviewed_at"] = previous["reviewed_at"]
+        records[directory_id] = entry
+        _save(home, campaign_id, records)
     return entry
 
 
@@ -138,17 +148,18 @@ def skip(home: Path, campaign_id: str, directory_id: str, reason: str, *, detail
         raise ExistingListingError("The reason is " + ", ".join(SKIP_REASONS) + ".")
     if detail is not None and (not isinstance(detail, str) or len(detail) > 500 or not detail.isprintable()):
         raise ExistingListingError("Keep the detail to one short line.")
-    records = load(home, campaign_id)
-    if records.get(directory_id, {}).get("listed"):
-        return records[directory_id]
-    if directory_id not in records and len(records) >= _MAX_RECORDS:
-        raise ExistingListingError("Too many listing checks saved.")
-    entry = {"directory": directory_id, "name": name, "listed": False, "skipped": reason, "checked_at": _now(),
-             "how": how}
-    if detail and detail.strip():
-        entry["detail"] = detail.strip()
-    records[directory_id] = entry
-    _save(home, campaign_id, records)
+    with _locked(home, campaign_id):
+        records = load(home, campaign_id)
+        if records.get(directory_id, {}).get("listed"):
+            return records[directory_id]
+        if directory_id not in records and len(records) >= _MAX_RECORDS:
+            raise ExistingListingError("Too many listing checks saved.")
+        entry = {"directory": directory_id, "name": name, "listed": False, "skipped": reason, "checked_at": _now(),
+                 "how": how}
+        if detail and detail.strip():
+            entry["detail"] = detail.strip()
+        records[directory_id] = entry
+        _save(home, campaign_id, records)
     return entry
 
 
@@ -169,28 +180,30 @@ def badge(home: Path, campaign_id: str, directory_id: str, *, rule: str, route: 
     name = _known(directory_id)
     if not isinstance(rule, str) or not rule.strip() or len(rule) > 500 or not rule.isprintable():
         raise ExistingListingError("Say the badge rule in one short line.")
-    records = load(home, campaign_id)
-    previous = records.get(directory_id) or {}
-    if previous.get("listed"):
-        return previous
-    if directory_id not in records and len(records) >= _MAX_RECORDS:
-        raise ExistingListingError("Too many listing checks saved.")
-    entry = {"directory": directory_id, "name": name, "listed": False, "checked_at": _now(), "how": "form read",
-             **{key: previous[key] for key in ("skipped", "detail") if key in previous},
-             "badge": True, "badge_rule": rule.strip()}
-    records[directory_id] = entry
-    _save(home, campaign_id, records)
+    with _locked(home, campaign_id):
+        records = load(home, campaign_id)
+        previous = records.get(directory_id) or {}
+        if previous.get("listed"):
+            return previous
+        if directory_id not in records and len(records) >= _MAX_RECORDS:
+            raise ExistingListingError("Too many listing checks saved.")
+        entry = {"directory": directory_id, "name": name, "listed": False, "checked_at": _now(), "how": "form read",
+                 **{key: previous[key] for key in ("skipped", "detail") if key in previous},
+                 "badge": True, "badge_rule": rule.strip()}
+        records[directory_id] = entry
+        _save(home, campaign_id, records)
     return {**entry, "route": route, "next": BADGE_NEXT[route]}
 
 
 def unskip(home: Path, campaign_id: str, reason: str) -> list[str]:
     """Forget every skip for this reason (the person opted in to those directories), so they can be drafted."""
-    records = load(home, campaign_id)
-    cleared = [key for key, entry in records.items() if entry.get("skipped") == reason and not entry.get("listed")]
-    for key in cleared:
-        records.pop(key)
-    if cleared:
-        _save(home, campaign_id, records)
+    with _locked(home, campaign_id):
+        records = load(home, campaign_id)
+        cleared = [key for key, entry in records.items() if entry.get("skipped") == reason and not entry.get("listed")]
+        for key in cleared:
+            records.pop(key)
+        if cleared:
+            _save(home, campaign_id, records)
     return cleared
 
 
@@ -198,12 +211,13 @@ def mark_reviewed(home: Path, campaign_id: str, directory_id: str, *, outcome: s
     """After the new listings are done: note that an existing listing was checked against the approved copy."""
     if outcome not in ("accurate", "updated", "needs_person"):
         raise ExistingListingError("The outcome is accurate, updated or needs_person.")
-    records = load(home, campaign_id)
-    entry = records.get(directory_id)
-    if not entry or not entry.get("listed"):
-        raise ExistingListingError(f"{directory_id} is not recorded as already listing the product.")
-    entry.update(reviewed_at=_now(), review=outcome)
-    _save(home, campaign_id, records)
+    with _locked(home, campaign_id):
+        records = load(home, campaign_id)
+        entry = records.get(directory_id)
+        if not entry or not entry.get("listed"):
+            raise ExistingListingError(f"{directory_id} is not recorded as already listing the product.")
+        entry.update(reviewed_at=_now(), review=outcome)
+        _save(home, campaign_id, records)
     return entry
 
 
