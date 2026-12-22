@@ -45,6 +45,16 @@ export function empty(status = 204): Response {
   return new Response(null, { status, headers: PRIVATE_HEADERS });
 }
 
+/**
+ * Whether a browser sent this request from another site's page. Browsers say so in `Sec-Fetch-Site`, except over plain
+ * HTTP to another machine, where `Origin` tells. A client that sends neither is no browser.
+ */
+export function fromAnotherSite(request: Request): boolean {
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite) return fetchSite !== "same-origin" && fetchSite !== "none";
+  return request.headers.has("origin") && !sameOriginPost(request);
+}
+
 /** Require a browser origin matching the Console, including its configured public origin. */
 export function sameOriginPost(request: Request): boolean {
   const origin = request.headers.get("origin");

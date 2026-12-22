@@ -67,13 +67,13 @@ function routes(t: TestContext, session: { user: { id: string } | null; setUp: b
   const start = require(modules[2]) as typeof import("../app/api/chat/files/uploads/route");
   const parts = require(modules[3]) as typeof import("../app/api/chat/files/uploads/[id]/route");
   return {
-    attach: (file: File) => {
+    attach: (file: File, headers: Record<string, string> = {}) => {
       const body = new FormData();
       body.set("file", file);
-      return single.POST(new Request("https://console.test/api/chat/files", { method: "POST", body }));
+      return single.POST(new Request("https://console.test/api/chat/files", { method: "POST", headers, body }));
     },
-    start: (body: unknown) => start.POST(new Request("https://console.test/api/chat/files/uploads", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body),
+    start: (body: unknown, headers: Record<string, string> = {}) => start.POST(new Request("https://console.test/api/chat/files/uploads", {
+      method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body),
     })),
     part: (upload: string, offset: string | null, bytes: Uint8Array<ArrayBuffer>, headers: Record<string, string> = {}) => parts.PUT(
       new Request(`https://console.test/api/chat/files/uploads/${encodeURIComponent(upload)}${offset === null ? "" : `?offset=${offset}`}`, {
@@ -102,6 +102,22 @@ test("only someone signed in, with oma-agent set up, can attach a file", async (
     assert.deepEqual(await answer(reply), { status: 409, body: { error: "Connect oma-agent before attaching files." } });
   }
   assert.deepEqual(requests, []);
+});
+
+test("another site's page can't attach a file, even on a subdomain next to the Console's", async (t) => {
+  const { requests } = await fakeAgent(t, () => ({ body: { id, path: "/x/notes.txt", name: "notes.txt", size: 2, type: "", received: 0 } }));
+  const { attach, start, part: send } = routes(t, { user: { id: "owner" }, setUp: true });
+  const all = (headers: Record<string, string>) => [attach(new File(["hi"], "notes.txt"), headers),
+    start({ name: "launch.mp4", type: "video/mp4", size: 2 * part }, headers), send(id, "0", new Uint8Array(5), headers)];
+  for (const headers of [{ origin: "https://blog.console.test", "sec-fetch-site": "same-site" },
+    { origin: "https://elsewhere.test", "sec-fetch-site": "cross-site" }, { origin: "http://192.0.2.7" }, { origin: "null" }]) {
+    for (const reply of all(headers)) assert.deepEqual(await answer(reply), { status: 403, body: { error: "Attach files from the Console." } });
+  }
+  assert.deepEqual(requests, []);
+  // Behind a proxy the server sees another address than the browser does, but the browser still vouches for the page.
+  for (const headers of [{ origin: "https://console.test" }, { origin: "https://oma.example.com", "sec-fetch-site": "same-origin" }]) {
+    for (const reply of all(headers)) assert.equal((await answer(reply)).status, 200);
+  }
 });
 
 test("a file up to 8 MB still goes to the agent in one request", async (t) => {

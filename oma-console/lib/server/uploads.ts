@@ -7,7 +7,7 @@ import { getSessionUser } from "@/lib/dal";
 import { chatFileLimit, isVideoFile, maxAttachmentBytes, maxKeptFileBytes, uploadChunkBytes } from "@/lib/chat-attachments";
 import { needsAgentSetup } from "./agent-setup";
 import { workspaceRequest, WorkspaceRequestError, workspaceUpload } from "./agent-workspace";
-import { readJson } from "./http";
+import { fromAnotherSite, readJson } from "./http";
 
 const headers = { "Cache-Control": "private, no-store" };
 export const uploadId = z.string().regex(/^[a-f0-9]{16}$/);
@@ -35,10 +35,12 @@ function refusal(status: number, error: string) {
   return Response.json({ error }, { status, headers });
 }
 
-/** The answer for someone who can't attach files yet: signed out, or oma-agent not set up. Undefined lets them. */
-async function uploadBlocked() {
+/** The answer for someone who can't attach files yet: signed out, on another site, or oma-agent not set up. Undefined lets them. */
+async function uploadBlocked(request: Request) {
   const user = await getSessionUser();
   if (!user) return refusal(401, "Sign in to attach files.");
+  // An app on a subdomain next to the Console's is the "same site", so the browser sends it the session cookie.
+  if (fromAnotherSite(request)) return refusal(403, "Attach files from the Console.");
   if (needsAgentSetup(user.id)) return refusal(409, "Connect oma-agent before attaching files.");
 }
 
@@ -50,7 +52,7 @@ function agentRefusal(error: unknown) {
 
 /** Handles one multipart upload (`file`) from a route: checks the session and size, saves it in the agent workspace. */
 export async function uploadFromRequest(request: Request, area: keyof typeof areas) {
-  const blocked = await uploadBlocked();
+  const blocked = await uploadBlocked(request);
   if (blocked) return blocked;
   let file: FormDataEntryValue | null;
   try {
@@ -82,7 +84,7 @@ function tooLarge(area: keyof typeof areas, file: { name: string; type: string; 
  * limits, then has the agent open an upload, whose parts go to `saveUploadPart`.
  */
 export async function startUpload(request: Request, area: keyof typeof areas) {
-  const blocked = await uploadBlocked();
+  const blocked = await uploadBlocked(request);
   if (blocked) return blocked;
   const file = partsStart.safeParse(await readJson(request, 16 * 1024).catch(() => undefined));
   if (!file.success) return refusal(422, notAttached);
@@ -100,7 +102,7 @@ export async function startUpload(request: Request, area: keyof typeof areas) {
 
 /** Saves one part of a file at `?offset=`, and says how many bytes the agent holds, or where it saved the whole file. */
 export async function saveUploadPart(request: Request, id: string, area: keyof typeof areas) {
-  const blocked = await uploadBlocked();
+  const blocked = await uploadBlocked(request);
   if (blocked) return blocked;
   if (!uploadId.safeParse(id).success) return refusal(404, "This upload is no longer available. Attach the file again.");
   const offset = new URL(request.url).searchParams.get("offset") ?? "";

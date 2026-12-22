@@ -20,14 +20,22 @@ after(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-function request(path: string, method: string, body?: object, token?: string, forwardedFor?: string) {
+function request(path: string, method: string, body?: object, token?: string, forwardedFor?: string, extra?: Record<string, string>) {
   const url = new URL(path, "http://oma.test/api/v1/");
-  const headers = new Headers();
+  const headers = new Headers(extra);
   if (forwardedFor) headers.set("X-Forwarded-For", forwardedFor);
   if (body) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
   return controlPlane(new Request(url, { method, headers, body: body && JSON.stringify(body) }), path.split("/"));
 }
+
+test("a page on another site can't take the Console's only account", async () => {
+  const signup = (headers: Record<string, string>) => request("auth/register", "POST",
+    { email: "visitor@example.test", password: "Test-Passw0rd!" }, undefined, undefined, headers);
+  assert.equal((await signup({ origin: "https://elsewhere.test", "sec-fetch-site": "cross-site" })).status, 403);
+  assert.equal((await signup({ origin: "https://elsewhere.test" })).status, 403);
+  assert.equal(getDb().prepare("SELECT count(*) AS n FROM users").get()?.n, 0);
+});
 
 test("concurrent signup creates one account and login requires its password", async () => {
   assert.equal(getDb().prepare("PRAGMA journal_mode").get()?.journal_mode, "delete");
