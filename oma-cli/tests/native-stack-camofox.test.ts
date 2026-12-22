@@ -7,7 +7,7 @@ import * as relay from '../src/console-relay';
 import * as foreground from '../src/foreground-supervisor';
 import * as agent from '../src/native-agent';
 import * as bridge from '../src/native-app-manager';
-import { nativeDeploymentSettings } from '../src/native-compose';
+import { nativeDeploymentSettings, planConsoleIngress } from '../src/native-compose';
 import * as docker from '../src/native-docker';
 import { camofoxScreenPassword, installedNative, nativeStack } from '../src/native-stack';
 import * as control from '../src/native-supervisor';
@@ -47,6 +47,38 @@ test('uninstall preserves the installation record on failure and retires it with
     expect(composeCalls.at(-1)?.at(-1)).toBe('down');
     expect(composeCalls.flat()).not.toContain('--volumes');
     await expect(cli.apply('install', {})).rejects.toThrow('retained data');
+  });
+});
+
+// Lets the root-owned fixture start again: model its ownership change and its ingress check.
+async function withStartable(use: () => Promise<void>) {
+  const mocks = [spyOn(fs, 'chownSync').mockImplementation(() => {}),
+    spyOn(catalog, 'validateCatalogIngress').mockImplementation(async (_oma, settings) => planConsoleIngress(settings))];
+  try { await use(); } finally { for (const mock of mocks) mock.mockRestore(); }
+}
+
+test('stopping or restarting only the Agent leaves catalog apps and tunnels running; a full stop stops them', async () => {
+  await withFixture(false, async fixture => {
+    await fixture.start();
+    await fixture.cli.lifecycle(manifest, 'stop', 'agent');
+    expect(fixture.workers()).toEqual([]);
+    await fixture.assertUndisturbed(false);
+    await withStartable(() => fixture.cli.lifecycle(manifest, 'restart', 'agent'));
+    // Startup still restores the apps that should be running.
+    expect(control.startAgentSupervisor).toHaveBeenLastCalledWith(version, process.cwd(), expect.any(String), expect.any(String), 'stack');
+    await fixture.assertUndisturbed(false);
+    await fixture.cli.lifecycle(manifest, 'stop');
+    await expect(fixture.assertUndisturbed(false)).rejects.toThrow();
+  });
+});
+
+test('an Agent that fails to start leaves running catalog apps alone', async () => {
+  await withFixture(false, async fixture => {
+    spyOn(control, 'startAgentSupervisor').mockRejectedValueOnce(new Error('fixture supervisor failed'));
+    await withStartable(async () => {
+      await expect(fixture.cli.lifecycle(manifest, 'start', 'agent')).rejects.toThrow('fixture supervisor failed');
+    });
+    await fixture.assertUndisturbed(false);
   });
 });
 
