@@ -936,7 +936,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         if planned is not None:
             from .planned_posts import take  # planned_posts imports this module, so it is resolved at call time
             take(conn, planned, item_id, draft, scheduled_at)
-        record = _view(_row(conn, item_id))
+        record = product_analytics.publication_saved(home, _view(_row(conn, item_id)), planned=planned is not None)
     if automatic:
         record = _try_enqueue(home, directory, config, record)
     return {**record, "warnings": warnings} if warnings else record

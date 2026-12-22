@@ -16,6 +16,7 @@ import { retryProjectSetup } from "@/app/actions/project-setup";
 import {
   ChannelMark, CrewStack, Cushion, findings as findingArt, HarborDialog, type FindingArt, type HarborTone,
 } from "@/components/design-system";
+import { captureUsage } from "@/components/product-analytics";
 import { MarkdownContent } from "@/components/workspace-document";
 import { researchRemaining, typicalMs } from "@/lib/onboarding-eta";
 import type { CampaignPreview, Finding, FindingStep, MarketStat, PostPreview } from "@/lib/onboarding-findings";
@@ -67,6 +68,10 @@ export function ProgressView({ initial, site }: { initial?: OnboardingProgress; 
   const ready = progress?.phase === "review";
   const confirmed = progress?.phase === "launching" || progress?.phase === "saved";
   const [report, setReport] = useState<FindingStep | null>(null);
+  const openReport = (step: FindingStep) => {
+    captureUsage("onboarding_report_opened", { report: step });
+    setReport(step);
+  };
 
   // Confirmed from another tab: the second stage is followed on the dashboard.
   useEffect(() => {
@@ -92,7 +97,7 @@ export function ProgressView({ initial, site }: { initial?: OnboardingProgress; 
           <ol className="flow-cards">
             {steps.map((step) => (
               <StepCard key={step.id} step={step}
-                finding={found.get(step.id === "campaigns" ? "playbook" : step.id as FindingStep)} onReport={setReport} />
+                finding={found.get(step.id === "campaigns" ? "playbook" : step.id as FindingStep)} onReport={openReport} />
             ))}
           </ol>
         </main>

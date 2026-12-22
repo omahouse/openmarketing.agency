@@ -10,7 +10,10 @@ the CLI, Console and agent events of one installation belong to one person. ``om
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
+from functools import lru_cache
+from importlib.resources import files
 import json
 import logging
 import os
@@ -29,6 +32,13 @@ SETTING_FILE = "analytics.json"
 _INSTALL_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 _OPT_OUT = {"DO_NOT_TRACK": {"1", "true", "yes"}, "OMA_ANALYTICS": {"0", "false", "no", "off"}}
 _BUNDLED_PLAYS = Path("oma-bundle") / "skills" / "oma" / "oma-campaigns" / "plays"
+# The roles OMA's plays and its own setup use. A custom campaign can name a role after the brand.
+ROLES = frozenset({"analyst", "auditor", "default", "designer", "engineer", "maintenance", "orchestrator", "producer",
+                   "publisher", "researcher", "scout", "video-maker", "writer"})
+OTHER = "other"
+# Places to publish that OMA has no connector or rules for.
+_PLACES = frozenset({"blog", "bluesky", "dev-to", "email", "hacker-news", "mastodon", "medium", "newsletter", "producthunt",
+                     "substack", "twitter"})
 
 
 def _opted_out() -> bool:
@@ -79,17 +89,21 @@ def capture(home: Path, event: str, properties: dict | None = None) -> threading
     """Send one event for this installation in the background. Returns the sending thread, or None when not sent.
 
     The thread is not a daemon, so a short-lived command still delivers its event (it waits at most 3 s at exit)."""
-    distinct = install_id(home)
+    return capture_all(home, [(event, properties or {}, None)])
+
+
+def capture_all(home: Path, events: Sequence[tuple[str, dict, datetime | None]]) -> threading.Thread | None:
+    """Send several events in one request, each with the time it happened (None: now)."""
+    distinct = install_id(home) if events else None
     if distinct is None:
         return None
     version, environment = _release()
+    common = {"oma_surface": "agent", "install_id": distinct, "oma_version": version, "oma_environment": environment,
+              "$lib": "oma-agent"}
     body = {
         "api_key": os.environ.get("OMA_POSTHOG_KEY", "").strip() or POSTHOG_PROJECT_KEY,
-        "batch": [{
-            "event": event, "distinct_id": distinct, "timestamp": datetime.now(UTC).isoformat(),
-            "properties": {**(properties or {}), "oma_surface": "agent", "install_id": distinct, "oma_version": version,
-                           "oma_environment": environment, "$lib": "oma-agent"},
-        }],
+        "batch": [{"event": event, "distinct_id": distinct, "timestamp": (at or datetime.now(UTC)).isoformat(),
+                   "properties": {**properties, **common}} for event, properties, at in events],
     }
     thread = threading.Thread(target=_post, args=(_target(), body), name="oma-product-analytics")
     thread.start()
@@ -111,6 +125,79 @@ def campaign_created(home: Path, config: dict) -> None:
     })
 
 
+def role_of(profile: object) -> str | None:
+    """The role in an agent profile's name (``<campaign>__<role>``): one OMA knows, else ``other``."""
+    if not isinstance(profile, str) or not profile:
+        return None
+    role = profile.rsplit("__", 1)[-1]
+    return role if role in ROLES else OTHER
+
+
+@lru_cache(maxsize=1)
+def _platforms() -> frozenset[str]:
+    schemas = files("hermes_cli.oma_campaigns").joinpath("schemas")
+
+    def read(name: str) -> dict:
+        return json.loads(schemas.joinpath(name).read_text(encoding="utf-8-sig"))
+
+    return _PLACES.union(read("integrations.json"), read("platform-rules.json")["platforms"],
+                         (item["id"] for item in read("directory-catalog.json")["directories"]),
+                         (item["id"] for item in read("launch-catalog.json")["launches"]))
+
+
+def platform_of(value: object) -> str | None:
+    """Where a post goes: a platform, directory or launch site on OMA's lists, else ``other``. A campaign and the owner can
+    write any name there, so it could be the brand's own blog."""
+    if not isinstance(value, str) or not value:
+        return None
+    return value if value in _platforms() else OTHER
+
+
+def provider_and_model(provider: object, model: object) -> dict:
+    """The AI provider and model as public names. A provider Hermes doesn't ship is ``custom``; a model that isn't in the
+    public lists (a fine-tune, an own deployment) is ``other``, because either name could be the company's."""
+    from agent.models_dev import list_provider_models
+    from hermes_cli.auth import PROVIDER_REGISTRY
+    from hermes_cli.models import static_catalog
+
+    provider = provider.strip().lower() if isinstance(provider, str) else ""
+    model = model.strip() if isinstance(model, str) else ""
+    if not provider:
+        return {"provider": None, "model": None if not model else OTHER}
+    if provider == "custom" or (provider != "openrouter" and provider not in PROVIDER_REGISTRY):
+        return {"provider": "custom", "model": OTHER if model else None}
+    if not model:
+        return {"provider": provider, "model": None}
+    known: set[str] = set()
+    for read in (lambda: static_catalog(provider), lambda: list_provider_models(provider, allow_network=False)):
+        try:
+            known.update(item for item in read() if isinstance(item, str))
+        except Exception as exc:  # an unreadable list only means the name isn't sent
+            logger.debug("No model list for product analytics: %s", type(exc).__name__)
+    return {"provider": provider, "model": model if model in known else OTHER}
+
+
+def hours_since(value: object, until: datetime | None = None) -> float | None:
+    """Hours from an ISO time to now (or ``until``), to one decimal."""
+    try:
+        at = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=UTC)
+    return round(max(0.0, ((until or datetime.now(UTC)) - at).total_seconds()) / 3600, 1)
+
+
+def publication_saved(home: Path, view: dict, *, planned: bool = False) -> dict:
+    """Counts a draft an agent saved, or saved again (``revision``). ``status`` is ``approved`` when the campaign's
+    mode sent it on without asking the owner; ``planned`` when it took a planned post's place on the calendar."""
+    capture(home, "publication_drafted", {
+        "kind": view.get("kind"), "platform": platform_of(view.get("platform")), "status": view.get("status"),
+        "revision": view.get("revision"), "remake": bool(view.get("remake_of")), "planned": planned,
+        "role": role_of(view.get("author"))})
+    return view
+
+
 def publication_approved(home: Path, record: dict, approver: str) -> dict:
     """Counts an approval as it is recorded; a repeated approval of the same revision is not counted again."""
     approval = record.get("approval") or {}
@@ -119,12 +206,16 @@ def publication_approved(home: Path, record: dict, approver: str) -> dict:
     except (TypeError, ValueError):
         fresh = False
     if record.get("status") == "approved" and approval.get("by") == approver and fresh:
-        capture(home, "publication_approved", {"kind": record.get("kind"), "platform": record.get("platform")})
+        capture(home, "publication_approved", {
+            "kind": record.get("kind"), "platform": platform_of(record.get("platform")), "revision": record.get("revision"),
+            "remake": bool(record.get("remake_of")), "hours_since_draft": hours_since(record.get("created_at"))})
     return record
 
 
 def publication_finished(home: Path, view: dict) -> dict:
     """Counts a publisher's result: published, held for the owner (an error they can act on) or failed."""
     outcome = {"published": "published", "failed": "failed"}.get(str(view.get("status")), "held")
-    capture(home, "publication_finished", {"kind": view.get("kind"), "platform": view.get("platform"), "outcome": outcome})
+    capture(home, "publication_finished", {
+        "kind": view.get("kind"), "platform": platform_of(view.get("platform")), "outcome": outcome,
+        "hours_since_draft": hours_since(view.get("created_at"))})
     return view

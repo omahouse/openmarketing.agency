@@ -13,6 +13,8 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from '
 import { join } from 'node:path';
 import { z } from 'zod';
 import { writeJson } from './app-manager/core/fs';
+import type { AppChange } from './host-app-manager';
+import type { IncidentChange } from './incidents';
 
 /** OMA's PostHog project (US cloud). The project key is public by design: it can only send events. */
 export const POSTHOG_PROJECT_KEY = 'phc_mStGGo5LsqutNuPZs27hAE6HBd3rxxL85Ne3gBhDUvBm';
@@ -146,6 +148,26 @@ export async function sendUsageEvents(oma: string, events: UsageEvent[], context
 
 export const analyticsNotice = 'OMA sends anonymous usage data (which features run, never your content) to help improve it. ' +
   'Turn it off any time: oma analytics disable, or Settings → Privacy in the Console.';
+
+/** An app OMA ships, by its ID. Another one is `other`: an operator's own catalog can name the brand. */
+const shippedApp = (app: string | null, apps: ReadonlySet<string>) => app === null || app === 'camofox' || apps.has(app) ? app : 'other';
+
+/** `incident_opened` or `incident_recovered`: what stopped working and why, by fixed words. `apps` are the ones OMA ships. */
+export function incidentEvent(change: IncidentChange, apps: ReadonlySet<string>): UsageEvent {
+  const { source, target, app_id, reason, open_ms } = change;
+  return { event: `incident_${change.state}`, properties: {
+    source, reason, component: source === 'catalog' ? null : target, app: shippedApp(app_id, apps),
+    ...(change.state === 'recovered' && { minutes_open: Math.round(open_ms / 60_000) }),
+  } };
+}
+
+/** `app_changed`: an app was installed, removed, started or stopped, from the Console, by an agent or by OMA itself. */
+export function appEvent(change: AppChange, apps: ReadonlySet<string>): UsageEvent {
+  const { action, app_id, outcome, duration_ms } = change;
+  return { event: 'app_changed', properties: {
+    action, app: shippedApp(app_id, apps), outcome, duration_ms: Math.round(duration_ms),
+  } };
+}
 
 // Commands whose use is counted. Only the command and one known word after it are sent, never other arguments.
 const counted: Record<string, readonly string[]> = {

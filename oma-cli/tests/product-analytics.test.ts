@@ -2,9 +2,12 @@ import { expect, test } from 'bun:test';
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { serveHostAppManager, type AppManagerBackend } from '../src/host-app-manager';
+import { bundledCatalogApps } from '../src/app-manager/catalog/bundled';
+import { serveHostAppManager, type AppChange, type AppManagerBackend } from '../src/host-app-manager';
+import { incidentJournal, type IncidentChange } from '../src/incidents';
 import {
-  analyticsIdentity, analyticsOptedOut, commandEvent, ensureAnalyticsSetting, firstStart, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled,
+  analyticsIdentity, analyticsOptedOut, appEvent, commandEvent, ensureAnalyticsSetting, firstStart, incidentEvent, readAnalyticsSetting,
+  sendUsageEvents, setAnalyticsEnabled,
 } from '../src/product-analytics';
 
 const operator = 'a'.repeat(64), reader = 'b'.repeat(64);
@@ -107,6 +110,46 @@ test('a command event names the command and one known word, never other argument
   expect(commandEvent(['start', '--help'], 'success', 1)).toBeNull();
   expect(commandEvent(['_agent-supervisor', 'x'], 'success', 1)).toBeNull();
   expect(commandEvent(['analytics', 'disable'], 'success', 1)).toBeNull();
+});
+
+test('an incident is counted when it opens and when it recovers, not on each repeat, and names only apps OMA ships', () => withOma(async oma => {
+  const changes: IncidentChange[] = [];
+  const journal = incidentJournal(oma, change => { changes.push(change); });
+  const app = (app_id: string) => ({ source: 'catalog', target: app_id, app_id, instance_id: 'i1',
+    deployment_id: '0c9b0d42-8f3e-4a51-9c55-0b0b7f2b6a11' } as const);
+  try {
+    for (const at of [0, 60_000]) journal.record({ ...app('listmonk'), evidence: { reason: 'unhealthy' } }, at);
+    for (const at of [600_000, 660_000]) journal.recover(app('listmonk'), at);
+  } finally { journal.close(); }
+  const apps = await bundledCatalogApps();
+  expect(changes.map(change => incidentEvent(change, apps))).toEqual([
+    { event: 'incident_opened', properties: { source: 'catalog', reason: 'unhealthy', component: null, app: 'listmonk' } },
+    { event: 'incident_recovered', properties: { source: 'catalog', reason: 'unhealthy', component: null, app: 'listmonk', minutes_open: 10 } },
+  ]);
+  expect(incidentEvent({ ...changes[0], target: 'acme-crm', app_id: 'acme-crm' }, apps).properties?.app).toBe('other');
+  expect(JSON.stringify(incidentEvent({ ...changes[0], target: 'acme-crm', app_id: 'acme-crm' }, apps))).not.toContain('acme');
+}));
+
+test('an app operation is counted once it ends, with how it ended and never its settings', async () => {
+  const changes: AppChange[] = [];
+  let works = true;
+  const server = serveHostAppManager({ port: 0, operatorKey: operator, inventoryKey: reader, appChanged: change => { changes.push(change); },
+    adapter: { ...backend, execute: async () => { if (!works) throw new Error('smtp password acme-secret refused'); } } });
+  const post = async (path: string, body: unknown) => (await fetch(`http://127.0.0.1:${server.port}${path}`, { method: 'POST',
+    headers: { Authorization: `Bearer ${operator}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const run = async () => {
+    const before = changes.length;
+    const { plan_id } = await post('/apps/plan', { action: 'install', app_id: 'listmonk', settings: { SMTP_PASSWORD: 'acme-secret' } });
+    await post('/apps/operations', { plan_id });
+    while (changes.length === before) await Bun.sleep(5);
+  };
+  try { await run(); works = false; await run(); } finally { await server.close(); }
+  const apps = await bundledCatalogApps();
+  expect(changes.map(change => appEvent({ ...change, duration_ms: 1.6 }, apps))).toEqual(['success', 'failure'].map(outcome => (
+    { event: 'app_changed', properties: { action: 'install', app: 'listmonk', outcome, duration_ms: 2 } })));
+  expect(JSON.stringify(changes)).not.toContain('acme');
+  const browser = { action: 'enable', app_id: 'camofox', outcome: 'success', duration_ms: 1 } as const;
+  expect([browser, { ...browser, app_id: 'acme-crm' }].map(change => appEvent(change, apps).properties?.app)).toEqual(['camofox', 'other']);
 });
 
 test('the host bridge reads and switches analytics only with the operator credential', () => withOma(async oma => {

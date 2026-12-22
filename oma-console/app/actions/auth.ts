@@ -32,6 +32,7 @@ export async function loginAction(
 
   const result = await api.login(email, password, forwardedClient(await headers()));
   if (!result.ok) {
+    void captureServerEvent("user_sign_in_failed");
     return { error: result.error.message };
   }
 
@@ -78,5 +79,6 @@ export async function logoutAction(): Promise<void> {
   if (accessToken) await api.logoutAll(accessToken);
 
   await clearToken();
+  void captureServerEvent("user_signed_out");
   redirect("/login");
 }

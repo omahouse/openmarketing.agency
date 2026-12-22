@@ -13,8 +13,9 @@ import type { AnalyticsState } from "@/lib/product-analytics";
 
 const counted = [
   ["Pages you open", "By route only, like /campaigns/:id/plan"],
-  ["Features you use", "Clicks counted by kind, with every word masked"],
-  ["How campaigns run", "Created, started, approved, published or failed"],
+  ["Features you use", "Setup steps, tools and channels, by kind. Clicks have every word masked"],
+  ["How campaigns run", "Drafted, edited, skipped, approved, published or failed"],
+  ["How your agents work", "Tasks finished, public model names, tokens and cost"],
   ["Install and start", "OMA version, OS and which CLI commands ran"],
 ];
 const neverSent = [

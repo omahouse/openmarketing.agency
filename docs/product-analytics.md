@@ -12,8 +12,8 @@ project. Every event and property is in [Everything OMA sends to PostHog](./post
 | `landing` | `oma-landing` repo: `src/components/Analytics.tsx`, Worker `/ingest` proxy in `src/worker.js` | page views, clicks, `install_command_copied` | anonymous visitor (cookie shared on `.openmarketing.agency`) |
 | `docs` | `oma-docs/components/analytics.tsx` | page views, clicks | same visitor as `landing` |
 | `console` | browser: `oma-console/components/product-analytics.tsx`; server: `oma-console/lib/server/product-analytics.ts` | route-shaped page views, masked clicks, server events | installation ID |
-| `cli` | `oma-cli/src/product-analytics.ts` (supervisor and `oma` commands) | `stack_started`, `cli_command_ran` | installation ID |
-| `agent` | `oma-agent/hermes_cli/oma_campaigns/product_analytics.py` | campaign and publication events | installation ID |
+| `cli` | `oma-cli/src/product-analytics.ts` (supervisor and `oma` commands) | starts, commands, app operations and incidents | installation ID |
+| `agent` | `oma-agent/hermes_cli/oma_campaigns/product_analytics.py`, `oma_workspace/owner_events.py` and `oma_workspace/usage_worker.py` beside it | campaigns and publications; every change the owner makes; finished tasks, AI usage and a daily sign of life | installation ID |
 
 **One switch per installation.** The host file `.oma/analytics.json` (`{"enabled": true, "installId": "<uuid>"}`,
 mode 0644, owned by the `.oma` owner) holds the choice. It is created on the first `oma install`/`oma start`, on by
@@ -58,12 +58,39 @@ In PostHog (project `836393`):
 
 ## Insights to build
 
-- **Activation funnel** (aggregated by unique persons, 14-day window): `stack_started` where `first_start = true` →
-  `user_signed_in` or `owner_registered` → `onboarding_started` → `onboarding_plan_confirmed` → `campaign_started`
-  where `first_start = true` → `publication_approved` → `publication_finished` where `outcome = published`. Posts the
-  owner sends themselves have no `publication_finished`, so the last step undercounts them.
-- **Active installations:** unique persons with any event where `oma_surface` is `console`, `cli` or `agent`,
-  weekly; break down by `oma_version`.
+Getting started:
+
+- **Activation funnel** (unique persons, 14-day window): `stack_started` where `first_start = true` → `owner_registered` →
+  `model_selected` where `outcome = success` → `onboarding_started` → `onboarding_research_finished` →
+  `onboarding_plan_confirmed` → `campaign_started` → `publication_approved` → `publication_finished` where
+  `outcome = published`. For the last step, add `publication_posted_by_owner` as an alternative (an action combining both).
+- **Where setup fails:** events with a result (`model_selected`, `channel_connected`, `tool_connected` …) where
+  `outcome = failure`, broken down by event and `status`.
+- **Models chosen:** `model_selected` where `scope = workspace`, **First time for user**, broken down by `model`; and
+  `installation_active` broken down by `model` for what they use now.
+
+Whether they stay:
+
+- **Retention:** first `campaign_started`, returning `installation_active`, weekly.
+- **Active installations:** unique persons with `installation_active`, weekly; break down by `oma_version`, or by
+  `campaigns_running` for the ones that really run something.
+- **Trust:** `campaign_mode_changed` broken down by `mode`.
+- **Planning ahead:** unique persons with `planned_post_added` or `planned_post_changed`, weekly; and how many
+  `publication_drafted` have `planned = true`.
+
+Whether the work is good:
+
+- **Draft quality:** a funnel from `publication_drafted` where `revision = 1` to `publication_approved`, by `kind` and
+  `platform`; beside it `publication_edited` and `publication_skipped`, the latter broken down by `reasons`.
+- **Time to approve:** the median of `hours_since_draft` on `publication_approved`.
+- **Agent reliability:** `agent_task_finished` broken down by `outcome`, then by `role` or `model`.
+- **What a published post costs:** the sum of `cost_usd` on `ai_usage_daily` divided by the count of `publication_finished`
+  where `outcome = published` (a formula, `A / B`). Installations on a subscription count as `0`.
+
+Running it:
+
+- **Incidents:** `incident_opened` broken down by `reason`; the median of `minutes_open` on `incident_recovered`.
+- **AI clients:** `mcp_tool_called` broken down by `tool`, and by `outcome`.
 - **Failing commands:** `cli_command_ran` where `outcome = failure`, broken down by `command` and `os`. A first
   `oma install` that fails isn't in it: there is no installation ID yet.
 - **Publishing health:** `publication_finished` broken down by `outcome`, then by `platform`.
