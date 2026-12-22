@@ -161,6 +161,9 @@ test("widgets may load pictures from the Console's own address, and nothing else
     { connectDomains: [], resourceDomains: ["https://oma.example.com"], frameDomains: [], baseUriDomains: [] });
   assert.equal(widgetResourceMeta("assets", {}).ui.csp, undefined);
   assert.deepEqual(widgetResourceMeta("calendar", { consoleOrigin: "https://oma.example.com" }).ui.csp?.resourceDomains, ["https://oma.example.com"]);
+  // Only the secret form may send anything, and only to Console.
+  assert.deepEqual(widgetNames.filter((name) => widgetResourceMeta(name, { consoleOrigin: "https://oma.example.com" }).ui.csp?.connectDomains.length), ["secret"]);
+  assert.deepEqual(widgetResourceMeta("secret", { consoleOrigin: "https://oma.example.com" }).ui.csp?.connectDomains, ["https://oma.example.com"]);
   const html = widgetHtml("assets", { canWrite: true, consoleOrigin: "https://oma.example.com</script><script>alert(1)//" });
   assert.ok(!html.includes("</script><script>alert(1)"));
 });
@@ -170,6 +173,9 @@ const expected: Record<string, WidgetName> = {
   list_campaigns: "campaigns", read_campaign_analytics: "analytics", read_campaign_progress: "analytics",
   read_publication_calendar: "calendar", list_kanban_tasks: "tasks", read_kanban_task: "tasks", list_asset_library: "assets",
   read_campaign_tools: "tool-connections", refresh_campaign_tools: "tool-connections",
+  save_agent_model: "secret", request_agent_keys: "secret", save_channel_connection: "secret", register_external_mcp: "secret",
+  add_mcp_integration: "secret", update_mcp_integration: "secret", save_app_settings: "secret", plan_app_change: "secret",
+  save_campaign_settings: "secret", deploy_campaign: "secret", update_campaign_app_login: "secret", answer_listing_account: "secret",
 };
 
 test("OMA's tools name the planned widgets, and every tool a widget calls exists", () => {
@@ -201,7 +207,8 @@ test("each widget is a self-contained HTML5 page with the shared runtime and scr
     const urls = [...html.matchAll(/(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s"')]*/gi)].map((match) => match[0])
       .filter((url) => url !== "http://www.w3.org/2000/svg");
     assert.deepEqual(urls, [], name);
-    assert.ok(!/<link\b|<iframe\b|@import|\bsrc=["']http|fetch\(|XMLHttpRequest|WebSocket|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/.test(html), name);
+    assert.ok(!/<link\b|<iframe\b|@import|\bsrc=["']http|XMLHttpRequest|WebSocket|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/.test(html), name);
+    assert.equal(/fetch\(/.test(html), name === "secret", `${name}: only the secret form contacts Console itself`);
     const scripts = [...html.matchAll(/<script(?: type="application\/json" id="oma-config")?>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
     assert.equal(scripts.length, 3, name);
     JSON.parse(scripts[0]);

@@ -14,6 +14,7 @@ import { WorkspaceRequestError } from "../agent-workspace";
 import { ApiError } from "../common/api-error";
 import { consoleOrigin, UI_EXTENSION, UI_MIME_TYPE, widgetHtml, widgetResourceMeta, widgetSource, widgetUri, type WidgetName } from "./apps";
 import { mcpServerEnabled, verifyMcpApiKey, type McpPrincipal } from "./keys";
+import { requestConsoleOrigin } from "./keys-http";
 import { McpToolError, ToolResultWithImages, type ConsoleTool, type ToolContext } from "./registry";
 import { allTools } from "./tools";
 
@@ -137,13 +138,14 @@ function toolUiMeta(tool: ConsoleTool): Record<string, unknown> | undefined {
  * Serve each widget the key's tools use as a `ui://oma/<widget>` resource. The page is built per request, so it knows
  * whether this key may write and hides write buttons when it may not.
  */
-function registerWidgets(server: McpServer, principal: McpPrincipal, tools: ConsoleTool[]) {
+function registerWidgets(server: McpServer, principal: McpPrincipal, tools: ConsoleTool[], requestOrigin?: string) {
   const used = [...new Set(tools.flatMap((tool) => tool.app ? [tool.app] : []))] as WidgetName[];
   for (const name of used) {
     const uri = widgetUri(name);
     const { title, description } = widgetSource(name);
     server.registerResource(`oma-${name}-widget`, uri, { title, description, mimeType: UI_MIME_TYPE }, async () => {
-      const origin = consoleOrigin();
+      // The secret form must reach Console even when OMA_APP_URL is unset, at the address its links use.
+      const origin = name === "secret" ? requestOrigin ?? consoleOrigin() : consoleOrigin();
       const config = { canWrite: principal.scopes.includes("oma:write"), consoleOrigin: origin, version: mcpServerVersion() };
       return { contents: [{ uri, mimeType: UI_MIME_TYPE, text: widgetHtml(name, config), _meta: widgetResourceMeta(name, config) }] };
     });
@@ -151,13 +153,13 @@ function registerWidgets(server: McpServer, principal: McpPrincipal, tools: Cons
 }
 
 /** `gone` aborts when the client leaves: a tool that only reads then stops, while one that changes something finishes. */
-export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = allTools(), gone?: AbortSignal): McpServer {
+export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = allTools(), origin?: string, gone?: AbortSignal): McpServer {
   // The server is stateless, so it can't tailor tools/list to the client's MCP Apps capability: `_meta.ui` and
   // `structuredContent` are always sent, and clients without MCP Apps ignore them and read the text content.
   const server = new McpServer({ name: "oma", title: "Open Marketing Agency", version: mcpServerVersion() },
     { instructions: INSTRUCTIONS, capabilities: { tools: { listChanged: false }, extensions: { [UI_EXTENSION]: { mimeTypes: [UI_MIME_TYPE] } } } });
   const visible = toolsFor(principal, tools);
-  registerWidgets(server, principal, visible);
+  registerWidgets(server, principal, visible, origin);
   for (const tool of visible) {
     const meta = toolUiMeta(tool);
     server.registerTool(tool.name, {
@@ -174,7 +176,7 @@ export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = a
       ...(meta && { _meta: meta }),
     }, async (input: unknown, extra: { signal: AbortSignal }): Promise<CallToolResult> => {
       const signal = gone && tool.access === "read" ? AbortSignal.any([extra.signal, gone]) : extra.signal;
-      const context: ToolContext = { principal, user: principal.user, signal };
+      const context: ToolContext = { principal, user: principal.user, signal, consoleOrigin: origin };
       try {
         const result = await tool.run(input as never, context);
         const structured = tool.app ? structuredResult(result instanceof ToolResultWithImages ? result.value : result) : undefined;
@@ -209,7 +211,7 @@ export async function handleMcpRequest(request: Request, tools?: ConsoleTool[]):
   }
   if (rateLimited(principal.credentialId)) return jsonRpcError(429, "Too many requests. Wait a minute and try again.", { "Retry-After": "60" });
 
-  const server = buildMcpServer(principal, tools, request.signal);
+  const server = buildMcpServer(principal, tools, requestConsoleOrigin(request), request.signal);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   await server.connect(transport);
   try {
