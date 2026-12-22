@@ -23,12 +23,13 @@
 //   - capture:   the openscreen-capture headless recipe as a tool, so agents need no browser
 //   - defaults:  OMA's output defaults (16:9 projects, 30 fps exports), each one reported back
 //                to the agent and in the log, and each one overridable by the agent
+//   - cleanup:   once a day, files in $MEDIA_ROOT that nobody used for 30 days go
 //
 // Logging: one JSON object per line on stderr, so `docker logs` can be read or parsed.
 // Every line has `ts` and `event`. Events:
 //   bridge_start, upstream_connected, upstream_exited, upstream_failed, upstream_stderr, listening,
 //   http_rejected (401/404/405/413/400), tool_refused (path policy), default_applied,
-//   file_get, file_put (path, bytes, ms, ok),
+//   file_get, file_put (path, bytes, ms, ok), old_media_removed (files, bytes), old_media_failed,
 //   tool_call (one per call: tool, ms, ok, args summary, result summary).
 // Argument summaries never include storyboard source or annotation text in full, and the
 // bearer key is never logged.
@@ -48,6 +49,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { removeOldMedia } from "./old-media.mjs";
 
 // ---------- logging ----------
 const log = (event, fields = {}) =>
@@ -66,6 +68,7 @@ const CAPTURE = process.env.CAPTURE_SCRIPT ?? "/opt/openscreen-capture/capture.m
 // the file against OpenScreen's 60 fps default with no visible loss for an interface.
 const DEFAULT_ASPECT = process.env.OMA_ASPECT_RATIO ?? "16:9";
 const DEFAULT_FPS = Number(process.env.OMA_EXPORT_FPS ?? 30);
+const MEDIA_DAYS = 30;
 const TOOL_TIMEOUT_MS = 60 * 60 * 1000; // exports render on the CPU (lavapipe) and can take minutes
 const MAX_FILE_BYTES = Number(process.env.MAX_FILE_BYTES ?? 2 * 1024 ** 3); // per /files PUT
 const CONTENT_TYPES = { ".mp4": "video/mp4", ".gif": "image/gif", ".mov": "video/quicktime", ".webm": "video/webm",
@@ -353,5 +356,17 @@ function fail(error) {
 	log("upstream_failed", { error: String(error?.message ?? error), note: "the container starts again" });
 	process.exit(1);
 }
+// ---------- cleanup: working files that nobody used for MEDIA_DAYS days ----------
+function cleanMedia() {
+	try {
+		const removed = removeOldMedia(MEDIA_ROOT, MEDIA_DAYS);
+		if (removed.files) log("old_media_removed", { ...removed, days: MEDIA_DAYS });
+	} catch (error) {
+		log("old_media_failed", { message: String(error?.message ?? error) });
+	}
+}
+cleanMedia();
+setInterval(cleanMedia, 24 * 60 * 60 * 1000);
+
 await getUpstream().catch(fail);
 httpServer.listen(PORT, "0.0.0.0", () => log("listening", { url: `http://0.0.0.0:${PORT}/mcp` }));

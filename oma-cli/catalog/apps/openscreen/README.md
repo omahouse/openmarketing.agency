@@ -7,7 +7,7 @@
 - **linux/amd64 only.** OpenScreen ships no arm64 Linux build, so the manifest declares `platforms: [linux/amd64]`. Install refuses an arm64 Docker host. For development only, `OMA_APPS_ALLOW_EMULATION=1` runs it emulated (Docker Desktop on Apple Silicon), which is slower.
 - **Private route.** Traefik serves it only on the loopback entrypoint, `http://127.0.0.1:<private_port>/openscreen` (port 8090 unless `oma apps init --private-port` chose another). It has no public host, and `oma apps domain` and `oma apps tunnel` refuse it.
 - **Reached through Workspace.** In **Campaign → Tools**, choose **OMA-managed** for OpenScreen and **Connect**. Workspace asks the host app manager for this deployment's endpoint and key, registers the managed MCP route, and **Sync tools** gives each campaign role `oma-openscreen`. OpenScreen calls may run for up to 30 minutes; other managed apps keep the 30-second limit.
-- **Files stay in the app's volume.** Takes, projects and exports live in `oma_openscreen_media`. A role copies a finished video into its own `saves/` with Workspace's `saveExport` tool, and puts a voiceover or logo into the volume with `uploadMedia`. The volume is not backed up: exports are kept in the agents' `saves/`.
+- **Files stay in the app's volume.** Takes, projects and exports live in `oma_openscreen_media`. A role copies a finished video into its own `saves/` with Workspace's `saveExport` tool, and puts a voiceover or logo into the volume with `uploadMedia`. The volume is not backed up: exports are kept in the agents' `saves/`. The app removes files in it that nobody has used for 30 days.
 
 ## Install
 
@@ -25,4 +25,4 @@ The bridge starts new projects at 16:9 and exports MP4s at 30 fps when an agent 
 
 ## Logs
 
-`oma apps logs openscreen` prints one JSON object per line: `tool_call` (tool, ms, ok, key arguments, result and output size), `default_applied`, `tool_refused`, `http_rejected`, `file_get`, `file_put` and `upstream_*` (OpenScreen's own output). A `reqId` ties the lines of one request together. The key is never logged, and storyboards and callout text are logged as sizes only.
+`oma apps logs openscreen` prints one JSON object per line: `tool_call` (tool, ms, ok, key arguments, result and output size), `default_applied`, `tool_refused`, `http_rejected`, `file_get`, `file_put`, `old_media_removed` and `upstream_*` (OpenScreen's own output). A `reqId` ties the lines of one request together. The key is never logged, and storyboards and callout text are logged as sizes only.

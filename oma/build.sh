@@ -11,7 +11,7 @@ if [[ "$mode" == openscreen ]]; then
     context=$(mktemp -d)
     trap 'rm -rf "$context"' EXIT
     # Stage only what the image needs; capture.mjs comes from the bundled skill so both stay in step.
-    cp oma/images/openscreen/{Dockerfile,bridge.mjs,entrypoint.sh,package.json,package-lock.json} "$context/"
+    cp oma/images/openscreen/{Dockerfile,bridge.mjs,old-media.mjs,entrypoint.sh,package.json,package-lock.json} "$context/"
     cp oma-agent/oma-bundle/skills/video/openscreen-capture/scripts/capture.mjs "$context/capture.mjs"
     printf '%s\n' "==> Building $image (linux/amd64)" >&2
     docker buildx build --platform linux/amd64 \
