@@ -11,29 +11,32 @@
 /** The MCP Apps protocol version this runtime speaks. */
 export const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";
 
-/** Base styles. Host variables (spec "Theming") win; each one used has a light/dark fallback here. */
+/**
+ * Base styles. A widget is a Console screen, so its whole page is the Console's white and light in every host, dark ones
+ * too. Host variables (spec "Theming") win, except a dark host's colours; each one used has a fallback here.
+ */
 export const BASE_CSS = `
 :root {
-  color-scheme: light dark;
-  --color-background-primary: light-dark(#ffffff, #171717);
-  --color-background-secondary: light-dark(#f5f5f4, #232323);
-  --color-background-tertiary: light-dark(#ececea, #2e2e2e);
-  --color-background-info: light-dark(#e8f0fe, #172540);
-  --color-background-danger: light-dark(#fdecec, #3a1717);
-  --color-background-success: light-dark(#e7f6ec, #12301d);
-  --color-background-warning: light-dark(#fdf4e3, #3a2a10);
-  --color-text-primary: light-dark(#171717, #fafafa);
-  --color-text-secondary: light-dark(#52525b, #b4b4bb);
-  --color-text-tertiary: light-dark(#71717a, #8b8b93);
-  --color-text-inverse: light-dark(#ffffff, #171717);
-  --color-text-info: light-dark(#1d4ed8, #8ab4ff);
-  --color-text-danger: light-dark(#b91c1c, #ff9b9b);
-  --color-text-success: light-dark(#15803d, #7fdc9f);
-  --color-text-warning: light-dark(#a16207, #f3c66b);
-  --color-border-primary: light-dark(#d4d4d8, #3f3f46);
-  --color-border-secondary: light-dark(#e4e4e7, #2f2f35);
-  --color-background-inverse: light-dark(#171717, #fafafa);
-  --color-ring-primary: light-dark(#2563eb, #8ab4ff);
+  color-scheme: light;
+  --color-background-primary: #ffffff;
+  --color-background-secondary: #f5f5f4;
+  --color-background-tertiary: #ececea;
+  --color-background-info: #e8f0fe;
+  --color-background-danger: #fdecec;
+  --color-background-success: #e7f6ec;
+  --color-background-warning: #fdf4e3;
+  --color-text-primary: #171717;
+  --color-text-secondary: #52525b;
+  --color-text-tertiary: #71717a;
+  --color-text-inverse: #ffffff;
+  --color-text-info: #1d4ed8;
+  --color-text-danger: #b91c1c;
+  --color-text-success: #15803d;
+  --color-text-warning: #a16207;
+  --color-border-primary: #d4d4d8;
+  --color-border-secondary: #e4e4e7;
+  --color-background-inverse: #171717;
+  --color-ring-primary: #2563eb;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-weight-normal: 400;
@@ -50,13 +53,11 @@ export const BASE_CSS = `
   --border-radius-full: 999px;
   --border-width-regular: 1px;
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: transparent; }
+html, body { margin: 0; padding: 0; background: #fff; }
 body {
   font-family: var(--font-sans); font-size: var(--font-text-md-size); line-height: 1.45;
-  color: var(--color-text-primary); padding: 12px;
+  color: var(--color-text-primary); padding: 16px;
 }
 #app { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 h1, h2, h3 { margin: 0; font-weight: var(--font-weight-semibold); }
@@ -425,10 +426,12 @@ export const RUNTIME_JS = `
   function applyContext(context) {
     if (!isObject(context)) return;
     Object.keys(context).forEach(function (key) { view.context[key] = context[key]; });
-    if (context.theme === "light" || context.theme === "dark") root.setAttribute("data-theme", context.theme);
     var styles = isObject(context.styles) ? context.styles : null;
     var variables = styles && isObject(styles.variables) ? styles.variables : {};
+    // The page stays white in a dark host, so that host's colours would be unreadable on it.
+    var dark = view.context.theme === "dark";
     Object.keys(variables).forEach(function (name) {
+      if (dark && name.slice(0, 8) === "--color-") return;
       if (name.slice(0, 2) === "--" && typeof variables[name] === "string") root.style.setProperty(name, variables[name]);
     });
     if (styles && isObject(styles.css) && typeof styles.css.fonts === "string" && !document.getElementById("oma-host-fonts")) {

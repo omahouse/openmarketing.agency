@@ -16,7 +16,7 @@ import { registerUser } from "../lib/server/identity/users";
 import {
   consoleOrigin, UI_EXTENSION, UI_MIME_TYPE, widgetHtml, widgetNames, widgetResourceMeta, widgetSource, widgetUri, type WidgetName,
 } from "../lib/server/mcp/apps";
-import { RUNTIME_JS } from "../lib/server/mcp/apps/runtime";
+import { BASE_CSS, RUNTIME_JS } from "../lib/server/mcp/apps/runtime";
 import { createMcpApiKey, setMcpServerEnabled } from "../lib/server/mcp/keys";
 import { defineTool, withImages, type ConsoleTool } from "../lib/server/mcp/registry";
 import { handleMcpRequest, structuredResult } from "../lib/server/mcp/server";
@@ -260,11 +260,28 @@ function widgetPage() {
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   const tell = async (message: object) => { receive({ source: parent, data: { jsonrpc: "2.0", ...message } }); await settle(); };
   return {
-    oma: (window as unknown as { OMA: Runtime }).OMA, sent: (method: string) => sent.filter((message) => message.method === method), timers, settle, tell,
+    root: document.documentElement as PageElement, oma: (window as unknown as { OMA: Runtime }).OMA, sent: (method: string) => sent.filter((message) => message.method === method), timers, settle, tell,
     /** The button on the page now; a render makes a new one. */
     button: (key: string) => document.querySelectorAll().find((node) => node.getAttribute("data-busy") === key)!,
   };
 }
+
+test("a widget's whole page is white and light in a dark host too", async () => {
+  assert.match(BASE_CSS, /html, body \{[^}]*background: #fff;/);
+  assert.match(BASE_CSS, /:root \{\s*color-scheme: light;/);
+  // A dark variant in a widget would put pale text on the white page.
+  const darkStyle = /light-dark\(|prefers-color-scheme|color-scheme: (?:light )?dark/;
+  assert.deepEqual(widgetNames.filter((name) => darkStyle.test(widgetHtml(name, { canWrite: true }))), []);
+
+  const variables = { "--color-text-primary": "#faf9f5", "--font-sans": "Host Sans" };
+  for (const [theme, applied] of [["dark", ["--font-sans"]], ["light", ["--color-text-primary", "--font-sans"]]] as const) {
+    const page = widgetPage(), set: string[] = [];
+    page.root.style = { setProperty: (name: string) => { set.push(name); } };
+    page.oma.start("test", () => null);
+    await page.tell({ id: page.sent("ui/initialize")[0].id, result: { hostContext: { theme, styles: { variables } } } });
+    assert.deepEqual(set, applied, theme);
+  }
+});
 
 test("a pressed widget button stays disabled and busy until its work ends, through redraws", async () => {
   const page = widgetPage(), { oma } = page;
