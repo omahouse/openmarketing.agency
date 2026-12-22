@@ -443,6 +443,40 @@ async def test_incident_repeat_of_same_block_notifies_triage_without_a_retry(wor
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("prompt", [
+    {"description": "Clean up", "command": "echo " + "a" * 700 + " && rm -rf /srv/data"},
+    {"description": "Clean up", "command": "\n".join(["echo step"] * 80 + ["rm -rf /srv/data"])},
+    {"description": "Send the newsletter to " + "a very long list, " * 30 + "and delete the archive"},
+], ids=["one long line", "many lines", "only a description"])
+async def test_a_command_too_long_for_the_alert_is_approved_in_the_console_only(workspace, monkeypatch, prompt):
+    from gateway import oma_alert_actions
+    from gateway.platforms import api_server_authority_runs
+
+    home, _, _ = workspace
+    _attention_sources(home, monkeypatch, [("run-2", "prompt-2", 1, "approval", prompt)])
+    configure(home)
+    buttons = AsyncMock(return_value=SendResult(success=True, message_id="m1"))
+    runner = SimpleNamespace(
+        config=GatewayConfig(platforms={Platform.TELEGRAM: PlatformConfig(enabled=True)}),
+        adapters={Platform.TELEGRAM: SimpleNamespace(send=buttons, send_oma_alert=buttons), Platform.API_SERVER: object()},
+        _thread_metadata_for_target=lambda *_args, **_kwargs: None)
+    await OmaNotifications(home).tick(runner)
+    monkeypatch.setattr(oma_alert_actions, "_RUNNER", runner)
+    alert, _ = [call.args[1] for call in buttons.await_args_list if getattr(call.args[1], "kind", "") == "tool_approval"]
+    assert [button.action for button in alert.buttons] == ["deny"] and "allow" not in alert.plain_text
+    assert "too long to show in full" in alert.text and "delete the archive" not in alert.text and "rm -rf" not in alert.text
+    assert ("…" in alert.text) is ("command" in prompt)
+
+    respond = AsyncMock(return_value={"status": "resolved"})
+    monkeypatch.setattr(api_server_authority_runs, "respond_run", respond)
+    refused = await act("telegram", "-100123456789", "Ana", "allow", alert.code, thread_id="22")
+    assert not refused.ok and not refused.final and "Open OMA to read all of it" in refused.message
+    respond.assert_not_awaited()
+    assert (await act("telegram", "-100123456789", "Ana", "deny", alert.code, thread_id="22")).ok
+    assert respond.await_args.args[2]["choice"] == "deny"
+
+
+@pytest.mark.asyncio
 async def test_alert_chat_answers_console_prompts_fixes_incidents_and_confirms_onboarding(workspace, monkeypatch):
     from gateway import oma_alert_actions
     from gateway.platforms import api_server_authority_runs

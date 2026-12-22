@@ -146,9 +146,13 @@ def _console_alerts(runner) -> dict[str, list[AttentionItem]]:
     for run_id, prompt_id, generation, kind, prompt in console_attention_details(runner):
         key = (run_id, prompt_id, generation)
         if kind == "approval":
+            # Whoever approves must see all of what runs: without a command, that is the description.
+            command, description = prompt.get("command"), prompt.get("description")
+            shown, whole = _chat_block(command, 600), _chat_block(command, None)
+            label = _chat_text(description, 300)
             items["tool_approval"].append(AttentionItem(
-                key, _chat_text(prompt.get("description"), 300) or "An agent wants to run a command.",
-                "/dashboard", _chat_block(prompt.get("command"), 600)))
+                key, label or "An agent wants to run a command.", "/dashboard", shown,
+                cut=shown != whole if whole else label != _chat_text(description, None)))
         else:
             choices = prompt.get("choices") if isinstance(prompt.get("choices"), list) else []
             items["console_input"].append(AttentionItem(
