@@ -75,7 +75,7 @@
 .apx-brief > .doc-prose :is(.doc-steps, .doc-points) { gap: 4px; }
 .apx-brief > .doc-prose .doc-steps > li { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
 .apx-brief > .doc-prose .doc-steps > li::before { width: 16px; height: 16px; font-size: 10px; }
-/* On a board (Approvals, or a campaign's deck) a card stays short: a long post or one with pictures shows its top and
+/* On a board (Approvals, or a campaign's stack) a card stays short: a long post or one with pictures shows its top and
    fades out, and OMA's reason under a post is two lines. A click opens the whole of it. */
 :is(.apx-grid, .cmp-deck) > .apx-card[data-tall] .apx-preview {
   max-height: 240px;
@@ -155,20 +155,3 @@
 :is(.apx-soft, .apx-ink, .apx-text):disabled { cursor: default; opacity: 0.55; filter: none; }
 :is(.apx-soft, .apx-text) > svg { display: none; }
 
-/* The compact card a campaign's Overview shows: tighter, with the post at a glance; a click opens its review. */
-.apx-card[data-compact] { gap: 8px; padding: 10px 12px; }
-.apx-glance { display: flex; gap: 10px; min-width: 0; }
-.apx-glance > div { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.apx-glance small { overflow: hidden; color: #6b7680; font-size: 11.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.apx-glance p {
-  display: -webkit-box; margin: 0; overflow: hidden; color: #1f1f1f; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere;
-  white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
-}
-.apx-thumb {
-  position: relative; display: grid; flex: none; place-items: center; width: 56px; height: 56px; overflow: hidden; border-radius: 8px;
-  background: #f4f2ee; color: #fff;
-}
-.apx-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.apx-thumb svg { position: relative; filter: drop-shadow(0 1px 2px #0006); }
-.apx-card[data-compact] .apx-note { font-size: 12px; }
-.apx-card[data-compact] .apx-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

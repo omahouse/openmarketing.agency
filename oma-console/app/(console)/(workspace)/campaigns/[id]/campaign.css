@@ -391,11 +391,12 @@ a.cmp-tile:hover { border-color: #dedad3; }
 
 /* The deck: the open card on top, the next one tilted out from under it, as a stack of posts. */
 .cmp-deck { position: relative; }
+/* The cards still to come lie flat under the open one, their edges peeking out below it: a neat stack, not a fan. */
+.cmp-deck { padding-bottom: 14px; }
 .cmp-dlayer {
-  position: absolute; inset: 7px 0 0; border: 1px solid #ece9e4; border-radius: 12px; background: #efece6; opacity: 0.6;
-  transform: rotate(3.25deg); transform-origin: 50% 0;
+  position: absolute; inset: 7px 10px 7px; border: 1px solid #ece9e4; border-radius: 12px; background: #f7f5f1;
 }
-.cmp-dlayer[data-depth="2"] { transform: rotate(-2deg); opacity: 0.4; }
+.cmp-dlayer[data-depth="2"] { inset: 7px 20px 0; background: #f1eee9; }
 .cmp-dcard {
   position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; margin-top: 7px; padding: 12px;
   border: 1px solid #ece9e4; border-radius: 12px; background: #fff; animation: cmp-deal 0.45s var(--soft) backwards;

@@ -8,10 +8,9 @@
 "use client";
 
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
-import { BadgeCheck, CircleAlert, Clock, Play } from "lucide-react";
+import { BadgeCheck, CircleAlert, Clock } from "lucide-react";
 
 import { NativePreview, PlatformMark } from "@/components/native-preview";
-import { cover, visuals } from "@/components/native/parts";
 import { campaignTone } from "@/lib/campaign-tone";
 import { threadBreak } from "@/lib/draft-identity";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
@@ -38,7 +37,7 @@ export function PostNote({ tone, children }: { tone?: "wait"; children: ReactNod
 }
 
 export function PostShell({ state, label, mark, name, campaign, where, status, statusState, pager, selected, onOpen, body, note, extra,
-  when, late, buttons, error, live, compact, tall }: {
+  when, late, buttons, error, live, tall }: {
   state: PostCardState;
   /** What a screen reader hears for the card. */
   label: string;
@@ -51,7 +50,7 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
   where?: string;
   status?: string;
   statusState?: string;
-  /** "1 of 3" with arrows, where the card is one of a deck. */
+  /** "1 of 3" with arrows, where the card is the top of a stack. */
   pager?: ReactNode;
   selected?: boolean;
   /** What a click on the card itself does; none leaves it a plain card. */
@@ -65,10 +64,8 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
   late?: boolean;
   buttons?: ReactNode;
   error?: string;
-  /** Announce changes, as a deck's card does while it is approved. */
+  /** Announce changes, as a card does while it is approved. */
   live?: boolean;
-  /** The short form a campaign's Overview shows: tighter, with a glance of the post instead of its preview. */
-  compact?: boolean;
   /** Its post is long or has pictures: where the board keeps cards short, it fades out and opens whole on a click. */
   tall?: boolean;
 }) {
@@ -81,7 +78,7 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
   }
   return (
     <article className="apx-card" data-state={state} data-selected={selected || undefined} tabIndex={onOpen ? 0 : undefined}
-      data-static={onOpen ? undefined : ""} data-compact={compact || undefined} data-tall={tall || undefined} onClick={onOpen && open} onKeyDown={onOpen && open} aria-live={live ? "polite" : undefined}
+      data-static={onOpen ? undefined : ""} data-tall={tall || undefined} onClick={onOpen && open} onKeyDown={onOpen && open} aria-live={live ? "polite" : undefined}
       aria-label={label}>
       <header className="apx-meta">
         {mark}
@@ -107,30 +104,6 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
 /** A post's own preview inside the card, flush and a size down. */
 export function PostBody({ item }: { item: CampaignPublication }) {
   return <div className="apx-preview"><NativePreview item={item} tile /></div>;
-}
-
-/**
- * A post at a glance, for the compact card: its first picture (or a video's cover) as a thumbnail, then what it answers
- * and its words, cut to a few lines. The whole post is one click away, in its review.
- */
-export function PostGlance({ item, context }: { item: CampaignPublication; context?: string }) {
-  const first = visuals(item)[0];
-  const thumb = first?.kind === "image" ? first.url : cover(item);
-  const text = (item.content.title ? `${item.content.title}\n` : "") + item.content.text.split(threadBreak)[0];
-  return (
-    <div className="apx-glance">
-      {first && <span className="apx-thumb" aria-hidden="true">
-        {/* A small decorative copy of the post's own picture; its full size is in the review. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {thumb && <img src={thumb} alt="" referrerPolicy="no-referrer" />}
-        {first.kind === "video" && <Play size={14} strokeWidth={2.4} />}
-      </span>}
-      <div>
-        {context && <small>{context}</small>}
-        <p>{text.trim()}</p>
-      </div>
-    </div>
-  );
 }
 
 export { PlatformMark };
