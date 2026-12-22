@@ -47,6 +47,7 @@ const { hiddenParts, kitText, previewTexts } = require("../app/(console)/(worksp
 const { askHeading } = require("../app/(console)/(workspace)/approvals/task-answer.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/task-answer");
 const { cutsOnCard } = require("../components/post-shell.tsx") as typeof import("../components/post-shell");
+const { PublicationReview } = require("../components/reply-review.tsx") as typeof import("../components/reply-review");
 const { longWords, taskLink } = require("../app/(console)/(workspace)/approvals/task-panel.tsx") as
   typeof import("../app/(console)/(workspace)/approvals/task-panel");
 
@@ -196,6 +197,12 @@ test("a task's box says whether OMA needs an answer or a hand, and links the one
   const step = { ...ask([]), browserStep: { reason: "Solve the check.", url: "https://acme.com", askedAt: "2035-01-01T06:00:00+00:00" } } as unknown as BlockedTask;
   assert.match(html(step), />Open browser<\/button>/, "a step in the publisher's browser opens it");
   assert.doesNotMatch(html(step), /apx-say|Send answer/, "rather than asking for words");
+});
+
+test("opened in the chat, what needs the reviewer is marked like its card, and a draft that waits for an OK is not", () => {
+  const review = (item: CampaignPublication) => render(createElement(PublicationReview, { campaign: "launch", campaignName: "Launch", item, onDone: () => {} }));
+  assert.match(review(failedPost), /<section class="ap-d rb-review" data-state="blocked" aria-label="Needs you">/, "the dashed edge goes by this state");
+  assert.match(review(publication("p1", "pending_approval", "One good jacket.")), /<section class="ap-d rb-review" aria-label="Waiting for your OK">/);
 });
 
 test("puts blockers on the board as warm cards, oldest first, and answers a task with the answers its agent offered", () => {

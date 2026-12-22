@@ -588,7 +588,8 @@ a.cmp-tile:hover { border-color: #dedad3; }
 .cmp-first-go > span { flex: 1 1 200px; color: #8a969b; font-size: 13px; }
 
 /* The listings' details as a card in the deck: the card's own look, with the needed count in peach. */
-.cmp-deck .cmp-dq:not([data-done]) { background: #fff; }
+/* The details a listing needs wait on the reviewer too: the same dashed edge as a card that needs them (post-card.css). */
+.cmp-deck .cmp-dq:not([data-done]) { padding: 11.5px; border: 1.5px dashed #e1b187; background: #fff; box-shadow: none; }
 .cmp-dcard-head .cmp-dq-count { height: 24px; padding: 0 10px; color: #6a3320; font-size: 12px; font-weight: 600; }
 .cmp-dq-head p.cmp-dq-copy { align-self: center; margin: 0; }
 

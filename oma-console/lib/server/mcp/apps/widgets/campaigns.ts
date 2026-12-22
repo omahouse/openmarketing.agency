@@ -850,11 +850,11 @@ body { padding: 0; background: #fff; color-scheme: light; }
   color: #6b7680; font-size: 12px; font-weight: 500; text-decoration: none; cursor: pointer;
 }
 .camp-page .cmp-see-all:hover:not(:disabled) { background: none; color: #14232e; }
-.cmp-dcard { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #ece9e4; border-radius: 12px; background: #fff; }
+.cmp-dcard { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1.5px dashed #e1b187; border-radius: 12px; background: #fff; }
 .cmp-dcard-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cmp-dcard-head > strong { min-width: 0; overflow: hidden; color: #14232e; font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-bq-status {
-  display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; background: #fde4e4; color: #c4272d;
+  display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; background: #fdeedd; color: #a8520c;
   font-size: 11px; font-style: normal; font-weight: 600; line-height: normal;
 }
 .cmp-bq-status::before { width: 6px; height: 6px; border-radius: 999px; background: currentColor; content: ""; }
@@ -863,8 +863,8 @@ body { padding: 0; background: #fff; color-scheme: light; }
   display: -webkit-box; margin: 0; overflow: hidden; color: #1a1a1a; font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.35;
   overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
-.cmp-bq-wait { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid #e5484d4d; border-radius: 10px; background: #fdeeee; }
-.cmp-bq-wait > b { color: #c4272d; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: normal; }
+.cmp-bq-wait { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid #f6d9ce; border-radius: 10px; background: #fff7f4; }
+.cmp-bq-wait > b { color: #9a4a2a; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: normal; }
 .cmp-bq-p {
   display: -webkit-box; margin: 0; overflow: hidden; color: #3d3d42; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap;
   -webkit-box-orient: vertical; -webkit-line-clamp: 3;

@@ -14,10 +14,9 @@
   box-shadow: inset 0 2px 3px #ffffffcc, inset 0 -1px 3px #8c85781a, 0 20px 40px #1f4d731f, 0 10px 24px #1b1b221a, 0 1px 2px #1b1b220f;
 }
 .apx-card:focus-visible { outline: 2px solid #276392; outline-offset: 2px; }
-/* What waits on the reviewer has a warm edge, never an error red: dashed around a post that can't go out yet, and plain
-   around a task, whose question sits in its own warm box. */
-.apx-card[data-state="blocked"] { border: 1.5px dashed #e8c19b; }
-.apx-card:has(> .apx-need) { border: 1px solid #f6d9ce; }
+/* What waits on the reviewer, a post that can't go out yet or a task with a question, has a dashed warm edge, never an
+   error red. The padding gives back the edge's extra half pixel, so its content lines up with the other cards'. */
+.apx-card[data-state="blocked"] { padding: 11.5px; border: 1.5px dashed #e1b187; }
 /* Open in the chat: the edge pulses to blue and back every four seconds, and the card stays lifted. */
 .apx-card[data-selected] { padding: 11.5px; border-width: 1.5px; border-color: #d1d9eb; animation: apx-pulse 4s linear infinite; }
 @keyframes apx-pulse {
