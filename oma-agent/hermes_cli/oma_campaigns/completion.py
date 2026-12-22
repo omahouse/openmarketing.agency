@@ -10,12 +10,15 @@ from hermes_cli.oma_campaigns.plan_flow_card import queue_flow_card
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
 
 _FOLLOW_UP_AUTHOR = "oma-completion-follow-up"
+# Why the owner can't close such a card (see ``unsent_delivery``).
+UNSENT_DELIVERY = ("it sends an approved post or listing that hasn't gone out, and nothing else would send it. "
+                   "To stop it, cancel it in Approvals.")
 _HANDOFF_AUTHORS = {_FOLLOW_UP_AUTHOR, "oma-completion-review", TRIAGE_AUTHOR}
 
 
 def unsent_delivery(conn: sqlite3.Connection, task: kanban_db.Task | None) -> bool:
     """Whether *task* is the open delivery card of an approved publication that no run has claimed. Only that card
-    sends it, so completing the card would leave the publication approved and unsent for good. One whose last try stopped
+    sends it, so completing or archiving the card would leave the publication approved and unsent for good. One whose last try stopped
     on an error is not meant: closing its card makes that error final (``publication_retry.block_unblocked_errors``)."""
     if task is None or task.created_by != "oma-publications" or task.status in ("done", "archived"):
         return False

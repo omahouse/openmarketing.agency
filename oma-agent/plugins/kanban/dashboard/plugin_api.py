@@ -781,6 +781,14 @@ _STATUS_HANDLERS: dict[str, Any] = {
     "triage": lambda conn, tid, p: _drag_to(conn, tid, "triage")}
 
 
+def _check_closable(conn, task_id: str) -> None:
+    """Raises ``_StatusRejected`` for the card of an approved post nothing else would send."""
+    from hermes_cli.oma_campaigns.completion import UNSENT_DELIVERY, unsent_delivery
+
+    if unsent_delivery(conn, kanban_db.get_task(conn, task_id)):
+        raise _StatusRejected(f"This task can't be closed: {UNSENT_DELIVERY}")
+
+
 def _apply_status(conn, task_id: str, s: str, p, unknown_detail: str) -> bool:
     """Dispatch a status verb; raises ``_StatusRejected`` (user-facing message)
     for ``running`` or an unknown status (``unknown_detail``)."""
@@ -789,6 +797,8 @@ def _apply_status(conn, task_id: str, s: str, p, unknown_detail: str) -> bool:
     handler = _STATUS_HANDLERS.get(s)
     if handler is None:
         raise _StatusRejected(unknown_detail)
+    if s == "done":
+        _check_closable(conn, task_id)
     return handler(conn, task_id, p)
 
 
@@ -818,6 +828,8 @@ def _patch_status(conn, task_id: str, payload: UpdateTaskBody, review_assignee_d
     (naming the blocking parent(s) for ``ready``/``done``/``review`` so the UI renders an actionable toast)."""
     s = payload.status
     if s == "archived":
+        with _map_errors(400, _StatusRejected):
+            _check_closable(conn, task_id)
         ok = kanban_db.archive_task(conn, task_id)
     else:
         with _map_errors(400, _StatusRejected, ValueError):
@@ -1010,8 +1022,10 @@ def delete_link(parent_id: str = Query(...), child_id: str = Query(...), board: 
 def _bulk_apply_one(conn, tid: str, payload: BulkTaskBody, board: Optional[str], entry: dict) -> None:
     """Apply the bulk patch to one task, recording refusals in ``entry`` without aborting the
     remaining ops — except a rejected status verb (``_StatusRejected`` propagates)."""
-    if payload.archive and not kanban_db.archive_task(conn, tid):
-        entry.update(ok=False, error="archive refused")
+    if payload.archive:
+        _check_closable(conn, tid)
+        if not kanban_db.archive_task(conn, tid):
+            entry.update(ok=False, error="archive refused")
     if payload.status is not None and not payload.archive:
         s = payload.status
         if not _apply_status(conn, tid, s, payload, f"unknown status {s!r}"):

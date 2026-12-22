@@ -1,9 +1,11 @@
-"""A delivery card can't be completed while the approved publication it delivers was never claimed: nothing else would
+"""A delivery card can't be completed or archived while the approved publication it delivers was never claimed: nothing else would
 send it, so it would stay approved and unsent for good. The publisher delivers it, or blocks its card for the owner, who
 cancels the post in Approvals to stop it."""
 
 import json
 
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 import pytest
 
 from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
@@ -16,6 +18,7 @@ from hermes_cli.oma_workspace.server import WorkspaceError, update_workspace_tas
 from tests.hermes_cli import test_oma_blocked_publications as blocked, test_oma_directory_listings as listings
 from tests.hermes_cli.test_oma_blocked_publications import BOARD, _approved, _card, _listed
 from tests.hermes_cli.test_oma_social_publishing import PUBLISHER, _campaign
+from tests.plugins.test_kanban_dashboard_plugin import _load_plugin_router
 import tools.kanban_tools  # registers the kanban tools
 from tools.registry import registry
 
@@ -97,25 +100,43 @@ def test_a_listing_held_for_a_later_try_is_parked_not_completed(directory_campai
     listings._reclaim(home, publication_id, task)
 
 
-def test_the_owner_is_sent_to_approvals_to_stop_an_unsent_post(bundle, clock):
+@pytest.mark.parametrize("action", ["complete", "archive"])
+def test_the_owner_is_sent_to_approvals_to_stop_an_unsent_post(bundle, clock, action):
     home = _campaign(bundle)
     approved = _approved(home)
     task = approved["task_id"]
     with pytest.raises(WorkspaceError, match="hasn't gone out.*cancel it in Approvals") as refused:
-        update_workspace_task(BOARD, task, {"action": "complete", "author": "me@x.com"})
+        update_workspace_task(BOARD, task, {"action": action, "author": "me@x.com"})
     assert refused.value.status == 409 and _card(task).status == "ready"
     publications.delete_publication(home, "demo", approved["id"], 1, "me@x.com")
     assert _card(task).status == "archived"
-    # Once it went out, the card is marked done as any other.
+    # Once it went out, the card closes as any other.
     sent = _approved(home)
     _, token = blocked._running_claim(home, sent)
     publications.finish_publication(home, "demo", PUBLISHER, sent["id"], 1, token, {"provider_id": "1"})
-    assert update_workspace_task(BOARD, sent["task_id"], {"action": "complete", "author": "me@x.com"}) == {"status": "done"}
+    assert update_workspace_task(BOARD, sent["task_id"], {"action": action, "author": "me@x.com"}) == {
+        "status": {"complete": "done", "archive": "archived"}[action]}
 
 
-def test_the_command_line_refuses_to_complete_an_unsent_delivery(bundle, clock, monkeypatch):
+@pytest.mark.parametrize("command", ["complete {} --result 'Nothing to do.'", "archive {}"])
+def test_the_command_line_refuses_to_close_an_unsent_delivery(bundle, clock, monkeypatch, command):
     home = _campaign(bundle)
     task = _approved(home)["task_id"]
     monkeypatch.setenv("HERMES_KANBAN_BOARD", BOARD)
-    assert "cancel it in Approvals" in kanban.run_slash(f"complete {task} --result 'Nothing to do.'")
+    assert "cancel it in Approvals" in kanban.run_slash(command.format(task))
+    assert _card(task).status == "ready"
+
+
+@pytest.mark.parametrize("status", ["done", "archived"])
+def test_the_agents_own_dashboard_refuses_to_close_an_unsent_delivery(bundle, clock, status):
+    home = _campaign(bundle)
+    task = _approved(home)["task_id"]
+    app = FastAPI()
+    app.include_router(_load_plugin_router(), prefix="/api/plugins/kanban")
+    client, query = TestClient(app), {"board": BOARD}
+    refused = client.patch(f"/api/plugins/kanban/tasks/{task}", params=query, json={"status": status})
+    assert refused.status_code == 400 and "cancel it in Approvals" in refused.json()["detail"]
+    change = {"archive": True} if status == "archived" else {"status": status}
+    [entry] = client.post("/api/plugins/kanban/tasks/bulk", params=query, json={"ids": [task], **change}).json()["results"]
+    assert not entry["ok"] and "cancel it in Approvals" in entry["error"]
     assert _card(task).status == "ready"

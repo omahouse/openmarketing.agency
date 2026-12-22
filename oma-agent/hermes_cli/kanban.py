@@ -921,13 +921,12 @@ def _cmd_complete(args: argparse.Namespace) -> int:
     metadata, rc = _parse_metadata_flag(raw_meta)
     if rc:
         return rc
-    from hermes_cli.oma_campaigns.completion import unsent_delivery
+    from hermes_cli.oma_campaigns.completion import UNSENT_DELIVERY, unsent_delivery
     fail_msg: dict[str, str] = {}
     with kbc.connect_closing() as conn:
         def op(tid):
             if unsent_delivery(conn, kb.get_task(conn, tid)):
-                fail_msg[tid] = (f"cannot complete {tid}: it sends an approved post or listing that hasn't gone out, "
-                                 f"and nothing else would send it. To stop it, cancel it in Approvals.")
+                fail_msg[tid] = f"cannot complete {tid}: {UNSENT_DELIVERY}"
                 return False
             gate_err = _goal_gate_error(
                 conn, tid, (summary or args.result or "").strip(), "completion",
@@ -1148,12 +1147,14 @@ def _cmd_archive(args: argparse.Namespace) -> int:
         return _err("choose either task_ids to archive or --rm archived task_ids")
     if not ids and not purge_ids:
         return _err("at least one task_id is required")
+    from hermes_cli.oma_campaigns.completion import UNSENT_DELIVERY, unsent_delivery
     with kbc.connect_closing() as conn:
         if purge_ids:
             return _bulk_apply(purge_ids, lambda tid: kb.delete_archived_task(conn, tid), lambda tid: f"Deleted {tid}",
                                lambda tid: f"cannot delete {tid} (must already be archived)")
-        return _bulk_apply(ids, lambda tid: kb.archive_task(conn, tid),
-                           lambda tid: f"Archived {tid}", lambda tid: f"cannot archive {tid}")
+        unsent = {tid for tid in ids if unsent_delivery(conn, kb.get_task(conn, tid))}
+        return _bulk_apply(ids, lambda tid: tid not in unsent and kb.archive_task(conn, tid), lambda tid: f"Archived {tid}",
+                           lambda tid: f"cannot archive {tid}" + (f": {UNSENT_DELIVERY}" if tid in unsent else ""))
 
 
 def _cmd_stats(args: argparse.Namespace) -> int:
