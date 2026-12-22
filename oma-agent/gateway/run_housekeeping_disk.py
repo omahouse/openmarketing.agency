@@ -1,4 +1,4 @@
-"""Gateway housekeeping chores that keep the data disk healthy: stale media-cache, expired-paste
+"""Gateway housekeeping chores that keep the data disk healthy: stale media-cache, expired-paste, old saved-file
 and idle-scratch cleanup, settled-result compaction, the emergency reserve and the home-channel prompt
 for the low-disk auto-prune decision (see ``hermes_cli/prune_advisor.py``).
 
@@ -14,8 +14,12 @@ from __future__ import annotations
 import contextlib
 import logging
 from pathlib import Path
+import shutil
+import time
 
 logger = logging.getLogger(__name__)
+
+SAVED_FILE_DAYS = 30
 
 
 def housekeeping_media_caches() -> None:
@@ -49,6 +53,34 @@ def housekeeping_paste_sweep() -> None:
     deleted, remaining = _sweep_expired_pastes()
     if deleted:
         logger.info("Paste sweep: deleted %d expired paste(s), %d pending", deleted, remaining)
+
+
+def housekeeping_saved_files(runner) -> None:
+    """Hourly: delete the web pages and the CAPTCHA pictures that agents saved over SAVED_FILE_DAYS ago.
+
+    By path, for every profile and not only the served ones: a paused or finished campaign is not served,
+    and its roles' files would stay for good. ``cache/captcha`` also holds a note the solver's runs share,
+    so only the folders it makes for each run go.
+    """
+    from hermes_cli.home_layout import HomeLayout
+    from hermes_cli.profiles import profiles_to_serve
+    from hermes_constants import get_routing_process_hermes_home
+    from utils.files import unlink_files_older_than
+
+    homes = [get_routing_process_hermes_home()]
+    if getattr(getattr(runner, "config", None), "multiplex_profiles", False):
+        homes += [Path(home) for _name, home in profiles_to_serve(multiplex=True, include_parked=True)]
+    max_age = SAVED_FILE_DAYS * 86400
+    pages = pictures = 0
+    for home in dict.fromkeys(homes):
+        pages += unlink_files_older_than(HomeLayout(home).web_cache_dir, "*", max_age)
+        for run in (home / "cache" / "captcha").glob("[0-9]*-[0-9]*"):
+            with contextlib.suppress(OSError):
+                if run.is_dir() and not run.is_symlink() and run.stat().st_mtime < time.time() - max_age:
+                    shutil.rmtree(run)
+                    pictures += 1
+    if pages or pictures:
+        logger.info("Saved file cleanup: removed %d web page file(s) and the pictures of %d CAPTCHA run(s)", pages, pictures)
 
 
 def housekeeping_settled_results() -> None:

@@ -9,7 +9,7 @@ Everything an installation owns lives in the `.oma` folder inside its project fo
 
 | Path | What it holds |
 | --- | --- |
-| `agent/` | Mutable Agent state: Hermes profiles, profile credential files with your model and tool keys, and workspace records. Brands, playbooks, campaigns and agent records are under `agent/oma/`. |
+| `agent/` | Mutable Agent state: Hermes profiles, profile credential files with your model and tool keys, and workspace records. Brands, playbooks, campaigns and agent records are under `agent/oma/`. The web pages and CAPTCHA pictures that agents save under `cache/` are removed after 30 days. |
 | `console/` | The Console's SQLite database and its signing and encryption keys. |
 | `keys/` | Read-only copies of the Gateway and Workspace credentials, mounted into the Console. |
 | `agent-runtime/releases/<version>/` | The Agent code for each installed release. |
