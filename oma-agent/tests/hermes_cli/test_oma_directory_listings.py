@@ -147,6 +147,80 @@ def test_lost_submission_response_never_sends_again(directory_campaign):
     assert publications.get_publication(home, "demo", PUBLISHER, publication_id)["status"] == "failed"
 
 
+def test_a_queued_listing_the_directory_no_longer_has_ends_after_a_day(directory_campaign):
+    from hermes_cli.oma_campaigns import directory_existing, history
+
+    home, _ = directory_campaign
+    publication_id = _prepare(home)
+    provider = FixtureProvider()
+    provider.mail_received = True
+    directory_listings.start_submission(home, "demo", PUBLISHER, publication_id, 1, provider=provider, now=100)
+    # Still in the directory's queue after 90 days: OMA keeps waiting.
+    for now in (100, 120, 165, 90 * 86400):
+        _tick(home, provider, now)
+
+    def waiting():
+        return publications.get_publication(home, "demo", PUBLISHER, publication_id)["status"] == "publishing"
+
+    assert waiting() and directory_listings.submission_status(home, "demo", publication_id)["state"] == "queued"
+
+    # One odd answer, then the queue again; then a check that failed in between. Neither ends it, nor counts later.
+    queued, gone, start = provider.receipt, {"status": "missing"}, 100 * 86400
+    for now, receipt in ((start, gone), (start + 3600, queued), (start + 86400, gone)):
+        provider.receipt = receipt
+        _tick(home, provider, now)
+    directory_listings.note_failed_check(home, publication_id)
+    start += 86400 + 3600
+    for now in range(start, start + 86400, 3600):
+        _tick(home, provider, now)
+        assert waiting()
+
+    # A whole day of the same answer: the listing is gone, and the owner reads why.
+    _tick(home, provider, start + 86400)
+    failed = publications.get_publication(home, "demo", PUBLISHER, publication_id)
+    assert failed["status"] == "failed" and failed["result"]["next_step"] == "manual"
+    assert "Toolfound no longer has this submission" in failed["result"]["error"]
+    [event] = [row for row in history.campaign_history(home)["items"] if row["event"] == "failed"]
+    assert event["reason"] == failed["result"]["error"]
+    assert directory_ledger.due(home, 200 * 86400) == []
+
+    # It went out once, and it still counts as sent: neither this copy nor another draft goes there again.
+    assert len(provider.submissions) == 1
+    assert "toolfound-mcp" in directory_existing.submitted(home, "demo", "demo.example")
+    another = _prepare(home)
+    with pytest.raises(ValueError, match="It is not sent twice"):
+        directory_listings.start_submission(home, "demo", PUBLISHER, another, 1, provider=provider, now=start + 86400)
+    assert len(provider.submissions) == 1
+
+
+def test_an_article_sent_to_an_editor_waits_on_after_its_mail_left_the_sent_folder(directory_campaign):
+    """FeedMyStartup's check only finds OMA's own mail in Gmail: deleting it takes nothing off the editor's desk."""
+    home, _ = directory_campaign
+    article = json.dumps({"article": "Teams review product configuration in one place. " * 120,
+                          "images": ["https://www.demo.example/a.png", "https://www.demo.example/b.png"]})
+    publication_id = _prepare(home, {**DRAFT, "platform": "feedmystartup",
+                                    "content": {"title": "Demo", "text": article}})
+
+    class Provider(FixtureProvider):
+        def status(self, url, submission_id=None, **_):
+            return self.receipt
+
+        def submit(self, url, email, name, description, *, account_id):
+            self.submissions.append(url)
+            self.receipt = {"status": "queued", "submission_id": "sent-mail"}
+            return self.receipt
+
+    provider = Provider()
+    directory_listings.start_submission(home, "demo", PUBLISHER, publication_id, 1, provider=provider, now=100)
+    _tick(home, provider, 100)
+    provider.receipt = {"status": "missing"}
+    for day in range(2, 9):
+        _tick(home, provider, day * 86400)
+    assert directory_listings.submission_status(home, "demo", publication_id)["state"] == "queued"
+    assert publications.get_publication(home, "demo", PUBLISHER, publication_id)["status"] == "publishing"
+    assert provider.submissions == [PRODUCT]
+
+
 def test_existing_listing_is_not_attributed_to_the_current_revision(directory_campaign):
     home, _ = directory_campaign
     publication_id = _prepare(home)

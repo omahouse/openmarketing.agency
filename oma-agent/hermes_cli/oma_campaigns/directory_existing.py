@@ -45,7 +45,8 @@ SKIP_REASONS = {"paid": "paid listing only",
 _SUBMITTED_STATES = {"submitting", "awaiting-verification", "verifying", "ready-to-publish", "publishing-listing",
                      "queued", "live", "unknown"}
 # A blocked attempt counts only when the form went out or the directory already held the product.
-_SENT_BLOCKS = {"submission-outcome-uncertain", "existing-provider-record", "badge-review-expired"}
+_SENT_BLOCKS = {"submission-outcome-uncertain", "existing-provider-record", "badge-review-expired",
+                "queued-listing-gone"}
 
 
 class ExistingListingError(ValueError):
