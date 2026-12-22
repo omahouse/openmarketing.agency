@@ -9,6 +9,7 @@ from pathlib import Path
 from hermes_cli.oma_campaigns.analytics import campaign_dir, list_analytics, save_observations
 from hermes_cli.oma_campaigns.analytics_cron import analyst_profile, analytics_status
 from hermes_cli.oma_campaigns.delete import delete_campaign
+from hermes_cli.oma_campaigns.error_reports import guarded
 from hermes_cli.oma_campaigns.install import configure, create, default_home, install, installed
 from hermes_cli.oma_campaigns.integrations import brand_candidates
 from hermes_cli.oma_campaigns.lifecycle import set_lifecycle, set_mode
@@ -888,4 +889,4 @@ def _check_reserved_skills(kind: str, record: dict) -> None:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(guarded(main, default_home, part="campaigns"))

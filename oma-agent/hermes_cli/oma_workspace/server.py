@@ -35,7 +35,7 @@ from hermes_yaml import YAMLError, roundtrip_yaml, safe_load
 from ruamel.yaml.comments import CommentedMap
 from ruamel.yaml.scalarstring import LiteralScalarString
 
-from hermes_cli.oma_campaigns import connection_state, workspace_tools
+from hermes_cli.oma_campaigns import connection_state, error_reports, workspace_tools
 from hermes_cli.oma_campaigns.integrations import canonical_integration_id, composio_integration_ids, connectable, integration_catalog
 from hermes_cli.oma_campaigns.kickoff import play_notice
 from tools.mcp_approved_http import DIRECT_MCP_ENV_PREFIX, POLICY_KEY, load_endpoints
@@ -3312,7 +3312,7 @@ def recover_campaign_pauses(root, pending, edit_lock):
             sleep(5)
 
 
-class WorkspaceHTTPServer(ThreadingHTTPServer):
+class WorkspaceHTTPServer(error_reports.ReportedErrors, ThreadingHTTPServer):
     def __init__(self, address, root: Path, workspace_key: str):
         self.root = root
         self.workspace_key = workspace_key
