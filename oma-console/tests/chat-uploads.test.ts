@@ -109,13 +109,16 @@ test("another site's page can't attach a file, even on a subdomain next to the C
   const { attach, start, part: send } = routes(t, { user: { id: "owner" }, setUp: true });
   const all = (headers: Record<string, string>) => [attach(new File(["hi"], "notes.txt"), headers),
     start({ name: "launch.mp4", type: "video/mp4", size: 2 * part }, headers), send(id, "0", new Uint8Array(5), headers)];
-  for (const headers of [{ origin: "https://blog.console.test", "sec-fetch-site": "same-site" },
-    { origin: "https://elsewhere.test", "sec-fetch-site": "cross-site" }, { origin: "http://192.0.2.7" }, { origin: "null" }]) {
+  const refused: Record<string, string>[] = [{ origin: "https://blog.console.test", "sec-fetch-site": "same-site" },
+    { origin: "https://elsewhere.test", "sec-fetch-site": "cross-site" }, { origin: "http://192.0.2.7" }, { origin: "null" }];
+  for (const headers of refused) {
     for (const reply of all(headers)) assert.deepEqual(await answer(reply), { status: 403, body: { error: "Attach files from the Console." } });
   }
   assert.deepEqual(requests, []);
   // Behind a proxy the server sees another address than the browser does, but the browser still vouches for the page.
-  for (const headers of [{ origin: "https://console.test" }, { origin: "https://oma.example.com", "sec-fetch-site": "same-origin" }]) {
+  const allowed: Record<string, string>[] = [{ origin: "https://console.test" },
+    { origin: "https://oma.example.com", "sec-fetch-site": "same-origin" }];
+  for (const headers of allowed) {
     for (const reply of all(headers)) assert.equal((await answer(reply)).status, 200);
   }
 });
