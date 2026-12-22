@@ -116,6 +116,11 @@ export async function readOrStartAnalytics(key: AnalyticsKey): Promise<Analytics
   return { ...view, generating: true };
 }
 
+/** The saved dashboard as `readOrStartAnalytics` shows it, for a caller who may not start a model run. */
+export async function readSavedAnalytics(key: AnalyticsKey): Promise<AnalyticsView> {
+  return withTooltips(key, readAnalytics(key), await readMonitoringPlan(key.id).then((result) => result.plan, () => null));
+}
+
 /** Designed while no measurement had the periods a trend needs, so the dashboard has no trend chart. */
 export function designedWithoutHistory(fields: MeasurementField[]) {
   return fields.length > 0 && fields.every((field) => (field.periods ?? 0) < trendPeriods);

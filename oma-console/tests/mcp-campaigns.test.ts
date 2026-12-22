@@ -56,6 +56,10 @@ const inventory = () => ({
   }],
 });
 
+const monitoringPlan = { summary: "Can Google find the site?", gaps: [], created_at: new Date().toISOString(), measures: [{
+  id: "indexed", label: "Key pages in Google's index", question: "Can Google find the key pages?", source: "google-search-console",
+  metric: "key_pages_indexed_share", unit: "ratio", window: "28d", how: "Search Console", headline: true }] };
+
 const instructions = (text: string) => ({ text, revision: "b".repeat(64), savedAt: null, started: false, maxLength: 4000, current: null, versions: [] });
 
 async function body(request: IncomingMessage) {
@@ -74,6 +78,10 @@ const server = createServer(async (request, response) => {
     return reply(200, { configured: true, connections: {}, revision, integrations: [{
       id: "reddit", name: "Reddit", composio: "reddit", local: false, binding: null, deployments: [], external_endpoints: [], applied: true,
     }] });
+  }
+  if (route === "GET /workspace/campaigns/seo/monitoring") return reply(200, { plan: monitoringPlan, planning: false });
+  if (route.startsWith("GET /workspace/campaigns/seo/analytics?")) {
+    return reply(200, { campaign_id: "seo", observations: [], last_collected_at: null, next_cursor: null });
   }
   if (route === "PUT /workspace/campaigns/seo/instructions") return reply(200, instructions((payload as { text: string }).text));
   if (route === "PATCH /workspace/campaigns/seo/jobs/seo__writer/daily") {
@@ -290,5 +298,23 @@ test("writes check the revision and the agent setup, as Console does", async () 
   assert.equal(gated.isError, true);
   assert.match(text(gated), /Finish agent setup/);
   assert.ok(!requests.some((item) => item.method === "PUT"));
+  await client.close();
+});
+
+test("a read-only key reads the dashboard but never starts the model run that designs one", async () => {
+  const designs = () => requests.filter((item) => item.method === "POST" && item.url === "/workspace/analytics").length;
+  const settle = async () => { for (let tries = 0; tries < 60 && !designs(); tries++) await new Promise((resolve) => setTimeout(resolve, 5)); };
+  requests.length = 0;
+  const reader = await connect(readKey);
+  assert.deepEqual(json(await reader.callTool({ name: "read_campaign_analytics", arguments: { id: "seo" } })), { report: null, generating: false });
+  await settle();
+  assert.equal(designs(), 0);
+  await reader.close();
+
+  // The owner's full-access key starts the first dashboard, as opening the Results tab does.
+  const client = await connect(ownerKey);
+  assert.equal(json(await client.callTool({ name: "read_campaign_analytics", arguments: { id: "seo" } })).generating, true);
+  await settle();
+  assert.ok(designs() > 0);
   await client.close();
 });
