@@ -302,6 +302,21 @@ def test_a_remake_links_back_waits_for_the_owner_and_is_made_once(home, clock, m
     assert skipped["remade_as"] == {"id": remade["id"], "status": "pending_approval"}
 
 
+def test_in_yolo_the_owner_can_approve_a_draft_that_was_put_back_or_saved_before_the_mode_changed(home, clock):
+    earlier = _save(home, "Saved while every draft needed a yes.")
+    path = home / "oma/campaigns/demo/config.yaml"
+    atomic_config_write(path, {**read_mapping(path), "mode": "yolo"})
+    cancelled = _save(home, "Sale starts Friday.")
+    assert cancelled["status"] == "approved"
+    publications.delete_publication(home, "demo", cancelled["id"], 1, "user-1")
+    put_back = publications.restore_publication(home, "demo", cancelled["id"], "user-1")
+    for draft in (earlier, put_back):
+        assert draft["status"] == "pending_approval"
+        approved = publications.approve_publication(home, "demo", draft["id"], 1, "user-1",
+                                                    schedule_version=draft["schedule_version"])
+        assert (approved["status"], approved["approval"]["by"]) == ("approved", "user-1")
+
+
 @pytest.mark.parametrize("connected", [True, False])
 def test_in_yolo_a_remake_still_waits_for_the_owner_who_can_approve_it(home, clock, monkeypatch, connected):
     draft = _save(home, "Our plan is 40% off this week only. Buy now!")

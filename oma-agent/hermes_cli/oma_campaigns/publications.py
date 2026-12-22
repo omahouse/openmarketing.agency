@@ -971,8 +971,9 @@ def approve_publication(home: Path, campaign_id: str, publication_id: str, revis
     with connect_campaign_data(directory, write=True) as conn:
         row = _row(conn, publication_id)
         needs_account = json.loads(row["draft"]).get("account_choice") == "choose"
-        if (config.get("mode", DEFAULT_CAMPAIGN_MODE) not in ("approve", "control") and not _needs_person(_view(row))
-                and not needs_account and not _column(row, "remake_of")):
+        # A draft can wait in yolo mode too: one the owner put back, or one saved before the mode changed.
+        if (config.get("mode", DEFAULT_CAMPAIGN_MODE) not in ("approve", "control") and row["status"] != "pending_approval"
+                and not _needs_person(_view(row)) and not needs_account and not _column(row, "remake_of")):
             raise PublicationError(409, "This campaign does not use manual publication approval.")
         _check_revision(row, revision)
         if row["status"] == "draft":
