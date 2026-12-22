@@ -62,7 +62,9 @@ button.se-other:hover:not(:disabled) { background: #f7f5f1; }
     return h("section", { class: "se-card", "aria-labelledby": "se-title" }, [
       h("div", { class: "se-head" }, [h("h2", { id: "se-title", tabindex: "-1", text: title }), lead ? h("p", { role: "status", text: lead }) : null]), children]);
   }
-  function button(label, primary, onClick) { return h("button", { type: "button", class: primary ? "se-go" : "se-other", text: label, onClick: onClick }); }
+  function button(label, primary, onClick, busy) {
+    return h("button", { type: "button", class: primary ? "se-go" : "se-other", busy: busy, text: label, onClick: onClick });
+  }
   function sentTo(field) { return ["Sent to ", h("strong", { text: str(field.destination) })]; }
   /** Hosts refuse a request with a JSON-RPC error or with an isError result. */
   function accepted(request) { return request.then(function (result) { if (result && result.isError) throw new Error("refused"); }); }
@@ -70,7 +72,7 @@ button.se-other:hover:not(:disabled) { background: #f7f5f1; }
     return button("Open in Console", primary, function () {
       note.textContent = "";
       accepted(O.openLink(s.url)).catch(function () { note.textContent = "This app didn’t open the page. Open this link yourself: " + s.url; });
-    });
+    }, s.url);
   }
 
   // ---- Console, reached from this page only. A redirect could carry the secret somewhere else, so none is followed.
@@ -111,8 +113,10 @@ button.se-other:hover:not(:disabled) { background: #f7f5f1; }
       sync: function (error) {
         var busy = s.saving || s.elsewhere;
         inputs.forEach(function (item) { item.input.disabled = busy; });
-        submit.disabled = open.disabled = busy;
+        submit.disabled = busy;
+        submit.setAttribute("aria-busy", String(Boolean(busy)));
         submit.textContent = busy ? "Saving…" : "Save";
+        O.disable(open, busy);
         progress.textContent = s.saving ? "This can take a few minutes." : s.elsewhere ? "This is being saved from your Console." : "";
         if (error !== undefined) problem.textContent = error;
       }
@@ -137,11 +141,11 @@ button.se-other:hover:not(:disabled) { background: #f7f5f1; }
     var go = button("Continue", true, function () {
       go.disabled = true;
       note.textContent = "";
-      accepted(O.sendMessage("I entered it. Check the request and continue.")).catch(function () {
-        go.disabled = false;
+      accepted(O.sendMessage("I entered it. Check the request and continue.", "continue")).catch(function () {
+        O.disable(go, false);
         note.textContent = "Tell your AI client to continue.";
       });
-    });
+    }, "continue");
     return card("Saved", "OMA has what it needs.", [h("div", { class: "se-actions" }, go), note]);
   }
   var VIEWS = {

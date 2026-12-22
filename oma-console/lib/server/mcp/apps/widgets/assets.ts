@@ -193,7 +193,7 @@ export const assetsWidget: WidgetSource = {
     opening[key] = true;
     notes[key] = { text: "Getting a link…", tone: "muted" };
     O.render();
-    O.callTool("get_asset_preview_link", { campaign: asset.campaign, name: asset.name }).then(function (answer) {
+    O.hold("asset/" + key, O.callTool("get_asset_preview_link", { campaign: asset.campaign, name: asset.name }).then(function (answer) {
       var data = answer.data || {};
       var url = str(data.url) || O.consoleLink(data.src);
       opening[key] = false;
@@ -209,7 +209,7 @@ export const assetsWidget: WidgetSource = {
       opening[key] = false;
       notes[key] = { text: error.message, tone: "error" };
       O.render();
-    });
+    }));
   }
   function filter(campaign) {
     status = { text: "Loading…", tone: "muted" };
@@ -268,9 +268,9 @@ export const assetsWidget: WidgetSource = {
     var state = O.isObject(asset.status) ? asset.status : null;
     var made = O.toDate(asset.createdAt);
     return h("li", {}, [
-      h("button", { type: "button", class: "cas-card", title: "Open " + title, disabled: opening[key], onClick: function () { openAsset(asset); } }, [
+      h("button", { type: "button", class: "cas-card", busy: "asset/" + key, title: "Open " + title, disabled: opening[key], onClick: function () { openAsset(asset); } }, [
         h("span", { class: "cas-pic", "data-type": str(asset.type) }, [thumb(asset),
-          h("span", { class: "cas-type", text: str(asset.kind) || TYPE_LABELS[str(asset.type)] || O.words(asset.type) || "Asset" })]),
+          h("span", { class: "cas-type", "data-spin": "", text: str(asset.kind) || TYPE_LABELS[str(asset.type)] || O.words(asset.type) || "Asset" })]),
         h("span", { class: "cas-body" }, [
           h("strong", { text: title }),
           h("span", { class: "cas-row" }, [
@@ -305,7 +305,7 @@ export const assetsWidget: WidgetSource = {
         h("header", { class: "cas-head" }, [
           h("h2", { id: "cas-h", text: "Assets" }),
           h("p", {}, ["Everything your agents made, shown the way it will look. Your own logos and files live in ",
-            brand ? h("button", { type: "button", class: "cas-link", text: "Brand", onClick: function () { O.openLink(brand).catch(function () {}); } }) : "Brand", "."])
+            brand ? h("button", { type: "button", class: "cas-link", text: "Brand", opens: brand }) : "Brand", "."])
         ]),
         campaigns.length > 1 || chosen ? h("label", { class: "al-select" }, [
           h("select", { "aria-label": "Campaign", onChange: function (event) { filter(event.target.value); } },

@@ -595,13 +595,14 @@ export const publicationWidget: WidgetSource = {
       return answer;
     });
   }
-  /** Run one write, then read the publication again so the card shows its new revision and status. */
-  function write(pub, button, tool, args, after) {
+  /** The busy key of one of a publication's buttons: while one works, the others wait. */
+  function buttonKey(key, name) { return "publication/" + key + "#" + name; }
+  /** Run one write from the button named, then read the publication again so the card shows its new revision and status. */
+  function write(pub, name, tool, args, after) {
     var key = keyOf(pub);
-    button.disabled = true;
     note(key, "Working…", "busy");
     O.render();
-    O.callTool(tool, Object.assign(ids(pub), args)).then(function (answer) {
+    O.hold(buttonKey(key, name), O.callTool(tool, Object.assign(ids(pub), args)).then(function (answer) {
       var message = answer.data && typeof answer.data.message === "string" ? answer.data.message : "Done.";
       forms[key] = null;
       return reload(pub).catch(function () { return null; }).then(function () {
@@ -612,7 +613,7 @@ export const publicationWidget: WidgetSource = {
     }, function (error) {
       note(key, error.message, "error");
       O.render();
-    });
+    }));
   }
   function formOf(key) { return forms[key] || (forms[key] = { mode: null }); }
   function chosenAccount(pub, key) {
@@ -627,8 +628,8 @@ export const publicationWidget: WidgetSource = {
     if (mode === "edit" && shortened(pub)) {
       note(key, "Loading the whole post…", "busy");
       O.render();
-      reload(pub).then(function () { notes[key] = null; formOf(key).mode = mode; O.render(); },
-        function (error) { note(key, error.message, "error"); O.render(); });
+      O.hold(buttonKey(key, "edit"), reload(pub).then(function () { notes[key] = null; formOf(key).mode = mode; O.render(); },
+        function (error) { note(key, error.message, "error"); O.render(); }));
       return;
     }
     form.mode = form.mode === mode ? null : mode;
@@ -810,13 +811,13 @@ export const publicationWidget: WidgetSource = {
       campaign ? h("span", { class: "cp", text: campaign }) : null,
       close ? h("button", { type: "button", class: "apx-close", "aria-label": "Close", text: "×", onClick: close }) : null]);
   }
-  function askBox(placeholder, onSend) {
-    var field = h("input", { placeholder: placeholder, maxlength: 4000, "aria-label": placeholder, onInput: function () { send.disabled = !field.value.trim(); } });
-    var send = h("button", { type: "submit", class: "cb pri q-cush ap-send", "aria-label": "Send", disabled: true }, icon("arrowUp", 17, 2.6));
+  function askBox(placeholder, busy, onSend) {
+    var field = h("input", { placeholder: placeholder, maxlength: 4000, "aria-label": placeholder, onInput: function () { O.disable(send, !field.value.trim()); } });
+    var send = h("button", { type: "submit", class: "cb pri q-cush ap-send", busy: busy, "aria-label": "Send", disabled: true }, icon("arrowUp", 17, 2.6));
     return h("form", { class: "askb oma-write", onSubmit: function (event) {
       event.preventDefault();
       var text = field.value.trim();
-      if (text) onSend(text, send);
+      if (text) onSend(text);
     } }, [field, send]);
   }
   function technical(lines) {
@@ -832,7 +833,7 @@ export const publicationWidget: WidgetSource = {
   }
   function consoleButton(path, label) {
     var link = O.consoleLink(path);
-    return link ? h("button", { type: "button", class: "ap-open", onClick: function () { O.openLink(link); } }, [label || "Open in Console", icon("arrowUpRight", 13, 2)]) : null;
+    return link ? h("button", { type: "button", class: "ap-open", opens: link }, [label || "Open in Console", icon("arrowUpRight", 13, 2)]) : null;
   }
 
   // ---- Skip (components/skip-draft.tsx): the dialog's reasons, words and "Make a better one", in place.
@@ -845,16 +846,16 @@ export const publicationWidget: WidgetSource = {
     function said() { return form.why.length > 0 || Boolean(form.note.trim()); }
     function remake() { return !remade && (form.remake === undefined ? remakeByDefault(form.why, form.note) : form.remake); }
     var check = remade ? null : h("input", { type: "checkbox", checked: remake(), onChange: function (event) { form.remake = event.target.checked; } });
-    var skip = h("button", { type: "button", class: "ds-cushion", "data-tone": "navy", "data-size": "control", disabled: !said(), text: "Skip", onClick: function () {
+    var skip = h("button", { type: "button", class: "ds-cushion", busy: buttonKey(key, "skip"), "data-tone": "navy", "data-size": "control", disabled: !said(), text: "Skip", onClick: function () {
       var args = { revision: pub.revision, why: form.why.slice() };
       if (form.note.trim()) args.note = form.note.trim();
       if (remake() && said()) args.remake = true;
-      write(pub, skip, "skip_publication", args);
+      write(pub, "skip", "skip_publication", args);
     } });
-    var bare = h("button", { type: "button", class: "ds-cushion", "data-size": "control", text: "Skip without a reason", onClick: function () {
-      write(pub, bare, "skip_publication", { revision: pub.revision, why: [] });
+    var bare = h("button", { type: "button", class: "ds-cushion", busy: buttonKey(key, "skip-bare"), "data-size": "control", text: "Skip without a reason", onClick: function () {
+      write(pub, "skip-bare", "skip_publication", { revision: pub.revision, why: [] });
     } });
-    function sync() { skip.disabled = !said(); if (check) check.checked = remake(); }
+    function sync() { O.disable(skip, !said()); if (check) check.checked = remake(); }
     var choices = SKIP.filter(function (reason) { return reason.key !== "weak_media" || list(c.media).length > 0; });
     return h("div", { class: "ap-skip oma-write", role: "group", "aria-label": "Why skip it?" }, [
       h("div", { class: "ds-dialog-head" }, [h("h2", { text: "Why skip it?" }),
@@ -892,24 +893,24 @@ export const publicationWidget: WidgetSource = {
     if (pub.delivery === "person" || (!pending && !editable)) return null;
     if (form.mode === "schedule") {
       if (form.when === undefined) form.when = O.localInput(late ? null : pub.scheduledAt);
-      var save = h("button", { type: "submit", class: "cb wh sm q-cush", text: "Save time" });
+      var save = h("button", { type: "submit", class: "cb wh sm q-cush", busy: buttonKey(key, "time"), text: "Save time" });
       return h("div", { class: "ap-time oma-write" }, h("form", { onSubmit: function (event) {
         event.preventDefault();
         var iso = O.isoWithOffset(form.when);
         if (!iso) { note(key, "Choose a valid date and time.", "error"); O.render(); return; }
-        write(pub, save, "schedule_publication", { revision: pub.revision, schedule_version: O.num(pub.scheduleVersion) || 0, status: pub.status, scheduled_at: iso });
+        write(pub, "time", "schedule_publication", { revision: pub.revision, schedule_version: O.num(pub.scheduleVersion) || 0, status: pub.status, scheduled_at: iso });
       } }, [
         h("label", { text: "Goes out (your time" + (zone() ? ", " + zone() : "") + ")" }),
         h("input", { class: "ds-input", type: "datetime-local", value: form.when, required: "required", "aria-label": "Goes out", onInput: function (event) { form.when = event.target.value; } }),
-        save, h("button", { type: "button", class: "qb", text: "Cancel", onClick: function () { form.mode = null; form.when = undefined; O.render(); } })
+        save, h("button", { type: "button", class: "qb", busy: buttonKey(key, "cancel"), text: "Cancel", onClick: function () { form.mode = null; form.when = undefined; O.render(); } })
       ]));
     }
     return h("div", { class: "ap-time" }, [
       h("span", {}, at !== null ? [late ? "Was due " : "Goes out ", h("time", { datetime: str(pub.scheduledAt), text: O.dateTime(pub.scheduledAt) }), " your time"]
         : "Goes out as soon as you approve it."),
-      editable ? h("button", { type: "button", class: "qb oma-write", text: late ? "Pick a new time" : at !== null ? "Change time" : "Set a time",
+      editable ? h("button", { type: "button", class: "qb oma-write", busy: buttonKey(key, "change-time"), text: late ? "Pick a new time" : at !== null ? "Change time" : "Set a time",
         onClick: function () { openForm(pub, key, "schedule"); } }) : null,
-      pending ? h("button", { type: "button", class: "qb ap-reject oma-write", onClick: function () { openForm(pub, key, "skip"); } }, [icon("ban", 15, 2), "Skip"]) : null
+      pending ? h("button", { type: "button", class: "qb ap-reject oma-write", busy: buttonKey(key, "ask-skip"), onClick: function () { openForm(pub, key, "skip"); } }, [icon("ban", 15, 2), "Skip"]) : null
     ]);
   }
 
@@ -981,26 +982,26 @@ export const publicationWidget: WidgetSource = {
 
     var acts = null;
     if (pending) {
-      var approve = h("button", { type: "button", class: "cb pri q-cush", onClick: function () {
+      var approve = h("button", { type: "button", class: "cb pri q-cush", busy: buttonKey(key, "approve"), onClick: function () {
         if (choosing && !form.account) { note(key, "Choose the account it goes out from.", "error"); O.render(); return; }
         if (editing && dirty()) {
           if (!form.text.trim()) { note(key, "Write the post first.", "error"); O.render(); return; }
           var args = Object.assign({ revision: pub.revision, text: form.text }, chosenAccount(pub, key));
           if (c.title !== undefined) args.title = form.title;
-          write(pub, approve, "edit_and_approve_publication", args);
-        } else write(pub, approve, "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub), chosenAccount(pub, key)));
+          write(pub, "approve", "edit_and_approve_publication", args);
+        } else write(pub, "approve", "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub), chosenAccount(pub, key)));
       } }, [icon("check", 16, 2.8), h("span", { text: editing && dirty() ? "Save and approve" : approveLabel(pub, now) })]);
       refs.approve = approve;
-      refs.undo = h("button", { type: "button", class: "qb", hidden: editing ? null : "hidden", onClick: function () {
+      refs.undo = h("button", { type: "button", class: "qb", busy: buttonKey(key, "undo"), hidden: editing ? null : "hidden", onClick: function () {
         form.mode = null; O.render();
       } }, [icon("rotateCcw", 14, 2), "Undo changes"]);
       acts = h("div", { class: "ap-acts oma-write" }, [
         refs.undo,
         pub.rationale && !editing ? h("button", { type: "button", class: "qb", "aria-expanded": form.why ? "true" : "false", text: "Why this one?",
           onClick: function () { form.why = !form.why; O.render(); } }) : null,
-        editable && !editing ? h("button", { type: "button", class: "cb wh q-cush", onClick: function () { openForm(pub, key, "edit"); } },
+        editable && !editing ? h("button", { type: "button", class: "cb wh q-cush", busy: buttonKey(key, "edit"), onClick: function () { openForm(pub, key, "edit"); } },
           [icon("pencil", 15, 2), "Edit"]) : null,
-        elsewhere ? h("button", { type: "button", class: "cb wh q-cush", onClick: function () { O.openLink(elsewhere); } },
+        elsewhere ? h("button", { type: "button", class: "cb wh q-cush", opens: elsewhere },
           [icon("pencil", 15, 2), "Edit in Console", icon("arrowUpRight", 13, 2)]) : null,
         approve
       ]);
@@ -1118,16 +1119,13 @@ export const publicationWidget: WidgetSource = {
     var agent = task.assignee ? agentName(task.assignee) : "the agent";
     var where = task.campaign ? str(task.campaign.name) : str(task.boardName);
     var done = answered[key];
-    var buttons = [];
-    function answer(button, args, label) {
+    function answer(name, args) {
       if (!block) { note(key, "Refresh, then answer this task.", "error"); O.render(); return; }
-      buttons.forEach(function (one) { one.disabled = true; });
-      if (button && label) button.querySelector("em, span.lbl") && (button.querySelector("em, span.lbl").textContent = label);
-      O.callTool("answer_blocked_task", Object.assign({ board: task.board, task_id: task.id, block_event: block.event }, args)).then(function (result) {
+      O.hold(key + "#" + name, O.callTool("answer_blocked_task", Object.assign({ board: task.board, task_id: task.id, block_event: block.event }, args)).then(function (result) {
         answered[key] = result.data && result.data.message ? result.data.message : "Sent.";
         notes[key] = null;
         O.render();
-      }, function (error) { note(key, error.message, "error"); O.render(); });
+      }, function (error) { note(key, error.message, "error"); O.render(); }));
     }
     var names = tools.map(function (tool) { return str(tool.name); });
     var toolNames = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names.join("");
@@ -1135,41 +1133,32 @@ export const publicationWidget: WidgetSource = {
       + (tools.length ? "&connect=" + encodeURIComponent(tools.map(function (tool) { return str(tool.id); }).join(",")) : "")) : "";
     var controls = done ? h("div", { class: "flash", role: "status" }, [icon("circleCheck", 18, 2.4), h("span", { text: done })]) : [
       tools.length ? h("div", { class: "ap-acts" }, [
-        toolsLink ? h("button", { type: "button", class: "cb pri q-cush", onClick: function () { O.openLink(toolsLink); } },
+        toolsLink ? h("button", { type: "button", class: "cb pri q-cush", opens: toolsLink },
           [icon("plug", 16, 2.6), tools.length > 2 ? "Connect in Tools" : "Connect " + toolNames]) : null,
         h("span", { class: "q-closes", text: "This closes by itself once " + toolNames + (tools.length === 1 ? " is" : " are") + " connected." })
       ]) : null,
       stopped ? h("div", { class: "ap-acts oma-write" }, [
-        (function () {
-          var retry = h("button", { type: "button", class: "cb pri q-cush", onClick: function () { answer(retry, { instructions: RETRY }); } },
-            [icon("rotateCcw", 16, 2.6), "Try again"]);
-          buttons.push(retry);
-          return retry;
-        })(),
-        (function () {
-          var close = h("button", { type: "button", class: "cb wh q-cush", text: "Close task", onClick: function () {
-            close.disabled = true;
-            O.callTool("archive_kanban_task", { board: task.board, task_id: task.id }).then(function (result) {
-              answered[key] = result.data && result.data.message ? result.data.message : "Closed “" + str(task.title) + "”.";
-              O.render();
-            }, function (error) { note(key, error.message, "error"); O.render(); });
-          } });
-          buttons.push(close);
-          return close;
-        })()
+        h("button", { type: "button", class: "cb pri q-cush", busy: key + "#retry", onClick: function () { answer("retry", { instructions: RETRY }); } },
+          [icon("rotateCcw", 16, 2.6), "Try again"]),
+        h("button", { type: "button", class: "cb wh q-cush", busy: key + "#close", text: "Close task", onClick: function () {
+          O.hold(key + "#close", O.callTool("archive_kanban_task", { board: task.board, task_id: task.id }).then(function (result) {
+            answered[key] = result.data && result.data.message ? result.data.message : "Closed “" + str(task.title) + "”.";
+            O.render();
+          }, function (error) { note(key, error.message, "error"); O.render(); }));
+        } })
       ]) : null,
       options.length ? h("div", { class: "q-c oma-write", role: "group", "aria-label": "Answers the agent offered" }, options.map(function (option, index) {
-        var button = h("button", { type: "button", class: "q-o", onClick: function () { answer(button, { option: index }, "Sending…"); } }, [
+        return h("button", { type: "button", class: "q-o", busy: key + "#option-" + index, onClick: function (event) {
+          event.currentTarget.querySelector("em").textContent = "Sending…";
+          answer("option-" + index, { option: index });
+        } }, [
           h("span", { class: "qi", "data-tone": TONES[index % TONES.length] }, icon(answerIcon(str(option)), 22, 2)),
-          h("strong", { text: str(option) }), h("em", { text: "Choose this →" })
+          h("strong", { text: str(option) }), h("em", { "data-spin": "", text: O.held(key + "#option-" + index) ? "Sending…" : "Choose this →" })
         ]);
-        buttons.push(button);
-        return button;
       })) : null,
       askBox(stopped ? "Or tell " + agent + " what to do differently" : options.length || tools.length || list(block && block.questions).length
-        ? "Or tell " + agent + " something else" : "How should " + agent + " unblock this?", function (text, send) {
-        buttons.push(send);
-        answer(send, { instructions: text });
+        ? "Or tell " + agent + " something else" : "How should " + agent + " unblock this?", key + "#send", function (text) {
+        answer("send", { instructions: text });
       })
     ];
     var reason = str(task.reason);
@@ -1223,10 +1212,10 @@ export const publicationWidget: WidgetSource = {
     if (state === "approval") {
       // Words the chat edits in place open the review in edit mode; a launch or listing opens the Console's editor.
       var editor = editsHere(pub) ? null : editorLink(pub);
-      if (editsHere(pub)) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", onClick: function () { opened[key] = true; openForm(pub, key, "edit"); } }));
-      else if (editor) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", onClick: function () { O.openLink(editor); } }));
-      var approve = h("button", { type: "button", class: "apx-ink oma-write", text: "Approve", onClick: function () {
-        if (direct) write(pub, approve, "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub)));
+      if (editsHere(pub)) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", busy: buttonKey(key, "edit"), text: "Edit", onClick: function () { opened[key] = true; openForm(pub, key, "edit"); } }));
+      else if (editor) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", opens: editor }));
+      var approve = h("button", { type: "button", class: "apx-ink oma-write", busy: buttonKey(key, "approve"), text: "Approve", onClick: function () {
+        if (direct) write(pub, "approve", "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub)));
         else open();
       } });
       buttons.push(approve);

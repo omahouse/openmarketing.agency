@@ -198,7 +198,7 @@ const SCRIPT = String.raw`
     loading[id] = true;
     problems[id] = null;
     O.render();
-    O.callTool("read_campaign", { id: id }).then(function (answer) {
+    O.hold("campaign/" + id + "#open", O.callTool("read_campaign", { id: id }).then(function (answer) {
       loading[id] = false;
       opened[id] = answer.data;
       O.render();
@@ -206,11 +206,11 @@ const SCRIPT = String.raw`
       loading[id] = false;
       problems[id] = error.message;
       O.render();
-    });
+    }));
   }
   function ask(campaign) {
     var id = str(campaign.id);
-    O.sendMessage("Tell me how the campaign \"" + (str(campaign.name) || id) + "\" (id " + id + ") is doing and what needs me.");
+    O.sendMessage("Tell me how the campaign \"" + (str(campaign.name) || id) + "\" (id " + id + ") is doing and what needs me.", "ask/" + id);
   }
 
   function card(campaign) {
@@ -224,7 +224,7 @@ const SCRIPT = String.raw`
     var awaiting = O.num(campaign.awaitingApproval);
     var faces = teamAgents(team.map(function (role, index) { return { role: role, lead: index === 0 && /lead|orchestr/i.test(role) }; }));
 
-    var openButton = h("button", { type: "button", class: "camp-go", disabled: loading[id], "aria-expanded": opened[id] ? "true" : "false",
+    var openButton = h("button", { type: "button", class: "camp-go", busy: "campaign/" + id + "#open", disabled: loading[id], "aria-expanded": opened[id] ? "true" : "false",
       onClick: function () { open(id); } }, [opened[id] ? "Close" : loading[id] ? "Opening…" : "Open campaign", opened[id] || loading[id] ? null : arrowIcon()]);
     var meta = [campaign.brand && str(campaign.brand.name), campaign.mode && O.words(campaign.mode) + " mode"].filter(Boolean).join(" · ");
 
@@ -235,7 +235,7 @@ const SCRIPT = String.raw`
       ]),
       h("div", { class: "camp-body" }, [
         h("div", { class: "camp-copy" }, [
-          h("h3", {}, h("button", { type: "button", class: "camp-name", text: name, onClick: function () { open(id); } })),
+          h("h3", {}, h("button", { type: "button", class: "camp-name", busy: "campaign/" + id + "#name", text: name, onClick: function () { open(id); } })),
           description ? h("p", { class: "camp-description", text: description }) : null,
           campaign.notice ? h("p", { class: "camp-notice" }, [infoIcon(), str(campaign.notice)]) : null,
           campaign.blocked ? h("p", { class: "camp-notice", "data-bad": "" }, [infoIcon(), "A tool’s saved connection is invalid. Check the campaign’s tools."]) : null,
@@ -273,8 +273,8 @@ const SCRIPT = String.raw`
               awaiting ? h("span", { class: "camp-awaiting" }, [h("i", { "aria-hidden": "true" }), awaiting + " waiting for approval"]) : null
             ]),
             h("span", { class: "camp-actions" }, [
-              h("button", { type: "button", class: "camp-quiet", text: "Ask OMA about it", onClick: function () { ask(campaign); } }),
-              link ? h("button", { type: "button", class: "camp-quiet", text: "Open in Console", onClick: function () { O.openLink(link); } }) : null
+              h("button", { type: "button", class: "camp-quiet", busy: "ask/" + id, text: "Ask OMA about it", onClick: function () { ask(campaign); } }),
+              link ? h("button", { type: "button", class: "camp-quiet", text: "Open in Console", opens: link }) : null
             ])
           ]),
           problems[id] ? h("p", { class: "camp-error", role: "alert", text: problems[id] }) : null
@@ -293,7 +293,7 @@ const SCRIPT = String.raw`
   }
   function cushion(text, path) {
     var link = O.consoleLink(path);
-    return link ? h("button", { type: "button", class: "ds-cushion cmp-alert-go", "data-tone": "navy", text: text, onClick: function () { O.openLink(link); } }) : null;
+    return link ? h("button", { type: "button", class: "ds-cushion cmp-alert-go", "data-tone": "navy", text: text, opens: link }) : null;
   }
   function alert(title, text, action) {
     return h("section", { class: "cmp-alert", role: "alert" }, [
@@ -424,7 +424,7 @@ const SCRIPT = String.raw`
         h("div", { class: "cmp-section-head" }, [
           h("h2", { class: "cmp-h2", text: "Approvals & blockers" }),
           waitingCount ? h("span", { class: "cmp-count", text: String(waitingCount) }) : null,
-          approvals ? h("button", { type: "button", class: "cmp-see-all", onClick: function () { O.openLink(approvals); } }, ["See all", chevronIcon()]) : null
+          approvals ? h("button", { type: "button", class: "cmp-see-all", opens: approvals }, ["See all", chevronIcon()]) : null
         ]),
         publications.error ? h("p", { class: "cmp-problem", role: "alert", text: str(publications.error) }) : null,
         blockers.error ? h("p", { class: "cmp-problem", role: "alert", text: str(blockers.error) }) : null,
@@ -502,7 +502,7 @@ const SCRIPT = String.raw`
         h("h1", {}, [campaignsIcon(), "Campaigns"]),
         h("p", { text: "See what’s running, explore campaign ideas, or start your own with OMA." })
       ]),
-      link ? h("button", { type: "button", class: "camp-new-button", onClick: function () { O.openLink(link); } }, [plusIcon(), "New campaign"]) : null
+      link ? h("button", { type: "button", class: "camp-new-button", opens: link }, [plusIcon(), "New campaign"]) : null
     ]);
   }
   function setupSection(setup) {
@@ -512,7 +512,7 @@ const SCRIPT = String.raw`
       h("h2", { text: retry ? "Finish sending your project" : "Start with your project" }),
       h("p", { text: retry ? "Your project links are saved. Reopen setup to send them to oma-agent."
         : "Share a website or GitHub repository so oma-agent has context to plan your campaigns." }),
-      link ? h("button", { type: "button", class: "ds-cushion", "data-tone": "navy", onClick: function () { O.openLink(link); } },
+      link ? h("button", { type: "button", class: "ds-cushion", "data-tone": "navy", opens: link },
         [retry ? "Finish project setup" : "Set up your project", arrowIcon()]) : null
     ]);
   }
@@ -564,7 +564,7 @@ const SCRIPT = String.raw`
           return [card(campaign), O.isObject(opened[id]) ? overview(campaign, opened[id]) : null];
         }),
         !campaigns.length ? h(newLink ? "button" : "div", { type: newLink ? "button" : null, class: "camp-new",
-          onClick: newLink ? function () { O.openLink(newLink); } : null }, [
+          opens: newLink || null }, [
           h("span", { class: "camp-new-icon" }, plusIcon()),
           h("span", { class: "camp-new-label", text: "New campaign" }),
           h("span", { class: "camp-new-hint", text: "Tell Orca the goal. The agents plan the rest." })
