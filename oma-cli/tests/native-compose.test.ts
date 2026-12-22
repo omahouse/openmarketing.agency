@@ -170,3 +170,17 @@ test('installed macOS Compose keeps production mode and publishes only the Conso
   expect(services.camofox.restart).toBe('unless-stopped');
   expect(JSON.stringify(services.console)).not.toMatch(/provision\.key|connector-private|docker\.sock/);
 }));
+
+test('containers get a log limit with Docker\'s json-file driver only', () => fixture(() => {
+  const settings = resolveNativeSettings({ ingress: { mode: 'tunnel' } });
+  const logging = (logDriver?: string) => {
+    const { services } = JSON.parse(nativeComposeSpec({ consoleImage, camofox, uid: 1000, gid: 1000, settings, logDriver, ingressBackend: { network: 'n' } }));
+    return Object.fromEntries(Object.entries<any>(services).map(([name, service]) => [name, service.logging]));
+  };
+  const limit = { driver: 'json-file', options: { 'max-size': '10m', 'max-file': '3' } };
+  expect(logging('json-file\n')).toEqual({ console: limit, 'console-relay': limit, camofox: limit });
+  // Another driver is the operator's choice, and may not even accept these options.
+  for (const driver of ['journald', 'local', '', undefined]) {
+    expect(logging(driver)).toEqual({ console: undefined, 'console-relay': undefined, camofox: undefined });
+  }
+}));

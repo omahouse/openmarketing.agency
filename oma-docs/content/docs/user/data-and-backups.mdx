@@ -24,7 +24,7 @@ Everything an installation owns lives in the `.oma` folder inside its project fo
 
 Treat the whole folder as secret. It holds your model key, tool keys and the Console's keys.
 
-The Console image itself is stored in Docker, not in `.oma`.
+The Console image itself is stored in Docker, not in `.oma`. So are the containers' logs. With Docker's default `json-file` log driver, OMA keeps at most 30 MB of logs for each container. If you set another log driver as Docker's default, OMA uses it as it is.
 
 ## Back up an installation
 
