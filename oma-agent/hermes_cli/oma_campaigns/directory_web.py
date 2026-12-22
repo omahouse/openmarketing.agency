@@ -19,7 +19,7 @@ import string
 from time import time
 from urllib.parse import urlsplit
 
-from .directory_catalog import excluded, get_directory, load_catalog  # noqa: F401 (re-exported for callers)
+from .directory_catalog import excluded, get_directory, load_catalog
 from .directory_imap import ImapMailbox, check_settings
 from .directory_provider import (DirectoryGmail, DirectoryProviderError, _headers, _message_body, _message_time,
                                  _public_url, resolve_tracking_link)

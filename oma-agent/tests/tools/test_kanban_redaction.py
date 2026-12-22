@@ -8,6 +8,7 @@ test_kanban_tools.py.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -341,8 +342,9 @@ def test_workspace_reads_model_written_summaries(worker_env, monkeypatch):
     with connect_closing() as conn:
         generated_comment_id = kb.add_comment(conn, task_id, "operator", "Ready.\nDetails follow.")
         assert conn.execute("SELECT user_summary FROM task_comments WHERE id = ?", (generated_comment_id,)).fetchone()[0] == "Ready."
+    loopback_request = SimpleNamespace(state=SimpleNamespace(session=None))
     plugin_api.add_comment(task_id, plugin_api.CommentBody(body="Dashboard details.", user_summary="Dashboard update."),
-                           board="default")
+                           loopback_request, board="default")
 
     def dashboard(_home, route):
         parsed = urlsplit(route)

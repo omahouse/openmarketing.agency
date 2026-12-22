@@ -21,7 +21,7 @@ def compute_tools_breakdown(platform: str = "cli") -> dict:
     from hermes_cli.config import load_config
     from hermes_cli.mcp_startup import ensure_mcp_discovery_before_agent_build
     from hermes_cli.tools_config import _get_platform_tools
-    from model_tools import get_tool_definitions
+    from tools.schemas import get_tool_definitions
     from hermes_cli.prompt_size import _build_inspection_agent
 
     with platform_scope(platform):
@@ -121,7 +121,7 @@ def compute_skills_breakdown(platform: str = "cli") -> dict:
     from hermes_cli.plugins import get_plugin_manager
     from hermes_cli.tools_config import _get_platform_tools
     from tools.skills_tool import _skill_catalog, skills_list
-    from toolsets import resolve_toolset
+    from tools.toolsets import resolve_toolset
 
     with platform_scope(platform):
         listing = json.loads(skills_list())
@@ -129,7 +129,7 @@ def compute_skills_breakdown(platform: str = "cli") -> dict:
             raise ValueError(listing.get("error", "Skill discovery failed"))
         selected = _get_platform_tools(load_config(), platform)
         names = {name for toolset in selected for name in resolve_toolset(toolset)}
-        tools_enabled = bool(names & {"skills_list", "skill_view", "skill_manage"})
+        tools_enabled = bool(names & {"skills_list", "skills_search", "skill_view", "skill_manage"})
         index = build_skills_system_prompt(
             available_tools=names, available_toolsets=selected,
             compact_categories=coding_compact_skill_categories(platform=platform, cwd=resolve_context_cwd()) or None,

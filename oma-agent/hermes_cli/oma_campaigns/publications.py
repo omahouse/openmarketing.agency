@@ -609,7 +609,9 @@ def calendar_publications(home: Path, start: str, end: str, *, campaign_id: str 
         items += found
         truncated = truncated or more
     items.sort(key=lambda item: (item["calendar_at"] is None, item["calendar_at"] or "", item["campaign_id"], item["id"]))
+    from .planned_posts import calendar_planned
     return {"start": start, "end": end, "publications": items[:_CALENDAR_LIMIT],
+            "planned_posts": calendar_planned(home, start, end, ids),
             "truncated": truncated or len(items) > _CALENDAR_LIMIT, "unavailable_campaigns": unavailable}
 
 
@@ -795,32 +797,6 @@ def _check_repeat(directory: Path, draft: dict, publication_id: str | None) -> N
                                         "share their text, on one platform or across platforms.")
 
 
-_PICTURE_LOOKBACK = 200
-
-
-def _known_picture(directory: Path, draft: object) -> object:
-    """Give the account its profile picture when an earlier draft for the same account had one, so Approvals shows
-    the account's own face instead of its first letter."""
-    if not isinstance(draft, dict) or not isinstance(account := draft.get("account"), dict):
-        return draft
-    if account.get("avatar_url") or not account.get("id") or not draft.get("platform"):
-        return draft
-    with connect_campaign_data(directory) as conn:
-        rows = conn.execute("SELECT draft FROM publication_revisions ORDER BY rowid DESC LIMIT ?",
-                            (_PICTURE_LOOKBACK,)).fetchall() if conn else []
-    for row in rows:
-        try:
-            earlier = json.loads(row["draft"])
-        except (TypeError, ValueError):
-            continue
-        known = earlier.get("account") if isinstance(earlier, dict) else None
-        if (isinstance(known, dict) and earlier.get("platform") == draft["platform"]
-                and known.get("id") == account["id"] and isinstance(known.get("avatar_url"), str)
-                and known["avatar_url"].startswith("https://")):
-            return {**draft, "account": {**account, "avatar_url": known["avatar_url"]}}
-    return draft
-
-
 def _remake_source(conn: sqlite3.Connection, skipped_id: object) -> str:
     """The owner's skip a new draft makes good (``Skip.record``), refused unless the owner asked for a better one, it
     still stands and nothing was made from it yet: a skipped draft is made again once."""
@@ -849,10 +825,10 @@ def _remake_source(conn: sqlite3.Connection, skipped_id: object) -> str:
 
 def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *,
                      publication_id: str | None = None, revision: int | None = None,
-                     remake_of: str | None = None) -> dict:
+                     remake_of: str | None = None, planned: str | None = None) -> dict:
     """Save a new draft, or a new revision of one. ``remake_of`` is the draft the owner skipped and asked to have made
     again (``skips``): the new draft keeps the link and the owner's reasons in all its revisions, and always waits for
-    the owner's OK, whatever the campaign approves by itself."""
+    the owner's OK, whatever the campaign approves by itself. ``planned`` is the planned post whose place it takes."""
     directory, config = _campaign(home, campaign_id)
     if agent_id not in config["agents"]:
         raise PublicationError(403, "The agent does not belong to this campaign.")
@@ -866,7 +842,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         # Timing is mutable metadata, never part of the approved content/destination bytes.
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
-    draft = _known_picture(directory, draft)
+    draft = account_choice.known_picture(directory, draft)
     payload, ready, warnings = _prepare_draft(draft)
     # The play's quota counts drafts by their deliverable, so a paced play's draft must name it.
     if problem := unnamed_deliverable(home, config, draft):
@@ -939,6 +915,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         hold = needs_connection(config, draft) if status == "pending_approval" and _approves_itself(config, draft) else None
         conn.execute("UPDATE publications SET connection_hold = ? WHERE id = ?", (hold, item_id))
         conn.execute("INSERT INTO publication_revisions VALUES (?, ?, ?)", (item_id, revision, payload))
+        if planned is not None:
+            from .planned_posts import take  # planned_posts imports this module, so it is resolved at call time
+            take(conn, planned, item_id, draft, scheduled_at)
         record = _view(_row(conn, item_id))
     if automatic:
         record = _try_enqueue(home, directory, config, record)
@@ -2300,9 +2279,11 @@ def main(argv=None) -> int:
     save.add_argument("--revision", type=int)
     save.add_argument("--remake-of", metavar="ID", help="The ID of the draft the owner skipped and asked to have made "
                       "again, from the team lead's card; only for the new draft. OMA makes a skipped draft again once.")
+    save.add_argument("--planned", metavar="ID", help="The planned post on your task: this draft takes its place on the "
+                      "calendar. Save it with the planned post's go-live time as scheduled_at.")
     commands.add_parser("show", help="Read a saved publication or draft by ID, or one the owner skipped "
                         "(status skipped, with why)").add_argument("id")
-    calendar = commands.add_parser("calendar", help="List this campaign's publications by release time, from now")
+    calendar = commands.add_parser("calendar", help="List this campaign's publications and planned posts by time, from now")
     calendar.add_argument("--days", type=int, required=True, choices=range(1, 63), metavar="1-62",
                           help="How many days ahead to read")
     facts = commands.add_parser("facts", help="Read the answers saved for listing forms")
@@ -2328,7 +2309,7 @@ def main(argv=None) -> int:
         scope = _agent_campaign()
         if args.command == "save":
             result = save_publication(*scope, _input(), publication_id=args.id, revision=args.revision,
-                                      remake_of=args.remake_of)
+                                      remake_of=args.remake_of, planned=args.planned)
             result = _with_approval_link(*scope[:2], result)
         elif args.command == "show":
             try:

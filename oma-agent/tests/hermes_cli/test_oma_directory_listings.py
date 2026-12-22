@@ -89,7 +89,7 @@ def _prepare(home, payload=DRAFT):
         # The publisher ends each card after its delivery; one card per profile runs at a time.
         for card in kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER):
             assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
-        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
         assert [task for task, assignee, *_ in result.spawned if assignee == PUBLISHER] == [approved["task_id"]]
     return publication_id
 
@@ -561,7 +561,7 @@ def test_captcha_directories_are_tried_first_and_wait_for_the_end_only_after_fai
 
 
 def test_a_saas_page_listing_leaves_the_key_to_oma(directory_campaign):
-    home, _ = directory_campaign
+    _home, _ = directory_campaign
     body = publication_tasks._task_body("a" * 32, 1, directory_listing=True, listing_platform="saas-page")
     assert "creates the key" in body and "launch-saas-page-key" not in body and "directory-submit" in body
     other = publication_tasks._task_body("a" * 32, 1, directory_listing=True, listing_platform="curlship")
@@ -708,7 +708,7 @@ def test_a_browser_listing_cut_off_mid_delivery_is_taken_over_by_its_cards_next_
     with connect_closing(board="campaign-demo") as conn:
         [card] = kanban_db.list_tasks(conn, status="running", assignee=PUBLISHER)
         assert kanban_db.reclaim_task(conn, card.id, reason="worker exited", signal_fn=lambda *_: None)
-        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
         assert card.id in [task for task, assignee, *_ in result.spawned if assignee == PUBLISHER]
     again = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)
     assert again["claim_token"] == token and again["status"] == "publishing"
@@ -772,7 +772,7 @@ def test_a_browser_listings_claim_is_released_when_its_run_is_gone_and_its_card_
     [listed] = publications.list_publications(home, "demo", id=publication_id)["publications"]
     assert (listed["status"], listed["delivery_state"]) == ("approved", "queued")
     with connect_closing(board="campaign-demo") as conn:
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
     again = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)
     assert again["status"] == "publishing" and again["task_id"] == card.id
 
@@ -786,7 +786,7 @@ def _frozen_clock(monkeypatch) -> list[datetime]:
 def _reclaim(home, publication_id: str, task: str) -> str:
     """The board hands the held card back to the publisher, which claims the same revision again."""
     with connect_closing(board="campaign-demo") as conn:
-        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
         assert task in [card for card, assignee, *_ in result.spawned if assignee == PUBLISHER]
     return publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)["claim_token"]
 
@@ -835,7 +835,7 @@ def test_a_publisher_whose_shell_may_not_write_the_board_parks_the_listing_card_
         # The publisher's own kanban_schedule tool ends the run and parks the card.
         assert kanban_db.schedule_task(conn, task, reason=waiting["park_card"]["reason"],
                                        expected_run_id=card.current_run_id)
-        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        result = dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
         assert task not in [card for card, *_ in result.spawned]
     clock[0] += timedelta(hours=1, minutes=1)
     # Due again: the board hands the card back to the publisher, which claims the same revision.
@@ -1308,7 +1308,7 @@ def test_asking_a_person_closes_finished_cards_tabs_but_keeps_every_asked_page(d
             assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
         card_id = kanban_db.create_task(conn, title="Sign up on AlternativeTo and read its add-app form",
                                         assignee=PUBLISHER, created_by="directory-listings__orchestrator")
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
     publications.ask_browser_step(home, "demo", PUBLISHER, card_id, "https://alternativeto.net/account/signup",
                                   "Solve the hCaptcha on AlternativeTo's sign-up")
     # The listing still waiting on Tracxn keeps its tab; finished cards' tabs go.
@@ -1325,7 +1325,7 @@ def test_a_sign_up_card_hands_only_the_captcha_to_a_person_and_carries_on_after_
             assert kanban_db.complete_task(conn, card.id, summary="Done.", expected_run_id=card.current_run_id)
         card_id = kanban_db.create_task(conn, title="Sign up on AlternativeTo and read its add-app form",
                                         assignee=PUBLISHER, created_by="directory-listings__orchestrator")
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_: None)
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None)
         assert kanban_db.get_task(conn, card_id).status == "running"
     reason = "Tick the Cloudflare box on AlternativeTo's sign-up"
     with pytest.raises(publications.PublicationError, match="Only the campaign publisher"):

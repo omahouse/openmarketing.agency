@@ -2,7 +2,7 @@
 from contextlib import nullcontext
 
 from hermes_cli.oma_maintenance_slot import enabled
-from tools.hosted_tool_policy import restricted_tool_scope
+from tools.context import restricted_tool_scope
 
 _HTTP = {
     ("GET", "/v1/models"), ("POST", "/v1/runs"), ("GET", "/v1/runs/{run_id}"),

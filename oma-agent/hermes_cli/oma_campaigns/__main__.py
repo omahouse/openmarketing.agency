@@ -202,7 +202,10 @@ def _instructions(args) -> dict:
 
 
 def _add_plan_commands(commands) -> None:
-    """The team lead's commands for the campaign's plan and the owner's instructions."""
+    """The team lead's commands for the campaign's plan, its planned posts and the owner's instructions."""
+    from . import planned_posts
+
+    planned_posts.add_commands(commands)
     commands.add_parser("plan-tools", help="Read the campaign's tools, what changed since its plan was reviewed, "
                         "and the plan").add_argument("id", nargs="?")
     plan_save = commands.add_parser("plan-save", help="Save the revised goals, plan and flow from stdin "
@@ -248,6 +251,13 @@ def _quota(args) -> dict:
     return campaign_quota(home, own, deliverable=args.deliverable)
 
 
+def _planned_posts(args) -> dict:
+    from . import planned_posts
+
+    return planned_posts.run_command(*_orchestrator_campaign(
+        args.campaign, "Only the campaign's team lead plans its posts."), args)
+
+
 def _play_numbers_save(_args) -> dict:
     """A campaign agent saves the numbers its play made (a weekly check) for the campaign's dashboard."""
     from . import monitoring
@@ -288,6 +298,8 @@ _CALLER_COMMANDS = {**dict.fromkeys(_LIAISON_COMMANDS, _liaison),
                     "workspace-tools": _workspace_tools,
                     **dict.fromkeys(("analytics-plan-save", "analytics-refresh"), _analytics_lead),
                     **dict.fromkeys(("instructions", "soul-save", "instructions-applied"), _instructions),
+                    **dict.fromkeys(("planned-posts", "planned-posts-add", "planned-posts-update",
+                                     "planned-posts-remove"), _planned_posts),
                     "quota": _quota}
 
 

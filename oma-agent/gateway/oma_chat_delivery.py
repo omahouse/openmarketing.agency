@@ -44,7 +44,7 @@ async def session_activity(adapter, request):
     tip = await store.aio.lineage.resolve_resume_target(sid)
     lineage = set(await store.aio.lineage.resume_lineage_ids(tip)) | {sid, tip}
     rows = await store.aio.admissions.list(session_id=tip)
-    from tools.async_delegation import list_async_delegations
+    from agent.subagents.background import list_async_delegations
     children = await asyncio.to_thread(list_async_delegations)
     return web.json_response(project_activity(rows, children, lineage, adapter._run_idempotency_scope(request)))
 
@@ -53,7 +53,7 @@ async def deliver_oma_completion(adapter, text, sid, event, persist=None, resume
     if persist is None:
         from gateway.wake import persist_delegation_delivery as persist
     if resumes is None:
-        from tools.process_registry_notifications import completion_resumes_parent as resumes
+        from agent.completion_notices.rendering import completion_resumes_parent as resumes
     wake = wake or admit_wake
     # The watcher owns retry and its claim is acknowledged only after both durable writes.
     # A native delivery row is keyed by the delegation; a lost wake receipt replays its keyed Run.

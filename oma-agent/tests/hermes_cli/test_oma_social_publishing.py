@@ -192,7 +192,7 @@ def test_a_text_only_instagram_post_is_refused_with_what_to_fix(bundle, clock):
 def _running_claim(home: Path, publication: dict) -> tuple[str, str]:
     with connect_closing(board="campaign-demo") as conn:
         spawned = []
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned.append((card.id, card.assignee)))
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_, **__: spawned.append((card.id, card.assignee)))
         assert [card for card, assignee in spawned if assignee == PUBLISHER] == [publication["task_id"]]
     claim = publications.claim_publication(home, "demo", PUBLISHER, publication["id"], publication["revision"])
     return publication["task_id"], claim["claim_token"]
@@ -261,7 +261,7 @@ def test_a_short_platform_wait_goes_out_again_by_itself_without_a_board_write(bu
     assert preview["scheduled_hold"]
     with connect_closing(board="campaign-demo") as conn:
         spawned = []
-        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_: spawned.append(card.assignee))
+        dispatch_once(conn, board="campaign-demo", spawn_fn=lambda card, *_, **__: spawned.append(card.assignee))
         assert PUBLISHER not in spawned
     with pytest.raises(publications.PublicationError):
         publications.claim_publication(home, "demo", PUBLISHER, saved["id"], 2)

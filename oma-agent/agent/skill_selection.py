@@ -24,13 +24,15 @@ OMA_DEFAULT_STARTER_SKILLS = frozenset({
     "openui",
 })
 OMA_DEFAULT_ONLY_SKILLS = OMA_RETIRED_SKILLS | OMA_RETIRED_LEAD_SKILLS | OMA_DEFAULT_STARTER_SKILLS
-# Only a campaign's team lead learns, applies the owner's instructions to its team, tunes its activity watchers and
-# revises what its analytics measure; the default agent reads campaigns' state and learnings with oma-campaign-comms.
+# Only a campaign's team lead plans its posts, learns, applies the owner's instructions to its team, tunes its activity
+# watchers and revises what its analytics measure; the default agent reads campaigns' state and learnings with
+# oma-campaign-comms.
 OMA_LEAD_ONLY_SKILLS = frozenset({
     "oma-activity-watchers", "oma-campaign-analytics", "oma-campaign-instructions", "oma-campaign-learning",
+    "oma-campaign-planning",
 })
 # What a campaign's team lead gets beyond its teammates: talking to other campaigns (which the default agent shares),
-# learning, applying the owner's instructions, its activity watchers and its analytics.
+# planning its posts, learning, applying the owner's instructions, its activity watchers and its analytics.
 OMA_LEAD_SKILLS = frozenset({"oma-campaign-comms"}) | OMA_LEAD_ONLY_SKILLS
 OMA_MAINTENANCE_ONLY_SKILLS = frozenset({"oma-operations"})
 OMA_ANALYST_SKILLS = frozenset({

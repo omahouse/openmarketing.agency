@@ -260,8 +260,8 @@ _SEND = r"""(() => {
 
 
 def _submit_browser(host, fields, categories):
+    from browser.launcher import launch_chromium, stop_browser
     from hermes_cli.browser_runtime import chromium_executable
-    from tools.browser_launcher import launch_chromium, stop_browser
     from websockets.exceptions import WebSocketException
     from websockets.sync.client import connect
 

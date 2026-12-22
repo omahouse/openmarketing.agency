@@ -27,7 +27,7 @@ integration_categories: [email, analytics, ' email ', '', 5]
     campaign = project("campaigns", source, None, home=tmp_path)
 
     assert campaign["requiredIntegrations"] == [
-        {"id": "instagram", "name": "Instagram", "slug": "instagram"},
+        {"id": "instagram", "name": "Instagram", "slug": "instagram", "managed": True},
     ]
     assert "suggestedIntegrations" not in campaign
     assert campaign["toolPlan"]["tasks"] == [{"task": "Research relevant audiences",

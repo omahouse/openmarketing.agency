@@ -259,7 +259,7 @@ class ProductHuntProvider:
 
     def _direct_tokens(self) -> bool:
         try:
-            from tools.mcp_oauth import HermesTokenStorage
+            from tools.mcp.auth.storage import HermesTokenStorage
 
             return HermesTokenStorage(SERVER, hermes_home=self.home).has_cached_tokens()
         except Exception:
@@ -271,10 +271,10 @@ class ProductHuntProvider:
         from mcp.client.streamable_http import streamable_http_client
 
         from agent.runtime_scope import bind_profile_scope
-        from tools.mcp_oauth import suppress_interactive_oauth
-        from tools.mcp_oauth_manager import get_manager
-        from tools.mcp_tool import sdk_httpx
-        from tools.mcp_tool_errors import _make_mcp_body_cap_transport
+        from tools.mcp.auth.flows import suppress_interactive_oauth
+        from tools.mcp.auth.coordinator import get_manager
+        from tools.mcp.connection import sdk_httpx
+        from tools.mcp.errors import _make_mcp_body_cap_transport
 
         httpx = sdk_httpx()
 

@@ -190,7 +190,7 @@ def keeps_own_words(package: Path) -> bool:
         text = (package / "SKILL.md").read_text(encoding="utf-8-sig")[:4000]
     except OSError:
         return False
-    match = re.match(r"---\s*\n(.*?)\n---", text, re.S)
+    match = re.match(r"---\s*\n(.*?)\n---", text, re.DOTALL)
     try:
         front = yaml.safe_load(match.group(1)) if match else None
     except Exception:

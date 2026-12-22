@@ -11,7 +11,7 @@ from hermes_cli.oma_workspace.errors import WorkspaceError
 from hermes_cli.oma_workspace.server import (
     load_standalone_models, update_campaign_configuration, update_standalone_model,
 )
-from tests.oma_campaign_fixtures import bundle  # noqa: F401 - pytest fixture
+from tests.oma_campaign_fixtures import bundle
 
 BASE_TOOLSETS = ["file", "terminal", "web", "skills", "memory", "session_search", "browser"]
 
@@ -130,7 +130,7 @@ def _override(revision, **fields):
             "setModelKey": False, **fields}
 
 
-def test_campaign_override_accepts_a_signed_in_account_provider(bundle, signed_in):  # noqa: F811
+def test_campaign_override_accepts_a_signed_in_account_provider(bundle, signed_in):
     home, source, _cli = bundle
     record, revision = _campaign(home)
     signed_in["value"] = False
@@ -143,7 +143,7 @@ def test_campaign_override_accepts_a_signed_in_account_provider(bundle, signed_i
     assert "api_key" not in model and "base_url" not in model
 
 
-def test_campaign_override_stages_a_named_providers_key_without_a_base_url(bundle):  # noqa: F811
+def test_campaign_override_stages_a_named_providers_key_without_a_base_url(bundle):
     home, source, _cli = bundle
     record, revision = _campaign(home)
     update_campaign_configuration(source, "demo", _override(

@@ -16,7 +16,6 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 import json
 import logging
-import os
 from pathlib import Path
 import re
 import sqlite3
@@ -31,6 +30,7 @@ from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.install import _campaign_config_path, _campaigns_dir, _status as _install_status
 from hermes_cli.oma_campaigns.source import read_mapping
+from terminal_backends.local import build_subprocess_env
 from utils import atomic_write_bytes
 
 logger = logging.getLogger(__name__)
@@ -297,8 +297,9 @@ def run(home: Path, url: str, argv: Sequence[str]) -> int:
     with _readable():
         password = str(store(home).resolve_secret(login["id"]).get("password") or "")
     masked = re.compile("|".join(re.escape(form) for form in _masks(password)))
-    env = {**os.environ, "APP_EMAIL": login["identifier"], "APP_USERNAME": login["identifier"],
-           "APP_PASSWORD": password, "APP_LOGIN_ORIGIN": login["origin"]}
+    env = build_subprocess_env(scrub_secrets=False, inherit_profile_home=False, extra={
+        "APP_EMAIL": login["identifier"], "APP_USERNAME": login["identifier"],
+        "APP_PASSWORD": password, "APP_LOGIN_ORIGIN": login["origin"]})
     with subprocess.Popen(list(argv), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                           encoding="utf-8", errors="replace") as process:
         assert process.stdout is not None

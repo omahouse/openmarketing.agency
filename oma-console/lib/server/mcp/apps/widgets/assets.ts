@@ -26,22 +26,22 @@ export const assetsWidget: WidgetSource = {
 .cas[data-tint="pink"] { --cas-on-a: #fbe3ef; --cas-on-b: #f5c8de; --cas-on-edge: #d97fa859; }
 .cas-top { display: flex; align-items: flex-start; gap: 16px; }
 .cas-head { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
-.cas-head h2 { margin: 0; color: #14232e; font-size: 16px; font-weight: 600; line-height: 21px; }
-.cas-head p { margin: 0; color: #6b7680; font-size: 13.5px; line-height: 19px; }
+.cas-head h2 { margin: 0; color: light-dark(#14232e, #f2f2f2); font-size: 16px; font-weight: 600; line-height: 21px; }
+.cas-head p { margin: 0; color: light-dark(#6b7680, #a9b1b9); font-size: 13.5px; line-height: 19px; }
 .cas .cas-link {
-  display: inline; padding: 0; border: 0; border-radius: 0; background: none; color: #1f6f8b; font: inherit; cursor: pointer;
+  display: inline; padding: 0; border: 0; border-radius: 0; background: none; color: light-dark(#1f6f8b, #8ab4ff); font: inherit; cursor: pointer;
 }
 .cas .cas-link:hover:not(:disabled) { background: none; text-decoration: underline; }
 .al-select { position: relative; display: inline-flex; flex: none; align-items: center; margin-left: auto; }
 .cas .al-select select {
   height: 40px; max-width: 220px; padding: 0 38px 0 14px; border: 0; border-radius: 13px; -webkit-appearance: none; appearance: none;
-  background: #fff; color: #0a2530; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  background: #fff; color: #0a2530; color-scheme: light; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
   box-shadow: inset 0 -2px 0 rgba(10, 37, 48, 0.05), 0 3px 8px -4px rgba(10, 37, 48, 0.4), 0 0 0 1px rgba(10, 37, 48, 0.07);
 }
 .cas .al-select select:focus-visible { outline: 2px solid #0a6e7e; outline-offset: 2px; }
 .al-select svg { position: absolute; right: 12px; color: #56656b; pointer-events: none; }
-.cmp-problem { margin: 0; color: #a33a1a; font-size: 14px; font-weight: 700; }
-.cas-library { display: flex; min-height: 420px; border: 1px solid #ece9e4; border-radius: 12px; background: #fff; }
+.cmp-problem { margin: 0; color: light-dark(#a33a1a, #ff9b9b); font-size: 14px; font-weight: 700; }
+.cas-library { display: flex; min-height: 420px; border: 1px solid #ece9e4; border-radius: 12px; background: #fff; color-scheme: light; }
 .cas-types { display: flex; flex: none; flex-direction: column; gap: 2px; width: 166px; padding: 16px 12px 16px 20px; border-right: 1px solid #ece9e4; }
 .cas .cas-type-item {
   height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: #6b7680; font: inherit;

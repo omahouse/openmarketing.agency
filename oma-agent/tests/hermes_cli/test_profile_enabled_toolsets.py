@@ -187,7 +187,7 @@ def test_only_explicit_enabled_mcp_server_is_selected(name, server_enabled):
 @pytest.mark.parametrize("allowed", [["file"], ["context_engine"]])
 def test_context_engine_injection_and_refresh_honor_allowlist(policy_config, allowed):
     from agent.agent_init import _inject_context_engine_tools
-    from tools.mcp_tool_agent import _reinject_post_build_tools
+    from agent.tool_snapshot import _reinject_post_build_tools
 
     policy_config(allowed)
     schema = {"name": "policy_context_lookup", "description": "Look up context.", "parameters": {"type": "object", "properties": {}}}

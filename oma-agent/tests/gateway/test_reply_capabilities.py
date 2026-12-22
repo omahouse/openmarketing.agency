@@ -11,9 +11,9 @@ import pytest
 from gateway.platform_registry import platform_registry, reply_capabilities
 from hermes_cli.plugins import discover_plugins
 
-PICTURES = {"bluebubbles", "buzz", "discord", "feishu", "google_chat", "line", "matrix", "mattermost", "photon",
-            "qqbot", "signal", "simplex", "slack", "teams", "telegram", "weixin", "whatsapp", "whatsapp_cloud"}
-BUTTONS = {"discord", "feishu", "google_chat", "line", "qqbot", "slack", "teams", "telegram", "whatsapp_cloud"}
+PICTURES = {"bluebubbles", "buzz", "discord", "google_chat", "line", "matrix", "mattermost", "photon",
+            "signal", "simplex", "slack", "teams", "telegram", "whatsapp", "whatsapp_cloud"}
+BUTTONS = {"discord", "google_chat", "line", "slack", "teams", "telegram", "whatsapp_cloud"}
 
 
 @pytest.fixture(scope="module")
