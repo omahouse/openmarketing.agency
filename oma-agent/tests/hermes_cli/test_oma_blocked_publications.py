@@ -212,6 +212,31 @@ def test_trying_again_at_a_time_holds_the_same_card_until_then(bundle, clock):
     assert len(_cards(created_by="oma-publications")) == 1
 
 
+def test_a_retry_the_owner_set_for_later_can_be_moved_or_sent_now(bundle, clock):
+    home = _campaign(bundle)
+    blocked = _blocked(home)
+    publication_retry.retry_blocked_publication(home, "demo", blocked["id"], 1, "owner", blocked["result_digest"],
+                                                "2035-01-01T03:00:00+00:00")
+    held = _listed(home, blocked["id"])
+    assert held["schedule_editable"] and held["can_post_now"] and _calendar(home, blocked["id"])["schedule_editable"]
+    moved = campaign_publications(home / "oma", "demo", publication_id=blocked["id"], operation="schedule", request={
+        "revision": 1, "schedule_version": held["schedule_version"], "status": "approved",
+        "scheduled_at": "2035-01-01T09:00:00+00:00"})
+    assert moved["scheduled_at"] == "2035-01-01T09:00:00+00:00" and _card(blocked["task_id"]).status == "scheduled"
+    now = campaign_publications(home / "oma", "demo", publication_id=blocked["id"], operation="post-now", request={
+        "revision": 1, "schedule_version": moved["schedule_version"], "status": "approved", "approver": "owner"})
+    task, token = _running_claim(home, now)
+    assert task == blocked["task_id"] and len(_cards(created_by="oma-publications")) == 1
+    # It is being sent: the owner's stale view can't move or release it again.
+    for operation, fields in (("schedule", {"scheduled_at": "2035-01-01T10:00:00+00:00"}),
+                              ("post-now", {"approver": "owner"})):
+        with pytest.raises(WorkspaceError, match="no longer"):
+            campaign_publications(home / "oma", "demo", publication_id=blocked["id"], operation=operation, request={
+                "revision": 1, "schedule_version": now["schedule_version"], "status": "approved", **fields})
+    assert publications.finish_publication(home, "demo", PUBLISHER, blocked["id"], 1, token,
+                                           {"provider_id": "1"})["status"] == "published"
+
+
 def test_dropping_makes_it_final_and_lets_the_follow_up_fill_the_slot(bundle, clock):
     home = _campaign(bundle)
     blocked = _blocked(home)

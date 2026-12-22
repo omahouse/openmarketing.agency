@@ -842,6 +842,74 @@ def test_a_publisher_whose_shell_may_not_write_the_board_parks_the_listing_card_
     _reclaim(home, publication_id, task)
 
 
+@pytest.mark.parametrize("parked", [False, True], ids=["held-by-retry", "parked-by-the-publisher"])
+def test_the_owner_moves_or_releases_a_listing_held_for_a_later_try(directory_campaign, monkeypatch, parked):
+    from agent.delegation_context import DELEGATED_CHILD_ENV_MARKER
+    from hermes_cli.oma_workspace.server import WorkspaceError, campaign_publications
+
+    home, _ = directory_campaign
+    publication_id, token = _claimed_browser_listing(home)
+    task = publications.get_publication(home, "demo", PUBLISHER, publication_id)["task_id"]
+    clock = _frozen_clock(monkeypatch)
+
+    def listed():
+        [item] = publications.list_publications(home, "demo", id=publication_id)["publications"]
+        return item
+
+    def ask(operation, item, **fields):
+        return campaign_publications(home / "oma", "demo", publication_id=publication_id, operation=operation,
+                                     request={"revision": 1, "schedule_version": item["schedule_version"],
+                                              "status": "approved", **fields})
+
+    def hold(token):
+        at = (clock[0] + timedelta(hours=1)).isoformat()
+        if parked:
+            monkeypatch.setenv(DELEGATED_CHILD_ENV_MARKER, str(kanban_db.kanban_home()))
+        waiting = publications.retry_publication(home, "demo", PUBLISHER, publication_id, 1, token, at, "The form fails")
+        if parked:
+            monkeypatch.delenv(DELEGATED_CHILD_ENV_MARKER)
+            # Until the publisher's own tool parks the card, its run is still going.
+            with pytest.raises(WorkspaceError, match="no longer held"):
+                ask("post-now", listed(), approver="operator")
+            with connect_closing(board="campaign-demo") as conn:
+                assert kanban_db.schedule_task(conn, task, reason=waiting["park_card"]["reason"],
+                                               expected_run_id=kanban_db.get_task(conn, task).current_run_id)
+
+    def spawned():
+        with connect_closing(board="campaign-demo") as conn:
+            return [card for card, *_ in dispatch_once(conn, board="campaign-demo", spawn_fn=lambda *_, **__: None).spawned]
+
+    # While it is being sent the owner can neither move nor release it.
+    for operation, fields in (("post-now", {"approver": "operator"}),
+                              ("schedule", {"scheduled_at": (clock[0] + timedelta(hours=9)).isoformat()})):
+        with pytest.raises(WorkspaceError, match="no longer"):
+            ask(operation, listed(), **fields)
+
+    hold(token)
+    held = listed()
+    assert held["schedule_editable"] and held["can_post_now"]
+    later = (clock[0] + timedelta(hours=5)).isoformat()
+    moved = ask("schedule", held, scheduled_at=later)
+    assert (moved["scheduled_at"], moved["task_id"], moved["approval"]) == (later, task, held["approval"])
+    clock[0] += timedelta(hours=2)  # its first retry time passed: the owner's time counts now
+    assert task not in spawned()
+    clock[0] += timedelta(hours=4)
+    token = _reclaim(home, publication_id, task)
+
+    hold(token)
+    released = ask("post-now", listed(), approver="operator")
+    assert released["scheduled_at"] is None and released["task_id"] == task
+    with pytest.raises(WorkspaceError, match="no longer"):
+        ask("post-now", listed(), approver="operator")
+    token = _reclaim(home, publication_id, task)
+    assert task not in spawned()
+    publications.finish_publication(home, "demo", PUBLISHER, publication_id, 1, token,
+                                    {"provider_id": "tracxn-com:demo", "url": "https://tracxn.com/d/demo"})
+    assert listed()["status"] == "published"
+    with pytest.raises(WorkspaceError, match="no longer"):
+        ask("post-now", listed(), approver="operator")
+
+
 def test_a_captcha_waits_in_the_open_tab_until_a_person_presses_done(directory_campaign):
     from hermes_cli.oma_workspace.server import WorkspaceError, campaign_publications
 
