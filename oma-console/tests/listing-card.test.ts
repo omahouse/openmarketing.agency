@@ -32,13 +32,16 @@ test("on a board card a listing is a short tile: logo, name, the product's site,
   const item = { id: "d2", platform: "aitoolscapital-com", kind: "directory-listing", target: { url: "https://aitoolscapital.com/submit" },
     content: { text, media: [] } } as unknown as CampaignPublication;
   const tile = renderToStaticMarkup(createElement(NativePreview, { item, tile: true }));
-  assert.match(tile, /<article class="np np-lt" aria-label="Listing on [^"]+">/);
-  assert.match(tile, /<strong>Adlume<\/strong><span>useadlume\.website<\/span>/, "the product's site, not the directory's form");
+  assert.match(tile, /<article class="np np-lt" aria-label="Listing on aitoolscapital\.com">/);
+  assert.match(tile, /<strong>Adlume<\/strong><span>useadlume\.website · Freemium<\/span>/, "the product's site and price, not the directory's form");
   assert.match(tile, /class="np-lt-pitch">Adlume finds the brands/);
   assert.match(tile, /<li>AI Marketing<\/li><li>Advertising<\/li><li>Competitor research<\/li><li data-more="">\+1<\/li>/, "three chips and +N");
-  assert.match(tile, /<b>Pricing Model<\/b> Freemium/);
-  assert.doesNotMatch(tile, /useadlume@gmail\.com|np-blog-bar|Visit/, "no contact details, browser bar or Visit on the card");
-  assert.match(renderToStaticMarkup(createElement(NativePreview, { item })), /np-listing-page[^]*>Visit/, "its full page where it opens");
+  assert.doesNotMatch(tile, /useadlume@gmail\.com|np-blog-bar|Visit|Your Name/, "no contact details, browser bar or Visit on the card");
+  // A listing with no description field reads its "why" rather than its logo's caption.
+  const kit = { ...item, content: { text: "Tool Name: Adlume\nLogo: Adlume logo from the listing kit\nWhy should we review it: Competitor ad research for small agencies.\nYour Name: Adlume Team", media: [] } } as unknown as CampaignPublication;
+  assert.match(renderToStaticMarkup(createElement(NativePreview, { item: kit, tile: true })), /class="np-lt-pitch">Competitor ad research for small agencies\.<\/p>/);
+  assert.match(renderToStaticMarkup(createElement(NativePreview, { item })), /np-listing-page[^]*<span>useadlume\.website<\/span>[^]*>Visit/,
+    "its full page where it opens, with the product's own site");
 });
 
 test("labelled lines become a pitch, chip groups, fact tiles and a website", () => {

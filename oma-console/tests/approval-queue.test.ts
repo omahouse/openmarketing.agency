@@ -101,8 +101,8 @@ test("a blocked task's card reads its words as its review does, offers the files
   };
   const board = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } }));
   const card = board.match(/<article class="apx-card"[^]*?<\/article>/)?.[0] ?? "";
-  assert.match(card, /<div class="apx-note apx-note-md" data-tone="wait"><svg[^]*?<\/svg><div class="doc-prose"><p>Both posts need their media\.<\/p>/,
-    "the agent's Markdown, not one run-on line, in the calm note: short words aren't clipped");
+  assert.match(card, /<div class="apx-brief"><div class="doc-prose"><p>Both posts need their media\.<\/p>/,
+    "the agent's Markdown as plain text under the title, not a boxed note: short words aren't clipped");
   assert.doesNotMatch(card, /#fdeeee|data-tone="red"|data-clip/, "nothing red");
   assert.match(card, /<a href="https:\/\/example\.com\/p\/1"[^>]*>the post<\/a>/);
   assert.match(card, /<strong>Unapprove<\/strong>/);
@@ -134,11 +134,11 @@ test("a task's card shows the start of long words, three files and +N, and View 
   assert.equal(clipsOnCard("Which logo should the launch post use?"), false);
   const task: BlockedTask = { ...blockedTask("t7", "2035-01-01T06:00:00+00:00", []), title: "Set up your Product Hunt profile",
     summary: long, previews: [kit] };
-  assert.deepEqual(hiddenParts(task, true), ["Full text", "Profile kit", "4 files"]);
+  assert.deepEqual(hiddenParts(task), ["Profile kit", "4 files"]);
   const board = render(createElement(ApprovalQueue, { groups: [], blocked: { items: [task], more: 0 } }));
   const card = board.match(/<article class="apx-card"[^]*?<\/article>/)?.[0] ?? "";
-  assert.match(card, /class="apx-note apx-note-md" data-tone="wait" data-clip="true"/, "long words fade out on the card");
-  assert.match(card, />View all<small>Full text · Profile kit · 4 files<\/small>/);
+  assert.match(card, /class="apx-brief" data-clip="true"/, "long words fade out on the card");
+  assert.match(card, />View all<small>Profile kit · 4 files<\/small>/);
   assert.equal(card.match(/<li><a href=/g)?.length, cardFiles, "only the first files, so the card stays short");
   assert.match(card, /download="product-hunt-profile\.txt"[^]*?download="logo-512\.png"[^]*?download="slide-01\.png"[^]*?aria-label="See all 5 files">\+2<\/button>/,
     "the kit's words first, then its pictures, and +N for the rest");
@@ -221,11 +221,9 @@ test("puts blockers on the board as red cards, oldest first, and answers a task 
   assert.match(more, />Waiting for you 3<\/button>/);
   assert.match(more, /2 more tasks need you\. Answer these first and the rest show up here\./);
 
-  // Clicking a card opens it in full over the board; the chat beside the page is one button away, never the click itself.
-  assert.doesNotMatch(board, /class="apx-ask"/, "no chat beside the page, no Ask OMA");
+  // Clicking a card opens it in full over the board; a card has no button that hands it to the chat.
   const withChat = render(createElement(AskOmaContext.Provider, { value: () => undefined }, createElement(ApprovalQueue, { groups, blocked })));
-  assert.equal(withChat.match(/<button type="button" class="apx-ask" aria-label="Ask OMA about this" title="Ask OMA about this">/g)?.length, 2,
-    "every card offers Ask OMA");
+  assert.doesNotMatch(withChat, /apx-ask|Ask OMA about this/, "no chat button on the cards, even beside a chat");
   const opened = render(createElement(ApprovalQueue, { groups, blocked, focusTask: "campaign-launch/t1" }));
   assert.match(opened, /<div class="apx-scrim" aria-hidden="true"><\/div><aside tabindex="-1" class="apx-drawer" role="dialog" aria-modal="true"/,
     "the open item sits over the board on a scrim that closes it");
@@ -317,7 +315,8 @@ test("opens a draft's own link drawn as its platform shows it, with its checks, 
   assert.doesNotMatch(html, /Says it’s our account/, "the review leaves out OMA's checks");
   assert.match(html, />Why this one\?<\/button>/);
   assert.match(html, /href="\/campaigns\/launch\/drafts\/x1\?from=approvals"><svg[^]*?<\/svg>Edit<\/a>/);
-  assert.match(html, /aria-expanded="false"><svg[^]*?<\/svg>Ask for changes<\/button>/);
+  assert.doesNotMatch(html, /Ask for changes/, "changes are made in Edit");
+  assert.match(html, /<div class="ap-dock">[^]*?Edit<\/a>[^]*?Approve<\/button>/, "the actions sit in the pinned dock");
   assert.match(html, /<div class="ap-time">[^]*?<button type="button" class="qb ap-reject"><svg[^]*?<\/svg>Skip<\/button>/,
     "the reviewer can say no as well as yes");
   assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Approve<\/button>/);
@@ -493,7 +492,7 @@ test("a draft whose time passed says so: Approve sends it now, or the reviewer p
   try {
     const html = render(createElement(ApprovalQueue, { groups: [{ id: "news", name: "Newsletter", skipped: 0, items: [tonight, editable] }],
       initial: { campaignId: "news", publicationId: "n8" } }));
-    assert.match(html, /<p class="ap-note" data-tone="late">It was due yesterday at [^<]+\. Another newsletter from this campaign is set for today at [^<]+\.<\/p><div class="ap-acts">/);
+    assert.match(html, /<p class="ap-note" data-tone="late">It was due yesterday at [^<]+\. Another newsletter from this campaign is set for today at [^<]+\.<\/p><div class="ap-dock"><div class="ap-acts">/);
     assert.match(html, /class="cb pri q-cush"><svg[^]*?<\/svg>Post now<\/button>/);
     assert.doesNotMatch(html, />Approve and send now</);
     assert.match(html, /<div class="ap-time"><span>Was due <time /);

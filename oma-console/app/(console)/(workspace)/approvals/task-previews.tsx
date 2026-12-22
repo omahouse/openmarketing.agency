@@ -90,25 +90,23 @@ const textFile = (preview: TaskPreview): PreviewFile => ({
 /** How many files a card shows before "+N" points at the rest in its open view. */
 export const cardFiles = 3;
 
-/** What a task's card leaves for its open view, in a few words each: "Full text", "Profile kit", "8 files". */
-export function hiddenParts(task: BlockedTask, clipped: boolean) {
+/** What a task's card leaves for its open view that the card can't hint at itself: "Profile kit", "8 files". */
+export function hiddenParts(task: BlockedTask) {
   const previews = task.previews ?? [];
   const kit = previews.find((preview) => preview.kit?.length);
   const files = previewDownloads(previews).length;
   return [
-    clipped && "Full text",
-    task.details && "Details",
     kit && (kit.kitTitle ?? "Profile kit"),
     files > 0 && `${files} ${files === 1 ? "file" : "files"}`,
   ].filter((part): part is string => Boolean(part));
 }
 
-/** Under a task's words on its card: "View all", and what it shows that the card leaves out. */
+/** Under a task's words on its card: "View all" when the card leaves something out, and what, if words can't hint at it. */
 export function CardMore({ task, clipped, onOpen }: { task: BlockedTask; clipped: boolean; onOpen: () => void }) {
-  const parts = hiddenParts(task, clipped);
-  if (!parts.length) return null;
+  const parts = hiddenParts(task);
+  if (!clipped && !task.details && !parts.length) return null;
   return <button type="button" className="apx-viewall" onClick={onOpen}>
-    <Maximize2 size={13} strokeWidth={2.2} aria-hidden="true" />View all<small>{parts.join(" · ")}</small></button>;
+    <Maximize2 size={12} strokeWidth={2.2} aria-hidden="true" />View all{parts.length > 0 && <small>{parts.join(" · ")}</small>}</button>;
 }
 
 /**

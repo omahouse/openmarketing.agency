@@ -4,14 +4,13 @@
  * that needs the reviewer says why in a calm note, and offers what moves it on. A draft waiting for a yes can be
  * deleted from its card. A task that stopped for an answer is a card too: the start of its words, what its open view
  * holds besides ("View all"), its first files, and the answer box with the replies people give most. Clicking a card
- * opens it in full over the board; "Ask OMA" opens it in the chat beside the page, and its edge pulses blue there.
+ * opens it in full over the board.
  */
 
 "use client";
 
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
-import { MessageCircle, MessageCircleQuestion } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { CrewAvatar } from "@/components/design-system";
@@ -60,7 +59,7 @@ export function useCardApprove(row: Row, onDone: (message: string) => void) {
   return { approve, busy, error };
 }
 
-export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
+export function PostCard({ row, now, selected, asked, onOpen, onDone }: {
   row: Row;
   now: number | null;
   /** Open in the chat beside the page. */
@@ -69,8 +68,6 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
   asked: boolean;
   /** Its full review, or what moves it on, opened over the board. */
   onOpen: () => void;
-  /** Opens it in the chat beside the page; null where the page has no chat. */
-  onAsk: (() => void) | null;
   onDone: (message: string) => void;
 }) {
   const state = cardState(row);
@@ -95,13 +92,11 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
   let note: ReactNode = null;
   let clipped = false;
   // A task's words are the agent's Markdown: steps, links and bold read as they do in its review, not as one run-on
-  // line. Long words show their start, fading out above "View all".
+  // line. They sit under its title as plain text, the start of long ones fading out above "View all".
   if (state === "blocked" && row.type === "task") {
     const text = row.task.summary || row.task.reason || row.task.title;
     clipped = clipsOnCard(text);
-    note = <div className="apx-note apx-note-md" data-tone="wait" data-clip={clipped || undefined}>
-      <MessageCircleQuestion size={14} strokeWidth={2} aria-hidden="true" />
-      <MarkdownContent text={text} /></div>;
+    note = <div className="apx-brief" data-clip={clipped || undefined}><MarkdownContent text={text} /></div>;
   } else if (state === "blocked") note = <PostNote tone="wait">{blockedLine(row)}</PostNote>;
   else if (preview?.note) note = <PostNote>{preview.note}</PostNote>;
   const tools = row.type === "task" && !row.task.stopped && row.task.campaign ? row.task.block?.tools ?? [] : [];
@@ -122,8 +117,6 @@ export function PostCard({ row, now, selected, asked, onOpen, onAsk, onDone }: {
         <TaskAnswer task={row.task} onDone={onDone} /></>}
       when={when} error={error || deleteError}
       buttons={<>
-        {onAsk && <button type="button" className="apx-ask" onClick={onAsk} aria-label="Ask OMA about this" title="Ask OMA about this">
-          <MessageCircle size={14} strokeWidth={2.2} aria-hidden="true" /></button>}
         {state === "approval" && <>
           {item && row.type === "draft" && canDelete(item) && <DeletePublication verb="Delete" className="apx-soft"
             campaignId={row.entry.campaignId} publication={item} onDone={onDone} onError={setDeleteError} />}

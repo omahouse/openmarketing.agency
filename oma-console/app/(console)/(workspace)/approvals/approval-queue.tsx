@@ -14,7 +14,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, CircleAlert, CircleCheck, Globe, SlidersHorizontal } from "lucide-react";
 
 import { updateAppLoginAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
-import { useAskOma } from "@/components/ask-oma";
 import { AppLoginFix } from "@/components/app-login";
 import { PlatformMark, characterBudget } from "@/components/native-preview";
 import { OmaIcon } from "@/components/oma-icons";
@@ -23,7 +22,7 @@ import { useNow } from "@/components/use-now";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { appLoginCheckTitle } from "@/lib/campaign-tools-view";
 import { approvalPath, approvalsPath, blockedTaskPath } from "@/lib/console-links";
-import { draftPlace, shapeLabel, shapeWord } from "@/lib/draft-identity";
+import { draftPlace, shapeLabel } from "@/lib/draft-identity";
 import type { OpenStep } from "@/lib/first-session";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublicationGroup } from "@/lib/server/agent-publications";
@@ -73,13 +72,6 @@ function ChannelMark({ channel, platform }: { channel: string; platform: string 
   return <PlatformMark platform={channel === "web" || channel === "email" ? platform : channel} size={14} />;
 }
 
-/** The chip the chat shows for a card: "Instagram · One look, two venues". */
-function chatLabel(row: Row) {
-  const summary = rowSummary(row).replace(/\s+/g, " ").trim();
-  const short = summary.length > 36 ? summary.slice(0, 35).trimEnd() + "…" : summary;
-  return row.type === "task" ? short : `${platformName(row.entry.publication.platform)} · ${short}`;
-}
-
 export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLogins = {}, focusTask, step }: {
   groups: CampaignPublicationGroup[];
   /** The campaign the page's address names: chosen in the campaign filter. */
@@ -98,7 +90,6 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 }) {
   const now = useNow();
   const asked = useAsked();
-  const ask = useAskOma();
   const router = useRouter();
   const tasks = blocked?.items;
   const { drafts, blockers } = useMemo(() => queueRows(groups, tasks ?? [], initial), [groups, tasks, initial]);
@@ -125,7 +116,6 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const [drawer, setDrawer] = useState(openedRow ? opened : undefined);
   // A reply switched from its reply drawer to its full review.
   const [full, setFull] = useState<string>();
-  const [selected, setSelected] = useState<string>();
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const [flash, setFlash] = useState("");
   const [bulk, setBulk] = useState<{ busy: boolean; error?: string }>({ busy: false });
@@ -157,15 +147,6 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
     setDrawer(undefined);
     window.history.replaceState(null, "", listPath);
   }, [listPath]);
-
-  function openInChat(row: Row) {
-    if (!ask) return null;
-    return () => {
-      setSelected(row.key);
-      const where = row.type === "task" ? `the task “${row.task.title}”` : `the ${shapeWord(row.entry.publication)} for ${rowPlace(row)}`;
-      ask({ label: chatLabel(row), prefix: `About ${where} waiting in Approvals (${rowCampaign(row)}, ${row.key}): ` });
-    };
-  }
 
   function pickCampaign(next: string) {
     setChosen(next);
@@ -337,9 +318,9 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 
         {section === "posts" ? (postRows[tab].length > 0
           ? <div className="apx-grid" role="tabpanel">
-            {postRows[tab].map((row) => <PostCard key={row.key} row={row} now={now} selected={selected === row.key}
+            {postRows[tab].map((row) => <PostCard key={row.key} row={row} now={now} selected={drawer === row.key}
               asked={row.type === "draft" && asked[row.key] === row.entry.publication.revision}
-              onOpen={() => openDrawer(row)} onAsk={openInChat(row)} onDone={done} />)}
+              onOpen={() => openDrawer(row)} onDone={done} />)}
           </div>
           : <p className="apx-none">{words || chosen !== "all" ? "Nothing here matches your search or campaign."
             : tab === "blocked" ? "Nothing waits for you. When OMA needs your answer or a hand, it shows up here."

@@ -23,7 +23,7 @@ export type ListingCard = {
 };
 
 const nameLabels = /^(name|product( name)?|title|tool( name)?|app( name)?)$/;
-const siteLabels = /^(website|website url|url|homepage|home page|site|link|website link|product url)$/;
+const siteLabels = /^((tool|product|app|company|startup|your|project) )?(website|website url|url|homepage|home page|site|link|website link)$/;
 const pitchLabels = /^(tagline|short description|one liner|one-liner|pitch|summary|description|long description|about|note|notes|overview|what it does)$/;
 const groupLabels = /^(categories|category|industries|industry|use cases?|tags?|keywords|topics|platforms|features|audiences?|target audience)$/;
 

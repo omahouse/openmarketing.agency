@@ -138,6 +138,13 @@
 /* The open view scrolls as one: its parts keep their own height, or a preview that hides its overflow would be squeezed
    to fit and cut its words off. */
 .apx-drawer-body.ap-d > *, .apx-rv-body > * { flex-shrink: 0; }
+/* What the reviewer does next (Delete, Edit, Approve and its time) stays pinned at the bottom of the open view. */
+.ap-dock { display: flex; flex-direction: column; gap: 12px; }
+.apx-drawer-body > .ap-dock {
+  position: sticky; z-index: 2; bottom: -24px; margin: 0 -24px -24px; padding: 14px 24px 18px; border-top: 1px solid #f0ede8;
+  background: #fff; box-shadow: 0 -12px 24px -18px rgba(10, 37, 48, 0.35);
+}
+.apx-drawer-body > .ap-dock:empty { display: none; }
 .apx-rv { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .apx-rv-body { display: flex; flex: 1; flex-direction: column; gap: 4px; overflow-y: auto; padding: 0 24px 16px; }
 .apx-rv-body section { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; }

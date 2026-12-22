@@ -15,9 +15,21 @@ export const platformLabels: Record<string, string> = {
   indielineup: "IndieLineup", theaitoolsdir: "TheAIToolsDir", thedevtoolsdir: "TheDevToolsDir",
 };
 
-/** A platform's name, such as "Product Hunt" for `product-hunt`; an unknown one is title-cased, "indie-hackers" → "Indie Hackers". */
-export const platformName = (platform: string) => platformLabels[platform]
-  ?? platform.split(/[-_]+/).filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+/** Endings that make a slug a web address: "aitoolscapital-com" is the directory at aitoolscapital.com. */
+const domainEndings = new Set(["com", "io", "ai", "co", "net", "org", "app", "dev", "so", "xyz", "me", "tools", "tech", "site", "cc", "fm"]);
+
+/**
+ * A platform's name, such as "Product Hunt" for `product-hunt`. A directory known by its address reads as that address,
+ * "aitoolscapital-com" → "aitoolscapital.com"; any other unknown one is title-cased, "indie-hackers" → "Indie Hackers".
+ */
+export const platformName = (platform: string) => {
+  if (platformLabels[platform]) return platformLabels[platform];
+  const words = platform.split(/[-_]+/).filter(Boolean);
+  if (words.length > 1 && domainEndings.has(words[words.length - 1].toLowerCase())) {
+    return `${words.slice(0, -1).join("-")}.${words[words.length - 1]}`.toLowerCase();
+  }
+  return words.map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+};
 
 /**
  * A directory listing OMA sent that no check has found live yet. Most directories review a new listing before it shows,

@@ -63,24 +63,26 @@
 /* What a card waits on from the reviewer: dark words on the warm well, with an amber mark. */
 .apx-note[data-tone="wait"] { color: #3d3d42; }
 .apx-note[data-tone="wait"] > svg { color: #c2620f; }
-/* A task's words on its card, as its review sets them: links and numbered steps a size down. Long words show their
+/* A task's words under its title on its card: plain text, as its review sets it, a size down. Long words show their
    first lines and fade out above "View all". */
-.apx-note-md { padding: 10px 12px; }
-.apx-note-md > svg { margin-top: 2px; }
-.apx-note-md > .doc-prose { flex: 1; gap: 6px; min-width: 0; color: #3d3d42; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-.apx-note-md[data-clip] > .doc-prose {
-  max-height: 7.5em; overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent);
+.apx-brief > .doc-prose { gap: 6px; color: #45515c; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.apx-brief[data-clip] > .doc-prose {
+  max-height: 4.5em; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent); mask-image: linear-gradient(180deg, #000 40%, transparent);
 }
-.apx-note-md > .doc-prose p { max-width: none; }
-.apx-note-md > .doc-prose a { color: var(--ds-link); }
-.apx-note-md > .doc-prose :is(.doc-steps, .doc-points) { gap: 6px; }
-.apx-note-md > .doc-prose .doc-steps > li { grid-template-columns: 20px minmax(0, 1fr); gap: 8px; }
-.apx-note-md > .doc-prose .doc-steps > li::before { width: 18px; height: 18px; font-size: 10.5px; }
+.apx-brief > .doc-prose p { max-width: none; }
+.apx-brief > .doc-prose a { color: var(--ds-link); }
+.apx-brief > .doc-prose :is(.doc-steps, .doc-points) { gap: 4px; }
+.apx-brief > .doc-prose .doc-steps > li { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
+.apx-brief > .doc-prose .doc-steps > li::before { width: 16px; height: 16px; font-size: 10px; }
+/* OMA's reason under a post on a board card: two lines at most; the whole of it is in the open view. */
+.apx-grid .apx-note:not([data-tone]) > span {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
 /* "View all" under a task's words, with what the open view holds besides: a quiet link, not another button. */
 .apx-viewall {
-  display: inline-flex; align-self: flex-start; align-items: baseline; gap: 6px; max-width: 100%; margin: -2px 0 0; padding: 0 2px;
-  border: 0; background: none; color: #14232e; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-self: flex-start; align-items: baseline; gap: 5px; max-width: 100%; margin: 0; padding: 0;
+  border: 0; background: none; color: var(--ds-link); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 .apx-viewall > svg { align-self: center; flex: none; color: var(--ds-link); }
 .apx-viewall small { overflow: hidden; color: #9aa3aa; font-size: 11.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -102,12 +104,16 @@
   color: #45515c; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
 }
 .apx-files-more:hover { border-color: #d6d1c7; background: #efece6; color: #14232e; }
-/* Answering a blocked task on its card: the offered answers as soft pills, then one field with a round send button. */
+/* Answering a task on its card: one box, the replies offered as small chips over a borderless field and a send button. */
 .apx-answer { display: flex; flex-direction: column; gap: 8px; }
 .apx-answer > .ds-problem { margin: 0; font-size: 12px; }
-.apx-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.apx-answer:has(> .apx-say) {
+  gap: 6px; padding: 8px; border: 1px solid #ece9e4; border-radius: 12px; background: #fbfaf8;
+}
+.apx-answer:has(> .apx-say):focus-within { border-color: #c9d6e2; box-shadow: 0 0 0 3px #eef3f8; background: #fff; }
+.apx-choices { display: flex; flex-wrap: wrap; gap: 5px; }
 .apx-choice {
-  padding: 6px 12px; border: 1px solid #e8e4dc; border-radius: 999px; background: #fff; color: #14232e;
+  padding: 4px 10px; border: 1px solid #e8e4dc; border-radius: 999px; background: #fff; color: #14232e;
   font: inherit; font-size: 12px; font-weight: 600; line-height: 16px; text-align: left; cursor: pointer;
 }
 .apx-choice:hover { border-color: #d6d1c7; background: #f7f5f1; }
@@ -115,11 +121,12 @@
 .apx-say {
   display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid #e8e4dc; border-radius: 12px; background: #fff;
 }
+.apx-answer > .apx-say { padding: 0 0 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .apx-say:focus-within { border-color: #c9d6e2; box-shadow: 0 0 0 3px #eef3f8; }
 .apx-say input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; outline: none; background: transparent; color: #14232e; font: inherit; font-size: 13px; }
 .apx-say input::placeholder { color: #9aa3aa; }
 .apx-say button {
-  display: grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px;
+  display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px;
   background: var(--apx-ink); color: #fff; cursor: pointer;
 }
 .apx-say button:disabled { cursor: default; opacity: 0.35; }
@@ -141,14 +148,6 @@
 .apx-text:hover { color: #14232e; }
 :is(.apx-soft, .apx-ink, .apx-text):disabled { cursor: default; opacity: 0.55; filter: none; }
 :is(.apx-soft, .apx-text) > svg { display: none; }
-/* "Ask OMA": a small round button at the start of a card's buttons that opens the card in the chat beside the page. */
-.apx-ask {
-  display: grid; flex: none; place-items: center; width: 28px; height: 28px; margin-right: auto; padding: 0; border: 1px solid #ece9e4;
-  border-radius: 999px; background: #fff; color: #6b7680; cursor: pointer;
-}
-.apx-ask:hover { border-color: #d6d1c7; background: #f7f5f1; color: #14232e; }
-.apx-ask:focus-visible { outline: 2px solid #276392; outline-offset: 2px; }
-.apx-card[data-selected] .apx-ask { border-color: #c9d6f5; background: #eef3ff; color: #3366f0; }
 
 /* The compact card a campaign's Overview shows: tighter, with the post at a glance; a click opens its review. */
 .apx-card[data-compact] { gap: 8px; padding: 10px 12px; }
