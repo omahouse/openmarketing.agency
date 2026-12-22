@@ -12,6 +12,14 @@ export async function bundledCatalogVersion(): Promise<string> {
     : (await catalogMetadata(source)).version;
 }
 
+/** The IDs of the apps OMA ships. An operator's own catalog can hold others. */
+export async function bundledCatalogApps(): Promise<Set<string>> {
+  const names = embedded
+    ? Object.keys(embedded).flatMap(name => /^apps\/([a-z][a-z0-9-]*)\//.exec(name)?.[1] ?? [])
+    : await fs.readdir(path.join(source, 'apps'));
+  return new Set(names);
+}
+
 export async function stageBundledCatalog(destination: string): Promise<void> {
   if (!embedded) {
     await fs.cp(source, destination, { recursive: true });

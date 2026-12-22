@@ -159,7 +159,7 @@ export function createNativeAppBackend(home: string, guard: (target: DeploymentT
   };
 }
 
-export function startNativeAppManager({ oma, ports, credentials, camofox, consoleDomain, hosting, maintenance, analytics, docker, incidents, recoverIncident }: {
+export function startNativeAppManager({ oma, ports, credentials, camofox, consoleDomain, hosting, maintenance, analytics, docker, incidents, recoverIncident, appChanged }: {
   oma: string; ports: { appManager: number; workspace: number };
   credentials: { operatorKey: string; inventoryKey: string; workspaceKey: string; provisionKey?: string; incidentKey?: string; recoveryKey?: string };
   camofox?: CamofoxControl;
@@ -167,6 +167,7 @@ export function startNativeAppManager({ oma, ports, credentials, camofox, consol
   hosting?: Parameters<typeof serveHostAppManager>[0]['hosting'];
   maintenance?: MaintenanceControl;
   analytics?: Parameters<typeof serveHostAppManager>[0]['analytics'];
+  appChanged?: Parameters<typeof serveHostAppManager>[0]['appChanged'];
   docker?: DockerOptions;
   incidents?: IncidentReader;
   recoverIncident?: NonNullable<Parameters<typeof serveHostAppManager>[0]['incidentRecovery']>['recover'];
@@ -176,7 +177,7 @@ export function startNativeAppManager({ oma, ports, credentials, camofox, consol
   const adapter = createNativeAppBackend(join(oma, 'catalog-apps'), workspaceRemovalGuard(ports.workspace, workspaceKey), docker);
   // With a kept Cloudflare token and an OMA tunnel, each new app gets its own name and goes public.
   const afterInstall = async (appId: string) => (await import('./managed-tunnel')).publishInstalledApp(dirname(oma), appId);
-  try { return serveHostAppManager({ port: ports.appManager, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance, analytics, afterInstall,
+  try { return serveHostAppManager({ port: ports.appManager, operatorKey, inventoryKey, provisionKey, adapter, camofox, consoleDomain, hosting, maintenance, analytics, afterInstall, appChanged,
     consolePolicy: () => readConsoleEditPolicy(oma),
     incidentReader: incidents && incidentKey ? { key: incidentKey, journal: incidents } : undefined,
     incidentRecovery: recoverIncident && recoveryKey ? { key: recoveryKey, recover: recoverIncident } : undefined }); }

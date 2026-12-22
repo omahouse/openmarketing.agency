@@ -24,7 +24,8 @@ import { readCatalogHealth, recoverCatalogContainers } from './catalog-health';
 import { incidentJournal, incidentSummary, type IncidentInput } from './incidents';
 import { catalogSubject, coreSubject, dockerFailure, incidentMonitor } from './incident-monitor';
 import { maintenanceEnabled, readMaintenanceSetting, setMaintenanceEnabled } from './maintenance-setting';
-import { ensureAnalyticsSetting, firstStart, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled } from './product-analytics';
+import { bundledCatalogApps } from './app-manager/catalog/bundled';
+import { appEvent, ensureAnalyticsSetting, firstStart, incidentEvent, readAnalyticsSetting, sendUsageEvents, setAnalyticsEnabled, type UsageEvent } from './product-analytics';
 import { dockerImagePlatform, installedBaseEnv, installedDocker, type NativeDockerPin } from './native-docker';
 import { run as runDocker } from './docker';
 import { progress, trackProgress, warning } from './progress';
@@ -454,6 +455,9 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       lastWarning = performance.now();
       warning(message);
     };
+    const count = async (event: (apps: ReadonlySet<string>) => UsageEvent) => {
+      await sendUsageEvents(oma, [event(await bundledCatalogApps())], { version, checkout: Boolean(checkout) });
+    };
     const recordIncident = (incident: IncidentInput) => {
       if (!monitoring) return;
       try { journal?.record(incident); }
@@ -492,7 +496,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
       try { await work; } finally { browserWork = undefined; }
     }
     try {
-      try { journal = incidentJournal(oma); }
+      try { journal = incidentJournal(oma, change => { void count(apps => incidentEvent(change, apps)).catch(() => {}); }); }
       catch { warn('The OMA incident journal is unavailable. Check host storage and permissions.'); }
       ({ credentialsChanged } = await agent.start());
       abort.signal.throwIfAborted();
@@ -541,6 +545,7 @@ export function nativeStack(dir: string, project: string, checkout = false) {
           status: async () => readAnalyticsSetting(oma) ?? (await ensureAnalyticsSetting(oma)).setting,
           set: enabled => setAnalyticsEnabled(oma, enabled),
         },
+        appChanged: change => { void count(apps => appEvent(change, apps)).catch(() => {}); },
         camofox: { status: () => browserStatus(), set: (enabled, expected, report) => setSupervisedBrowser(enabled, { expected, report }) },
       });
       // This supervisor already holds the installation's primary socket, so a
