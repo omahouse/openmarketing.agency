@@ -136,15 +136,19 @@ class _Driver:
         self._settle()
         if wait:
             time.sleep(wait)
-        state = _state(self.js(_SIGNALS) or {}, status)
+        state = self.current(status)
         if state.verdict == "empty":
             time.sleep(3)  # a boot screen ("Please wait...") clears; a dead page stays empty
-            state = _state(self.js(_SIGNALS) or {}, status)
+            state = self.current(status)
         return state
 
     def current(self, http_status: int = 0) -> PageState:
-        """The page state now, without navigating (after a click or a search)."""
-        return _state(self.js(_SIGNALS) or {}, http_status)
+        """The page state now, without navigating (after a click or a search). A redirect or a link may have led to an
+        address inside the server's network: nothing from such a page is collected."""
+        state = _state(self.js(_SIGNALS) or {}, http_status)
+        if state.url.startswith(("http://", "https://")):  # not about:blank or the browser's own error page
+            check_public(state.url)
+        return state
 
     def _settle(self) -> None:
         previous = None

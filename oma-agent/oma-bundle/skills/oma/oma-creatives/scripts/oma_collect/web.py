@@ -8,10 +8,23 @@ from pathlib import Path
 import requests
 
 from oma_collect.browser import Refused, check_public
+from utils.url_safety import redirect_target_from_response
 
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:135.0) Gecko/20100101 Firefox/135.0"
 _PAGE_LIMIT = 12 * 1024 * 1024
 _MEDIA_LIMIT = 250 * 1024 * 1024
+
+
+def _check_redirect(response: requests.Response, *_args, **_kwargs) -> None:
+    """Runs before each redirect is followed: a public page must not lead to an address inside the server's network."""
+    target = redirect_target_from_response(response)
+    if not target:
+        return
+    try:
+        check_public(target)
+    except Refused:
+        response.close()
+        raise
 
 
 class Fetcher:
@@ -20,6 +33,7 @@ class Fetcher:
     def __init__(self, session: requests.Session | None = None):
         self.session = session or requests.Session()
         self.session.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.8"})
+        self.session.hooks["response"].append(_check_redirect)
 
     def _get(self, url: str, *, params=None, referer=None, limit=_PAGE_LIMIT):
         check_public(url)
