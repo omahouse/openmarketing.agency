@@ -8,7 +8,7 @@ const part = encodeURIComponent;
 
 /** One approval, open for review. */
 /** Where "Need help?" goes: a new issue on OMA's GitHub repository. */
-export const helpIssueUrl = "https://github.com/omahouse/openmarketing.agency/issues/new";
+export const helpIssueUrl = "https://github.com/useoma/openmarketing.agency/issues/new";
 
 export const approvalPath = (campaignId: string, publicationId: string) => `/approvals/${part(campaignId)}/${part(publicationId)}`;
 /** A campaign's approvals queue, or every campaign's. */

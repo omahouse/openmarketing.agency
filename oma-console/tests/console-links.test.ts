@@ -3,7 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { approvalPath, approvalsPath, assetEditHref, blockedTaskPath, campaignPath, chatPath, previewPath } from "../lib/console-links";
+import {
+  approvalPath, approvalsPath, assetEditHref, blockedTaskPath, campaignPath, chatPath, helpIssueUrl, previewPath,
+} from "../lib/console-links";
 
 test("each screen has the same path the agent builds", () => {
   assert.equal(approvalPath("newsletter", "a".repeat(32)), "/approvals/newsletter/" + "a".repeat(32));
@@ -18,4 +20,8 @@ test("each screen has the same path the agent builds", () => {
     "/previews/newsletter/issue-template?version=4&chat=new&asset=newsletter%2Fissue-template%2F4");
   assert.equal(previewPath("newsletter", "issue-template"), "/previews/newsletter/issue-template");
   assert.equal(previewPath("newsletter", "issue-template", 3), "/previews/newsletter/issue-template?version=3");
+});
+
+test("Need help? opens an issue on the repository OMA owns, not on its old name", () => {
+  assert.equal(helpIssueUrl, "https://github.com/useoma/openmarketing.agency/issues/new");
 });
