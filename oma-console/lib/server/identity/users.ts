@@ -46,17 +46,26 @@ export async function registerUser({ email, password }: UserCreateInput): Promis
   return user;
 }
 
+/** A new password also ends the MCP keys: whoever had the old one could have made a key that never expires. */
+function revokeKeys(db: ReturnType<typeof getDb>, userId: string) {
+  db.prepare("UPDATE mcp_api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(Date.now(), userId);
+}
+
 /**
- * Host-only recovery for a forgotten password. Sets the installation owner's password
- * and ends every existing session. Returns undefined when no owner exists yet.
+ * Host-only recovery for a forgotten password. Sets the installation owner's password,
+ * ends every existing session and revokes the MCP keys. Returns undefined when no owner exists yet.
  */
 export async function resetOwnerPassword(password: string): Promise<User | undefined> {
   const hash = await passwordHash(password, ErrorCode.UPDATE_USER_INVALID_PASSWORD);
   const db = getDb();
-  return writeTransaction(db, () => db.prepare(`
-    UPDATE users SET hashed_password = ?, session_version = session_version + 1 WHERE slot = 1
-    RETURNING ${userColumns}
-  `).get(hash) as User | undefined);
+  return writeTransaction(db, () => {
+    const owner = db.prepare(`
+      UPDATE users SET hashed_password = ?, session_version = session_version + 1 WHERE slot = 1
+      RETURNING ${userColumns}
+    `).get(hash) as User | undefined;
+    if (owner) revokeKeys(db, owner.id);
+    return owner;
+  });
 }
 
 export async function updateOwnProfile(user: User, { email, password }: UserUpdateInput): Promise<User> {
@@ -72,6 +81,7 @@ export async function updateOwnProfile(user: User, { email, password }: UserUpda
     `).get(email?.trim().toLowerCase() ?? current.email, hash ?? current.hashed_password,
       current.session_version + (hash === undefined ? 0 : 1), user.id) as User | undefined;
     if (!updated) throw unauthorized();
+    if (hash !== undefined) revokeKeys(db, updated.id);
     return updated;
   });
 }

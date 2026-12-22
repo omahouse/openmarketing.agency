@@ -207,6 +207,8 @@ export const AppLock = z.object({
     })
     .optional(),
   outputs: z.array(z.string()),
+  // Set from the first render until the setup hook finishes. The app may still have its default login, so it gets no route.
+  setup_pending: z.literal(true).optional(),
   installed_at: z.string(),
   updated_at: z.string(),
   last_verify: z.object({ ok: z.boolean(), at: z.string() }).nullable(),

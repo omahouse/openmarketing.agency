@@ -73,7 +73,9 @@ const readHome = defineTool({
     let error: string | undefined;
     if (readProjectSetup(userId)?.setup.status !== "skipped") {
       try {
-        session = markSessionDone(userId, await readFirstSession(userId));
+        // The refresh can save a tool connection, which releases drafts that waited for it: never for a read-only key.
+        const refresh = context.principal.scopes.includes("oma:write");
+        session = markSessionDone(userId, await readFirstSession(userId, { refresh }));
         mode = session.confirmed ? "session" : "onboarding";
       } catch (problem) {
         if (!(problem instanceof WorkspaceRequestError)) throw problem;

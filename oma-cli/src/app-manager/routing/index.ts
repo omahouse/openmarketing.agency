@@ -1,7 +1,7 @@
 import { stringify } from 'yaml';
 import { isIP } from 'node:net';
 import { Context } from '../core/context';
-import type { InstalledApp, AppManifest, InstanceConfig } from '../schemas';
+import { AppId, type InstalledApp, type AppManifest, type InstanceConfig } from '../schemas';
 import type { planConsoleIngress } from '../../native-compose';
 import { render, type TemplateContext } from '../catalog/templates';
 import { write, fs, path, hash } from '../core/fs';
@@ -17,6 +17,8 @@ export const PUBLIC_CONSOLE_ENTRYPOINT_PORT = 8092;
 export const publicHttpEntry = 'public-console';
 export const consoleRouteFile = '_oma-core-console.yml';
 export const consolePublicIdentityMiddleware = 'oma-core-console-public-identity';
+/** Marks a request that came through the loopback recovery listener. The Console keeps its sign-in limit apart. */
+export const recoveryHeader = 'X-OMA-Recovery';
 export const consoleNetwork = (ctx: Context) => `${ctx.volumePrefix}core_console`;
 export const ingressProbeHost = (ingress: InstanceConfig['ingress']) =>
   !ingress.bind_address || ingress.bind_address === '0.0.0.0' ? '127.0.0.1' : ingress.bind_address;
@@ -45,14 +47,16 @@ export function consoleRoutes(plan: ReturnType<typeof planConsoleIngress>, backe
       ...(entrypoint === 'websecure' ? { tls: { certResolver: 'letsencrypt' } } : {}) },
   };
   if (origin.hostname !== 'localhost') routers[`${key}-recovery`] = {
-    rule: 'Host(`localhost`)', entryPoints: [recoveryEntry(config)], service: key, middlewares: [`${key}-identity`],
+    rule: 'Host(`localhost`)', entryPoints: [recoveryEntry(config)], service: key, middlewares: [`${key}-loopback`, `${key}-identity`],
   };
   const middlewares = {
     ...(trustedPeers.length ? { [`${key}-peer`]: { ipAllowList: { sourceRange: trustedPeers } } } : {}),
     [`${key}-origin`]: { headers: { customRequestHeaders: {
       Forwarded: '', 'X-Forwarded-Proto': origin.protocol.slice(0, -1), 'X-Forwarded-Host': origin.host,
       'X-Forwarded-Port': origin.port || (origin.protocol === 'https:' ? '443' : '80'),
+      [recoveryHeader]: '', // An empty value removes what the browser sent.
     } } },
+    ...(origin.hostname !== 'localhost' ? { [`${key}-loopback`]: { headers: { customRequestHeaders: { [recoveryHeader]: '1' } } } } : {}),
     [`${key}-identity`]: { headers: { customResponseHeaders: { 'X-OMA-Core': 'console' } } },
     ...(identity ? { [consolePublicIdentityMiddleware]: { headers: { customResponseHeaders: { [publicIdentityHeader]: identity } } } } : {}),
   };
@@ -265,8 +269,12 @@ export async function renderRoutes(ctx: Context, app: InstalledApp) {
 }
 export async function syncRoutes(ctx: Context, verify = true) {
   const files: Record<string, string> = {};
-  for (const file of await fs.readdir(ctx.p('system', 'traefik', 'dynamic')).catch(() => []))
+  for (const file of await fs.readdir(ctx.p('system', 'traefik', 'dynamic')).catch(() => [])) {
+    // Before its setup finishes an app can still have its default login, so its route stays unpublished.
+    const id = AppId.safeParse(path.parse(file).name);
+    if (id.success && (await ctx.appOrNull(id.data))?.setup_pending) continue;
     files[file] = await fs.readFile(ctx.p('system', 'traefik', 'dynamic', file), 'utf8');
+  }
   await syncRouteVolume(ctx, files);
   if (!verify) return;
   const running =

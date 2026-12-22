@@ -1,10 +1,10 @@
 import { removeTunnel } from '../tunnel';
 import { Context } from '../core/context';
 import { fs, path, exists, readEnv, saveEnv, now, write } from '../core/fs';
-import { resolveOrder, fingerprint } from '../catalog';
+import { resolveOrder, fingerprint, loadManifest } from '../catalog';
 import { renderApp, linkedEnv, syncAssets } from './render';
 import { docker, compose, pull, up, containers, parseDockerJson } from '../docker';
-import { hook, verifyApp } from './hooks';
+import { finishSetup, hook, verifyApp } from './hooks';
 import { completeDeferredUrlMigration } from './url-migration';
 import { syncRoutes } from '../routing';
 import { backupBeforeChange, selectSnapshot, restic } from '../backup';
@@ -65,9 +65,12 @@ export async function installOne(
 ) {
   const current = await ctx.appOrNull(m.id),
     fp = await fingerprint(ctx.p('catalog'), m.id);
-  if (current && current.fingerprint === fp && current.state !== 'failed' && !options.force)
+  // An install that was cut short still says "running". Every finished install has been verified at least once.
+  const installing = !current || !!current.setup_pending || !current.last_verify;
+  const settled = current && !installing && current.state !== 'failed';
+  if (settled && current.fingerprint === fp && !options.force)
     return { app: m.id, ok: true, skipped: true };
-  if (current && current.state !== 'failed') {
+  if (settled) {
     const { updateOne } = await import('../update');
     const result = await updateOne(ctx, m.id, op);
     if (!result.ok) throw new OmaError('UPDATE_ROLLED_BACK', result.error!, 6);
@@ -106,7 +109,7 @@ export async function installOne(
     const app_id = m.id;
     if (m.routes.some((r) => r.private))
       await op.step('Enable private routes in Traefik', () => ensurePrivateIngress(ctx), { stage: 'configuring_app', app_id });
-    await op.step(`Render ${m.id}`, () => renderApp(ctx, m, { ...options, domains, links, restoredConfig }), { stage: 'configuring_app', app_id });
+    await op.step(`Render ${m.id}`, () => renderApp(ctx, m, { ...options, domains, links, restoredConfig, installing }), { stage: 'configuring_app', app_id });
     if (restoredConfig) await ctx.loadSecrets();
     if (m.assets.length) await op.step(`Copy ${m.id} catalog assets`, () => syncAssets(ctx, m));
     await op.step(`Pull ${m.id}`, () => pull(ctx, m.id), { stage: 'pulling_images', app_id });
@@ -114,6 +117,7 @@ export async function installOne(
     await op.step(`Set up ${m.id}`, async () => {
       await hook(ctx, m.id, 'setup', op);
       if (Object.keys(links).length) await hook(ctx, m.id, 'on_link', op);
+      await finishSetup(ctx, m.id);
       await syncRoutes(ctx);
     }, { stage: 'setting_up_app', app_id });
     await op.step(`Verify ${m.id}`, () => verifyApp(ctx, m.id, op), { stage: 'verifying_app', app_id });
@@ -264,6 +268,13 @@ export async function lifecycle(
   );
 }
 export async function applyLifecycle(ctx: Context, op: Operation, command: 'start' | 'stop' | 'restart', id: string) {
+  const installed = await ctx.app(id);
+  if (command !== 'stop' && installed.setup_pending) {
+    // Its install was cut short: finish it, or the app would run without its setup and without a route.
+    await ctx.saveApp({ ...installed, desired_state: 'running' });
+    await installOne(ctx, await loadManifest(ctx.p('catalog'), id), op, { selections: installed.links });
+    return { app: id, ok: true };
+  }
   await backupBeforeChange(ctx, id, op);
   const app = await ctx.app(id);
   await op.step(`${command} ${id}`, async () => {
@@ -329,6 +340,8 @@ export async function verify(ctx: Context, ids: string[], options: any) {
             if (!options.repair) throw e;
             await backupBeforeChange(ctx, app.id, op);
             await hook(ctx, app.id, 'setup', op);
+            await finishSetup(ctx, app.id);
+            await syncRoutes(ctx);
             await verifyApp(ctx, app.id, op);
           }
           results.push({ app: app.id, ok: true });

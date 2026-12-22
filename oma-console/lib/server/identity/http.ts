@@ -6,7 +6,7 @@ import { empty, json, readJson, readText } from "../http";
 import { loadSettings } from "../settings";
 import { parseLoginForm } from "./auth-input";
 import { requireUser } from "./authenticate";
-import { clientAddress } from "./login-throttle";
+import { clientAddress, forwardedClient } from "./login-throttle";
 import { login, revokeAllSessions } from "./sessions";
 import { parseUserCreate, parseUserUpdate } from "./user-input";
 import { registerUser, updateOwnProfile } from "./users";
@@ -29,7 +29,7 @@ async function auth(request: Request, path: string): Promise<Response> {
     }
     case "jwt/login": {
       const { username, password } = parseLoginForm(await loginBody(request));
-      return json(await login(username, password, clientAddress(request.headers.get("x-forwarded-for"))));
+      return json(await login(username, password, clientAddress(forwardedClient(request.headers))));
     }
     case "jwt/logout-all": {
       const user = requireUser(request);

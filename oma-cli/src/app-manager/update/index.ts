@@ -13,7 +13,7 @@ import { lintCatalog } from '../catalog/lint';
 import { renderApp, syncAssets } from '../apps/render';
 import { ensureDeploymentId } from '../apps/deployments';
 import { compose, pull, up } from '../docker';
-import { hook, verifyApp } from '../apps/hooks';
+import { finishSetup, hook, verifyApp } from '../apps/hooks';
 import { backupBeforeChange, restoreData } from '../backup';
 import { renderRoutes, syncRoutes } from '../routing';
 import { planFor, mutate, type Operation } from '../core/operation';
@@ -86,6 +86,7 @@ export async function updateOne(ctx: Context, id: string, op: Operation) {
     await up(ctx, id);
     await hook(ctx, id, 'migrate', op);
     await hook(ctx, id, 'setup', op);
+    await finishSetup(ctx, id);
     await syncRoutes(ctx);
     await verifyApp(ctx, id, op);
     if (previous.desired_state === 'stopped') await compose(ctx, id, ['stop']);

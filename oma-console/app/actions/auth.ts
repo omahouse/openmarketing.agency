@@ -8,6 +8,7 @@ import { clearToken, getAccessToken, setToken } from "@/lib/session";
 import { passwordPolicyError } from "@/lib/password-policy";
 import { workspaceConfigured } from "@/lib/server/agent-workspace";
 import { captureServerEvent } from "@/lib/server/product-analytics";
+import { forwardedClient } from "@/lib/server/identity/login-throttle";
 
 /**
  * Authentication Server Actions.
@@ -28,7 +29,7 @@ export async function loginAction(
     return { error: "Enter both your email and password." };
   }
 
-  const result = await api.login(email, password, (await headers()).get("x-forwarded-for"));
+  const result = await api.login(email, password, forwardedClient(await headers()));
   if (!result.ok) {
     return { error: result.error.message };
   }
@@ -62,7 +63,7 @@ export async function registerAction(
     return { error: created.error.message };
   }
 
-  const signedIn = await api.login(created.data.email, password, (await headers()).get("x-forwarded-for"));
+  const signedIn = await api.login(created.data.email, password, forwardedClient(await headers()));
   if (!signedIn.ok) redirect("/login");
   await setToken(signedIn.data);
   void captureServerEvent("owner_registered", { source: "console" });

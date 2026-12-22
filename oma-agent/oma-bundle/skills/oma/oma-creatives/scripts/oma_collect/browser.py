@@ -105,7 +105,7 @@ SCROLL = "window.scrollBy(0, Math.round(innerHeight * 1.8)); document.documentEl
 
 def check_public(url: str) -> None:
     from tools.browser_url_policy import evaluate_url_safety, url_is_private
-    from tools.url_safety import is_safe_url
+    from utils.url_safety import is_safe_url
 
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:

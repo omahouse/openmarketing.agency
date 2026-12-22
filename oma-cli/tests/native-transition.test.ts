@@ -58,3 +58,26 @@ test('a fresh install never starts services', async () => {
   await nativeTransition(false, steps);
   expect(events).toEqual(['verify assets', 'snapshot fresh', 'configure candidate', 'commit pointer']);
 });
+
+for (const [interrupted, undone] of [
+  ['read prior services', []],
+  ['stop agent', ['resume agent']],
+  ['snapshot', ['restore state', 'resume agent']],
+  ['configure candidate', ['restore state', 'resume agent']],
+  ['start candidate agent', ['stop candidate', 'restore state', 'resume agent']],
+] as const) {
+  test(`an interrupt during "${interrupted}" undoes the upgrade before it reports`, async () => {
+    const abort = new AbortController(), { steps, events } = fixture();
+    const push = events.push.bind(events);
+    // The signal arrives while the step blocks, so its handler runs only after the step.
+    events.push = name => { if (name === interrupted) setImmediate(() => abort.abort()); return push(name); };
+    await expect(nativeTransition(true, steps, abort.signal)).rejects.toHaveProperty('name', 'AbortError');
+    expect(events.slice(events.indexOf(interrupted) + 1)).toEqual([...undone]);
+  });
+}
+
+test('an interrupt after the commit keeps the new release', async () => {
+  const abort = new AbortController(), { steps, events } = fixture();
+  await nativeTransition(true, { ...steps, commit: () => { steps.commit(); abort.abort(); } }, abort.signal);
+  expect(events.at(-1)).toBe('commit pointer');
+});

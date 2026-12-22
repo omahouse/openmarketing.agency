@@ -12,6 +12,7 @@ from hermes_cli import kanban_db
 from hermes_cli.config import atomic_config_replace, atomic_config_write
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns import instructions
+from hermes_cli.oma_campaigns.install import _install_lock
 from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_campaigns.sync import sync_campaign
 from hermes_cli.oma_workspace import campaign_instructions
@@ -365,15 +366,11 @@ def test_a_busy_campaign_or_stale_revision_saves_nothing(campaign):
     with pytest.raises(WorkspaceError) as stale:
         save(home, "Post weekly.", revision=instructions.revision_of(""))
     assert stale.value.status == 409
-    lock = home / "oma/campaigns/.install-lock"
-    lock.mkdir()
-    try:
+    with _install_lock(home / "oma/campaigns/demo/config.yaml"):
         with pytest.raises(WorkspaceError) as busy:
             save(home, "Post weekly.", revision=first["revision"])
         with pytest.raises(WorkspaceError) as busy_undo:
             change(home, "undo", 1)
-    finally:
-        lock.rmdir()
     assert busy.value.status == 409 and busy_undo.value.status == 409
     assert (home / "oma/campaigns/demo/instructions.md").read_text() == "Post daily."
     assert len(campaign_instructions.read(home / "oma", "demo")["versions"]) == 1

@@ -113,7 +113,7 @@ def valid_id(record_id):
 def parse_record(source, record_id=None):
     try:
         data = safe_load(source)
-    except (UnicodeError, YAMLError, RecursionError):
+    except (ValueError, YAMLError, RecursionError):  # ValueError: not UTF-8, or a date that doesn't exist.
         raise WorkspaceError(422, "This workspace record contains invalid YAML.") from None
     if not isinstance(data, dict) or not valid_id(data.get("id")):
         raise WorkspaceError(422, "This workspace record has an invalid ID.")
@@ -1077,7 +1077,7 @@ def campaign_configuration(source):
     }
 
 
-# Publishing settings saved with the mode: the campaigns command that saves each, and its values. Replies sent without
+# Publishing settings saved with the mode: the mode command's option for each, and its values. Replies sent without
 # review apply in approve mode only; a CAPTCHA either opens the live tab in Approvals or waits for one question at the end.
 _PUBLISHING = {"replies": ("replies", ("approve", "auto")), "captchas": ("captcha-directories", ("ask", "skip")),
                "badges": ("badge-directories", ("github", "owner", "skip"))}
@@ -1091,14 +1091,16 @@ def update_campaign_mode(root, campaign_id, update):
     with editable_record(root, "campaigns", campaign_id) as (record, source, _):
         if update["revision"] != sha256(source).hexdigest():
             raise WorkspaceError(409, "This campaign changed. Reload its settings and try again.")
-        command = [sys.executable, "-m", "hermes_cli.oma_campaigns", "mode", campaign_id, update["mode"]]
+        # One command, so the mode is never saved without the settings chosen with it.
+        command = [sys.executable, "-m", "hermes_cli.oma_campaigns", "mode", campaign_id, update["mode"],
+                   *(f"--{_PUBLISHING[name][0]}={update[name]}" for name in sorted(update.keys() & _PUBLISHING.keys()))]
         try:
             run_campaign_command(root, command, {})
-            for name in sorted(update.keys() & _PUBLISHING.keys()):
-                run_campaign_command(root, [sys.executable, "-m", "hermes_cli.oma_campaigns", _PUBLISHING[name][0],
-                                            campaign_id, update[name]], {})
         except subprocess.CalledProcessError:
-            raise WorkspaceError(412, "Could not change the campaign mode. Check that the campaign is stopped.") from None
+            if read_file(record)[0] == source:
+                raise WorkspaceError(412, "Could not change the campaign mode. Check that the campaign is stopped.") from None
+            # Saved, but the work that follows it failed: parking schedules or queuing listings again.
+            raise WorkspaceError(503, "Could not confirm the campaign mode. Reload its settings.") from None
         except subprocess.TimeoutExpired:
             raise WorkspaceError(503, "Could not confirm the campaign mode. Reload its settings.") from None
         return campaign_configuration(read_file(record)[0])
@@ -1405,7 +1407,7 @@ def load_standalone_models(root):
     try:
         with standalone_model_files(root) as files:
             return standalone_model_state(files)
-    except (OSError, WorkspaceError, UnicodeError, YAMLError, RecursionError):
+    except (OSError, WorkspaceError, ValueError, YAMLError, RecursionError):
         return None
 
 
@@ -1549,7 +1551,7 @@ def update_standalone_model(root, request):
             return {"revisions": revisions}
     except (FileNotFoundError, NotADirectoryError):
         raise WorkspaceError(404, "Both standalone agents must be installed before saving their models.") from None
-    except (UnicodeError, YAMLError, RecursionError):
+    except (ValueError, YAMLError, RecursionError):
         raise WorkspaceError(422, "An agent configuration contains invalid YAML.") from None
 
 
@@ -2554,27 +2556,32 @@ def workspace_task_detail(home, slug, task_id):
 def operate_workspace_task(conn, task, action, author):
     """The owner's Stop, Mark done and Archive buttons, through the board's own transitions."""
     from hermes_cli import kanban_db
+    from hermes_cli.oma_campaigns.completion import UNSENT_DELIVERY, archive_leaves_unsent, unsent_delivery
 
     task_id = task.id
     if action == "stop":
-        # Stop the worker, then park the card so the dispatcher doesn't start it again. An answer resumes it.
+        # Park the card, so the dispatcher doesn't start it again, and end its worker. An answer resumes it.
         if task.status not in {"running", "ready"}:
             raise WorkspaceError(409, "Only a running or ready task can be stopped.")
-        if task.status == "running":
-            kanban_db.reclaim_task(conn, task_id, reason=f"Stopped from the Console by {author}.")
-        if not kanban_db.block_task(conn, task_id, reason=f"Stopped from the Console by {author}. Tell it how to continue to resume."):
+        if not kanban_db.stop_task(conn, task_id, reason=f"Stopped from the Console by {author}. Tell it how to continue to resume."):
             raise WorkspaceError(409, "This task changed before it could be stopped. Refresh and check its status.")
     elif action == "complete":
         if task.status not in {"running", "ready", "blocked", "review", "todo"}:
             raise WorkspaceError(409, "This task can't be marked done from its current status.")
         if task.status == "todo":
             raise WorkspaceError(409, "This task still waits on other tasks. Finish or archive those first.")
+        if unsent_delivery(conn, task):
+            raise WorkspaceError(409, "This task sends an approved post or listing that hasn't gone out, and nothing "
+                                      "else would send it. To stop it, cancel it in Approvals, or tell the publisher "
+                                      "on this task not to send it.")
         try:
             done = kanban_db.complete_task(conn, task_id, result=f"Marked done from the Console by {author}.", force=True)
         except ValueError as error:
             raise WorkspaceError(409, "This task couldn't be marked done: " + str(error)[:300]) from None
         if not done:
             raise WorkspaceError(409, "This task still waits on other tasks, or it changed. Refresh and check its status.")
+    elif archive_leaves_unsent(conn, task):
+        raise WorkspaceError(409, f"This task can't be archived: {UNSENT_DELIVERY}")
     elif not kanban_db.archive_task(conn, task_id):
         raise WorkspaceError(409, "This task changed before it could be archived. Refresh and check its status.")
     updated = kanban_db.get_task(conn, task_id)

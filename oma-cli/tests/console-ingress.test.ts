@@ -75,7 +75,21 @@ test('file provider route requires the canonical Host and authenticates external
   expect(http.routers['oma-core-console-recovery']).toMatchObject({ rule: 'Host(`localhost`)', entryPoints: ['recovery'] });
   expect(http.middlewares['oma-core-console-peer']).toEqual({ ipAllowList: { sourceRange: ['192.0.2.1/32'] } });
   expect(http.middlewares['oma-core-console-origin']).toEqual({ headers: { customRequestHeaders: { Forwarded: '',
-    'X-Forwarded-Proto': 'https', 'X-Forwarded-Port': '444', 'X-Forwarded-Host': 'oma.example.test:444' } } });
+    'X-Forwarded-Proto': 'https', 'X-Forwarded-Port': '444', 'X-Forwarded-Host': 'oma.example.test:444', 'X-OMA-Recovery': '' } } });
+});
+
+test('only the loopback recovery route marks its requests; every public Console route removes the mark', () => {
+  for (const config of [
+    'console: {url: "https://oma.example.test:444"}\ningress: {mode: external, bindAddress: 0.0.0.0, trustedProxyIps: [192.0.2.1/32]}',
+    'console: {url: "https://oma.example.test"}\ningress: {mode: direct, acmeEmail: owner@example.test}',
+  ]) {
+    const { http } = consoleRoutes(planConsoleIngress(settings(config)), 'http://oma-console-backend:13000');
+    const mark = (router: any) => router.middlewares.flatMap((name: string) =>
+      [(http.middlewares as any)[name].headers?.customRequestHeaders?.['X-OMA-Recovery']]).filter((value: unknown) => value !== undefined);
+    expect(mark(http.routers['oma-core-console'])).toEqual(['']);
+    expect(mark(http.routers['oma-core-console-recovery'])).toEqual(['1']);
+    expect((http.routers['oma-core-console-recovery'] as any).entryPoints).toEqual(['recovery']);
+  }
 });
 
 test('the Unix relay reaches only the local Console and removes its private socket on shutdown', async () => {

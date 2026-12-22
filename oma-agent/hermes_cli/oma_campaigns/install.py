@@ -1,9 +1,10 @@
 """Provision campaigns using the existing campaign and agent records."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from functools import partial
 import logging
+import os
 import re
 import shutil
 import sqlite3
@@ -170,20 +171,51 @@ def configure(home: Path, campaign_id: str) -> dict:
         return {"id": campaign_id, "config_path": str(path)}
 
 
+def _take_install_lock(lock: Path) -> int | None:
+    """Create and lock the ``lock`` folder; the open descriptor, or None while another operation holds it."""
+    import fcntl  # OMA runs on Linux and macOS; this module still imports on Windows.
+
+    while True:
+        with suppress(FileExistsError):  # In use, or left by an operation that was killed.
+            lock.mkdir(mode=0o700)
+        try:
+            fd = os.open(lock, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except FileNotFoundError:
+            continue  # Its holder just finished and removed it.
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if os.path.samestat(os.fstat(fd), lock.lstat()):
+                return fd
+        except BlockingIOError:
+            os.close(fd)
+            return None
+        except FileNotFoundError:
+            pass  # Removed between opening and locking it: this lock guards nothing.
+        except BaseException:
+            os.close(fd)
+            raise
+        os.close(fd)
+
+
 @contextmanager
 def _install_lock(config_path: Path):
+    """Run one campaign operation at a time. The system frees the lock when its process ends, even if it is killed."""
     campaigns = config_path.parent.parent
     if not campaigns.is_dir():
         raise FileNotFoundError(f"Missing campaign config: {config_path}")
     lock = campaigns / ".install-lock"
-    try:
-        lock.mkdir(mode=0o700)
-    except FileExistsError:
-        raise ValueError(f"A campaign operation is running or was interrupted; inspect {lock}") from None
+    fd = _take_install_lock(lock)
+    if fd is None:
+        raise ValueError("Another campaign operation is running. Try again when it finishes.")
     try:
         yield
     finally:
-        lock.rmdir()
+        # Older versions read the folder itself as the lock, so it must not outlive the operation.
+        try:
+            with suppress(FileNotFoundError):
+                lock.rmdir()
+        finally:
+            os.close(fd)
 
 
 def _archived_tombstone(board: str) -> bool:

@@ -121,7 +121,8 @@ def parse_callback(data: str) -> Optional[tuple[str, str]]:
     return (match[1], match[2]) if match else None
 
 
-def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above: bool = False) -> OmaAlert:
+def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above: bool = False,
+                details_earlier: bool = False) -> OmaAlert:
     code = item_code(kind, item)
     link = url + item.path if url else ""
     if kind == "incident":
@@ -172,7 +173,8 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
         lines = ["📝 Not posted yet: this needs your OK again" if item.reason else "📝 A publication needs approval",
                  "", item.label, *(["", item.reason] if item.reason else [])]
         if details_above:
-            lines += ["", "Review the full draft and release time in the preceding message."]
+            where = "OMA's earlier message about it" if details_earlier else "the preceding message"
+            lines += ["", f"Review the full draft and release time in {where}."]
         elif item.preview:
             lines += ["", item.preview]
         if link:
@@ -185,7 +187,8 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
         )
     lines = ["⛔ A task is blocked", "", item.label]
     if details_above:
-        lines += ["", "See the preceding message for the blocker details and recent comments."]
+        where = "OMA's earlier message about it" if details_earlier else "the preceding message"
+        lines += ["", f"See {where} for the blocker details and recent comments."]
     elif item.reason:
         lines += ["", item.reason]
     if link:

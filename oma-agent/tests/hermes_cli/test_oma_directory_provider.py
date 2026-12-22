@@ -21,7 +21,7 @@ def _response(data):
 
 def _message(*, sender="Toolfound <workflows@toolfound.com>", recipient=EMAIL, timestamp=STARTED + 60,
              destination="toolfound.com", correlation="www.example.com", auth=True, token=TOKEN,
-             verification_path="/submit/verify", token_parameter="token", sender_domain="toolfound.com", link=None):
+             verification_path="/submit/verify", token_parameter="token", sender_domain="toolfound.com", link=None, results=None):
     link = link or f"https://{destination}{verification_path}?{token_parameter}={token}"
     body = f'<p>Verify {correlation}.</p><a href="{link}">Confirm</a>'
     return {
@@ -30,7 +30,7 @@ def _message(*, sender="Toolfound <workflows@toolfound.com>", recipient=EMAIL, t
             "mimeType": "multipart/alternative",
             "headers": [{"name": key, "value": value} for key, value in {
                 "From": sender, "To": recipient, "Subject": "Verify your Toolfound submission",
-                "Authentication-Results": f"mx.google.com; dmarc={'pass' if auth else 'fail'} header.from={sender_domain}",
+                "Authentication-Results": results or f"mx.google.com; dmarc={'pass' if auth else 'fail'} header.from={sender_domain}",
             }.items()],
             "parts": [{"mimeType": "text/html", "body": {"data": urlsafe_b64encode(body.encode()).decode().rstrip("=")}}],
         },
@@ -204,6 +204,9 @@ def test_verification_can_be_tied_to_submission_id_instead_of_product_url(tmp_pa
     [_message(sender="toolfound.com <attacker@example.com>")],
     [_message(recipient="other@example.com")],
     [_message(auth=False)],
+    # The sender wrote the passing result into their own quoted envelope address.
+    [_message(auth=False, results='mx.google.com; spf=pass smtp.mailfrom="x dmarc=pass header.from=toolfound.com "@evil.example; '
+                                  'dmarc=fail header.from=toolfound.com')],
     [_message(timestamp=STARTED - 1)],
     [_message(destination="toolfound.com@fake.example.com")],
     [_message(correlation="unrelated.example.net")],
