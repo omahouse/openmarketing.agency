@@ -93,7 +93,7 @@ def test_matching_can_scope_niche_and_limit_without_mutating_the_catalog():
     assert len(matches) == 2
     assert all(row["niche"] == "AI tools" for row in matches)
     assert match_directories(limit=0) == []
-    assert len(match_directories(limit=999)) == len(load_catalog()["directories"]), "no directory is out of reach"
+    assert len(match_directories(limit=999)) == len(load_catalog()["directories"])
 
     matches[0]["name"] = "Changed"
     load_catalog()["directories"].clear()
