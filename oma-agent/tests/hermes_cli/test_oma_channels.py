@@ -228,6 +228,23 @@ def test_routes_keep_advanced_rules_and_detect_concurrent_changes(home):
     assert [route.platform for route in load_gateway_config().profile_routes] == ["telegram", "discord"]
 
 
+def test_a_channel_save_is_applied_by_the_running_gateway_at_once(home, monkeypatch):
+    """Saving or toggling a channel asks the gateway to reconcile its platforms now, so the channel connects in
+    seconds instead of at the gateway's 30-second settings check. Route edits need no adapter rebuild."""
+    asked = []
+    monkeypatch.setattr(channels, "reconcile_running_gateway_platforms", lambda profile, gateway_home: asked.append(
+        (profile, gateway_home)) or {"applied": True})
+    token = "123456:" + "T" * 30
+    channels.update_channel_settings(home, _connection("telegram", botToken=token, allowedUsers="17"))
+    channels.update_channel_settings(home, {"kind": "enabled", "platform": "telegram", "enabled": False})
+    assert asked == [("default", home)] * 2
+    channels.update_channel_settings(home, _route("17", "ops"))
+    assert len(asked) == 2, "a route is read per message"
+    monkeypatch.setattr(channels, "reconcile_running_gateway_platforms", lambda *_args: None)
+    assert not channels.update_channel_settings(home, {"kind": "enabled", "platform": "telegram", "enabled": True})[
+        "connections"]["telegram"]["disabled"], "no gateway running: the save stands and a starting gateway reads it"
+
+
 def test_existing_route_layout_and_whatsapp_chat_aliases(home):
     config = home / "config.yaml"
     config.write_text(config.read_text() + """profile_routes:
@@ -399,6 +416,9 @@ def test_personal_whatsapp_pairing_uses_only_local_dashboard_and_redacts_link_da
 
         do_GET = do_POST = do_DELETE = handle_pairing
 
+    applied = []
+    monkeypatch.setattr(channels, "reconcile_running_gateway_platforms", lambda profile, gateway_home: applied.append(
+        (gateway_home, "reconcile-platforms")))
     with (HTTPServer(("127.0.0.1", 0), Dashboard) as dashboard,
           WorkspaceHTTPServer(("127.0.0.1", 0), home / "oma", key) as workspace):
         monkeypatch.setenv("HERMES_DASHBOARD_PORT", str(dashboard.server_port))
@@ -431,7 +451,9 @@ def test_personal_whatsapp_pairing_uses_only_local_dashboard_and_redacts_link_da
             assert all(len(row) == 29 and set(row) <= {"0", "1"} for row in result["qr"])
             assert all(secret not in json.dumps(result) for secret in (token, "qr-fixture", "private-account-name"))
             assert request({"action": "apply", "pairingId": pairing_id}) == (200, {"ok": True})
+            assert applied == [(home, "reconcile-platforms")], "the gateway starts WhatsApp at once"
             assert request({"action": "cancel", "pairingId": pairing_id}) == (200, {"ok": True})
+            assert len(applied) == 1
             assert calls == [
                 ("POST", base + "start", {"mode": "self-chat", "reset_session": False}, token),
                 ("GET", base + pairing_id, None, token),

@@ -224,7 +224,7 @@ export function WhatsAppPanel({ connection, toggle, busy, onCancel, onSaved }: {
       <div className="chn-body" hidden={guide}>
         {linked && <p className="chn-text">Your agent answers you in <strong>Message yourself</strong>. Send <strong>Hello</strong> there to test it.</p>}
         {connection.disabled && <p className="chn-text">Reconnect to resume messages. To remove the device from your WhatsApp account, open <strong>Linked devices</strong> on your phone.</p>}
-        {!linked && !connection.disabled && <p className="chn-status" role="status"><Spinner />The link is saved. WhatsApp connects within 30 seconds.</p>}
+        {!linked && !connection.disabled && <p className="chn-status" role="status"><Spinner />The link is saved. Connecting WhatsApp now.</p>}
       </div>
       <DialogGuide platform="whatsapp" open={guide} />
       <DialogFoot guide={guide} onGuide={() => setGuide(!guide)}>

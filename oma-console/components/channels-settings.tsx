@@ -107,8 +107,8 @@ function statusLine(platform: MessagingApp, status: string): ReactNode {
   switch (status) {
     case "Connected": return connectedLines[platform];
     case "Not connected": return channelLines[platform];
-    case "Connecting": return "Connecting now. This takes up to 30 seconds.";
-    case "Credentials saved": case "Link saved": return "Saved. It connects within 30 seconds.";
+    case "Connecting": return "Connecting now.";
+    case "Credentials saved": case "Link saved": return "Saved. Connecting now.";
     case "Gateway offline": return "Saved. It connects when the gateway starts.";
     case "Disconnected": case "Disconnecting": return "Turned off. Reconnect it to get messages and alerts here again.";
     case "Enable bot intents": return "Discord blocked the bot. Turn on its two intents, then reconnect.";
@@ -121,6 +121,29 @@ function statusLine(platform: MessagingApp, status: string): ReactNode {
 /** Whether the app's dialog connects it for the first time, or manages a saved one. */
 function isNew(connection: Connection | undefined) {
   return !connection || !(connection.configured || connection.disabled || connection.state);
+}
+
+/** Statuses the gateway is still moving out of; the page looks again until the channel settles. */
+const settling = new Set(["Connecting", "Credentials saved", "Link saved", "Disconnecting"]);
+const settleEvery = 2_000;
+const settleChecks = 15;
+
+/**
+ * The note after a save, from the status the agent answered with: the gateway applies a change at once and waits a
+ * few seconds for the channel to connect, so the save already says connected, still connecting, or what went wrong.
+ */
+export function savedToast(update: ManagedChannelUpdate, next: ChannelSettings): ChannelToast {
+  const name = channelNames[update.platform];
+  const status = channelStatus(next, update.platform);
+  if (status === "Gateway offline") return { title: `${name} saved`, detail: "It connects when the gateway starts." };
+  if (update.kind === "enabled" && !update.enabled) {
+    return { title: `${name} disconnected`, detail: status === "Disconnecting"
+      ? "Messages and alerts stop once the reply in progress finishes." : "Messages and alerts stopped." };
+  }
+  const title = status === "Connected" ? `${name} ${update.kind === "enabled" ? "reconnected" : "connected"}` : `${name} saved`;
+  if (status === "Connected") return { title, detail: testLines[update.platform] };
+  if (settling.has(status)) return { title, detail: <>Connecting now. {testLines[update.platform]}</> };
+  return { title, detail: statusLine(update.platform, status) };
 }
 
 function Mark({ platform, on, size }: { platform: MessagingApp; on: boolean; size?: number }) {
@@ -461,19 +484,26 @@ export function ChannelsSettings({ initial, initialError }: { initial?: ChannelS
       const next = payload as ChannelSettings;
       setSettings(next);
       if (!update && !quiet) setNotice("Channel status refreshed.");
-      return true;
+      return next;
     } catch {
       setError("Could not reach the agent workspace. Try again.");
-      return false;
+      return null;
     } finally {
       setBusy(false);
     }
   }, []);
 
-  /** Looks again once the gateway has had time to pick a change up. */
-  const recheck = useCallback(() => {
+  /** While a channel is still connecting or stopping, looks again every few seconds until it settles. */
+  const recheck = useCallback((platform: MessagingApp) => {
     clearTimeout(later.current);
-    later.current = setTimeout(() => void load(undefined, true), 31_000);
+    let tries = settleChecks;
+    const look = () => {
+      later.current = setTimeout(async () => {
+        const next = await load(undefined, true);
+        if (next && settling.has(channelStatus(next, platform)) && --tries > 0) look();
+      }, settleEvery);
+    };
+    look();
   }, [load]);
 
   function choose(platform: MessagingApp) {
@@ -484,19 +514,11 @@ export function ChannelsSettings({ initial, initialError }: { initial?: ChannelS
   }
 
   async function save(update: ManagedChannelUpdate) {
-    const done = await load(update);
-    if (!done) return false;
-    const name = channelNames[update.platform];
-    const gateway = settings?.gatewayRunning !== false;
+    const next = await load(update);
+    if (!next) return false;
     setOpen(undefined);
-    if (update.kind === "enabled") {
-      setToast(update.enabled
-        ? { title: `${name} reconnected`, detail: gateway ? "It connects within 30 seconds." : "It connects when the gateway starts." }
-        : { title: `${name} disconnected`, detail: "Messages and alerts stop within 30 seconds." });
-    } else {
-      setToast({ title: `${name} saved`, detail: gateway ? <>It connects within 30 seconds. {testLines[update.platform]}</> : "It connects when the gateway starts." });
-    }
-    recheck();
+    setToast(savedToast(update, next));
+    recheck(update.platform);
     return true;
   }
 
@@ -504,7 +526,7 @@ export function ChannelsSettings({ initial, initialError }: { initial?: ChannelS
     setOpen(undefined);
     setToast({ title: "WhatsApp connected", detail: testLines.whatsapp });
     void load(undefined, true);
-    recheck();
+    recheck("whatsapp");
   }
 
   const connected = settings ? apps.filter((platform) => channelStatus(settings, platform) === "Connected").length : 0;
