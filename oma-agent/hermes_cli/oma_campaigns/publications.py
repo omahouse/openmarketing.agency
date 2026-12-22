@@ -423,11 +423,12 @@ def list_publications(home: Path, campaign_id: str, *, before: int | None = None
             if listing := listing_state(item, attempt):
                 item["listing_state"] = listing
         state, hold, _reason = (states or {}).get(item["task_id"], (None, False, None))
-        held = item["status"] == "approved" and bool(item["scheduled_at"] and hold and state == "scheduled")
+        # A card its publisher parked for a later try has no publication hold, but waits for its time all the same.
+        held = item["status"] == "approved" and bool(item["scheduled_at"] and state == "scheduled")
         future_hold = held and _waiting(item["scheduled_at"])
         if held:
             item["schedule_editable"] = True
-        if future_hold:
+        if future_hold and hold:
             item["scheduled_hold"] = True
         if future_hold and (automatic_approval(config, item) or item["approval"]["source"] == "human"):
             item["can_post_now"] = True
@@ -586,9 +587,9 @@ def _calendar_campaign(home: Path, campaign_id: str, start: str, end: str,
     with_listing_states(home, campaign_id, views)
     items = [_calendar_item(campaign_id, config, view) for view in views]
     for item in items:
-        state, hold, _reason = (states or {}).get(item["task_id"], (None, False, None))
-        if item["status"] == "approved" and item["scheduled_at"] and hold and state == "scheduled":
-            # Only a release hold that has not started can move; the same rule as the Approvals queue.
+        state, _hold, _reason = (states or {}).get(item["task_id"], (None, False, None))
+        if item["status"] == "approved" and item["scheduled_at"] and state == "scheduled":
+            # Only one that waits for its time can move; the same rule as the Approvals queue.
             item["schedule_editable"] = True
     return items, len(rows) > _CALENDAR_LIMIT
 
@@ -1010,10 +1011,13 @@ def _store_schedule(conn: sqlite3.Connection, publication_id: str, scheduled_at:
 
 
 def _check_task_hold(board_conn: sqlite3.Connection, row: sqlite3.Row, publisher: str) -> None:
+    """The card waits for the release time and no run has it. A card held for a later try ran before, and one its
+    publisher parked itself has no publication hold: the board releases all of them by the same time
+    (``kanban_db._release_held_publications``), so the owner can change it for all of them."""
     held = board_conn.execute(
         "SELECT 1 FROM tasks WHERE id = ? AND assignee = ? AND created_by = 'oma-publications' "
-        "AND idempotency_key = ? AND status = 'scheduled' AND publication_hold = 1 "
-        "AND started_at IS NULL AND claim_lock IS NULL AND current_run_id IS NULL",
+        "AND idempotency_key = ? AND status = 'scheduled' "
+        "AND claim_lock IS NULL AND current_run_id IS NULL",
         (row["task_id"], publisher, f"oma-publication:{row['id']}:{row['revision']}"),
     ).fetchone()
     if not held:
