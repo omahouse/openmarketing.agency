@@ -1,9 +1,9 @@
 ---
 title: Connect OMA to AI clients (MCP)
-description: Use OMA from Claude Code, Claude Desktop, Cursor, Hermes and other MCP clients with an API key.
+description: Use OMA from Claude, ChatGPT, Claude Code, Cursor, Hermes and other MCP clients, by signing in or with an API key.
 ---
 
-OMA Console runs an MCP server. An AI client that speaks MCP, such as Claude Code, Claude Desktop, Cursor or Hermes, can connect to it and do what you do in the Console: read and steer campaigns, chat with OMA and wait for its reply, review approvals and publications, answer blocked tasks, read the calendar and plan posts on it, edit the brand and playbook, change settings, manage apps and run onboarding.
+OMA Console runs an MCP server. An AI client that speaks MCP, such as Claude, ChatGPT, Claude Code, Cursor or Hermes, can connect to it and do what you do in the Console: read and steer campaigns, chat with OMA and wait for its reply, review approvals and publications, answer blocked tasks, read the calendar and plan posts on it, edit the brand and playbook, change settings, manage apps and run onboarding.
 
 This page is about clients that connect **to** OMA. To give OMA's agents your own MCP servers, see [Add your own MCP servers](/docs/user/models-and-tools#add-your-own-mcp-servers).
 
@@ -16,7 +16,10 @@ The MCP server is at `/mcp` on your Console address:
 | `http://localhost:3000` (local install) | `http://localhost:3000/mcp` |
 | `https://oma.example.com` (public install) | `https://oma.example.com/mcp` |
 
-It uses the **Streamable HTTP** transport. It is stateless and answers `POST` requests only. Every request needs an OMA MCP API key in the `Authorization` header:
+It uses the **Streamable HTTP** transport. It is stateless and answers `POST` requests only. A client connects in one of two ways:
+
+- **Sign in (OAuth)**: give the client the URL only. It opens your Console, where you sign in and allow it. Claude, ChatGPT, Claude Code and Cursor can do this. See [Sign in from an app](#sign-in-from-an-app).
+- **API key**: the client sends a key you made in the `Authorization` header of every request. Use it for scripts and for clients that can't sign in.
 
 ```http
 Authorization: Bearer oma_mcp_...
@@ -39,7 +42,21 @@ The MCP server needs OMA 0.2.27 or later, and `oma mcp` needs CLI 0.2.13 or late
 - In the Console, open **Settings → AI clients** and select **Turn on**. Select **Turn off** to stop every client at once.
 - Or, in your installation directory, run `oma mcp enable`, `oma mcp disable` or `oma mcp status`. These need the Console running.
 
-Turning the server off keeps your keys. They work again when you turn it back on. To stop one client only, revoke its key instead.
+Turning the server off keeps your keys and connected apps. They work again when you turn it back on. To stop one client only, revoke its key or disconnect the app instead.
+
+## Sign in from an app
+
+1. Turn the MCP server on.
+2. In the app, add your endpoint, such as `https://oma.example.com/mcp`, as a custom connector or MCP server. Leave any client ID and secret empty.
+3. The app opens your Console. Sign in if it asks.
+4. Check which site or app is asking, then choose **Full access** or **Read only**. These are the same as a key's [scopes](#scopes).
+5. Select **Allow**. The Console sends you back to the app.
+
+Only allow a request you just started yourself. The page names the site the app belongs to. For an app on your own computer, such as Claude Code, it can't check which app is asking and says so.
+
+An app stays connected until you disconnect it, or until it hasn't been used for 90 days. To end it, open **Settings → AI clients** and select **Disconnect** next to it under **Connected apps**. It stops working at once.
+
+Signing in needs an HTTPS Console address, or `localhost` for an app on the same computer. On a plain `http://` address, use an API key. If you change your Console address, connect your apps again with the new one.
 
 ## Create a key
 
@@ -87,7 +104,19 @@ To rotate a key, create a new one, put it in the client, then revoke the old one
 
 In every example, replace `<YOUR_KEY>` with your key and `https://oma.example.com/mcp` with your endpoint.
 
+### Claude and ChatGPT
+
+Add a custom connector with your endpoint as its URL, then [sign in](#sign-in-from-an-app). In Claude this is under **Connectors** in the settings, and it works in Claude on the web, on the desktop and on your phone. They connect from their own servers, so your Console needs a [public HTTPS address](#reach-oma-from-another-computer).
+
 ### Claude Code
+
+To sign in, add the endpoint without a key, then run `/mcp` in Claude Code and authenticate `oma`:
+
+```sh
+claude mcp add --transport http oma https://oma.example.com/mcp
+```
+
+Or with a key:
 
 ```sh
 claude mcp add --transport http oma https://oma.example.com/mcp --header "Authorization: Bearer <YOUR_KEY>"
@@ -112,11 +141,13 @@ Add OMA to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` in a projec
 }
 ```
 
+To sign in instead, leave out `headers` and connect `oma` in Cursor's MCP settings.
+
 Other clients that read an `mcpServers` file with `url` and `headers` use the same shape.
 
-### Claude Desktop
+### Claude Desktop with a key
 
-Claude Desktop's config file starts local programs; it does not take a remote URL with a header. Use the [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) bridge, which needs Node.js. Open **Settings → Developer → Edit Config** and add:
+With a public HTTPS address, [add a connector](#claude-and-chatgpt) instead. For a Console on your own computer, use the config file. Claude Desktop's config file starts local programs; it does not take a remote URL with a header. Use the [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) bridge, which needs Node.js. Open **Settings → Developer → Edit Config** and add:
 
 ```json
 {
@@ -133,8 +164,6 @@ Claude Desktop's config file starts local programs; it does not take a remote UR
 ```
 
 The key sits in `env` so the space in `Bearer <key>` doesn't break the arguments. Restart Claude Desktop after you save. `mcp-remote` refuses plain `http://` addresses other than `localhost` unless you add `--allow-http`; prefer HTTPS instead.
-
-Connectors you add in Claude Desktop's or Claude.ai's **Connectors** settings need OAuth, which OMA doesn't support yet. See [Web connectors](#web-connectors).
 
 ### Hermes
 
@@ -168,15 +197,16 @@ Use HTTPS for remote clients. Over plain HTTP the key travels unencrypted, and a
 
 ### Web connectors
 
-Web apps such as Claude.ai and ChatGPT connect from their own servers, so they need your public HTTPS Console address. They also sign in with OAuth, which OMA doesn't support yet; it is planned. Until then, use a client that lets you set the `Authorization` header, such as Claude Code, Cursor or Hermes.
+Web apps such as Claude.ai and ChatGPT connect from their own servers, so they need your public HTTPS Console address. They [sign in](#sign-in-from-an-app), so you don't need a key.
 
 ## Security
 
 - **A full-access key acts as you.** It can do anything the Console owner can, including approve and publish posts. Treat it like your password. Use a read-only key when the client only needs to look.
 - **Revoke leaked keys.** If a key may have leaked, for example into a shared file or a repository, revoke it in **Settings → AI clients** and create a new one.
-- **A new password revokes every key.** When the owner's password is changed or reset, all keys stop working. Create new ones for your clients.
+- **A connected app acts as you too.** Disconnect the ones you stop using.
+- **A new password revokes every key and disconnects every app.** When the owner's password is changed or reset, all of them stop working. Create new keys and connect your apps again.
 - **Keep keys out of shared files.** Prefer environment variables or a client's secret store over config files you share or commit.
-- **Rate limit.** Each key can make 300 calls per minute. Above that, the server answers `429 Too Many Requests`; wait a minute and retry.
+- **Rate limit.** Each key or connected app can make 300 calls per minute. Above that, the server answers `429 Too Many Requests`; wait a minute and retry.
 - **Browsers on other sites are blocked.** A request a browser sends from a web page on another site gets `403 Forbidden`. Only pages on your Console's own address or on `localhost` may call the endpoint from a browser. Desktop and command-line clients don't send a browser origin, so they aren't affected.
 
 ### Secrets stay out of chat
@@ -210,10 +240,12 @@ Passwords OMA has saved are never shown in the client; read them in the Console.
 
 | Response | Meaning | What to do |
 | --- | --- | --- |
-| `401 Unauthorized` | The key is missing, malformed, expired or revoked. | Check the header is `Authorization: Bearer <key>` with the whole key. Create a new key if it expired or was revoked. |
+| `401 Unauthorized` | The key is missing, malformed, expired or revoked, or the app was disconnected. | Check the header is `Authorization: Bearer <key>` with the whole key. Create a new key if it expired or was revoked. For an app, connect it again. |
+| The app can't start signing in | The MCP server is off, or the Console address is plain HTTP. | Turn the server on, and use an HTTPS address. |
+| "This app can't connect" in the Console | The app sent a request OMA can't accept. The page gives the reason. | Remove the connection in the app and add it again. |
 | `403 Forbidden` and "turned off" | The MCP server is off. | Turn it on in **Settings → AI clients** or with `oma mcp enable`. |
 | `403 Forbidden` | The request came from a browser page on another site. | Connect from an MCP client, not a web page. |
 | `405 Method Not Allowed` | The client sent `GET` or `DELETE`, or uses the old SSE transport. | Choose the Streamable HTTP transport. |
 | `429 Too Many Requests` | The key made more than 300 calls in a minute. | Wait a minute. Slow the client down. |
 | Connection refused or timed out | The client can't reach the Console. | Check `oma status`. From another computer, use the public HTTPS address, not `localhost`. |
-| Only read tools appear | The key is read-only. | Create a full-access key. |
+| Only read tools appear | The key or connected app is read-only. | Create a full-access key, or connect the app again with **Full access**. |
