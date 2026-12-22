@@ -1,8 +1,10 @@
 """A campaign's planned posts: the next 3 days only, planned a day before they go live, then replaced by a draft."""
 
 from datetime import UTC, datetime
+from http.client import HTTPConnection
 import io
 import json
+from threading import Thread
 
 import pytest
 
@@ -15,6 +17,7 @@ from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_workspace import planned_posts as workspace
 from hermes_cli.oma_workspace.calendar import publication_calendar
 from hermes_cli.oma_workspace.errors import WorkspaceError
+from hermes_cli.oma_workspace.server import WorkspaceHTTPServer
 from tests.oma_campaign_fixtures import bundle
 
 LEAD, WRITER = "demo__orchestrator", "demo__worker"
@@ -185,19 +188,52 @@ def test_the_saved_draft_takes_the_planned_posts_place(home):
         planned_posts.remove_planned(home, "demo", item["id"], 2, "Late")
 
 
+def owner(home, request, planned_id=None, action=None):
+    return workspace.save(home / "oma", "demo", planned_id, action, request)
+
+
 def test_the_team_lead_keeps_the_time_the_owner_chose(home):
     [item] = add(home, post("2035-01-03T09:00:00+05:45"))
-    moved = workspace.move(home / "oma", "demo", item["id"], {"version": 1, "go_live_at": "2035-01-10T04:00:00Z"})
+    moved = owner(home, {"version": 1, "go_live_at": "2035-01-10T04:00:00Z"}, item["id"], "update")
     assert (moved["version"], moved["plan_at"]) == (2, "2035-01-09T04:00:00+00:00")  # past the window: the owner may
     for bad, status in (({"version": 1, "go_live_at": "2035-01-11T04:00:00Z"}, 409),
-                        ({"version": 2, "go_live_at": "2034-01-11T04:00:00Z"}, 422), ({"version": 2}, 422)):
+                        ({"version": 2, "go_live_at": "2034-01-11T04:00:00Z"}, 422), ({"version": 2}, 422),
+                        ({"version": 2, "plan_at": "2035-01-02T04:00:00Z"}, 422)):
         with pytest.raises(WorkspaceError) as caught:
-            workspace.move(home / "oma", "demo", item["id"], bad)
+            owner(home, bad, item["id"], "update")
         assert caught.value.status == status
     with pytest.raises(PublicationError, match="The owner chose"):
         planned_posts.update_planned(home, "demo", item["id"], 2, {"go_live_at": "2035-01-03T09:00:00+05:45"})
     kept = planned_posts.update_planned(home, "demo", item["id"], 2, {"topic": "Pricing"})
     assert kept["owner_time"] and kept["go_live_at"] == "2035-01-10T09:45+05:45"
+
+
+def test_the_owner_plans_a_post_on_any_day_and_removes_it(home):
+    given = post("2035-01-15T04:00:00Z", topic="Launch recap")
+    added = owner(home, given)
+    assert (added["version"], added["plan_at"], added["topic"]) == (1, "2035-01-14T04:00:00+00:00", "Launch recap")
+    assert list(shown(home)) == [added["id"]] and planned_posts.list_planned(home, "demo")["posts"][0]["owner_time"]
+    for bad, status in ((given, 409), (post("2034-01-15T04:00:00Z"), 422), ({"platform": "x"}, 422), ([], 422)):
+        with pytest.raises(WorkspaceError) as caught:
+            owner(home, bad)  # sending the same post again plans it once
+        assert caught.value.status == status
+    owner(home, {"version": 1, "reason": "Too early"}, added["id"], "remove")
+    listed = planned_posts.list_planned(home, "demo")
+    assert listed["posts"] == [] and [entry["removed_reason"] for entry in listed["removed"]] == [
+        "The owner removed it: Too early"]
+
+
+def test_once_oma_makes_a_post_the_owner_can_only_move_or_remove_it(home):
+    added = owner(home, post("2035-01-02T08:00:00+05:45"))
+    changed = owner(home, {"version": 1, "topic": "Pricing"}, added["id"], "update")
+    assert "topic: Pricing" in tick(home).body
+    with pytest.raises(WorkspaceError, match="already making this post") as caught:
+        owner(home, {"version": changed["version"], "topic": "Hiring"}, added["id"], "update")
+    assert caught.value.status == 409
+    moved = owner(home, {"version": 2, "go_live_at": "2035-01-02T10:00:00+05:45"}, added["id"], "update")
+    owner(home, {"version": moved["version"]}, added["id"], "remove")
+    with pytest.raises(PublicationError, match="The owner removed it"):
+        save(home, "2035-01-02T10:00:00+05:45", added["id"])
 
 
 def test_a_missed_post_leaves_the_calendar_and_is_planned_again_once_moved(home, clock):
@@ -240,6 +276,27 @@ def test_only_the_team_lead_plans_from_the_command_line(home, bundle, monkeypatc
     assert code == 0 and removed["status"] == "removed"
 
 
-def test_the_workspace_serves_the_owners_move():
-    assert workspace.route(f"/workspace/campaigns/demo/planned-posts/{'a' * 32}/move")
-    assert workspace.route("/workspace/campaigns/demo/planned-posts/nope/move") is None
+def test_the_workspace_server_saves_the_owners_changes(home):
+    key, base = "a" * 64, "/workspace/campaigns/demo/planned-posts"
+    server = WorkspaceHTTPServer(("127.0.0.1", 0), home / "oma", key)
+    Thread(target=server.serve_forever, daemon=True).start()
+
+    def send(path, body):
+        conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+        conn.request("POST", path, json.dumps(body), {"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+        response = conn.getresponse()
+        return response.status, json.loads(response.read())
+
+    try:
+        status, added = send(base, post("2035-01-15T04:00:00Z"))
+        assert status == 200 and list(shown(home)) == [added["id"]]
+        status, changed = send(f"{base}/{added['id']}/update", {"version": 1, "topic": "Pricing"})
+        assert status == 200 and (changed["version"], changed["topic"]) == (2, "Pricing")
+        status, stale = send(f"{base}/{added['id']}/remove", {"version": 1})
+        assert status == 409 and "Read it again" in stale["message"]
+        assert send(f"{base}/{added['id']}/remove", {"version": 2})[0] == 200 and shown(home) == {}
+        assert send(f"{base}/nope/update", {"version": 1})[0] == 404
+        assert send("/workspace/campaigns/other/planned-posts", post("2035-01-15T04:00:00Z"))[0] == 404
+    finally:
+        server.shutdown()
+        server.server_close()

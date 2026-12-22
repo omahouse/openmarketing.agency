@@ -37,6 +37,7 @@ SKILL = "oma-campaign-planning"
 WINDOW_DAYS = 3
 # Content is made right after planning, so planning runs this long before a post goes live.
 LEAD = timedelta(days=1)
+OWNER_REMOVED = "The owner removed it"
 KINDS = ("post", "pull-request", "profile-update")
 # The day's first campaign review ends with this (cron.scheduler_oma), so the window is filled as it moves on.
 PLAN_STEP = (
@@ -49,6 +50,7 @@ _MAX_INPUT = 32 * 1024
 _MISSED_FOR = timedelta(days=7)
 _CALENDAR_LIMIT = 500
 _FIELDS = frozenset({"go_live_at", "plan_at", "platform", "kind", "account", "deliverable", "topic", "note"})
+_OWNER_FIELDS = _FIELDS - {"plan_at", "deliverable"}
 _PLATFORM = re.compile(r"[a-z0-9]+(?:[-_][a-z0-9]+)*")
 _ID = re.compile(r"[a-f0-9]{32}")
 _TEXT_LIMITS = {"deliverable": 64, "topic": 200, "note": 1000}
@@ -172,9 +174,13 @@ def _plan_time(go_live: datetime, given: object, now: datetime) -> str:
     return max(at, now).isoformat()
 
 
-def _check_window(go_live: datetime, now: datetime, zone: ZoneInfo) -> None:
+def _check_future(go_live: datetime, now: datetime) -> None:
     if go_live <= now:
         raise PublicationError(422, "go_live_at is in the past. Choose a future time.")
+
+
+def _check_window(go_live: datetime, now: datetime, zone: ZoneInfo) -> None:
+    _check_future(go_live, now)
     end = _window_end(now, zone)
     if go_live > end:
         raise PublicationError(422, f"go_live_at is too far ahead: plan only the next {WINDOW_DAYS} days, through "
@@ -199,10 +205,10 @@ def _account(value: object) -> str | None:
     return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 
-def _fields(value: object) -> dict:
+def _fields(value: object, known: frozenset[str] = _FIELDS) -> dict:
     if not isinstance(value, dict) or not value:
         raise PublicationError(422, "Give each planned post as a JSON object.")
-    if unknown := sorted(set(value) - _FIELDS):
+    if unknown := sorted(set(value) - known):
         raise PublicationError(422, f"Unknown planned post fields: {', '.join(unknown)}.")
     return value
 
@@ -241,33 +247,44 @@ def _check_deliverable(home: Path, config: dict, deliverable: object) -> None:
         raise PublicationError(422, problem)
 
 
+def _new(home: Path, config: dict, given: dict, now: datetime, *, by_owner: bool) -> dict:
+    """The checked row of a planned post to add. Only the team lead is held to the window."""
+    if missing := [name for name in ("go_live_at", "platform") if given.get(name) is None]:
+        raise PublicationError(422, f"Each planned post needs {' and '.join(missing)}.")
+    go_live = _instant(given["go_live_at"], "go_live_at")
+    if by_owner:
+        _check_future(go_live, now)
+    else:
+        _check_window(go_live, now, _zone(home))
+    place = {"kind": "post", "account": None, "deliverable": None, "topic": None, "note": None, **_place(given)}
+    _check_deliverable(home, config, place["deliverable"])
+    return {"id": uuid4().hex, "go_live_at": go_live.isoformat(), "plan_at": _plan_time(go_live, given.get("plan_at"), now),
+            **place, "owner_time": int(by_owner), "created_at": now.isoformat(), "updated_at": now.isoformat()}
+
+
+def _insert(conn: sqlite3.Connection, record: dict) -> sqlite3.Row:
+    conn.execute(f"INSERT INTO planned_posts ({', '.join(record)}) VALUES ({', '.join('?' * len(record))})",
+                 tuple(record.values()))
+    row = _row(conn, record["id"])
+    _check_clash(conn, row)
+    return row
+
+
 def add_planned(home: Path, campaign_id: str, revision: str, posts: object) -> dict:
     """Reserve every post in *posts*, or none, if nothing changed since *revision* was read."""
     if not isinstance(posts, list) or not 1 <= len(posts) <= _MAX_ADDED:
         raise PublicationError(422, f"Give a JSON array of 1 to {_MAX_ADDED} planned posts.")
     directory, config = pub._campaign(home, campaign_id)
-    zone, now = _zone(home), _now()
-    added = []
-    for given in map(_fields, posts):
-        if missing := [name for name in ("go_live_at", "platform") if name not in given]:
-            raise PublicationError(422, f"Each planned post needs {' and '.join(missing)}.")
-        go_live = _instant(given["go_live_at"], "go_live_at")
-        _check_window(go_live, now, zone)
-        place = {"kind": "post", "account": None, "deliverable": None, "topic": None, "note": None, **_place(given)}
-        _check_deliverable(home, config, place["deliverable"])
-        added.append({"id": uuid4().hex, "go_live_at": go_live.isoformat(),
-                      "plan_at": _plan_time(go_live, given.get("plan_at"), now), **place,
-                      "created_at": now.isoformat(), "updated_at": now.isoformat()})
+    now = _now()
+    added = [_new(home, config, _fields(given), now, by_owner=False) for given in posts]
     with connect_campaign_data(directory, write=True) as conn:
         conn.execute(_TABLE)
         if revision != _revision(_rows(conn, f"{_OPEN} AND go_live_at > ?", now.isoformat())):
             raise PublicationError(409, "The planned posts changed since you read them. Read them again with "
                                         "planned-posts, then add only what is still missing.")
         for record in added:
-            conn.execute(f"INSERT INTO planned_posts ({', '.join(record)}) VALUES ({', '.join('?' * len(record))})",
-                         tuple(record.values()))
-            _check_clash(conn, _row(conn, record["id"]))
-        return _listing(conn, campaign_id, now, zone)
+            _insert(conn, record)
+        return _listing(conn, campaign_id, now, _zone(home))
 
 
 def _open_row(conn: sqlite3.Connection, planned_id: str, version: object) -> sqlite3.Row:
@@ -325,18 +342,51 @@ def remove_planned(home: Path, campaign_id: str, planned_id: str, version: int, 
         return _view(_change(conn, row, {"removed_at": now.isoformat(), "removed_reason": reason.strip()}, now), now, zone)
 
 
-def move_by_owner(home: Path, campaign_id: str, planned_id: str, version: int, go_live_at: object) -> dict:
-    """The owner picks another time on the calendar, on any future day; the team lead keeps it."""
-    directory, _config = pub._campaign(home, campaign_id)
-    go_live, now = _instant(go_live_at, "go_live_at"), _now()
-    if go_live <= now:
-        raise PublicationError(422, "Choose a future time.")
+def add_by_owner(home: Path, campaign_id: str, post: object) -> dict:
+    """The owner plans a post, on any future day; the team lead keeps its time."""
+    directory, config = pub._campaign(home, campaign_id)
+    now = _now()
+    record = _new(home, config, _fields(post, _OWNER_FIELDS), now, by_owner=True)
     with connect_campaign_data(directory, write=True) as conn:
-        row = _open_row(conn, planned_id, version)
-        if datetime.fromisoformat(row["go_live_at"]) <= now:
-            raise PublicationError(409, "This planned post's time has passed.")
+        conn.execute(_TABLE)
+        return _calendar_view(campaign_id, None, _insert(conn, record))
+
+
+def _owner_row(conn: sqlite3.Connection, planned_id: str, version: object, now: datetime) -> sqlite3.Row:
+    row = _open_row(conn, planned_id, version)
+    if _status(row, now) == "missed":
+        raise PublicationError(409, "This planned post's time has passed.")
+    return row
+
+
+def update_by_owner(home: Path, campaign_id: str, planned_id: str, version: object, change: object) -> dict:
+    """The owner changes a planned post. A new time may be on any future day, and the team lead keeps it."""
+    directory, _config = pub._campaign(home, campaign_id)
+    given, now = _fields(change, _OWNER_FIELDS), _now()
+    changes = _place(given)
+    if "go_live_at" in given:
+        go_live = _instant(given["go_live_at"], "go_live_at")
+        _check_future(go_live, now)
+        changes |= {"go_live_at": go_live.isoformat(), "plan_at": _plan_time(go_live, None, now), "owner_time": 1}
+    with connect_campaign_data(directory, write=True) as conn:
+        row = _owner_row(conn, planned_id, version, now)
+        # Its content is being made from what the card said, so another topic or place would be ignored.
+        if row["task_id"] and set(given) != {"go_live_at"}:
+            raise PublicationError(409, "OMA is already making this post, so only its time can change. Edit the draft "
+                                        "when it is ready, or remove this post and plan another.")
+        return _calendar_view(campaign_id, None, _change(conn, row, changes, now))
+
+
+def remove_by_owner(home: Path, campaign_id: str, planned_id: str, version: object, reason: object) -> dict:
+    """The owner takes a planned post off the calendar; the team lead reads that they did, and why."""
+    if reason is not None and (not isinstance(reason, str) or len(reason) > 300):
+        raise PublicationError(422, "Say why in at most 300 characters.")
+    directory, _config = pub._campaign(home, campaign_id)
+    why, now = (reason or "").strip(), _now()
+    with connect_campaign_data(directory, write=True) as conn:
+        row = _owner_row(conn, planned_id, version, now)
         return _calendar_view(campaign_id, None, _change(conn, row, {
-            "go_live_at": go_live.isoformat(), "plan_at": _plan_time(go_live, None, now), "owner_time": 1}, now))
+            "removed_at": now.isoformat(), "removed_reason": f"{OWNER_REMOVED}: {why}" if why else f"{OWNER_REMOVED}."}, now))
 
 
 def take(conn: sqlite3.Connection, planned_id: str, publication_id: str, draft: dict, scheduled_at: str) -> None:

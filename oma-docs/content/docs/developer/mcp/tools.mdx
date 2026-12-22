@@ -3,7 +3,7 @@ title: MCP tool reference
 description: Every tool OMA's MCP server offers, grouped by Console area, with its access level, inputs and widget.
 ---
 
-OMA's MCP server offers 175 tools: 76 read tools that every key can call, and 99 write tools that need a full-access key (`oma:write`). A read-only key never sees the write tools, because the server registers only the tools a key's scopes allow.
+OMA's MCP server offers 178 tools: 76 read tools that every key can call, and 102 write tools that need a full-access key (`oma:write`). A read-only key never sees the write tools, because the server registers only the tools a key's scopes allow.
 
 The descriptions below are the first sentence of each tool's `description` in `oma-console/lib/server/mcp/tools/`. The full description is what MCP clients see, and it also says which ids the tool needs and where to find them. `tests/mcp-docs.test.ts` fails when a tool is added, renamed or removed without updating this page.
 
@@ -92,7 +92,7 @@ Create, read, plan, configure, deploy and run campaigns, their tools, their test
 
 ## Approvals, publications and tasks
 
-The approval queue, publications and their schedule, Kanban tasks, the asset library and directory listing accounts. 36 tools, in `tools/approvals.ts`.
+The approval queue, publications and their schedule, Kanban tasks, the asset library and directory listing accounts. 39 tools, in `tools/approvals.ts`.
 
 | Tool | Access | What it does |
 | --- | --- | --- |
@@ -100,12 +100,15 @@ The approval queue, publications and their schedule, Kanban tasks, the asset lib
 | `read_publication` | Read | One publication in full, as its approval link and its draft editor show it: the exact words, media, target, account options, schedule, delivery state and what it waits on, plus the agent that wrote it. Inputs: `campaign_id`, `publication_id`. Widget: [publication](/docs/developer/mcp/apps#publication). |
 | `read_blocked_task` | Read | One Kanban task that is blocked on the owner, as its Approvals card shows it: the question in plain words, the options and form questions it offers, the open `block.event` an answer must match, its thread and linked previews. Inputs: `board`, `task_id`. |
 | `list_saved_publications` | Read | A campaign's saved publications as oma-agent stores them (every status, newest first), one page at a time. Inputs: `campaign_id`, `before?`. |
-| `read_publication_calendar` | Read | Every campaign's saved publications by when each goes (or went) live, as Console's Calendar shows them, plus open ones with no time yet (`basis`: scheduled, published, unscheduled or blocked). Inputs: `start?`, `end?`, `week?`, `campaign?`. Widget: [calendar](/docs/developer/mcp/apps#calendar). |
+| `read_publication_calendar` | Read | Every campaign's saved publications by when each goes (or went) live, as Console's Calendar shows them, plus open ones with no time yet (`basis`: scheduled, published, unscheduled or blocked), and the planned posts with no content yet (`planned`). Inputs: `start?`, `end?`, `week?`, `campaign?`. Widget: [calendar](/docs/developer/mcp/apps#calendar). |
 | `approve_publication` | Write, destructive, open world | Approve a draft waiting for approval at the exact revision you reviewed; OMA's publisher then sends it to the network at its release time (or at once when it has none). Inputs: `campaign_id`, `publication_id`, `revision`, `schedule_version?`, `account_id?`. |
 | `post_publication_now` | Write, destructive, open world | Approve (if pending) and send a publication to its network right away instead of at its release time. Inputs: `campaign_id`, `publication_id`, `revision`, `schedule_version`, `status`. |
 | `edit_publication` | Write | Change a draft's words (and title, where the platform has one) without approving it. Inputs: `campaign_id`, `publication_id`, `revision`, `text`, `title?`. |
 | `edit_and_approve_publication` | Write, destructive, open world | Save new words for a draft and approve exactly that edit in one step, as Console's "Save and approve" does; the publisher then sends it to the network. Inputs: `campaign_id`, `publication_id`, `revision`, `text`, `title?`, `account_id?`. |
-| `schedule_publication` | Write | Move a publication's release time (a draft, one waiting for approval, or an approved one not yet going out; only where `scheduleEditable` is true). Inputs: `campaign_id`, `publication_id`, `revision`, `schedule_version`, `status`, `scheduled_at`. |
+| `schedule_publication` | Write | Move a publication's release time (a draft, one waiting for approval, or an approved one not yet going out; only where `scheduleEditable` is true), or a planned post's time (status `planned`). Inputs: `campaign_id`, `publication_id`, `revision`, `schedule_version`, `status`, `scheduled_at`. |
+| `add_planned_post` | Write | Plan a post for a campaign: a place on the calendar with no content yet. Inputs: `campaign_id`, `go_live_at`, `platform`, `kind?`, `account?`, `topic?`, `note?`. |
+| `update_planned_post` | Write | Change a planned post's time, topic, note, platform or account; give only what changes. Inputs: `campaign_id`, `planned_id`, `version`, `go_live_at?`, `platform?`, `account?`, `topic?`, `note?`. |
+| `remove_planned_post` | Write, destructive | Take a planned post off the calendar, so it isn't made and the campaign's team doesn't plan it again. Inputs: `campaign_id`, `planned_id`, `version`, `reason?`. |
 | `skip_publication` | Write, destructive | Turn down a draft waiting for approval so it never goes out, optionally saying why so OMA's team learns, and optionally asking the team to make a better one (`remake`, only with a reason). Inputs: `campaign_id`, `publication_id`, `revision`, `why?`, `note?`, `remake?`. |
 | `delete_publication` | Write, destructive | The reviewer's no: delete a publication so it never goes out (only before the publisher claims it). Inputs: `campaign_id`, `publication_id`, `revision`, `reason?`. |
 | `restore_publication` | Write | Put back a publication the owner skipped, deleted or cancelled (from History); it waits for approval again. Inputs: `campaign_id`, `publication_id`. |

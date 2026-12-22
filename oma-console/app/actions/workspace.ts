@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireUser } from "@/lib/dal";
-import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, movePlannedPost, postCampaignPublicationNow, restoreCampaignPublication, retryCampaignPublication, skipCampaignPublication, unapproveCampaignPublication } from "@/lib/server/agent-publications";
+import { answerCampaignPublication, answerListingAccount, approveCampaignPublication, deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, changeCampaignPublicationSchedule, markCampaignPublicationPosted, postCampaignPublicationNow, restoreCampaignPublication, retryCampaignPublication, skipCampaignPublication, unapproveCampaignPublication, updatePlannedPost } from "@/lib/server/agent-publications";
 import { skippedLine } from "@/lib/skip-reasons";
 import type { ComposioSignIn } from "@/lib/campaign-tools-view";
 import { completeAgentSetup, needsAgentSetup, requireAgentSetup } from "@/lib/server/agent-setup";
@@ -266,7 +266,7 @@ export async function updateCampaignPublicationAction(
     schedule_version: publicationVersion(form.get("schedule_version")), status: form.get("status") };
   try {
     if (operation === "schedule" && form.get("status") === "planned") {
-      await movePlannedPost(campaignId, publicationId, { version: reviewed.schedule_version, go_live_at: form.get("scheduled_at") });
+      await updatePlannedPost(campaignId, publicationId, reviewed.schedule_version ?? 0, { go_live_at: String(form.get("scheduled_at")) });
       return { message: "Time saved. OMA plans it a day before it goes live." };
     }
     if (operation === "schedule") {

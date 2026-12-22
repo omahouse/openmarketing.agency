@@ -16,10 +16,11 @@ import { skippedLine, skipReasonKeys } from "../../../skip-reasons";
 import { groupTasks, maxTaskComment, selectTaskBoard, taskComment, taskStatusLabel } from "../../../tasks";
 import { actInLiveBrowser, liveBrowserAction, readLiveBrowser } from "../../agent-live-browser";
 import {
-  answerCampaignPublication, answerListingAccount, approveCampaignPublication, changeCampaignPublicationSchedule, movePlannedPost,
+  addPlannedPost, answerCampaignPublication, answerListingAccount, approveCampaignPublication, changeCampaignPublicationSchedule,
   deleteCampaignPublication, dropCampaignPublication, editCampaignPublication, finishCampaignPersonStep, loadPublicationCalendar,
   markCampaignPublicationPosted, postCampaignPublicationNow, readCampaignPublication, readListingAccount,
-  restoreCampaignPublication, retryCampaignPublication, skipCampaignPublication, unapproveCampaignPublication,
+  removePlannedPost, restoreCampaignPublication, retryCampaignPublication, skipCampaignPublication, unapproveCampaignPublication,
+  updatePlannedPost,
   type CampaignPublication,
 } from "../../agent-publications";
 import { listWorkspacePublications, loadAgentWorkspace, publicationRevision, WorkspaceRequestError } from "../../agent-workspace";
@@ -257,8 +258,9 @@ const readCalendar = defineTool({
   description: "Every campaign's saved publications by when each goes (or went) live, as Console's Calendar shows them, plus "
     + "open ones with no time yet (`basis`: scheduled, published, unscheduled or blocked). Give `start`/`end` (at most 62 "
     + "days apart) or a `week`; omit both for this week. Each item has the `campaignId`, `id`, `revision` and "
-    + "`scheduleVersion` that schedule_publication and the other publication tools need. `planned` lists the posts a "
-    + "campaign planned but has not made yet; only schedule_publication takes those, with status `planned`.",
+    + "`scheduleVersion` that schedule_publication and the other publication tools need. `planned` lists the posts "
+    + "planned but not made yet (OMA starts each one's content at `planAt`): change them with update_planned_post and "
+    + "remove_planned_post, and plan more with add_planned_post.",
   access: "read",
   input: {
     start: z.string().optional().describe("Range start, ISO-8601 with offset, e.g. 2026-12-21T00:00:00Z. Needs `end`."),
@@ -399,9 +401,7 @@ const schedulePublication = defineTool({
   covers: [publicationAction],
   run: (input, context) => publicationChange(context, async () => {
     if (input.status === "planned") {
-      const moved = await movePlannedPost(input.campaign_id, input.publication_id, {
-        version: input.schedule_version, go_live_at: input.scheduled_at,
-      });
+      const moved = await updatePlannedPost(input.campaign_id, input.publication_id, input.schedule_version, { go_live_at: input.scheduled_at });
       return { message: "Time saved. OMA plans it a day before it goes live.",
         publication: { id: moved.id, status: "planned", scheduled_at: moved.go_live_at, schedule_version: moved.version } };
     }
@@ -409,6 +409,78 @@ const schedulePublication = defineTool({
       revision: input.revision, schedule_version: input.schedule_version, status: input.status, scheduled_at: input.scheduled_at,
     });
     return { message: "Release time saved.", publication: brief(updated) };
+  }),
+});
+
+const calendarPage = "page:app/(console)/(workspace)/calendar/page.tsx";
+const plannedId = z.string().regex(/^[a-f0-9]{32}$/).describe("Planned post id: an `id` in read_publication_calendar's `planned` list.");
+const plannedVersion = z.number().int().positive()
+  .describe("Its `scheduleVersion` in that list, or the `version` the last change returned. A stale one is refused.");
+const plannedPlatform = z.string().max(64).regex(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/).describe("The platform's id, such as linkedin, x or wordpress.");
+const plannedTime = z.string().describe("When it goes live, on any future day: ISO-8601 with offset, e.g. 2026-12-24T09:30:00+05:45.");
+const plannedAccount = z.object({ id: z.string().min(1).max(256), name: z.string().min(1).max(256).optional() });
+const plannedTopic = z.string().min(1).max(200);
+const plannedNote = z.string().min(1).max(1000);
+
+const addPlannedPostTool = defineTool({
+  name: "add_planned_post",
+  title: "Add planned post",
+  description: "Plan a post for a campaign: a place on the calendar with no content yet. OMA makes its content a day before it "
+    + "goes live (at once when less is left; not while the campaign is paused or in Control mode), and the draft then follows "
+    + "the campaign's approval mode. Leave `topic` out to let the campaign's team lead choose it. Returns the planned post's "
+    + "`id`, `version` and `plan_at`.",
+  access: "write",
+  idempotent: false,
+  input: {
+    campaign_id: campaignId, go_live_at: plannedTime, platform: plannedPlatform,
+    kind: z.enum(["post", "pull-request", "profile-update"]).optional().describe("Default `post`."),
+    account: plannedAccount.optional().describe("The account it goes out from, by the `id` the campaign's publications use; omit to let the team lead choose."),
+    topic: plannedTopic.optional().describe("What it is about."),
+    note: plannedNote.optional().describe("Anything the team should know when making it."),
+  },
+  covers: [calendarPage],
+  run: ({ campaign_id, ...fields }, context) => publicationChange(context, async () => (
+    { message: "Post planned.", planned_post: await addPlannedPost(campaign_id, fields) })),
+});
+
+const updatePlannedPostTool = defineTool({
+  name: "update_planned_post",
+  title: "Update planned post",
+  description: "Change a planned post's time, topic, note, platform or account; give only what changes. A new time also moves when "
+    + "OMA makes its content. Once OMA is making it, only `go_live_at` can change: edit the draft with edit_publication when "
+    + "it is ready.",
+  access: "write",
+  idempotent: false,
+  input: {
+    campaign_id: campaignId, planned_id: plannedId, version: plannedVersion,
+    go_live_at: z.string().optional().describe("A new time, on any future day: ISO-8601 with offset, e.g. 2026-12-24T09:30:00+05:45."),
+    platform: plannedPlatform.optional().describe("Another platform's id, such as linkedin, x or wordpress."),
+    account: plannedAccount.nullable().optional().describe("The account it goes out from; null lets the team lead choose."),
+    topic: plannedTopic.nullable().optional().describe("What it is about; null lets the team lead choose."),
+    note: plannedNote.nullable().optional().describe("Anything the team should know when making it; null clears it."),
+  },
+  covers: [publicationAction],
+  run: ({ campaign_id, planned_id, version, ...fields }, context) => publicationChange(context, async () => {
+    if (Object.values(fields).every((value) => value === undefined)) throw new McpToolError("Give at least one field to change.");
+    return { message: "Planned post saved.", planned_post: await updatePlannedPost(campaign_id, planned_id, version, fields) };
+  }),
+});
+
+const removePlannedPostTool = defineTool({
+  name: "remove_planned_post",
+  title: "Remove planned post",
+  description: "Take a planned post off the calendar, so it isn't made and the campaign's team doesn't plan it again. A post that "
+    + "already has a draft is a publication: use skip_publication or delete_publication for it.",
+  access: "write",
+  destructive: true,
+  input: {
+    campaign_id: campaignId, planned_id: plannedId, version: plannedVersion,
+    reason: z.string().max(250).optional().describe("Why, for the campaign's team."),
+  },
+  covers: [calendarPage],
+  run: (input, context) => publicationChange(context, async () => {
+    const removed = await removePlannedPost(input.campaign_id, input.planned_id, input.version, input.reason?.trim());
+    return { message: "Planned post removed.", planned_post: { id: removed.id, removed: true } };
   }),
 });
 
@@ -973,7 +1045,8 @@ const readUpload = defineTool({
 export const area: ToolArea = {
   tools: [
     listApprovals, readPublication, readBlockedTaskTool, listSavedPublications, readCalendar,
-    approvePublication, postPublicationNow, editPublication, editAndApprovePublication, schedulePublication, skipPublication,
+    approvePublication, postPublicationNow, editPublication, editAndApprovePublication, schedulePublication,
+    addPlannedPostTool, updatePlannedPostTool, removePlannedPostTool, skipPublication,
     deletePublication, restorePublication, markPublicationPosted, readListingAccountTool, answerListingAccountTool,
     answerPublicationQuestions, finishPersonStep, retryPublication, dropPublication, unapprovePublication,
     readPublisherBrowser, actInPublisherBrowser,

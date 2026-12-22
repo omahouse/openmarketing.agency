@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { boardStatus } from "../app/(console)/(workspace)/calendar/calendar-board";
 import { calendarGrid, miniMonth, monthParam, shiftMonth, shiftWeek, weekGrid, weekParam } from "../app/(console)/(workspace)/calendar/calendar-range";
-import { changeCampaignPublicationSchedule, loadPublicationCalendar, movePlannedPost } from "../lib/server/agent-publications";
+import { changeCampaignPublicationSchedule, loadPublicationCalendar, updatePlannedPost } from "../lib/server/agent-publications";
 
 test("the week view shows seven days from the picked day and reads a day either side", () => {
   // 2035-01-10 is a Wednesday: picking it shows Wednesday the 10th to Tuesday the 16th.
@@ -78,8 +78,9 @@ test("loads calendar publications and reschedules a draft", async (t) => {
       return;
     }
     const payload = JSON.parse(body);
-    if (request.url?.endsWith("/move")) {
-      response.end(JSON.stringify({ id: "e".repeat(32), version: payload.version + 1, go_live_at: payload.go_live_at }));
+    if (request.url?.endsWith("/update")) {
+      response.end(JSON.stringify({ id: "e".repeat(32), version: payload.version + 1, go_live_at: payload.go_live_at,
+        plan_at: "2035-01-12T10:00:00+00:00", platform: "linkedin", topic: null }));
       return;
     }
     response.end(JSON.stringify({ id: "b".repeat(32), revision: 1, status: "draft", scheduled_at: payload.scheduled_at,
@@ -113,10 +114,10 @@ test("loads calendar publications and reschedules a draft", async (t) => {
   assert.equal(calendar.publications.some(({ id }) => id === planned.id), false);
   assert.equal(boardStatus(planned), "planning");
   assert.deepEqual([planned.at, planned.scheduleVersion, planned.scheduleEditable], ["2035-01-12T03:45:00+00:00", 3, true]);
-  assert.equal((await movePlannedPost("demo", planned.id, { version: 3, go_live_at: "2035-01-13T10:00:00Z" })).version, 4);
-  assert.deepEqual(calls.at(-1), { method: "POST", path: `/workspace/campaigns/demo/planned-posts/${planned.id}/move`,
+  assert.equal((await updatePlannedPost("demo", planned.id, 3, { go_live_at: "2035-01-13T10:00:00Z" })).version, 4);
+  assert.deepEqual(calls.at(-1), { method: "POST", path: `/workspace/campaigns/demo/planned-posts/${planned.id}/update`,
     body: { version: 3, go_live_at: "2035-01-13T10:00:00Z" } });
-  await assert.rejects(movePlannedPost("demo", planned.id, { version: 3, go_live_at: "tomorrow" }), /valid time/);
+  await assert.rejects(updatePlannedPost("demo", planned.id, 3, { go_live_at: "tomorrow" }), /valid time/);
 
   const moved = await changeCampaignPublicationSchedule("demo", "b".repeat(32),
     { revision: 1, schedule_version: 1, status: "draft", scheduled_at: "2035-01-20T10:00:00Z" });

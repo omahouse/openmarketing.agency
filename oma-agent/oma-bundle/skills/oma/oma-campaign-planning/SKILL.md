@@ -79,7 +79,8 @@ Done when every open post's `plan_at` leaves enough time to make its content and
    deliverable from its `free` yourself. Reserve only what is left and falls in the window, often one day's posts.
 3. **Choose the times** from the plan and play, keeping their spacing from other posts on the account. When another
    campaign may post there, check it with `oma-campaign-comms`. OMA refuses two planned posts at the same time on the
-   same platform and account. Skip anything in `removed` unless its reason no longer holds.
+   same platform and account. Skip anything in `removed` unless its reason no longer holds,
+   and never put back one the owner removed (its reason starts with `The owner removed it`).
 4. **Add them** in one `planned-posts-add` with the `revision` you read. Leave `topic` out unless the plan fixes it: you
    choose it from fresher material when planning is due. If OMA refuses because something changed, start again from 1:
    resending with only the new `revision` can reserve the same posts twice.
@@ -160,7 +161,8 @@ Done when the post is in `removed` with its reason and no open task still makes 
 | --- | --- |
 | `missed`, no content under way | Find out why (campaign paused, card not finished, task failed) and fix that. Leave the post: step 1 reserves a new one if the period still calls for it. Never squeeze in extra posts to catch up. |
 | `missed`, content task still open | If it is still worth posting, move it to a free time in the window (step 3). If not, or if `owner_time` is true, stop the task (step 4.2). |
-| `owner_time` is true | The owner chose this time. Keep it, even past the window, and plan other posts around it. In `planning`, put the new time on its content tasks. |
+| In `removed` by the owner, content task still open | Stop the task (step 4.2). |
+| `owner_time` is true | The owner planned this post or chose its time. Keep it, even past the window, and plan other posts around it. In `planning`, put the new time on its content tasks. |
 | `planning`, no draft | Find its content task. None: do step 2 for it now. Blocked or failed: comment what to change and `kanban_unblock` it. Running or ready: leave it. If the content can't be made and approved in time, move the post (never with `owner_time`) or remove it. |
 
 Done when no missed post has an open content task, and every post in `planning` has one that can finish in time.
