@@ -98,6 +98,48 @@ def test_cancelling_an_approved_post_archives_its_card_and_puts_it_back_unapprov
     assert (back["status"], back["task_id"], back["approval"]) == ("pending_approval", None, None)
 
 
+def _approve(home: Path, publication: dict) -> dict:
+    return publications.approve_publication(home, "demo", publication["id"], 1, "user-1",
+                                            schedule_version=publication["schedule_version"])
+
+
+def _status(task_id: str) -> str:
+    with connect_closing(board="campaign-demo") as conn:
+        return kanban_db.get_task(conn, task_id).status
+
+
+def test_a_cancelled_post_put_back_and_approved_again_gets_a_card_that_runs(home, clock):
+    approved = _approve(home, _save(home, "Sale starts Friday."))
+    publications.delete_publication(home, "demo", approved["id"], 1, "user-1")
+    again = _approve(home, publications.restore_publication(home, "demo", approved["id"], "user-1"))
+    assert again["task_id"] != approved["task_id"]
+    assert (_status(approved["task_id"]), _status(again["task_id"])) == ("archived", "scheduled")
+
+
+def test_an_approval_undone_after_its_card_was_archived_queues_a_fresh_card(home, clock):
+    approved = _approve(home, _save(home, "Sale starts Friday."))
+    with connect_closing(board="campaign-demo") as conn:
+        assert kanban_db.archive_task(conn, approved["task_id"])
+    undone = publications.unapprove_publication(home, "demo", approved["id"], 1, approved["schedule_version"], "user-1")
+    again = _approve(home, undone)
+    assert again["task_id"] != approved["task_id"]
+    assert _status(again["task_id"]) == "scheduled"
+
+
+def test_an_approval_undone_after_its_card_finished_without_sending_queues_a_fresh_card(home, clock):
+    draft = _save(home, "Sale starts Friday.")
+    approved = publications.approve_publication(home, "demo", draft["id"], 1, "user-1",
+                                                schedule_version=draft["schedule_version"], post_now=True)
+    with connect_closing(board="campaign-demo") as conn:
+        kanban_db.recompute_ready(conn)
+        assert kanban_db.claim_task(conn, approved["task_id"])
+        assert kanban_db.complete_task(conn, approved["task_id"], result="Reported a blocker, sent nothing")
+    undone = publications.unapprove_publication(home, "demo", approved["id"], 1, approved["schedule_version"], "user-1")
+    again = _approve(home, undone)
+    assert again["task_id"] != approved["task_id"]
+    assert _status(approved["task_id"]) == "done" and _status(again["task_id"]) in ("scheduled", "todo", "ready")
+
+
 def test_a_skipped_post_the_owner_would_post_reads_as_skipped(home, clock):
     draft = _save(home, "Ask us anything.")
     assert publications.delete_publication(home, "demo", draft["id"], 1, "user-1", reason="Skip: no time")["stopped"] \
