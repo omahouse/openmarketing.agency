@@ -118,7 +118,7 @@ export function analyticsIdentity(oma: string, env: Record<string, string | unde
 }
 
 type Value = string | number | boolean | null;
-export type UsageEvent = { event: string; properties?: Record<string, Value | Record<string, Value>> };
+export type UsageEvent = { event: string; properties?: Record<string, Value | object> };
 
 /** Sends events from the CLI side ('cli'). Never throws and never waits longer than `timeoutMs`. */
 export async function sendUsageEvents(oma: string, events: UsageEvent[], context: { version: string; checkout: boolean },
@@ -146,7 +146,7 @@ export async function sendUsageEvents(oma: string, events: UsageEvent[], context
   } catch { return false; }
 }
 
-export const analyticsNotice = 'OMA sends anonymous usage data (which features run, never your content) to help improve it. ' +
+export const analyticsNotice = 'OMA sends anonymous usage data (which features run and where errors happen, never your content) to help improve it. ' +
   'Turn it off any time: oma analytics disable, or Settings → Privacy in the Console.';
 
 /** An app OMA ships, by its ID. Another one is `other`: an operator's own catalog can name the brand. */
@@ -187,5 +187,48 @@ export function commandEvent(argv: string[], outcome: CommandOutcome, durationMs
   if (!command || !Object.hasOwn(counted, command) || argv.some(arg => arg === '--help' || arg === '-h')) return null;
   return { event: 'cli_command_ran', properties: {
     command, subcommand: word && counted[command].includes(word) ? word : null, outcome, duration_ms: Math.round(durationMs),
+  } };
+}
+
+const withheld = 'Message not sent';
+const identifier = /^[\w$.<>[\] ]{1,120}$/;
+
+/** A source file as OMA ships it, and whether it is OMA's own. Any other path could name a person or a brand. */
+function shippedFile(file: string): { filename: string; in_app: boolean } {
+  if (file.startsWith('/$bunfs/')) return { filename: 'oma', in_app: true };
+  if (/^(node|bun):[\w/-]+$/.test(file) || file === 'native') return { filename: file, in_app: false };
+  const at = file.replaceAll('\\', '/').lastIndexOf('/oma-cli/');
+  return at < 0 ? { filename: 'other', in_app: false }
+    : { filename: file.slice(at + 1), in_app: !file.includes('/node_modules/', at) };
+}
+
+/** The steps of a stack trace, the failing one last, as PostHog reads them. */
+function stackFrames(stack: string) {
+  return stack.split('\n').flatMap(line => {
+    const step = /^\s*at (?:async )?(.+)$/.exec(line)?.[1];
+    const named = step && /^(.*?) ?\((.*)\)$/.exec(step);
+    const place = /^(.*):(\d+):(\d+)$/.exec(named ? named[2] : step ?? '');
+    if (!place) return [];
+    const { filename, in_app } = shippedFile(place[1]);
+    const name = named ? named[1] : '<anonymous>';
+    return [{ platform: 'custom', lang: 'javascript', function: filename !== 'other' && identifier.test(name) ? name : 'other',
+      filename, lineno: Number(place[2]), colno: Number(place[3]), in_app, resolved: true }];
+  }).slice(0, 50).reverse();
+}
+
+/** An error that ended a command, for PostHog's error tracking: its class, its code and where in OMA it happened, never its
+ * message. A plain `Error` is OMA stopping with advice ("Docker isn't running"), so it is a warning. */
+export function errorEvent(argv: string[], error: unknown): UsageEvent | null {
+  if (!(error instanceof Error)) return null;
+  const [command = ''] = argv;
+  const type = /^[A-Za-z_$][\w$]{0,79}$/.test(error.name) ? error.name : 'Error';
+  const code = 'code' in error && typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{1,40}$/.test(error.code) ? error.code : null;
+  const frames = stackFrames(error.stack ?? '');
+  const at = frames.findLast(frame => frame.in_app)?.function ?? 'other';
+  const ran = Object.hasOwn(counted, command) ? command : command.startsWith('_') ? 'internal' : 'other';
+  return { event: '$exception', properties: {
+    $exception_list: [{ type, value: withheld, mechanism: { type: 'generic', handled: true, synthetic: false }, stacktrace: { type: 'raw', frames } }],
+    $exception_level: error.constructor === Error && !code ? 'warning' : 'error',
+    $issue_name: `cli: ${code ?? type} in ${at}`, $issue_description: `oma ${ran}`, command: ran, code,
   } };
 }

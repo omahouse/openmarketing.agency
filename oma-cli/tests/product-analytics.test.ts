@@ -6,7 +6,7 @@ import { bundledCatalogApps } from '../src/app-manager/catalog/bundled';
 import { serveHostAppManager, type AppChange, type AppManagerBackend } from '../src/host-app-manager';
 import { incidentJournal, type IncidentChange } from '../src/incidents';
 import {
-  analyticsIdentity, analyticsOptedOut, appEvent, commandEvent, ensureAnalyticsSetting, firstStart, incidentEvent, readAnalyticsSetting,
+  analyticsIdentity, analyticsOptedOut, appEvent, commandEvent, ensureAnalyticsSetting, errorEvent, firstStart, incidentEvent, readAnalyticsSetting,
   sendUsageEvents, setAnalyticsEnabled,
 } from '../src/product-analytics';
 
@@ -150,6 +150,26 @@ test('an app operation is counted once it ends, with how it ended and never its 
   expect(JSON.stringify(changes)).not.toContain('acme');
   const browser = { action: 'enable', app_id: 'camofox', outcome: 'success', duration_ms: 1 } as const;
   expect([browser, { ...browser, app_id: 'acme-crm' }].map(change => appEvent(change, apps).properties?.app)).toEqual(['camofox', 'other']);
+});
+
+test('an error report has the class, the code and the place in OMA, never the message', () => {
+  const failure = Object.assign(new TypeError('/home/acme/launch.md is missing'), { code: 'ENOENT' });
+  failure.stack = `TypeError: /home/acme/launch.md is missing
+    at readPlan (/home/acme/oma-cli/src/plan.ts:12:9)
+    at async start (/$bunfs/root/oma:4100:22)
+    at acmeScript (/home/acme/scripts/acme.ts:3:1)
+    at node:internal/process:9:3`;
+  const report = errorEvent(['start', 'acme'], failure);
+  const properties = report?.properties as { $exception_list: Array<{ type: string; value: string; stacktrace: { frames: Array<Record<string, unknown>> } }> };
+  expect(report).toMatchObject({ event: '$exception', properties: { command: 'start', code: 'ENOENT', $exception_level: 'error', $issue_name: 'cli: ENOENT in readPlan' } });
+  expect(properties.$exception_list[0]).toMatchObject({ type: 'TypeError', value: 'Message not sent' });
+  expect(properties.$exception_list[0].stacktrace.frames.map(({ function: name, filename, in_app }) => [name, filename, in_app])).toEqual([
+    ['<anonymous>', 'node:internal/process', false], ['other', 'other', false], ['start', 'oma', true], ['readPlan', 'oma-cli/src/plan.ts', true],
+  ]);
+  expect(JSON.stringify(report).toLowerCase()).not.toContain('acme');
+  // OMA's own advice is a warning, an unknown word after `oma` isn't sent, and no error means no report.
+  expect(errorEvent(['acme'], new Error('OMA is not installed.'))?.properties).toMatchObject({ $exception_level: 'warning', command: 'other', code: null });
+  expect(errorEvent(['start'], undefined)).toBeNull();
 });
 
 test('the host bridge reads and switches analytics only with the operator credential', () => withOma(async oma => {

@@ -114,7 +114,7 @@ const literal = (value: string) => value.replaceAll('$', () => '$$'); // prevent
 // It reports not ok (503) only when the browser stopped for another reason, so a closed browser alone is healthy.
 export const camofoxHealthProbe = "fetch('http://127.0.0.1:9377/health').then(async r=>{const b=await r.json();if(!r.ok||b.ok!==true)process.exit(1)}).catch(()=>process.exit(1))";
 // Watch can copy an entire changed directory without checking its descendants against ignores.
-const consoleWatchPaths = ['app', 'components', 'lib', 'public', 'scripts', 'next.config.ts', 'proxy.ts', 'tsconfig.json'];
+const consoleWatchPaths = ['app', 'components', 'lib', 'public', 'scripts', 'next.config.ts', 'proxy.ts', 'instrumentation.ts', 'tsconfig.json'];
 
 export function nativeComposeSpec({ consoleImage, camofox, uid, gid, settings, devSource, bridgeDev = false, ingressBackend, captchaPlugin }: {
   consoleImage: string; camofox?: string; uid: number; gid: number; settings: NativeSettings; devSource?: string; bridgeDev?: boolean; ingressBackend?: ConsoleBackend;

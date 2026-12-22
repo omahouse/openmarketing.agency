@@ -561,14 +561,15 @@ async function analyticsFirstRun(oma: string) {
   } catch { /* Another account owns this installation; the supervisor writes the setting at start. */ }
 }
 
-/** Counts a finished command for product analytics. Never fails the command and waits at most two seconds. */
-async function countCommand(argv: string[], outcome: CommandOutcome, started: number) {
+/** Counts a finished command for product analytics, with the error that ended it. Never fails the command and waits at
+ * most two seconds. */
+async function countCommand(argv: string[], outcome: CommandOutcome, started: number, { relayed, error }: { relayed: boolean; error: unknown }) {
   try {
-    const { commandEvent, sendUsageEvents } = await import('./product-analytics');
-    const event = commandEvent(argv, outcome, performance.now() - started);
-    if (!event) return;
+    const { commandEvent, errorEvent, sendUsageEvents } = await import('./product-analytics');
+    const events = [relayed ? null : commandEvent(argv, outcome, performance.now() - started), errorEvent(argv, error)].filter(event => event !== null);
+    if (!events.length) return;
     const dir = stackProjectDirectory();
-    await sendUsageEvents(join(dir, '.oma'), [event], { version, checkout: Boolean(isCheckout(dir)) });
+    await sendUsageEvents(join(dir, '.oma'), events, { version, checkout: Boolean(isCheckout(dir)) });
   } catch { /* No installation here, or none we may read. */ }
 }
 
@@ -576,16 +577,16 @@ if (import.meta.main) {
   const argv = process.argv.slice(2), started = performance.now();
   // A long command runs in a second copy of this process (`withGracefulInterrupt`); only the first one is counted.
   const relayed = process.env.OMA_STACK_RUNNER === '1';
-  let outcome: CommandOutcome = 'success';
+  let outcome: CommandOutcome = 'success', failure: unknown;
   if (['start', 'restart', 'dev', 'dev-start', 'dev-setup'].includes(argv[0] ?? '') && !argv.includes('--help')) {
     try { await analyticsFirstRun(join(stackProjectDirectory(), '.oma')); } catch { /* not an installation directory */ }
   }
   try { await main(argv); }
-  catch (error) { console.error(`oma: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1; outcome = 'failure'; }
+  catch (error) { console.error(`oma: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1; outcome = 'failure'; failure = error; }
   // Ctrl+C is how a foreground command ends, not a failure.
   if (process.exitCode && process.exitCode !== 0) outcome = [130, 143].includes(Number(process.exitCode)) ? 'stopped' : 'failure';
   if (argv[0] === 'install' && outcome === 'success' && !argv.includes('--help')) {
     try { await analyticsFirstRun(join(stackProjectDirectory(), '.oma')); } catch { /* not an installation directory */ }
   }
-  if (!relayed) await countCommand(argv, outcome, started);
+  await countCommand(argv, outcome, started, { relayed, error: failure });
 }
