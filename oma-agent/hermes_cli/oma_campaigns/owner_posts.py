@@ -39,6 +39,8 @@ def owner_chat_actor() -> str:
     if (profile != get_default_hermes_root(home=profile).resolve() or os.environ.get("HERMES_KANBAN_TASK")
             or os.environ.get("HERMES_CRON_SESSION")):
         raise ValueError("Only the default agent does this, in its chat with the owner.")
+    if os.environ.get("HERMES_SESSION_AUTOMATIC"):
+        raise ValueError("OMA started this turn, not the owner. Do this only when they ask for it in the chat.")
     platform = os.environ.get("HERMES_SESSION_PLATFORM") or "console"
     name = os.environ.get("HERMES_SESSION_ACTOR_NAME") or os.environ.get("HERMES_SESSION_USER_NAME") or "Owner"
     return f"{' '.join(name.split())[:80]} ({'console' if platform == 'api_server' else platform})"

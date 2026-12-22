@@ -145,7 +145,9 @@ def _note(home: Path) -> str:
         lines.append("If their message answers one of these, in any words, record it before you reply: "
                      "`hermes --run-module hermes_cli.oma_campaigns answer <campaign> <task> <question id> <<'ANSWER'` "
                      "with the answer as its text. If it fits two with different answers, ask one short question. "
-                     "A question or \"later\" is not an answer.")
+                     "A question or \"later\" is not an answer. For \"later\", keep it for the daily summary: "
+                     "`hermes --run-module hermes_cli.oma_workspace.chat_desk hold campaign-<campaign>/<task>/<question id> "
+                     "--say \"<what they have to do>\"`.")
     return "\n".join(lines) + "]"
 
 

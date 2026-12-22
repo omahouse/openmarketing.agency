@@ -244,7 +244,7 @@ def _require_owner_chat() -> None:
 
     profile = get_hermes_home().resolve()
     if (profile != get_default_hermes_root(home=profile).resolve() or os.environ.get("HERMES_KANBAN_TASK")
-            or os.environ.get("HERMES_CRON_SESSION")):
+            or os.environ.get("HERMES_CRON_SESSION") or os.environ.get("HERMES_SESSION_AUTOMATIC")):
         raise ValueError("Only the default agent changes the owner's preferences, in its chat with them.")
 
 

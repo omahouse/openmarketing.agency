@@ -61,6 +61,10 @@ _SESSION_VARS = (
 _SESSION_TURN_EVENT: ContextVar[Any] = ContextVar("HERMES_SESSION_TURN_EVENT", default=None)
 _ACTOR_VAR_NAMES = frozenset({"HERMES_SESSION_ACTOR_ID", "HERMES_SESSION_ACTOR_NAME"})
 
+# "1" while the running turn is one Hermes started itself (``MessageEvent.internal``): nobody wrote it, so a command
+# that needs a person's word refuses it, although the turn runs on that person's route.
+_SESSION_AUTOMATIC: ContextVar[Any] = ContextVar("HERMES_SESSION_AUTOMATIC", default=_UNSET)
+
 # Whether this channel can route an ASYNC completion back AFTER the turn ends (see
 # ``async_delivery_supported()``).  _UNSET => supported (CLI, contextvar-unaware paths); stateless
 # adapters (API server, Kanban workers) opt OUT via ``supports_async_delivery = False`` at bind.
@@ -78,7 +82,7 @@ _CRON_AUTO_DELIVER_THREAD_ID = ContextVar("HERMES_CRON_AUTO_DELIVER_THREAD_ID", 
 # Legacy env-var name -> ContextVar for get_session_env (_SESSION_ASYNC_DELIVERY deliberately
 # absent: it is a bool capability, read via async_delivery_supported).
 _VAR_MAP = {var.name: var for var in (
-    *_SESSION_VARS, _CRON_AUTO_DELIVER_PLATFORM, _CRON_AUTO_DELIVER_CHAT_ID,
+    *_SESSION_VARS, _SESSION_AUTOMATIC, _CRON_AUTO_DELIVER_PLATFORM, _CRON_AUTO_DELIVER_CHAT_ID,
     _CRON_AUTO_DELIVER_THREAD_ID,
 )}
 
@@ -240,6 +244,8 @@ def _bound_session_value(name: str) -> Any:
     who asked."""
     if name in _ACTOR_VAR_NAMES and getattr(_SESSION_TURN_EVENT.get(), "user_id", None) == "":
         return ""  # another sender's input joined the running turn: it has no single actor any more
+    if name == _SESSION_AUTOMATIC.name and (event := _SESSION_TURN_EVENT.get()) is not None:
+        return "1" if getattr(event, "internal", False) is True else ""
     var = _VAR_MAP.get(name)
     return _UNSET if var is None else var.get()
 
