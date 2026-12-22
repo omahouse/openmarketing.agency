@@ -1429,3 +1429,37 @@ async def test_a_spent_model_account_is_told_once_per_episode(workspace):
     _model_run(task, "rate_limited", started=now - 10, ended=now - 5, billing=True)
     await service.tick(runner)
     assert len(budget_alerts()) == 4, "a new episode is told again"
+
+
+@pytest.mark.asyncio
+async def test_a_spending_limit_that_lasts_for_days_is_told_once(workspace, monkeypatch):
+    """One card tries every five minutes: the first refusal growing older than the window starts no new episode."""
+    from hermes_cli.oma_workspace import model_budget
+
+    home, _, task = workspace
+    configure(home)
+    send = AsyncMock(return_value=SendResult(success=True))
+    runner = SimpleNamespace(
+        config=GatewayConfig(platforms={Platform.TELEGRAM: PlatformConfig(enabled=True)}),
+        adapters={Platform.TELEGRAM: SimpleNamespace(send=send, send_image=AsyncMock(return_value=SendResult(success=True)))},
+        _thread_metadata_for_target=lambda platform, chat, thread, **kw: {"thread_id": thread} if thread else None,
+    )
+    service = OmaNotifications(home)
+    now = start = 5_000_000
+    monkeypatch.setattr(model_budget, "time", SimpleNamespace(time=lambda: now))
+
+    async def alerts_after(outcome):
+        nonlocal now
+        now += 300
+        _model_run(task, outcome, started=now - 20, ended=now - 10, billing=outcome == "rate_limited")
+        await service.tick(runner)
+        return len([call for call in send.await_args_list if call.args[1].startswith("💳")])
+
+    assert await alerts_after("rate_limited") == 2, "one alert for each of the two chats"
+    while now < start + model_budget.EPISODE_WINDOW_SECONDS - 900:
+        now += 300
+        _model_run(task, "rate_limited", started=now - 20, ended=now - 10, billing=True)
+    assert [await alerts_after("rate_limited") for _ in range(8)] == [2] * 8
+
+    assert await alerts_after("completed") == 2
+    assert await alerts_after("rate_limited") == 4, "work succeeded in between: a new episode is told again"

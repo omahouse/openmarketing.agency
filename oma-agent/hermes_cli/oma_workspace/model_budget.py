@@ -10,9 +10,9 @@ that stops on a usage limit with a reset time is booked ``rate_limited`` with
 Nothing is stored here: the notice is read from those runs. An episode is open while some board
 has such a run that ended after the start of the newest run that finished its work: a run that
 began after the limit was hit and then finished proves the account works again, so the notice
-clears by itself. The episode's key is its first hit, so a chat gets one alert per episode, not
-one per run. Runs older than ``EPISODE_WINDOW_SECONDS`` are ignored, so a notice cannot outlive
-the work that raised it.
+clears by itself. The episode's key is its first hit, however long ago, so a chat gets one alert
+per episode, not one per run. An episode ends when no run was refused for
+``EPISODE_WINDOW_SECONDS``, so a notice cannot outlive the work that raised it.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from hermes_cli.sqlite_safe_read import connect_tracked
 # A claimed run (a worker ran it) that ends with one of these outcomes used the model: the account
 # works. Runs Kanban writes for a card nobody claimed (an owner's block or done) carry no claim.
 _WORKED_OUTCOMES = ACCOUNT_WORKED_OUTCOMES
-# A hit older than this no longer opens a notice: no card has tried since.
+# When the newest hit is older than this, the notice is gone: no card has tried since.
 EPISODE_WINDOW_SECONDS = 3 * 24 * 3600
 
 
@@ -82,17 +82,22 @@ def usage_notice_text(provider: str, resets_at: int, *, now: float | None = None
             f"when the limit resets, in about {wait}. To go on sooner, choose another model.")
 
 
-def _board_runs(path: Path, after: int) -> tuple[list[tuple[int, str]], int, list[tuple[int, str, int]]]:
+def _board_runs(path: Path) -> tuple[list[tuple[int, str]], int, list[tuple[int, str, int]]]:
     """``(hits, worked, usage)`` on one board: ``(ended_at, task_id)`` of each run refused for money
-    that ended after ``after``, the start of the newest run that finished its work (0 when none),
-    and ``(ended_at, task_id, resets_at)`` of each run refused on a usage limit with a reset time."""
+    that ended after ``worked``, the start of the newest run that finished its work (0 when none),
+    and ``(ended_at, task_id, resets_at)`` of each run refused since then on a usage limit with a reset time."""
     with closing(connect_tracked(path.as_uri() + "?mode=ro", uri=True, timeout=0.25, tracking_path=path)) as conn:
         conn.row_factory = sqlite3.Row
         conn.execute("BEGIN")  # both reads from one snapshot
+        marks = ",".join("?" * len(_WORKED_OUTCOMES))
+        worked = int(conn.execute(
+            f"SELECT MAX(started_at) FROM task_runs WHERE outcome IN ({marks}) AND claim_lock IS NOT NULL",
+            _WORKED_OUTCOMES,
+        ).fetchone()[0] or 0)
         hits, usage = [], []
         for row in conn.execute(
             "SELECT task_id, ended_at, metadata FROM task_runs "
-            "WHERE outcome = 'rate_limited' AND ended_at > ?", (after,),
+            "WHERE outcome = 'rate_limited' AND ended_at > ?", (worked,),
         ):
             if row["ended_at"] is None:
                 continue
@@ -102,12 +107,18 @@ def _board_runs(path: Path, after: int) -> tuple[list[tuple[int, str]], int, lis
                 hits.append((int(row["ended_at"]), row["task_id"]))
             elif isinstance(resets_at, int) and not isinstance(resets_at, bool):
                 usage.append((int(row["ended_at"]), row["task_id"], resets_at))
-        marks = ",".join("?" * len(_WORKED_OUTCOMES))
-        worked = conn.execute(
-            f"SELECT MAX(started_at) FROM task_runs WHERE outcome IN ({marks}) AND claim_lock IS NOT NULL",
-            _WORKED_OUTCOMES,
-        ).fetchone()[0]
-    return hits, int(worked or 0), usage
+    return hits, worked, usage
+
+
+def _episode_start(ended: list[int]) -> int:
+    """When the newest of these refusals' episode began: it goes back over every refusal that came
+    within ``EPISODE_WINDOW_SECONDS`` of the next one."""
+    start = max(ended)
+    for at in sorted(ended, reverse=True):
+        if start - at > EPISODE_WINDOW_SECONDS:
+            break
+        start = at
+    return start
 
 
 def _provider_label() -> str:
@@ -139,7 +150,7 @@ def read_model_budget(home: Path, *, now: float | None = None) -> tuple[ModelBud
             if not path.is_file():
                 continue
             try:
-                board_hits, board_worked, board_usage = _board_runs(path, now - EPISODE_WINDOW_SECONDS)
+                board_hits, board_worked, board_usage = _board_runs(path)
             except (OSError, sqlite3.Error, ValueError):
                 partial = True
                 continue
@@ -147,20 +158,25 @@ def read_model_budget(home: Path, *, now: float | None = None) -> tuple[ModelBud
             usage.extend((ended, (board["slug"], task), resets) for ended, task, resets in board_usage)
             worked = max(worked, board_worked)
         open_hits = [(ended, task) for ended, task in hits if ended > worked]
-        # A usage limit also ends when it resets (the same bound as the dispatcher's wait).
-        open_usage = [(ended, task, resets) for ended, task, resets in usage
-                      if ended > worked and now < min(resets + _USAGE_RESET_MARGIN_SECONDS, ended + _USAGE_WAIT_MAX_SECONDS)]
+        if open_hits and max(open_hits)[0] <= now - EPISODE_WINDOW_SECONDS:
+            open_hits = []
+        # A usage limit also ends when it resets. The notice clears with the dispatcher's wait, which can be
+        # sooner; a try that the same limit then refuses goes on with its episode.
+        same_limit = [(ended, task, resets) for ended, task, resets in usage
+                      if ended > worked and now < resets + _USAGE_RESET_MARGIN_SECONDS]
+        open_usage = [hit for hit in same_limit if now < hit[0] + _USAGE_WAIT_MAX_SECONDS]
         if not open_hits and not open_usage:
             return None, partial
         provider = _provider_label()
     if open_hits:  # money first: only the owner can fix it
+        since = _episode_start([ended for ended, _ in open_hits])
         return ModelBudget(
-            since=min(ended for ended, _ in open_hits), last_seen=max(ended for ended, _ in open_hits),
-            cards=len({task for _, task in open_hits}), provider=provider,
+            since=since, last_seen=max(ended for ended, _ in open_hits),
+            cards=len({task for ended, task in open_hits if ended >= since}), provider=provider,
         ), partial
     newest = max(open_usage)
     return ModelBudget(
-        since=min(ended for ended, _, _ in open_usage), last_seen=newest[0],
+        since=_episode_start([ended for ended, _, _ in same_limit]), last_seen=newest[0],
         cards=len({task for _, task, _ in open_usage}), provider=provider, resets_at=newest[2],
     ), partial
 
