@@ -3,6 +3,7 @@
 import json
 import sqlite3
 
+from hermes_cli.oma_workspace import task_trace as task_trace_module
 from hermes_cli.oma_workspace.task_trace import task_trace
 
 
@@ -53,6 +54,35 @@ def test_each_run_shows_its_own_session_thinking_and_tools(tmp_path):
     assert first["steps"][0]["text"] == "I need the palette first."
     assert first["steps"][2] == {"kind": "tool", "name": "read_file", "text": "oma/brand/config.yaml", "at": 1002}
     assert "#6938EF" in first["steps"][3]["text"]
+
+
+def test_credentials_stay_out_of_every_step(tmp_path):
+    board = tmp_path / "kanban.db"
+    _board(board, [(1, "t_abc", "news__writer", "done", "completed", 1000, 1100)])
+    listmonk, wordpress = "plain-words-listmonk", "abcd efgh ijkl mnop"
+    github = "ghp_" + "a1B2" * 9
+    call = json.dumps([{"function": {"name": "terminal", "arguments": json.dumps(
+        {"command": f"curl -u oma:{listmonk} https://lists.example"})}}])
+    # The last one starts just before the limit, so only part of it would fit.
+    long_result = "x" * (task_trace_module.LIMITS["result"] - 6) + listmonk + " and more"
+    _profile(tmp_path, "news__writer", [
+        ("s-run1", "kanban", 1002, [("user", "Work on kanban task t_abc", None, None, None),
+                                    ("assistant", f"The password is {wordpress}.", call, None, f"The token {github} works."),
+                                    ("tool", f"LISTMONK_API_KEY={listmonk}", None, "terminal", None),
+                                    ("tool", long_result, None, "terminal", None)])])
+    (tmp_path / ".env").write_text(f"LISTMONK_API_KEY={listmonk}\n")
+    (tmp_path / "profiles/news__writer/.env").write_text(f"WORDPRESS_APP_PASSWORD='{wordpress}'\n")
+    [run] = task_trace(tmp_path, board, "t_abc", 1)["runs"]
+    assert [step["kind"] for step in run["steps"]] == ["thinking", "message", "tool", "result", "result"]
+    text = json.dumps(run["steps"])
+    assert not any(secret in text for secret in (listmonk, listmonk[:6], wordpress, github)), text
+    assert "https://lists.example" in text and "[redacted]" in text
+
+    # Without the saved credentials there is nothing to compare with, so nothing is shown.
+    (tmp_path / ".env").unlink()
+    (tmp_path / ".env").symlink_to(tmp_path / "elsewhere")
+    [hidden] = task_trace(tmp_path, board, "t_abc", 1)["runs"]
+    assert hidden["steps"] == [] and hidden["found"] is False
 
 
 def test_unknown_tasks_and_profiles_return_nothing(tmp_path):
