@@ -56,6 +56,8 @@ const log = (event, fields = {}) =>
 // ---------- configuration ----------
 const KEY = process.env.OPENSCREEN_API_KEY ?? "";
 if (KEY.length < 32) { log("bridge_fatal", { reason: "OPENSCREEN_API_KEY must be at least 32 characters" }); process.exit(2); }
+// Only the bridge checks it: OpenScreen and the agent-written storyboards that `capture` runs start without it.
+delete process.env.OPENSCREEN_API_KEY;
 const MEDIA_ROOT = realpathSync(process.env.MEDIA_ROOT ?? "/srv/oma-media");
 const PORT = Number(process.env.PORT ?? 8931);
 const EXE = process.env.OPENSCREEN_EXE ?? "openscreen";
@@ -70,6 +72,7 @@ const CONTENT_TYPES = { ".mp4": "video/mp4", ".gif": "image/gif", ".mov": "video
 	".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".png": "image/png", ".jpg": "image/jpeg",
 	".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".json": "application/json" };
 const CAPTURE_TIMEOUT_MS = 10 * 60 * 1000;
+const CAPTURE_OUTPUT_CHARS = 64 * 1024; // the end of each stream is enough: the summary line, or the error
 log("bridge_start", { port: PORT, mediaRoot: MEDIA_ROOT, defaults: { aspectRatio: DEFAULT_ASPECT, fps: DEFAULT_FPS } });
 
 // ---------- upstream: one `openscreen mcp` for the life of the container ----------
@@ -175,12 +178,14 @@ function runCapture({ storyboard, out }) {
 			stdio: ["ignore", "pipe", "pipe"],
 		});
 		let so = "", se = "";
-		p.stdout.on("data", (d) => (so += d));
-		p.stderr.on("data", (d) => (se += d));
+		p.stdout.on("data", (d) => (so = (so + d).slice(-CAPTURE_OUTPUT_CHARS)));
+		p.stderr.on("data", (d) => (se = (se + d).slice(-CAPTURE_OUTPUT_CHARS)));
 		const kill = setTimeout(() => p.kill("SIGKILL"), CAPTURE_TIMEOUT_MS);
 		p.on("close", (code) => {
 			clearTimeout(kill);
 			rmSync(dir, { recursive: true, force: true });
+			// capture.mjs removes its frames only after a good take; a failed or killed one would keep them for good.
+			rmSync(`${out}.frames`, { recursive: true, force: true });
 			const seconds = ((Date.now() - t0) / 1000).toFixed(1);
 			if (code !== 0) return done(text(`Capture failed after ${seconds}s (exit ${code}):\n${se.slice(-4000)}`, true));
 			done(text(`${so.trim().split("\n").at(-1)}\n(capture took ${seconds}s in the OpenScreen container)`));
