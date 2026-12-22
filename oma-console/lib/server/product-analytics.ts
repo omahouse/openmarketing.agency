@@ -76,10 +76,10 @@ export async function ingestResponse(request: Request, { env = process.env, fetc
   } catch { return done(502); }
 }
 
-type Value = string | number | boolean | null;
+type Value = string | number | boolean | null | object;
 
 /** Sends one server-side event in the background. Never throws and never delays the caller's response. */
-export function captureServerEvent(event: string, properties: Record<string, Value> = {}, { env = process.env, fetcher = fetch }: {
+export function captureServerEvent(event: string, properties: Record<string, Value | undefined> = {}, { env = process.env, fetcher = fetch }: {
   env?: Record<string, string | undefined>; fetcher?: typeof fetch;
 } = {}): Promise<boolean> {
   return (async () => {

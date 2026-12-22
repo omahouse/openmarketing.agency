@@ -17,6 +17,7 @@ const counted = [
   ["How campaigns run", "Drafted, edited, skipped, approved, published or failed"],
   ["How your agents work", "Tasks finished, public model names, tokens and cost"],
   ["Install and start", "OMA version, OS and which CLI commands ran"],
+  ["Errors in OMA", "The kind of error and where in OMA’s code, never its message"],
 ];
 const neverSent = [
   "Your brand material, drafts, posts or chat messages",

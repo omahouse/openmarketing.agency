@@ -7,6 +7,8 @@
  * the campaign's name, a query string, the page title or the Console's own hostname.
  */
 
+import { browserReport } from "./error-reports";
+
 /** OMA's PostHog project (US cloud). A project key is public by design: it can only send events. */
 export const POSTHOG_PROJECT_KEY = "phc_mStGGo5LsqutNuPZs27hAE6HBd3rxxL85Ne3gBhDUvBm";
 export const POSTHOG_HOST = "https://us.i.posthog.com";
@@ -61,10 +63,17 @@ export function scrubProperties(properties: Properties | undefined): void {
   }
 }
 
-/** PostHog's `before_send` hook: every event leaves the browser with only route shapes and no content. */
-export function scrubEvent<T extends { properties: Properties; $set?: Properties; $set_once?: Properties }>(event: T | null): T | null {
+/** PostHog's `before_send` hook: every event leaves the browser with only route shapes and no content, and an error report
+ * without its message. An error with none of the Console's code in it, such as a browser extension's, isn't sent. */
+export function scrubEvent<T extends { event?: string; properties: Properties; $set?: Properties; $set_once?: Properties }>(event: T | null): T | null {
   if (!event) return null;
   scrubProperties(event.properties);
+  if (event.event === "$exception") {
+    const report = browserReport(event.properties);
+    if (!report) return null;
+    for (const key of Object.keys(event.properties)) if (key.startsWith("$exception")) delete event.properties[key];
+    Object.assign(event.properties, report);
+  }
   scrubProperties(event.$set);
   scrubProperties(event.$set_once);
   return event;
