@@ -1316,8 +1316,10 @@ def _ask_to_merge(home: Path, config: dict, view: dict) -> None:
         )
         # Give the parked card its question, so the blocker alert and the Overview show the link. Not as a comment:
         # a pull request link in a comment holds the card back from the publisher (the dispatcher's active_pr guard).
-        kanban_db.block_task(conn, task_id, kind="needs_input", reason=reason,
-                             options=[MERGED_ON_GITHUB, NOT_MERGING])
+        # Only while it is parked: a receipt recorded twice finds the first card, which the person may have answered.
+        if kanban_db.get_task(conn, task_id).status == "blocked":
+            kanban_db.block_task(conn, task_id, kind="needs_input", reason=reason,
+                                 options=[MERGED_ON_GITHUB, NOT_MERGING])
 
 
 def _try_ask_to_merge(home: Path, config: dict, view: dict) -> None:
