@@ -28,6 +28,7 @@ from hermes_cli.managed_scope import load_managed_config, load_managed_env
 from hermes_cli.oma_workspace.channel_actions import ChannelActions
 from hermes_cli.oma_workspace.channels import CONNECTION_FIELDS, USER_IDS, _enabled_override
 from hermes_cli.oma_workspace.paths import managed_path
+from hermes_cli.oma_workspace.preferences import AlertPolicy
 # The managed config is read by ruamel (hermes_yaml), so its parse error is ruamel's, not PyYAML's.
 from hermes_yaml import YAMLError
 from utils import atomic_json_write
@@ -316,6 +317,7 @@ class OmaNotifications:
         from hermes_cli.oma_workspace.attention import read_attention
 
         path, receipts = await asyncio.to_thread(self._receipts)
+        policy = await asyncio.to_thread(AlertPolicy, self.home)
         resolved = not connected
         console_items = None
         for kind in _KINDS:
@@ -328,13 +330,14 @@ class OmaNotifications:
                     items, partial = await asyncio.to_thread(read_attention, self.home, kind, for_notification=True)
                     if partial:
                         logger.warning("OMA %s notification scan could not read every source.", kind)
+                    items = [item for item in items if policy.allows(kind, item.key[0])]
                 if items and not resolved:
                     private_targets = await asyncio.gather(*(
                         self._personal_destination(platform, user_id, adapter) for platform, user_id, adapter in connected
                     ))
                     settings = replace(settings, destinations=settings.destinations + tuple(filter(None, private_targets)))
                     resolved = True
-                await self._deliver(runner, kind, items, settings, path, receipts)
+                await self._deliver(runner, kind, items, settings, path, receipts, policy)
             except (OSError, sqlite3.Error, ValueError):
                 logger.warning("OMA %s notification scan could not finish.", kind)
 
@@ -352,10 +355,12 @@ class OmaNotifications:
             return None
         return Destination(platform, chat_id, scope_id=scope_id, user_id=user_id, automatic=True) if chat_id else None
 
-    async def _deliver(self, runner, kind, items, settings, path, receipts) -> None:
+    async def _deliver(self, runner, kind, items, settings, path, receipts, policy) -> None:
         if not items:
             return
         for target in settings.destinations:
+            if policy.holds(kind, direct_chat=target.direct_chat):
+                continue
             sent = 0
             failures = 0
             waiting = [(target.receipt(kind, item), item) for item in items]

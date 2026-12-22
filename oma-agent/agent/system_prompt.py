@@ -670,6 +670,16 @@ def _memory_parts(agent: Any) -> list[str]:
             block = agent._memory_store.format_for_system_prompt(kind) if enabled else None
             if block:
                 parts.append(block)
+    if getattr(agent, "_memory_enabled", False) or getattr(agent, "_user_profile_enabled", False):
+        # Read when the prompt is built, like USER.md: a change made mid-conversation is already in that conversation.
+        from hermes_cli.oma_workspace.preferences import prompt_block
+        from hermes_constants import get_hermes_home
+        try:
+            block = prompt_block(_agent_home(agent) or get_hermes_home())
+        except (OSError, ValueError):
+            block = ""
+        if block:
+            parts.append(block)
     # External memory provider system prompt block (additive to built-in). Gated on the same check
     # ``inject_memory_provider_tools`` uses so we never advertise provider tools that the agent's toolset
     # configuration has already gated off (#81014).
