@@ -37,7 +37,11 @@ export async function sendChatMessage(threadId: string, turnId: string, message:
 }
 
 export async function steerChatMessage(handle: string, message: string, campaignId?: string) {
-  return withUser((userId) => steerAgentRun(userId, handle, { message, campaignId }));
+  return withUser(async (userId) => {
+    const steered = await steerAgentRun(userId, handle, { message, campaignId });
+    void captureServerEvent("chat_message_steered", { campaign_chat: Boolean(campaignId), characters: message.length });
+    return steered;
+  });
 }
 
 export async function readOlderChatMessages(threadId: string, offset: number, campaignId?: string) {
@@ -64,7 +68,11 @@ export async function syncCompletedCampaignChat(id: string, handle: string, prev
 }
 
 export async function answerChatPrompt(handle: string, prompt: unknown) {
-  return withUser((userId) => answerAgentPrompt(userId, handle, prompt, "default"));
+  return withUser(async (userId) => {
+    const answered = await answerAgentPrompt(userId, handle, prompt, "default");
+    void captureServerEvent("chat_question_answered");
+    return answered;
+  });
 }
 
 /** What the team lead's OMA blocks show in this chat: the campaigns, the publications a week either side, and the tasks that wait for the person. */

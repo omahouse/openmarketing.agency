@@ -13,6 +13,7 @@ import { NextRequest } from "next/server";
 import { routeShape, scrubEvent } from "../lib/product-analytics";
 import { analyticsResponse, readAnalytics } from "../lib/server/apps-http";
 import { analyticsOptedOut, browserAnalytics, captureServerEvent, ingestResponse, rememberAnalytics } from "../lib/server/product-analytics";
+import { aiClientsChanged, consoleUrlChanged, countChange, hostingChanged, maintenanceSwitched } from "../lib/server/settings-events";
 
 // The sign-in proxy reaches `server-only` modules, which load only on the server under Next.js.
 const require = createRequire(import.meta.url);
@@ -172,4 +173,32 @@ test("events on their way to PostHog pass the sign-in check; the privacy API ans
   assert.equal(settings.headers.get("location"), null);
   const page = await proxy(new NextRequest(origin + "/settings/privacy"));
   assert.match(page.headers.get("location") ?? "", /\/login\?next=%2Fsettings%2Fprivacy$/);
+});
+
+test("a settings change is counted once it worked, by kind, and its handler still gets the whole request", async () => {
+  const sent: unknown[] = [];
+  const capture = ((...event: unknown[]) => { sent.push(event); return Promise.resolve(true); }) as typeof captureServerEvent;
+  async function change(event: Parameters<typeof countChange>[2], body: object | undefined, { method = "POST", status = 200 } = {}) {
+    let received: unknown;
+    const response = await countChange(new Request(`${origin}/api/settings/x`, { method, body: body && JSON.stringify(body) }), async (request) => {
+      received = body && await request.json();
+      return Response.json({ kept: true }, { status });
+    }, event, capture);
+    assert.deepEqual(received, body);
+    assert.deepEqual([response.status, await response.json()], [status, { kept: true }]);
+    return sent.splice(0);
+  }
+  const hosting = { mode: "tunnel", consoleUrl: "https://console.acme.example", connectorToken: "acme-token" };
+  assert.deepEqual(await change(hostingChanged, { ...hosting, action: "apply" }), [["hosting_changed", { action: "apply", mode: "tunnel" }]]);
+  assert.deepEqual(await change(hostingChanged, { ...hosting, action: "plan" }), []);
+  assert.deepEqual(await change(hostingChanged, { ...hosting, action: "apply" }, { status: 409 }), []);
+  assert.deepEqual(await change(hostingChanged, { action: "apply", mode: "acme" }), [["hosting_changed", { action: "apply", mode: null }]]);
+  assert.deepEqual(await change(consoleUrlChanged, { url: "https://acme.example" }), [["console_url_changed"]]);
+  assert.deepEqual(await change(maintenanceSwitched, { enabled: false }), [["maintenance_switched", { enabled: false }]]);
+  assert.deepEqual(await change(aiClientsChanged, { name: "Acme laptop" }), [["mcp_key_created", { can_write: true, expires: false }]]);
+  assert.deepEqual(await change(aiClientsChanged, { name: "Acme", scopes: ["oma:read"], expiresInDays: 30 }),
+    [["mcp_key_created", { can_write: false, expires: true }]]);
+  assert.deepEqual(await change(aiClientsChanged, { enabled: true }, { method: "PUT" }), [["mcp_server_switched", { enabled: true }]]);
+  assert.deepEqual(await change(aiClientsChanged, undefined, { method: "DELETE" }), [["mcp_key_revoked"]]);
+  assert.deepEqual(await change(maintenanceSwitched, undefined, { method: "GET" }), []);
 });

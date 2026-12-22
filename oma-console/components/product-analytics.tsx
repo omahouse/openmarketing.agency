@@ -51,6 +51,11 @@ export function followAnalyticsChoice(enabled: boolean) {
   void client?.then((posthog) => enabled ? posthog.opt_in_capturing() : posthog.opt_out_capturing());
 }
 
+/** Counts something only the browser knows, such as a report being opened. Send fixed words, never content. */
+export function captureUsage(event: string, properties: Record<string, string | number | boolean | null> = {}) {
+  void client?.then((posthog) => posthog.capture(event, properties)).catch(() => {});
+}
+
 export function ProductAnalytics({ analytics }: { analytics: ConsoleAnalytics | null }) {
   useEffect(() => {
     if (analytics) void start(analytics).then((posthog) => { if (posthog.has_opted_out_capturing()) posthog.opt_in_capturing(); });

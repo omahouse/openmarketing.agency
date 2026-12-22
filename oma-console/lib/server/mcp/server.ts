@@ -13,6 +13,7 @@ import { AgentChatError } from "../agent-chat";
 import { WorkspaceRequestError } from "../agent-workspace";
 import { ApiError } from "../common/api-error";
 import { consoleOrigin, UI_EXTENSION, UI_MIME_TYPE, widgetHtml, widgetResourceMeta, widgetSource, widgetUri, type WidgetName } from "./apps";
+import { captureServerEvent } from "../product-analytics";
 import { mcpServerEnabled, verifyMcpApiKey, type McpPrincipal } from "./keys";
 import { McpToolError, ToolResultWithImages, type ConsoleTool, type ToolContext } from "./registry";
 import { allTools } from "./tools";
@@ -173,8 +174,12 @@ export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = a
       ...(meta && { _meta: meta }),
     }, async (input: unknown, extra: { signal: AbortSignal }): Promise<CallToolResult> => {
       const context: ToolContext = { principal, user: principal.user, signal: extra.signal };
+      const began = performance.now();
+      const count = (outcome: "success" | "failure") => void captureServerEvent("mcp_tool_called",
+        { tool: tool.name, access: tool.access, outcome, duration_ms: Math.round(performance.now() - began) });
       try {
         const result = await tool.run(input as never, context);
+        count("success");
         const structured = tool.app ? structuredResult(result instanceof ToolResultWithImages ? result.value : result) : undefined;
         const extra = structured ? { structuredContent: structured } : {};
         if (result instanceof ToolResultWithImages) {
@@ -183,6 +188,7 @@ export function buildMcpServer(principal: McpPrincipal, tools: ConsoleTool[] = a
         }
         return { content: [{ type: "text", text: text(result) }], ...extra };
       } catch (error) {
+        count("failure");
         return toolFailure(error);
       }
     });

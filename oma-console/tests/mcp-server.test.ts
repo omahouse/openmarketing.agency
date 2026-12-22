@@ -16,6 +16,7 @@ import { createMcpApiKey, listMcpApiKeys, mcpServerEnabled, revokeMcpApiKey, set
 import { mcpKeysResponse } from "../lib/server/mcp/keys-http";
 import { defineTool, McpToolError, withImages, type ConsoleTool } from "../lib/server/mcp/registry";
 import { handleMcpRequest, resetMcpRateLimits } from "../lib/server/mcp/server";
+import { rememberAnalytics } from "../lib/server/product-analytics";
 
 const directory = mkdtempSync(join(tmpdir(), "oma-mcp-test-"));
 process.env.OMA_DATA_DIR = directory;
@@ -244,4 +245,27 @@ test("Settings manages keys for the signed-in owner only, same-origin", async ()
   assert.equal(revoked.status, 200);
   assert.equal(verifyMcpApiKey(body.key), null);
   assert.equal((await mcpKeysResponse(new Request(`${url}?id=${body.record.id}`, { method: "DELETE", headers }), owner)).status, 404);
+});
+
+test("each tool call is counted by the tool's name and how it ended, never its input, answer or error", async (t) => {
+  const events: Array<{ event: string; properties: Record<string, unknown> }> = [];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    events.push(...JSON.parse(String(init.body)).batch);
+    return new Response("{}");
+  });
+  rememberAnalytics({ enabled: true, installId: "0c9b0d42-8f3e-4a51-9c55-0b0b7f2b6a11" });
+  t.after(() => rememberAnalytics(null));
+  resetMcpRateLimits();
+  setMcpServerEnabled(true);
+  const { key } = createMcpApiKey(ownerId, { name: "Acme laptop" });
+  const client = await connect(key);
+  await client.callTool({ name: "read_thing", arguments: { id: "acme-secret" } });
+  const refused = await client.callTool({ name: "change_thing", arguments: { value: -1 } });
+  assert.equal(refused.isError, true);
+  await client.close();
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual(events.map(({ event, properties: { tool, access, outcome } }) => [event, tool, access, outcome]), [
+    ["mcp_tool_called", "read_thing", "read", "success"], ["mcp_tool_called", "change_thing", "write", "failure"],
+  ]);
+  assert.doesNotMatch(JSON.stringify(events), /acme|negative|owner@/i);
 });
