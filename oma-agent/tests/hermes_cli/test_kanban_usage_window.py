@@ -184,6 +184,24 @@ def test_the_owner_hears_once_about_when_oma_goes_on(kanban_home):
     assert model_budget.read_model_budget(kanban_home, now=later)[0] is None
 
 
+def test_a_limit_that_resets_in_days_is_one_episode(kanban_home):
+    """OMA tries again every 12 hours at the latest: a try the same limit refuses is not told as a new limit."""
+    now, resets_at = 5_000_000, 5_000_000 + 5 * 86400
+    with kbc.connect() as conn:
+        a = kb.create_task(conn, title="Write the first post", assignee="writer")
+        b = kb.create_task(conn, title="Check the site", assignee="analyst")
+        for wait in range(0, 4 * 86400, kbd._USAGE_WAIT_MAX_SECONDS + 300):
+            _run(conn, a, "rate_limited", started=now + wait - 5, ended=now + wait, resets_at=resets_at)
+            _run(conn, b, "rate_limited", started=now + wait + 55, ended=now + wait + 60, resets_at=resets_at)
+            for later in (90, kbd._USAGE_WAIT_MAX_SECONDS + 30):  # Then the first of the two is over its wait.
+                assert model_budget.read_model_budget(kanban_home, now=now + wait + later)[0].since == now
+
+        # The limit reset, and the next one is told on its own.
+        assert model_budget.read_model_budget(kanban_home, now=resets_at + 120)[0] is None
+        _run(conn, a, "rate_limited", started=resets_at + 200, ended=resets_at + 205, resets_at=resets_at + 7 * 86400)
+        assert model_budget.read_model_budget(kanban_home, now=resets_at + 300)[0].since == resets_at + 205
+
+
 def test_money_comes_first_when_both_are_open(kanban_home):
     now = int(time.time())
     with kbc.connect() as conn:

@@ -250,6 +250,22 @@ def test_the_notice_opens_once_per_episode_and_clears_when_work_succeeds(kanban_
         assert model_budget.read_model_budget(home, now=NOW + 3100)[0].since == NOW + 3005
 
 
+def test_an_episode_keeps_its_key_however_long_the_refusals_last(kanban_home):
+    day = 24 * 3600
+    with kbc.connect() as conn:
+        tid = kb.create_task(conn, title="Write the first post", assignee="writer")
+        ended = range(NOW, NOW + 10 * day, day // 2)
+        for at in ended:
+            _run(conn, tid, "rate_limited", started=at - 5, ended=at, billing=True)
+            assert model_budget.read_model_budget(kanban_home, now=at + 60)[0].since == NOW
+
+        # Nothing tried for longer than the window: the notice cleared, and the next refusal opens a new one.
+        quiet = ended[-1] + model_budget.EPISODE_WINDOW_SECONDS + 60
+        assert model_budget.read_model_budget(kanban_home, now=quiet)[0] is None
+        _run(conn, tid, "rate_limited", started=quiet, ended=quiet + 5, billing=True)
+        assert model_budget.read_model_budget(kanban_home, now=quiet + 60)[0].since == quiet + 5
+
+
 def test_ordinary_rate_limits_and_old_hits_raise_no_notice(kanban_home):
     with kbc.connect() as conn:
         tid = kb.create_task(conn, title="Write the first post", assignee="writer")
