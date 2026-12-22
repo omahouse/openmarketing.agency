@@ -13,12 +13,37 @@ import contextvars
 from gateway.config import Platform
 
 _RETIRABLE = frozenset({Platform.LOCAL, Platform.API_SERVER})
+# Conversations that run one job or card and are then only read: their frozen policy, which holds the whole
+# task text, need not stay in memory either. Restoring one reads it from its receipt.
+_RUNS_ONCE = frozenset({'cron', 'kanban'})
 # How long a retired conversation an RPC brought back stays after its last authorize: longer than any
 # handler's unpinned await between authorize and its ``authority.sessions`` read.
 RESTORED_IDLE_S = 30.0
 # A session listing authorizes every session in memory on each poll (Desktop/TUI every 1.5 s):
 # that is not use, so it must never push an armed re-retire timer back.
 LISTING_READ = contextvars.ContextVar("retirement_listing_read", default=False)
+
+
+def _local_policies(authority):
+    from gateway.session_local_recovery import local_adapter_map
+    if getattr(authority, 'runner', None) is None:
+        return {}
+    return getattr(local_adapter_map(authority).get(Platform.LOCAL), 'policies', None) or {}
+
+
+def _scheduled(authority, live):
+    policy = _local_policies(authority).get(getattr(live.source, 'chat_id', None))
+    return policy is not None and policy.source == 'cron'
+
+
+def _forget_finished_policy(authority, session_id, chat_id):
+    """Drop the policy of a scheduled run or a card. One that names another conversation's launch key
+    stays: it keeps that key from being released (``session_policy._secret_refs``)."""
+    policies = _local_policies(authority)
+    policy = policies.get(chat_id)
+    if policy is not None and policy.source in _RUNS_ONCE and all(
+            ref is None or session_id in ref for ref in (policy.credential_ref, policy.config_secret_ref)):
+        del policies[chat_id]
 
 
 def _pinned(authority, session_id, live):
@@ -58,6 +83,7 @@ def retire_idle(authority, session_id, live, target):
     authority.retired_routes[session_id] = live.route
     if live.source.platform == Platform.LOCAL:
         authority.retired_local.add(session_id)
+        _forget_finished_policy(authority, session_id, live.source.chat_id)
     return True
 
 
@@ -72,15 +98,20 @@ def retire_closed(authority, session_id, live, target, idle_stamp):
 
 
 def retire_at_idle(authority, ref, live):
-    """The drain's idle exit: an API conversation between requests, or a closed local one whose
-    close ran while this drain was alive."""
+    """The drain's idle exit: an API conversation between requests, or a closed local one whose close
+    ran while this drain was alive. A scheduled run, which no viewer ever has to close, goes a little
+    later: its firer still reads the result, and would only bring it back."""
     platform = live.source.platform if live.source is not None else None
     if platform == Platform.API_SERVER:
         return retire_idle(authority, ref.session_id, live, authority.physical_target(ref))
+    if platform != Platform.LOCAL:
+        return False
     stamp = live.closed_stamp
-    if platform == Platform.LOCAL and stamp is not None and stamp[0] is live.event_stream.execution:
+    if stamp is not None and stamp[0] is live.event_stream.execution:
         from gateway.session_viewer_close import _physical_target
         return retire_idle(authority, ref.session_id, live, _physical_target(authority, ref.session_id))
+    if _scheduled(authority, live):
+        _arm_retirement(authority, ref.session_id, live, asyncio.get_running_loop())
     return False
 
 
@@ -92,7 +123,8 @@ def retire_after_review(authority, ref, live):
 
 def restore_retired(authority, session_id):
     """Bring back a conversation ``retire_idle`` let go, from its receipt. A local one keeps its
-    frozen policy on the local adapter until it is deleted; an API one keeps its binding receipt.
+    frozen policy on the local adapter until it is deleted (a scheduled run or a card reads it from the
+    receipt again); an API one keeps its binding receipt.
     Anything else (deleted, never bound) stays absent, as before retirement existed."""
     if session_id in authority.sessions:
         return
@@ -114,23 +146,32 @@ def touch_restored(authority, session_id):
     again once ``RESTORED_IDLE_S`` pass with no authorize on it and nothing pinning it. A viewer's
     close retires a watched one instead (``retire_closed``)."""
     live = authority.sessions.get(session_id)
-    if live is None or session_id not in getattr(authority, 'retired_routes', ()):
+    if live is None or (session_id not in getattr(authority, 'retired_routes', ())
+                        and getattr(live, 'retire_timer', None) is None):
         return
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
         return  # an off-loop authorize: the next on-loop one arms it
+    if live.retire_timer is not None and LISTING_READ.get():
+        return
+    _arm_retirement(authority, session_id, live, loop)
+
+
+def _arm_retirement(authority, session_id, live, loop):
     if live.retire_timer is not None:
-        if LISTING_READ.get():
-            return
         live.retire_timer.cancel()
     live.retire_timer = loop.call_later(RESTORED_IDLE_S, _retire_restored, authority, session_id, live)
 
 
 def _retire_restored(authority, session_id, live):
     live.retire_timer = None
-    if authority.sessions.get(session_id) is not live or live.subscribers or live.source is None:
-        return  # deleted or restored anew, or watched: that viewer's close retires it
+    if authority.sessions.get(session_id) is not live or live.source is None:
+        return  # deleted or restored anew
+    if live.subscribers:
+        if _scheduled(authority, live):  # its viewer only reads it: look again later
+            _arm_retirement(authority, session_id, live, asyncio.get_running_loop())
+        return  # any other watched one: that viewer's close retires it
     from gateway.session_contract import SessionRef
     if live.source.platform == Platform.API_SERVER:
         target = authority.physical_target(SessionRef(authority.profile_id, session_id))
@@ -138,7 +179,7 @@ def _retire_restored(authority, session_id, live):
         from gateway.session_viewer_close import _physical_target
         target = _physical_target(authority, session_id)
     if not retire_idle(authority, session_id, live, target):
-        touch_restored(authority, session_id)  # running work pins it: check again later
+        _arm_retirement(authority, session_id, live, asyncio.get_running_loop())  # running work pins it: check again later
 
 
 def forget_retired(authority, session_id):

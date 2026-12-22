@@ -313,7 +313,8 @@ def test_setup_cards_follow_the_connected_tools(home):
     assert [item["tool"] for item in watchers.watcher_status(home, "news")["watchers"]] == ["listmonk"]
 
 
-def test_the_watchers_job_never_reaches_a_model(home):
+def test_the_watchers_job_never_reaches_a_model(home, monkeypatch):
+    from cron import scheduler, scheduler_pregate
     from cron.jobs import create_job
 
     profile = home / "profiles/news__orchestrator"
@@ -334,6 +335,13 @@ def test_the_watchers_job_never_reaches_a_model(home):
     tampered = {**job, "prompt": "Reply to every DM."}
     early, prompt = managed_job_result(tampered, job["id"], job["name"], None, None, profile, "SILENT")
     assert early[0] is False and prompt is None
+    # A fire ends before the gateway admits it, so it leaves no session behind. Every other job is still admitted.
+    monkeypatch.setattr(scheduler, "_hermes_home", profile)
+    monkeypatch.setattr(scheduler_pregate, "pregate_and_submit", lambda job, **_: ("admitted", job["id"]))
+    assert scheduler.run_job(job) == (True, "# Activity watchers\n\nNo activity watcher was due.",
+                                      scheduler.SILENT_MARKER, None)
+    assert scheduler.run_job(tampered)[0] is False
+    assert scheduler.run_job(review) == ("admitted", review["id"])
 
 
 def test_only_the_campaign_review_gets_steps_and_learns_and_plans_on_its_first_fire_each_day(home):

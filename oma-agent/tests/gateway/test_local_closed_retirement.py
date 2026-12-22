@@ -432,3 +432,30 @@ async def test_conversation_closed_during_a_refine_review_retires_once_the_revie
     finally:
         finish.set()
         db.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source, foreign_key, kept", [("kanban", False, False), ("kanban", True, True), ("tui", False, True)])
+async def test_a_finished_cards_policy_leaves_memory_with_it(tmp_path, monkeypatch, source, foreign_key, kept):
+    """A card's frozen policy holds its whole text. It stays only while it names another conversation's launch key."""
+    from dataclasses import replace
+    from gateway.config import Platform
+    from gateway.session_local_recovery import local_adapter_map
+
+    _runner, authority, db = await _owner(tmp_path, monkeypatch)
+    try:
+        ref = _create(authority)
+        policies = local_adapter_map(authority)[Platform.LOCAL].policies
+        stored = policies[ref.session_id]
+        subscription = (await authority.attach(_viewer(), ref)).subscription_id
+        policies[ref.session_id] = replace(stored, source=source,
+                                           credential_ref="owner:1:another-session" if foreign_key else None)
+        await authority.detach(_viewer(), subscription, end_reason="tui_shutdown")
+        await async_wait_until(lambda: ref.session_id not in authority.sessions, timeout=10,
+                               what="the closed session to leave memory")
+        assert (ref.session_id in policies) is kept
+        if not kept:
+            await authority.attach(_viewer(), ref)
+            assert policies[ref.session_id] == stored  # read again from its receipt
+    finally:
+        db.close()
