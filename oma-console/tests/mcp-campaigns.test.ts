@@ -74,6 +74,9 @@ const server = createServer(async (request, response) => {
   const reply = (status: number, value: unknown) => { response.statusCode = status; response.end(JSON.stringify(value)); };
   const route = `${request.method} ${request.url}`;
   if (route === "GET /workspace") return reply(200, inventory());
+  if (route === "GET /workspace/onboarding") {
+    return reply(200, { state: "ready", cards: [], campaignIds: ["seo"], confirmed: true, provisioningComplete: true, provisioningFailed: false });
+  }
   if (route === "GET /workspace/campaigns/seo/tool-connections") {
     return reply(200, { configured: true, connections: {}, revision, integrations: [{
       id: "reddit", name: "Reddit", composio: "reddit", local: false, binding: null, deployments: [], external_endpoints: [], applied: true,
@@ -106,11 +109,11 @@ after(() => {
   if (previous.url !== undefined) process.env.OMA_WORKSPACE_URL = previous.url;
 });
 
-async function connect(key: string) {
+async function connect(key: string, tools = area.tools) {
   const client = new Client({ name: "oma-test", version: "1.0.0" });
   await client.connect(new StreamableHTTPClientTransport(new URL("http://oma.test/mcp"), {
     requestInit: { headers: { Authorization: `Bearer ${key}` } },
-    fetch: (url, init) => handleMcpRequest(new Request(url, init), area.tools),
+    fetch: (url, init) => handleMcpRequest(new Request(url, init), tools),
   }));
   return client;
 }
@@ -299,6 +302,20 @@ test("writes check the revision and the agent setup, as Console does", async () 
   assert.match(text(gated), /Finish agent setup/);
   assert.ok(!requests.some((item) => item.method === "PUT"));
   await client.close();
+});
+
+test("a read-only key reads Home but never saves a campaign's tool connections", async () => {
+  const chat = (await import("../lib/server/mcp/tools/chat")).area.tools;
+  const refreshes = async (key: string) => {
+    requests.length = 0;
+    const client = await connect(key, chat);
+    const home = json(await client.callTool({ name: "read_home", arguments: {} }));
+    assert.deepEqual(home.session?.campaigns.map(({ id }: { id: string }) => id), ["seo"]);
+    await client.close();
+    return requests.filter((item) => item.method === "POST" && item.url === "/workspace/campaigns/seo/tool-connections").length;
+  };
+  assert.equal(await refreshes(readKey), 0);
+  assert.equal(await refreshes(ownerKey), 1);
 });
 
 test("a read-only key reads the dashboard but never starts the model run that designs one", async () => {
