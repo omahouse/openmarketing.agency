@@ -1405,7 +1405,7 @@ def load_standalone_models(root):
     try:
         with standalone_model_files(root) as files:
             return standalone_model_state(files)
-    except (OSError, WorkspaceError, UnicodeError, YAMLError, RecursionError):
+    except (OSError, WorkspaceError, ValueError, YAMLError, RecursionError):
         return None
 
 
@@ -1549,7 +1549,7 @@ def update_standalone_model(root, request):
             return {"revisions": revisions}
     except (FileNotFoundError, NotADirectoryError):
         raise WorkspaceError(404, "Both standalone agents must be installed before saving their models.") from None
-    except (UnicodeError, YAMLError, RecursionError):
+    except (ValueError, YAMLError, RecursionError):
         raise WorkspaceError(422, "An agent configuration contains invalid YAML.") from None
 
 
