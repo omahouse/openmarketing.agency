@@ -827,11 +827,13 @@ export function nativeStack(dir: string, project: string, checkout = false) {
         return;
       }
       const targets: StackTarget[] = target ? [target] : ['camofox', 'agent', 'console'];
-      if (command !== 'start') await stop(manifest, pin, targets);
+      // Catalog apps and Traefik belong to the whole stack, not to the Agent target.
+      const scope = target ? 'core' : 'stack';
+      if (command !== 'start') await stop(manifest, pin, targets, scope);
       if (command !== 'stop') {
         const existing = await running(manifest);
         try { await start(manifest, pin, targets); }
-        catch (error) { await stop(manifest, pin, targets.filter(name => !existing.includes(name))); throw error; }
+        catch (error) { await stop(manifest, pin, targets.filter(name => !existing.includes(name)), scope); throw error; }
       }
     };
     await (lock === heldOperation ? run() : withLock(run));
