@@ -72,7 +72,7 @@ test('dev Compose watches only console source and retains the same private conne
     'node', '--require', './scripts/compose-startup.cjs', 'node_modules/next/dist/bin/next', 'dev', '--hostname', '127.0.0.1',
   ]);
   expect(services.console.environment).toMatchObject({ OMA_ENVIRONMENT: 'production', PORT: '13000', OMA_AGENT_URL: 'http://127.0.0.1:18642' });
-  const sourcePaths = ['app', 'components', 'lib', 'public', 'scripts', 'next.config.ts', 'proxy.ts', 'tsconfig.json'];
+  const sourcePaths = ['app', 'components', 'lib', 'public', 'scripts', 'next.config.ts', 'proxy.ts', 'instrumentation.ts', 'tsconfig.json'];
   expect(services.console.develop.watch).toEqual(sourcePaths.map(path => ({
     action: 'sync', path: `/checkout/oma-console/${path}`, target: `/app/${path}`,
   })));

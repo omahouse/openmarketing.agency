@@ -4,6 +4,7 @@
  */
 
 import { ChatCampaigns } from "@/components/chat-campaigns";
+import { OmaSurvey } from "@/components/oma-survey";
 import { agentRole } from "@/lib/onboarding-progress";
 import { campaignAgentIds } from "@/components/workspace-records";
 import { campaignLines, mostActive, type OverviewCampaign, type OverviewPublication } from "@/lib/chat-overview";
@@ -11,6 +12,7 @@ import { requireUser } from "@/lib/dal";
 import { loadPublicationCalendar } from "@/lib/server/agent-publications";
 import { loadAgentWorkspace } from "@/lib/server/agent-workspace";
 import { readCampaignProgress } from "@/lib/server/campaign-progress";
+import { surveyOpen } from "@/lib/server/survey";
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -18,7 +20,7 @@ const day = 24 * 60 * 60 * 1000;
 async function loadCampaignLines() {
   const { records } = await loadAgentWorkspace();
   const saved = (records?.campaigns ?? []).filter(({ installationState }) => installationState === "installed");
-  if (!records || !saved.length) return [];
+  if (!records || !saved.length) return { lines: [], published: false };
   const now = Date.now();
   const [calendar, boards] = await Promise.all([
     // The last seven days for the week's counts, and the next fortnight for what goes out next.
@@ -42,11 +44,16 @@ async function loadCampaignLines() {
   const publications: OverviewPublication[] = calendar.publications.map(({ campaignId, status, kind, platform, at, deliveryState }) => ({
     campaignId, status, kind, platform, at, deliveryState,
   }));
-  return campaignLines(campaigns, publications, now);
+  return { lines: campaignLines(campaigns, publications, now), published: publications.some(({ status }) => status === "published") };
 }
 
 export async function CampaignColumn() {
-  await requireUser();
-  const lines = await loadCampaignLines();
-  return <ChatCampaigns lines={lines} top={mostActive(lines)} />;
+  const user = await requireUser();
+  const { lines, published } = await loadCampaignLines();
+  // With a post out, the person has seen OMA do its whole job: the moment to ask how it went.
+  const ask = published && await surveyOpen(user.id);
+  return <>
+    <ChatCampaigns lines={lines} top={mostActive(lines)} />
+    {ask && <OmaSurvey />}
+  </>;
 }

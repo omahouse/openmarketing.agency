@@ -4,7 +4,8 @@
  *
  * Every event is labelled `oma_surface: "console"` and sent as the installation (its anonymous ID), through the
  * Console's own `/ingest` route. Pages are counted by route shape, clicks by element type with all text and attributes
- * masked; there is no session recording, no survey, no stored cookie (memory persistence) and no extra script.
+ * masked; there is no session recording, no stored cookie (memory persistence) and no extra script. An error nothing
+ * caught is reported by its class and place in the Console's code, never its message.
  */
 
 "use client";
@@ -41,9 +42,27 @@ function start({ installId, environment, version }: ConsoleAnalytics): Promise<P
       before_send: scrubEvent,
     });
     posthog.register({ oma_surface: SURFACE, install_id: installId, oma_environment: environment, oma_version: version });
+    watchErrors(posthog);
     return posthog;
   });
   return client;
+}
+
+const REPORTS = 10;
+
+/** Reports errors nothing caught: each kind once per page load, and at most ten. */
+function watchErrors(posthog: PostHog) {
+  const reported = new Set<string>();
+  const report = (error: unknown) => {
+    // Leaving a page cancels its requests; an error with a digest came from the server, which reports it itself.
+    if (!(error instanceof Error) || error.name === "AbortError" || "digest" in error) return;
+    const key = `${error.name}:${error.stack?.split("\n").find((line) => line.includes("/_next/")) ?? ""}`;
+    if (reported.has(key) || reported.size >= REPORTS) return;
+    reported.add(key);
+    posthog.captureException(error);
+  };
+  window.addEventListener("error", (event) => report(event.error));
+  window.addEventListener("unhandledrejection", (event) => report(event.reason));
 }
 
 /** Called by Settings → Privacy when the switch changes, so the open tab follows the new choice at once. */

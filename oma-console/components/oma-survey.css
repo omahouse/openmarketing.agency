@@ -1,0 +1,14 @@
+/* Home's one question about OMA (see oma-survey.tsx), under the campaigns in the left column. */
+
+.oma-survey { display: flex; flex-direction: column; gap: 10px; margin: 0 24px 28px 20px; padding: 14px; border: 1px solid #ececec; border-radius: 14px; background: #fff; font-family: Figtree, system-ui, sans-serif; }
+.oma-survey header { display: flex; align-items: flex-start; gap: 8px; }
+.oma-survey h2 { flex: 1; margin: 0; color: #14232e; font-size: 13px; font-weight: 600; line-height: 18px; }
+.oma-survey-close { display: grid; flex: none; place-items: center; width: 24px; height: 24px; margin: -3px -5px 0 0; padding: 0; border: 0; border-radius: 8px; background: none; color: #6b7680; cursor: pointer; }
+.oma-survey-close:hover { background: #f4f4f4; color: #14232e; }
+.oma-survey-scores { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.oma-survey-scores button { height: 34px; padding: 0; border: 1px solid #e6e6e6; border-radius: 10px; background: #fff; color: #14232e; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.oma-survey-scores button:hover { border-color: #c7d9ff; background: #e0ebff; color: #2659d9; }
+.oma-survey button:focus-visible { outline: 2px solid #3366f0; outline-offset: 2px; }
+.oma-survey-ends { display: flex; justify-content: space-between; margin: -4px 0 0; color: #6b7680; font-size: 11px; line-height: normal; }
+.oma-survey-note, .oma-survey-thanks { color: #6b7680; font-size: 12px; line-height: 17px; }
+.oma-survey-note { margin: 0; }

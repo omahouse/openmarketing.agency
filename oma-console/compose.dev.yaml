@@ -51,6 +51,9 @@ services:
           path: ./oma-console/proxy.ts
           target: /app/proxy.ts
         - action: sync
+          path: ./oma-console/instrumentation.ts
+          target: /app/instrumentation.ts
+        - action: sync
           path: ./oma-console/tsconfig.json
           target: /app/tsconfig.json
         - action: rebuild

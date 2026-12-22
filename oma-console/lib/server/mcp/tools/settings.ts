@@ -1130,6 +1130,7 @@ export const area: ToolArea = {
     "route:app/api/settings/mcp-keys/route.ts#PUT": "Turning the MCP server on or off is for the owner in Console or the host CLI, never for a key holder.",
     "page:app/(console)/(workspace)/settings/mcp/page.tsx": "MCP keys are managed only by the owner in Console.",
     "route:app/ingest/e/route.ts#POST": "Carries the browser's own product analytics events; there is nothing for a client to do with it.",
+    "action:app/actions/survey.ts#answerSurvey": "Home's question about how OMA works for the owner; only the person can answer it, not a client on their behalf.",
     "route:app/mcp/route.ts#GET": "The MCP endpoint itself.",
     "route:app/mcp/route.ts#POST": "The MCP endpoint itself.",
     "route:app/mcp/route.ts#DELETE": "The MCP endpoint itself.",
