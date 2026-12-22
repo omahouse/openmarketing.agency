@@ -4,7 +4,9 @@
 from __future__ import annotations
 import re
 from contextlib import contextmanager
-from session_rules.turns import project_compaction_message_for_display, user_originated_turn_view
+from session_rules.turns import (
+    project_compaction_message_for_display, user_originated_turn_view, user_steer_display_text,
+)
 from persistence.sqlite.conversation._store.compaction_display import not_a_later_tool_copy_sql
 from persistence.sqlite.conversation._store.messages import _decode_content, _encode_content, _row_to_message_dict
 from persistence.sqlite.conversation._store.messages_sql import DISPLAY_VISIBLE_SQL
@@ -25,7 +27,8 @@ def _prompt_preview(db, content, display_kind, summary):
     })
     if message is None or user_originated_turn_view(message) is None:
         return ""
-    content = message.get("content")
+    # A steer (or a leftover one an older store welded to the next prompt) previews its words, not the marker.
+    content = user_steer_display_text(message) or message.get("content")
     if isinstance(content, list):
         content = " ".join(
             part if isinstance(part, str) else part.get("text", "")
