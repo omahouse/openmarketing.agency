@@ -316,6 +316,9 @@ export function toolsSummary({ checked, total, missing, notice }: {
  */
 export const composioDashboard = "https://dashboard.composio.dev";
 
+/** Composio's MCP router, the endpoint a consumer (ck_) key works with. */
+export const defaultComposioUrl = "https://connect.composio.dev/mcp";
+
 /** Composio's Apps page, where the person picks a toolkit and signs in to its account. */
 export const composioAppsUrl = `${composioDashboard}/~/org/connect/apps`;
 

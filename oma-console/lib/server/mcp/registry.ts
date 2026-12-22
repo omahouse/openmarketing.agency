@@ -22,6 +22,8 @@ export type ToolContext = {
   user: { id: string; email: string };
   /** Aborted when the MCP client cancels the call or disconnects. */
   signal: AbortSignal;
+  /** The Console origin the owner opens links on. */
+  consoleOrigin?: string;
 };
 
 export type ConsoleTool<Shape extends z.ZodRawShape = z.ZodRawShape> = {

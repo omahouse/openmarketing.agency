@@ -32,6 +32,9 @@ test("pages are counted by route shape: no names, IDs, search text or hostnames"
   assert.equal(routeShape("/campaigns/acme?view=tasks&status=blocked&q=secret+plan"), "/campaigns/:id?status=blocked&view=tasks");
   assert.equal(routeShape("/previews/0c9b0d42/brand-kit.png"), "/previews/:id/:id");
   assert.equal(routeShape("/settings/privacy"), "/settings/privacy");
+  const secretLink = `/secrets/${"aB3_".repeat(8)}`;
+  assert.equal(routeShape(secretLink), "/secrets/:id");
+  assert.equal(routeShape(`/login?next=${encodeURIComponent(secretLink)}`), "/login");
   assert.equal(routeShape("/?view=Acme Corp"), "/");
   const event = scrubEvent({
     properties: { $current_url: "https://console.brand.example/brand/acme?tab=voice", $pathname: "/brand/acme", $host: "console.brand.example",

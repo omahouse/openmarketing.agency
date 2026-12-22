@@ -12,13 +12,14 @@ import { z } from "zod";
 import { analyticsDateRange } from "../../../analytics";
 import { needsConnectStep, needsAppLogin, needsBadgeChoice, appLoginProblem, unconnectedTools } from "../../../campaign-tools-view";
 import { listingAsk, publicationIssues, waitingForYou } from "../../../campaign-overview";
+import { catalogError, takesApiKey } from "../../../model-catalog";
 import { agentRole } from "../../../onboarding-progress";
 import { campaignChannels } from "../../../platform-look";
 import { campaignAgentIds, campaignLifecycleLabel } from "../../../../components/workspace-records";
 import { listCampaignPublications, loadPublicationCalendar, type CampaignPublication } from "../../agent-publications";
 import {
-  addCampaignToolWithConnection, applyCampaignInstructions, campaignJobUpdate, changeCampaignRunState, loadAgentProfile,
-  loadAgentWorkspace, readCampaignInstructions, readCampaignKanbanStatus, readCampaignToolConnections, readInstructionsVersion,
+  addCampaignToolWithConnection, applyCampaignInstructions, campaignJobUpdate, campaignUpdate, changeCampaignRunState, loadAgentProfile,
+  loadAgentWorkspace, loadModelCatalog, readCampaignInstructions, readCampaignKanbanStatus, readCampaignToolConnections, readInstructionsVersion,
   refreshCampaignToolConnections, requestComposioSignIn, saveCampaignConfiguration, saveCampaignInstructions,
   saveCampaignIntegrationConnection, saveCampaignJobSchedule, saveCampaignMode, saveCampaignPlan, searchCampaignIntegrations,
   syncCampaignAgents, syncCampaignTools, undoCampaignInstructions, updateCampaignAppLogin, updateCampaignIntegrations,
@@ -36,6 +37,7 @@ import { readCampaignWork } from "../../campaign-work";
 import { ApiError } from "../../common/api-error";
 import { isProjectSetupComplete, readProjectSetup } from "../../project-setup";
 import { defineTool, McpToolError, refreshConsole, type ToolArea, type ToolContext } from "../registry";
+import { askOwner, destinationUrl } from "./ask-owner";
 
 const ACTIONS = "action:app/actions/workspace.ts#";
 
@@ -314,9 +316,10 @@ const modelInput = {
   provider: z.string().max(80).optional().describe("Model provider id as in Settings (for example `openai-api`); empty for the installation default. Omit to keep the saved value."),
   modelId: z.string().max(200).optional().describe("Model id; empty with an empty provider uses the installation default. Omit to keep the saved value."),
   baseUrl: z.string().max(2048).optional().describe("HTTPS base URL for a custom endpoint, else empty. Omit to keep the saved value."),
+  askOwnerForKey: z.boolean().optional().describe("true: the owner enters this campaign's own model API key through a Console link, and nothing is saved until then. Omit to keep the saved key."),
 };
 
-/** No model key: secrets never travel through MCP. A campaign's own key is entered in its Settings tab in Console. */
+/** No model key: secrets never travel through MCP. */
 type ModelInput = { revision: string; provider?: string; modelId?: string; baseUrl?: string };
 
 /** The settings form's fields; omitted ones keep the campaign's saved values, as the pre-filled form does. */
@@ -333,31 +336,91 @@ async function settingsForm(id: string, input: ModelInput) {
   };
 }
 
+type ModelSettings = { provider: string; modelId: string; baseUrl: string };
+const sameModel = (a?: ModelSettings, b?: ModelSettings) =>
+  a !== undefined && a.provider === b?.provider && a.modelId === b.modelId && a.baseUrl === b.baseUrl;
+
+/** A first start needs every tool connected; say so before the owner is asked for a key. Starting checks again. */
+async function requireConnectedTools(id: string) {
+  let missing: Array<{ name: string }> = [];
+  try {
+    missing = unconnectedTools(await readCampaignToolConnections(id));
+    // As starting does, let the agent link a tool that was connected in Composio meanwhile.
+    if (missing.length) missing = unconnectedTools(await refreshCampaignToolConnections(id, true));
+  } catch (error) {
+    if (!(error instanceof WorkspaceRequestError)) throw error;
+  }
+  if (!missing.length) return;
+  const names = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(missing.map(({ name }) => name));
+  throw new McpToolError(`Connect ${names} before starting, or remove ${missing.length === 1 ? "it" : "them"} from the campaign’s tools.`);
+}
+
+/** Ask for a campaign's own model key; the settings (and the first start) wait for it. */
+async function askForCampaignKey(id: string, input: ModelInput, context: ToolContext, start: boolean) {
+  await requireSetup(context);
+  const form = await settingsForm(id, input);
+  const campaign = findCampaign(await loadRecords(), id);
+  let replaced = campaign.configuration;
+  if (replaced?.revision !== form.revision) throw new McpToolError("This campaign changed. Read it again and retry.", { status: 409 });
+  if (start && campaign.lifecycleState === "resumed") throw new McpToolError("This campaign is already running. Use save_campaign_settings.");
+  if (!campaignUpdate.safeParse({ ...form, modelKey: "x" }).success) {
+    throw new McpToolError("A campaign's own key needs a model id and a provider or an HTTPS base URL.", { status: 422 });
+  }
+  const catalog = form.provider ? await loadModelCatalog() : undefined;
+  if (form.provider && !takesApiKey(catalog, form.provider)) throw new McpToolError("This provider doesn't take an API key.", { status: 422 });
+  const invalid = form.provider && form.provider !== "litellm-proxy" ? catalogError(catalog, form.provider, "x") : undefined;
+  if (invalid) throw new McpToolError(invalid);
+  if (start) await requireConnectedTools(id);
+  const provider = catalog?.providers.find((item) => item.provider === form.provider && item.id !== "custom")?.name ?? (form.provider || "Model");
+  return askOwner(context, {
+    title: start ? "Add a key and start the campaign" : "Add the campaign’s API key",
+    fields: [{ name: "modelKey", label: `${provider} API key`, hint: `For ${form.modelId} in ${campaign.name}.`, destination: form.baseUrl || provider, maxLength: 4096 }],
+    refresh: ["/campaigns/" + id, "/campaigns"],
+    save: async ({ modelKey }) => {
+      // Connecting a tool or a save that stopped partway changes the revision, so the link goes by the settings it replaces.
+      const { configuration: current, lifecycleState } = findCampaign(await loadRecords(), id);
+      if (!current || !(sameModel(current, replaced) || sameModel(current, form))) {
+        throw new McpToolError("The campaign’s model settings changed after this link was made. Ask your AI client for a new one.");
+      }
+      if (start && lifecycleState === "resumed") throw new McpToolError("This campaign is already running, so the key wasn’t saved.");
+      const result = await saveCampaignConfiguration(id, { ...form, revision: current.revision, modelKey }, start);
+      if (result.configuration) replaced = result.configuration;
+      if (result.error) throw new McpToolError(result.error);
+      if (start) void prepareCampaignDashboard({ userId: context.user.id, id }).catch(() => {});
+      return { revision: result.configuration?.revision, ...(result.state && { state: result.state }) };
+    },
+  });
+}
+
 const saveCampaignSettings = defineTool({
   name: "save_campaign_settings",
   title: "Save campaign model settings",
+  app: "secret",
   description: "Save the model a campaign's agents use (provider, model, base URL) and sync the campaign; a running one is "
-    + "paused, synced and resumed. Current values are in read_campaign `configuration`. A campaign-only API key is entered in the "
-    + "campaign's Settings tab in Console, never here; saves keep it. Use deploy_campaign for a draft's first start.",
+    + "paused, synced and resumed. Current values are in read_campaign `configuration`. A campaign-only API key is never "
+    + "taken here: with `askOwnerForKey` the result has status needs_owner and a Console link where the owner enters it. Saves keep it. "
+    + "Use deploy_campaign for a draft's first start.",
   access: "write",
   idempotent: true,
   input: { id: campaignId, revision: campaignRevision, ...modelInput },
   covers: [ACTIONS + "saveCampaignSettingsAction"],
-  run: (input, context) => runCampaignChange(input.id, context,
-    async () => saveCampaignConfiguration(input.id, await settingsForm(input.id, input))),
+  run: async (input, context) => input.askOwnerForKey ? askForCampaignKey(input.id, input, context, false)
+    : runCampaignChange(input.id, context, async () => saveCampaignConfiguration(input.id, await settingsForm(input.id, input))),
 });
 
 const deployCampaign = defineTool({
   name: "deploy_campaign",
   title: "Deploy and start campaign",
+  app: "secret",
   description: "First start of a draft campaign, as its Settings tab's Start button: save the model settings, check its tools "
     + "are connected, install the campaign and start it, then design its Results dashboard in the background. Omitted model "
-    + "fields keep the saved values. Settle read_campaign's `connectStep` first.",
+    + "fields keep the saved values. With `askOwnerForKey` the campaign starts once the owner enters its key on the Console link this "
+    + "returns (status needs_owner). Settle read_campaign's `connectStep` first.",
   access: "write",
   openWorld: true,
   input: { id: campaignId, revision: campaignRevision, ...modelInput },
   covers: [ACTIONS + "deployCampaignAction"],
-  run: (input, context) => runCampaignChange(input.id, context, async () => {
+  run: async (input, context) => input.askOwnerForKey ? askForCampaignKey(input.id, input, context, true) : runCampaignChange(input.id, context, async () => {
     const result = await saveCampaignConfiguration(input.id, await settingsForm(input.id, input), true);
     // Deploy writes the monitoring plan; the dashboard is designed from it in the background.
     if (!result.error) void prepareCampaignDashboard({ userId: context.user.id, id: input.id }).catch(() => {});
@@ -646,18 +709,32 @@ const composioSignIn = defineTool({
 const updateAppLogin = defineTool({
   name: "update_campaign_app_login",
   title: "Set product sign-in",
-  description: "Manage the test account a campaign uses to sign in to the owner's product (read_campaign `appLogin`): `remove` the "
-    + "saved account, or `open` to note the product needs no sign-in. Saving an account takes its password, so the owner does that "
-    + "in the campaign's Setup in Console: OMA never takes passwords over MCP.",
+  app: "secret",
+  description: "Manage the test account a campaign uses to sign in to the owner's product (read_campaign `appLogin`): `save` one, "
+    + "`remove` the saved one, or `open` to note the product needs no sign-in. The password is never taken here: `save` answers with status "
+    + "needs_owner and a Console link where the owner enters it, which saves the account.",
   access: "write",
   input: {
     id: campaignId,
-    operation: z.enum(["remove", "open"]).describe("`remove` the saved account, or `open`: no sign-in needed."),
+    operation: z.enum(["save", "remove", "open"]).describe("`save` an account, `remove` the saved one, or `open`: no sign-in needed."),
+    url: z.string().max(2048).optional().describe("save: the sign-in page URL."),
+    identifier: z.string().max(254).optional().describe("save: the email or username."),
     login: z.string().max(64).optional().describe("remove: the saved account's id, read_campaign `appLogin.saved.id`."),
   },
   covers: [ACTIONS + "updateAppLoginAction"],
-  run: async ({ id, operation, login }, context) => {
+  run: async ({ id, operation, url, identifier, login }, context) => {
     await requireSetup(context);
+    if (operation === "save") {
+      const account = identifier?.trim();
+      if (!url || !account) throw new McpToolError("Give the sign-in page's url and the account's identifier (email or username).", { status: 422 });
+      const { name } = findCampaign(await loadRecords(), id);
+      const destination = destinationUrl(url);
+      return askOwner(context, {
+        title: "Add your product’s test account", refresh: ["/campaigns/" + id, "/campaigns"],
+        fields: [{ name: "password", label: `Password for ${account}`, hint: `For ${name}.`, destination, maxLength: 256, verbatim: true }],
+        save: ({ password }) => updateCampaignAppLogin(id, { url: destination, identifier: account, password }),
+      });
+    }
     try {
       await updateCampaignAppLogin(id, operation === "remove" ? { remove: login } : { no_sign_in: true });
       return { done: true };
