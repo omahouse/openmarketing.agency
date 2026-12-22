@@ -47,6 +47,8 @@ _ACTION_DM_REQUIRED = "Use an OMA-authorized direct chat for this action."
 _INTERVAL = 15
 _SEND_TIMEOUT = 12
 _ALERT_LIMIT = 10
+# Failed sends to one chat in one pass before the rest wait for the next pass, so a chat that is down is not hammered.
+_FAILURE_LIMIT = 2
 _PAGE_SIZE = 4
 
 
@@ -192,6 +194,9 @@ class OmaNotifications:
     def __init__(self, home: Path):
         self.home = home
         self.actions = ChannelActions(home)
+        # Alerts that failed on the last pass, by chat and kind, and those whose details did arrive.
+        self._unsent: dict[tuple[Destination, AlertKind], set[str]] = {}
+        self._detailed: set[str] = set()
 
     def settings(self) -> Settings:
         with bind_profile_scope(self.home, hydrate_secrets=False):
@@ -346,13 +351,19 @@ class OmaNotifications:
             return
         for target in settings.destinations:
             sent = 0
-            for item in items:
-                receipt = target.receipt(kind, item)
+            failed: set[str] = set()
+            waiting = [(target.receipt(kind, item), item) for item in items]
+            # An alert that can't be delivered goes last, so it never keeps the others from this chat.
+            unsent = self._unsent.get((target, kind), set())
+            for receipt, item in sorted(waiting, key=lambda pair: pair[0] in unsent):
                 if receipt in receipts:
                     continue
                 sent_id = await self._send_alert(runner, target, kind, item, settings.console_url)
                 if sent_id is None:
-                    break
+                    failed.add(receipt)
+                    if len(failed) >= _FAILURE_LIMIT:
+                        break
+                    continue
                 text = build_alert(kind, item, settings.console_url).text
                 if target.direct_chat:
                     await asyncio.to_thread(add_chat_note, self.home, target.platform, target.chat_id, "assistant", text)
@@ -369,9 +380,13 @@ class OmaNotifications:
                     await self._send_image(runner, target, item.image_url)
                 receipts.add(receipt)
                 await asyncio.to_thread(atomic_json_write, path, sorted(receipts), mode=0o600)
+                self._detailed.discard(receipt)
                 sent += 1
                 if sent >= _ALERT_LIMIT:
                     break
+            # Those not tried again this pass keep their place at the back.
+            self._unsent[target, kind] = failed | {receipt for receipt, _ in waiting
+                                                   if receipt in unsent and receipt not in receipts}
 
     def _route(self, runner, target: Destination):
         from gateway.run import _interim_metadata
@@ -419,13 +434,14 @@ class OmaNotifications:
                 details = await asyncio.to_thread(self._private_details, kind, item)
                 if details is None:
                     return None  # Refresh a stale snapshot before sending the corresponding controls.
-                if details:
+                if details and (receipt := target.receipt(kind, item)) not in self._detailed:
                     # The normal text path can split a long draft or deliver it as a file.
                     detail_send = await asyncio.wait_for(
                         transport.send(platform, target.chat_id, details, metadata), timeout=_SEND_TIMEOUT,
                     )
                     if getattr(detail_send, "success", False) is not True:
                         return None
+                    self._detailed.add(receipt)  # If the alert itself fails, the next pass sends only that.
             alert = build_alert(kind, item, url, details_above=bool(details))
             if not alert.buttons or not (target.actionable or discord_dm or personal):
                 # Informational alerts don't grant permission to act on a new source or route.
