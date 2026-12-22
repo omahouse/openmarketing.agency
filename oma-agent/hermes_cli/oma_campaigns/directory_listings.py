@@ -421,6 +421,20 @@ def _verify_badge_after_screening(home: Path, attempt: dict, publisher: str, dra
     _record_receipt(home, attempt, publisher, result, now)
 
 
+def _check_vanished(home: Path, attempt: dict, publisher: str, now: int) -> None:
+    """End a queued listing once its directory has answered for a day that it has no such submission. A queue can
+    take months, so any other answer keeps it waiting; that, or a failed check, also starts the day again."""
+    seen = re.fullmatch(r"not-found-since-(\d+)", attempt.get("detail") or "")
+    since = int(seen.group(1)) if seen else now
+    if now - since < _EMAIL_WINDOW:
+        _advance(home, attempt, "queued", now + 3600, detail=f"not-found-since-{since}")
+        return
+    name = DIRECTORY_ROUTES[attempt["platform"]].name
+    _block_delivery(home, attempt, publisher, "queued-listing-gone",
+                    f"{name} no longer has this submission, so it won't go live. {name} may have declined or removed "
+                    "it. OMA did not send it again. Check the directory before sending again.", next_step="manual")
+
+
 def reconcile_attempt(home: Path, attempt: dict, *, provider=None, now: int) -> None:
     """Claim due work before calling providers. A started write is followed by status reads."""
     attempt = _advance(home, attempt, attempt["state"], now + _LEASE_SECONDS)
@@ -462,6 +476,10 @@ def reconcile_attempt(home: Path, attempt: dict, *, provider=None, now: int) -> 
         return
     if route.verifies_badge and receipt["status"] == "awaiting_badge":
         _verify_badge_after_screening(home, attempt, publisher, draft, provider, receipt, now)
+        return
+    if state == "queued" and receipt["status"] == "missing" and route.verification != "editorial-email":
+        # Mail to an editor is looked up in Gmail's Sent folder, which says nothing about the editor's queue.
+        _check_vanished(home, attempt, publisher, now)
         return
     elapsed = now - attempt["submission_started_at"]
     pending = receipt["status"] in {"submitted", "awaiting_email"}
