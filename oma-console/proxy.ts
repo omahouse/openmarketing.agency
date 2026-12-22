@@ -57,7 +57,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       // Files agents publish for anyone with the link.
       pathname.startsWith("/static/") ||
       // Product analytics on its way to PostHog: sent before sign-in too, and never a page.
-      pathname === "/ingest" || pathname.startsWith("/ingest/")) {
+      pathname === "/ingest/e" || pathname === "/ingest/e/") {
     return NextResponse.next();
   }
 

@@ -884,6 +884,7 @@ export const area: ToolArea = {
     "route:app/api/settings/mcp-keys/route.ts#DELETE": "Keys are revoked by the owner in Console so a leaked key cannot lock the owner out.",
     "route:app/api/settings/mcp-keys/route.ts#PUT": "Turning the MCP server on or off is for the owner in Console or the host CLI, never for a key holder.",
     "page:app/(console)/(workspace)/settings/mcp/page.tsx": "MCP keys are managed only by the owner in Console.",
+    "route:app/ingest/e/route.ts#POST": "Carries the browser's own product analytics events; there is nothing for a client to do with it.",
     "route:app/mcp/route.ts#GET": "The MCP endpoint itself.",
     "route:app/mcp/route.ts#POST": "The MCP endpoint itself.",
     "route:app/mcp/route.ts#DELETE": "The MCP endpoint itself.",

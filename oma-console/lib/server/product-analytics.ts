@@ -40,6 +40,40 @@ export async function browserAnalytics(env: Record<string, string | undefined> =
   };
 }
 
+/** The PostHog project this Console sends to: OMA's, or a fork's own from its environment. */
+function posthogHost(env: Record<string, string | undefined>) {
+  const host = URL.parse(env.OMA_POSTHOG_HOST?.trim() || POSTHOG_HOST);
+  return host?.protocol === "https:" ? host.origin : POSTHOG_HOST;
+}
+
+const INGEST_LIMIT = 1024 * 1024;
+
+/**
+ * Hands the browser's events to PostHog. Only the event body goes on, with its type and how it is packed: the browser
+ * sends the sign-in cookie and the Console's own address with every request to its origin, and neither may leave it.
+ * Nothing is sent once the installation has turned analytics off, even from a tab that was already open.
+ */
+export async function ingestResponse(request: Request, { env = process.env, fetcher = fetch }: {
+  env?: Record<string, string | undefined>; fetcher?: typeof fetch;
+} = {}): Promise<Response> {
+  const done = (status: number) => Response.json({ status: status === 200 ? "Ok" : "Error" }, { status, headers: { "Cache-Control": "no-store" } });
+  if (!await browserAnalytics(env)) return done(200);
+  if (Number(request.headers.get("content-length") ?? 0) > INGEST_LIMIT) return done(413);
+  const body = await request.arrayBuffer();
+  if (body.byteLength > INGEST_LIMIT) return done(413);
+  const target = new URL("/e/", posthogHost(env));
+  const compression = new URL(request.url).searchParams.get("compression");
+  if (compression === "gzip-js" || compression === "base64") target.searchParams.set("compression", compression);
+  try {
+    const response = await fetcher(target.href, {
+      method: "POST", headers: { "Content-Type": request.headers.get("content-type") ?? "text/plain" }, body,
+      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(5_000),
+    });
+    void response.body?.cancel().catch(() => {});
+    return done(response.ok ? 200 : 502);
+  } catch { return done(502); }
+}
+
 type Value = string | number | boolean | null;
 
 /** Sends one server-side event in the background. Never throws and never delays the caller's response. */
@@ -49,8 +83,7 @@ export function captureServerEvent(event: string, properties: Record<string, Val
   return (async () => {
     const target = await browserAnalytics(env);
     if (!target) return false;
-    const host = URL.parse(env.OMA_POSTHOG_HOST?.trim() || POSTHOG_HOST);
-    const response = await fetcher(`${host?.protocol === "https:" ? host.origin : POSTHOG_HOST}/batch/`, {
+    const response = await fetcher(`${posthogHost(env)}/batch/`, {
       method: "POST", headers: { "Content-Type": "application/json" }, redirect: "error", cache: "no-store",
       signal: AbortSignal.timeout(3_000),
       body: JSON.stringify({

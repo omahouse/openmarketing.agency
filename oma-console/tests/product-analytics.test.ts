@@ -12,7 +12,7 @@ import { NextRequest } from "next/server";
 
 import { routeShape, scrubEvent } from "../lib/product-analytics";
 import { analyticsResponse, readAnalytics } from "../lib/server/apps-http";
-import { analyticsOptedOut, browserAnalytics, captureServerEvent, rememberAnalytics } from "../lib/server/product-analytics";
+import { analyticsOptedOut, browserAnalytics, captureServerEvent, ingestResponse, rememberAnalytics } from "../lib/server/product-analytics";
 
 // The sign-in proxy reaches `server-only` modules, which load only on the server under Next.js.
 const require = createRequire(import.meta.url);
@@ -79,6 +79,33 @@ test("server events go to PostHog as the installation, labelled as the Console, 
   rememberAnalytics(null);
 });
 
+test("the browser's events reach PostHog without the sign-in cookie or the Console's address", async () => {
+  const sent: Array<{ url: string; headers: Record<string, string>; body: string }> = [];
+  const fetcher = (async (url: string, init: RequestInit) => {
+    sent.push({ url, headers: Object.fromEntries(new Headers(init.headers)), body: Buffer.from(init.body as ArrayBuffer).toString() });
+    return new Response("{}");
+  }) as unknown as typeof fetch;
+  const post = (body = "events", query = "?ip=0&_=1&ver=1.467.3&compression=gzip-js") =>
+    ingestResponse(new Request(`https://console.brand.example/ingest/e/${query}`, { method: "POST", body, headers: {
+      cookie: "oma_access=session-token", authorization: "Bearer x", origin: "https://console.brand.example",
+      referer: "https://console.brand.example/campaigns/acme", "x-forwarded-for": "203.0.113.9",
+      "x-forwarded-host": "console.brand.example", "content-type": "text/plain",
+    } }), { env: live, fetcher });
+  rememberAnalytics({ enabled: true, installId });
+  assert.equal((await post()).status, 200);
+  assert.deepEqual(sent, [{ url: "https://us.i.posthog.com/e/?compression=gzip-js", headers: { "content-type": "text/plain" }, body: "events" }]);
+  assert.equal((await post("x".repeat(1024 * 1024 + 1))).status, 413);
+
+  // A tab that was open when analytics was turned off gets an answer, and nothing goes on.
+  rememberAnalytics({ enabled: false, installId });
+  assert.equal((await post()).status, 200);
+  assert.equal(sent.length, 1);
+  const failing = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
+  rememberAnalytics({ enabled: true, installId });
+  assert.equal((await ingestResponse(new Request("https://c.example/ingest/e/", { method: "POST", body: "x" }), { env: live, fetcher: failing })).status, 502);
+  rememberAnalytics(null);
+});
+
 async function bridge(t: TestContext) {
   let enabled = true;
   const calls: Array<{ method?: string; body?: unknown }> = [];
@@ -137,7 +164,7 @@ test("a privacy change needs a session, a same-origin write and a boolean-only b
 
 test("events on their way to PostHog pass the sign-in check; the privacy API answers its own 401", async () => {
   const { proxy } = await import("../proxy");
-  for (const path of ["/ingest/e/", "/ingest/static/array.js", "/ingest/batch/"]) {
+  for (const path of ["/ingest/e", "/ingest/e/"]) {
     const response = await proxy(new NextRequest(origin + path, { method: "POST" }));
     assert.equal(response.headers.get("location"), null, path);
   }

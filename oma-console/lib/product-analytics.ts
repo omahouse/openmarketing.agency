@@ -10,9 +10,8 @@
 /** OMA's PostHog project (US cloud). A project key is public by design: it can only send events. */
 export const POSTHOG_PROJECT_KEY = "phc_mStGGo5LsqutNuPZs27hAE6HBd3rxxL85Ne3gBhDUvBm";
 export const POSTHOG_HOST = "https://us.i.posthog.com";
-export const POSTHOG_ASSETS_HOST = "https://us-assets.i.posthog.com";
 export const POSTHOG_UI_HOST = "https://us.posthog.com";
-/** The Console's same-origin route to PostHog, so browser blockers and strict networks don't drop the events. */
+/** The Console's same-origin route to PostHog (`app/ingest`), so browser blockers and strict networks don't drop events. */
 export const INGEST_PATH = "/ingest";
 export const SURFACE = "console";
 
