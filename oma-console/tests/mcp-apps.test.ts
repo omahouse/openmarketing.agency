@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Script } from "node:vm";
+import { createContext, runInContext, Script } from "node:vm";
 import { after, test } from "node:test";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -16,6 +16,7 @@ import { registerUser } from "../lib/server/identity/users";
 import {
   consoleOrigin, UI_EXTENSION, UI_MIME_TYPE, widgetHtml, widgetNames, widgetResourceMeta, widgetSource, widgetUri, type WidgetName,
 } from "../lib/server/mcp/apps";
+import { BASE_CSS, RUNTIME_JS } from "../lib/server/mcp/apps/runtime";
 import { createMcpApiKey, setMcpServerEnabled } from "../lib/server/mcp/keys";
 import { defineTool, withImages, type ConsoleTool } from "../lib/server/mcp/registry";
 import { handleMcpRequest, structuredResult } from "../lib/server/mcp/server";
@@ -217,5 +218,110 @@ test("each widget is a self-contained HTML5 page with the shared runtime and scr
     for (const tag of ["html", "head", "body", "style"]) {
       assert.equal(html.split(`<${tag}`).length - 1, html.split(`</${tag}>`).length - 1, `${name} <${tag}>`);
     }
+  }
+});
+
+/** Just enough of a page for the shared runtime: elements, attributes, clicks, and the host's message channel. */
+class PageElement {
+  attributes = new Map<string, string>(); children: PageElement[] = []; listeners = new Map<string, () => void>();
+  disabled = false; nodeType = 1; style = {}; className = ""; id = "";
+  constructor(readonly tag: string) {}
+  get firstChild() { return this.children[0]; }
+  appendChild(child: PageElement) { this.children.push(child); return child; }
+  removeChild(child: PageElement) { this.children.splice(this.children.indexOf(child), 1); }
+  setAttribute(name: string, value: string) { this.attributes.set(name, value); if (name === "id") this.id = value; }
+  getAttribute(name: string) { return this.attributes.get(name) ?? null; }
+  removeAttribute(name: string) { this.attributes.delete(name); }
+  addEventListener(type: string, listener: () => void) { this.listeners.set(type, listener); }
+  click() { if (!this.disabled) this.listeners.get("click")?.(); }
+  all(): PageElement[] { return [this, ...this.children.flatMap((child) => child.all())]; }
+}
+
+type Host = { id: number; method: string; params: { name?: string; url?: string } };
+type Runtime = {
+  h: (tag: string, props: Record<string, unknown>, children?: unknown) => PageElement;
+  start: (name: string, draw: () => unknown) => void; render: () => void;
+  callTool: (name: string) => Promise<unknown>; hold: (key: string, work: Promise<unknown>) => Promise<unknown>;
+};
+
+function widgetPage() {
+  const body = new PageElement("body"), sent: Host[] = [];
+  let receive: (event: unknown) => void = () => {};
+  const parent = { postMessage: (message: Host) => { if (message.id) sent.push(message); } };
+  const document = {
+    body, documentElement: Object.assign(new PageElement("html"), { classList: { add() {} } }), activeElement: body,
+    createElement: (tag: string) => new PageElement(tag), createTextNode: () => new PageElement("#text"),
+    getElementById: (id: string) => body.all().find((node) => node.id === id) ?? null,
+    querySelectorAll: () => body.all().filter((node) => node.tag === "button" && node.attributes.has("data-busy")),
+  };
+  const timers: Array<{ run: () => void; after: number }> = [];
+  const window = { parent, document, addEventListener: (type: string, listener: (event: unknown) => void) => { if (type === "message") receive = listener; } };
+  runInContext(RUNTIME_JS, createContext({ window, document, setTimeout: (run: () => void, after: number) => { if (after) timers.push({ run, after }); } }));
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const tell = async (message: object) => { receive({ source: parent, data: { jsonrpc: "2.0", ...message } }); await settle(); };
+  return {
+    root: document.documentElement as PageElement, oma: (window as unknown as { OMA: Runtime }).OMA, sent: (method: string) => sent.filter((message) => message.method === method), timers, settle, tell,
+    /** The button on the page now; a render makes a new one. */
+    button: (key: string) => document.querySelectorAll().find((node) => node.getAttribute("data-busy") === key)!,
+  };
+}
+
+test("a widget's whole page is white and light in a dark host too", async () => {
+  assert.match(BASE_CSS, /html, body \{[^}]*background: #fff;/);
+  assert.match(BASE_CSS, /:root \{\s*color-scheme: light;/);
+  // A dark variant in a widget would put pale text on the white page.
+  const darkStyle = /light-dark\(|prefers-color-scheme|color-scheme: (?:light )?dark/;
+  assert.deepEqual(widgetNames.filter((name) => darkStyle.test(widgetHtml(name, { canWrite: true }))), []);
+
+  const variables = { "--color-text-primary": "#faf9f5", "--font-sans": "Host Sans" };
+  for (const [theme, applied] of [["dark", ["--font-sans"]], ["light", ["--color-text-primary", "--font-sans"]]] as const) {
+    const page = widgetPage(), set: string[] = [];
+    page.root.style = { setProperty: (name: string) => { set.push(name); } };
+    page.oma.start("test", () => null);
+    await page.tell({ id: page.sent("ui/initialize")[0].id, result: { hostContext: { theme, styles: { variables } } } });
+    assert.deepEqual(set, applied, theme);
+  }
+});
+
+test("a pressed widget button stays disabled and busy until its work ends, through redraws", async () => {
+  const page = widgetPage(), { oma } = page;
+  const press = (key: string) => () => { oma.hold(key, oma.callTool("approve_publication").then(() => oma.render(), () => oma.render())); oma.render(); };
+  oma.start("test", () => ["post/1#approve", "post/1#edit", "post/2#approve"].map((key) => oma.h("button", { busy: key, onClick: press(key) }))
+    .concat(oma.h("button", { opens: "https://oma.example.com/a" })));
+  await page.tell({ method: "ui/notifications/tool-result", params: { structuredContent: {} } });
+  const state = (key: string) => [page.button(key).disabled, page.button(key).getAttribute("aria-busy")];
+
+  for (const answer of [{ result: { content: [] } }, { error: { code: -1, message: "Refused" } }]) {
+    const pressed = page.button("post/1#approve"), before = page.sent("tools/call").length;
+    pressed.click();
+    assert.notEqual(page.button("post/1#approve"), pressed, "the press redraws the widget");
+    assert.deepEqual(state("post/1#approve"), [true, "true"]);
+    assert.deepEqual(state("post/1#edit"), [true, null], "the same post's other buttons wait");
+    assert.deepEqual(state("post/2#approve"), [false, null], "another post's don't");
+    page.button("post/1#approve").click();
+    assert.equal(page.sent("tools/call").length, before + 1, "a second press sends nothing");
+    await page.tell({ id: page.sent("tools/call").at(-1)!.id, ...answer });
+    assert.deepEqual(state("post/1#approve"), [false, null]);
+    assert.deepEqual(state("post/1#edit"), [false, null]);
+  }
+
+  // A link button is busy until the host answers, or for ten seconds when it never does.
+  page.button("https://oma.example.com/a").click();
+  assert.deepEqual(state("https://oma.example.com/a"), [true, "true"]);
+  assert.equal(page.sent("ui/open-link")[0].params.url, "https://oma.example.com/a");
+  assert.deepEqual(page.timers.map(({ after }) => after), [10000]);
+  page.timers[0].run();
+  await page.settle();
+  assert.deepEqual(state("https://oma.example.com/a"), [false, null]);
+});
+
+test("widget buttons that only open a page use `opens`, which gives them their busy state", () => {
+  for (const name of widgetNames) assert.doesNotMatch(widgetSource(name).script, /h\("button"[^\n]*onClick: function \(\) \{ O\.openLink\(/, name);
+});
+
+test("a widget's functions have one definition each: a second one silently replaces the first", () => {
+  for (const name of widgetNames) {
+    const named = [...widgetSource(name).script.matchAll(/^  function (\w+)\(/gm)].map((match) => match[1]);
+    assert.deepEqual(named.filter((fn, index) => named.indexOf(fn) !== index), [], name);
   }
 });

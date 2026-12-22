@@ -20,6 +20,7 @@ from gateway.config import Platform
 from gateway.config_loader import load_legacy_gateway_json
 from gateway.delivery import looks_like_telegram_private_chat_id, resolve_delivery_transport
 from gateway.oma_alert_actions import PERSONAL_ALERT_KINDS, PERSONAL_ALERT_PLATFORMS, bind_runner, build_alert, remember_alert
+from gateway import oma_chat_arrival, oma_chat_desk
 from gateway.oma_chat_notes import add as add_chat_note
 from gateway.session_identity import identity_of
 from hermes_cli.oma_workspace.links import valid_console_url as _console_url
@@ -28,6 +29,7 @@ from hermes_cli.managed_scope import load_managed_config, load_managed_env
 from hermes_cli.oma_workspace.channel_actions import ChannelActions
 from hermes_cli.oma_workspace.channels import CONNECTION_FIELDS, USER_IDS, _enabled_override
 from hermes_cli.oma_workspace.paths import managed_path
+from hermes_cli.oma_workspace.preferences import AlertPolicy
 # The managed config is read by ruamel (hermes_yaml), so its parse error is ruamel's, not PyYAML's.
 from hermes_yaml import YAMLError
 from utils import atomic_json_write
@@ -38,11 +40,14 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 _PLATFORMS = frozenset(("telegram", "slack", "whatsapp_cloud", "whatsapp", "discord", "signal", "google_chat"))
 _PERSONAL_BOTS = ("telegram", "discord", "slack", "signal")
-_ACTION_KINDS = frozenset(("approval", "blocker"))
+_ACTION_KINDS = frozenset(("approval", "blocker", "post_card"))
 _CONSOLE_KINDS = ("console_input", "tool_approval")
-_KINDS: tuple[AlertKind, ...] = ("approval", "blocker", "incident", "input", "launch", "model_budget", *_CONSOLE_KINDS)
+# A card the owner asked for goes first: it stands in for the plain alert about the same draft.
+_KINDS: tuple[AlertKind, ...] = ("post_card", "approval", "blocker", "incident", "input", "launch", "model_budget", *_CONSOLE_KINDS)
 # Informational alerts: nothing to act on, so no alert code is kept for replies.
 _INFO_KINDS = frozenset(("launch", "model_budget"))
+# What one hello replaces when it piled up. A spent model account and a waiting Console chat always go out themselves.
+_PILE_KINDS = frozenset(("approval", "blocker", "incident", "input", "launch"))
 _ACTION_DM_REQUIRED = "Use an OMA-authorized direct chat for this action."
 _INTERVAL = 15
 _SEND_TIMEOUT = 12
@@ -316,8 +321,10 @@ class OmaNotifications:
         from hermes_cli.oma_workspace.attention import read_attention
 
         path, receipts = await asyncio.to_thread(self._receipts)
+        policy = await asyncio.to_thread(AlertPolicy, self.home)
         resolved = not connected
         console_items = None
+        found: list[tuple[AlertKind, list[AttentionItem]]] = []
         for kind in _KINDS:
             try:
                 if kind in _CONSOLE_KINDS:
@@ -328,15 +335,73 @@ class OmaNotifications:
                     items, partial = await asyncio.to_thread(read_attention, self.home, kind, for_notification=True)
                     if partial:
                         logger.warning("OMA %s notification scan could not read every source.", kind)
+                    items = [item for item in items if policy.allows(kind, item.key[0])]
                 if items and not resolved:
                     private_targets = await asyncio.gather(*(
                         self._personal_destination(platform, user_id, adapter) for platform, user_id, adapter in connected
                     ))
                     settings = replace(settings, destinations=settings.destinations + tuple(filter(None, private_targets)))
                     resolved = True
-                await self._deliver(runner, kind, items, settings, path, receipts)
+                found.append((kind, items))
             except (OSError, sqlite3.Error, ValueError):
                 logger.warning("OMA %s notification scan could not finish.", kind)
+        greeted = await self._greet(runner, found, settings, path, receipts, policy)
+        for kind, items in found:
+            # A chat that is due a hello gets nothing else from the pile, also while the hello can't be delivered.
+            rest = settings if kind not in _PILE_KINDS else replace(
+                settings, destinations=tuple(target for target in settings.destinations if target not in greeted))
+            try:
+                if kind == "blocker":
+                    drafts = sum(len(group) for name, group in found if name == "approval")
+                    rest = await oma_chat_desk.deliver(self, runner, items, rest, path, receipts, policy, drafts)
+                await self._deliver(runner, kind, items, rest, path, receipts, policy)
+            except (OSError, sqlite3.Error, ValueError):
+                logger.warning("OMA %s notification scan could not finish.", kind)
+
+    async def _greet(self, runner, found, settings, path, receipts, policy) -> set[Destination]:
+        """Send one hello to each direct chat whose person comes back to a pile of alerts, and take the pile as told.
+        Returns the chats that were due one."""
+        due = set()
+        for target in settings.destinations:
+            if not target.direct_chat:
+                continue
+            waiting = {kind: [target.receipt(kind, item) for item in items] for kind, items in found
+                       if kind in _PILE_KINDS}
+            pile = [receipt for group in waiting.values() for receipt in group if receipt not in receipts]
+            try:
+                why = await asyncio.to_thread(
+                    oma_chat_arrival.hello_due, self.home, target.platform, target.chat_id, len(pile))
+                if not why:
+                    # Nothing piled up, so a later burst goes out as usual.
+                    await asyncio.to_thread(oma_chat_arrival.settled, self.home, target.platform, target.chat_id)
+                    continue
+                due.add(target)
+                if why != "start" and policy.holds("approval", direct_chat=True):
+                    continue
+                text = await asyncio.to_thread(
+                    oma_chat_arrival.hello, self.home, target.platform, target.chat_id,
+                    {kind: len(group) for kind, group in waiting.items()})
+                if not await self._send_text(runner, target, text):
+                    continue
+                receipts.update(pile)
+                await asyncio.to_thread(atomic_json_write, path, sorted(receipts), mode=0o600)
+                await asyncio.to_thread(oma_chat_arrival.settled, self.home, target.platform, target.chat_id)
+                await asyncio.to_thread(add_chat_note, self.home, target.platform, target.chat_id, "assistant", text)
+            except (OSError, sqlite3.Error, ValueError):
+                logger.warning("OMA could not welcome a chat back on %s.", target.platform)
+        return due
+
+    async def _send_text(self, runner, target: Destination, text: str) -> bool:
+        try:
+            if (route := self._route(runner, target)) is None:
+                return False
+            platform, transport, metadata = route
+            result = await asyncio.wait_for(transport.send(platform, target.chat_id, text, metadata),
+                                            timeout=_SEND_TIMEOUT)
+            return getattr(result, "success", False) is True
+        except Exception:
+            logger.debug("OMA message send failed on %s.", target.platform)
+            return False
 
     async def _personal_destination(self, platform: str, user_id: str, adapter) -> Destination | None:
         if platform == "signal":
@@ -352,13 +417,16 @@ class OmaNotifications:
             return None
         return Destination(platform, chat_id, scope_id=scope_id, user_id=user_id, automatic=True) if chat_id else None
 
-    async def _deliver(self, runner, kind, items, settings, path, receipts) -> None:
+    async def _deliver(self, runner, kind, items, settings, path, receipts, policy) -> None:
         if not items:
             return
         for target in settings.destinations:
+            if policy.holds(kind, direct_chat=target.direct_chat):
+                continue
             sent = 0
             failures = 0
-            waiting = [(target.receipt(kind, item), item) for item in items]
+            waiting = [(target.receipt(kind, item), item) for item in items
+                       if not item.chat or item.chat == (target.platform, target.chat_id)]
             # New alerts go first, then those that waited longest since their last try, so alerts that can't be
             # delivered never keep the others from this chat.
             unsent = self._unsent[target, kind] = {
@@ -390,6 +458,8 @@ class OmaNotifications:
                 if item.image_url:
                     await self._send_image(runner, target, item.image_url)
                 receipts.add(receipt)
+                if kind == "post_card":
+                    receipts.add(target.receipt("approval", replace(item, key=item.key[:3])))
                 await asyncio.to_thread(atomic_json_write, path, sorted(receipts), mode=0o600)
                 unsent.pop(receipt, None)
                 self._detailed.pop(receipt, None)
@@ -477,17 +547,22 @@ class OmaNotifications:
             logger.debug("OMA alert send failed on %s.", target.platform)
             return None
 
-    def _private_details(self, kind: AttentionKind, item: AttentionItem) -> str | None:
-        from hermes_cli.oma_campaigns.publications import PublicationError, review_pending_publication
+    def _private_details(self, kind: AlertKind, item: AttentionItem) -> str | None:
+        from hermes_cli.oma_campaigns.publications import PublicationError, list_publications, review_pending_publication
         from hermes_cli.oma_workspace.attention import detail_text, read_blocker
         from hermes_cli.oma_workspace.errors import WorkspaceError
 
-        collection, key, revision = item.key
+        collection, key, revision = item.key[:3]
         try:
             if kind == "blocker":
                 event_id, detail = read_blocker(self.home, collection, key, 1)
                 return detail if event_id == revision else None
-            review = review_pending_publication(self.home, collection, key)
+            if kind == "post_card":
+                review = next(iter(list_publications(self.home, collection, id=key)["publications"]), None)
+                if review is None:
+                    return None
+            else:
+                review = review_pending_publication(self.home, collection, key)
             if review["revision"] != revision or review["schedule_version"] != item.schedule_version:
                 return None
             content = review["content"]

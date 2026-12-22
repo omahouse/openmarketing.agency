@@ -140,7 +140,7 @@ Each widget is one HTML page that the server serves as the resource `ui://oma/<w
 
 The runtime talks JSON-RPC 2.0 over `postMessage` with the host:
 
-1. It sends `ui/initialize` and applies the host context it gets back, including the `light` or `dark` theme and the host's theme variables. Then it sends `ui/notifications/initialized`.
+1. It sends `ui/initialize` and applies the host context it gets back, including the host's theme variables. The page is white in every host, like the Console screens it follows, so a `dark` host's `--color-*` variables are left out. Then it sends `ui/notifications/initialized`.
 2. The host sends the tool's arguments (`ui/notifications/tool-input`) and result (`ui/notifications/tool-result`). The widget reads `structuredContent`, or parses the text content when there is none.
 3. Buttons call `tools/call`, `ui/open-link` or `ui/message`. The secret form also uses `fetch` to reach the Console. A `ResizeObserver` reports the page height with `ui/notifications/size-changed`.
 

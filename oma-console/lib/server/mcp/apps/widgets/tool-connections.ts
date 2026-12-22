@@ -17,9 +17,7 @@ export const toolConnectionsWidget: WidgetSource = {
    components/composio-wallet-note.css, with the design-system tokens written out. */
 body { font-family: Figtree, system-ui, sans-serif; color: #3e4d53; }
 .tc-card {
-  display: flex; flex-direction: column; gap: 16px; padding: 18px 20px 20px; border: 1px solid #ece9e4; border-radius: 16px;
-  background: #fff; color: #3e4d53; color-scheme: light;
-  box-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a, inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
+  display: flex; flex-direction: column; gap: 16px; min-width: 0;
 }
 .tc-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tc-head h2 { margin: 0; color: #14232e; font-size: 16px; font-weight: 600; line-height: 21px; }
@@ -36,14 +34,14 @@ body { font-family: Figtree, system-ui, sans-serif; color: #3e4d53; }
 .tc-letter { color: #0a2530; font-size: 17px; font-weight: 600; }
 .tc-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
 .tc-text strong { color: #14232e; font-size: 13.5px; font-weight: 600; line-height: 18px; }
-.tc-text > span:last-child { color: #6b7680; font-size: 12.5px; line-height: 16px; }
+.tc-text > span:last-child { color: #56656b; font-size: 12.5px; line-height: 16px; }
 .tc-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tc-status {
   display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 7px; border-radius: 999px;
-  background: #f1efea; color: #6b7680; font-size: 11px; font-weight: 600; line-height: 14px; white-space: nowrap;
+  background: #f1efea; color: #56656b; font-size: 11px; font-weight: 600; line-height: 14px; white-space: nowrap;
 }
 .tc-status i { display: none; }
-.tc-status[data-state="connected"] { background: #e3f2e7; color: #3f9a5c; }
+.tc-status[data-state="connected"] { background: #e3f2e7; color: #1f6b45; }
 .tc-status:is([data-state="attention"], [data-state="missing"]) { background: #fbeee8; color: #c2410c; }
 .tc-actions { display: inline-flex; flex: none; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 button.tc-go {
@@ -57,7 +55,7 @@ button.tc-go:active:not(:disabled) { filter: brightness(0.96); }
 button.tc-go:focus-visible { outline: 2px solid #14232e; outline-offset: 2px; }
 button.tc-go:disabled { cursor: not-allowed; opacity: 0.6; }
 button.tc-other {
-  margin-left: 4px; padding: 0; border: 0; border-radius: 0; background: none; color: #14232e; cursor: pointer; font: inherit;
+  padding: 0; border: 0; border-radius: 0; background: none; color: #14232e; cursor: pointer; font: inherit; text-align: start;
   font-size: 12.5px; font-weight: 500; text-decoration: underline; text-decoration-color: #c9c4bc; text-underline-offset: 3px;
 }
 button.tc-other:hover:not(:disabled) { background: none; color: #0a2530; }
@@ -67,9 +65,8 @@ button.tc-again {
   cursor: pointer; font: inherit; font-size: 13px; font-weight: 700;
 }
 button.tc-again:hover:not(:disabled) { background: none; text-decoration: underline; }
-.tc-tool > .tc-wallet, .tc-tool > .tc-fine { margin: -4px 14px 12px 66px; }
-.tc-tool > .tc-fine { color: #6b7680; font-size: 12.5px; line-height: 16px; }
-.tc-tool > .tc-problem { margin: -4px 14px 12px; }
+.tc-tool > :is(.tc-wallet, .tc-fine, .tc-problem) { margin: -4px 14px 12px 66px; }
+.tc-tool > .tc-fine { color: #56656b; font-size: 12.5px; line-height: 16px; }
 .tc-wallet {
   display: flex; align-items: flex-start; gap: 8px; max-width: 44rem; padding: 8px 12px; border-radius: 12px;
   background: #fff0bf; box-shadow: inset 0 0 0 1px rgba(190, 150, 30, 0.34); color: #3e4d53; font-size: 12.5px; line-height: 1.45;
@@ -91,10 +88,16 @@ button.tc-quiet {
 button.tc-quiet:hover:not(:disabled) { background: none; color: #0a2530; text-decoration: underline; }
 button.tc-quiet:disabled { opacity: 0.55; cursor: default; }
 button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:focus-visible { outline: 2px solid #0a6e7e; outline-offset: 3px; border-radius: 4px; }
-.tc-suggested { display: flex; flex-direction: column; gap: 8px; padding-top: 0; border-top: 1px solid #ece9e4; }
-.tc-overline { margin: 8px 0 0; color: #9aa3aa; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
-.tc-tool[data-state="suggested"] { border: 1px dashed #e3ded6; background: none; }
+.tc-suggested { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #ece9e4; }
+.tc-overline { margin: 8px 0 0; color: #6b7680; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.tc-tool[data-state="suggested"] { border: 1px dashed #cfccc5; background: none; }
 .tc-tool[data-state="suggested"]:hover { background: #fdfbf8; }
+.tc-tool[data-state="suggested"] .tc-row { padding: 11px 13px; }
+/* No room for the button beside the text: it goes under it. */
+@media (max-width: 520px) {
+  .tc-row { flex-wrap: wrap; align-items: flex-start; }
+  .tc-actions { flex-wrap: wrap; justify-content: flex-start; width: 100%; padding-left: 52px; }
+}
 `,
   script: `
 (function () {
@@ -252,26 +255,23 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
       });
   }
   function setupLink() { return O.consoleLink("/campaigns/" + encodeURIComponent(campaignId()) + "?view=tools"); }
-  function open(url) { if (url) O.openLink(url); }
 
-  function checkAgain(button) {
+  function checkAgain() {
     status = { text: "Checking with Composio…", tone: "muted" };
     checking = true;
-    if (button) button.disabled = true;
     O.render();
-    O.callTool("refresh_campaign_tools", { id: campaignId(), fresh: true }).then(function (answer) {
+    O.hold("check", O.callTool("refresh_campaign_tools", { id: campaignId(), fresh: true }).then(function (answer) {
       checking = false;
       signedOut = {};
       status = { text: "Checked just now.", tone: "ok" };
       O.show(answer.result);
-    }, function (error) { checking = false; status = { text: error.message, tone: "error" }; O.render(); });
+    }, function (error) { checking = false; status = { text: error.message, tone: "error" }; O.render(); }));
   }
-  function signIn(row, button) {
+  function signIn(row) {
     var key = str(row.id);
-    if (button) button.disabled = true;
     notes[key] = { text: "Getting a sign-in link…", tone: "muted" };
     O.render();
-    O.callTool("request_composio_sign_in", { id: campaignId(), integrationId: row.id }).then(function (answer) {
+    O.hold("sign-in/" + key, O.callTool("request_composio_sign_in", { id: campaignId(), integrationId: row.id }).then(function (answer) {
       var url = answer.data && str(answer.data.url);
       if (!url) throw new Error("OMA got no sign-in link from Composio.");
       signedOut[key] = true;
@@ -283,7 +283,7 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
       if (signedIn) signedOut[key] = true;
       notes[key] = { text: signedIn ? "This tool is already signed in. Select Check again." : error.message, tone: signedIn ? "ok" : "error" };
       O.render();
-    });
+    }));
   }
 
   function logo(row) {
@@ -301,10 +301,11 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
   function statusPill(state, label) {
     return h("span", { class: "tc-status", "data-state": state }, [h("i", { "aria-hidden": "true" }), label]);
   }
-  function go(label, onClick, write, title) {
-    var button = h("button", { type: "button", class: "tc-go" + (write ? " oma-write" : ""), title: title, text: label,
-      onClick: function () { onClick(button); } });
-    return button;
+  /** The row's button: it starts work (a function) or opens a page (a link). */
+  function go(label, action, busy, title) {
+    var works = typeof action === "function";
+    return h("button", { type: "button", class: "tc-go" + (works ? " oma-write" : ""), busy: busy, title: title, text: label,
+      onClick: works ? action : null, opens: works ? null : action });
   }
   function walletNote(name) {
     return h("div", { class: "tc-wallet", role: "note" }, [walletIcon(), h("p", {}, [
@@ -329,18 +330,18 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     var label = state === "attention" ? "Reconnect" : "Connect";
     var action = null;
     if (step && !choices.length) {
-      if (step.composio) action = go(label, function (b) { signIn(item, b); }, true, "Sign in with " + name);
-      else if (step.check) action = go(label, function (b) { checkAgain(b); }, true, "Check again");
-      else if (step.setup && setup) action = go(label, function () { open(setup); }, false, "Add your own credentials");
-      else if (step.href && O.consoleLink(step.href)) action = go(label, function () { open(O.consoleLink(step.href)); }, false);
-      else if (step.save && setup) action = go(label, function () { open(setup); }, false, "Use " + name);
+      if (step.composio) action = go(label, function () { signIn(item); }, "sign-in/" + key, "Sign in with " + name);
+      else if (step.check) action = go(label, checkAgain, "check", "Check again");
+      else if (step.setup && setup) action = go(label, setup, setup + "#" + key, "Add your own credentials");
+      else if (step.href && O.consoleLink(step.href)) action = go(label, O.consoleLink(step.href), O.consoleLink(step.href) + "#" + key);
+      else if (step.save && setup) action = go(label, setup, setup + "#" + key, "Use " + name);
     }
     // A connection used elsewhere is reused on the campaign's Setup tab in Console.
-    var reuse = setup ? choices.map(function (choice) { return go(choice.button, function () { open(setup); }, false, choice.button); }) : [];
+    var reuse = setup ? choices.map(function (choice, index) { return go(choice.button, setup, setup + "#" + key + "-" + index, choice.button); }) : [];
     // "Connect another account": the row's own sign-in beside the reuse choices.
     var another = choices.length && step && step.composio
-      ? h("button", { type: "button", class: "tc-other oma-write", title: "Sign in with " + name, text: "Connect another account",
-        onClick: function (event) { signIn(item, event.currentTarget); } }) : null;
+      ? h("button", { type: "button", class: "tc-other oma-write", busy: "sign-in/" + key, title: "Sign in with " + name, text: "Connect another account",
+        onClick: function () { signIn(item); } }) : null;
     var note = notes[key];
     return h("li", { class: "tc-tool", "data-state": state }, [
       h("div", { class: "tc-row" }, [
@@ -352,8 +353,8 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
         action || reuse.length ? h("span", { class: "tc-actions" }, [reuse, action]) : null
       ]),
       signedOut[key] && step && step.composio
-        ? h("button", { type: "button", class: "tc-again oma-write", disabled: checking, text: "I’ve signed in · Check again",
-          onClick: function (event) { checkAgain(event.currentTarget); } }) : null,
+        ? h("button", { type: "button", class: "tc-again oma-write", busy: "check", disabled: checking, text: "I’ve signed in · Check again",
+          onClick: checkAgain }) : null,
       runsOnInstant(item, data) && (!binding || binding.source === "composio") ? walletNote(name) : null,
       note ? h("p", { class: note.tone === "error" ? "tc-problem" : "tc-fine", role: note.tone === "error" ? "alert" : "status", text: note.text }) : null
     ]);
@@ -382,7 +383,6 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
     });
     var elsewhere = list(data.elsewhere).filter(function (tool) { return tool && list(tool.connections).length && !shown[tool.id]; });
     var waiting = rows.some(function (item) { return item.applied === false; });
-    var again;
     return h("section", { class: "tc-card", "aria-labelledby": "tc-title" }, [
       h("div", { class: "tc-head" }, [
         h("h2", { id: "tc-title", text: "Connections" }),
@@ -395,8 +395,8 @@ button.tc-quiet:focus-visible, button.tc-again:focus-visible, button.tc-other:fo
       rows.some(function (item) { return O.isObject(item.binding) && item.binding.source === "composio"; })
         ? h("p", { class: "tc-note" }, [infoIcon(), "Composio uses a shared router, so it can reach apps beyond the ones listed here."]) : null,
       campaignId() || status ? h("div", { class: "tc-more" }, [
-        campaignId() ? again = h("button", { type: "button", class: "tc-quiet oma-write", disabled: checking, text: checking ? "Checking…" : "Check again",
-          onClick: function () { checkAgain(again); } }) : null,
+        campaignId() ? h("button", { type: "button", class: "tc-quiet oma-write", busy: "check", disabled: checking, text: checking ? "Checking…" : "Check again",
+          onClick: checkAgain }) : null,
         status ? h("span", { class: status.tone === "error" ? "tc-problem" : status.tone === "ok" ? "tc-saved" : "tc-fine",
           role: status.tone === "error" ? "alert" : "status", text: status.text }) : null
       ]) : null,

@@ -11,29 +11,32 @@
 /** The MCP Apps protocol version this runtime speaks. */
 export const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";
 
-/** Base styles. Host variables (spec "Theming") win; each one used has a light/dark fallback here. */
+/**
+ * Base styles. A widget is a Console screen, so its whole page is the Console's white and light in every host, dark ones
+ * too. Host variables (spec "Theming") win, except a dark host's colours; each one used has a fallback here.
+ */
 export const BASE_CSS = `
 :root {
-  color-scheme: light dark;
-  --color-background-primary: light-dark(#ffffff, #171717);
-  --color-background-secondary: light-dark(#f5f5f4, #232323);
-  --color-background-tertiary: light-dark(#ececea, #2e2e2e);
-  --color-background-info: light-dark(#e8f0fe, #172540);
-  --color-background-danger: light-dark(#fdecec, #3a1717);
-  --color-background-success: light-dark(#e7f6ec, #12301d);
-  --color-background-warning: light-dark(#fdf4e3, #3a2a10);
-  --color-text-primary: light-dark(#171717, #fafafa);
-  --color-text-secondary: light-dark(#52525b, #b4b4bb);
-  --color-text-tertiary: light-dark(#71717a, #8b8b93);
-  --color-text-inverse: light-dark(#ffffff, #171717);
-  --color-text-info: light-dark(#1d4ed8, #8ab4ff);
-  --color-text-danger: light-dark(#b91c1c, #ff9b9b);
-  --color-text-success: light-dark(#15803d, #7fdc9f);
-  --color-text-warning: light-dark(#a16207, #f3c66b);
-  --color-border-primary: light-dark(#d4d4d8, #3f3f46);
-  --color-border-secondary: light-dark(#e4e4e7, #2f2f35);
-  --color-background-inverse: light-dark(#171717, #fafafa);
-  --color-ring-primary: light-dark(#2563eb, #8ab4ff);
+  color-scheme: light;
+  --color-background-primary: #ffffff;
+  --color-background-secondary: #f5f5f4;
+  --color-background-tertiary: #ececea;
+  --color-background-info: #e8f0fe;
+  --color-background-danger: #fdecec;
+  --color-background-success: #e7f6ec;
+  --color-background-warning: #fdf4e3;
+  --color-text-primary: #171717;
+  --color-text-secondary: #52525b;
+  --color-text-tertiary: #71717a;
+  --color-text-inverse: #ffffff;
+  --color-text-info: #1d4ed8;
+  --color-text-danger: #b91c1c;
+  --color-text-success: #15803d;
+  --color-text-warning: #a16207;
+  --color-border-primary: #d4d4d8;
+  --color-border-secondary: #e4e4e7;
+  --color-background-inverse: #171717;
+  --color-ring-primary: #2563eb;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-weight-normal: 400;
@@ -50,13 +53,11 @@ export const BASE_CSS = `
   --border-radius-full: 999px;
   --border-width-regular: 1px;
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: transparent; }
+html, body { margin: 0; padding: 0; background: #fff; }
 body {
   font-family: var(--font-sans); font-size: var(--font-text-md-size); line-height: 1.45;
-  color: var(--color-text-primary); padding: 12px;
+  color: var(--color-text-primary); padding: 16px;
 }
 #app { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 h1, h2, h3 { margin: 0; font-weight: var(--font-weight-semibold); }
@@ -100,6 +101,16 @@ button.primary:hover:not(:disabled) { opacity: .88; background: var(--color-back
 button.danger { color: var(--color-text-danger); }
 button.link { border: 0; background: none; padding: 0; color: var(--color-text-info); }
 button:disabled { opacity: .5; cursor: default; }
+/* A button at work: a spinner takes its leading icon's place, or sits in its [data-spin] part (a card, a row). */
+@keyframes oma-spin { to { transform: rotate(360deg); } }
+button[aria-busy="true"] { cursor: progress !important; }
+button[aria-busy="true"]:not(:has([data-spin]))::before, button[aria-busy="true"] [data-spin]::before {
+  content: ""; display: inline-block; flex: none; box-sizing: border-box; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: oma-spin .8s linear infinite;
+}
+button[aria-busy="true"][aria-label]:not(:has([data-spin]))::before { margin-right: 0; }
+button[aria-busy="true"]:not(:has([data-spin])) > svg:first-child { display: none; }
+@media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::before, button[aria-busy="true"] [data-spin]::before { animation-duration: 3s !important; } }
 input, textarea, select {
   font: inherit; font-size: var(--font-text-sm-size); color: var(--color-text-primary); background: var(--color-background-primary);
   border: var(--border-width-regular) solid var(--color-border-primary); border-radius: var(--border-radius-md); padding: 5px 8px; max-width: 100%;
@@ -150,7 +161,8 @@ export const RUNTIME_JS = `
   function respond(id, result) { post({ jsonrpc: "2.0", id: id, result: result || {} }); }
   function respondError(id, code, message) { post({ jsonrpc: "2.0", id: id, error: { code: code, message: message } }); }
 
-  // ---- Elements: every string is text, never markup.
+  // ---- Elements: every string is text, never markup. A button takes "busy", the key of the work it starts (see hold),
+  // or "opens", a link to open.
   function h(tag, props, children) {
     var node = document.createElement(tag);
     props = props || {};
@@ -160,6 +172,11 @@ export const RUNTIME_JS = `
       if (key === "class") node.className = value;
       else if (key === "text") node.textContent = String(value);
       else if (key.slice(0, 2) === "on" && typeof value === "function") node.addEventListener(key.slice(2).toLowerCase(), value);
+      else if (key === "busy") node.setAttribute("data-busy", value);
+      else if (key === "opens") {
+        node.setAttribute("data-busy", props.busy || value);
+        node.addEventListener("click", function () { openLink(value, props.busy); });
+      }
       else if (key === "value") node.value = value;
       else if (key === "checked" || key === "disabled" || key === "selected") node[key] = Boolean(value);
       else node.setAttribute(key, String(value));
@@ -289,12 +306,57 @@ export const RUNTIME_JS = `
       throw error instanceof Error ? error : new Error(message);
     });
   }
-  function openLink(url) { return request("ui/open-link", { url: url }); }
-  function sendMessage(text) { return request("ui/message", { role: "user", content: { type: "text", text: text } }); }
+  // Some hosts never answer these two, so nothing waits on them for longer than this.
+  var HOST_ANSWER = 10000;
+  function answered(work) { return Promise.race([work, new Promise(function (resolve) { setTimeout(resolve, HOST_ANSWER); })]); }
+  /** Open a link. The buttons with this busy key, or that open this link, are busy until the host answers. */
+  function openLink(url, key) { return hold(key || url, answered(request("ui/open-link", { url: url }))); }
+  /** Say something in the chat. The button with this busy key, if any, is busy until the host answers. */
+  function sendMessage(text, key) {
+    var work = answered(request("ui/message", { role: "user", content: { type: "text", text: text } }));
+    return key ? hold(key, work) : work;
+  }
   function updateModelContext(text, structured) {
     var params = { content: [{ type: "text", text: text }] };
     if (isObject(structured)) params.structuredContent = structured;
     return request("ui/update-model-context", params);
+  }
+
+  // ---- Buttons at work. They are held by key, not by node: a render replaces the button that was pressed.
+  var holds = {};
+  function groupOf(key) { return key.split("#")[0]; }
+  function syncButtons() {
+    var keys = Object.keys(holds), groups = keys.map(groupOf);
+    Array.prototype.forEach.call(document.querySelectorAll("button[data-busy]"), function (button) {
+      var key = button.getAttribute("data-busy"), locked = groups.indexOf(groupOf(key)) >= 0;
+      if (keys.indexOf(key) >= 0) button.setAttribute("aria-busy", "true");
+      else button.removeAttribute("aria-busy");
+      if (locked && !button.omaHeld) {
+        button.omaHeld = { disabled: button.disabled, focused: document.activeElement === button };
+        button.disabled = true;
+      } else if (!locked && button.omaHeld) {
+        var held = button.omaHeld;
+        button.omaHeld = null;
+        button.disabled = held.disabled;
+        if (held.focused && !button.disabled && document.activeElement === document.body) button.focus({ preventScroll: true });
+      }
+    });
+  }
+  /**
+   * Keep the buttons with this busy key disabled and spinning until the work settles, across renders. In a key like
+   * "task/7#retry" the part before "#" is a group: its other buttons are disabled meanwhile, without a spinner.
+   */
+  function hold(key, work) {
+    holds[key] = (holds[key] || 0) + 1;
+    syncButtons();
+    function release() { if (!--holds[key]) delete holds[key]; syncButtons(); }
+    return work.then(function (value) { release(); return value; }, function (error) { release(); throw error; });
+  }
+  function held(key) { return Boolean(holds[key]); }
+  /** Set a busy button's own disabled state; while it is held, that applies once it is let go. */
+  function disable(button, disabled) {
+    if (button.omaHeld) button.omaHeld.disabled = Boolean(disabled);
+    else button.disabled = Boolean(disabled);
   }
 
   /**
@@ -364,10 +426,12 @@ export const RUNTIME_JS = `
   function applyContext(context) {
     if (!isObject(context)) return;
     Object.keys(context).forEach(function (key) { view.context[key] = context[key]; });
-    if (context.theme === "light" || context.theme === "dark") root.setAttribute("data-theme", context.theme);
     var styles = isObject(context.styles) ? context.styles : null;
     var variables = styles && isObject(styles.variables) ? styles.variables : {};
+    // The page stays white in a dark host, so that host's colours would be unreadable on it.
+    var dark = view.context.theme === "dark";
     Object.keys(variables).forEach(function (name) {
+      if (dark && name.slice(0, 8) === "--color-") return;
       if (name.slice(0, 2) === "--" && typeof variables[name] === "string") root.style.setProperty(name, variables[name]);
     });
     if (styles && isObject(styles.css) && typeof styles.css.fonts === "string" && !document.getElementById("oma-host-fonts")) {
@@ -423,6 +487,7 @@ export const RUNTIME_JS = `
     }
     while (app.firstChild) app.removeChild(app.firstChild);
     append(app, content);
+    syncButtons();
     queueSize();
   }
   /** Show a fresh tool answer in place of the original one (after a refresh or a follow-up read). */
@@ -503,6 +568,7 @@ export const RUNTIME_JS = `
   window.OMA = {
     config: config, view: view, h: h, append: append, svg: s, start: start, render: render, show: show,
     callTool: callTool, openLink: openLink, sendMessage: sendMessage, updateModelContext: updateModelContext, run: run,
+    hold: hold, held: held, disable: disable,
     canWrite: function () { return !readOnly; },
     isObject: isObject, str: str, list: list, num: num, toDate: toDate, dateTime: dateTime, dateOnly: dateOnly, timeOnly: timeOnly,
     number: number, platform: platform, localInput: localInput, isoWithOffset: isoWithOffset, words: words, badge: badge, statusBadge: statusBadge,

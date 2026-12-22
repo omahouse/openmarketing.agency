@@ -970,6 +970,9 @@ class GatewayInboundMixin(
         )
 
     async def _hm_cmd_start(self, event, source, _quick_key):
+        # In a chat that gets OMA's alerts, the alert loop answers with one short hello.
+        from gateway.oma_chat_arrival import arrived
+        await arrived(source, started=True)
         logger.info("Ignoring /start platform ping for session %s", _quick_key)
         return True, ""
 
@@ -1400,6 +1403,8 @@ class GatewayInboundMixin(
                 await oma_chat_notes.note_exchange(
                     source, self._prepend_inbound_reply_context(event, source, event.text or ""), _oma_reply,
                     at=_received)
+                from gateway.oma_chat_arrival import arrived
+                await arrived(source)
                 return _oma_reply
 
         _quick_key = self._session_key_for_source(source)

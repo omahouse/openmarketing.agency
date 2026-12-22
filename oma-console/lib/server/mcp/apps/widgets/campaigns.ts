@@ -198,7 +198,7 @@ const SCRIPT = String.raw`
     loading[id] = true;
     problems[id] = null;
     O.render();
-    O.callTool("read_campaign", { id: id }).then(function (answer) {
+    O.hold("campaign/" + id + "#open", O.callTool("read_campaign", { id: id }).then(function (answer) {
       loading[id] = false;
       opened[id] = answer.data;
       O.render();
@@ -206,11 +206,11 @@ const SCRIPT = String.raw`
       loading[id] = false;
       problems[id] = error.message;
       O.render();
-    });
+    }));
   }
   function ask(campaign) {
     var id = str(campaign.id);
-    O.sendMessage("Tell me how the campaign \"" + (str(campaign.name) || id) + "\" (id " + id + ") is doing and what needs me.");
+    O.sendMessage("Tell me how the campaign \"" + (str(campaign.name) || id) + "\" (id " + id + ") is doing and what needs me.", "ask/" + id);
   }
 
   function card(campaign) {
@@ -224,7 +224,7 @@ const SCRIPT = String.raw`
     var awaiting = O.num(campaign.awaitingApproval);
     var faces = teamAgents(team.map(function (role, index) { return { role: role, lead: index === 0 && /lead|orchestr/i.test(role) }; }));
 
-    var openButton = h("button", { type: "button", class: "camp-go", disabled: loading[id], "aria-expanded": opened[id] ? "true" : "false",
+    var openButton = h("button", { type: "button", class: "camp-go", busy: "campaign/" + id + "#open", disabled: loading[id], "aria-expanded": opened[id] ? "true" : "false",
       onClick: function () { open(id); } }, [opened[id] ? "Close" : loading[id] ? "Opening…" : "Open campaign", opened[id] || loading[id] ? null : arrowIcon()]);
     var meta = [campaign.brand && str(campaign.brand.name), campaign.mode && O.words(campaign.mode) + " mode"].filter(Boolean).join(" · ");
 
@@ -235,7 +235,7 @@ const SCRIPT = String.raw`
       ]),
       h("div", { class: "camp-body" }, [
         h("div", { class: "camp-copy" }, [
-          h("h3", {}, h("button", { type: "button", class: "camp-name", text: name, onClick: function () { open(id); } })),
+          h("h3", {}, h("button", { type: "button", class: "camp-name", busy: "campaign/" + id + "#name", text: name, onClick: function () { open(id); } })),
           description ? h("p", { class: "camp-description", text: description }) : null,
           campaign.notice ? h("p", { class: "camp-notice" }, [infoIcon(), str(campaign.notice)]) : null,
           campaign.blocked ? h("p", { class: "camp-notice", "data-bad": "" }, [infoIcon(), "A tool’s saved connection is invalid. Check the campaign’s tools."]) : null,
@@ -273,8 +273,8 @@ const SCRIPT = String.raw`
               awaiting ? h("span", { class: "camp-awaiting" }, [h("i", { "aria-hidden": "true" }), awaiting + " waiting for approval"]) : null
             ]),
             h("span", { class: "camp-actions" }, [
-              h("button", { type: "button", class: "camp-quiet", text: "Ask OMA about it", onClick: function () { ask(campaign); } }),
-              link ? h("button", { type: "button", class: "camp-quiet", text: "Open in Console", onClick: function () { O.openLink(link); } }) : null
+              h("button", { type: "button", class: "camp-quiet", busy: "ask/" + id, text: "Ask OMA about it", onClick: function () { ask(campaign); } }),
+              link ? h("button", { type: "button", class: "camp-quiet", text: "Open in Console", opens: link }) : null
             ])
           ]),
           problems[id] ? h("p", { class: "camp-error", role: "alert", text: problems[id] }) : null
@@ -293,7 +293,7 @@ const SCRIPT = String.raw`
   }
   function cushion(text, path) {
     var link = O.consoleLink(path);
-    return link ? h("button", { type: "button", class: "ds-cushion cmp-alert-go", "data-tone": "navy", text: text, onClick: function () { O.openLink(link); } }) : null;
+    return link ? h("button", { type: "button", class: "ds-cushion cmp-alert-go", "data-tone": "navy", text: text, opens: link }) : null;
   }
   function alert(title, text, action) {
     return h("section", { class: "cmp-alert", role: "alert" }, [
@@ -428,7 +428,7 @@ const SCRIPT = String.raw`
         h("div", { class: "cmp-section-head" }, [
           h("h2", { class: "cmp-h2", text: "Approvals" }),
           waitingCount ? h("span", { class: "cmp-count", text: String(waitingCount) }) : null,
-          approvals ? h("button", { type: "button", class: "cmp-see-all", onClick: function () { O.openLink(approvals); } }, ["See all", chevronIcon()]) : null
+          approvals ? h("button", { type: "button", class: "cmp-see-all", opens: approvals }, ["See all", chevronIcon()]) : null
         ]),
         publications.error ? h("p", { class: "cmp-problem", role: "alert", text: str(publications.error) }) : null,
         blockers.error ? h("p", { class: "cmp-problem", role: "alert", text: str(blockers.error) }) : null,
@@ -448,7 +448,7 @@ const SCRIPT = String.raw`
         waiting.length ? h("ul", { class: "cmp-glance-list" }, waiting.map(function (item) {
           var path = logoPath(item.platform);
           return h("li", {}, [
-            h("span", { class: "cmp-glance-mark" }, path ? art(path, 14) : null),
+            h("span", { class: "cmp-glance-mark", "aria-hidden": "true" }, path && art(path, 14) || O.platform(item.platform).slice(0, 1)),
             h("span", { class: "cmp-glance-what", text: draftName(item) }),
             h("span", { class: "cmp-glance-when", text: "Waiting for approval" })
           ]);
@@ -506,7 +506,7 @@ const SCRIPT = String.raw`
         h("h1", {}, [campaignsIcon(), "Campaigns"]),
         h("p", { text: "See what’s running, explore campaign ideas, or start your own with OMA." })
       ]),
-      link ? h("button", { type: "button", class: "camp-new-button", onClick: function () { O.openLink(link); } }, [plusIcon(), "New campaign"]) : null
+      link ? h("button", { type: "button", class: "camp-new-button", opens: link }, [plusIcon(), "New campaign"]) : null
     ]);
   }
   function setupSection(setup) {
@@ -516,7 +516,7 @@ const SCRIPT = String.raw`
       h("h2", { text: retry ? "Finish sending your project" : "Start with your project" }),
       h("p", { text: retry ? "Your project links are saved. Reopen setup to send them to oma-agent."
         : "Share a website or GitHub repository so oma-agent has context to plan your campaigns." }),
-      link ? h("button", { type: "button", class: "ds-cushion", "data-tone": "navy", onClick: function () { O.openLink(link); } },
+      link ? h("button", { type: "button", class: "ds-cushion", "data-tone": "navy", opens: link },
         [retry ? "Finish project setup" : "Set up your project", arrowIcon()]) : null
     ]);
   }
@@ -568,7 +568,7 @@ const SCRIPT = String.raw`
           return [card(campaign), O.isObject(opened[id]) ? overview(campaign, opened[id]) : null];
         }),
         !campaigns.length ? h(newLink ? "button" : "div", { type: newLink ? "button" : null, class: "camp-new",
-          onClick: newLink ? function () { O.openLink(newLink); } : null }, [
+          opens: newLink || null }, [
           h("span", { class: "camp-new-icon" }, plusIcon()),
           h("span", { class: "camp-new-label", text: "New campaign" }),
           h("span", { class: "camp-new-hint", text: "Tell Orca the goal. The agents plan the rest." })
@@ -583,8 +583,6 @@ const SCRIPT = String.raw`
 
 /** The Console's light look, ported from campaigns.css, campaigns/[id]/campaign.css and the design system's tokens. */
 const CSS = String.raw`
-/* The page is always the Console's white, so keep everything on it (runtime base controls, native inputs) light on a dark host. */
-body { padding: 0; background: #fff; color-scheme: light; }
 #app { gap: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
@@ -600,7 +598,7 @@ body { padding: 0; background: #fff; color-scheme: light; }
 /* The page */
 .camp-page {
   --camp-ink-button: linear-gradient(180deg, rgb(69, 66, 63) 0%, rgb(38, 36, 34) 55%, rgb(21, 20, 19) 100%);
-  box-sizing: border-box; display: flex; flex-direction: column; width: 100%; padding: 24px 18px 28px; color: #191919;
+  box-sizing: border-box; display: flex; flex-direction: column; width: 100%; color: #191919;
   line-height: normal;
 }
 .camp-page button { font: inherit; }
@@ -627,13 +625,13 @@ body { padding: 0; background: #fff; color-scheme: light; }
 }
 .camp-page .camp-tabs button {
   display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border: 0; border-radius: 10px; background: none;
-  color: #6b7680; font-size: 13px; font-weight: 500; line-height: 16px; white-space: nowrap; cursor: pointer;
+  color: #56656b; font-size: 13px; font-weight: 500; line-height: 16px; white-space: nowrap; cursor: pointer;
 }
 .camp-page .camp-tabs button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px #1a1a2114; color: #14232e; font-weight: 600; }
 .camp-page .camp-tabs button:hover:not(:disabled) { color: #14232e; }
 .camp-page .camp-tabs button:not([aria-selected="true"]):hover:not(:disabled) { background: none; }
 .camp-tabs button:focus-visible { outline: 2px solid #276392; outline-offset: 1px; }
-.camp-count { padding: 1px 6px; border-radius: 99px; background: #efece6; color: #6b7680; font-size: 11px; font-weight: 600; line-height: 13px; }
+.camp-count { padding: 1px 6px; border-radius: 99px; background: #efece6; color: #56656b; font-size: 11px; font-weight: 600; line-height: 13px; }
 .camp-tabs button[aria-selected="true"] .camp-count { background: #14232e; color: #fff; }
 .ds-search {
   position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 11px 14px;
@@ -646,7 +644,7 @@ body { padding: 0; background: #fff; color-scheme: light; }
   font: inherit; font-size: 15px; font-weight: 400; line-height: 1.3; outline: none;
 }
 .ds-search input:focus-visible { outline: none; }
-.ds-search input::placeholder { color: #9aa3aa; opacity: 1; }
+.ds-search input::placeholder { color: #56656b; opacity: 1; }
 .camp-search { flex: none; width: 223px; }
 
 .camp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 16px; margin-top: 24px; }
@@ -692,7 +690,7 @@ body { padding: 0; background: #fff; color-scheme: light; }
 .camp-notice svg { flex: none; margin-top: 2px; }
 .camp-groups { display: grid; grid-template-columns: 208px minmax(0, 1fr); }
 .camp-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 12px; }
-.camp-label { color: #808080; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; line-height: normal; }
+.camp-label { color: #6e6e73; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; line-height: normal; }
 .camp-channels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 28px; padding: 4px 12px 0 0; }
 .camp-channels img { display: block; width: 24px; height: 24px; border-radius: 6px; object-fit: contain; }
 .camp-tool, .camp-tile { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; }
@@ -713,8 +711,8 @@ body { padding: 0; background: #fff; color-scheme: light; }
 .camp-bar { height: 4px; overflow: hidden; border-radius: 999px; background: #efece6; }
 .camp-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--harbor-dot, #3f9a5c); }
 .camp-page .camp-go {
-  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; color: #191919;
-  font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer;
+  display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; color: #191919;
+  font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
 .camp-page .camp-go:hover:not(:disabled) { background: none; }
 .camp-go svg { width: 14px; height: 14px; transition: transform 0.15s ease; }
@@ -727,7 +725,7 @@ body { padding: 0; background: #fff; color-scheme: light; }
 .camp-actions { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; }
 .camp-page .camp-quiet { padding: 0; border: 0; border-radius: 0; background: none; color: #6e6e73; font-size: 12px; font-weight: 500; cursor: pointer; }
 .camp-page .camp-quiet:hover:not(:disabled) { background: none; color: #191919; }
-.cmp-status { padding: 1px 7px; border-radius: 999px; background: #efece6; color: #6b7680; font-size: 11px; font-weight: 600; line-height: 13px; }
+.cmp-status { padding: 1px 7px; border-radius: 999px; background: #efece6; color: #56656b; font-size: 11px; font-weight: 600; line-height: 13px; white-space: nowrap; }
 
 /* No campaigns yet */
 .camp-page .camp-new {
@@ -765,9 +763,10 @@ body { padding: 0; background: #fff; color-scheme: light; }
 .camp-page .ds-cushion[data-tone="navy"]:hover:not(:disabled) { background: #262422; }
 
 /* An opened campaign: its Overview */
-.camp-open { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 16px; min-width: 0; color: #14232e; overflow-wrap: anywhere; }
+.camp-open { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 16px; min-width: 0; margin: 8px 0 16px; color: #14232e; overflow-wrap: anywhere; }
+.camp-open:last-child { margin-bottom: 0; }
 .cmp-title { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.cmp-kind { display: flex; align-items: center; gap: 6px; margin: 0; color: #9aa3aa; font-size: 11px; font-weight: 500; line-height: 13px; }
+.cmp-kind { display: flex; align-items: center; gap: 6px; margin: 0; color: #6b7680; font-size: 11px; font-weight: 500; line-height: 13px; }
 .cmp-kind > i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--harbor-dot, #aea28c); }
 .cmp-kind .cmp-status { margin-left: 4px; }
 .cmp-name { margin: 0; color: #1b1f23; font-size: 24px; font-weight: 600; line-height: normal; letter-spacing: 0; }
@@ -842,10 +841,10 @@ body { padding: 0; background: #fff; color-scheme: light; }
 .cmp-card > h2, .cmp-card-head h2 { margin: 0; color: #14232e; font-size: 18px; font-weight: 600; line-height: 21px; }
 .cmp-card-head { display: flex; align-items: center; gap: 8px; }
 .cmp-tag-live {
-  display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 999px; background: #e3f2e7; color: #3f9a5c;
+  display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 999px; background: #e3f2e7; color: #1f6b45;
   font-size: 11px; font-weight: 600; line-height: 14px;
 }
-.cmp-waiting { gap: 12px; padding: 32px 28px; }
+.cmp-waiting { gap: 12px; }
 .cmp-waiting .cmp-section-head { gap: 8px; }
 .cmp-waiting .cmp-h2 { color: #14232e; font-size: 13px; font-weight: 600; letter-spacing: 0; }
 .cmp-count { padding: 1px 6px; border-radius: 999px; background: #efece6; color: #14232e; font-size: 11px; font-weight: 600; line-height: 13px; }
@@ -876,10 +875,11 @@ body { padding: 0; background: #fff; color-scheme: light; }
 .cmp-glance-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .cmp-glance-list li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid #f1eee9; font-size: 14px; }
 .cmp-glance-list li:first-child { border-top: 0; }
-.cmp-glance-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; overflow: hidden; border-radius: 50%; background: #f4f2ee; }
+.cmp-glance-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; overflow: hidden; border-radius: 50%; background: #f4f2ee;
+  color: #0a2530; font-size: 12px; font-weight: 700; }
 .cmp-glance-what { flex: 1; min-width: 0; color: #0a2530; font-weight: 700; overflow-wrap: anywhere; }
 .cmp-glance-mark img { width: 14px; height: 14px; object-fit: contain; }
-.cmp-glance-when { flex: none; color: #9aa3aa; font-size: 12px; }
+.cmp-glance-when { flex: none; color: #6b7680; font-size: 12px; }
 .cmp-glance-n {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px;
   border-radius: 999px; background: #e7f7ec; color: #1f6b45; font-size: 11.5px; letter-spacing: 0;
@@ -911,7 +911,7 @@ body { padding: 0; background: #fff; color-scheme: light; }
   border: 2px solid #fff; border-radius: 999px; background: #b3bac0; color: #fff;
 }
 .cmp-agent > strong { max-width: 100%; overflow: hidden; color: #14232e; font-size: 13.5px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
-.cmp-agent-line { max-width: 100%; overflow: hidden; color: #6b7680; font-size: 12.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-agent-line { max-width: 100%; overflow: hidden; color: #56656b; font-size: 12.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 
 .cmp-state { display: flex; flex-direction: column; gap: 12px; }
 .cmp-state-note { margin-left: auto; color: #56656b; font-size: 13px; }
@@ -937,11 +937,11 @@ body { padding: 0; background: #fff; color-scheme: light; }
 .cmp-state-meta { display: block; margin-top: 2px; color: #56656b; font-size: 12px; }
 
 .pln-callout { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 12px; background: #fcefc48c; }
-.pln-callout strong { color: #9a6b0c; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; line-height: 1; text-transform: uppercase; }
+.pln-callout strong { color: #7a5800; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; line-height: 1; text-transform: uppercase; }
 .pln-callout p, .pln-callout ul { margin: 0; color: #14232e; font-size: 12.5px; line-height: 16px; }
 .pln-callout ul { display: flex; flex-direction: column; gap: 4px; padding-left: 18px; }
 .pln-card {
-  display: flex; flex-direction: column; gap: 16px; padding: 18px; border: 1px solid #ece9e4; border-radius: 16px; background: #fff;
+  display: flex; flex-direction: column; gap: 16px; padding: 16px; border: 1px solid #ece9e4; border-radius: 16px; background: #fff;
   box-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a, inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
 }
 .pln-head { display: flex; flex-direction: column; gap: 2px; }
@@ -952,11 +952,20 @@ body { padding: 0; background: #fff; color-scheme: light; }
 .pln-steps li:first-child { border-top: 0; }
 .pln-n {
   display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: #f4f2ee;
-  box-shadow: inset 0 0 0 1px rgba(20, 35, 46, 0.05); color: #6b7680; font-size: 12px; font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(20, 35, 46, 0.05); color: #56656b; font-size: 12px; font-weight: 600;
 }
 @media (max-width: 520px) {
   .camp-groups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .camp-search { width: 100%; }
+  .camp-tabs { width: 100%; }
+  .camp-page .camp-tabs button { flex: auto; justify-content: center; padding: 0 6px; }
+  .cmp-state .cmp-section-head { flex-wrap: wrap; gap: 2px 10px; }
+  .cmp-state-note { margin-left: 0; }
+  .cmp-tile { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+  .cmp-tile-label { align-items: flex-start; white-space: normal; }
+  .cmp-tile-label > i { margin-top: 5px; }
+  .cmp-tile-note { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .cmp-agent-line { white-space: normal; }
 }
 `;
 

@@ -70,33 +70,32 @@ const widgetCss = `
 .omaw [hidden] { display: none !important; }
 
 /* The board (approvals.css). */
-.omaw.apx-page { display: flex; flex-direction: column; width: 100%; padding: 4px 2px 8px; container-type: inline-size; }
+.omaw.apx-page { display: flex; flex-direction: column; width: 100%; container-type: inline-size; }
 .omaw .apx-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .omaw .apx-title { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.omaw .apx-title h1 { display: flex; align-items: center; gap: 8px; margin: 0; color: light-dark(#1f1f1f, #f2f2f2); font-size: 22px; font-weight: 500; letter-spacing: -0.015em; line-height: normal; }
+.omaw .apx-title h1 { display: flex; align-items: center; gap: 8px; margin: 0; color: #1f1f1f; font-size: 22px; font-weight: 500; letter-spacing: -0.015em; line-height: normal; }
 .omaw .apx-title h1 svg { width: 22px; height: 22px; }
-.omaw .apx-title p { margin: 0; color: light-dark(#6e6e74, #a9b1b9); font-size: 16px; font-weight: 400; line-height: 20px; }
+.omaw .apx-title p { margin: 0; color: #6e6e74; font-size: 16px; font-weight: 400; line-height: 20px; }
 .omaw.apx-page > .ds-problem { margin: 16px 0 0; }
 .omaw .apx-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
 .omaw .apx-tabs { display: flex; }
-.omaw .apx-tabs button { height: 40px; padding: 0 12px; border-bottom: 2px solid transparent; color: light-dark(#6e6e74, #a9b1b9); font-size: 14px; font-weight: 500; }
-.omaw .apx-tabs button[aria-selected="true"] { border-bottom-color: light-dark(#276392, #8ab4ff); color: light-dark(#18181b, #f2f2f2); }
-.omaw .apx-tabs button[data-empty]:not([aria-selected="true"]) { opacity: 0.6; }
-.omaw .apx-tabs button:hover:not(:disabled) { background: none; color: light-dark(#18181b, #f2f2f2); }
+.omaw .apx-tabs button { height: 40px; padding: 0 12px; border-bottom: 2px solid transparent; color: #6e6e74; font-size: 14px; font-weight: 500; }
+.omaw .apx-tabs button[aria-selected="true"] { border-bottom-color: #276392; color: #18181b; }
+.omaw .apx-tabs button[data-empty]:not([aria-selected="true"]) { color: #75757b; }
+.omaw .apx-tabs button:hover:not(:disabled) { background: none; color: #18181b; }
 .omaw .apx-tabs button:focus-visible { outline: 2px solid #276392; outline-offset: -2px; border-radius: 6px; }
 .omaw .apx-grid { display: flex; flex-direction: column; gap: 17px; margin-top: 17px; }
-.omaw .apx-none { margin: 24px 0; color: light-dark(#6e6e74, #a9b1b9); font-size: 14px; }
-.omaw.apx-none { color: light-dark(#14232e, #f2f2f2); }
-.omaw .apx-hint { margin: 12px 0 0; color: light-dark(#9aa3aa, #a9b1b9); font-size: 12.5px; }
+.omaw .apx-none { margin: 24px 0; color: #6e6e74; font-size: 14px; }
+.omaw .apx-hint { margin: 12px 0 0; color: #6b7680; font-size: 12.5px; }
 .omaw .cu-sea { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 180px; margin-top: 20px; padding: 24px;
-  border: 1px solid #ece9e4; border-radius: 14px; background: linear-gradient(180deg, #f4fbfd 0%, #d3ebf3 100%); color: #14232e; color-scheme: light; text-align: center; }
+  border: 1px solid #ece9e4; border-radius: 14px; background: linear-gradient(180deg, #f4fbfd 0%, #d3ebf3 100%); text-align: center; }
 .omaw .cu-sea strong { color: #14232e; font-size: 17px; font-weight: 600; }
 .omaw .cu-sea span { max-width: 460px; color: #46606a; font-size: 13px; line-height: 1.45; }
 
 /* The post card (components/post-card.css). */
 .omaw .apx-card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; overflow: hidden;
-  border: 1px solid #ece9e4; border-radius: 14px; background: #fff; color: #14232e; color-scheme: light; cursor: pointer; transition: box-shadow 0.2s ease; }
-.omaw .apx-card:hover { box-shadow: inset 0 2px 3px #ffffffcc, inset 0 -1px 3px #8c85781a, 0 20px 40px #1f4d731f, 0 10px 24px #1b1b221a, 0 1px 2px #1b1b220f; }
+  border: 1px solid #e3e2de; border-radius: 14px; background: #fff; cursor: pointer; transition: box-shadow 0.2s ease; }
+.omaw .apx-card:hover { box-shadow: 0 6px 14px -4px #1b1b2229, 0 1px 2px #1b1b220f; }
 .omaw .apx-card:focus-visible { outline: 2px solid #276392; outline-offset: 2px; }
 .omaw .apx-card[data-state="blocked"] { border-style: dashed; border-color: #e7a3ab; }
 .omaw .apx-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
@@ -107,7 +106,7 @@ const widgetCss = `
 .omaw .apx-dot[data-tint="lemon"] { background: #e2bb4f; } .omaw .apx-dot[data-tint="peach"] { background: #e99b7c; }
 .omaw .apx-dot[data-tint="lilac"] { background: #9a8ad8; } .omaw .apx-dot[data-tint="coral"] { background: #e48877; }
 .omaw .apx-dot[data-tint="pink"] { background: #d98aa1; } .omaw .apx-dot[data-tint="beige"] { background: #aea28c; }
-.omaw .apx-where { flex: 1 0 40px; min-width: 0; overflow: hidden; color: #9aa3aa; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.omaw .apx-where { flex: 1 0 40px; min-width: 0; overflow: hidden; color: #6b7680; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .omaw .apx-status { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: #e6efff; color: #1d4ed8; font-size: 10px; font-weight: 600; }
 .omaw .apx-status i { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
 .omaw .apx-status[data-state="blocked"] { background: #fde4e4; color: #c4272d; }
@@ -117,17 +116,23 @@ const widgetCss = `
 .omaw .apx-preview { overflow: hidden; border-radius: 10px; background: #fff; container-type: inline-size; }
 .omaw .apx-preview > .np { border-radius: 0; box-shadow: none; font-size: 14px; }
 .omaw .apx-preview .np-mb-row { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 0 0 10px; }
-.omaw .apx-preview .np-mb-row:first-child { padding-top: 14px; }
+.omaw .apx-preview .np-mb-row:first-child { padding-top: 4px; }
+.omaw .apx-preview .np-mb-media { margin-right: 1px; }
 .omaw .apx-preview .np-mb-rail .np-face { width: 36px !important; height: 36px !important; font-size: 16px !important; }
 .omaw .apx-preview .np-mb-text { font-size: 14px; line-height: 19px; }
 .omaw .apx-preview .np-mb-who { font-size: 13px; }
+.omaw .apx-preview .np-fd-head { padding: 4px 0 6px; }
+.omaw .apx-preview .np-fd-title { padding: 0 0 6px; }
+.omaw .apx-preview .np-fd-text { padding: 2px 0 10px; }
+.omaw .apx-preview .np-fd-comments { padding: 8px 0 4px; }
+.omaw .apx-preview .np-fields { padding: 0 0 10px; }
+.omaw .apx-preview .np-generic > .np-fd-post { padding-bottom: 0; }
 .omaw .apx-preview .np-fd-acts { margin: 0; }
 .omaw .apx-preview .np-fd-acts .np-act { padding: 8px 4px; white-space: nowrap; }
-@container (max-width: 360px) { .omaw .apx-preview .np-fd-acts .np-act > span { display: none; } }
-.omaw .apx-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 8px 10px; border-radius: 8px; background: #f7f5f1; color: #6b7680; font-size: 12px; line-height: 16px; }
+.omaw .apx-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 8px 10px; border-radius: 8px; background: #f7f5f1; color: #56656b; font-size: 12px; line-height: 16px; }
 .omaw .apx-note > svg { flex: none; margin-top: 1px; }
 .omaw .apx-note[data-tone="red"] { background: #fdeeee; color: #c4272d; }
-.omaw .apx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: #9aa3aa; }
+.omaw .apx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: #6b7680; }
 .omaw .apx-foot > svg { flex: none; }
 .omaw .apx-foot > span:not(.apx-buttons) { flex: 1 0 0; min-width: 0; overflow: hidden; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .omaw .apx-foot > [data-late] { color: #c4272d; }
@@ -142,9 +147,10 @@ const widgetCss = `
 .omaw .apx-said { color: #2e7a4d; font-size: 12px; font-weight: 600; }
 .omaw .apx-card > .ds-problem { font-size: 12px; }
 
-/* A review and a blocker, as the chat opens them (approvals.css .ap-d and the .rb-review overrides, reply-blocks.css). */
-.omaw .ap-d { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px; border-radius: 18px; background: #fff; color: #14232e; color-scheme: light;
-  box-shadow: 0 0 0 1px rgba(10, 37, 48, 0.08), 0 12px 26px -20px rgba(10, 37, 48, 0.5); }
+/* A review and a blocker, as the chat opens them (approvals.css .ap-d and the .rb-review overrides, reply-blocks.css). On its
+   own a review is the whole white page, so it has no frame; in the queue it is one card among the others. */
+.omaw .ap-d { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.omaw .apx-grid > .ap-d { padding: 16px; border: 1px solid #e3e2de; border-radius: 14px; background: #fff; }
 .omaw .ap-dh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .omaw .ap-dh > strong { color: #14232e; font-size: 14px; font-weight: 600; }
 .omaw .ap-dh > .k { color: #6e6e73; font-size: 12.5px; font-weight: 500; }
@@ -169,6 +175,7 @@ const widgetCss = `
 .omaw .ap-account .ds-input { width: auto; height: 38px; }
 .omaw .ap-account span { flex-basis: 100%; }
 .omaw .ap-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+.omaw .ap-acts:has(> .q-closes) { justify-content: flex-start; }
 .omaw .ap-acts > .qb:first-child, .omaw .ap-acts > .qb[hidden] + .qb { margin-right: auto; }
 .omaw .qb { display: inline-flex; align-items: center; gap: 6px; color: #3e4d53; font-size: 13px; font-weight: 600; }
 .omaw .qb:hover:not(:disabled) { background: none; color: #0a2530; text-decoration: underline; }
@@ -189,7 +196,8 @@ const widgetCss = `
 .omaw .ap-time label { color: #0a2530; font-weight: 600; }
 .omaw .ap-time .ds-input { width: auto; height: 36px; }
 .omaw .ap-time .qb.ap-reject { margin-left: auto; }
-.omaw .ds-problem { margin: 0; color: light-dark(#a33a1a, #ff9b9b); font-size: 13.5px; font-weight: 700; line-height: 1.45; }
+@media (max-width: 440px) { .omaw .ap-time form .ds-input { flex: 1 1 100%; } }
+.omaw .ds-problem { margin: 0; color: #a33a1a; font-size: 13.5px; font-weight: 700; line-height: 1.45; }
 .omaw .flash { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: linear-gradient(180deg, #e7f7ec 0%, #d6f1e0 100%);
   color: #245a40; font-size: 14px; font-weight: 700; }
 .omaw .flash svg { flex: none; color: #2e9e62; }
@@ -217,7 +225,7 @@ const widgetCss = `
 .omaw .askb { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid #e3e2de; border-radius: 12px; background: #fff; box-shadow: inset 0 1px 2px #8c85781a; }
 .omaw .askb:focus-within { border-color: #c9c6bf; }
 .omaw .askb input { flex: 1; min-width: 0; height: 28px; padding: 0; border: 0; border-radius: 0; outline: none; background: transparent; color: #1a1a1a; font: inherit; font-size: 14px; }
-.omaw .askb input::placeholder { color: #9a978f; }
+.omaw .askb input::placeholder { color: #6e6e73; }
 .omaw .askb .ap-send { flex: none; width: 28px; min-width: 0; height: 28px; padding: 0; border: 0; border-radius: 8px; }
 .omaw .ap-send svg { width: 14px; height: 14px; }
 .omaw .tech summary { display: inline-flex; align-items: center; gap: 6px; color: #6e6e73; font-size: 12.5px; font-weight: 600; list-style: none; cursor: pointer; }
@@ -227,8 +235,7 @@ const widgetCss = `
   font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Skip (components/skip-draft.tsx): the dialog's body, in place under the review. */
-.omaw .ap-skip { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 22px; background: #fff; color: #0a2530;
-  box-shadow: 0 24px 50px -30px rgba(10, 37, 48, 0.6), 0 4px 14px -6px rgba(10, 37, 48, 0.2), 0 0 0 1px rgba(10, 37, 48, 0.06); }
+.omaw .ap-skip { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid #e3e2de; border-radius: 14px; background: #fff; color: #0a2530; }
 .omaw .ds-dialog-head { display: flex; align-items: center; gap: 12px; }
 .omaw .ds-dialog-head h2 { flex: 1; margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .omaw .ds-dialog-sub { margin: -6px 0 0; color: #56656b; font-size: 14px; line-height: 1.45; }
@@ -240,10 +247,11 @@ const widgetCss = `
 .omaw .ds-toggle[aria-pressed="true"] { box-shadow: 0 0 0 2px #0a6e7e, 0 6px 12px -8px rgba(10, 110, 126, 0.5); color: #0a2530; }
 .omaw .ds-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .omaw .ds-field > label { color: #0a2530; font-size: 13.5px; font-weight: 600; }
-.omaw .ds-hint { color: #8a969b; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.omaw .ds-hint { color: #56656b; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
 .omaw .ds-input { box-sizing: border-box; width: 100%; min-width: 0; height: 42px; padding: 0 14px; border: 0; border-radius: 13px; background: #f4f2ee;
   box-shadow: inset 0 2px 5px rgba(10, 37, 48, 0.1), inset 0 1px 1px rgba(10, 37, 48, 0.06), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
   color: #0a2530; font: inherit; font-size: 14px; outline: none; }
+.omaw .ds-input::placeholder { color: #56656b; }
 .omaw textarea.ds-input { height: auto; min-height: 96px; padding: 11px 14px; line-height: 1.45; resize: vertical; }
 .omaw select.ds-input { padding-right: 10px; cursor: pointer; }
 .omaw .ds-check { display: flex; align-items: flex-start; gap: 10px; color: #3e4d53; font-size: 14px; font-weight: 600; line-height: 1.4; cursor: pointer; }
@@ -284,7 +292,7 @@ const widgetCss = `
 .omaw .np-media { display: grid; gap: 2px; overflow: hidden; border-radius: 16px; box-shadow: 0 0 0 1px #cfd9de; }
 .omaw .np-media[data-layout="grid"] { grid-template-columns: 1fr 1fr; }
 .omaw .np-pic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 150px; padding: 12px 18px;
-  background: linear-gradient(180deg, #f4f2ee 0%, #e8e4dd 100%); color: #6b7680; font-size: 12px; line-height: 1.35; text-align: center; }
+  background: linear-gradient(180deg, #f4f2ee 0%, #e8e4dd 100%); color: #56656b; font-size: 12px; line-height: 1.35; text-align: center; }
 .omaw .np-media[data-layout="grid"] .np-pic { height: 120px; }
 .omaw .np-pic span { display: -webkit-box; max-width: 46ch; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .omaw .np-fold-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; white-space: pre-wrap; }
@@ -317,7 +325,7 @@ const widgetCss = `
 .omaw .np-mb-end { display: inline-flex; gap: 14px; }
 .omaw .np-mb[data-app="threads"] { color: #000; }
 .omaw .np-mb[data-app="threads"] .np-mb-acts { justify-content: flex-start; gap: 18px; color: #000; }
-.omaw .np-fd { width: 100%; }
+.omaw .np-fd { width: 100%; container-type: inline-size; }
 .omaw .np-fd-post { display: flex; flex-direction: column; }
 .omaw .np-fd-head { display: flex; align-items: flex-start; gap: 8px; padding: 12px 16px 6px; }
 .omaw .np-fd-head > div { display: flex; flex: 1; flex-direction: column; min-width: 0; }
@@ -327,9 +335,12 @@ const widgetCss = `
 .omaw .np-fd-title { padding: 0 16px 6px; font-size: 16px; font-weight: 700; }
 .omaw input.np-fd-title { margin: 0 16px 10px; width: calc(100% - 32px); }
 .omaw .np-fd-text { padding: 2px 16px 10px; font-size: 14px; line-height: 20px; white-space: pre-wrap; }
+.omaw .np-fd-text:has(> .np-edit-area) { padding-top: 6px; }
 .omaw .np-fd-media { margin: 0 0 6px; border-radius: 0; box-shadow: none; }
 .omaw .np-fd-acts { display: flex; justify-content: space-around; gap: 4px; margin: 0 12px; padding: 2px 0; border-top: 1px solid #e8e8e8; color: rgba(0, 0, 0, 0.6); font-size: 14px; font-weight: 600; }
-.omaw .np-fd-acts .np-act { padding: 10px 8px; }
+.omaw .np-fd-acts .np-act { padding: 10px 8px; white-space: nowrap; }
+/* A feed's Like, Comment… bar drops its words before they would wrap letter by letter. */
+@container (max-width: 360px) { .omaw .np-fd-acts .np-act > span { display: none; } }
 .omaw .np-fd-comments { display: flex; flex-direction: column; gap: 10px; padding: 8px 16px 14px; }
 .omaw .np-fd-comment { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
 .omaw .np-fd-cbody { min-width: 0; }
@@ -595,13 +606,14 @@ export const publicationWidget: WidgetSource = {
       return answer;
     });
   }
-  /** Run one write, then read the publication again so the card shows its new revision and status. */
-  function write(pub, button, tool, args, after) {
+  /** The busy key of one of a publication's buttons: while one works, the others wait. */
+  function buttonKey(key, name) { return "publication/" + key + "#" + name; }
+  /** Run one write from the button named, then read the publication again so the card shows its new revision and status. */
+  function write(pub, name, tool, args, after) {
     var key = keyOf(pub);
-    button.disabled = true;
     note(key, "Working…", "busy");
     O.render();
-    O.callTool(tool, Object.assign(ids(pub), args)).then(function (answer) {
+    O.hold(buttonKey(key, name), O.callTool(tool, Object.assign(ids(pub), args)).then(function (answer) {
       var message = answer.data && typeof answer.data.message === "string" ? answer.data.message : "Done.";
       forms[key] = null;
       return reload(pub).catch(function () { return null; }).then(function () {
@@ -612,7 +624,7 @@ export const publicationWidget: WidgetSource = {
     }, function (error) {
       note(key, error.message, "error");
       O.render();
-    });
+    }));
   }
   function formOf(key) { return forms[key] || (forms[key] = { mode: null }); }
   function chosenAccount(pub, key) {
@@ -627,8 +639,8 @@ export const publicationWidget: WidgetSource = {
     if (mode === "edit" && shortened(pub)) {
       note(key, "Loading the whole post…", "busy");
       O.render();
-      reload(pub).then(function () { notes[key] = null; formOf(key).mode = mode; O.render(); },
-        function (error) { note(key, error.message, "error"); O.render(); });
+      O.hold(buttonKey(key, "edit"), reload(pub).then(function () { notes[key] = null; formOf(key).mode = mode; O.render(); },
+        function (error) { note(key, error.message, "error"); O.render(); }));
       return;
     }
     form.mode = form.mode === mode ? null : mode;
@@ -810,13 +822,13 @@ export const publicationWidget: WidgetSource = {
       campaign ? h("span", { class: "cp", text: campaign }) : null,
       close ? h("button", { type: "button", class: "apx-close", "aria-label": "Close", text: "×", onClick: close }) : null]);
   }
-  function askBox(placeholder, onSend) {
-    var field = h("input", { placeholder: placeholder, maxlength: 4000, "aria-label": placeholder, onInput: function () { send.disabled = !field.value.trim(); } });
-    var send = h("button", { type: "submit", class: "cb pri q-cush ap-send", "aria-label": "Send", disabled: true }, icon("arrowUp", 17, 2.6));
+  function askBox(placeholder, busy, onSend) {
+    var field = h("input", { placeholder: placeholder, maxlength: 4000, "aria-label": placeholder, onInput: function () { O.disable(send, !field.value.trim()); } });
+    var send = h("button", { type: "submit", class: "cb pri q-cush ap-send", busy: busy, "aria-label": "Send", disabled: true }, icon("arrowUp", 17, 2.6));
     return h("form", { class: "askb oma-write", onSubmit: function (event) {
       event.preventDefault();
       var text = field.value.trim();
-      if (text) onSend(text, send);
+      if (text) onSend(text);
     } }, [field, send]);
   }
   function technical(lines) {
@@ -832,7 +844,7 @@ export const publicationWidget: WidgetSource = {
   }
   function consoleButton(path, label) {
     var link = O.consoleLink(path);
-    return link ? h("button", { type: "button", class: "ap-open", onClick: function () { O.openLink(link); } }, [label || "Open in Console", icon("arrowUpRight", 13, 2)]) : null;
+    return link ? h("button", { type: "button", class: "ap-open", opens: link }, [label || "Open in Console", icon("arrowUpRight", 13, 2)]) : null;
   }
 
   // ---- Skip (components/skip-draft.tsx): the dialog's reasons, words and "Make a better one", in place.
@@ -845,16 +857,16 @@ export const publicationWidget: WidgetSource = {
     function said() { return form.why.length > 0 || Boolean(form.note.trim()); }
     function remake() { return !remade && (form.remake === undefined ? remakeByDefault(form.why, form.note) : form.remake); }
     var check = remade ? null : h("input", { type: "checkbox", checked: remake(), onChange: function (event) { form.remake = event.target.checked; } });
-    var skip = h("button", { type: "button", class: "ds-cushion", "data-tone": "navy", "data-size": "control", disabled: !said(), text: "Skip", onClick: function () {
+    var skip = h("button", { type: "button", class: "ds-cushion", busy: buttonKey(key, "skip"), "data-tone": "navy", "data-size": "control", disabled: !said(), text: "Skip", onClick: function () {
       var args = { revision: pub.revision, why: form.why.slice() };
       if (form.note.trim()) args.note = form.note.trim();
       if (remake() && said()) args.remake = true;
-      write(pub, skip, "skip_publication", args);
+      write(pub, "skip", "skip_publication", args);
     } });
-    var bare = h("button", { type: "button", class: "ds-cushion", "data-size": "control", text: "Skip without a reason", onClick: function () {
-      write(pub, bare, "skip_publication", { revision: pub.revision, why: [] });
+    var bare = h("button", { type: "button", class: "ds-cushion", busy: buttonKey(key, "skip-bare"), "data-size": "control", text: "Skip without a reason", onClick: function () {
+      write(pub, "skip-bare", "skip_publication", { revision: pub.revision, why: [] });
     } });
-    function sync() { skip.disabled = !said(); if (check) check.checked = remake(); }
+    function sync() { O.disable(skip, !said()); if (check) check.checked = remake(); }
     var choices = SKIP.filter(function (reason) { return reason.key !== "weak_media" || list(c.media).length > 0; });
     return h("div", { class: "ap-skip oma-write", role: "group", "aria-label": "Why skip it?" }, [
       h("div", { class: "ds-dialog-head" }, [h("h2", { text: "Why skip it?" }),
@@ -892,24 +904,24 @@ export const publicationWidget: WidgetSource = {
     if (pub.delivery === "person" || (!pending && !editable)) return null;
     if (form.mode === "schedule") {
       if (form.when === undefined) form.when = O.localInput(late ? null : pub.scheduledAt);
-      var save = h("button", { type: "submit", class: "cb wh sm q-cush", text: "Save time" });
+      var save = h("button", { type: "submit", class: "cb wh sm q-cush", busy: buttonKey(key, "time"), text: "Save time" });
       return h("div", { class: "ap-time oma-write" }, h("form", { onSubmit: function (event) {
         event.preventDefault();
         var iso = O.isoWithOffset(form.when);
         if (!iso) { note(key, "Choose a valid date and time.", "error"); O.render(); return; }
-        write(pub, save, "schedule_publication", { revision: pub.revision, schedule_version: O.num(pub.scheduleVersion) || 0, status: pub.status, scheduled_at: iso });
+        write(pub, "time", "schedule_publication", { revision: pub.revision, schedule_version: O.num(pub.scheduleVersion) || 0, status: pub.status, scheduled_at: iso });
       } }, [
         h("label", { text: "Goes out (your time" + (zone() ? ", " + zone() : "") + ")" }),
         h("input", { class: "ds-input", type: "datetime-local", value: form.when, required: "required", "aria-label": "Goes out", onInput: function (event) { form.when = event.target.value; } }),
-        save, h("button", { type: "button", class: "qb", text: "Cancel", onClick: function () { form.mode = null; form.when = undefined; O.render(); } })
+        save, h("button", { type: "button", class: "qb", busy: buttonKey(key, "cancel"), text: "Cancel", onClick: function () { form.mode = null; form.when = undefined; O.render(); } })
       ]));
     }
     return h("div", { class: "ap-time" }, [
       h("span", {}, at !== null ? [late ? "Was due " : "Goes out ", h("time", { datetime: str(pub.scheduledAt), text: O.dateTime(pub.scheduledAt) }), " your time"]
         : "Goes out as soon as you approve it."),
-      editable ? h("button", { type: "button", class: "qb oma-write", text: late ? "Pick a new time" : at !== null ? "Change time" : "Set a time",
+      editable ? h("button", { type: "button", class: "qb oma-write", busy: buttonKey(key, "change-time"), text: late ? "Pick a new time" : at !== null ? "Change time" : "Set a time",
         onClick: function () { openForm(pub, key, "schedule"); } }) : null,
-      pending ? h("button", { type: "button", class: "qb ap-reject oma-write", onClick: function () { openForm(pub, key, "skip"); } }, [icon("ban", 15, 2), "Skip"]) : null
+      pending ? h("button", { type: "button", class: "qb ap-reject oma-write", busy: buttonKey(key, "ask-skip"), onClick: function () { openForm(pub, key, "skip"); } }, [icon("ban", 15, 2), "Skip"]) : null
     ]);
   }
 
@@ -981,26 +993,26 @@ export const publicationWidget: WidgetSource = {
 
     var acts = null;
     if (pending) {
-      var approve = h("button", { type: "button", class: "cb pri q-cush", onClick: function () {
+      var approve = h("button", { type: "button", class: "cb pri q-cush", busy: buttonKey(key, "approve"), onClick: function () {
         if (choosing && !form.account) { note(key, "Choose the account it goes out from.", "error"); O.render(); return; }
         if (editing && dirty()) {
           if (!form.text.trim()) { note(key, "Write the post first.", "error"); O.render(); return; }
           var args = Object.assign({ revision: pub.revision, text: form.text }, chosenAccount(pub, key));
           if (c.title !== undefined) args.title = form.title;
-          write(pub, approve, "edit_and_approve_publication", args);
-        } else write(pub, approve, "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub), chosenAccount(pub, key)));
+          write(pub, "approve", "edit_and_approve_publication", args);
+        } else write(pub, "approve", "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub), chosenAccount(pub, key)));
       } }, [icon("check", 16, 2.8), h("span", { text: editing && dirty() ? "Save and approve" : approveLabel(pub, now) })]);
       refs.approve = approve;
-      refs.undo = h("button", { type: "button", class: "qb", hidden: editing ? null : "hidden", onClick: function () {
+      refs.undo = h("button", { type: "button", class: "qb", busy: buttonKey(key, "undo"), hidden: editing ? null : "hidden", onClick: function () {
         form.mode = null; O.render();
       } }, [icon("rotateCcw", 14, 2), "Undo changes"]);
       acts = h("div", { class: "ap-acts oma-write" }, [
         refs.undo,
         pub.rationale && !editing ? h("button", { type: "button", class: "qb", "aria-expanded": form.why ? "true" : "false", text: "Why this one?",
           onClick: function () { form.why = !form.why; O.render(); } }) : null,
-        editable && !editing ? h("button", { type: "button", class: "cb wh q-cush", onClick: function () { openForm(pub, key, "edit"); } },
+        editable && !editing ? h("button", { type: "button", class: "cb wh q-cush", busy: buttonKey(key, "edit"), onClick: function () { openForm(pub, key, "edit"); } },
           [icon("pencil", 15, 2), "Edit"]) : null,
-        elsewhere ? h("button", { type: "button", class: "cb wh q-cush", onClick: function () { O.openLink(elsewhere); } },
+        elsewhere ? h("button", { type: "button", class: "cb wh q-cush", opens: elsewhere },
           [icon("pencil", 15, 2), "Edit in Console", icon("arrowUpRight", 13, 2)]) : null,
         approve
       ]);
@@ -1118,16 +1130,13 @@ export const publicationWidget: WidgetSource = {
     var agent = task.assignee ? agentName(task.assignee) : "the agent";
     var where = task.campaign ? str(task.campaign.name) : str(task.boardName);
     var done = answered[key];
-    var buttons = [];
-    function answer(button, args, label) {
+    function answer(name, args) {
       if (!block) { note(key, "Refresh, then answer this task.", "error"); O.render(); return; }
-      buttons.forEach(function (one) { one.disabled = true; });
-      if (button && label) button.querySelector("em, span.lbl") && (button.querySelector("em, span.lbl").textContent = label);
-      O.callTool("answer_blocked_task", Object.assign({ board: task.board, task_id: task.id, block_event: block.event }, args)).then(function (result) {
+      O.hold(key + "#" + name, O.callTool("answer_blocked_task", Object.assign({ board: task.board, task_id: task.id, block_event: block.event }, args)).then(function (result) {
         answered[key] = result.data && result.data.message ? result.data.message : "Sent.";
         notes[key] = null;
         O.render();
-      }, function (error) { note(key, error.message, "error"); O.render(); });
+      }, function (error) { note(key, error.message, "error"); O.render(); }));
     }
     var names = tools.map(function (tool) { return str(tool.name); });
     var toolNames = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names.join("");
@@ -1135,41 +1144,32 @@ export const publicationWidget: WidgetSource = {
       + (tools.length ? "&connect=" + encodeURIComponent(tools.map(function (tool) { return str(tool.id); }).join(",")) : "")) : "";
     var controls = done ? h("div", { class: "flash", role: "status" }, [icon("circleCheck", 18, 2.4), h("span", { text: done })]) : [
       tools.length ? h("div", { class: "ap-acts" }, [
-        toolsLink ? h("button", { type: "button", class: "cb pri q-cush", onClick: function () { O.openLink(toolsLink); } },
+        toolsLink ? h("button", { type: "button", class: "cb pri q-cush", opens: toolsLink },
           [icon("plug", 16, 2.6), tools.length > 2 ? "Connect in Tools" : "Connect " + toolNames]) : null,
         h("span", { class: "q-closes", text: "This closes by itself once " + toolNames + (tools.length === 1 ? " is" : " are") + " connected." })
       ]) : null,
       stopped ? h("div", { class: "ap-acts oma-write" }, [
-        (function () {
-          var retry = h("button", { type: "button", class: "cb pri q-cush", onClick: function () { answer(retry, { instructions: RETRY }); } },
-            [icon("rotateCcw", 16, 2.6), "Try again"]);
-          buttons.push(retry);
-          return retry;
-        })(),
-        (function () {
-          var close = h("button", { type: "button", class: "cb wh q-cush", text: "Close task", onClick: function () {
-            close.disabled = true;
-            O.callTool("archive_kanban_task", { board: task.board, task_id: task.id }).then(function (result) {
-              answered[key] = result.data && result.data.message ? result.data.message : "Closed “" + str(task.title) + "”.";
-              O.render();
-            }, function (error) { note(key, error.message, "error"); O.render(); });
-          } });
-          buttons.push(close);
-          return close;
-        })()
+        h("button", { type: "button", class: "cb pri q-cush", busy: key + "#retry", onClick: function () { answer("retry", { instructions: RETRY }); } },
+          [icon("rotateCcw", 16, 2.6), "Try again"]),
+        h("button", { type: "button", class: "cb wh q-cush", busy: key + "#close", text: "Close task", onClick: function () {
+          O.hold(key + "#close", O.callTool("archive_kanban_task", { board: task.board, task_id: task.id }).then(function (result) {
+            answered[key] = result.data && result.data.message ? result.data.message : "Closed “" + str(task.title) + "”.";
+            O.render();
+          }, function (error) { note(key, error.message, "error"); O.render(); }));
+        } })
       ]) : null,
       options.length ? h("div", { class: "q-c oma-write", role: "group", "aria-label": "Answers the agent offered" }, options.map(function (option, index) {
-        var button = h("button", { type: "button", class: "q-o", onClick: function () { answer(button, { option: index }, "Sending…"); } }, [
+        return h("button", { type: "button", class: "q-o", busy: key + "#option-" + index, onClick: function (event) {
+          event.currentTarget.querySelector("em").textContent = "Sending…";
+          answer("option-" + index, { option: index });
+        } }, [
           h("span", { class: "qi", "data-tone": TONES[index % TONES.length] }, icon(answerIcon(str(option)), 22, 2)),
-          h("strong", { text: str(option) }), h("em", { text: "Choose this →" })
+          h("strong", { text: str(option) }), h("em", { "data-spin": "", text: O.held(key + "#option-" + index) ? "Sending…" : "Choose this →" })
         ]);
-        buttons.push(button);
-        return button;
       })) : null,
       askBox(stopped ? "Or tell " + agent + " what to do differently" : options.length || tools.length || list(block && block.questions).length
-        ? "Or tell " + agent + " something else" : "How should " + agent + " unblock this?", function (text, send) {
-        buttons.push(send);
-        answer(send, { instructions: text });
+        ? "Or tell " + agent + " something else" : "How should " + agent + " unblock this?", key + "#send", function (text) {
+        answer("send", { instructions: text });
       })
     ];
     var reason = str(task.reason);
@@ -1223,10 +1223,10 @@ export const publicationWidget: WidgetSource = {
     if (state === "approval") {
       // Words the chat edits in place open the review in edit mode; a launch or listing opens the Console's editor.
       var editor = editsHere(pub) ? null : editorLink(pub);
-      if (editsHere(pub)) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", onClick: function () { opened[key] = true; openForm(pub, key, "edit"); } }));
-      else if (editor) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", onClick: function () { O.openLink(editor); } }));
-      var approve = h("button", { type: "button", class: "apx-ink oma-write", text: "Approve", onClick: function () {
-        if (direct) write(pub, approve, "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub)));
+      if (editsHere(pub)) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", busy: buttonKey(key, "edit"), text: "Edit", onClick: function () { opened[key] = true; openForm(pub, key, "edit"); } }));
+      else if (editor) buttons.push(h("button", { type: "button", class: "apx-soft oma-write", text: "Edit", opens: editor }));
+      var approve = h("button", { type: "button", class: "apx-ink oma-write", busy: buttonKey(key, "approve"), text: "Approve", onClick: function () {
+        if (direct) write(pub, "approve", "approve_publication", Object.assign({ revision: pub.revision }, scheduleArgs(pub)));
         else open();
       } });
       buttons.push(approve);

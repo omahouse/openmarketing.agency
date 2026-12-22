@@ -1672,15 +1672,18 @@ def retryable(result: dict) -> bool:
     return "error" in result and bool(result.get("next_step")) and result["next_step"] not in FINAL_STEPS
 
 
+# A person signs a card's comment with their email, or as "Name (channel)" from a chat; an agent with its profile.
+FROM_A_PERSON = "(author LIKE '%@%' OR author LIKE '%_ (_%)')"
+
+
 def _card_answer_author(home: Path, board: str, task_id: str | None) -> str | None:
-    """Who answered this delivery card in Approvals: the author of its newest comment from a person (a person signs
-    with their email, an agent with its profile). None when nobody has, or the board can't be read (a read; the
-    publisher's terminal may not write the board)."""
+    """Who answered this delivery card, in Approvals or a chat: the author of its newest comment from a person. None
+    when nobody has, or the board can't be read (a read; the publisher's terminal may not write the board)."""
     if not task_id:
         return None
     try:
         with bind_profile_scope(home, hydrate_secrets=False), connect_closing(board=board) as conn:
-            row = conn.execute("SELECT author FROM task_comments WHERE task_id = ? AND author LIKE '%@%' "
+            row = conn.execute(f"SELECT author FROM task_comments WHERE task_id = ? AND {FROM_A_PERSON} "
                                "ORDER BY id DESC LIMIT 1", (task_id,)).fetchone()
     except (OSError, sqlite3.Error):
         return None

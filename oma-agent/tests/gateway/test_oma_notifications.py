@@ -9,6 +9,7 @@ import json
 import pytest
 
 from agent.runtime_scope import bind_profile_scope
+from gateway import oma_chat_arrival
 from gateway.config import GatewayConfig, Platform, PlatformConfig
 from gateway.oma_alert_actions import act, act_on_personal_alert, approve_discord_dm, intercept, item_code
 from gateway.oma_notifications import Destination, OmaNotifications
@@ -55,6 +56,9 @@ def workspace(bundle):
         task = kanban_db.create_task(conn, title="Confirm account access", assignee="worker",
                                      body="Verify access to the brand account.")
         assert kanban_db.block_task(conn, task, kind="needs_input", reason="Choose the correct account.")
+    # The person is in this chat, so alerts come one by one; test_oma_chat_arrival.py covers coming back to a pile.
+    oma_chat_arrival.visit(home, "telegram", USER)
+    oma_chat_arrival.settled(home, "telegram", USER)
     return home, source, task
 
 
@@ -710,7 +714,7 @@ async def test_connected_personal_channels_receive_both_alerts_and_retry(workspa
             assert publication_card.args[0] == blocker_card.args[0] == chat_id
             assert [button.label for button in publication_card.args[1].buttons] == ["Approve and queue"]
             assert publication_card.kwargs["metadata"]["oma_discord_dm_approval"] is True
-            assert [button.label for button in blocker_card.args[1].buttons] == ["Comment", "Unblock"]
+            assert [button.label for button in blocker_card.args[1].buttons] == ["Answer", "Unblock"]
             assert blocker_card.kwargs["metadata"]["oma_personal_alert"] is True
         elif platform == Platform.SLACK:
             assert len(alerts) == 2
@@ -827,9 +831,14 @@ async def test_automatic_personal_alerts_accept_approval_comments_and_console_an
     comment = incoming("restart gateway", "blocker")
     coerce_plaintext_gateway_command(comment)
     assert comment.text == "/restart"
-    assert "Comment added" in await intercept(comment)
+    assert "The task continues" in await intercept(comment)
     with connect_closing(board="default") as conn:
         assert [comment.body for comment in kanban_db.list_comments(conn, task)] == ["restart gateway"]
+        assert kanban_db.get_task(conn, task).status == "ready"
+        # The same question again, so the rest of this test still has an open alert.
+        conn.execute("UPDATE tasks SET status = 'blocked' WHERE id = ?", (task,))
+        conn.execute("DELETE FROM task_events WHERE task_id = ? AND kind = 'unblocked'", (task,))
+        conn.commit()
     assert await intercept(incoming("/stop", "console_input")) is None
     assert "Answer sent" in await intercept(incoming("/campaign/assets", "console_input"))
     assert respond.await_args.args[2] == {
@@ -856,7 +865,8 @@ async def test_automatic_personal_alerts_accept_approval_comments_and_console_an
         oma_alert_actions.remember_alert(home, "blocker", item, platform.value, chat, new_message_id)
         new_reply = incoming("Use the existing account.", "blocker")
         new_reply.reply_to_message_id = new_message_id
-        assert "Comment added" in await intercept(new_reply)
+        new_reply.text = "Which account do you mean?"
+        assert await intercept(new_reply) is None  # a question goes to the agent
         atomic_config_replace(home / "config.yaml", {})
 
     if slack:
@@ -922,7 +932,7 @@ async def test_discord_upgrades_pending_alerts_and_binds_actions_to_the_dm_messa
     cards = {call.args[1].kind: call.args[1] for call in adapter.send_oma_alert.await_args_list}
     assert set(cards) == set(sent_ids)
     assert adapter.send_oma_alert.await_count == len(sent_ids)
-    assert [button.label for button in cards["blocker"].buttons] == ["Comment", "Unblock"]
+    assert [button.label for button in cards["blocker"].buttons] == ["Answer", "Unblock"]
     assert "preceding message" in cards["blocker"].button_text
     assert "Choose the correct account." in adapter.send.await_args.args[1]
     code = item_code("approval", item)
@@ -961,20 +971,20 @@ async def test_discord_upgrades_pending_alerts_and_binds_actions_to_the_dm_messa
     comment = await act_on_personal_alert(
         "discord", chat_id, user_id, sent_ids["blocker"], "Ana", "comment", blocker_code, "Use the brand account.",
     )
-    assert comment.ok and not comment.final
+    assert comment.ok and comment.final and "The task continues" in comment.message
     origin = SessionSource(Platform.DISCORD, chat_id, chat_type="dm", user_id=user_id, user_name="Ana")
     assert canonical_identity(origin, runner=runner, adapter=adapter, primary_home=home)
     reply = MessageEvent(text="Access granted.", source=origin, reply_to_message_id=sent_ids["blocker"])
-    assert "Comment added" in await intercept(reply)
+    assert "Note saved by Ana (discord). This task no longer waits" in await intercept(reply)
     with connect_closing(board="default") as conn:
         assert [comment.body for comment in kanban_db.list_comments(conn, task)] == [
             "Use the brand account.", "Access granted.",
         ]
-        assert kanban_db.get_task(conn, task).status == "blocked"
+        assert kanban_db.get_task(conn, task).status == "ready"
     resumed = await act_on_personal_alert(
         "discord", chat_id, user_id, sent_ids["blocker"], "Ana", "unblock", blocker_code,
     )
-    assert resumed.ok and resumed.final
+    assert not resumed.ok and resumed.final and "no longer blocked" in resumed.message
     assert read_attention(home, "blocker") == ([], False)
 
     answer = await act_on_personal_alert(
@@ -1045,14 +1055,17 @@ async def test_alert_chat_can_approve_comment_and_unblock(workspace, bundle):
     refused = await act("telegram", "-100999", "Ana", "approve", approval)
     assert not refused.ok and "not set up" in refused.message
 
-    # A blocker code cannot approve, and a reply to the blocker alert becomes a comment.
+    # A blocker code cannot approve; a question about the blocker is the agent's; an answer continues the task.
     assert "does not apply" in await intercept(chat_event(f"approve {blocker}"))
+    assert await intercept(chat_event("Which account do you mean?", reply_to=blocker_message)) is None
+    with connect_closing(board="default") as conn:
+        assert kanban_db.list_comments(conn, task) == [] and kanban_db.get_task(conn, task).status == "blocked"
     reply = await intercept(chat_event("Use the brand account.", reply_to=blocker_message))
-    assert reply.startswith("💬 Comment added by Ana (telegram)")
+    assert reply == "▶️ Answered by Ana (telegram). The task continues."
     with connect_closing(board="default") as conn:
         comments = kanban_db.list_comments(conn, task)
     assert [(c.author, c.body) for c in comments] == [("Ana (telegram)", "Use the brand account.")]
-    assert (await intercept(chat_event(f"unblock {blocker}"))).startswith("▶️ Unblocked by Ana (telegram)")
+    assert read_attention(home, "blocker") == ([], False)
     again = await act("telegram", "-100123456789", "Ana", "unblock", blocker)
     assert not again.ok and again.final and "no longer blocked" in again.message
 
@@ -1060,6 +1073,9 @@ async def test_alert_chat_can_approve_comment_and_unblock(workspace, bundle):
         assert kanban_db.block_task(conn, task, kind="capability", reason="Grant access to the account.")
     stale = await act("telegram", "-100123456789", "Ana", "unblock", blocker)
     assert not stale.ok and stale.final and "newer blocker" in stale.message
+    # An answer to the old alert is kept as a note; it does not answer the newer question.
+    late = await intercept(chat_event("Done.", reply_to=blocker_message))
+    assert late.startswith("💬 Note saved by Ana (telegram).") and "newer question" in late
     assert read_attention(home, "blocker")[0][0].reason == "Grant access to the account."
 
     approved = await act("telegram", "-100123456789", "Ana", "approve", approval, thread_id="22")
@@ -1087,10 +1103,10 @@ async def test_configured_google_chat_blocker_uses_the_printed_actions(workspace
     await OmaNotifications(home).tick(runner)
     code = item_code("blocker", read_attention(home, "blocker")[0][0])
     alert = next(call.args[1] for call in send.await_args_list if f"unblock {code}" in call.args[1])
-    assert f"comment {code} <your note>" in alert
+    assert f"comment {code} <your answer>" in alert
     source = SessionSource(platform, chat_id, chat_type="dm", user_id="users/oma-test", user_name="Ana")
-    assert "Comment added" in await intercept(MessageEvent(text=f"comment {code} Check the brand account.", source=source))
-    assert "Unblocked" in await intercept(MessageEvent(text=f"unblock {code}", source=source))
+    assert "The task continues" in await intercept(
+        MessageEvent(text=f"comment {code} Check the brand account.", source=source))
     with connect_closing(board="default") as conn:
         assert [comment.body for comment in kanban_db.list_comments(conn, task)] == ["Check the brand account."]
     assert read_attention(home, "blocker") == ([], False)
@@ -1497,3 +1513,64 @@ async def test_a_spending_limit_that_lasts_for_days_is_told_once(workspace, monk
 
     assert await alerts_after("completed") == 2
     assert await alerts_after("rate_limited") == 4, "work succeeded in between: a new episode is told again"
+
+
+@pytest.mark.asyncio
+async def test_alerts_wait_for_the_end_of_the_owners_night_and_none_is_lost(workspace, monkeypatch):
+    from datetime import datetime
+
+    from hermes_cli.oma_workspace import preferences
+
+    home, _, _ = workspace
+    configure(home)
+    clock = ["23:00"]
+    monkeypatch.setattr(preferences, "owner_now",
+                        lambda _home: datetime.fromisoformat(f"2035-01-02T{clock[0]}:00+01:00"))
+    send = AsyncMock(return_value=SendResult(success=True, message_id="m1"))
+    runner = SimpleNamespace(
+        config=GatewayConfig(platforms={Platform.TELEGRAM: PlatformConfig(enabled=True)}),
+        adapters={Platform.TELEGRAM: SimpleNamespace(send=send)},
+        _thread_metadata_for_target=lambda *_args, **_kwargs: None,
+    )
+    notifications = OmaNotifications(home)
+    await notifications.tick(runner)
+    assert {call.args[0] for call in send.await_args_list} == {"-100123456789"}  # the team's group
+    preferences.set_muted(home, "questions", True)
+    clock[0] = "10:00"
+    await notifications.tick(runner)
+    private = [call.args[1] for call in send.await_args_list if call.args[0] == USER]
+    assert len(private) == 1 and "needs approval" in private[0]
+    assert len(read_attention(home, "blocker")[0]) == 1  # a muted question still waits in OMA
+
+
+@pytest.mark.asyncio
+async def test_a_card_the_owner_asked_for_goes_to_their_chat_only_and_replaces_the_plain_alert(workspace, monkeypatch):
+    from hermes_cli.oma_campaigns import owner_posts
+
+    home, _source, _task = workspace
+    monkeypatch.setenv("HERMES_SESSION_PLATFORM", "telegram")
+    monkeypatch.setenv("HERMES_SESSION_CHAT_ID", USER)
+    owner_posts.ask(home, "demo", PUBLICATION, "now")
+    details, cards = [], []
+
+    async def send(chat, text, **kwargs):
+        details.append((chat, text))
+        return SendResult(success=True)
+
+    async def send_card(chat, alert, **kwargs):
+        cards.append((chat, alert))
+        return SendResult(success=True, message_id=str(len(cards)))
+
+    configure(home, allow_actions=True)
+    runner = _telegram_runner(send=send, send_oma_alert=send_card)
+    await OmaNotifications(home).tick(runner)
+    await OmaNotifications(home).tick(runner)
+    own = [alert.kind for chat, alert in cards if chat == USER]
+    assert own == ["post_card", "blocker"] and "post_card" not in [alert.kind for chat, alert in cards if chat != USER]
+    assert "revision 1" in details[0][1] and cards[0][1].buttons[0].label == "Post now"
+
+    monkeypatch.setenv("HERMES_SESSION_CHAT_ID", "777")
+    owner_posts.ask(home, "demo", PUBLICATION, "now")
+    sent = len(cards)
+    await OmaNotifications(home).tick(runner)
+    assert len(cards) == sent

@@ -14,12 +14,10 @@ export const secretWidget: WidgetSource = {
   title: "OMA secret form",
   description: "Enter a key or password OMA asked for. It goes straight to Console, not through the AI client.",
   css: `
-/* The card, buttons and colours of the tool-connections widget: always light, so it reads the same in dark hosts. */
+/* The buttons and colours of the tool-connections widget. */
 body { font-family: Figtree, system-ui, sans-serif; color: #3e4d53; }
 .se-card {
-  display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; border: 1px solid #ece9e4; border-radius: 16px;
-  background: #fff; color: #3e4d53; color-scheme: light; font-size: 13.5px; line-height: 19px; overflow-wrap: anywhere;
-  box-shadow: 0 16px 40px -12px #1f4d730d, 0 8px 20px -6px #1b1b220d, 0 1px 2px #1b1b220a, inset 0 -3px 6px #8c85780f, inset 0 2px 3px #ffffffe6;
+  display: flex; flex-direction: column; gap: 14px; min-width: 0; font-size: 13.5px; line-height: 19px; overflow-wrap: anywhere;
 }
 .se-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .se-head h2 { color: #14232e; font-size: 16px; font-weight: 600; line-height: 21px; outline: none; }
@@ -38,7 +36,7 @@ body { font-family: Figtree, system-ui, sans-serif; color: #3e4d53; }
 .se-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .se-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 12px; background: #f7f5f1; }
 .se-steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 20px; }
-.se-problem { color: #a33a1a; font-weight: 600; }
+.se-problem, .se-field small.se-problem { color: #a33a1a; font-weight: 600; }
 .se-problem:empty, .se-fine:empty { display: none; }
 .se-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 button.se-go {
@@ -62,7 +60,9 @@ button.se-other:hover:not(:disabled) { background: #f7f5f1; }
     return h("section", { class: "se-card", "aria-labelledby": "se-title" }, [
       h("div", { class: "se-head" }, [h("h2", { id: "se-title", tabindex: "-1", text: title }), lead ? h("p", { role: "status", text: lead }) : null]), children]);
   }
-  function button(label, primary, onClick) { return h("button", { type: "button", class: primary ? "se-go" : "se-other", text: label, onClick: onClick }); }
+  function button(label, primary, onClick, busy) {
+    return h("button", { type: "button", class: primary ? "se-go" : "se-other", busy: busy, text: label, onClick: onClick });
+  }
   function sentTo(field) { return ["Sent to ", h("strong", { text: str(field.destination) })]; }
   /** Hosts refuse a request with a JSON-RPC error or with an isError result. */
   function accepted(request) { return request.then(function (result) { if (result && result.isError) throw new Error("refused"); }); }
@@ -70,7 +70,7 @@ button.se-other:hover:not(:disabled) { background: #f7f5f1; }
     return button("Open in Console", primary, function () {
       note.textContent = "";
       accepted(O.openLink(s.url)).catch(function () { note.textContent = "This app didn’t open the page. Open this link yourself: " + s.url; });
-    });
+    }, s.url);
   }
 
   // ---- Console, reached from this page only. A redirect could carry the secret somewhere else, so none is followed.
@@ -111,8 +111,10 @@ button.se-other:hover:not(:disabled) { background: #f7f5f1; }
       sync: function (error) {
         var busy = s.saving || s.elsewhere;
         inputs.forEach(function (item) { item.input.disabled = busy; });
-        submit.disabled = open.disabled = busy;
+        submit.disabled = busy;
+        submit.setAttribute("aria-busy", String(Boolean(busy)));
         submit.textContent = busy ? "Saving…" : "Save";
+        O.disable(open, busy);
         progress.textContent = s.saving ? "This can take a few minutes." : s.elsewhere ? "This is being saved from your Console." : "";
         if (error !== undefined) problem.textContent = error;
       }
@@ -137,11 +139,11 @@ button.se-other:hover:not(:disabled) { background: #f7f5f1; }
     var go = button("Continue", true, function () {
       go.disabled = true;
       note.textContent = "";
-      accepted(O.sendMessage("I entered it. Check the request and continue.")).catch(function () {
-        go.disabled = false;
+      accepted(O.sendMessage("I entered it. Check the request and continue.", "continue")).catch(function () {
+        O.disable(go, false);
         note.textContent = "Tell your AI client to continue.";
       });
-    });
+    }, "continue");
     return card("Saved", "OMA has what it needs.", [h("div", { class: "se-actions" }, go), note]);
   }
   var VIEWS = {
