@@ -170,6 +170,8 @@
 /* Pages sit to the right of the sidebar, open or closed. A draft's editor has no sidebar: it starts at the screen's edge. */
 .workbench-stage { position: relative; z-index: 1; min-width: 0; padding-left: calc(var(--workbench-rail) + 1px); transition: padding-left 0.22s ease; }
 .workbench[data-editor] .workbench-stage { padding-left: 0; }
+/* The editor's bar runs to its column's edge, so the chat card keeps a gap from it, as wide as the card's own inset. */
+.workbench[data-editor] .workbench-content { column-gap: var(--workbench-inset); }
 .workbench-bar { display: none; }
 
 .workbench-content, .workbench-single { scroll-margin-top: var(--workbench-header); }
