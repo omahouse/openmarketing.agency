@@ -4,6 +4,7 @@ operation may proceed, else a refusal (error dict or message). Origin-owned stat
 so test patches keep working."""
 
 import contextvars as _ctxvars
+import json
 import logging
 import threading
 from contextlib import suppress
@@ -253,11 +254,36 @@ def _locked_guard(name: str, action: str) -> Optional[dict[str, Any]]:
         return _refusal(f"Refusing {action}: {skill_refusal(locked)}", _locked=True)
     return None
 
+def _oma_copy_guard(name: str, action: str) -> Optional[dict[str, Any]]:
+    """Refuse a change to a skill that OMA copied into a campaign role's profile (``<campaign>__<role>``). OMA replaces
+    those copies with the shared bundle's when the campaign starts again and on every update, so a lesson written into
+    one would be gone. A skill the role makes itself is never replaced."""
+    if action not in ("edit", "patch", "write_file", "remove_file") or not name:
+        return None
+    from tools import skill_manager_tool as _smt
+    root = _smt._skills_dir()
+    if "__" not in root.parent.name or (existing := _smt._find_skill(name)) is None:
+        return None
+    try:
+        from agent.skill_selection import OMA_SKILL_INVENTORY
+        owned = json.loads((root / OMA_SKILL_INVENTORY).read_text(encoding="utf-8-sig"))["owned"].values()
+        if existing["path"].resolve() not in [(root / relative).resolve() for relative in owned]:
+            return None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None  # no readable inventory: OMA replaces nothing here
+    return _refusal(
+        f"Refusing {action}: '{name}' is OMA's copy of a shared skill. OMA replaces it when the campaign starts again or "
+        "OMA updates, so your change would be lost. Save what you learned where it stays: in a skill of your own "
+        f"(action=\"create\", for example name=\"{Path(name).name}-notes\") or in memory.", _oma_copy=True)
+
+
 def _background_review_preflight(action: str, name: str) -> Optional[dict[str, Any]]:
     """Guards that run on the bare action/name before any handler, for the single-op AND the
-    batch path: the content lock (every mutating action) and the ownership delete guard."""
+    batch path: the content lock (every mutating action), OMA's own copies and the ownership delete guard."""
     if (locked := _locked_guard(name, action)) is not None:
         return locked
+    if (copy := _oma_copy_guard(name, action)) is not None:
+        return copy
     if action != "delete":
         return None
     from tools import skill_manager_tool as _smt
