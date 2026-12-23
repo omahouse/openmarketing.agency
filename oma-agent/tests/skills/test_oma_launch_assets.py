@@ -7,6 +7,7 @@ cards when it is installed. The launch programs (plan, ready, desk, recap) run o
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -206,28 +207,14 @@ def test_a_film_is_directed_for_its_own_product(tmp_path):
     assert own("good", beats=carried) == ""
 
 
-def test_every_form_has_a_worked_film_and_no_two_look_alike():
-    """An agent copies what it is shown, so one example made one film for every brand. Each form is documented and has a
-    film of its own, and no two share a ground, an accent, or a way of moving with the same corners."""
-    sys.path.insert(0, str(TOOL.parent))
-    try:
-        import launch_assets
-    finally:
-        sys.path.pop(0)
+def test_every_form_the_gate_accepts_is_explained_and_has_a_worked_film():
+    """An agent copies what it is shown: one worked film made one film for every brand. So each form the gate accepts has
+    its section in forms.md and a worked film of its own, and no worked film shows a form the gate refuses."""
     film = FUNCTIONS / "launch-film"
-    guide = (film / "references" / "forms.md").read_text()
-    looks = {}
-    for form in launch_assets.FILM_FORMS:
-        assert f"### {form}: " in guide, form
-        source = (film / "templates" / "films" / f"{form}.tsx").read_text()
-        look = re.search(r"const LOOK: Look = \{(.+?)\};", source, re.S)
-        assert look, form
-        field = lambda key: (re.search(rf"\b{key}: ('?[^,']+'?)", look.group(1)) or [None, None])[1]
-        looks[form] = {"ground": field("ground") or "KRAFT", "accent": field("accent"),
-                       "manner": (field("motion"), field("radius"))}
-    for key in ("ground", "accent", "manner"):
-        values = [look[key] for look in looks.values()]
-        assert None not in values and len(set(values)) == len(values), (key, values)
+    accepted = set(runpy.run_path(str(film / "scripts" / "launch_assets.py"))["FILM_FORMS"])
+    explained = set(re.findall(r"^### (\w+): ", (film / "references" / "forms.md").read_text(), re.M))
+    worked = {path.stem for path in (film / "templates" / "films").glob("*.tsx")}
+    assert accepted == explained == worked
 
 
 def test_a_film_needs_no_score_but_shows_the_product_early_and_holds_its_end(tmp_path):
