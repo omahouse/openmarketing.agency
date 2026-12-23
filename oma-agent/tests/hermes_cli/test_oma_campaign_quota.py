@@ -262,6 +262,23 @@ def test_a_paced_play_counts_its_drafts_and_refuses_one_that_names_no_deliverabl
     assert main(["quota"]) == 1 and "Name the campaign" in capsys.readouterr().err
 
 
+def test_an_expired_draft_takes_its_new_text_as_a_revision_and_stays_one_draft(campaign, capsys, monkeypatch):
+    """The blog play's rule for a topic picked again: a second draft would leave the old one in Approvals beside it."""
+    home, main = campaign
+    draft = publications.save_publication(home, "demo", "demo__worker", _page("article", "How to plan a rota"))
+    with connect_campaign_data(home / "oma/campaigns/demo", write=True) as conn:
+        conn.execute("UPDATE publications SET scheduled_at = ? WHERE id = ?",
+                     ((datetime.now(UTC) - timedelta(days=1)).isoformat(), draft["id"]))
+    monkeypatch.setenv("HERMES_HOME", str(home / "profiles/demo__orchestrator"))
+    assert [entry["how"] for entry in _quota(main, capsys)["paces"][0]["stopped"]] == ["expired"]
+
+    again = publications.save_publication(home, "demo", "demo__worker", _page("article", "Plan a rota in ten minutes"),
+                                          publication_id=draft["id"], revision=draft["revision"])
+    assert (again["id"], again["revision"], again["status"]) == (draft["id"], 2, "pending_approval")
+    articles = _quota(main, capsys)["paces"][0]
+    assert [entry["id"] for entry in articles["counted"]] == [draft["id"]] and articles["stopped"] == []
+
+
 def test_the_waiting_cap_stops_every_pace(campaign, capsys, monkeypatch):
     home, main = campaign
     source = home / "oma/plays/paced-blog/play.yaml"
