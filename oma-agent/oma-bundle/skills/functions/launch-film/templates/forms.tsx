@@ -62,7 +62,8 @@ const leaving = (f: number, leave: number) => (f >= leave ? at(f, leave, 8, ease
 /**
  * The request at full size: the viewer reads it as their own. It types from `at`, is sent at `send`, then travels to `to`
  * (small, over the work it started) and stays there until `leave`. `kind`: field (a card with a send button), terminal
- * (a prompt sign, the mono face), line (straight on the ground).
+ * (a prompt sign, the mono face), line (straight on the ground). `children`: what comes straight back (a terminal's replies),
+ * placed by you on the frame; it shows from `send`, moves with the request and leaves with it.
  */
 export const Ask: React.FC<{
   text: string;
@@ -77,7 +78,8 @@ export const Ask: React.FC<{
   hint?: string;
   prompt?: string;
   mono?: string;
-}> = ({ text, at: start, send, leave, kind = 'field', size = 76, box = { x: 230, y: 380, w: 1460, h: 320 }, to = { x: 140, y: 56, w: 1640, h: 112 }, cps = 20, hint, prompt = '$', mono = 'Geist Mono Variable, ui-monospace, monospace' }) => {
+  children?: React.ReactNode;
+}> = ({ text, at: start, send, leave, kind = 'field', size = 76, box = { x: 230, y: 380, w: 1460, h: 320 }, to = { x: 140, y: 56, w: 1640, h: 112 }, cps = 20, hint, prompt = '$', mono = 'Geist Mono Variable, ui-monospace, monospace', children }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const l = useLook();
@@ -90,8 +92,9 @@ export const Ask: React.FC<{
   for (let i = 0; i < text.length; i++) pushCue(reg, start + Math.round(i * per), 'key', 1);
   pushCue(reg, send, 'click', 1.1);
   useMove(start, send + 4);
-  useSection('Ask', Math.max(0, start - 16), send + 12, 'the request', box);
-  if (f < start - 16 || f > leave + 8) return null;
+  useSection('Ask', Math.max(0, start - 16), children ? leave : send + 12, 'the request', children ? FULL : box);
+  // off screen: what comes back stays mounted (hidden) so its sounds and changes stay in the score and the checks
+  if (f < start - 16 || f > leave + 8) return children ? <div style={{ display: 'none' }}>{children}</div> : null;
   const pIn = at(f, start - 16, l.pace.in, l.pace.curve);
   const go = at(f, send + 4, 18, ease.inOut);
   const q = leaving(f, leave);
@@ -103,7 +106,10 @@ export const Ask: React.FC<{
   const field = kind === 'field';
   const btn = Math.min(104, b.h * 0.62);
   const caret = f < send && Math.floor(Math.max(0, f - typedBy) / 14) % 2 === 0;
-  return (
+  // held, it drifts, rolls and comes forward from its own middle, as every shot does
+  const idle = live(f, { fps, drift: l.pace.drift, push: l.pace.push, start: start - 16, roll: l.pace.roll, seed: start + 5 });
+  const life = `translate(${idle.x}px, ${idle.y * 0.5}px) rotate(${idle.rotate}deg) scale(${Math.min(1.04, idle.scale)})`;
+  const request = (
     <div style={{ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, opacity: clamp(pIn * 1.5) * (1 - q), transform: `translateY(${mix(pIn, 50, 0)}px) scale(${mix(clamp(pIn, 0, 1.1), 0.96, 1) - press * 0.012})` }}>
       <div
         data-card={field || kind === 'terminal' ? '' : undefined}
@@ -117,7 +123,7 @@ export const Ask: React.FC<{
           borderRadius: field || kind === 'terminal' ? Math.min(l.radius * 1.5, b.h / 2) : 0,
           background: field ? l.surface : kind === 'terminal' ? (l.dark ? 'rgba(255,255,255,.05)' : l.ink) : undefined,
           color: field ? l.onSurface : kind === 'terminal' ? (l.dark ? g.ink : l.ground) : g.ink,
-          boxShadow: field ? cardDepth(l, 5, g.color) : l.depth === 'outline' && kind === 'terminal' ? `0 0 0 1.5px ${l.line}` : undefined,
+          boxShadow: field || (l.depth === 'outline' && kind === 'terminal') ? cardDepth(l, 5, g.color) : undefined,
           fontFamily: kind === 'terminal' ? mono : field ? l.font : l.display,
           fontSize: s,
           fontWeight: kind === 'terminal' ? 450 : field ? 460 : l.weight,
@@ -141,7 +147,7 @@ export const Ask: React.FC<{
             bottom: mix(go, 36, (b.h - btn) / 2),
             width: btn,
             height: btn,
-            borderRadius: l.radius < 6 ? 0 : l.radius < 20 ? btn * 0.28 : btn / 2,
+            borderRadius: l.radius < 6 ? l.radius : l.radius < 20 ? btn * 0.28 : btn / 2,
             background: l.accent,
             display: 'flex',
             alignItems: 'center',
@@ -156,6 +162,12 @@ export const Ask: React.FC<{
         </div>
       )}
     </div>
+  );
+  return (
+    <AbsoluteFill style={{ transform: life, transformOrigin: `${b.x + b.w / 2}px ${b.y + b.h / 2}px` }}>
+      {request}
+      {children && <div style={{ display: f < send ? 'none' : undefined, opacity: 1 - q }}>{children}</div>}
+    </AbsoluteFill>
   );
 };
 
@@ -248,7 +260,7 @@ export const Flight: React.FC<{
     ty += (keys[i].to.y - keys[i - 1].to.y) * p;
     zz += (keys[i].z0 - keys[i - 1].z0) * p;
   }
-  const idle = live(f, { fps, drift: l.pace.drift * 1.4, push: 0, start: enter, roll: 0.35, seed: planes.length });
+  const idle = live(f, { fps, drift: l.pace.drift, push: 0, start: enter, roll: 0.35, seed: planes.length });
   const pIn = enter <= 0 ? mix(at(f, enter, 24, ease.soft), 0.7, 1) : at(f, enter, 24, ease.soft);
   const q = leaving(f, leave);
   const sides = { left: 0, right: 0, top: 0, bottom: 0 };

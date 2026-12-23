@@ -13,7 +13,8 @@ storyboard; then read only your form's worked film in `templates/films/`.
   the product crosses out. One maker built six in code for six products, in five different formats.
 - **The common format is the weak one.** "A line of copy, then an interface card, once per feature" is a third of the
   Product Hunt #1s and 2 of the 58 films that spread. It is what a film looks like when nobody chose a form.
-- **Few open on the problem** (7 % of the films that spread). Most open on something happening.
+- **Few open on the problem** (7 % of the films that spread). Most open on something happening, and nine in ten of the
+  Product Hunt #1s have something to see in the very first frame. Begin mid-action, not on an empty ground.
 - **They are quick and never sit still.** The films that spread run 56 seconds in the middle (30 to 98), cut 10 times a
   minute, use 3 or 4 different grounds, and carry about 2 clear sounds a second over music. The picture is still for
   under a fifth of the time; in the Product Hunt #1s it is two fifths.

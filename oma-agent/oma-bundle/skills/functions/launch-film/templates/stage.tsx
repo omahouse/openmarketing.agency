@@ -97,7 +97,7 @@ export type Look = {
   line?: string;
   /** Corner radius of cards, px (default 24). Take it from the brand's own buttons and cards; 0 is a look too. */
   radius?: number;
-  /** soft: layered shadows. flat: none. outline: a hairline and no shadow. hard: a solid offset block. */
+  /** soft: layered shadows. flat: none. outline: a thin line and no shadow. hard: a solid offset block. */
   depth?: 'soft' | 'flat' | 'outline' | 'hard';
   motion?: Character;
   /** How lines arrive unless a line says otherwise. */
@@ -106,11 +106,13 @@ export type Look = {
 
 const spring: Ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-6.2 * t) * Math.cos(7.4 * t));
 type Pace = { in: number; out: number; curve: Ease; hl: number; drift: number; push: number; roll: number };
+// The characters differ in how things arrive and leave. A hold is the same in all of them: it drifts 32 px, rolls 0.22 degrees
+// and comes forward, like a camera in the hand. The owner twice chose this feel over a gentler one, so don't calm it down.
 const PACE: Record<Character, Pace> = {
-  calm: { in: 20, out: 12, curve: ease.soft, hl: 11, drift: 26, push: 0.006, roll: 0.12 },
-  crisp: { in: 9, out: 5, curve: ease.out, hl: 6, drift: 14, push: 0.005, roll: 0 },
-  heavy: { in: 13, out: 7, curve: ease.out, hl: 9, drift: 20, push: 0.008, roll: 0.16 },
-  springy: { in: 18, out: 7, curve: spring, hl: 7, drift: 18, push: 0.005, roll: 0.25 },
+  calm: { in: 20, out: 12, curve: ease.soft, hl: 11, drift: 32, push: 0.006, roll: 0.22 },
+  crisp: { in: 9, out: 5, curve: ease.out, hl: 6, drift: 32, push: 0.006, roll: 0.22 },
+  heavy: { in: 13, out: 7, curve: ease.out, hl: 9, drift: 32, push: 0.008, roll: 0.22 },
+  springy: { in: 18, out: 7, curve: spring, hl: 7, drift: 32, push: 0.006, roll: 0.25 },
 };
 
 export type FullLook = Required<Omit<Look, 'display'>> & { display: string; pace: Pace; dark: boolean };
@@ -142,7 +144,9 @@ export const fullLook = (l: Look): FullLook => {
     surface,
     onSurface: l.onSurface ?? (dark && !l.surface ? l.ink : l.surface && isDark(l.surface) ? '#FFFFFF' : dark ? '#111318' : l.ink),
     line: l.line ?? (dark ? 'rgba(255,255,255,.14)' : 'rgba(15,20,30,.12)'),
-    radius: l.radius ?? 24,
+    // a square corner is half a pixel round: it looks square, and the browser smooths a rounded box's edges as it tilts, never
+    // a square one's
+    radius: Math.max(0.5, l.radius ?? 24),
     depth: l.depth ?? 'soft',
     motion,
     words: l.words ?? (motion === 'crisp' ? 'cut' : motion === 'heavy' ? 'mask' : motion === 'springy' ? 'words' : 'rise'),
@@ -159,7 +163,7 @@ export const useLook = () => {
 
 /** A card's shadow in the look's own depth. */
 export const cardDepth = (l: FullLook, level = 5, ground = l.ground) =>
-  l.depth === 'soft' ? softShadow(level, ground) : l.depth === 'hard' ? `${level * 3}px ${level * 3}px 0 ${l.ink}` : l.depth === 'outline' ? `0 0 0 1.5px ${l.line}` : 'none';
+  l.depth === 'soft' ? softShadow(level, ground) : l.depth === 'hard' ? `${level * 3}px ${level * 3}px 0 ${l.ink}` : l.depth === 'outline' ? `0 0 0 3px ${l.line}` : 'none';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The stage: the film's root, its grounds, and the checks across the film
@@ -183,6 +187,8 @@ type Registry = {
   does: { at: number; text: string }[];
   moves: number[];
   cues: SoundCue[];
+  /** Frames at which the ground changes. */
+  grounds: number[];
   uses: number;
   scored: boolean;
 };
@@ -222,15 +228,24 @@ export const useMove = (...ats: number[]) => {
 /**
  * A scene of your own, on screen from `from` to `to` (it cuts in and out; animate inside it). Outside its time it stays
  * mounted and hidden, so the clicks, keys and changes inside it keep their sounds and count in the checks: use it in
- * place of `if (f < from) return null`. `over`: it lies over another shot on purpose (a panel, a clock). `box`: the part of
- * the frame it takes, when it stands beside a shot.
+ * place of `if (f < from) return null`. The whole scene drifts and pushes in slowly, as the stage's own shots do, so a hold
+ * is never a dead stop; `still` turns that off, for a scene whose own camera already moves or one that must sit exactly on
+ * what is under it. `over`: it lies over another shot on purpose (a panel, a clock). `box`: the part of the frame it takes,
+ * when it stands beside a shot.
  */
-export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box; over?: boolean; children: React.ReactNode }> = ({ from, to, does, box, over, children }) => {
+export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box; over?: boolean; still?: boolean; children: React.ReactNode }> = ({ from, to, does, box, over, still, children }) => {
   const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const l = useLook();
   useSection(over ? 'Over' : 'Part', from, to, `the scene from frame ${from}`, box);
   useMove(from);
   useDoes(from, does);
-  return <AbsoluteFill style={f >= from && f < to ? undefined : { display: 'none' }}>{children}</AbsoluteFill>;
+  // a little larger than the frame, so a scene that fills it never shows an edge as it drifts; it comes forward 1.2% a second,
+  // 5% at most, so what stands near the edge stays in
+  const push = Math.min(0.012, 0.05 / Math.max(1, (to - from) / fps));
+  const idle = live(f, { fps, drift: l.pace.drift * 0.55, push, start: from, roll: l.pace.roll * 0.5, seed: from + 3 });
+  const life = still ? undefined : `translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${1.025 * idle.scale})`;
+  return <AbsoluteFill style={f >= from && f < to ? { transform: life } : { display: 'none' }}>{children}</AbsoluteFill>;
 };
 
 export type GroundCue = {
@@ -318,9 +333,9 @@ export const Stage: React.FC<{
 }> = ({ look, product, grounds, children }) => {
   const f = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  const reg: Registry = { sections: [], lockups: [], lines: [], does: [], moves: [], cues: [], uses: 0, scored: false };
   const l = fullLook(look);
   const cues = [...(grounds?.length && grounds[0].at <= 0 ? [] : [{ at: 0, color: look.ground }]), ...(grounds ?? [])].sort((a, b) => a.at - b.at);
+  const reg: Registry = { sections: [], lockups: [], lines: [], does: [], moves: [], cues: [], grounds: cues.slice(1).map((c) => c.at), uses: 0, scored: false };
   const ink = (c: GroundCue) => c.ink ?? (c.color === look.ground ? look.ink : inkOn(c.color, look.ink));
   const root = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
@@ -432,7 +447,8 @@ const PLACES: Record<Exclude<Place, object>, Box & { align: 'left' | 'center' | 
 };
 
 export type SayLine = {
-  /** Frame it starts to arrive, and frame it starts to leave. */
+  /** Frame it starts to arrive, and frame it starts to leave. It is gone by the next line, the next ground or the end of
+   *  its scene. */
   at: number;
   until: number;
   /** The words. `*word*` takes the accent; a line break is \n. */
@@ -465,6 +481,13 @@ const sizeFor = (text: string, b: Box, place: Place) => {
   return 44;
 };
 
+/**
+ * How long a line takes to leave: the look's pace, or less when the next line, the next ground or the end of the scene it
+ * stands on comes first, so no line is left behind on the next one.
+ */
+const leavesIn = (reg: Registry, until: number, out: number) =>
+  Math.min(out, ...[...reg.grounds, ...reg.lines.map((x) => x.at), ...reg.sections.map((x) => x.to)].filter((a) => a >= until).map((a) => a - until));
+
 /** The words of the film. Several lines may live in one <Say>; two on screen at once need places of their own. */
 export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
   const f = useCurrentFrame();
@@ -484,7 +507,7 @@ export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
   }
   return (
     <>
-      {lines.map((s, i) => (f >= s.at && f < s.until + l.pace.out ? <SayOne key={i} s={s} /> : null))}
+      {lines.map((s, i) => (f >= s.at && f < s.until + leavesIn(reg, s.until, l.pace.out) ? <SayOne key={i} s={s} /> : null))}
     </>
   );
 };
@@ -499,7 +522,9 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
   const b = typeof place === 'object' ? { align: 'left' as const, valign: 'top' as const, ...place } : PLACES[place];
   const size = s.size ?? sizeFor(s.text, b, place);
   const how = s.how ?? l.words;
-  const { in: IN, out: OUT, curve } = l.pace;
+  const { in: IN, curve } = l.pace;
+  const reg = useRegistry();
+  const OUT = leavesIn(reg, s.until, l.pace.out);
   const q = f >= s.until ? at(f, s.until, OUT, ease.in) : 0;
   if (q >= 1) return null;
   const inkNow = s.color ?? g.ink;
@@ -549,9 +574,16 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
       })}
     </div>
   ));
-  const land = how === 'cut' ? 1 + 0.035 * (1 - at(f, s.at, 7, ease.out)) : 1;
-  const t = Math.max(0, f - s.at);
-  const push = b.align === 'center' ? 1 + Math.min(0.045, t * 0.00022) : 1;
+  // words grow from the edge they are set on (a cut lands a touch large, a hold comes forward at one pace), and only into the
+  // room their box leaves inside the frame's margin. Words alone on their ground are the scene, so they live as a held shot
+  // does: they drift, roll and come forward 2% a second, the pace of the film the owner chose. Beside a shot they only creep.
+  const alone = !reg.sections.some((x) => Math.min(x.to, s.until) - Math.max(x.from, s.at) > 12);
+  const [toLeft, toRight] = [b.x - 44, W - 44 - b.x - b.w];
+  const sway = alone ? clamp(Math.min(toLeft, toRight) * 0.5, 0, l.pace.drift * 0.6) : 0;
+  const room = clamp((b.align === 'center' ? 2 * (Math.min(toLeft, toRight) - sway) : (b.align === 'right' ? toLeft : toRight) - sway) / b.w, 0, 0.12);
+  const land = how === 'cut' ? 1 + Math.min(0.035, room) * (1 - at(f, s.at, 7, ease.out)) : 1;
+  const push = 1 + (Math.min(alone ? 0.02 : 0.006, room / ((s.until + OUT - s.at) / fps)) * Math.max(0, f - s.at)) / fps;
+  const idle = live(f, { fps, drift: sway, push: 0, start: s.at, roll: alone ? l.pace.roll * 0.6 : 0, seed: s.at + 5 });
   const sub = s.sub ? at(f, s.at + Math.round(IN * 0.6) + 10, IN, ease.out) : 0;
   return (
     <div
@@ -567,7 +599,7 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
         justifyContent: b.valign === 'middle' ? 'center' : b.valign === 'bottom' ? 'flex-end' : 'flex-start',
         textAlign: b.align,
         opacity: 1 - q,
-        transform: `translateY(${l.motion === 'crisp' ? 0 : -q * 18}px) scale(${land * push})`,
+        transform: `translate(${idle.x}px, ${idle.y * 0.5 - (l.motion === 'crisp' ? 0 : q * 18)}px) rotate(${idle.rotate}deg) scale(${land * push})`,
         transformOrigin: b.align === 'center' ? '50% 50%' : b.align === 'right' ? '100% 50%' : '0% 50%',
         color: inkNow,
         pointerEvents: 'none',
@@ -739,7 +771,7 @@ const contrastOf = (el: HTMLElement, root: HTMLElement, surface: string) => {
  * What the viewer actually sees of a held product shot, measured on screen (so a transform the film adds around the
  * stage counts too): the card inside the frame, filled with content, and its text at 30 px or more.
  */
-const checkShot = (card: HTMLElement, body: HTMLElement, held: boolean, bleed = false): string[] => {
+const checkShot = (card: HTMLElement, body: HTMLElement, held: boolean, bleed = false, building = false): string[] => {
   const out: string[] = [];
   // measured against the film's own frame (the <Stage> root), wherever the renderer places it on the page
   const frame = (card.closest('[data-stage]') as HTMLElement | null)?.getBoundingClientRect();
@@ -813,8 +845,8 @@ const checkShot = (card: HTMLElement, body: HTMLElement, held: boolean, bleed = 
   if (r > l) {
     const fw = (r - l) / c.width;
     const fh = (b - t) / c.height;
-    // held: the content fills most of the card; moving between regions the card may be roomier, never mostly empty
-    if (held ? fw * fh < 0.3 || fw < 0.4 || fh < 0.35 : fw * fh < 0.15)
+    // held: the content fills most of the card; still building, or moving between regions, it may be roomier, never mostly empty
+    if (held && !building ? fw * fh < 0.3 || fw < 0.4 || fh < 0.35 : fw * fh < 0.15)
       out.push(
         `the card is mostly empty: its content spans ${Math.round(fw * 100)}% of its width and ${Math.round(fh * 100)}% of its height. ` +
           `Frame the region around the content (a smaller box), or show more of the product's real content in it`,
@@ -1024,6 +1056,9 @@ export const Product: React.FC<
   // the first 24 frames after a move starts are travel, however steady the panel spanning both framings looks
   const travelling = active > 0 && f - keys[active].at < 24;
   const settled = heldNow && !travelling && f >= enter + 20 && pOut === 0;
+  // a card may build line by line: it has 1.5 seconds from the framing, or until just before it moves on, to fill
+  const movesOn = Math.min(leave, keys[active + 1]?.at ?? Infinity);
+  const building = f < Math.min(Math.max(enter, keys[active].at) + fps * 1.5, movesOn - 6);
   // the region on screen now (the focus box while landing, the view between boxes while drifting)
   const shown = { x: Math.round(vx), y: Math.round(vy), w: Math.round(vw), h: Math.round(vh) };
   // visible (more than a faint trace) from one frame after it enters to the frame before it is gone
@@ -1037,7 +1072,7 @@ export const Product: React.FC<
     const root = body.current;
     if (!root) return;
     const problems = checkText(root, minText, settled ? { x: shown.x - PAD, y: shown.y - PAD, w: shown.w + 2 * PAD, h: shown.h + 2 * PAD } : null, surface);
-    if (f >= enter + 20 && pOut === 0 && card.current) problems.push(...checkShot(card.current, root, settled, bleed));
+    if (f >= enter + 20 && pOut === 0 && card.current) problems.push(...checkShot(card.current, root, settled, bleed, building));
     if (problems.length) {
       throw new Error(
         `<Product> at frame ${f} (focus from frame ${keys[active].at}, region ${shown.x},${shown.y} ${shown.w} x ${shown.h}): ` +
@@ -1366,7 +1401,7 @@ export const Lockup: React.FC<{
   children?: React.ReactNode;
 }> = ({ at: start, mark, name, address, offer, how, from, color, ink, layout = 'row', tile, markSize, nameSize, children }) => {
   const f = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
   const l = useLook();
   const reg = useRegistry();
   const g = useGround(start);
@@ -1388,7 +1423,12 @@ export const Lockup: React.FC<{
   const cy = box.y + box.h / 2;
   const R = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 40;
   const settle0 = kind === 'cut' ? 1 + 0.05 * (1 - at(f, start, 9, ease.out)) : 1;
-  const hold = 1 + Math.min(0.03, Math.max(0, f - start) * 0.00022);
+  // held for 4 seconds or more, so it drifts, rolls and comes forward (2% a second, less when it is wide or held long), from
+  // exactly where it lands
+  const push = Math.min(0.02, (layout === 'left' ? 0.06 : 0.16) / Math.max(1, (durationInFrames - start) / fps));
+  const idle = live(f, { fps, drift: l.pace.drift * 0.6, push, start, roll: l.pace.roll * 0.6, seed: start + 11 });
+  const sway = at(f, start, 45, ease.inOut);
+  const held = `translate(${idle.x * sway}px, ${idle.y * 0.5 * sway}px) rotate(${idle.rotate * sway}deg) scale(${settle0 * idle.scale})`;
   const S = markSize ?? (layout === 'stack' ? 190 : 132);
   const N = nameSize ?? (layout === 'left' ? Math.min(300, 2100 / Math.max(4, name.length)) : layout === 'stack' ? 132 : 156);
   const typed = kind === 'type' ? clamp(Math.floor((f - start - 6) / 2) + 1, 0, name.length) : name.length;
@@ -1428,7 +1468,7 @@ export const Lockup: React.FC<{
       <AbsoluteFill style={{ background: bg, clipPath: flood >= 1 ? undefined : `circle(${mix(flood, Math.min(box.w, box.h) / 2, R)}px at ${cx}px ${cy}px)` }} />
       {children}
       {layout === 'left' ? (
-        <div style={{ position: 'absolute', left: 110, right: 110, bottom: 100, color: fg, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 60, transform: `scale(${settle0 * hold})`, transformOrigin: '0% 100%' }}>
+        <div style={{ position: 'absolute', left: 110, right: 110, bottom: 100, color: fg, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 60, transform: held, transformOrigin: '50% 100%' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 34 }}>
             {markNode}
             {nameNode}
@@ -1436,7 +1476,7 @@ export const Lockup: React.FC<{
           <div style={{ textAlign: 'right', paddingBottom: N * 0.06 }}>{foot}</div>
         </div>
       ) : (
-        <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', color: fg, textAlign: 'center', transform: `scale(${settle0 * hold})` }}>
+        <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', color: fg, textAlign: 'center', transform: held }}>
           <div style={{ display: 'flex', flexDirection: layout === 'stack' ? 'column' : 'row', alignItems: 'center', gap: layout === 'stack' ? 40 : 34, marginBottom: 54 }}>
             {markNode}
             {nameNode}

@@ -35,8 +35,9 @@ const Voice: React.FC<{ y: number; until: number; talk: [number, number][]; w?: 
   );
 };
 
-// the sentence as it is heard: words land as they are spoken, then the ones that matter light up
-const SPOKEN: [string, number, boolean][] = [['So', 0, false], ['let’s', 7, false], ['ship', 14, true], ['the', 19, true], ['export', 23, true], ['button', 31, true], ['on', 41, true], ['Friday.', 45, true], ['Maya,', 66, true], ['can', 75, false], ['you', 79, false], ['take', 83, false], ['it?', 89, false]];
+// the sentence as it is heard: words land as they are spoken, then the ones that matter light up. It has begun before the
+// film does, so the first frame is already someone talking
+const SPOKEN: [string, number, boolean][] = [['So', -14, false], ['let’s', -6, false], ['ship', 8, true], ['the', 14, true], ['export', 19, true], ['button', 29, true], ['on', 41, true], ['Friday.', 45, true], ['Maya,', 66, true], ['can', 75, false], ['you', 79, false], ['take', 83, false], ['it?', 89, false]];
 const Heard: React.FC = () => {
   const f = useCurrentFrame();
   const g = useGround();
@@ -155,8 +156,8 @@ export const Film: React.FC = () => (
     product="Tidewell"
     grounds={[{ at: T.issue - 10, color: '#DCE8D0', ink: '#12281F', how: 'up', dur: 22 }, { at: T.tell - 10, color: '#F2B8A0', ink: '#2B120A', how: 'up', dur: 22 }, { at: T.ship - 8, color: '#BDF08A', ink: '#12281F', how: 'circle', from: { x: 960, y: 600 }, dur: 20 }, { at: T.who, color: '#0F3A2D' }]}
   >
-    <Voice y={900} until={T.issue - 10} talk={[[T.say, T.say + 96]]} />
-    <Part from={0} to={T.pull + 14} over><Heard /></Part>
+    <Voice y={900} until={T.issue - 10} talk={[[T.say - 8, T.say + 96]]} />
+    <Part from={0} to={T.pull + 14}><Heard /></Part>
     <Product w={920} h={620} minText={34} stage={STAGE_RIGHT} enter={T.card} leave={T.issue - 16} does="catches decisions while you talk" focus={[{ at: T.card, box: { x: 20, y: 20, w: 880, h: 580 } }]}><Decision /></Product>
     <Product w={1240} h={640} minText={34} stage={{ x: 340, y: 270, w: 1240, h: 760 }} enter={T.issue} leave={T.tell - 16} does="files the issue where work happens" focus={[{ at: T.issue, box: { x: 20, y: 20, w: 1168, h: 600 } }]}><Issue /></Product>
     <Product w={920} h={680} minText={32} stage={STAGE_RIGHT} enter={T.tell} leave={T.ship - 14} does="tells everyone who was there" focus={[{ at: T.tell, box: { x: 20, y: 20, w: 880, h: 640 } }]}><Note /></Product>

@@ -177,7 +177,8 @@ const Rollback: React.FC = () => {
 const Graph: React.FC = () => {
   const f = useCurrentFrame();
   useMove(T.graph + 48);
-  const p = at(f, T.graph + 8, 60, ease.inOut);
+  // it is already drawing as the camera arrives, so the panel never lands empty
+  const p = at(f, T.graph - 16, 62, ease.inOut);
   const pts = Array.from({ length: 81 }, (_, i) => {
     const t = i / 80;
     const v = t < 0.3 ? 0.03 + rand(i) * 0.03 : t < 0.62 ? 0.72 + rand(i) * 0.2 : Math.max(0.02, 0.8 * Math.exp(-(t - 0.62) * 26)) + rand(i) * 0.015;
@@ -256,7 +257,7 @@ export const Film: React.FC = () => (
         { at: T.graph + 26, until: T.who - 8, text: 'Quiet again', place: { x: 110, y: 830, w: 1400, h: 160, valign: 'bottom' }, size: 118 },
         { at: T.who + 2, until: T.clock - 2, text: 'For teams that ship all day', role: 'who', size: 250 },
         { at: T.clock + 34, until: T.offer - 2, text: 'From broken to fixed, on one screen', place: { x: 160, y: 760, w: W - 320, h: 160, align: 'center' }, size: 76 },
-        { at: T.offer + 2, until: T.lockup - 2, text: 'Free for three engineers', role: 'offer', size: 190, sub: 'Then $20 a seat a month' },
+        { at: T.offer, until: T.lockup - 2, text: 'Free for three engineers', role: 'offer', size: 190, sub: 'Then $20 a seat a month' },
       ]}
     />
     <Lockup at={T.lockup} how="type" layout="left" mark={<Bird s={170} c={LOOK.accent} />} markSize={170} name="Kestrel" address="kestrel.dev" offer="Free for three engineers" />

@@ -98,8 +98,8 @@ const Making: React.FC = () => {
   }
   const repeating = f >= T.repeat;
   // one petal, large; it opens into a flower; the flower drops to its place in the repeat
-  const zoom = mix(at(f, T.repeat - 8, 20, ease.inOut), 6.4, 1.5) * mix(settle(f, T.scale + 22, 7), 1, 0.55) * mix(settle(f, T.scale + 58, 7), 1, 1.5);
-  const turn = mix(settle(f, T.scale + 58, 8), 0, 30) + (f - T.petal) * 0.02;
+  const zoom = mix(at(f, T.repeat - 8, 20, ease.inOut), 6.4, 1.5) * (1 + 0.0009 * Math.min(f - T.petal, T.repeat - T.petal)) * mix(settle(f, T.scale + 22, 7), 1, 0.55) * mix(settle(f, T.scale + 58, 7), 1, 1.5);
+  const turn = mix(settle(f, T.scale + 58, 8), 0, 30) + (f - T.petal) * 0.05;
   const loose = mix(settle(f, T.scale + 92, 7), 1, 1.42);
   const S = 150;
   const reach = Math.ceil(1300 / (S * zoom)) + 1;
@@ -222,13 +222,10 @@ const Goods: React.FC = () => {
 // ---- print: one tile, three sizes -----------------------------------------------------------------------------------
 const Print: React.FC = () => {
   const f = useCurrentFrame();
-  useDoes(T.print, 'exports print-ready at any size');
-  useSection('Print', T.print, T.offer, 'the print sizes');
   const cuts = [T.print, T.print + 40, T.print + 80];
   useMove(...cuts);
   for (const c of cuts) useCue(c, 'pop', 1.3);
-  if (f < T.print || f >= T.offer) return null;
-  const i = cuts.filter((c) => f >= c).length - 1;
+  const i = Math.max(0, cuts.filter((c) => f >= c).length - 1);
   const p = at(f, cuts[i], 10, ease.out);
   const side = [300, 620, 900][i] * mix(p, 0.86, 1);
   const x = 1330;
@@ -283,7 +280,7 @@ export const Film: React.FC = () => {
         cam={[{ at: T.wall, on: 17, fill: 1.5 }, { at: T.wall + 12, on: 'all', fill: 1.5, tilt: 38, roll: -18, hl: 10 }, { at: T.wall + 70, on: 23, fill: 1.9, tilt: 0, roll: 0, hl: 6 }]}
       />
       <Part from={T.who} to={T.print} box={{ x: 160, y: 640, w: 1600, h: 440 }}><Trades /></Part>
-      <Print />
+      <Part from={T.print} to={T.offer} does="exports print-ready at any size"><Print /></Part>
       <Say
         lines={[
           { at: T.petal, until: T.repeat - 4, text: 'It starts with\none shape', place: 'left', size: 104 },

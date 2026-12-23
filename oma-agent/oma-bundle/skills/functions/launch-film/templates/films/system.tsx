@@ -186,10 +186,9 @@ export const Film: React.FC = () => (
     <Part from={T.retry} to={T.fan} does="tries again on its own"><Retry /></Part>
     <Fan />
     <Part from={T.again} to={T.install} does="plays any hour again"><Again /></Part>
-    <Ask kind="terminal" at={T.install + 16} send={T.send} leave={T.who - 8} text="npx hookline listen 3000" cps={12} size={92} box={{ x: 160, y: 440, w: 1600, h: 220 }} to={{ x: 160, y: 300, w: 1600, h: 170 }} mono={fonts.mono} />
-    <Part from={T.send + 14} to={T.who} over>
+    <Ask kind="terminal" at={T.install + 16} send={T.send} leave={T.who - 8} text="npx hookline listen 3000" cps={12} size={92} box={{ x: 160, y: 440, w: 1600, h: 220 }} to={{ x: 160, y: 300, w: 1600, h: 170 }} mono={fonts.mono}>
       <Ready />
-    </Part>
+    </Ask>
     <Part from={T.count} to={T.offer}><Total /></Part>
     <Say
       lines={[

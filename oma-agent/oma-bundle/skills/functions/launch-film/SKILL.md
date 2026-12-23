@@ -60,7 +60,9 @@ white card, a numbered feature, the next headline, the next card.
    - Someone uses it: `<Cursor>` presses the real control and the product reacts 3 to 5 frames later, `<Type>` writes the
      real text into the real field, `<Count>` counts a real number.
    - Your own scenes go in `<Part from to>`, and there you may use anything: SVG you draw, the brand's own pictures, and any
-     piece of cinetic's library (`frames.mjs library`). This is where the film's idea is made. Give it the most time.
+     piece of cinetic's library (`frames.mjs library`). This is where the film's idea is made. Give it the most time. A
+     `<Part>` drifts, rolls and pushes in by itself, as every shot, the end card and words alone on their ground do, so a hold
+     in it is never dead; add `still` when its own camera moves, or when it must sit exactly on the shot under it.
    - Give four or more shots, stops, messages or parts a `does="<what it does for the viewer>"`, each also said in words.
    - `<Lockup>` ends it, set the way the brand sets its own logo. `<Score>` is last: the music bed (`sfx.mjs shortlist`,
      `music <id> --as bed`, `fit` for `startFrom`), chosen for this brand's mood, and the sounds the blocks placed. Write
@@ -70,7 +72,8 @@ white card, a numbered feature, the next headline, the next card.
 5. **Look** at it. `frames.mjs sheet` draws 36 frames of the film in one picture. It should not look like any worked film, and
    no two rows of it should look alike. Then `frames.mjs check`, `motion` and `joins` (cinetic): fix what they measure.
    These are measurements, not a score: this function has no judge and no score, and skips cinetic's scoring.
-6. **Render** the final and publish it with its stills as the `launch-film` preview.
+6. **Render** the master with `frames.mjs final` (picture and sound in one pass, loudness set) and publish it with its stills
+   as the `launch-film` preview.
 7. **Finish**: the final as `OUT/film.mp4`, the credits as `OUT/CREDITS.md` (music, sound, logos, pictures, with their
    licences), and the vertical cut: `python3 -I scripts/launch_assets.py vertical OUT/film.mp4 OUT/film-9x16.mp4`.
 8. **Gates**, then the claim check on the words.

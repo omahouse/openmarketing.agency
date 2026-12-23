@@ -44,9 +44,9 @@ const Receipt: React.FC<{ s: Slip; empty?: number }> = ({ s, empty = 0 }) => (
     {s.note && <div style={{ fontFamily: fonts.hand, fontSize: 62, letterSpacing: 0, color: '#2C4BA8', marginTop: 24, transform: 'rotate(-4deg)', lineHeight: 0.9, opacity: 1 - empty * 0.85 }}>{s.note}</div>}
   </div>
 );
-// where each slip lies on the bench: [slip, x, y, turn, frame it lands]
+// where each slip lies on the bench: [slip, x, y, turn, frame it lands]. They fall from the edges in, over the words
 const PILE: [number, number, number, number, number][] = [
-  [0, 380, 420, -11, -16], [1, 1510, 380, 9, -8], [3, 960, 250, 5, 6], [4, 700, 800, 13, 24], [5, 1240, 790, -8, 30], [0, 1720, 820, 17, 35], [1, 180, 820, 6, 40], [3, 1080, 560, -15, 44], [4, 540, 300, 8, 48], [5, 1640, 560, -4, 52], [2, 930, 560, -3, 60],
+  [0, 1720, 820, 17, 24], [1, 180, 820, 6, 28], [1, 1510, 380, 9, 33], [0, 380, 420, -11, 37], [4, 700, 800, 13, 41], [5, 1240, 790, -8, 44], [3, 960, 250, 5, 47], [4, 540, 300, 8, 50], [3, 1080, 560, -15, 53], [5, 1640, 560, -4, 56], [2, 930, 560, -3, 60],
 ];
 
 // ---- the books, rebuilt at their own size (1080 x 860, smallest text 30 px) --------------------------------------------
@@ -210,6 +210,8 @@ export const Film: React.FC = () => {
   const tx = (t: string, size: number, w = 560, color = '#22160A') => <div style={{ fontFamily: fonts.inter, fontSize: size, fontWeight: w, letterSpacing: '-0.02em', color, whiteSpace: 'nowrap' }}>{t}</div>;
   return (
     <Stage look={LOOK} product="Shoebox" grounds={[{ at: 0, color: KRAFT, art: <Bench /> }, { at: T.match, color: '#F3E9D6' }, { at: T.tax, color: '#22160A', ink: '#FFF6E6' }, { at: T.ask, color: '#F3E9D6' }, { at: T.who, color: '#C2371F', ink: '#FFF6E6' }, { at: T.year, color: KRAFT, art: <Bench /> }, { at: T.offer, color: '#F3E9D6' }]}>
+      {/* typed on the bare bench, then buried by the receipts: the line lies under them, and is gone before they are swept off */}
+      <Say lines={[{ at: 0, until: 88, text: 'Friday, 6 pm.', role: 'problem', place: { x: 160, y: 340, w: W - 320, h: 400, align: 'center', valign: 'middle' }, size: 200, over: true }]} />
       {PILE.slice(0, -1).map(([s, x, y, r, t], i) => <Sheet key={i} w={SW} h={SH} x={x} y={y} rotate={r} at={t} leave={T.one + (i % 5) * 2} exit={i % 2 ? 'right' : 'left'} scale={0.92}><Receipt s={SLIPS[s]} /></Sheet>)}
       <Sheet w={SW} h={SH} x={930} y={560} rotate={-3} at={60} leave={T.lift + 54} exit="fall" moves={[[T.one - 4, hx, hy, 2, k]]}><Receipt s={SLIPS[2]} empty={emptied} /></Sheet>
       <Product w={1080} h={860} minText={30} stage={LEFT} enter={T.lift - 10} leave={T.match - 12} exit="slide" does="reads every receipt from a photo" focus={[{ at: T.lift - 10, box: { x: 20, y: 30, w: 1040, h: 800 } }, { at: T.lift + 100, box: { x: 20, y: 30, w: 1040, h: 800 }, does: 'files it under the right job' }]}><Books /></Product>
@@ -227,7 +229,6 @@ export const Film: React.FC = () => {
       <Part from={T.year} to={T.offer}><Year /></Part>
       <Say
         lines={[
-          { at: 66, until: T.one + 40, text: 'Friday, 6 pm.', role: 'problem', place: { x: 110, y: 90, w: 900, h: 200 }, size: 110, over: true, color: '#22160A' },
           { at: T.lift + 62, until: T.match - 10, text: 'Shoebox turns receipts into books', role: 'what', place: { x: 1250, y: 140, w: 610, h: 800, valign: 'middle' }, size: 92, over: true, how: 'cut' },
           { at: T.match + 6, until: T.tax - 6, text: 'Matched to the bank', place: { x: 860, y: 130, w: 1000, h: 280, valign: 'middle' }, size: 124, over: true },
           { at: T.tax + 6, until: T.ask - 6, text: 'Tax put aside as you earn', place: { x: 110, y: 240, w: 820, h: 600, valign: 'middle' }, size: 136 },
