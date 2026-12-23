@@ -4,6 +4,7 @@ OMA never posts it."""
 from datetime import UTC, datetime, timedelta
 import json
 from pathlib import Path
+import runpy
 
 import pytest
 
@@ -241,6 +242,50 @@ def test_a_reply_the_platform_forbids_stays_with_the_person_even_when_connected(
     approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
                                                 schedule_version=saved["schedule_version"])
     assert approved["task_id"] is None
+
+
+def _answer(venue: str, delivery: dict | None = None) -> dict:
+    """What answer-write's script saves for an answer in a thread on *venue*."""
+    script = Path(__file__).parents[2] / "oma-bundle/skills/functions/answer-write/scripts/answer_publication.py"
+    thread = {"venue": venue, "id": "1abcde", "url": "https://example.com/t/1abcde", "title": "Which one?",
+              "body": "What do you use for client decks?", "author": "jane_k"}
+    venues = {"delivery": {"reddit": "oma", "default": "person"}, "listen": {"owner": {"delivery": delivery or {}}}}
+    return runpy.run_path(str(script))["build"](
+        thread, {"ask": "Asks for a tool."}, {"mode": "help"},
+        {"status": "ok", "text": "At your size a shared template does it."}, publications._now(), venues=venues,
+        account="ana_pg")
+
+
+@pytest.mark.parametrize("mode", ["approve", "yolo"])
+@pytest.mark.parametrize("connected", [True, False])
+@pytest.mark.parametrize("venue, platform, delivery", [
+    ("x", "x", None), ("threads", "threads", None), ("facebook:group:12", "facebook", None),
+    ("reddit", "reddit", {"reddit": "person"})])
+def test_an_answer_the_owner_posts_is_never_sent_by_oma(bundle, clock, mode, connected, venue, platform, delivery):
+    home = _campaign(bundle, mode)
+    if connected:
+        _connect(home, platform)
+    draft = _answer(venue, delivery)
+    assert draft["delivery"] == "person" and "You post it from your account" in draft["checks"]
+    saved = publications.save_publication(home, "demo", AUTHOR, draft)
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["delivery"] == "person" and "needs_connection" not in listed
+    # The Console says why: the platform keeps it from apps, or (no reason given) the owner chose to post it.
+    assert listed.get("person_reason") == ("platform" if platform in ("x", "facebook") else None)
+    if mode == "approve":
+        saved = publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                                 schedule_version=saved["schedule_version"])
+    assert saved["status"] == "approved" and saved["task_id"] is None
+    assert [card for card in _cards() if card.assignee == PUBLISHER] == []
+
+
+def test_oma_still_sends_the_answers_it_was_given(bundle, clock):
+    home = _campaign(bundle, "yolo")
+    _connect(home, "reddit")
+    draft = _answer("reddit")
+    assert "delivery" not in draft and "OMA posts it" in draft["checks"]
+    saved = publications.save_publication(home, "demo", AUTHOR, draft)
+    assert saved["status"] == "approved" and saved["task_id"]
 
 
 def _profile(**extra) -> dict:

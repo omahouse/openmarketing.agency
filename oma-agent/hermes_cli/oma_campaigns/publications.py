@@ -313,12 +313,13 @@ def _connected_platforms(config: dict) -> set[str]:
 
 
 def person_sends(config: dict, draft: dict) -> bool:
-    """Whether the owner sends this draft, decided now rather than when it was written. Only an action the platform
-    keeps from apps stays with the owner. A missing connection is never a reason: on a platform OMA can connect to,
-    the draft waits for that connection (:func:`needs_connection`) and OMA sends it."""
+    """Whether the owner sends this draft, decided now rather than when it was written. An action the platform keeps
+    from apps stays with the owner, and so does an answer in someone else's thread that was saved for them to post.
+    A missing connection is never a reason: on a platform OMA can connect to, the draft waits for that connection
+    (:func:`needs_connection`) and OMA sends it."""
     if not person_delivery(draft):
         return False
-    if platform_rules.person_only(draft):
+    if platform_rules.person_only(draft) or platform_rules.owners_choice(draft):
         return True
     platform = draft.get("platform")
     if isinstance(platform, str) and platform_rules.connect_route(platform):
@@ -330,7 +331,8 @@ def needs_connection(config: dict, draft: dict) -> str | None:
     """The platform to connect before this draft can be approved, because OMA sends it through that connection.
     None when the platform is connected, has no connection to make, or keeps this action for a person."""
     platform = draft.get("platform")
-    if not isinstance(platform, str) or not platform_rules.connect_route(platform) or platform_rules.person_only(draft):
+    if (not isinstance(platform, str) or not platform_rules.connect_route(platform) or platform_rules.person_only(draft)
+            or person_sends(config, draft)):
         return None
     return None if platform in _connected_platforms(config) else platform
 
@@ -347,6 +349,8 @@ def _with_delivery(config: dict, view: dict) -> dict:
         if person_sends(config, view):
             if platform_rules.person_only(view):
                 return {**view, "person_reason": "platform"}
+            if platform_rules.owners_choice(view):
+                return view
             return {**view, "person_reason": "not_connected",
                     "connect": platform_rules.connect_route(str(view.get("platform") or "")) or "composio"}
         view = {key: value for key, value in view.items() if key not in ("delivery", "post_by")}
