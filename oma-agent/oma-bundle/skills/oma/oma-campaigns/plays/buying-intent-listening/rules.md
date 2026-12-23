@@ -76,10 +76,14 @@ The `recalibrate` job runs each day and asks `calibrate.py due`. It is due 14 da
 2. **Check intent** (`intent-check`, pinned in `functions.lock.yaml`): buyer now, researching or not buying, with exact quotes as proof.
 3. **Decide** (`decide.py`, a program): the venue table (`venues.json`), the thread's age, the caps, the answers log and the drafts waiting in Approvals give "answer" in product or help mode, or "skip", with the reason. The model never decides this.
 4. **Write** (writer, `answer-write`): the reply as it will be posted. Run `gates_answer.py`; a reply that fails is written once more with the reason, then dropped and logged.
-5. **Save the answer** (writer, `answer_publication.py`, then `publications save`): the gated answer as a reply under the thread it answers. Who posts it depends on the site (see "Who posts"): on a site where OMA posts, it is a normal publication from the campaign's connected account; elsewhere it is a "you post" publication (`delivery: person`) with the deadline as `post_by`. It waits in Approvals, drawn the way the site shows it.
+5. **Save the answer** (writer, `answer_publication.py`, then `publications save`): the gated answer as a reply under the thread it answers. Who posts it depends on the site (see "Who posts"): on a site where OMA posts, it is a normal publication from the campaign's connected account; elsewhere it is a "you post" publication (`delivery: person`) with the deadline as `post_by`. It waits in Approvals, drawn the way the site shows it. The program counts the caps again at this step, because other answers may be in the log since decide.py ran ("Speed and limits").
 6. **Post it:** where OMA posts, the publisher posts the reply once it is approved (in yolo mode at once), reads it back and records its link. Where the owner posts, they correct the words if they like, approve it, open the thread, post it from their own account and tap "I posted it" (with the link if they have it), or skip it with a reason.
-7. **Record:** the answers log is `answers` in `listening/record.json`: one entry per thread with `thread`, `venue_key`, `at`, `mode`, `move`, `text` and `url` once known. `answer_publication.py --record` writes it when it saves an answer and takes the gates' `recent` from it, so nobody edits it by hand. A published answer has its link (OMA's read-back, or the owner's link). Without a link, OMA gives the publisher a card to find the owner's reply and record it (`publications found`). The publisher adds the link to the answer in the answers log and checks it 1 hour and 48 hours after it is up. A removed answer gets `removed_by` (`site` for "Removed by Reddit", `mod` for a moderator) and `removed_at` in its log entry; it is never posted again.
-8. **Follow up** (writer): when the asker replies to the answer with a question, save one more draft the same way, under their reply (`--followup`).
+7. **Record:** the answers log is `answers` in `listening/record.json`: one entry per answer with `thread`, `venue_key`, `at`, `mode`, `move`, `text` and `url` once known. A follow-up has its own entry: the same `thread`, and the comment it answers in `followup`. `answer_publication.py --record` writes it when it saves an answer and takes the gates' `recent` from it, so nobody edits it by hand. A published answer has its link (OMA's read-back, or the owner's link). Without a link, OMA gives the publisher a card to find the owner's reply and record it (`publications found`). The publisher adds the link to the answer in the answers log and checks it 1 hour and 48 hours after it is up. A removed answer gets `removed_by` (`site` for "Removed by Reddit", `mod` for a moderator) and `removed_at` in its log entry; it is never posted again.
+8. **Follow up** (writer): when the asker replies to the answer with a question, save one more draft under their reply, with `answer_publication.py --followup`. It needs its own thread file, because the reply goes to their comment and not to the post:
+   - `id`: the id of the asker's comment (`t1_…` on Reddit); `followup_to`: the `id` of the thread that was answered;
+   - `url`, `created_at`, `author` and `body`: those of the comment, with the question in `body`;
+   - `venue`, `community` and `title`: as in the first thread file.
+   The check and the decision stay the first answer's: the same mode, tie and link. No cap drops a follow-up, because the asker waits for it, but it counts like any answer. On Reddit it waits for its free slot, and one that names the product goes out a day after the last answer that did.
 9. **Review** (daily) and **learn** (weekly): below.
 
 Highest priority first: a buyer-now thread under 2 hours old.
@@ -183,10 +187,11 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 - The owner may change the text. The publication keeps the text they approved and posted.
 
 ## Speed and limits
-- **Keeping the account safe on Reddit** (decide.py, from `caps` in venues.json):
+- **Keeping the account safe on Reddit** (decide.py, from `caps` in venues.json, and again answer_publication.py when it saves the answer):
   - at least `min_gap_hours` (6) between any two answers from the account on the site; an answer gets the next free slot (`not_before`), and OMA posts it then, also after approval. A thread that would go cold before its slot is skipped;
   - at most `product_per_site_per_day` (1) answer a day that names the product; the others on that site help without it;
-  - a thread where the community's bot (AutoModerator) asks makers to be open about their product gets help mode;
+  - two threads found in one read do not see each other in decide.py. The save step sees both: it gives the second answer the next free slot. It refuses a second product answer that day, and any answer over a daily cap. Then the writer runs decide.py again for that thread with `--again` and follows its new decision: write the answer again in help mode, or log the skip;
+  - a thread where the community's bot (AutoModerator) asks makers to be open about their product gets help mode. decide.py reads this from `replies` in the thread file, so the scout saves the replies too;
   - for `removed_pause_days` (3) after the site itself removes an answer ("Removed by Reddit"), answers there help without the product. The daily review tells the owner.
 - A thread is worth an answer only while it is young: the post's time plus the venue's maximum age (`max_age_hours`), unless the owner chose to answer older posts.
 - **Older buyer posts.** In a small community a buyer's question can stay open for days. The owner can let OMA answer buyer posts up to 15 days old ("answer older posts too"): save it with `apply_profile.py --max-age-days` (see the listening-setup skill). Then:
@@ -194,6 +199,7 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
   - its answer reads as late, as a person who finds an old question writes ("in case you're still looking");
   - when the owner raises the limit, take out of `seen` in `record.json` the threads that `threads.jsonl` shows as skipped "too old" and that are inside the new limit, so the next read checks them again.
 - `answers_per_day` and `answers_per_community_per_day`: the caps, from the profile. Posted answers and drafts waiting in Approvals count; skipped and late ones do not. At a cap, later threads are logged as "skip: daily cap".
+- **Skipped and late drafts leave the count** through listening-setup's `drop_answers.py`. The scout runs it with `--skips` at the start of each listening run, before decide.py. The daily review runs it with `--thread <id> --why late` for each draft past its deadline that the owner did not post. The entry stays in the log with `dropped`. When the owner puts the draft back and it goes out, the publisher adds its `url` and it counts again.
 - `product_share_percent`: in each community, after 3 answers, the share of answers that name the product over 30 days stays under the profile's share (1 in 3 for most types). Above it, decide.py gives help mode. An account that only names its own product gets removed.
 - The venue table's own limits (for example r/SaaS: 1 product mention in 60 days) come first.
 - `max_x_reads_per_day`: the X search budget, from the profile. At the cap, X listening stops until the next day.
@@ -202,7 +208,7 @@ All through Composio. "Shared" = Composio's shared account, paid per call from t
 - `max_paid_posts_per_day`: the budget for paid reads on Facebook and Threads. A call costs about $0.0012 (a page of about 3 group posts, or a search of about 20 posts). The group reads come first. At the cap, paid reads stop until the next day.
 
 ## Daily review
-- Drafts posted, skipped and past their deadline, and answers removed, by venue and community.
+- Drafts posted, skipped and past their deadline, and answers removed, by venue and community. Take each one past its deadline out of the caps ("Speed and limits").
 - Buyer threads skipped as too old, when the owner has not chosen about older posts: tell the owner once how many and how old, and that OMA can answer posts up to 15 days old if they want. Do not ask again.
 - Answers marked posted with no link found yet: look again.
 - Follow-ups from askers, and whether each got its one draft.

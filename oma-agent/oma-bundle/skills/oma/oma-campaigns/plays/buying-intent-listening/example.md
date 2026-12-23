@@ -30,7 +30,7 @@ plans:
 |---|---|---|---|
 | buying-intent-listening__orchestrator | Setup from the site and Ana's past posts; the daily review and the weekly learn step | file, web, skills, memory, session_search, kanban, integrations | customer-research |
 | buying-intent-listening__scout | Every new thread logged with its intent check and decide.py's action, mode and reason; an answer task for each "answer" | file, web, skills, memory, kanban, integrations | intent-check |
-| buying-intent-listening__writer | Each assigned thread with one "you post" draft for Ana, or a skip with its reason | file, web, skills, memory, kanban | answer-write |
+| buying-intent-listening__writer | Each assigned thread with one "you post" draft for Ana, or a skip with its reason | file, web, skills, memory, kanban | answer-write, intent-check |
 | buying-intent-listening__publisher | Posts each approved Reddit answer from u/ana_pg and reads it back; each posted answer in the answers log with its link (found when Ana gave none); a 48-hour check for removals. Posts nothing elsewhere | file, web, skills, memory, kanban, integrations | – |
 
 ## A day

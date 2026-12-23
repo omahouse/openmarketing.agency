@@ -3,7 +3,7 @@
 Usage: python3 -I answer_publication.py thread.json check.json decision.json answer.json --input INPUT.json
                                         --now 2035-01-01T09:00:00Z [--venues venues.json] [--account <the connected account's user name>]
                                         [--handle <the owner's user name there>] [--avatar <its profile picture link>]
-                                        [--followup]
+                                        [--record listening/record.json] [--followup]
 
 Who posts depends on the site (`delivery` in venues.json; the owner's choice in listen.owner.delivery wins):
 - oma: OMA posts it as a reply through the campaign's connected account (`--account`) once it is approved, or at once in
@@ -11,13 +11,21 @@ Who posts depends on the site (`delivery` in venues.json; the owner's choice in 
 - person ("you post"): the owner posts it from their own account; OMA never does. `post_by` is the thread's deadline.
 It runs the answer gates (`gates_answer.py`) on the answer and the function input itself, and builds nothing when a
 gate fails, whoever runs it: an answer reaches Approvals only through the gates.
+With `--record` it also counts the caps again, on the answers log as it is now: decide.py could not see the answers that
+the same run saved after it. An answer too close to another one on the site moves to the next free slot. One over a cap
+is refused: run decide.py again with `--again` and follow its new decision.
+A follow-up has its own thread file: `id` is the comment that asked, `followup_to` the thread that was answered.
 Approvals shows it the way the site shows it, under the thread it answers. The text is the gated text, character for
 character.
 """
 import argparse
+from contextlib import contextmanager, suppress
+from datetime import datetime, timedelta, timezone
 import json
+import os
 import re
 import sys
+import time
 
 # The venue keys of the play, as OMA names the platforms.
 PLATFORMS = {"hn": "hacker-news", "reddit": "reddit", "x": "x", "threads": "threads", "stackexchange": "stack-exchange",
@@ -25,6 +33,8 @@ PLATFORMS = {"hn": "hacker-news", "reddit": "reddit", "x": "x", "threads": "thre
 INSTANT = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,6})?)?(?:Z|[+-][0-9]{2}:[0-9]{2})$")
 URL = re.compile(r"^https?://[^/\s?#]+\S*$")
 REDDIT_ID = re.compile(r"^[0-9a-z]{4,12}$")
+GROUP_VENUES = ("reddit", "facebook")  # decide.py's: here the community is part of the key
+LOCK_STALE = 20  # seconds; a save takes less than one, so an older lock is from a save that crashed
 
 
 def who_posts(venues, venue):
@@ -133,30 +143,130 @@ def _site(venue):
     return (venue or "").split(":")[0]
 
 
+def venue_key(thread):
+    """The key decide.py counts the caps by: the site, with its community on Reddit and Facebook."""
+    venue = (thread.get("venue") or "").lower()
+    community = (thread.get("community") or "").strip().lower().removeprefix(f"{venue}:")
+    return f"{venue}:{community}" if community and venue in GROUP_VENUES else venue
+
+
+def log_key(thread):
+    """What names an answer in the log: the thread, and for a follow-up the comment it answers too."""
+    return (thread["followup_to"], thread.get("id")) if thread.get("followup_to") else (thread.get("id"), None)
+
+
+def other_answers(record, thread):
+    """The log without this answer's own entry (a rewrite replaces it) and without the drafts that never went out
+    (`dropped`: skipped or too late, and no url since)."""
+    return [a for a in record.get("answers", []) if (a.get("thread"), a.get("followup")) != log_key(thread)
+            and (a.get("url") or not a.get("dropped"))]
+
+
 def recent_from(record, thread, n=8):
-    """The account's last answers on the thread's site, newest first, without this thread: the gates' `recent`."""
+    """The account's last answers on the thread's site, newest first, without this one: the gates' `recent`."""
     site = _site(thread.get("venue"))
-    rows = [a for a in record.get("answers", []) if _site(a.get("venue_key")) == site and a.get("thread") != thread.get("id")]
+    rows = [a for a in other_answers(record, thread) if _site(a.get("venue_key")) == site]
     rows.sort(key=lambda a: a.get("at") or "", reverse=True)
     return [{"at": a.get("at"), "community": a.get("venue_key"), "mode": a.get("mode"), "move": a.get("move"),
              "text": a.get("text") or ""} for a in rows[:n]]
 
 
+def _instant(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def _iso(at):
+    """As decide.py writes a slot, but up to the full minute, so that a gap is never some seconds short."""
+    if at.second or at.microsecond:
+        at += timedelta(minutes=1)
+    return at.strftime("%Y-%m-%dT%H:%MZ")
+
+
+def next_slot(start, taken, gap):
+    """The first time from *start* on that is at least *gap* away from every time in *taken*."""
+    for at in sorted(taken):
+        if abs(start - at) < gap:
+            start = at + gap
+    return start
+
+
+def refuse(why):
+    raise ValueError(f"{why}. Nothing was saved: run decide.py again for this thread with --again, and follow its new "
+                     "decision")
+
+
+def recheck(record, venues, thread, decision, now):
+    """Count decide.py's caps again on the log as it is now, and return the decision with this answer's free slot
+    (`not_before`). An answer over a cap, or one whose thread goes cold before its slot, is refused. A follow-up is not:
+    its asker waits for it, so it takes the first slot that keeps the gap and the product limit."""
+    caps, site, key, now = venues.get("caps") or {}, _site(thread.get("venue")), venue_key(thread), _instant(now)
+    decision, followup, pasted = dict(decision), thread.get("followup_to"), thread.get("pasted")
+    others = other_answers(record, thread)
+    today = [a for a in others if _instant(a["at"]) >= now - timedelta(days=1)]
+    products = sorted(_instant(a["at"]) for a in today if _site(a.get("venue_key")) == site and a.get("mode") == "product")
+    per_day = (caps.get("product_per_site_per_day") or {}).get(site)
+    full = decision.get("mode") == "product" and per_day is not None and len(products) >= per_day
+    start = max(now, _instant(decision.pop("not_before", None) or "1970-01-01T00:00Z"))
+    if followup:
+        decision.pop("deadline", None)  # the thread's, not this question's
+        start = max(now, products[-per_day] + timedelta(days=1)) if full and per_day else now
+    elif full:
+        refuse(f"product limit on {site} reached: {per_day} a day")
+    elif not pasted and len(today) >= caps.get("answers_per_day", 5):
+        refuse(f"daily cap reached: {len(today)} answers in 24 hours")
+    elif not pasted and sum(a.get("venue_key") == key for a in today) >= caps.get("answers_per_community_per_day", 2):
+        refuse(f"daily cap for {key} reached")
+    hours, slot = (caps.get("min_gap_hours") or {}).get(site), start
+    if hours and not pasted:
+        slot = next_slot(start, [_instant(a["at"]) for a in others if _site(a.get("venue_key")) == site],
+                         timedelta(hours=hours))
+    # a new version of a draft that has its place already only moves
+    rewrite = any((a.get("thread"), a.get("followup")) == log_key(thread) for a in record.get("answers", []))
+    if slot > start and not rewrite and decision.get("deadline") and slot > _instant(decision["deadline"]):
+        refuse(f"next free slot on {site} is {_iso(slot)}, after the thread goes cold ({hours} hours between answers)")
+    return {**decision, "not_before": _iso(slot)} if slot > now else decision
+
+
 def log_answer(record, thread, decision, answer, now):
-    """Write the saved answer to the answers log, once per thread (a rewrite replaces its entry)."""
-    venue = (thread.get("venue") or "").lower()
-    community = (thread.get("community") or "").strip().lower()
-    if ":" not in venue and community and venue in ("reddit", "facebook"):  # decide.py GROUP_VENUES
-        venue = f"{venue}:{community}"  # the key decide.py counts the per-community cap by
-    entry = {"thread": thread.get("id"), "venue_key": venue, "at": decision.get("not_before") or now,
-             "mode": decision.get("mode") or answer.get("mode"), "move": answer.get("move"), "text": answer.get("text")}
-    answers = [a for a in record.get("answers", []) if a.get("thread") != entry["thread"]]
+    """Write the saved answer to the answers log, once per thread and once for its follow-up (a rewrite replaces its
+    entry). `saved` and `thread_url` let drop_answers.py find the answer when the owner skips its draft."""
+    first, comment = log_key(thread)
+    entry = {"thread": first, "venue_key": venue_key(thread), "at": decision.get("not_before") or now,
+             "mode": decision.get("mode") or answer.get("mode"), "move": answer.get("move"), "text": answer.get("text"),
+             "saved": now}
+    if comment:
+        entry["followup"] = comment
+    if thread.get("url"):
+        entry["thread_url"] = thread["url"]
+    answers = [a for a in record.get("answers", []) if (a.get("thread"), a.get("followup")) != (first, comment)]
     record["answers"] = answers + [entry]
+
+
+@contextmanager
+def one_at_a_time(record):
+    """Hold the answers log from the count to the save, so that two answers saved at once see each other."""
+    if not record:
+        yield
+        return
+    lock = f"{record}.lock"
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except FileExistsError:
+            with suppress(FileNotFoundError):
+                if time.time() - os.stat(lock).st_mtime > LOCK_STALE:
+                    os.unlink(lock)
+            time.sleep(0.1)
+    try:
+        yield
+    finally:
+        with suppress(FileNotFoundError):
+            os.unlink(lock)
 
 
 def gate(inp, decision, answer):
     """The FAIL lines of the answer gates, or [] when the answer passes. A skip has nothing to build."""
-    import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from gates_answer import check_answer
     body = inp.get("input", inp)
@@ -175,20 +285,33 @@ def main(argv):
         ap.add_argument(name)
     ap.add_argument("--input", required=True, help="the answer-write function input (INPUT.json) the answer was written from")
     ap.add_argument("--record", help="listening/record.json: the answers log. Its last answers on the site are the "
-                    "gates' `recent`, and the saved answer is written to it")
+                    "gates' `recent`, the caps are counted on it, and the saved answer is written to it")
     ap.add_argument("--now", required=True)
     ap.add_argument("--handle")
     ap.add_argument("--account")
     ap.add_argument("--avatar")
     ap.add_argument("--venues")
-    ap.add_argument("--followup", action="store_true")
+    ap.add_argument("--followup", action="store_true", help="the answer goes under the asker's comment; the thread file "
+                    "is the comment's (`id`), with the answered thread in `followup_to`")
     a = ap.parse_args(argv)
+    with one_at_a_time(a.record):
+        return save(a)
+
+
+def save(a):
     files = [json.load(open(f)) for f in (a.thread, a.check, a.decision, a.answer)]
+    thread = files[0]
+    followup = bool(thread.get("followup_to"))
+    if (a.followup and not followup) or (followup and (thread.get("id") == thread["followup_to"]
+                                                       or str(thread.get("id")).startswith("t3_"))):
+        print("answer_publication: a follow-up needs its own thread file: `id` is the comment that asked (t1_… on "
+              "Reddit) and `followup_to` the id of the thread you answered. Nothing was built", file=sys.stderr)
+        return 1
     inp = json.load(open(a.input))
     record = json.load(open(a.record)) if a.record else None
     if record is not None:
         body = inp.get("input", inp)
-        body["recent"] = recent_from(record, files[0])  # the log decides, not what the input says
+        body["recent"] = recent_from(record, thread)  # the log decides, not what the input says
     failed = gate(inp, files[2], files[3])
     if failed:
         print("answer_publication: the answer did not pass the gates; nothing was built:", file=sys.stderr)
@@ -197,9 +320,13 @@ def main(argv):
         return 1
     try:
         venues = json.load(open(a.venues)) if a.venues else None
-        draft = build(*files, a.now, a.handle, venues, a.followup, a.account, a.avatar)
         if record is not None:
-            log_answer(record, files[0], files[2], files[3], a.now)
+            if venues is None:
+                raise ValueError("--record needs --venues: the caps are counted again before an answer is saved")
+            files[2] = recheck(record, venues, thread, files[2], a.now)
+        draft = build(*files, a.now, a.handle, venues, followup, a.account, a.avatar)
+        if record is not None:
+            log_answer(record, thread, files[2], files[3], a.now)
             with open(a.record, "w") as fh:
                 json.dump(record, fh, indent=1, ensure_ascii=False)
         print(json.dumps(draft, indent=1, ensure_ascii=False))

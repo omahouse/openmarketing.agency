@@ -1,6 +1,6 @@
 """Turn an intent check into an action: answer the thread (with the product or without it), or skip.
 
-Usage: python3 -I decide.py check.json thread.json venues.json [record.json] --now 2026-12-14T10:00:00Z [--out decision.json]
+Usage: python3 -I decide.py check.json thread.json venues.json [record.json] --now 2026-12-14T10:00:00Z [--again] [--out decision.json]
 
 check.json   the intent-check output (the model's JSON)
 thread.json  {"id", "venue", "community", "created_at", "url", "pasted", "replies": [{"author", "text"}]} (more fields are ignored)
@@ -14,6 +14,9 @@ venues.json  the play's venue table, with its caps and the owner's choices (list
 record.json  optional: {"seen": [thread ids],
                         "post_venues": ["reddit", "x"],        venues where a connected account can post; missing = all
                         "answers": [{"venue_key": "reddit:r/saas", "at": "2026-11-02T…", "mode": "product" | "help", "text": "…", "url": "…"}]}
+             An answer with `dropped` (its draft was skipped or came too late) counts only once it has a url.
+--again      decide a thread a second time, when answer_publication.py refused to save its answer: the seen check does
+             not apply, every other rule does
 
 Every rule is here, in order. The first rule that matches decides. The model does not decide the action.
 """
@@ -101,7 +104,8 @@ def decide(check, thread, venues, record, now):
         out['pasted'] = True
     if late and not pasted:
         out['late'] = True   # past the site's own limit, inside the owner's: the answer reads as late
-    answers = record.get('answers', [])
+    # a dropped draft (skipped, or too late) was never posted; its url says the owner posted it after all
+    answers = [a for a in record.get('answers', []) if a.get('url') or not a.get('dropped')]
     # the owner may allow one playful aside that the product is theirs (listen.owner.tie: light); default none
     owner_tie = 'light' if owner.get('tie') == 'light' else 'none'
 
@@ -190,10 +194,12 @@ def main(argv):
     import argparse
     ap = argparse.ArgumentParser(description='Turn an intent check into an action.')
     ap.add_argument('check'); ap.add_argument('thread'); ap.add_argument('venues'); ap.add_argument('record', nargs='?')
-    ap.add_argument('--now', required=True); ap.add_argument('--out')
+    ap.add_argument('--now', required=True); ap.add_argument('--out'); ap.add_argument('--again', action='store_true')
     a = ap.parse_args(argv)
     check, thread, venues = (json.load(open(f)) for f in (a.check, a.thread, a.venues))
     record = json.load(open(a.record)) if a.record else {}
+    if a.again:
+        record['seen'] = []
     res = decide(check, thread, venues, record, ts(a.now))
     text = json.dumps(res, indent=1)
     if a.out:
