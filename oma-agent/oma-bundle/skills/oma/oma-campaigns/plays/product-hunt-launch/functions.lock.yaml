@@ -10,8 +10,8 @@ functions:
   launch-email: 1       # contract 6; opted-in lists only
   product-capture: 1    # contract 7, launch_assets.py
   ph-gallery: 2
-  launch-film: 16       # as it made the film the owner chose: the whole story on real screens, in use, with sound; no judge or score in a run
-  launch-plan: 2        # plan.py, ready.py; v2: planning again keeps the launch day already chosen
+  launch-film: 27       # a film of its own for every product, and the directing stays with the maker: rules for size, verbs and pictures (v18 to v25) made the films alike, and the owner chose the one made without them; no judge or score in a run
+  launch-plan: 3        # plan.py, ready.py; v3: the film's own cover on YouTube before the launch is submitted; v2: planning again keeps the launch day already chosen
   launch-desk: 1        # desk.py, recap.py
 programs:
   gates: functions/launch-page/scripts/gates_launch.py

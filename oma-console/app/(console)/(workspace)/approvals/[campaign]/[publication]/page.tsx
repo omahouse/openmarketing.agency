@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/dal";
 
 import { ApprovalQueue } from "../../approval-queue";
 import { loadApprovalQueue } from "../../load-queue";
+import { BrandMarks } from "@/components/brand-mark";
 import "@/components/workspace-document.css";
 import "@/components/publication-editor.css";
 import "@/components/native-preview.css";
@@ -19,9 +20,11 @@ type Props = { params: Promise<{ campaign: string; publication: string }> };
 async function Approval({ params }: Props) {
   await requireUser();
   const { campaign, publication } = await params;
-  const { groups, blocked, error } = await loadApprovalQueue({ campaign, publication });
-  return <ApprovalQueue groups={groups} campaign={campaign} error={error} blocked={blocked}
-    initial={{ campaignId: campaign, publicationId: publication }} />;
+  const { groups, blocked, marks, error } = await loadApprovalQueue({ campaign, publication });
+  return <BrandMarks marks={marks}>
+    <ApprovalQueue groups={groups} campaign={campaign} error={error} blocked={blocked}
+      initial={{ campaignId: campaign, publicationId: publication }} />
+  </BrandMarks>;
 }
 
 export default function ApprovalPage(props: Props) {

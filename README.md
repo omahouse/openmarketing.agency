@@ -110,7 +110,7 @@ Each campaign type is a **play**: a tested routine with its own roles, schedule,
     <td width="50%" valign="top">
       <h3>🚀 Product Hunt launch</h3>
       <sub><code>product-hunt-launch</code></sub><br><br>
-      A launch plan sized to your account and reach. OMA makes the page, gallery and launch film from real captures of your product, drafts your first comment, emails your list, and prepares a reply for each comment for you to post.<br><br>
+      A launch plan sized to your account and reach. OMA makes the page, gallery and launch film from real captures of your product, puts the film on your YouTube channel, drafts your first comment, emails your list, and prepares a reply for each comment for you to post.<br><br>
       <sub><b>Other free launch boards</b> TinyLaunch, DevHunt, Peerlist, Fazier, Toolfound and more</sub>
     </td>
     <td width="50%" valign="top">

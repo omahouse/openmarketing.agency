@@ -243,6 +243,7 @@ The analyst saves the numbers; the orchestrator reads them with `analytics-read`
 - Tracked links: `utm_source` (instagram, youtube or tiktok), `utm_medium=organic-social`, `utm_campaign=product-social`, and `utm_content` (`profile`, or the planned post's id in a 16:9 description).
 - Business result, in order: orders from tracked links (only when ordering is open and the store is connected), visits from them, comments that ask about the product.
 - A number the connection does not give is a gap. Say so once. Never estimate it. Targets come after 4 weeks.
+- A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 
 ## If it does not work
 - People leave in the first seconds: open on another action and cut the first line to 3 words.

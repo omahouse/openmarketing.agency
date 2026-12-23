@@ -225,6 +225,7 @@ The analyst collects these, and the orchestrator reads them with `analytics-read
 
 - Tracked links only where the venue allows a link. Hacker News sends only its domain and Reddit apps send no referrer, so most visits from answers have no source: the signup question "How did you hear about us?" counts them.
 - Answer scores are not a target. Hacker News hides comment scores; replies from the asker and signups matter more.
+- A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 
 ## Learn step (weekly)
 - By venue, community and mode: drafts, answers posted, skips with reasons (`skipped-publications.jsonl`), asker replies, removals, visits, signups.

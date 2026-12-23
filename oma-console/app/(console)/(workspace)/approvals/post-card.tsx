@@ -10,12 +10,13 @@
 
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
-import { SquarePen } from "lucide-react";
+import { ArrowRight, Info, SquarePen } from "lucide-react";
 
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { CrewAvatar } from "@/components/design-system";
 import { PlatformMark, characterBudget } from "@/components/native-preview";
 import { PostBody, PostNote, PostShell } from "@/components/post-shell";
+import { ProfileKit, isProfileKit, kitMinutes, kitParts, profileNoun } from "@/components/profile-kit";
 import { canEditCopy } from "@/components/publication-editor";
 import { SkipDraft } from "@/components/skip-draft";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
@@ -23,13 +24,28 @@ import { connectToApprove } from "@/lib/connect-to-approve";
 import { campaignToolsPath, draftEditorPath } from "@/lib/console-links";
 import { draftPlace } from "@/lib/draft-identity";
 import { platformName, sentListing } from "@/lib/publication-labels";
+import type { CampaignPublication } from "@/lib/server/agent-publications";
 
 import { approvedLine, approvesOnCard, blockedLine, cardState, cardWhen, fixLabel, isSubmission, type Row } from "./queue";
 import { canDelete, DeletePublication } from "./delete-publication";
+import { useProfileDone } from "./profile-kit-review";
 import { TaskAnswerButtons, useTaskAnswer } from "./task-answer";
 import { TaskPanel } from "./task-panel";
 
 const pen = <SquarePen size={14} strokeWidth={1.7} aria-hidden="true" />;
+
+/** A profile change on its card: what the owner copies in, then their profile, cut off under "Open preview". */
+function KitBody({ item, onOpen }: { item: CampaignPublication; onOpen: () => void }) {
+  return <>
+    <p className="pk-card-note"><Info size={16} strokeWidth={1.8} aria-hidden="true" />
+      <span>You set this up. OMA can’t change your {profileNoun(item.platform)}, so copy these in yourself: {kitParts(item)}.</span></p>
+    <div className="apx-preview pk-card-preview" data-opens="" data-cut="">
+      <div className="apx-post"><ProfileKit item={item} /></div>
+      <div className="apx-cut"><button type="button" className="apx-more" onClick={onOpen}>
+        Open preview<ArrowRight size={14} strokeWidth={1.8} aria-hidden="true" /></button></div>
+    </div>
+  </>;
+}
 
 const stateWords = { approval: "Needs approval", blocked: "Needs you", ready: "Ready to post", linked: "" } as const;
 const statusWords: Partial<Record<string, string>> = { approved: "Approved", publishing: "Going out", published: "Went out", failed: "Didn’t go out" };
@@ -92,6 +108,21 @@ export function PostCard({ row, now, selected, asked, onOpen, onDone, pager, inC
 
   const stuck = state === "blocked" && item !== null;
   const tools = row.type === "task" && !row.task.stopped && row.task.campaign ? row.task.block?.tools ?? [] : [];
+  // A profile change the owner makes themselves: their profile to copy from, and "Mark as done" once they have.
+  const kit = row.type === "draft" && item !== null && isProfileKit(item) && (state === "approval" || state === "ready");
+  const profileDone = useProfileDone(row.type === "draft" ? row.entry : null, onDone);
+
+  if (kit && item) {
+    return <PostShell state={state} selected={selected} onOpen={onOpen} pager={pager}
+      label={`${platformName(item.platform)} · ${profileNoun(item.platform)}`}
+      mark={<PlatformMark platform={item.platform} size={14} />} name={platformName(item.platform)}
+      campaign={inCampaign ? null : campaign} where={inCampaign ? "" : campaign?.name ?? ""}
+      status={inCampaign ? "Your turn" : undefined} statusState="blocked"
+      body={<KitBody item={item} onOpen={onOpen} />}
+      when={`Takes about ${kitMinutes(item)} minutes`} error={profileDone.error}
+      buttons={<button type="button" className="apx-ink" disabled={profileDone.busy} onClick={profileDone.finish}>
+        {profileDone.busy ? "Marking…" : "Mark as done"}</button>} />;
+  }
 
   return (
     <PostShell state={state} selected={selected} onOpen={onOpen} pager={pager}

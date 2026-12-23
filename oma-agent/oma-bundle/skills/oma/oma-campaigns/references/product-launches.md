@@ -36,9 +36,9 @@ A Product Hunt launch is a campaign of its own. Product Hunt's own rules, and wh
 
 - **Its length comes from the account and the audience, never from skipped work.** Week 1 measures the maker's account (age, activity, followers, earlier launches) and the reach the brand can bring in the first four hours, then sets 2 to 4 weeks before launch plus 1 week after. A short plan runs the same work in parallel.
 - **The launch day is chosen, then scheduled at most 30 days ahead** with a complete page: copy, thumbnail, gallery and film all approved before the launch is submitted.
-- **Attention is built on the brand's own channels**, because Product Hunt has no public page before launch day. The brand's running social campaigns post there: the launch campaign, which has no social tools, finds them and asks them with [`oma-campaign-comms`](../../oma-campaign-comms/SKILL.md) to post about the launch at its times in their own words (it gives the facts, the times and the media, never the posts' words), and never posts on social media itself.
+- **Attention is built on the brand's own channels**, because Product Hunt has no public page before launch day. The brand's running social campaigns post there: the launch campaign finds them and asks them with [`oma-campaign-comms`](../../oma-campaign-comms/SKILL.md) to post about the launch at its times in their own words (it gives the facts, the times and the media, never the posts' words). The launch film's YouTube upload is the only thing it posts there itself.
 - **The maker posts everything on Product Hunt themselves; OMA never posts a comment, reply or Forums post.** For the Product Hunt play the writer drafts the first comment (part of the launch page, which the maker edits and approves) and the Forums thread (a kit the maker posts); launch-day replies are the maker's own words from reply notes. OMA reads new comments from the public launch page and hands the maker reply notes.
-- Integrations: `product-hunt-mcp` for the launch and research, `github` for the site's badge and the newsletter platform for the launch email. The social accounts and YouTube are the social campaigns'; the launch campaign has no social tools.
+- Integrations: `product-hunt-mcp` for the launch and research, `youtube` for the launch film, `github` for the site's badge and the newsletter platform for the launch email. Every other social account is the social campaigns'.
 
 ## Research the board's live options first
 
@@ -80,11 +80,33 @@ OMA validates the fields when the draft is saved. A person approves it in **Appr
 
 Product Hunt shows a video first in the gallery, and it takes the video only as a link (`video_url`, a YouTube link). Give every Product Hunt launch one:
 
-1. The video maker renders a 40–75 second film of the real product with `launch-film` (on the `cinetic` skill): the product on screen in 3 seconds, the product doing the job, and the call to action from the approved copy, 1920×1080 MP4, with its `CREDITS.md`. Use real screens of the live product or brand assets only; nothing on the roadmap is shown as shipped.
-2. It goes on YouTube at least 12 hours before the launch goes live, so Product Hunt can embed it. In the Product Hunt play the launch campaign never uploads it: its team lead asks a running social campaign with YouTube connected with `oma-campaign-comms` and gets the link in its reply; with no such campaign, one card hands the maker the film to upload and asks for the link, and a maker who skips it launches without the film (`without_video`). A campaign that does have its own YouTube channel saves the upload as a YouTube `post` publication through OMA (the MP4 as `video` media, a title and description from the approved launch copy, AI-made content disclosed as [YouTube's rules](../channels/youtube.md) say), and it goes out through Approvals like any upload.
-3. Once it is public, the launch-writer saves a new revision of the Product Hunt draft with the video's link as `video_url`, as its full YouTube link `https://www.youtube.com/watch?v=<video id>` (Product Hunt doesn't play a shortened youtu.be link), before the launch is submitted. A launch already submitted gets the film through `update_launch` when Product Hunt still allows edits.
+1. The video maker directs and renders a 40–75 second film of the real product with `launch-film` (on the `cinetic` skill): its form, idea and look chosen for this product, the product on screen by 6 seconds, and the call to action from the approved copy, 1920×1080 MP4, with its `cover.jpg` and `CREDITS.md`. Use real screens of the live product or brand assets only; nothing on the roadmap is shown as shipped.
+2. As soon as the film passes its gates, the writer saves its YouTube upload as a `post` publication of the launch campaign, with the words of the launch page and the media of the film's own preview. `scheduled_at` is the current time: the owner is asked at once, and the publisher uploads it as soon as they approve ([how an upload goes out](../channels/youtube.md#how-an-upload-goes-out)).
 
-The owner approves the Product Hunt page once, whole, because an approved draft can't be revised. OMA keeps a Product Hunt draft out of Approvals until it has the gallery (`gallery_urls`), the maker's first comment and, when the campaign makes a launch film (a video maker on its team, or a `launch-film` preview) or has YouTube, the film's `video_url`; in a campaign of the `product-hunt-launch` play it also needs `launch_date`, the day its plan chose, not `next-open`. Saving it earlier keeps it as a draft and says what it still needs. Save it as the parts arrive; the revision that completes it goes to Approvals. Don't tell the owner the page is waiting for approval before then.
+```json
+{
+  "kind": "post",
+  "platform": "youtube",
+  "account": {"id": "UC4tPq9vJm2xKd7LrWs0aBcQ", "name": "Tidewell", "handle": "tidewell", "avatar_url": "https://yt3.ggpht.com/tidewell.jpg"},
+  "content": {
+    "title": "Tidewell: Meeting notes that turn decisions into Linear issues",
+    "text": "Tidewell joins your calls and files each decision in Linear, with its owner.\n\nTry it free: https://tidewell.example/?ref=youtube\n\nMusic: \"Digital Lemonade\" Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
+    "media": [
+      {"asset_id": "film", "kind": "video", "alt_text": "One sentence from a meeting becomes a Linear issue, then a shipped button.",
+       "preview": {"name": "launch-film", "version": 1, "file": "film.mp4"}},
+      {"asset_id": "film-cover", "kind": "image", "role": "cover", "alt_text": "A decision landing in Linear.",
+       "preview": {"name": "launch-film", "version": 1, "file": "cover.jpg"}}
+    ]
+  },
+  "rationale": "Product Hunt plays the launch film only from its YouTube link.",
+  "scheduled_at": "2035-01-01T09:30:00+05:45"
+}
+```
+
+   The credit lines are the ones the film's `CREDITS.md` says a licence asks for, word for word; a film whose music needs none has none. OMA refuses the upload without the cover (Product Hunt shows it until someone plays the film) or without those credits.
+3. When the upload has gone out, OMA puts its link into the launch page as `video_url`, and the page goes to Approvals once nothing else is missing. The writer leaves `video_url` out. When the person uploads the film themselves, the writer saves their link in its full form, `https://www.youtube.com/watch?v=<video id>` (Product Hunt doesn't play a shortened youtu.be link). The film is public at least 12 hours before the launch goes live, so Product Hunt can embed it. A launch already submitted gets the film through `update_launch` when Product Hunt still allows edits.
+
+The owner approves the Product Hunt page once, whole, because an approved draft can't be revised. OMA keeps a Product Hunt draft out of Approvals until it has the gallery (`gallery_urls`), the maker's first comment and, when the campaign makes a launch film (a video maker on its team, or a `launch-film` preview) or has YouTube, the film's `video_url`; in a campaign of the `product-hunt-launch` play it also needs `launch_date`, the day its plan chose, not `next-open`. Saving it earlier keeps it as a draft and says what it still needs. Save it as the parts arrive (OMA adds the film's link itself); the revision that completes it goes to Approvals. Don't tell the owner the page is waiting for approval before then.
 
 When no one can post the film on YouTube, launch without it: once the person chooses that, save the page with `"without_video": true` (OMA's own note, never sent to Product Hunt), note it once in the review and never hold the launch for it.
 

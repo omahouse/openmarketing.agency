@@ -5,6 +5,7 @@ Usage:
   python3 -I launch_assets.py render SPEC.json OUTDIR      gallery slides and thumbnail, or social cards, as PNG
   python3 -I launch_assets.py assemble SPEC.json OUT.mp4   a 9:16 short video from cards and clips, and cover.jpg
   python3 -I launch_assets.py vertical FILM.mp4 OUT.mp4    the 9:16 cut of a 16:9 film
+  python3 -I launch_assets.py cover FILM.mp4 OUT.jpg --at SECONDS   the film's cover, one of its own frames
   python3 -I launch_assets.py measure FILE...              size, duration, codec, frame rate, fingerprint (JSON)
   python3 -I launch_assets.py check SPEC.json OUTDIR [--input INPUT.json] [--seen SEEN.json] [--claims VERDICT.json] [--json]
   python3 -I launch_assets.py pack SPEC.json INPUT.json    the claim check's pack for the words on screen
@@ -16,6 +17,7 @@ never started. Video: ffmpeg from FFMPEG or the PATH. Standard library only.
 import argparse
 import html
 import json
+import math
 import os
 import re
 import shutil
@@ -23,7 +25,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from datetime import datetime, timezone
+from itertools import accumulate, groupby
 from typing import NoReturn
 from urllib.parse import urlparse
 
@@ -32,19 +36,23 @@ from urllib.parse import urlparse
 GALLERY = (1270, 760)
 THUMB = (240, 240)
 STORY = (1080, 1920)
+COVER = (1280, 720)  # YouTube's thumbnail: Product Hunt's gallery shows it, small, until someone plays the film
+COVER_MAX_BYTES = 2_000_000  # YouTube refuses a larger one
 SOCIAL = {  # platform -> (width, height) of an image or carousel card
     "x": (1600, 900), "linkedin": (1080, 1350), "instagram": (1080, 1350), "threads": (1080, 1350),
     "facebook": (1080, 1350), "reddit": (1600, 900), "youtube-community": (1080, 1080),
 }
 CAROUSEL_MAX = {"x": 4, "linkedin": 1, "instagram": 10, "threads": 10, "facebook": 10, "reddit": 20, "youtube-community": 5}
 SHORT_PLATFORMS = ("reels", "shorts", "tiktok")
-FILM_SECONDS = (40, 75)  # long enough for the whole story: problem, what it is, how, 4 to 6 features, offer
+FILM_SECONDS = (40, 75)  # long enough for a stranger to learn what it is, who it is for, what it does and its offer
 SHORT_SECONDS = (15, 30)
 SHORT_MAX_BYTES = 10 * 1024 * 1024
 GALLERY_ROLES = ("product-working", "feature", "how-it-works", "proof", "offer")
 FILM_JOBS = ("problem", "product", "feature", "proof", "offer", "cta")
 FILM_PRODUCT_BY = 6.0  # seconds: the product is on screen by then (most featured launch films show it by 8)
 FILM_END_HOLD = 4.0  # seconds the address and offer hold at the end
+FILM_FORMS = ("work", "turn", "run", "thread", "flight", "system")  # launch-film references/forms.md
+SAME_COLOUR = 70  # RGB distance: closer than this, two colours read as the same brand colour
 SAME_IMAGE_BITS = 12  # of 256: fingerprints this close are the same picture
 
 VOTE_RE = re.compile(r"\bup-?vot\w*|\bvot(e|es|ed|ing)\b|\bsupport (us|our launch)\b|\bproduct of the (day|week)\b|"
@@ -497,13 +505,121 @@ def cmd_assemble(spec_path, out):
     print(json.dumps(measure(out)))
 
 
+def alike(one, other):
+    """Two colours nobody could tell apart, whatever the compression did to them."""
+    return max(abs(a - b) for a, b in zip(one, other)) <= 4
+
+
+def share_of(colour, px):
+    """How many of these pixels, 0 to 1, have that colour."""
+    return sum(alike(p, colour) for p in px) / len(px)
+
+
+def main_colour(px):
+    """The colour most of these pixels have."""
+    near = [tuple(v >> 3 for v in p) for p in px]
+    most = Counter(near).most_common(1)[0][0]
+    same = [p for p, q in zip(px, near) if q == most]
+    return [sorted(plane)[len(same) // 2] for plane in zip(*same)]
+
+
+def corner_colours(strips):
+    """The colour one corner of the film shows, frame by frame, or None while it shows several. `strips`: the pixels along the film's
+    side there. A colour counts from where three quarters of a strip have it, for as long as a third does."""
+    colours, now = [], None
+    for px in strips:
+        if not (now and share_of(now, px) > 0.33):
+            mid = [sorted(plane)[len(px) // 2] for plane in zip(*px)]
+            now = mid if share_of(mid, px) > 0.75 else None
+        colours.append(now)
+    return colours
+
+
+def lasting(colours):
+    """Only what stays for a third of a second: a pattern, or a thing passing by, shows one colour for a few frames, then another."""
+    kept = []
+    for colour, run in groupby(colours):
+        frames = len(list(run))
+        kept += [colour if frames >= 10 else None] * frames
+    return kept
+
+
+def edge_grounds(film):
+    """Two raw videos as wide as the vertical cut and 2 px high: the ground above the film and the ground below it, frame by frame.
+    It is read at the film's corners, along its sides: a card that runs off the top covers most of that edge and leaves the sides
+    alone, and a colour that only one corner shows is a thing standing there. When the sides differ (a column of colour beside the
+    product) the ground has both colours, parted where the film parts them. When a picture or a pattern covers the corners, it is
+    the last ground while one of them or the edge still shows that, else the main colour of what is there. Kept in the film's own
+    YUV, so the bands meet the picture without a seam."""
+    w, h = STORY[0], 608  # the film's size in the cut
+    raw = memoryview(subprocess.run([
+        ffmpeg(), "-nostdin", "-v", "error", "-i", film, "-filter_complex",
+        f"[0:v]fps=30,scale={w}:{h}:flags=area,format=yuv444p,split=4[a][b][c][d];"
+        f"[a]crop={w}:2:0:0[top];[b]crop={w}:2:0:{h - 2}[low];[c]crop=2:{h}:6:0,transpose=0,pad={w}:2[left];"
+        f"[d]crop=2:{h}:{w - 8}:0,transpose=0,pad={w}:2[right];[top][low][left][right]vstack=4",
+        "-f", "rawvideo", "-"], capture_output=True, timeout=600).stdout)
+    plane, quarter = w * 8, h // 4
+    frames = range(len(raw) // (plane * 3))
+
+    def pixels(i, y, part=slice(None)):
+        starts = [(i * 3 + k) * plane + y * w for k in range(3)]
+        return list(zip(*(raw[start:start + w][part] for start in starts)))
+
+    # top left, top right, bottom left, bottom right; what only one of them shows is not the ground
+    corners = [corner_colours(pixels(i, side, slice(y, y + quarter, 4)) for i in frames) for y in (0, h - quarter) for side in (4, 6)]
+    grounds = [lasting([colour if colour and sum(alike(colour, other) for other in shown if other) > 1 else None
+                        for colour, shown in zip(corner, zip(*corners))]) for corner in corners]
+    bands, held = ([], []), [None, None]
+    for i in frames:
+        pairs = [[corner[i] for corner in pair] for pair in (grounds[:2], grounds[2:])]
+        edges = pixels(i, 0), pixels(i, 2)
+        for n, edge in enumerate(edges):
+            left, right = pairs[n]
+            if not (left or right):
+                alone = not any(pairs[1 - n])
+                px = edges[0] + edges[1] if alone else edge
+                seen = [corner[i] for corner in (corners if alone else corners[n * 2:n * 2 + 2]) if corner[i]]
+                still = held[n] and (any(alike(held[n], colour) for colour in seen) or share_of(held[n], px) > 0.1)
+                left = held[n] if still else main_colour(px)
+            left, right, part = left or right, right or left, w
+            if not alike(left, right):
+                # the place that leaves the fewest pixels on the wrong side of it
+                score = list(accumulate((1 if math.dist(p, left) <= math.dist(p, right) else -1 for p in edge), initial=0))
+                part = score.index(max(score))
+            held[n] = left if part * 2 > w else right
+            bands[n].append(b"".join((bytes([a]) * part + bytes([b]) * (w - part)) * 2 for a, b in zip(left, right)))
+    return [b"".join(band) for band in bands]
+
+
 def cmd_vertical(film, out):
+    """The film across the middle of a 9:16 frame, on its own ground, which goes on above and below it. A blurred copy of the film
+    behind itself showed half words, and stretched edges made bars of whatever they cut."""
     w, h = STORY
-    run_ffmpeg(["-i", film, "-filter_complex",
-                f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},gblur=sigma=30[bg];"
-                f"[0:v]scale={w}:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30,format=yuv420p[v]",
-                "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-c:a", "aac",
-                "-movflags", "+faststart", out])
+    # the same colour tags on all three: without them ffmpeg converts one to match the other, and the ground shows a seam
+    same = "format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+    with tempfile.TemporaryDirectory() as folder:
+        flat = []
+        for name, frames in zip(("top", "low"), edge_grounds(film)):
+            path = os.path.join(folder, name)
+            with open(path, "wb") as f:
+                f.write(frames)
+            flat += ["-f", "rawvideo", "-pix_fmt", "yuv444p", "-s", f"{w}x2", "-r", "30", "-i", path]
+        run_ffmpeg(["-i", film, *flat, "-filter_complex",
+                    f"[1:v]scale={w}:{h // 2}:flags=neighbor,{same}[top];[2:v]scale={w}:{h // 2}:flags=neighbor,{same}[low];"
+                    f"[top][low]vstack[bg];[0:v]fps=30,scale={w}:-2:flags=lanczos,{same}[fg];"
+                    f"[bg][fg]overlay=0:(H-h)/2:shortest=1,{same}[v]",
+                    "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-color_primaries", "bt709",
+                    "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "aac", "-movflags", "+faststart", out])
+    print(json.dumps(measure(out)))
+
+
+def cmd_cover(film, at, out):
+    """The frame of the film at `at` seconds, at the size of its cover (a 9:16 film keeps its own shape)."""
+    info = measure(film)
+    if not 0 <= at < (info.get("seconds") or 0):
+        fail(f"{film} is {info.get('seconds')} s long; --at {at:g} is outside it")
+    w, h = COVER if info["width"] > info["height"] else STORY
+    run_ffmpeg(["-ss", f"{at:.3f}", "-i", film, "-frames:v", "1", "-vf", f"scale={w}:{h}:flags=lanczos", "-q:v", "2", out])
     print(json.dumps(measure(out)))
 
 
@@ -707,10 +823,115 @@ def gate_short(g, spec, outdir, shots, seen, base):
     check_new(g, [f], seen)
 
 
-def gate_film(g, spec, outdir, shots, seen):
+def rgb(value):
+    m = re.fullmatch(r"#?([0-9a-f]{3}|[0-9a-f]{6})(?:[0-9a-f]{2})?", str(value or "").strip(), re.I)
+    if not m:
+        return None
+    h = m.group(1) if len(m.group(1)) == 6 else "".join(c * 2 for c in m.group(1))
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def check_direction(g, spec, brand):
+    """A film is directed for its product: a chosen form, one idea carried through it, and the brand's own look."""
+    d = spec.get("direction") or {}
+    if not d:
+        g.F("own", "direction", "missing: choose the film's form, idea and look for this product first (references/forms.md)")
+        return
+    if d.get("form") not in FILM_FORMS:
+        g.F("own", "direction", f"form {d.get('form')!r} is not one of {FILM_FORMS}")
+    for key, least, what in (("why", 6, "why this product asks for the form, and the form passed over"),
+                             ("idea", 6, "the film's idea in one sentence: the object that opens it, changes and closes it"),
+                             ("carried_by", 1, "that object, in a word or two")):
+        if len(str(d.get(key) or "").split()) < least:
+            g.F("own", "direction", f"'{key}' says {what}")
+    look = d.get("look") or {}
+    grounds = {rgb(c) for c in look.get("grounds") or []} - {None}
+    if len(grounds) < 2:
+        g.F("own", "direction", "look.grounds names the colours the film moves through, two or more, from the brand's palette")
+    if not look.get("from"):
+        g.F("own", "direction", "look.from names the brand's pages the look was read from")
+    accent = rgb(((brand or {}).get("style") or {}).get("accent"))
+    colours = grounds | ({rgb(look.get("accent"))} - {None})
+    if accent and colours and all(math.dist(accent, c) > SAME_COLOUR for c in colours):
+        g.F("own", "direction", f"the film's colours are not the brand's: its accent {brand['style']['accent']} is not in the look")
+    beats = spec.get("beats") or []
+    on = [bool(b.get("carries")) for b in beats]
+    if len(beats) >= 4 and not (on[0] and any(on[-2:]) and sum(on[1:-1]) >= 2):
+        g.F("own", "beats", f"{d.get('carried_by') or 'the object of the idea'} opens the film, comes back twice and closes it: "
+                            "mark `carries` on the beats that show it (the first, two between, one of the last two)")
+
+
+def tallest(mask, w, h):
+    """The height in rows of the tallest connected shape in a mask of w x h booleans."""
+    left, best = bytearray(mask), 0
+    for start in range(w * h):
+        if not left[start]:
+            continue
+        left[start], stack, top, low = 0, [start], h, 0
+        while stack:
+            p = stack.pop()
+            y, x = divmod(p, w)
+            top, low = min(top, y), max(low, y)
+            for ny in range(max(0, y - 1), min(h, y + 2)):
+                for nx in range(max(0, x - 1), min(w, x + 2)):
+                    if left[ny * w + nx]:
+                        left[ny * w + nx] = 0
+                        stack.append(ny * w + nx)
+        best = max(best, low - top + 1)
+    return best
+
+
+def on_ground(raw, w, h):
+    """A small RGB picture's ground, its most common colour, and the height in rows of the tallest shape on it."""
+    px = list(zip(raw[0::3], raw[1::3], raw[2::3]))
+    bins = [(a >> 4, b >> 4, c >> 4) for a, b, c in px]
+    most = max(set(bins), key=bins.count)
+    same = [p for p, b in zip(px, bins) if b == most]
+    ground = tuple(sorted(p[k] for p in same)[len(same) // 2] for k in range(3))
+    return ground, tallest([max(abs(p[k] - ground[k]) for k in range(3)) > 28 for p in px], w, h)
+
+
+def small(path, w, h, at=0.0):
+    """One picture of a film, or an image, as w x h RGB bytes."""
+    seek = ["-ss", f"{at:.3f}"] if at else []  # ffmpeg gives nothing when it seeks in a still image, even to 0
+    r = subprocess.run([ffmpeg(), "-nostdin", "-v", "error", *seek, "-i", path, "-frames:v", "1", "-vf",
+                        f"scale={w}:{h}:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=60)
+    return r.stdout if len(r.stdout) == w * h * 3 else None
+
+
+def check_cover(g, spec, outdir, film):
+    """The cover is what a visitor sees in Product Hunt's gallery until they play the film. Left to YouTube it is any frame,
+    often one between two shots; left to habit it is the logo, which says nothing about the product."""
+    at, cover, start, beat = (spec.get("cover") or {}).get("at"), os.path.join(outdir, "cover.jpg"), 0.0, None
+    if not isinstance(at, (int, float)) or isinstance(at, bool):
+        g.F("seen", "cover", "`cover.at` is the second of the film its cover is taken from")
+        return
+    for b in spec.get("beats") or []:
+        if start <= at < start + float(b.get("seconds") or 0):
+            beat = b
+        start += float(b.get("seconds") or 0)
+    if beat is None or beat.get("job") not in ("product", "feature", "proof") or not str(beat.get("words") or "").strip():
+        g.F("seen", "cover", f"{at:g} s is {'outside the film' if beat is None else 'in a `%s` beat' % beat.get('job')}: take it from a "
+                             "`product`, `feature` or `proof` beat with words, where the product does what the line says")
+    if not os.path.exists(cover):
+        g.F("place", "cover.jpg", f"missing: run `cover film.mp4 cover.jpg --at {at:g}`")
+        return
+    check_size(g, "cover.jpg", measure(cover), COVER)
+    if os.path.getsize(cover) > COVER_MAX_BYTES:
+        g.F("place", "cover.jpg", "over 2 MB, which YouTube refuses")
+    w, h = 96, 54
+    shown, frame = small(cover, w, h), small(film, w, h, at)
+    if shown is None or frame is None or sum(abs(a - b) for a, b in zip(shown, frame)) / len(shown) > 8:
+        g.F("real", "cover.jpg", f"not the film's frame at {at:g} s: run `cover film.mp4 cover.jpg --at {at:g}` again")
+    elif on_ground(shown, w, h)[1] < h / 3:
+        g.F("seen", "cover.jpg", "nothing in it is a third of its height or more, and it is shown small: take a moment with one large thing")
+
+
+def gate_film(g, spec, outdir, shots, seen, brand=None):
     beats = spec.get("beats") or []
     if not beats:
         g.F("complete", "spec", "no beats")
+    check_direction(g, spec, brand)
     for b in beats:
         if b.get("job") not in FILM_JOBS:
             g.F("place", f"beat {b.get('n')}", f"job {b.get('job')!r} is not one of {FILM_JOBS}")
@@ -749,6 +970,7 @@ def gate_film(g, spec, outdir, shots, seen):
             text = f.read().lower()
         if not any(w in text for w in ("music", "sound", "sfx", "audio")):
             g.F("honest", "CREDITS.md", "the film has sound, and the credits name none")
+    check_cover(g, spec, outdir, film)
     if not os.path.exists(vertical):
         g.F("place", "film-9x16.mp4", "missing: run `vertical film.mp4 film-9x16.mp4`")
     else:
@@ -766,6 +988,9 @@ def cmd_check(spec_path, outdir, input_path=None, seen_path=None, claims_path=No
     seen = (load(seen_path).get("assets") or []) if seen_path and os.path.exists(seen_path) else []
     shots, manifest = shots_of(spec, base)
     g = Gates()
+    if seen_path and not os.path.exists(seen_path):
+        g.W("place", "--seen", f"no record of earlier assets at {os.path.abspath(seen_path)}, so nothing was compared. Right for the brand's "
+                               "first asset; otherwise correct the path")
     fn = spec.get("function")
     if spec.get("contract") != 7:
         g.F("complete", "spec", "contract must be 7")
@@ -776,11 +1001,13 @@ def cmd_check(spec_path, outdir, input_path=None, seen_path=None, claims_path=No
         gate_capture(g, spec, outdir, shots, manifest)
     else:
         if not shots:
-            g.F("real", "captures", "no captures manifest: run product-capture first")
+            looked = rel(base, spec.get("captures"))
+            g.F("real", "captures", f"no captures manifest at {looked or '(the spec names none)'}: the path in `captures` is read from the "
+                                    "spec's own folder. Correct it, or run product-capture first")
         {"ph-gallery": lambda: gate_gallery(g, spec, outdir, shots),
          "social-visual": lambda: gate_social(g, spec, outdir, shots, seen),
          "short-video": lambda: gate_short(g, spec, outdir, shots, seen, base),
-         "launch-film": lambda: gate_film(g, spec, outdir, shots, seen)}.get(
+         "launch-film": lambda: gate_film(g, spec, outdir, shots, seen, inp.get("brand"))}.get(
             fn, lambda: g.F("complete", "spec", f"unknown function {fn!r}"))()
         check_words(g, spec, inp.get("launch"))
     if claims_path:
@@ -836,6 +1063,10 @@ def main():
     p.add_argument("seen")
     p.add_argument("files", nargs="+")
     p.add_argument("--used-in", required=True)
+    p = sub.add_parser("cover")
+    p.add_argument("film")
+    p.add_argument("out")
+    p.add_argument("--at", type=float, required=True)
     a = ap.parse_args()
     if a.cmd == "capture":
         cmd_capture(a.spec, a.outdir)
@@ -845,6 +1076,8 @@ def main():
         cmd_assemble(a.spec, a.out)
     elif a.cmd == "vertical":
         cmd_vertical(a.film, a.out)
+    elif a.cmd == "cover":
+        cmd_cover(a.film, a.at, a.out)
     elif a.cmd == "measure":
         print(json.dumps([measure(f) for f in a.files], indent=1))
     elif a.cmd == "check":

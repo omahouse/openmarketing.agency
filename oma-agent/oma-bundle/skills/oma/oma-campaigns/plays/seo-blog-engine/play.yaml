@@ -1,5 +1,5 @@
 id: seo-blog-engine
-version: 18
+version: 19
 name: SEO Blog Engine
 summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
 ideas: [8, 11, 15, 18]
@@ -22,7 +22,7 @@ time_to_signal: Impressions for new pages within 2 to 4 weeks; clicks and signup
 requires:
   - {channel: blog, mode: write, fallback: none, note: "Posting waits for this connection; research, picks and drafts go on without it. The owner's own site, so OMA posts: WordPress (WordPress.com, OMA's WordPress app, or a self-hosted site through an External MCP endpoint), or the site's GitHub repository when the blog is built from files (pull requests). List the blog's tool in the campaign's integrations, connected or not. Never 'you post'."}
   - {channel: search_console, mode: read, fallback: research_only, note: "Clicks, impressions and position by query and page; URL inspection for new pages."}
-  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Sessions and signups by landing page, from the analytics the site already has. When the brand's site was checked and has none, list OMA's own app `umami` in the integrations, connected or not (rules, Counting visits with Umami)."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Sessions and signups by landing page, from the analytics the site already has. When the brand's site was checked and has none, list OMA's own app `umami` in the integrations, connected or not (references/umami.md)."}
 
 roster:
   - role: orchestrator
@@ -79,6 +79,7 @@ jobs:
       - Drafts the owner rejected or skipped since the last review, with their words, saved where the next pick and the next card read them
       - Blocked cards whose blocker its tools can verify now, such as a founder answer that arrived or a page the researcher could not read
       - Messages from the technical campaign, and technical faults the team noticed since the last review, sent to it as one message
+      - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 30
   - id: item-watch
     owner: researcher

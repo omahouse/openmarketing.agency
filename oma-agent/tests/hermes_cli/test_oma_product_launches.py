@@ -2,6 +2,8 @@
 
 from datetime import UTC, datetime
 import json
+from pathlib import Path
+import re
 
 import httpx2
 import pytest
@@ -11,7 +13,7 @@ from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.kanban_db_dispatch import dispatch_once
 from hermes_cli.oma_campaigns import (
-    connection_state, directory_ledger, directory_listings, launch_catalog, launches, publications,
+    connection_state, directory_ledger, directory_listings, launch_catalog, launch_film, launches, publications,
 )
 from hermes_cli.oma_campaigns.directory_provider import DirectoryProviderError
 from hermes_cli.oma_campaigns.directory_web import load_catalog, web_directory
@@ -248,9 +250,9 @@ def test_a_product_hunt_page_reaches_approvals_only_when_it_is_whole(launch_camp
                                       publication_id=saved["id"], revision=2)
 
 
-def test_a_page_waits_for_a_film_another_campaign_posts(launch_campaign, monkeypatch):
-    """The brand's social campaign may post the launch film on YouTube: a campaign that made the film waits for its
-    link even without a YouTube channel of its own, until the person chooses to launch without it."""
+def test_a_page_waits_for_the_film_the_campaign_made(launch_campaign, monkeypatch):
+    """A campaign that made the film waits for its link even before YouTube is connected, until the person chooses to
+    launch without it."""
     from hermes_cli.oma_campaigns import launch_producthunt
     from hermes_cli.oma_workspace.previews import previews_root
 
@@ -271,6 +273,179 @@ def test_a_page_waits_for_a_film_another_campaign_posts(launch_campaign, monkeyp
     again = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", {**no_film, "without_video": True}),
                                           publication_id=saved["id"], revision=1)
     assert again["status"] == "pending_approval"
+
+
+@pytest.fixture
+def film_campaign(launch_campaign, monkeypatch):
+    """A launch campaign with YouTube connected, whose video maker has published the film with its cover and credits."""
+    from hermes_cli.oma_campaigns import launch_producthunt
+    from hermes_cli.oma_workspace import previews
+
+    def down(tool, arguments):
+        raise OSError("offline")
+
+    monkeypatch.setattr(launch_producthunt, "ProductHuntProvider", lambda home: ProductHuntProvider(home, call=down))
+    home, path = launch_campaign
+    _connect(path, "gmail", "youtube")
+    out = home / "film-out"
+    out.mkdir()
+    for name, content in (("film.mp4", b"the film"), ("film-9x16.mp4", b"its vertical cut"), ("cover.jpg", b"\xff\xd8\xff\xe0"),
+                          ("CREDITS.md", b"## Music\n\n\"Digital Lemonade\" by Kevin MacLeod, CC BY 4.0\n")):
+        (out / name).write_bytes(content)
+    previews.publish("demo", "launch-film", out, title="Launch film", entry="film.mp4", home=home)
+    return home, path
+
+
+def _connect(path, *platforms):
+    binding = {"source": "composio", "integrations": list(platforms)}
+    config = {**read_mapping(path), "integrations": list(platforms), "integration_connections": {"composio": binding}}
+    config.pop(connection_state.APPLIED, None)
+    atomic_config_write(path, {**config, connection_state.APPLIED: connection_state.route_digest(config)})
+
+
+def _upload(**content):
+    """The film's upload exactly as the launch guide shows writers, due now."""
+    guide = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns/references/product-launches.md"
+    shown = re.search(r"### Product Hunt launch film\n.*?```json\n(.*?)\n```", guide.read_text(encoding="utf-8"), re.DOTALL)
+    assert shown is not None
+    draft = json.loads(shown.group(1))
+    return {**draft, "content": {**draft["content"], **content}, "scheduled_at": publications._now()}
+
+
+def _page_without_film(**fields):
+    return _launch("product-hunt", {**{key: value for key, value in HUNT.items() if key != "video_url"}, **fields})
+
+
+def _send(home, upload, result):
+    """The owner approves the film's upload, and the publisher records what YouTube answered."""
+    publication_id, _body = _approve(home, upload)
+    token = publications.claim_publication(home, "demo", PUBLISHER, publication_id, 1)["claim_token"]
+    return publication_id, token, publications.finish_publication(home, "demo", PUBLISHER, publication_id, 1, token, result)
+
+
+def _saved(home, publication_id):
+    page = publications.get_publication(home, "demo", AUTHOR, publication_id)
+    return page["status"], json.loads(page["content"]["text"]).get("video_url")
+
+
+FILM_OUT = {"provider_id": "dQw4w9WgXcQ", "url": "https://youtu.be/dQw4w9WgXcQ"}
+FILM_LINK = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+
+def test_the_film_goes_to_youtube_and_its_link_into_the_waiting_page(film_campaign, monkeypatch):
+    """Product Hunt plays a film only from its YouTube link. The page waits for it out of Approvals; once the owner approved
+    the film and it is on YouTube, OMA puts the link in and the whole page comes to Approvals, with no agent in between."""
+    home, _ = film_campaign
+    page = publications.save_publication(home, "demo", AUTHOR, _page_without_film())
+    assert page["status"] == "draft" and "OMA puts it in by itself" in page["warnings"][-1]
+    # Days may pass before the film is out: the time the page was saved with no longer matters.
+    now = publications._now
+    monkeypatch.setattr(publications, "_now", lambda: datetime.fromisoformat(now()).replace(year=2100).isoformat())
+    film, token, finished = _send(home, _upload(), FILM_OUT)
+    assert finished["status"] == "published"
+    assert finished["launch_page"] == {"id": page["id"], "revision": 2, "status": "pending_approval"}
+    assert _saved(home, page["id"]) == ("pending_approval", FILM_LINK)
+    # The same receipt recorded twice changes nothing more.
+    again = publications.finish_publication(home, "demo", PUBLISHER, film, 1, token, FILM_OUT)
+    assert again["status"] == "published" and "launch_page" not in again
+    assert publications.get_publication(home, "demo", AUTHOR, page["id"])["revision"] == 2
+
+
+def test_the_films_card_sets_its_cover_before_the_receipt_hands_the_link_over(film_campaign):
+    """Product Hunt keeps a copy of the video's picture from the moment it gets the link."""
+    home, _ = film_campaign
+    publication_id, body = _approve(home, _upload())
+    steps = [f"media upload {publication_id} 1 --files", "YOUTUBE_UPLOAD_VIDEO", "YOUTUBE_UPDATE_THUMBNAIL", "read the video back",
+             "Only then record the receipt", f"publications finish {publication_id} 1"]
+    places = [body.index(step) for step in steps]
+    assert places == sorted(places)
+    # Any other video is delivered as before.
+    other = _upload(title="A second video", text="Another story for the channel.", media=[
+        {"asset_id": "clip", "kind": "video", "alt_text": "A clip.", "url": "https://cdn.example/clip.mp4"}])
+    assert "the launch film" not in _approve(home, other)[1]
+
+
+def test_a_page_saved_after_the_film_went_out_gets_its_link(film_campaign):
+    home, _ = film_campaign
+    assert "launch_page" not in _send(home, _upload(), FILM_OUT)[2]
+    page = publications.save_publication(home, "demo", AUTHOR, _page_without_film(gallery_urls=[]))
+    assert _saved(home, page["id"]) == ("draft", FILM_LINK)  # it still lacks its gallery
+    page = publications.save_publication(home, "demo", AUTHOR, _page_without_film(), publication_id=page["id"], revision=1)
+    assert _saved(home, page["id"]) == ("pending_approval", FILM_LINK)
+
+
+def test_a_page_keeps_the_choice_its_person_made_about_the_film(film_campaign):
+    """A page that goes without the film, or that has the link of a video the maker uploaded, is left as it is."""
+    home, _ = film_campaign
+    _send(home, _upload(), FILM_OUT)
+    without = publications.save_publication(home, "demo", AUTHOR, _page_without_film(without_video=True))
+    assert _saved(home, without["id"]) == ("pending_approval", None)
+    theirs = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
+    publications.save_publication(home, "demo", AUTHOR, _page_without_film(video_url=theirs), publication_id=without["id"], revision=1)
+    assert _saved(home, without["id"]) == ("pending_approval", theirs)
+
+
+def test_a_film_youtube_refused_leaves_the_page_waiting(film_campaign):
+    home, _ = film_campaign
+    page = publications.save_publication(home, "demo", AUTHOR, _page_without_film())
+    _film, _token, refused = _send(home, _upload(), {"error": "YouTube couldn't process the film.", "next_step": "revise"})
+    assert refused["status"] == "failed" and "launch_page" not in refused
+    assert _saved(home, page["id"]) == ("draft", None)
+
+
+def test_the_films_upload_needs_its_cover_and_the_credit_its_music_asks_for(film_campaign):
+    """Product Hunt shows the cover until someone plays the film, and a Creative Commons track is only free with its credit."""
+    home, _ = film_campaign
+    media = _upload()["content"]["media"]
+    with pytest.raises(publications.PublicationError) as refused:
+        publications.save_publication(home, "demo", AUTHOR, _upload(media=media[:1], text="Demo turns changelogs into release notes."))
+    assert refused.value.status == 422
+    assert '"role": "cover"' in str(refused.value) and '"file": "cover.jpg"' in str(refused.value)
+    assert "Creative Commons Attribution" in str(refused.value)
+    named = _upload(text="Demo turns changelogs into release notes.\n\nMusic: Digital Lemonade by Kevin MacLeod, CC BY 4.0")
+    saved = publications.save_publication(home, "demo", AUTHOR, named)
+    assert saved["status"] == "pending_approval"
+    # The owner may word it their way in Approvals, and the credit stays.
+    with pytest.raises(publications.PublicationError, match="Creative Commons Attribution"):
+        publications.edit_publication(home, "demo", saved["id"], 1, "operator", "Release notes people read.", "Demo")
+    edited = publications.edit_publication(home, "demo", saved["id"], 1, "operator",
+                                           "Release notes people read.\n\nMusic: Digital Lemonade, Kevin MacLeod (CC BY 4.0)", "Demo")
+    assert edited["revision"] == 2 and edited["status"] == "pending_approval"
+
+
+def test_the_films_upload_waits_in_approvals_for_youtube_to_be_connected(film_campaign):
+    """No card asks for the connection: the upload's own Approve button leads there."""
+    home, path = film_campaign
+    _connect(path, "gmail")
+    saved = publications.save_publication(home, "demo", AUTHOR, _upload())
+    assert saved["status"] == "pending_approval"
+    with pytest.raises(publications.PublicationError, match="YouTube isn't connected"):
+        publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=saved["schedule_version"])
+    _connect(path, "gmail", "youtube")
+    assert publications.approve_publication(home, "demo", saved["id"], 1, "operator",
+                                            schedule_version=saved["schedule_version"])["status"] == "approved"
+
+
+def test_only_the_wide_film_is_the_launch_film(film_campaign):
+    """The vertical cut is for the social campaigns. Its link never lands in the page, whoever uploads it."""
+    media = _upload()["content"]["media"]
+    upright = {**media[0], "preview": {**media[0]["preview"], "file": "film-9x16.mp4"}}
+    assert launch_film.film_item(_upload()) == media[0]
+    assert launch_film.film_item(_upload(media=[upright, media[1]])) is None
+    assert launch_film.film_item({**_upload(), "platform": "instagram"}) is None
+
+
+@pytest.mark.parametrize("result, link", [
+    ({"provider_id": "dQw4w9WgXcQ"}, FILM_LINK),
+    ({"provider_id": "video dQw4w9WgXcQ", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3s"}, FILM_LINK),
+    ({"provider_id": "x", "url": "https://youtu.be/dQw4w9WgXcQ?si=a"}, FILM_LINK),
+    ({"provider_id": "x", "url": "https://www.youtube.com/shorts/dQw4w9WgXcQ"}, FILM_LINK),
+    ({"provider_id": "x", "url": "https://studio.youtube.com/"}, None),
+    ({"error": "refused"}, None),
+    (None, None),
+])
+def test_a_receipt_becomes_the_full_watch_link(result, link):
+    assert launch_film.watch_link(result) == link
 
 
 def test_a_page_waits_for_a_film_still_being_made(launch_campaign, monkeypatch, bundle):

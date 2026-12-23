@@ -25,10 +25,31 @@ function draft(id: string, platform: string, text: string, extra: Partial<Campai
 test("a listing written as labelled lines changes one line's answer and keeps every other line as written", () => {
   const text = "Name: Driftwood\nWebsite: https://driftwood.studio\nDescription: Linen shirts\nmade to last.\n\nThanks!";
   assert.deepEqual(labelledFields(text)?.map(({ label }) => label), ["Name", "Website", "Description"]);
+  // The paragraph after the blank line is part of the description, as its field shows it, so a new description replaces it.
+  assert.equal(labelledFields(text)?.[2].value, "Linen shirts made to last.\n\nThanks!");
   assert.equal(withLabelledValue(text, 2, "One linen shirt, made well."),
-    "Name: Driftwood\nWebsite: https://driftwood.studio\nDescription: One linen shirt, made well.\n\nThanks!");
+    "Name: Driftwood\nWebsite: https://driftwood.studio\nDescription: One linen shirt, made well.");
   assert.equal(withLabelledValue(text, 0, "Driftwood Studio"), text.replace("Name: Driftwood", "Name: Driftwood Studio"));
   assert.equal(labelledFields(JSON.stringify({ name: "x", website: "y" })), null);
+});
+
+test("a listing saved with CRLF line breaks still reads as its fields, and changing one keeps its paragraphs once each", () => {
+  const about = "Public ad libraries show what a brand says.\n\nIt then gathers those ads, and tags each: hook and offer.\n\nTwo tools need no account.";
+  const text = `Project URL: https://useadlume.website/\nName: Adlume\nTagline: Ad research for marketers\nAbout: ${about}\nCategories: Marketing, AI`;
+  const crlf = text.replace(/\n/g, "\r\n");
+  assert.deepEqual(labelledFields(crlf)?.map(({ label }) => label), ["Project URL", "Name", "Tagline", "About", "Categories"]);
+  assert.equal(labelledFields(crlf)?.[3].value, about);
+  // A change to the tagline leaves the about as it was, and the copy keeps plain line breaks.
+  const tagline = withLabelledValue(crlf, 2, "Ad research for marketing teams");
+  assert.equal(tagline, text.replace("for marketers", "for marketing teams"));
+  // A change to the about replaces every paragraph of the old one: none is left behind to show twice.
+  const edited = withLabelledValue(text, 3, `${about}\n\nMore.`);
+  assert.equal(labelledFields(edited)?.[3].value, `${about}\n\nMore.`);
+  assert.equal(edited.split("Two tools need no account.").length, 2);
+  assert.match(edited, /\nCategories: Marketing, AI$/);
+  // A paragraph that would read as a label of its own stays with the answer it belongs to.
+  assert.deepEqual(labelledFields(withLabelledValue(text, 3, "One.\n\nNote: two."))?.map(({ label }) => label),
+    ["Project URL", "Name", "Tagline", "About", "Categories"]);
 });
 
 test("a launch's fields keep their spaces while typed and are trimmed when saved, leaving fields it doesn't show alone", () => {

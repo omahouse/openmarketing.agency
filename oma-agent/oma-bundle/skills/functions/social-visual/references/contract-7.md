@@ -57,6 +57,7 @@ for every agent command) and `ffmpeg`; never an installed browser.
 | `render SPEC.json OUTDIR` | Gallery slides and thumbnail, or social cards, as PNG; refuses text that does not fit |
 | `assemble SPEC.json OUT.mp4` | A 9:16 short video from cards and clips, H.264, 30 fps, with `cover.jpg` |
 | `vertical FILM.mp4 OUT.mp4` | The 9:16 cut of a 16:9 film |
+| `cover FILM.mp4 OUT.jpg --at SECONDS` | A film's cover, one of its own frames: 1280 x 720, the size of a YouTube thumbnail |
 | `measure FILE…` | Size, duration, codec, frame rate and fingerprint of each file, as JSON |
 | `check SPEC.json OUTDIR [--input INPUT.json] [--seen SEEN.json] [--claims VERDICT.json]` | The gates |
 | `pack SPEC.json INPUT.json` | The claim check's pack for the words on screen |
@@ -69,6 +70,8 @@ for every agent command) and `ffmpeg`; never an installed browser.
 | Real | A capture id not in the manifest; a capture of another site; a blank or near-blank screen; a capture not checked for personal data (`pii_checked`); a slide or beat with no capture where the function needs one |
 | Fits the place | Wrong pixel size, count, duration, codec, frame rate or file size for the place it goes; text that runs out of its box |
 | New | A file whose fingerprint matches an asset the campaign already used (`--seen`), or another file of the same set |
+| Its own | `launch-film` only: no `direction` (form, why, idea, look), a look without the brand's accent, or a film its idea does not run through |
+| Seen | `launch-film` only: a cover that isn't the film's own frame, comes from the opening or the end card, or shows nothing large |
 | Honest | Words on screen with a vote ask, a rank promise or "live" before launch; audio without a licence |
 | True | A claim the claim check marks `unsupported` |
 

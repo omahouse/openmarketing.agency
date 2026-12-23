@@ -11,6 +11,7 @@ import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ImageIcon, Play, Triangle, X } from "lucide-react";
 
 import { launchFormFields, youtubeId } from "@/components/launch-preview";
+import { useListingLogo } from "@/components/native/pages";
 import { Words, type DraftEdit, type Item, type WordsTools } from "@/components/native/parts";
 import { platformName } from "@/lib/publication-labels";
 import { labelledFields, listingCard, withLabelledValue, type ListingFact } from "@/lib/listing-card";
@@ -106,11 +107,14 @@ function Chips({ field, value, set }: { field: EditField; value: string; set: Fi
   </ul>;
 }
 
-/** The product's logo: the picture its form hands over, or its first letter. */
-function Logo({ src, name }: { src?: string; name: string }) {
-  return <span className="sc-logo" data-picture={src ? "" : undefined} aria-hidden="true">
+/** The listing's logo tile: the form's own picture (`src`), else the listing's or the brand's logo, else the name's
+ * first letter. */
+function Logo({ src, name, item }: { src?: string; name: string; item: Item }) {
+  const logo = useListingLogo(item);
+  const shown = src ?? logo;
+  return <span className="sc-logo" data-picture={shown ? "" : undefined} data-mark={!src && logo ? "" : undefined} aria-hidden="true">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    {src ? <img src={src} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase() || <ImageIcon size={20} />}
+    {shown ? <img src={shown} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase() || <ImageIcon size={20} />}
   </span>;
 }
 
@@ -148,7 +152,7 @@ function Listing({ item, text, fields, values, set, edit }: FieldProps & { item:
   const rest = fields.filter((field) => field.key !== nameKey && !isPicture(field));
   return <article className="sc" aria-label={`${item.kind === "product-launch" ? "Launch" : "Listing"} on ${platformName(item.platform)}`}>
     <header className="sc-head">
-      <Logo src={logo ? httpsImage(values[logo.key]) : undefined} name={name} />
+      <Logo src={logo ? httpsImage(values[logo.key]) : undefined} name={name} item={item} />
       <div className="sc-name-block">
         <Words className="sc-name" single value={name} edit={edit(nameKey)} label="the name" show={(words) => words} placeholder="Add the name" />
         {site && <span className="sc-site">{site}</span>}
@@ -178,7 +182,7 @@ function ProductHunt({ item, text, fields, values, set, edit }: FieldProps & { i
   const topics = byKey("topics");
   return <article className="sc sc-ph" aria-label="Product Hunt launch page, as it will look">
     <header className="sc-ph-head">
-      <Logo src={values.thumbnail_url ? httpsImage(values.thumbnail_url) : undefined} name={name} />
+      <Logo src={values.thumbnail_url ? httpsImage(values.thumbnail_url) : undefined} name={name} item={item} />
       <div className="sc-name-block">
         <Words className="sc-name" single value={name} edit={edit(nameKey)} label="the name" show={(words) => words} placeholder="Add the name" />
         {own("tagline", "sc-tagline", true)}
@@ -228,7 +232,7 @@ function LabelledListing({ item, title, text, lines, onChange, tools, focus }: {
     placeholder={`Add the ${field.label.toLowerCase()}`} />;
   return <article className="sc" aria-label={`Listing on ${platformName(item.platform)}`}>
     <header className="sc-head">
-      <Logo name={named?.value || title || card?.name || ""} />
+      <Logo name={named?.value || title || card?.name || ""} item={item} />
       <div className="sc-name-block">
         {named ? words(named, "sc-name", true)
           : <Words className="sc-name" single field="title" value={title} label="the name" show={(value) => value} placeholder="Add the name"
@@ -250,7 +254,7 @@ function PlainSubmission({ item, title, text, onChange, tools, focus }: {
   const site = item.target?.url;
   return <article className="sc" aria-label={`Preview on ${platformName(item.platform)}`}>
     <header className="sc-head">
-      <Logo name={title} />
+      <Logo name={title} item={item} />
       <div className="sc-name-block">
         <Words className="sc-name" single field="title" value={title} label="the name" show={(words) => words} placeholder="Add the name"
           edit={{ setText: (value) => onChange({ title, text: value }), setTitle: (value) => onChange({ title: value, text }), tools, focus }} />

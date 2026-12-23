@@ -21,7 +21,9 @@ from agent.runtime_scope import bind_profile_scope
 from hermes_constants import get_hermes_home
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing, write_txn
-from hermes_cli.oma_campaigns import account_choice, directory_ledger, platform_rules, product_analytics, reply_targets
+from hermes_cli.oma_campaigns import (
+    account_choice, directory_ledger, launch_film, platform_rules, product_analytics, reply_targets,
+)
 from hermes_cli.oma_campaigns.directory_catalog import directory_names, get_directory, has_captcha
 from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
 from hermes_cli.oma_campaigns.launch_catalog import (
@@ -725,9 +727,9 @@ def review_pending_publication(home: Path, campaign_id: str, publication_id: str
 
 def _page_waits_for(home: Path, campaign_id: str, draft: dict, config: dict) -> list[str]:
     """What a Product Hunt launch page still lacks before the owner can review it whole (launch_producthunt). The
-    page waits for the film's link when the campaign posts on YouTube itself, has a video maker making the film, or
-    has made a launch film, which another campaign (the brand's social team) or the person may post. The page often
-    finishes before the film, so the film's preview existing is not enough to know one is coming. In a campaign of the
+    page waits for the film's link when the campaign posts on YouTube, has a video maker making the film, or has made
+    a launch film. The page often finishes before the film, so the film's preview existing is not enough to know one is
+    coming; OMA puts the link in itself once the film's upload has gone out (launch_film). In a campaign of the
     Product Hunt play it also waits for the launch day its plan chose."""
     if draft.get("kind") != LAUNCH_KIND or draft.get("platform") != "product-hunt":
         return []
@@ -905,6 +907,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
     draft = account_choice.known_picture(directory, draft)
+    draft = launch_film.with_film(directory, draft)
     item_id = publication_id if publication_id is not None else uuid4().hex
     if isinstance(draft, dict) and "content" in draft:
         draft = {**draft, "content": _with_own_id(draft["content"], item_id)}
@@ -920,6 +923,8 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         raise PublicationError(422, _NO_DESTINATION)
     from .media import check_draft_media  # media imports this module, so it is resolved at call time
     check_draft_media(home, campaign_id, draft, publication_id=publication_id)
+    if faults := launch_film.upload_faults(home, campaign_id, draft):
+        raise PublicationError(422, " ".join(faults))
     if publication_id is None and draft["kind"] == LISTING_KIND:
         _check_new_listing(home, campaign_id, config, draft["platform"])
     if publication_id is None and draft["kind"] == LAUNCH_KIND:
@@ -935,7 +940,7 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
     if waits:
         warnings = [*warnings, f"Saved, but not in Approvals yet: the launch page still needs {_listed(waits)}. "
                                "Save a new revision of this publication once they are in; that revision goes to "
-                               "Approvals."]
+                               "Approvals." + (launch_film.LINK_COMES if launch_film.VIDEO_LINK in waits else "")]
     at = _now()
     with connect_campaign_data(directory, write=True) as conn:
         row = _row(conn, item_id) if publication_id is not None else None
@@ -1195,6 +1200,8 @@ def edit_publication(home: Path, campaign_id: str, publication_id: str, revision
             from .launch_producthunt import check_topics
 
             check_topics(home, draft["content"].get("text", ""), draft["target"]["url"])
+        if faults := launch_film.upload_faults(home, campaign_id, draft):
+            raise PublicationError(422, " ".join(faults))
     except PublicationError:
         raise
     except ValueError as error:
@@ -1484,7 +1491,8 @@ def _enqueue(home: Path, directory: Path, config: dict, publication_id: str, rev
                 body=_task_body(publication_id, revision, directory_listing=directory_listing, web_listing=web_listing,
                                 launch_platform=launch, listing_platform=view["platform"],
                                 captcha=config.get("captcha_directories", "ask"), badges=badge_route(config),
-                                pull_request=view["kind"] == PULL_REQUEST_KIND),
+                                pull_request=view["kind"] == PULL_REQUEST_KIND,
+                                film_upload=launch_film.film_item(view) is not None),
                 user_summary=summary,
                 idempotency_key=f"oma-publication:{publication_id}:{revision}",
                 publication_hold=_waiting(_schedule(row)),
@@ -1749,8 +1757,11 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
         view = replayed or _view(_row(conn, publication_id))
     # An open pull request asks the person to merge it; idempotent on a replayed receipt.
     _try_ask_to_merge(home, config, view)
+    # The launch film is on YouTube: the launch page that waits for its link gets it, and goes to Approvals once whole.
+    page = launch_film.finish_page(home, campaign_id, view)
+    launch_page = {"launch_page": page} if page else {}
     if replayed:
-        return _with_block_card(replayed)
+        return {**_with_block_card(replayed), **launch_page}
     if result.get("next_step") in SKIP_STEPS and view.get("kind") == "directory-listing":
         from .directory_existing import ExistingListingError, skip
 
@@ -1759,7 +1770,7 @@ def finish_publication(home: Path, campaign_id: str, agent_id: str, publication_
                  how="publisher")
         except ExistingListingError:
             pass
-    return _with_block_card(product_analytics.publication_finished(home, view))
+    return {**_with_block_card(product_analytics.publication_finished(home, view)), **launch_page}
 
 
 def _check_first_comment(draft: dict, result: dict) -> None:

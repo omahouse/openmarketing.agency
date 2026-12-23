@@ -13,7 +13,7 @@ image sources, LinkedIn ``document_url``):
   ``file`` (``{name, mimetype, s3key}``, for Instagram ``image_file`` / ``video_file`` and Facebook ``photo`` /
   ``video``), and ``url`` is a direct signed link valid for about an hour.
 - ``--files`` has Composio host it in either case, for tools that take only a file reference (LinkedIn ``images``,
-  X ``TWITTER_UPLOAD_MEDIA``); ``url`` stays the Console's permanent link where there is one.
+  X ``TWITTER_UPLOAD_MEDIA``, YouTube ``videoFilePath``); ``url`` stays the Console's permanent link where there is one.
 
 A document post's page pictures (``role: page``) are the owner's preview of the document's pages: ``upload`` leaves
 them out, and ``--pages`` gives only them, in page order, for when the platform refuses the document.

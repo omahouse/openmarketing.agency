@@ -641,7 +641,7 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
 
 /* A directory listing. */
 .np-listing-card { display: flex; align-items: center; gap: 12px; padding: 16px 18px 6px; }
-.np-listing-logo { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg, #2e5262, #0a2530);
+.np-listing-logo { display: grid; flex: none; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: 12px; background: linear-gradient(135deg, #2e5262, #0a2530);
   color: #fff; font-family: var(--ds-display, system-ui); font-size: 22px; font-weight: 800; }
 .np-listing-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .np-listing-copy strong { font-size: 17px; }

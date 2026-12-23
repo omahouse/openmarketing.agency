@@ -2,7 +2,7 @@
 catalog_version: 1
 plays:
   - id: buying-intent-listening
-    version: 15
+    version: 16
     name: Buying-Intent Listening
     summary: For any kind of business, find people who ask for a product or service like this one on Hacker News, Reddit, X, Threads, Stack Exchange and public Facebook groups while the thread is young, and write the answer. On Reddit OMA posts it from the connected account as the campaign's approval mode allows; on the other sites the owner posts it from their own account ("you post"). It first researches the communities where this business's buyers ask; the business type's profile and that research set which sites, how often and how many answers, and a recalibration on day 14, then every 30 days, adjusts them. The answer comes first; it names the product in passing only where the community allows it, without saying it is the owner's, and helps without the product where it does not.
     product_types:
@@ -32,7 +32,7 @@ plays:
     api_posts_only: []
     path: plays/buying-intent-listening/play.yaml
   - id: directory-listings
-    version: 3
+    version: 4
     name: Public Directory Listings
     summary: List the product on every free public directory that fits it, highest Domain Rating first, with nothing for the owner to do but approve. OMA finds where the product is already listed, builds the shortlist from the catalog and a web search, writes one checked copy deck and then each directory's own form from it in different words, makes the logo, cover and screenshot kit from real captures, keeps one account per directory on the brand's inbox, clears confirmations, codes and CAPTCHAs itself, submits five listings on the first day and three a day after, corrects existing listings, and checks every week that each listing is live and links to the product.
     product_types:
@@ -77,9 +77,9 @@ plays:
     api_posts_only: []
     path: plays/founder-posts/play.yaml
   - id: product-hunt-launch
-    version: 22
+    version: 24
     name: Product Hunt Launch
-    summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. This campaign has no social tools, so it finds the brand's running social campaigns and asks them, by campaign messages, to post about the launch at its times in their own words and, when one has YouTube connected, to upload the film.
+    summary: Launch the product on Product Hunt as a campaign of its own, aimed at being featured. A week plan sized by the maker's account and the brand's measured reach; a complete page, gallery and launch film made from real captures with pinned functions; the maker's first comment drafted for them to edit; a launch email to the brand's opted-in list; a finished reply for every comment and a finished comment for each day's picks, which the maker reads and posts; and a fallback when the launch isn't featured. The film goes on the brand's YouTube channel after the owner approves it, because Product Hunt plays a film only from its YouTube link, and that link goes into the page by itself. This campaign posts nothing else on social media. It finds the brand's running social campaigns and asks them, by campaign messages, to post about the launch at its times in their own words.
     product_types:
       - saas
       - devtool
@@ -93,6 +93,7 @@ plays:
     horizon: 5w
     core_channels:
       - product_hunt
+      - youtube
     optional_channels:
       - github
       - newsletter
@@ -101,7 +102,7 @@ plays:
     api_posts_only: []
     path: plays/product-hunt-launch/play.yaml
   - id: product-social
-    version: 4
+    version: 5
     name: Product Social on Instagram, TikTok and YouTube
     summary: For a brand that sells a physical product, make Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images from the brand's own product photos. Every video starts from a finished script, moves, has licensed music and passes a check before it is saved for approval. Answer the comments, send orders, sizing and refunds to private support, and change the mix by what people watch and save.
     product_types:
@@ -125,7 +126,7 @@ plays:
     api_posts_only: []
     path: plays/product-social/play.yaml
   - id: seo-blog-engine
-    version: 18
+    version: 19
     name: SEO Blog Engine
     summary: Pick the one next blog job from search data, buyer questions and the facts OMA finds; write it with the pinned functions (a new article, a fair comparison or a refresh); publish it through OMA under the campaign's approval mode; keep every published fact true; and count non-brand clicks and signups from the articles.
     product_types:
@@ -170,7 +171,7 @@ plays:
     api_posts_only: []
     path: plays/technical-seo-sweep/play.yaml
   - id: tutorials
-    version: 3
+    version: 4
     name: Product Tutorials
     summary: Find the tasks that users ask how to do, record a narrated tutorial of the real product for each task with the pinned functions, cut it into the shape each channel needs (16:9, 9:16, slides, a written guide), publish under the campaign's OMA approval mode, record it again when the product's screens change, and count watch time, signups and activation from the tutorials.
     product_types:

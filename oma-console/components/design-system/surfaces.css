@@ -68,6 +68,32 @@ fieldset.ds-section:disabled { opacity: 0.85; }
 }
 .ds-done-line > svg { flex: none; color: var(--ds-live); }
 .ds-done-line > :is(a, button):last-child { margin-left: auto; color: var(--ds-good); white-space: nowrap; }
+/* A notice: a white card that drops in to say what just happened ("Edit saved", "Copied"), with its icon on a green
+   tile. Each place sets only where it sits and how long it stays. */
+.ds-notice {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 14px 8px 8px;
+  border-radius: 14px;
+  background: var(--ds-paper);
+  box-shadow: var(--harbor-card-shadow), 0 12px 28px -10px rgba(10, 37, 48, 0.18);
+  color: var(--ds-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.ds-notice > svg {
+  flex: none;
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 9px;
+  background: var(--ds-good-wash);
+  color: var(--ds-good);
+}
+.ds-notice :is(p, small) { margin: 0; color: var(--ds-muted); font-size: 12px; font-weight: 500; line-height: 16px; }
 /* A tip: a lemon note that explains something once, with a way to close it. */
 .ds-tip {
   display: grid;

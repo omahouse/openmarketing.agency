@@ -610,7 +610,8 @@ export function HermesChat({
           </>}
           {side.expandHref && <Link className="chat-side-button" href={side.expandHref} aria-label="Expand chat" title="Open the chat on its own page">
             <OmaIcon name="expand" /></Link>}
-          {side.close && <button type="button" className="chat-side-button" aria-label={listing ? "Close chat history" : "Close chat"}
+          {/* Closing the history list stays, even where the chat itself can't be closed, such as beside a draft's editor. */}
+          {(side.close || (side.mode === "panel" && listing)) && <button type="button" className="chat-side-button" aria-label={listing ? "Close chat history" : "Close chat"}
             title={listing ? "Close chat history" : "Close chat"} onClick={() => listing ? setListing(false) : side.close?.()}>
             <OmaIcon name="close" /></button>}
         </span>
