@@ -12,6 +12,7 @@ from time import time
 from urllib.parse import urlsplit
 
 from . import connection_state, directory_ledger as ledger, publications
+from .directory_catalog import directory_names
 from .directory_provider import DirectoryProviderError
 from .directory_routes import DIRECTORY_ROUTES
 from .launch_catalog import SUBMISSION_KINDS, check_platform, submission_label
@@ -103,19 +104,43 @@ def _check_brand(home: Path, host: str) -> None:
         raise ValueError("The product hostname must match the verified site in the workspace brand.")
 
 
+def _route_tools(platform: str) -> tuple[tuple[str, ...], str]:
+    """The Composio toolkits a direct route needs, and their names for a person."""
+    if platform == _PLATFORM:
+        return (_PLATFORM, "gmail"), "Toolfound MCP and Gmail"
+    toolkits = DIRECTORY_ROUTES[platform].toolkits
+    # A route with an empty tuple confirms its own connection, such as Product Hunt's OAuth sign-in.
+    return ("gmail",) if toolkits is None else toolkits, "Gmail"
+
+
+def _connected(config: dict, toolkits: tuple[str, ...]) -> bool:
+    effective = connection_state.effective_sources(config)
+    return all(effective.get(toolkit) == "composio" for toolkit in toolkits)
+
+
 def _check_tools(home: Path, config: dict, publisher: str, platform: str) -> None:
     path = _member(_member(_member(_member(home, "oma"), "agents"), publisher), "config.yaml")
     record = read_mapping(path)
-    effective = connection_state.effective_sources(connection_state._role_connections(config, record))
-    required = (_PLATFORM, "gmail") if platform == _PLATFORM else ("gmail",)
-    if DIRECTORY_ROUTES[platform].toolkits is not None:
-        required = DIRECTORY_ROUTES[platform].toolkits
-        if not required:
-            # The route confirms its own connection, such as Product Hunt's OAuth sign-in.
-            return
-    if not connection_state.routing_applied(config) or any(effective.get(toolkit) != "composio" for toolkit in required):
-        names = "Toolfound MCP and Gmail" if platform == _PLATFORM else "Gmail"
+    required, names = _route_tools(platform)
+    if required and not (connection_state.routing_applied(config)
+                         and _connected(connection_state._role_connections(config, record), required)):
         raise ValueError(f"Connect and sync {names} through Composio for the publisher.")
+
+
+def route_problem(config: dict, platform: str) -> str | None:
+    """What to do with a new draft for a direct route the campaign can't use, or None. The route signs in and confirms
+    through Gmail in Composio only, and an IMAP inbox is enough for the same directory filled in the browser. It is
+    said before the draft is saved, because the owner's approval would not make the route work."""
+    required, names = _route_tools(platform)
+    if _connected(config, required):
+        return None
+    instead = next((name for name in directory_names(platform) if name not in DIRECTORY_ROUTES), None)
+    return (f"{DIRECTORY_ROUTES[platform].name}'s direct route needs {names} connected through Composio, and this "
+            "campaign doesn't have it. " + (
+                f"Save the draft with platform {instead}: the publisher then fills the directory's own form in the "
+                "browser and confirms it from the listing inbox." if instead else
+                f"It has no other route: record `directory-existing skip {platform} --reason not_a_fit --detail "
+                f"\"needs {names} through Composio\"` and go on with the next directory."))
 
 
 def _public(attempt: dict) -> dict:

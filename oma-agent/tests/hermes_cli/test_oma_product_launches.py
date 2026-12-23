@@ -292,6 +292,34 @@ def test_a_page_waits_for_a_film_still_being_made(launch_campaign, monkeypatch, 
     assert "the video's YouTube link" in saved["warnings"][-1]
 
 
+def test_a_page_of_the_product_hunt_play_waits_for_the_day_its_plan_chose(launch_campaign, monkeypatch, bundle):
+    """The play tells supporters the launch day, so a page that leaves the day to Product Hunt's next open one stays
+    out of Approvals. Any other campaign's launch may still take the next open day."""
+    from hermes_cli.oma_campaigns import launch_producthunt
+
+    def down(tool, arguments):
+        raise OSError("offline")
+
+    monkeypatch.setattr(launch_producthunt, "ProductHuntProvider", lambda home: ProductHuntProvider(home, call=down))
+    home, _ = launch_campaign
+    open_day = {**HUNT, "launch_date": "next-open"}
+    outside = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", open_day))
+    assert outside["status"] == "pending_approval"
+    path = bundle[1] / "campaigns/demo/config.yaml"
+    play = home / "oma" / "plays" / "product-hunt-launch"
+    play.mkdir(parents=True)
+    (play / "play.yaml").write_text("id: product-hunt-launch\n", encoding="utf-8")
+    atomic_config_write(path, {**read_mapping(path), "play": "product-hunt-launch"})
+    for revision, details in enumerate((HUNT, open_day), 1):
+        saved = publications.save_publication(home, "demo", AUTHOR, _launch("product-hunt", details),
+                                              publication_id=outside["id"], revision=revision)
+        assert saved["status"] == "draft" and "the plan's launch day (launch_date" in saved["warnings"][-1]
+    whole = publications.save_publication(home, "demo", AUTHOR,
+                                          _launch("product-hunt", {**HUNT, "launch_date": "2027-02-02"}),
+                                          publication_id=outside["id"], revision=3)
+    assert whole["status"] == "pending_approval"
+
+
 def test_a_browser_launch_board_gets_browser_steps(launch_campaign):
     home, _ = launch_campaign
     payload = _launch("devhunt", {"tagline": "Release notes your users read", "description": "Demo for developers."})

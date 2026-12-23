@@ -41,6 +41,16 @@ def get_directory(directory_id: str) -> dict | None:
     return added_directories().get(directory_id)
 
 
+def directory_names(directory_id: str) -> tuple[str, ...]:
+    """Every ID the directory goes by. One with a direct route has two: its catalog ID (``curlship-com``), and the
+    route's own (``curlship``), which the row's ``automation`` names and the route's drafts and records carry."""
+    for directory in _catalog()["directories"]:
+        names = (directory["id"], directory.get("automation", {}).get("platform", directory["id"]))
+        if directory_id in names:
+            return tuple(dict.fromkeys(names))
+    return (directory_id,)
+
+
 def excluded(directory_id: str) -> bool:
     """Whether the catalog left this directory out and no campaign has added it back."""
     return (directory_id in {item.get("id") for item in _catalog().get("excluded", [])}

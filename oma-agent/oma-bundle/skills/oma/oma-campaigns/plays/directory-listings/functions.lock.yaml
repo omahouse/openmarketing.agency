@@ -2,13 +2,13 @@
 # claim check. The listing functions (contract 8, listing-desk) are standard, not duel-tested: they ship with
 # their gates, claim check and program tests; their pins move after their first blind duels.
 play: directory-listings
-play_version: 2
+play_version: 3
 claim_check: 1
 functions:
   listing-copy: 2       # contract 8, gates_listing.py, claim check; v2: form questions answered from items only
   listing-kit: 1        # contract 8, listing_kit.py
   product-capture: 1    # contract 7, launch_assets.py capture
-  listing-desk: 2       # shortlist.py, linkcheck.py, report.py; v2: follows the owner's badge choice
+  listing-desk: 3       # shortlist.py, linkcheck.py, report.py; v2: follows the owner's badge choice; v3: one name per directory, every badge in one batch, done only after the reviews and an empty refill
 programs:
   gates: functions/listing-copy/scripts/gates_listing.py
   claims: functions/listing-copy/scripts/claimcheck.py

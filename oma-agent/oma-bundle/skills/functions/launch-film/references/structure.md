@@ -12,7 +12,8 @@ made by a motion studio), Motion (a motion-design agent's own launch film), tl;d
 award), Cal.com Agents (#5), Linear's *Project Updates* (68 s) and *Releases* (30 s); and published timings of about
 thirty more.
 
-- **Length.** Designed films with no voice run short (Linear's median is 34 s). 25 to 40 seconds is the target here.
+- **Length.** Designed films with no voice run short (Linear's median is 34 s). This function's film tells the
+  whole story, so it runs 40 to 75 seconds, and 45 to 65 is the target.
 - **The product early.** Most show the product within 8 seconds (Perplexity at 6, Screen Studio at 2).
 - **Words carry it on mute.** One short line at a time, never a caption file.
 - **One story.** One workflow on one project and its result, or two or three consequences of the same change. None
@@ -55,12 +56,12 @@ the film still reads as slides. What makes it a film instead:
 ## The storyboard, beat by beat
 
 The spec's `beats[]` still name a job each (`problem`, `product`, `feature`, `proof`, `offer`, `cta`); the gates
-read them. A film of about 30 seconds:
+read them. A film of 45 to 65 seconds:
 
 | Beat | Seconds | On screen |
 |---|---|---|
 | **Open** (`product`) | 0 to 3 | The product mid-action on the project's own material, with the promise as one line above it. The product is on screen by 2 s. |
-| **Feature** × 2 or 3 | 5 to 9 each | One capability acting on the same project: the input, the action (typing, a selection, a list streaming in), and the visible consequence. The line above it says what the viewer gets. The camera goes to where the change happens and holds while it reads. |
+| **Feature** × 4 to 6 | 5 to 9 each | One capability acting on the same project: the input, the action (typing, a selection, a list streaming in), and the visible consequence. The line above it says what the viewer gets. The camera goes to where the change happens and holds while it reads. |
 | **Proof** | 3 to 5 | The result big: the decoded hook, the A/B pair, the test ready to run, with its main words 120 px or more. |
 | **Range** (optional) | 2 to 4 | A quick run of real alternatives passing a fixed line (other ads, other hooks), one every 5 to 12 frames. |
 | **End** (`cta`) | 4 to 6 | The mark and wordmark on a clean ground, the address and the offer, together and held; the lockup arrives in 2.5 s or less from the last object on screen. |
