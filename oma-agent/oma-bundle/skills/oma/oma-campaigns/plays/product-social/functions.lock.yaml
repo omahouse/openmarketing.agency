@@ -1,0 +1,10 @@
+# Function versions this play calls. A pin moves only after the new version passes its own check on a Reel, a Short
+# and a 16:9 video made from two brands' photos, one of them with fewer than five clean photos.
+#
+# Not used, on purpose: social-caption, social-visual and short-video are written for launch moments and app captures;
+# comment-reply answers in a founder's voice and gives prices in public; weekly-review reads founder-posts metrics;
+# brand-look serves the tutorial kit (social-video reads the brand record itself).
+play: product-social
+play_version: 2
+functions:
+  social-video: 2

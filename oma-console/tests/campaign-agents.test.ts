@@ -1,16 +1,32 @@
 /** Verifies a campaign's Agents tab: the flow of work, each agent's current work, schedule and status, and its page. */
 
 import assert from "node:assert/strict";
+import Module, { createRequire } from "node:module";
 import { test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { CampaignAgentsPanel } from "../components/campaign-agents";
 import { crewFace } from "../components/design-system/crew";
 import { agentFlow, agentLabel, agentNow, agentRuns, agentTools, type TeamAgent } from "../lib/campaign-agents";
 import type { CampaignProgressSnapshot } from "../lib/server/campaign-progress";
+
+// The campaign page draws the Approvals cards, whose server actions need a request; these tests render without one.
+const require = createRequire(import.meta.url);
+for (const [path, exports] of Object.entries<Record<string, unknown>>({
+  "../app/actions/workspace.ts": { updateCampaignPublicationAction: async () => ({}), updateAppLoginAction: async () => ({}) },
+  "../app/actions/tasks.ts": { answerBlockedTask: async () => ({}), operateTask: async () => ({}) },
+  "../app/actions/chat.ts": { sendChatMessage: async () => ({ ok: true }) },
+})) {
+  const resolved = require.resolve(path);
+  if (require.cache[resolved]) continue;
+  const stub = new Module(resolved);
+  stub.exports = exports;
+  stub.loaded = true;
+  require.cache[resolved] = stub;
+}
+const { CampaignAgentsPanel } = require("../components/campaign-agents.tsx") as typeof import("../components/campaign-agents");
 
 const agent = (id: string, fields: Partial<TeamAgent> = {}): TeamAgent =>
   ({ id: `bil__${id}`, name: `Buying-Intent ${id}`, description: `Does ${id} work.`, toolsets: [], jobs: [], ...fields });

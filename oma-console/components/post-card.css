@@ -14,6 +14,9 @@
   box-shadow: inset 0 2px 3px #ffffffcc, inset 0 -1px 3px #8c85781a, 0 20px 40px #1f4d731f, 0 10px 24px #1b1b221a, 0 1px 2px #1b1b220f;
 }
 .apx-card:focus-visible { outline: 2px solid #276392; outline-offset: 2px; }
+/* What waits on the reviewer, a post that can't go out yet or a task with a question, has a dashed warm edge, never an
+   error red. The padding gives back the edge's extra half pixel, so its content lines up with the other cards'. */
+.apx-card[data-state="blocked"] { padding: 11.5px; border: 1.5px dashed #e1b187; }
 /* Open in the chat: the edge pulses to blue and back every four seconds, and the card stays lifted. */
 .apx-card[data-selected] { padding: 11.5px; border-width: 1.5px; border-color: #d1d9eb; animation: apx-pulse 4s linear infinite; }
 @keyframes apx-pulse {
@@ -21,9 +24,7 @@
   30% { border-color: #3366f0; animation-timing-function: ease-in-out; }
   65%, 100% { border-color: #d1d9eb; }
 }
-.apx-card[data-state="blocked"] { border-style: dashed; border-color: #e7a3ab; }
 .apx-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.apx-meta > .cmp-pager { margin-left: auto; }
 .apx-meta > svg { flex: none; }
 .apx-meta strong { flex: none; color: #14232e; font-size: 12px; font-weight: 600; }
 .apx-dot { flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--harbor-dot, #aea28c); }
@@ -33,88 +34,191 @@
   color: #1d4ed8; font-size: 10px; font-weight: 600;
 }
 .apx-status i { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
-.apx-status[data-state="blocked"] { background: #fde4e4; color: #c4272d; }
+/* Needs the reviewer: a warm amber, never an error red — nothing is broken, it is their turn. */
+.apx-status[data-state="blocked"] { background: #fdeedd; color: #a8520c; }
 .apx-status[data-state="ready"] { background: #e3f4e8; color: #2d6e41; }
 .apx-status[data-state="asked"] { background: #fdf3dc; color: #8a5a00; }
 .apx-status[data-state="linked"] { background: #f0efeb; color: #6e6e73; }
-.apx-alert { flex: none; color: #c8323a; }
+/* With no campaign to name, as on the campaign's own page, it only keeps what follows at the head's far end. */
+.apx-where:empty { flex: 1 1 0; }
+.apx-end { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
+/* Opens the card in full: a small icon at the end of its head, on a target big enough to hit. */
+.apx-expand {
+  display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; margin: -4px -5px -4px 0; padding: 0; border: 0;
+  border-radius: 7px; background: none; color: #6b7680; cursor: pointer;
+}
+.apx-expand:hover { background: #f7f5f1; color: #14232e; }
 .apx-rule { height: 1px; background: #eff3f4; }
-.apx-preview { overflow: hidden; border-radius: 10px; background: #fff; }
-/* On a card the platform's look sits flush, a size down: 36px faces and 14px words, as the design draws it. */
-.apx-preview > .np { border-radius: 0; box-shadow: none; font-size: 14px; }
-.apx-preview .np-mb { max-width: none; }
-.apx-preview .np-mb-row { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 0 0 10px; }
-.apx-preview .np-mb-row:first-child { padding-top: 14px; }
-.apx-preview .np-mb-text { font-size: 14px; line-height: 19px; }
-.apx-preview .np-mb-who { font-size: 13px; }
-/* A feed's Like, Comment… bar fits a narrow card: its words drop before they would wrap letter by letter. */
-.apx-preview { container-type: inline-size; }
-.apx-preview .np-fd-acts { margin: 0; }
-.apx-preview .np-fd-acts .np-act { padding: 8px 4px; white-space: nowrap; }
-@container (max-width: 360px) { .apx-preview .np-fd-acts .np-act > span { display: none; } }
-.apx-task { display: flex; flex-direction: column; gap: 4px; padding: 4px 2px; }
-.apx-task h3 { margin: 0; color: #14232e; font-size: 14px; font-weight: 600; line-height: 19px; }
-.apx-task p { margin: 0; color: #6b7680; font-size: 13px; line-height: 18px; }
+/* A post on its card. Where the card opens in full, a long post stops at the card's full height and fades out under "See
+   more" (`data-cut`); one with less than 40 pixels to hide is shown whole. */
+.apx-preview { position: relative; container-type: inline-size; }
+.apx-post { overflow: hidden; border-radius: 10px; background: #fff; }
+.apx-preview[data-opens] > .apx-post { max-height: calc(var(--apx-room) + 40px); }
+.apx-preview[data-cut] > .apx-post { max-height: var(--apx-room); }
+/* Over the post rather than inside it, and a little wider, so no letter's edge shows past the fade. */
+.apx-cut {
+  position: absolute; inset: auto -2px 0; display: flex; align-items: flex-end; justify-content: center; height: 76px; padding-bottom: 5px;
+  background: linear-gradient(180deg, #ffffff00 0%, #fff 80%); pointer-events: none;
+}
+.apx-more {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border: 1px solid #edeeef; border-radius: 999px; background: #fff;
+  box-shadow: 0 10px 30px #14242e24; color: #14232e; font: inherit; font-size: 12px; font-weight: 600; line-height: normal; cursor: pointer;
+  pointer-events: auto;
+}
+.apx-more:hover { background: #f7f5f1; }
+:is(.apx-expand, .apx-more, .apx-icon):focus-visible { outline: 2px solid #276392; outline-offset: 1px; }
+/* On a card the platform's look sits flush, a size down, and leaves out what says nothing about the post itself: its
+   Like and Comment bars, and notes on how the feed lays pictures out. The open view shows all of it. */
+.apx-card > .apx-preview {
+  > .apx-post > div > .np { max-width: none; border-radius: 0; box-shadow: none; font-size: 14px; }
+  :is(.np-mb-acts, .np-fd-acts, .np-rd-acts, .np-rd-cacts, .np-fd-cacts, .np-ig-cacts, .np-yt-cacts, .np-yt-pills, .np-yt-sub,
+    .np-media-note, .np-fd-note, .np-ph-bar) { display: none; }
+  /* A picture or a video shows whole and never fills the card, so the words beside it show too. */
+  :is(img.np-ig-photo, .np-media[data-count="1"] > img, .np-doc-picture, .np-whole, .np-fd-slide, .np-pin-image) {
+    max-height: 300px; background: #f7f5f1; object-fit: contain;
+  }
+  :is(video.np-ig-photo, .np-media[data-count="1"] video, .np-yt-player video) { max-height: 300px; }
+
+  .np-prose.doc-prose p { line-height: inherit; }
+
+  /* X, Threads, Bluesky and Mastodon. */
+  .np-mb-row { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; padding: 0 0 10px; }
+  .np-mb-row:first-child { padding-top: 14px; }
+  .np-mb-rail > .np-face { width: 36px !important; height: 36px !important; }
+  .np-mb-who { font-size: 13px; }
+  .np-mb-who strong { font-size: 14px; }
+  .np-mb-text { font-size: 14px; line-height: 19px; }
+  .np-mb-media[data-count="1"] > img { width: auto; max-width: 100%; }
+
+  /* LinkedIn and Facebook. */
+  .np-fd-head { gap: 8px; padding: 14px 14px 8px; }
+  .np-fd-head > .np-face { width: 40px !important; height: 40px !important; }
+  .np-fd-head > .np-face[data-square] { border-radius: 6px; }
+  .np-fd-head strong { font-size: 13px; line-height: 17px; }
+  .np-fd-head > div > span { font-size: 11px; }
+  .np-fd-follow { font-size: 13px; }
+  .np-fd-title { padding: 0 14px 6px; font-size: 14px; }
+  .np-fd-text { padding: 2px 14px 10px; font-size: 13px; line-height: 18px; }
+  .np-fd-media { margin: 0; }
+  /* LinkedIn folds a post after three lines, with "…more" at the end of the third. */
+  .np-linkedin .np-fold { position: relative; }
+  .np-linkedin .np-fold-text:not([data-open]) { display: block; max-height: 54px; -webkit-line-clamp: unset !important; }
+  .np-linkedin .np-fold-more {
+    position: absolute; right: 0; bottom: 0; margin: 0; padding-left: 28px; background: linear-gradient(90deg, #ffffff00, #fff 24px);
+    font-size: 13px; line-height: 18px;
+  }
+  /* A document's pages, with "1 / 7" over the page rather than bars around it. */
+  .np-doc { position: relative; margin: 0; }
+  :is(.np-doc-title, .np-doc-full) { display: none; }
+  .np-doc-count {
+    position: absolute; top: 10px; left: 50%; padding: 3px 8px; border-radius: 4px; background: #0000008c; font-size: 10px;
+    line-height: 14px; transform: translateX(-50%);
+  }
+
+  /* Reddit. */
+  .np-rd-post { padding: 14px 0 8px; }
+  .np-rd-meta[data-ours] { gap: 8px; }
+  .np-rd-meta[data-ours] > .np-rd-sub { grid-row: auto; }
+  .np-rd-meta[data-ours] > .np-rd-author { grid-column: 1 / -1; font-size: 11px; line-height: 13px; }
+  .np-rd-sub { width: 22px; height: 22px; background: #0079d3; font-size: 9px; }
+  .np-rd-title { font-size: 16px; line-height: 21px; }
+  .np-rd-text { color: #2a3c42; font-size: 13px; line-height: 18px; }
+  .np-rd-comments { padding: 2px 0 8px; }
+
+  /* Instagram: the dots in a row of their own under the picture. */
+  .np-ig { font-size: 13px; }
+  .np-ig-head { gap: 8px; padding: 10px; }
+  .np-ig-head .np-face { width: 28px !important; height: 28px !important; }
+  .np-ig-acts { flex-wrap: wrap; gap: 10px 14px; padding: 10px 10px 6px; }
+  .np-ig-acts > svg { width: 22px; height: 22px; }
+  .np-ig-dots { position: static; order: -1; flex-basis: 100%; justify-content: center; transform: none; }
+  .np-ig-caption { padding: 2px 10px 8px; }
+
+  /* A page of a site, in a small browser window. */
+  > .apx-post > div > .np-blog { border: 1px solid #ece9e4; border-radius: 10px; }
+  .np-blog-bar { padding: 8px 10px; background: #efeff1; }
+  .np-blog-bar i { width: 7px; height: 7px; }
+  .np-blog-bar i:nth-of-type(1) { background: #ff5f57; }
+  .np-blog-bar i:nth-of-type(2) { background: #febc2e; }
+  .np-blog-bar i:nth-of-type(3) { background: #28c840; }
+  .np-blog-bar span { height: 20px; padding: 0 8px; border-radius: 6px; color: #3c3c43; font-size: 11px; line-height: 20px; }
+  :is(.np-blog-site, .np-blog-fields) { display: none; }
+  .np-blog-page { gap: 8px; padding: 16px; }
+  .np-blog-title { font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: 0; line-height: 22px; }
+  .np-blog-byline { gap: 6px; font-size: 11px; }
+  .np-blog-byline .np-face { width: 20px !important; height: 20px !important; font-size: 9px !important; }
+  .np-blog-byline b { display: inline; margin-right: 4px; font-size: 11px; }
+  .np-blog-cover { max-height: 240px; }
+  .np-blog .np-prose.doc-prose { gap: 8px; font-family: inherit; font-size: 13px; line-height: 19px; }
+  .np-blog .np-prose :is(h1, h2, h3, h4, h5, h6) { font-family: inherit; font-size: 14px; font-weight: 700; letter-spacing: 0; line-height: 19px; }
+  /* The card's own cut ends an article or a plain post, so its text doesn't fold a second time. */
+  :is(.np-blog-body, .np-generic .np-fd-text) .np-fold-text { display: block; -webkit-line-clamp: unset !important; }
+  :is(.np-blog-body, .np-generic .np-fd-text) .np-fold-more { display: none; }
+
+  .np-pe { gap: 12px; padding: 4px 0 6px; font-size: 13px; }
+  .np-tt-phone { width: 240px; }
+  .np-yt-info { gap: 10px; padding: 12px 0 6px; }
+  .np-yt-title { font-size: 15px; line-height: 20px; }
+}
 .apx-note {
   display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 8px 10px; border-radius: 8px; background: #f7f5f1;
   color: #6b7680; font-size: 12px; line-height: 16px;
 }
 .apx-note > svg { flex: none; margin-top: 1px; }
-.apx-note[data-tone="red"] { background: #fdeeee; color: #c4272d; }
-/* A blocked task's words on its card, as its review sets them: dark text on the pink, links and numbered steps a size down. */
-.apx-note-md { padding: 10px 12px; }
-.apx-note-md > svg { margin-top: 2px; }
-.apx-note-md > .doc-prose { flex: 1; gap: 6px; min-width: 0; color: #3d3d42; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-.apx-note-md > .doc-prose p { max-width: none; }
-.apx-note-md > .doc-prose a { color: var(--ds-link); }
-.apx-note-md > .doc-prose :is(.doc-steps, .doc-points) { gap: 6px; }
-.apx-note-md > .doc-prose .doc-steps > li { grid-template-columns: 20px minmax(0, 1fr); gap: 8px; }
-.apx-note-md > .doc-prose .doc-steps > li::before { width: 18px; height: 18px; font-size: 10.5px; }
-/* The files a blocked task hands over, each a download, right on its card. */
-.apx-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.apx-files a {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 38px; box-sizing: border-box; padding: 4px 10px 4px 4px; border: 1px solid #e8e4dc; border-radius: 10px;
-  background: #fff; color: #14232e; font-size: 12px; font-weight: 600; text-decoration: none;
+/* What a card waits on from the reviewer: warm, with an amber mark. */
+.apx-note[data-tone="wait"] { background: #fdf4ea; color: #7a4310; }
+.apx-note[data-tone="wait"] > svg { color: #c2620f; }
+
+/* What OMA needs from the reviewer on a task's card: one warm box with the question, its page and files, and the answer. */
+.apx-need { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #f6d9ce; border-radius: 12px; background: #fff7f4; }
+.apx-need-tag { display: flex; align-items: center; gap: 6px; margin: 0; color: #9a4a2a; font-size: 11px; font-weight: 600; line-height: 1.35; }
+.apx-need-tag i { flex: none; width: 7px; height: 7px; border-radius: 999px; background: #d9572b; }
+.apx-need > h3 { margin: 0; color: #14232e; font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+/* Its words, as its review sets them, a size down. Long ones show their first lines and fade out above "See more". */
+.apx-brief > .doc-prose { gap: 6px; color: #6b7680; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.apx-brief[data-clip] > .doc-prose {
+  max-height: 5.8em; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent); mask-image: linear-gradient(180deg, #000 45%, transparent);
 }
-.apx-files a:hover { border-color: #d6d1c7; background: #f7f5f1; }
-.apx-files img { flex: none; width: 28px; height: 28px; border-radius: 6px; background: #f4f2ee; object-fit: cover; }
-.apx-files a > svg:first-child { flex: none; margin-left: 6px; color: #6b7680; }
-.apx-files span { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.apx-files a > svg:last-child { flex: none; color: var(--ds-link); }
-/* The card's first chip opens everything the task asks in a dialog: its words in full, the kit to copy, every file. */
-.apx-files .apx-files-open {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 38px; box-sizing: border-box; padding: 4px 12px; border: 1px solid #14232e;
-  border-radius: 10px; background: #14232e; color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+.apx-brief > .doc-prose p { max-width: none; }
+.apx-brief > .doc-prose a { color: var(--ds-link); }
+.apx-brief > .doc-prose :is(.doc-steps, .doc-points) { gap: 4px; }
+.apx-brief > .doc-prose .doc-steps > li { grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
+.apx-brief > .doc-prose .doc-steps > li::before { width: 16px; height: 16px; font-size: 10px; }
+.apx-viewall {
+  display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; margin: -4px 0 0; padding: 0; border: 0; background: none;
+  color: #14232e; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
 }
-.apx-files .apx-files-open:hover { background: #253845; }
-.apx-files .apx-files-open:focus-visible { outline: 2px solid #14232e; outline-offset: 2px; }
-.apx-full { display: flex; flex-direction: column; gap: 16px; }
-.apx-full-ask { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid #e5484d4d; border-radius: 12px; background: #fdeeee; }
-.apx-full-ask > b { color: #c4272d; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
-.apx-full-ask > .doc-prose { max-width: none; gap: 8px; color: #3d3d42; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
-.apx-full-ask > .doc-prose p { max-width: none; }
-/* Answering a blocked task on its card: the offered answers as soft pills, then one field with a round send button. */
-.apx-answer { display: flex; flex-direction: column; gap: 8px; }
+.apx-viewall:hover { text-decoration: underline; text-underline-offset: 2px; }
+/* The page the task is about, or the finished work it hands over: one white row that opens it. */
+.apx-need-row {
+  box-sizing: border-box; display: flex; align-items: center; gap: 7px; width: 100%; min-height: 32px; padding: 7px 10px; border: 1px solid #ece9e4;
+  border-radius: 8px; background: #fff; color: #14232e; font: inherit; font-size: 12px; font-weight: 500; line-height: 16px; text-align: left;
+  text-decoration: none; cursor: pointer;
+}
+.apx-need-row:hover { border-color: #d6d1c7; color: #14232e; }
+.apx-need-row > :not(span) { flex: none; }
+.apx-need-row > span:not([class]) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.apx-viewall, .apx-need-row, .apx-choice):focus-visible { outline: 2px solid #276392; outline-offset: 2px; }
+.apx-viewall:focus-visible { border-radius: 4px; }
+/* The answers to pick, small white pills with a tick on the picked one, and the line to type another. The card's foot
+   sends either. */
+.apx-answer { display: flex; flex-direction: column; gap: 10px; }
 .apx-answer > .ds-problem { margin: 0; font-size: 12px; }
 .apx-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .apx-choice {
-  padding: 6px 12px; border: 1px solid #e8e4dc; border-radius: 999px; background: #fff; color: #14232e;
-  font: inherit; font-size: 12px; font-weight: 600; line-height: 16px; text-align: left; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid #ece9e4; border-radius: 999px; background: #fff;
+  color: #14232e; font: inherit; font-size: 12px; font-weight: 500; line-height: 16px; text-align: left; cursor: pointer;
 }
-.apx-choice:hover { border-color: #d6d1c7; background: #f7f5f1; }
+.apx-choice:hover { border-color: #cfc9be; }
+.apx-choice[aria-pressed="true"] { border-color: #14232e; box-shadow: inset 0 0 0 0.5px #14232e; }
 .apx-choice:disabled { cursor: default; opacity: 0.55; }
 .apx-say {
-  display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid #e8e4dc; border-radius: 12px; background: #fff;
+  box-sizing: border-box; display: block; width: 100%; height: 34px; padding: 0 10px; border: 1px solid #ece9e4; border-radius: 8px; outline: none;
+  background: #fff; color: #14232e; font: inherit; font-size: 12px;
 }
-.apx-say:focus-within { border-color: #c9d6e2; box-shadow: 0 0 0 3px #eef3f8; }
-.apx-say input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; outline: none; background: transparent; color: #14232e; font: inherit; font-size: 13px; }
-.apx-say input::placeholder { color: #9aa3aa; }
-.apx-say button {
-  display: grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px;
-  background: var(--apx-ink); color: #fff; cursor: pointer;
-}
-.apx-say button:disabled { cursor: default; opacity: 0.35; }
-.apx-foot > [data-late] { color: #c4272d; }
+.apx-say::placeholder { color: #848e95; }
+.apx-say:focus { border-color: #c9d6e2; box-shadow: 0 0 0 3px #eef3f8; }
 .apx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: #9aa3aa; }
 .apx-foot > svg { flex: none; }
 .apx-foot > span:not(.apx-buttons) { flex: 1 0 0; min-width: 0; overflow: hidden; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -124,29 +228,19 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 12px; border: 0; border-radius: 999px;
   font: inherit; font-size: 12px; font-weight: 600; line-height: normal; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
+/* Delete and Edit: round icons, so Approve is the one word in the foot. */
+.apx-icon {
+  display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 999px;
+  background: #f7f5f1; color: #14232e; cursor: pointer;
+}
+.apx-icon:hover { background: #efece6; color: #14232e; }
 .apx-soft { background: #f7f5f1; color: #14232e; }
 .apx-soft:hover { background: #efece6; color: #14232e; }
 .apx-ink { background: var(--apx-ink); color: #fff; }
 .apx-ink:hover { color: #fff; filter: brightness(1.15); }
 .apx-text { padding-inline: 0; background: none; color: #6b7680; }
 .apx-text:hover { color: #14232e; }
-:is(.apx-soft, .apx-ink, .apx-text):disabled { cursor: default; opacity: 0.55; filter: none; }
+:is(.apx-soft, .apx-text, .apx-icon):disabled { cursor: default; opacity: 0.55; }
+.apx-ink:disabled { cursor: default; opacity: 0.4; filter: none; }
 :is(.apx-soft, .apx-text) > svg { display: none; }
 
-/* The compact card a campaign's Overview shows: tighter, with the post at a glance; a click opens its review. */
-.apx-card[data-compact] { gap: 8px; padding: 10px 12px; }
-.apx-glance { display: flex; gap: 10px; min-width: 0; }
-.apx-glance > div { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.apx-glance small { overflow: hidden; color: #6b7680; font-size: 11.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.apx-glance p {
-  display: -webkit-box; margin: 0; overflow: hidden; color: #1f1f1f; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere;
-  white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
-}
-.apx-thumb {
-  position: relative; display: grid; flex: none; place-items: center; width: 56px; height: 56px; overflow: hidden; border-radius: 8px;
-  background: #f4f2ee; color: #fff;
-}
-.apx-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.apx-thumb svg { position: relative; filter: drop-shadow(0 1px 2px #0006); }
-.apx-card[data-compact] .apx-note { font-size: 12px; }
-.apx-card[data-compact] .apx-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -536,7 +536,7 @@ function DraftCard({ data, campaignId, publicationId }: { data: ChatBlockData; c
     <PostShell state={item.needsConnection ? "blocked" : "approval"} label={title}
       mark={<PlatformMark platform={item.platform} size={14} />} name={platformName(item.platform)}
       campaign={campaign ? { id: campaign.id, name: campaign.name } : null} where={campaign?.name ?? title}
-      status={item.needsConnection ? "Blocked" : "Needs approval"}
+      status={item.needsConnection ? "Needs you" : "Needs approval"}
       body={<PostBody item={shown} />} note={note && <PostNote>{note}</PostNote>}
       extra={<>
         {item.remadeAfter && <p className="cb-hint">{remadeLine(item.remadeAfter)}</p>}

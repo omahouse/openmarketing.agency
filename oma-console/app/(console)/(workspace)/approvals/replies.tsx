@@ -189,7 +189,7 @@ export function ReplyReview({ row, onDone, onClose, onFull }: {
           {budget?.over && <p role="status" className="ds-problem">{platformName(item.platform)} allows {numbers.format(budget.limit)} characters and
             this is {numbers.format(budget.used)}. Edit it down before you approve it.</p>}
           {item.remadeAfter && <p className="apx-rv-why">{remadeLine(item.remadeAfter)}</p>}
-          <button type="button" className="apx-text apx-rv-more" onClick={onFull}>Ask for changes, see its checks or change its time</button>
+          <button type="button" className="apx-text apx-rv-more" onClick={onFull}>See its checks or change its time</button>
         </section>
         {error && <p role="alert" className="ds-problem">{error}</p>}
       </div>

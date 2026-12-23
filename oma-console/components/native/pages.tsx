@@ -135,6 +135,29 @@ export function EmailLook({ item, edit }: { item: Item; edit?: DraftEdit }) {
   </div>;
 }
 
+/** A newsletter as a card on a board: the email opened in an inbox, without the inbox itself and the phone view. */
+export function EmailTile({ item }: { item: Item }) {
+  const now = useNow();
+  const { name } = who(item);
+  const from = [item.account.handle, item.account.id].find((value) => /^[^@\s]+@[^@\s]+$/.test(value ?? ""));
+  const list = item.account.displayName || item.account.id;
+  const at = sendAt(item, now);
+  const text = item.content.text;
+  return (
+    <article className="np np-mt" aria-label="Preview as an email">
+      <header className="np-mt-subject"><h3>{item.content.title?.trim() || "(no subject)"}</h3><span aria-hidden="true">Inbox</span></header>
+      <div className="np-mt-from">
+        <Face item={item} size={32} />
+        <p><b>{name}</b>{from && <span> &lt;{from}&gt;</span>}<br /><span>to {list && list !== name ? list : "your subscribers"}</span></p>
+        {at && <time dateTime={at.toISOString()} suppressHydrationWarning>
+          {at.toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "")}</time>}
+      </div>
+      <div className="np-mt-body" data-html={isHtmlEmail(text) || undefined}>
+        {isHtmlEmail(text) ? <EmailFrame html={text} phone={false} /> : markdown(text)}</div>
+    </article>
+  );
+}
+
 /** A blog article's page fields (slug, description, byline…): the publisher sets them on the post, so they show
  * beside the article, never inside it. A live page's field shows its value now when it changes. */
 function PageDetails({ fields }: { fields: PageField[] }) {
@@ -306,6 +329,45 @@ export function ListingLook({ item }: { item: Item }) {
     </article>
     {item.content.code && <SiteCode code={item.content.code} />}
   </>);
+}
+
+/** A field that hands over a picture. Its link says nothing on a card: the logo shows, and the open view has the rest. */
+const pictureField = /logo|icon|image|screenshot|banner|thumbnail|media/i;
+
+/**
+ * A listing as a card on a board: the product, then every field the directory's form gets, in its order. Short ones sit
+ * in two columns, and each longer one reads as a question with its answer. The directory's full page is its open view.
+ */
+export function ListingTile({ item }: { item: Item }) {
+  const card = item.kind === "directory-listing" ? listingCard(item.content.text) : null;
+  const name = item.content.title || card?.name || host(item.target?.url) || "Your product";
+  // The product's own site: a website field, or any field that is one link; the directory's page only as a last resort.
+  const site = card?.website ?? card?.facts.find(({ value }) => /^https?:\/\/\S+$/.test(value))?.value ?? item.target?.url;
+  const logo = logoOf(item);
+  const [from, to] = tintOf(name);
+  const isShort = ({ value }: { value: string }) => value.length <= 40 && !value.includes("\n");
+  const isPicture = ({ label, value }: { label: string; value: string }) => pictureField.test(label) && (/^https?:\/\/\S+$/.test(value) || isShort({ value }));
+  const fields = card?.fields.filter((field) => field.value !== site && !isPicture(field)) ?? [];
+  const facts = fields.filter(isShort);
+  const answers = fields.filter((field) => !isShort(field));
+  return (
+    <article className="np np-lt" aria-label={`Listing on ${platformName(item.platform)}`}>
+      <header className="np-lt-head">
+        <span className="np-lt-logo" style={{ background: logo ? "#f3f7ff" : `linear-gradient(135deg, ${from}, ${to})` }} aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logo ? <img src={logo.url} alt="" referrerPolicy="no-referrer" /> : name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="np-lt-name"><strong>{name}</strong>{site && <span>{host(site)}</span>}</div>
+      </header>
+      {facts.length > 0 && <dl className="np-lt-facts">
+        {facts.map(({ label, value }, index) => <div key={`${index}-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>}
+      {answers.length > 0 && <dl className="np-lt-answers">
+        {answers.map(({ label, value }, index) => <div key={`${index}-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>}
+      {!card && item.content.text && <p className="np-lt-text">{item.content.text}</p>}
+    </article>
+  );
 }
 
 /** A listing or launch whose copy has no fields: its name, then everything sent, as written. */

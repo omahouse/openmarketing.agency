@@ -1743,6 +1743,7 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
     ("buying-intent-listening", "daily", None),
     ("tutorials", "daily", None),
     ("directory-listings", "2/day", None),  # listings keep their pace by program; two reviews a day, not 2n
+    ("product-social", "2/day", None),      # about one post a day: two reviews
 ])
 def test_team_lead_review_runs_at_least_daily(bundle, run_campaign_script, play, cadence, raised_from):
     from hermes_cli._startup_fast import project_root_str
@@ -1968,6 +1969,42 @@ def test_tutorials_record_the_live_web_app_and_run_a_copy_only_when_the_owner_sa
     assert "named `<campaign id>-app`" in rules and "Never start a second one." in rules
     assert "No role starts a server, a container or a copy of the app only to check something." in rules
     assert "Never go around it with a copy of the app." in rules
+
+
+def test_product_social_videos_come_from_a_role_that_can_make_them_and_reads_no_comments():
+    """The maker has the video skills, a terminal and eyes, and no channel; every role that reads comments has no
+    terminal. The play's video function is pinned at the version that ships, and its lengths are the ones that
+    function's check accepts."""
+    import runpy
+
+    import hermes_yaml as yaml
+
+    bundle_skills = Path(__file__).resolve().parents[2] / "oma-bundle/skills"
+    folder = bundle_skills / "oma/oma-campaigns/plays/product-social"
+    play = yaml.safe_load((folder / "play.yaml").read_text(encoding="utf-8"))
+    roles = {role["role"]: role for role in play["roster"]}
+    maker, writer = roles["video-maker"], roles["writer"]
+    assert maker["skills"][0] == "social-video" and {"cinetic", "cinetic-studio"} <= set(maker["skills"])
+    assert {"terminal", "vision"} <= set(maker["toolsets"]) and maker["untrusted_input"] is False
+    assert not maker.get("reads") and not {"web", "browser", "integrations"} & set(maker["toolsets"])
+    readers = [role for role in roles.values() if role.get("reads")]
+    assert writer in readers and all("terminal" not in role["toolsets"] for role in readers)
+    assert {"short-form-video-script", "reels-script"} <= set(writer["skills"]) and "vision" in writer["toolsets"]
+
+    made_by = {item["id"]: item["owner"] for item in play["deliverables"]}
+    assert made_by["script"] == "writer"
+    assert {made_by[kind] for kind in ("reel", "short", "youtube-video")} == {"video-maker"}
+
+    pins = yaml.safe_load((folder / "functions.lock.yaml").read_text(encoding="utf-8"))["functions"]
+    for name, version in pins.items():
+        frontmatter = (bundle_skills / "functions" / name / "SKILL.md").read_text(encoding="utf-8").split("---\n")[1]
+        assert yaml.safe_load(frontmatter)["version"] == version, name
+        assert any(name in role.get("skills", []) for role in roles.values()), name
+    formats = runpy.run_path(str(bundle_skills / "functions/social-video/scripts/sv/storyboard.py"))["FORMATS"]
+    limits = play["limits"]
+    short = (limits["min_short_video_seconds"], limits["max_short_video_seconds"])
+    assert formats["reel"].seconds == formats["short"].seconds == short
+    assert formats["youtube"].seconds == (limits["min_youtube_video_seconds"], limits["max_youtube_video_seconds"])
 
 
 def test_sync_campaign_script_accepts_explicit_env_but_never_imports_ambient_values(bundle, capsys, run_campaign_script):

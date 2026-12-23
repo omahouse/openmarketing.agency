@@ -1,10 +1,10 @@
 {
-  "description": "Find skills by name, description, or category in this profile and the shared OMA bundle. Use skill_view to load a match.",
+  "description": "Find skills by name, description, or category in this profile and the shared OMA bundle, best match first. Several descriptive words are fine: a skill need not match them all. Use skill_view to load a match.",
   "name": "skills_search",
   "parameters": {
     "properties": {
       "query": {
-        "description": "Case-insensitive search terms",
+        "description": "Skill name, category, or words describing the task",
         "type": "string"
       }
     },

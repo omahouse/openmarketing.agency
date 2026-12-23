@@ -60,6 +60,7 @@
 .np-tile[data-tone="bluesky"] { background: #1083fe; }
 .np-tile[data-tone="telegram"] { border-radius: 50%; background: #2aabee; }
 .np-tile[data-tone="pinterest"] { border-radius: 50%; background: #e60023; }
+.np-tile[data-tone="product-hunt"] { border-radius: 50%; background: #da552f; }
 
 .np-face {
   display: inline-grid;
@@ -67,10 +68,10 @@
   place-items: center;
   overflow: hidden;
   border-radius: 50%;
-  background: var(--ds-ink, #0a2530);
-  color: #fff;
+  background: #f1e4d6;
+  color: #5a3e2b;
   font-family: var(--ds-display, system-ui);
-  font-weight: 800;
+  font-weight: 700;
 }
 .np-face[data-square] { border-radius: 8px; }
 .np-face img { width: 100%; height: 100%; object-fit: cover; }
@@ -147,7 +148,9 @@ video.np-whole { aspect-ratio: var(--np-ratio, 16 / 9); max-height: 560px; backg
 .np-mb-media { margin-top: 12px; }
 /* One picture shows whole at any shape: as wide as the post up to a 4:5 box, and a taller one narrower, on the left,
    as X and Threads show it. */
-.np-mb-body { container-type: inline-size; }
+.np-mb-body { position: relative; container-type: inline-size; }
+.np-mb-more { position: absolute; top: 2px; right: 0; color: #536471; }
+.np-mb-body:has(> .np-mb-more) > .np-mb-who { padding-right: 24px; }
 .np-mb-media[data-count="1"]:has(> img) { width: fit-content; max-width: 100%; }
 .np-mb-media[data-count="1"] > img { max-height: 125cqw; }
 .np-mb-acts { display: flex; justify-content: space-between; max-width: 440px; margin-top: 10px; color: #536471; font-size: 13px; }
@@ -170,6 +173,11 @@ video.np-whole { aspect-ratio: var(--np-ratio, 16 / 9); max-height: 560px; backg
 .np-rd-post { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; }
 .np-rd-meta { display: flex; align-items: center; gap: 8px; color: #576f76; font-size: 12px; line-height: 1.35; }
 .np-rd-meta strong { color: #0f1a1c; font-weight: 600; }
+/* Our own post: the subreddit's mark beside its name, and who posts under the name. */
+.np-rd-meta[data-ours] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; }
+.np-rd-meta[data-ours] > .np-rd-sub { grid-row: span 2; }
+.np-rd-meta[data-ours] > .np-rd-author { grid-column: 2; }
+.np-rd-more { color: #0f1a1c; }
 .np-rd-sub { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #0045ac; color: #fff; font-size: 13px; font-weight: 800; }
 .np-rd-join { display: inline-flex; align-items: center; height: 28px; margin-left: auto; padding: 0 12px; border-radius: 999px; background: #0a449b; color: #fff; font-size: 12px; font-weight: 600; }
 .np-rd-title { color: #0f1a1c; font-size: 20px; font-weight: 600; line-height: 26px; }
@@ -676,6 +684,89 @@ video.np-ig-photo { aspect-ratio: var(--np-ratio, 9 / 16); max-height: 560px; ba
   background: #f8fafc; color: #64748b; font-size: 12.5px; }
 .np-listing-foot b { color: #334155; font-weight: 600; }
 .np-listing-foot .np-listing-tag { padding: 2px 9px; font-size: 11.5px; }
+/* Pages of their own as cards on a board, where only their short version fits: a listing, an email, a pull request and
+   a Product Hunt launch. */
+/* A listing: the product, the form's short fields in two columns, then each longer one as a question and its answer. */
+.np-lt { display: flex; flex-direction: column; gap: 14px; padding-bottom: 6px; }
+.np-lt-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.np-lt-logo {
+  display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 10px; color: #fff; font-size: 19px; font-weight: 700;
+  box-shadow: inset 0 0 0 1px #ece9e4;
+}
+.np-lt-logo img { width: 100%; height: 100%; object-fit: contain; }
+.np-lt-name { display: flex; flex-direction: column; min-width: 0; }
+.np-lt-name :is(strong, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-lt-name strong { color: #14232e; font-size: 16px; font-weight: 700; line-height: 1.3; }
+.np-lt-name span { color: #6b7680; font-size: 12.5px; line-height: 1.35; }
+.np-lt :is(dl, dd) { margin: 0; }
+.np-lt-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.np-lt-facts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.np-lt-facts dt { color: #8a949c; font-size: 11px; line-height: 1.35; }
+.np-lt-facts dd { color: #14232e; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+.np-lt-answers { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; border-top: 1px solid #ece9e4; }
+.np-lt-answers dt { margin-bottom: 4px; color: #14232e; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.np-lt-answers dd, .np-lt-text { color: #14232e; font-size: 12.5px; line-height: 1.5; white-space: pre-line; }
+/* An email opened in an inbox: its subject, who it is from, and its words beside the sender's face. */
+.np-mt { color: #1f1f1f; font-family: "Google Sans", Roboto, Arial, sans-serif; }
+.np-mt-subject { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 0 10px; }
+.np-mt-subject h3 { font-size: 16px; font-weight: 400; line-height: 21px; }
+.np-mt-subject span { flex: none; margin-top: 3px; padding: 2px 6px; border-radius: 4px; background: #e8eaed; color: #444746; font-size: 10px; font-weight: 500; line-height: 12px; }
+.np-mt-from { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 11px; color: #5e5e5e; font-size: 11px; line-height: 15px; }
+.np-mt-from b { color: #1f1f1f; font-size: 13px; font-weight: 600; }
+.np-mt-body { padding: 12px 0 10px 43px; }
+/* An HTML email brings its own layout, so it gets the card's whole width. */
+.np-mt-body[data-html] { padding-left: 0; }
+.np-mt .np-prose.doc-prose { gap: 10px; color: #1f1f1f; font-family: inherit; font-size: 13px; line-height: 19px; }
+/* A pull request: its title and state, then the first files it changes. */
+.np-ght-head { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 12px; }
+.np-ght-head h3 { font-size: 15px; font-weight: 600; line-height: 20px; }
+.np-ght-head h3 span { color: var(--gh-muted); font-weight: 400; }
+.np-ght-head > div { display: flex; align-items: center; gap: 6px; color: var(--gh-muted); font-size: 11px; line-height: 15px; }
+.np-ght .np-gh-pill { flex: none; padding: 3px 9px 3px 8px; font-size: 11px; font-weight: 600; line-height: 14px; }
+.np-ght-head code { color: var(--gh-accent); }
+.np-ght-file > header { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-block: 1px solid var(--gh-border); background: var(--gh-subtle);
+  font-size: 11px; font-weight: 600; line-height: 16px; }
+.np-ght-file > header svg { flex: none; color: var(--gh-muted); }
+.np-ght-file > header code { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.np-ght-file [data-kind="add"] { color: #1a7f37; }
+.np-ght-file [data-kind="del"] { color: #d1242f; }
+.np-ght-lines { padding: 4px 0; }
+.np-ght-lines code { display: block; padding: 3px 12px; overflow: hidden; color: var(--gh-fg); font-size: 11px; line-height: 15px; text-overflow: ellipsis; white-space: pre; }
+.np-ght-lines code[data-kind="add"] { background: #dafbe1; color: var(--gh-fg); }
+.np-ght-lines code[data-kind="del"] { background: #ffebe9; color: var(--gh-fg); }
+.np-ght-lines i { display: inline-block; width: 15px; color: var(--gh-muted); font-style: normal; }
+.np-ght-more { padding: 8px 12px; border-top: 1px solid var(--gh-border); color: var(--gh-muted); font-size: 11px; }
+.np-ght-text { padding: 12px 14px; border-top: 1px solid var(--gh-border); }
+.np-ght .np-gh-md.doc-prose { font-size: 13px; }
+/* A Product Hunt launch: the top of its page at the card's width. */
+.np-pht { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; color: #21293c; }
+.np-pht :is(ul, p) { margin: 0; padding: 0; list-style: none; }
+.np-pht > .np-ph-problems { padding: 8px 10px; border: 0; border-radius: 8px; font-size: 12px; }
+.np-pht-head { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; }
+.np-pht-logo { display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 9px; background: #f3f4f6; color: #9ca3af; }
+.np-pht-logo img { width: 100%; height: 100%; object-fit: cover; }
+.np-pht-head h3 { font-size: 15px; font-weight: 700; line-height: 19px; }
+.np-pht-head p { color: #4b587c; font-size: 11px; line-height: 15px; }
+.np-pht-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11px; font-weight: 600; }
+.np-pht-acts > span { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 26px; border-radius: 99px; box-shadow: inset 0 0 0 1px #d9e1ec; }
+.np-pht-acts > [data-up] { background: #ff6154; box-shadow: none; color: #fff; }
+.np-pht-tabs { display: flex; gap: 12px; border-bottom: 1px solid #ebecee; color: #4b587c; font-size: 11px; }
+.np-pht-tabs > span { padding-bottom: 7px; }
+.np-pht-tabs > [data-on] { margin-bottom: -1px; border-bottom: 2px solid #21293c; color: #21293c; font-weight: 600; }
+.np-pht-film { position: relative; height: 110px; overflow: hidden; border-radius: 10px; background: #21293c; }
+.np-pht-film img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.np-pht-film > span { position: absolute; inset: 0; display: grid; place-items: center; width: 40px; height: 40px; margin: auto; border-radius: 50%; background: #000000a6; color: #fff; }
+.np-pht-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.np-pht-gallery li { position: relative; overflow: hidden; aspect-ratio: 127 / 76; border-radius: 8px; background: #f3f4f6; box-shadow: 0 0 0 1px #ece9e4; }
+.np-pht-gallery img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.np-pht-gallery li > span { position: absolute; inset: 0; display: grid; place-items: center; background: #00000080; color: #fff; font-size: 14px; font-weight: 600; }
+.np-pht .np-pht-text { font-size: 11.5px; line-height: 1.45; white-space: pre-line; }
+.np-pht-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.np-pht-tags li { padding: 2px 7px; border: 1px solid #d9e1ec; border-radius: 99px; color: #4b587c; font-size: 10px; font-weight: 500; line-height: 14px; }
+.np-pht-comment { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding-top: 10px; border-top: 1px solid #eaeaea; }
+.np-pht-comment > span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #21293c; color: #fff; font-size: 11px; font-weight: 700; }
+.np-pht-comment b { font-size: 11px; font-weight: 600; }
+.np-pht-comment em { margin-left: 6px; padding: 0 4px; border: 1px solid #ff6154; border-radius: 3px; color: #d9402f; font-size: 9px; font-style: normal; font-weight: 600; }
 
 /* A product launch as its board's submission form, filled in: labelled boxes, counters against the board's limits,
    chosen options and images, in the board's own accent. */

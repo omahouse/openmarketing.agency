@@ -1,17 +1,17 @@
 /**
  * The card a post is drawn as wherever it waits for the owner: the Approvals board, a campaign's page and the chat.
- * Its head says where it goes, its campaign and its state; then the post the way its platform shows it, OMA's note
- * under it, and a foot with when it goes out and the place's own buttons. Each place passes its actions in, so this
- * module loads no server code.
+ * Its head says where it goes and its campaign, with an icon that opens it in full; then the post the way its platform
+ * shows it, and a foot with when it goes out and the place's own buttons. A long post stops at the card's full height
+ * under "See more", which opens it too. Each place passes its actions in, so this module loads no server code.
  */
 
 "use client";
 
-import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
-import { BadgeCheck, CircleAlert, Clock, Play } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { ArrowRight, BadgeCheck, CircleAlert, Clock } from "lucide-react";
 
 import { NativePreview, PlatformMark } from "@/components/native-preview";
-import { cover, visuals } from "@/components/native/parts";
+import { OmaIcon } from "@/components/oma-icons";
 import { campaignTone } from "@/lib/campaign-tone";
 import { threadBreak } from "@/lib/draft-identity";
 import type { CampaignPublication } from "@/lib/server/agent-publications";
@@ -30,15 +30,15 @@ export function postPreview(item: CampaignPublication) {
   return { shown, note };
 }
 
-/** The note under a card's post: OMA's reason in grey, or why it is blocked in red. */
-export function PostNote({ tone, children }: { tone?: "red"; children: ReactNode }) {
+/** The note under a card's post: OMA's reason in grey, or what it waits on from the reviewer. */
+export function PostNote({ tone, children }: { tone?: "wait"; children: ReactNode }) {
   return <p className="apx-note" data-tone={tone}>
-    {tone === "red" ? <CircleAlert size={14} strokeWidth={2} aria-hidden="true" /> : <BadgeCheck size={14} strokeWidth={1.8} aria-hidden="true" />}
+    {tone === "wait" ? <CircleAlert size={14} strokeWidth={2} aria-hidden="true" /> : <BadgeCheck size={14} strokeWidth={1.8} aria-hidden="true" />}
     <span>{children}</span></p>;
 }
 
 export function PostShell({ state, label, mark, name, campaign, where, status, statusState, pager, selected, onOpen, body, note, extra,
-  when, late, buttons, error, live, compact }: {
+  when, buttons, error, live }: {
   state: PostCardState;
   /** What a screen reader hears for the card. */
   label: string;
@@ -51,24 +51,20 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
   where?: string;
   status?: string;
   statusState?: string;
-  /** "1 of 3" with arrows, where the card is one of a deck. */
+  /** "1 of 3" with arrows, where the card is the top of a stack. */
   pager?: ReactNode;
   selected?: boolean;
-  /** What a click on the card itself does; none leaves it a plain card. */
+  /** Opens it in full, from the icon in its head or a click on the card; none leaves it a plain card. */
   onOpen?: () => void;
   body: ReactNode;
   note?: ReactNode;
   /** Lines under the note, such as an answer form or a hint. */
   extra?: ReactNode;
   when?: string;
-  /** Its time passed while it waited: the time is shown in red. */
-  late?: boolean;
   buttons?: ReactNode;
   error?: string;
-  /** Announce changes, as a deck's card does while it is approved. */
+  /** Announce changes, as a card does while it is approved. */
   live?: boolean;
-  /** The short form a campaign's Overview shows: tighter, with a glance of the post instead of its preview. */
-  compact?: boolean;
 }) {
   function open(event: MouseEvent | KeyboardEvent) {
     if (!onOpen) return;
@@ -79,7 +75,7 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
   }
   return (
     <article className="apx-card" data-state={state} data-selected={selected || undefined} tabIndex={onOpen ? 0 : undefined}
-      data-static={onOpen ? undefined : ""} data-compact={compact || undefined} onClick={onOpen && open} onKeyDown={onOpen && open} aria-live={live ? "polite" : undefined}
+      data-static={onOpen ? undefined : ""} onClick={onOpen && open} onKeyDown={onOpen && open} aria-live={live ? "polite" : undefined}
       aria-label={label}>
       <header className="apx-meta">
         {mark}
@@ -87,14 +83,19 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
         {campaign && <i className="apx-dot" data-tint={campaignTone(campaign)} aria-hidden="true" />}
         <span className="apx-where">{where ?? campaign?.name ?? ""}</span>
         {status && <span className="apx-status" data-state={statusState ?? state}><i aria-hidden="true" />{status}</span>}
-        {pager}
+        {/* Together, so where the head is too narrow for one row they take the next one as a pair. */}
+        {(pager || onOpen) && <span className="apx-end">
+          {pager}
+          {onOpen && <button type="button" className="apx-expand" aria-label="Open in full" title="Open in full" onClick={onOpen}>
+            <OmaIcon name="expand" size={15} /></button>}
+        </span>}
       </header>
       <div className="apx-rule" aria-hidden="true" />
       {body}
       {note}
       {extra}
       <footer className="apx-foot">
-        {when && <><Clock size={13} strokeWidth={1.8} aria-hidden="true" /><span data-late={late || undefined} suppressHydrationWarning>{when}</span></>}
+        {when && <><Clock size={13} strokeWidth={1.8} aria-hidden="true" /><span suppressHydrationWarning>{when}</span></>}
         <span className="apx-buttons">{buttons}</span>
       </footer>
       {error && <p role="alert" className="ds-problem">{error}</p>}
@@ -102,33 +103,44 @@ export function PostShell({ state, label, mark, name, campaign, where, status, s
   );
 }
 
-/** A post's own preview inside the card, flush and a size down. */
-export function PostBody({ item }: { item: CampaignPublication }) {
-  return <div className="apx-preview"><NativePreview item={item} /></div>;
-}
+/** The most of a post a card shows, in pixels: with its head and foot the card is then 580 high, and no more. */
+const postRoom = 481;
+/** What the note under a post takes, so a card with one stays within the same height. */
+const noteRoom = 58;
+
+/** Whether a post this high is cut on its card. One that would hide less than 40 pixels is shown whole instead. */
+export const cutsOnCard = (height: number, room = postRoom) => height > room + 40;
 
 /**
- * A post at a glance, for the compact card: its first picture (or a video's cover) as a thumbnail, then what it answers
- * and its words, cut to a few lines. The whole post is one click away, in its review.
+ * A post's own preview inside the card, flush and a size down. On a card that opens, a long post stops at the card's
+ * full height and fades out under "See more"; where it can't open, as in the chat, it is drawn whole.
  */
-export function PostGlance({ item, context }: { item: CampaignPublication; context?: string }) {
-  const first = visuals(item)[0];
-  const thumb = first?.kind === "image" ? first.url : cover(item);
-  const text = (item.content.title ? `${item.content.title}\n` : "") + item.content.text.split(threadBreak)[0];
-  return (
-    <div className="apx-glance">
-      {first && <span className="apx-thumb" aria-hidden="true">
-        {/* A small decorative copy of the post's own picture; its full size is in the review. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {thumb && <img src={thumb} alt="" referrerPolicy="no-referrer" />}
-        {first.kind === "video" && <Play size={14} strokeWidth={2.4} />}
-      </span>}
-      <div>
-        {context && <small>{context}</small>}
-        <p>{text.trim()}</p>
-      </div>
-    </div>
-  );
+export function PostBody({ item, onOpen, noted }: {
+  item: CampaignPublication;
+  onOpen?: () => void;
+  /** A note sits under it, so it has less room. */
+  noted?: boolean;
+}) {
+  const post = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState(false);
+  const opens = Boolean(onOpen);
+  const room = noted ? postRoom - noteRoom : postRoom;
+  // Its height settles as its pictures and videos load, so it is measured again whenever it changes.
+  useEffect(() => {
+    const box = post.current;
+    if (!box || !opens) return;
+    const measure = () => setCut(cutsOnCard(box.offsetHeight, room));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [opens, room]);
+  return <div className="apx-preview" data-opens={opens || undefined} data-cut={cut || undefined}
+    style={opens ? { "--apx-room": `${room}px` } as CSSProperties : undefined}>
+    <div className="apx-post"><div ref={post}><NativePreview item={item} tile /></div></div>
+    {cut && <div className="apx-cut"><button type="button" className="apx-more" onClick={onOpen}>
+      See more<ArrowRight size={14} strokeWidth={1.8} aria-hidden="true" /></button></div>}
+  </div>;
 }
 
 export { PlatformMark };

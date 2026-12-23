@@ -5,7 +5,7 @@
  */
 import { WorkspaceRequestError } from "@/lib/server/agent-workspace";
 import {
-  findPreview, loadPreviewFile, previewFileHeaders as headers, previewFileResponse, readPreviewToken,
+  findPreview, loadPreviewPart, previewFileHeaders as headers, previewFileResponse, readPreviewToken,
 } from "@/lib/server/previews";
 
 const text = (status: number, body: string) =>
@@ -22,9 +22,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       if (!entry) return text(404, "This preview is not available.");
       return new Response(null, { status: 302, headers: { ...headers, Location: `/preview-files/${token}/${entry.split("/").map(encodeURIComponent).join("/")}` } });
     }
-    const file = await loadPreviewFile(target.campaign, target.name, target.version, path.join("/"));
-    if (!file) return text(404, "This preview file is not available.");
-    return previewFileResponse(new Uint8Array(file.content), file.mediaType, request.headers.get("range"));
+    const response = await previewFileResponse((offset, length) =>
+      loadPreviewPart(target.campaign, target.name, target.version, path.join("/"), offset, length), request.headers.get("range"));
+    return response ?? text(404, "This preview file is not available.");
   } catch (error) {
     if (!(error instanceof WorkspaceRequestError)) throw error;
     return text(error.status === 503 ? 503 : 502, "The agent workspace is unavailable.");

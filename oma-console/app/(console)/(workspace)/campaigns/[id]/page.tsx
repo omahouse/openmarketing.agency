@@ -4,7 +4,6 @@ import { after } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { answerBlockedTask, operateTask } from "@/app/actions/tasks";
 import { updateCampaignPublicationAction } from "@/app/actions/workspace";
 import { campaignWord } from "@/app/onboarding/campaign-look";
 import { campaignTone } from "@/lib/campaign-tone";
@@ -26,7 +25,7 @@ import { loadAssetLibrary } from "@/lib/server/asset-library";
 import { listPreviews } from "@/lib/server/previews";
 import { readDocumentLayout } from "@/lib/server/document-layout";
 import { planLayoutMessage } from "@/lib/plan-layout";
-import { readCampaignBlockers } from "@/lib/server/campaign-blockers";
+import { readCampaignTasks } from "@/lib/server/blocked-tasks";
 import { startMissingDashboards } from "@/lib/server/analytics";
 import { toolsLaterCampaigns, toolsLaterCookie } from "@/lib/tools-later";
 import {
@@ -93,14 +92,14 @@ async function Detail({ params, searchParams }: Props) {
   })) redirect(`/campaigns/${id}/connect`);
 
   const [kanban, published, found, instructions, library, assetCount] = await Promise.all([
-    readCampaignKanbanStatus(saved), readPublications(saved.id), readCampaignBlockers(saved),
+    readCampaignKanbanStatus(saved), readPublications(saved.id), readCampaignTasks(saved),
     // Read only while its tab is open: the other tabs don't show the text.
     view === "instructions" ? readInstructions(saved.id) : undefined,
     // The assets themselves load only on their tab; the other tabs need only their count for the tab's badge.
     view === "assets" ? loadAssetLibrary(saved.id) : undefined,
     view === "assets" ? undefined : listPreviews(saved.id).then((previews) => previews.length, () => undefined)]);
   // A blocked delivery card whose publication the Overview lists already is that one problem, shown once.
-  const blockers = { ...found, items: unseenBlockers(found.items, publicationIssues(published.items)) };
+  const blockers = { ...found, items: unseenBlockers(found.items, published.items) };
   const agents = campaignAgentIds(records, saved);
   const waiting = waitingForYou(published.items).length;
   // The Overview tab counts everything there that waits on the reviewer: the listings' details are one card in its deck.
@@ -137,7 +136,7 @@ async function Detail({ params, searchParams }: Props) {
         appLogin={saved.appLogin && { login: saved.appLogin,
           href: started ? `${campaignPath(saved.id, "settings")}#app-sign-in` : `/campaigns/${saved.id}/connect` }}
         agents={agentNames} update={updateCampaignPublicationAction} askDraft={typeof ask === "string" ? ask : undefined}
-        blockers={blockers} taskCounts={kanban} tasks={{ answer: answerBlockedTask, operate: operateTask }}
+        blockers={blockers} taskCounts={kanban} campaignName={saved.name}
         look={{ word: campaignWord(saved.name, saved.description), tone }}
         team={{ lead: saved.orchestrator,
           ids: [...agents.filter((agent) => agent === saved.orchestrator), ...agents.filter((agent) => agent !== saved.orchestrator)] }} />}

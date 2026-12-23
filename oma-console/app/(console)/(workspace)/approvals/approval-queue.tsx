@@ -1,9 +1,8 @@
 /**
  * Approvals: everything that waits on the reviewer, as the design draws it. Posts are cards, each drawn the way its
- * platform will show it, under "All", "Needs approval" and "Blocked"; replies are rows of the comment and OMA's answer,
- * on their own tab, with a busy post's replies folded together. A card opens in the chat beside the page; Edit, or
- * what unblocks it, opens its full review in a drawer at the right. With nothing waiting, it shows what went out today
- * and what comes next.
+ * platform will show it, under "All", "Needs approval" and "Waiting for you"; replies are rows of the comment and OMA's
+ * answer, on their own tab, with a busy post's replies folded together. A card opens in full, centred over the board,
+ * with what moves it on. With nothing waiting, it shows what went out today and what comes next.
  */
 
 "use client";
@@ -14,7 +13,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, CircleAlert, CircleCheck, Globe, SlidersHorizontal } from "lucide-react";
 
 import { updateAppLoginAction, updateCampaignPublicationAction } from "@/app/actions/workspace";
-import { useAskOma } from "@/components/ask-oma";
 import { AppLoginFix } from "@/components/app-login";
 import { PlatformMark, characterBudget } from "@/components/native-preview";
 import { OmaIcon } from "@/components/oma-icons";
@@ -23,7 +21,7 @@ import { useNow } from "@/components/use-now";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { appLoginCheckTitle } from "@/lib/campaign-tools-view";
 import { approvalPath, approvalsPath, blockedTaskPath } from "@/lib/console-links";
-import { draftPlace, shapeLabel, shapeWord } from "@/lib/draft-identity";
+import { draftPlace, shapeLabel } from "@/lib/draft-identity";
 import type { OpenStep } from "@/lib/first-session";
 import { platformName } from "@/lib/publication-labels";
 import type { CampaignPublicationGroup } from "@/lib/server/agent-publications";
@@ -73,13 +71,6 @@ function ChannelMark({ channel, platform }: { channel: string; platform: string 
   return <PlatformMark platform={channel === "web" || channel === "email" ? platform : channel} size={14} />;
 }
 
-/** The chip the chat shows for a card: "Instagram · One look, two venues". */
-function chatLabel(row: Row) {
-  const summary = rowSummary(row).replace(/\s+/g, " ").trim();
-  const short = summary.length > 36 ? summary.slice(0, 35).trimEnd() + "…" : summary;
-  return row.type === "task" ? short : `${platformName(row.entry.publication.platform)} · ${short}`;
-}
-
 export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLogins = {}, focusTask, step }: {
   groups: CampaignPublicationGroup[];
   /** The campaign the page's address names: chosen in the campaign filter. */
@@ -98,7 +89,6 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 }) {
   const now = useNow();
   const asked = useAsked();
-  const ask = useAskOma();
   const router = useRouter();
   const tasks = blocked?.items;
   const { drafts, blockers } = useMemo(() => queueRows(groups, tasks ?? [], initial), [groups, tasks, initial]);
@@ -125,7 +115,6 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const [drawer, setDrawer] = useState(openedRow ? opened : undefined);
   // A reply switched from its reply drawer to its full review.
   const [full, setFull] = useState<string>();
-  const [selected, setSelected] = useState<string>();
   const [unfolded, setUnfolded] = useState<Set<string>>(() => new Set());
   const [flash, setFlash] = useState("");
   const [bulk, setBulk] = useState<{ busy: boolean; error?: string }>({ busy: false });
@@ -157,15 +146,6 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
     setDrawer(undefined);
     window.history.replaceState(null, "", listPath);
   }, [listPath]);
-
-  function openInChat(row: Row) {
-    if (!ask) return null;
-    return () => {
-      setSelected(row.key);
-      const where = row.type === "task" ? `the task “${row.task.title}”` : `the ${shapeWord(row.entry.publication)} for ${rowPlace(row)}`;
-      ask({ label: chatLabel(row), prefix: `About ${where} waiting in Approvals (${rowCampaign(row)}, ${row.key}): ` });
-    };
-  }
 
   function pickCampaign(next: string) {
     setChosen(next);
@@ -276,7 +256,7 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
   const tabs: { id: PostTab; label: string; count: number }[] = [
     { id: "all", label: "All", count: postRows.all.length + (chosen === "all" && !words ? moreTasks : 0) },
     { id: "approval", label: "Needs approval", count: postRows.approval.length },
-    { id: "blocked", label: "Blocked", count: postRows.blocked.length + (chosen === "all" && !words ? moreTasks : 0) },
+    { id: "blocked", label: "Waiting for you", count: postRows.blocked.length + (chosen === "all" && !words ? moreTasks : 0) },
   ];
   const twoSections = board.replies.length > 0;
   const lead = twoSections ? "Posts and replies OMA drafted. Nothing goes out until you say so."
@@ -308,8 +288,8 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
         <div className="apx-toolbar">
           <div className="apx-tabs" role="tablist" aria-label={section === "posts" ? "Filter posts" : "Filter replies"}>
             {section === "posts" ? tabs.map(({ id, label, count }) => <button key={id} type="button" role="tab" aria-selected={tab === id}
-              data-empty={count === 0 || undefined} onClick={() => setTab(id)}>{label} {count}</button>)
-              : <button type="button" role="tab" aria-selected="true">All {replyRows.length}</button>}
+              data-empty={count === 0 || undefined} onClick={() => setTab(id)}>{label}<em>{count}</em></button>)
+              : <button type="button" role="tab" aria-selected="true">All<em>{replyRows.length}</em></button>}
           </div>
           <div className="apx-tools">
             {campaigns.length > 1 && <span className="apx-campaign">
@@ -337,12 +317,12 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
 
         {section === "posts" ? (postRows[tab].length > 0
           ? <div className="apx-grid" role="tabpanel">
-            {postRows[tab].map((row) => <PostCard key={row.key} row={row} now={now} selected={selected === row.key}
+            {postRows[tab].map((row) => <PostCard key={row.key} row={row} now={now} selected={drawer === row.key}
               asked={row.type === "draft" && asked[row.key] === row.entry.publication.revision}
-              onOpen={() => openDrawer(row)} onAsk={openInChat(row)} onDone={done} />)}
+              onOpen={() => openDrawer(row)} onDone={done} />)}
           </div>
           : <p className="apx-none">{words || chosen !== "all" ? "Nothing here matches your search or campaign."
-            : tab === "blocked" ? "Nothing is blocked. When OMA can’t finish something without you, it shows up here."
+            : tab === "blocked" ? "Nothing waits for you. When OMA needs your answer or a hand, it shows up here."
             : "No posts waiting. New drafts show up here as soon as the agents write them."}</p>)
           : <div className="apx-replies" role="tabpanel">
             {shownReplies.length ? replyItems(shownReplies).map((item) => item.type === "row"
@@ -367,14 +347,16 @@ export function ApprovalQueue({ groups, campaign, error, initial, blocked, appLo
         {older && <Link className="apx-soft apx-older" href={`/approvals?campaign=${encodeURIComponent(chosen)}&before=${older}`}>Older drafts</Link>}
       </> : !error && <CaughtUp groups={groups} step={step} />}
 
-      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" role="dialog" aria-modal="false" aria-label={rowSummary(current)}>
+      {/* The open item, centred over the board: the scrim behind it closes it, as Escape and the close button do. */}
+      {current && <div className="apx-scrim" aria-hidden="true" onClick={closeDrawer} />}
+      {current && <aside ref={panel} tabIndex={-1} className="apx-drawer" role="dialog" aria-modal="true" aria-label={rowSummary(current)}>
         {current.type === "draft" && full !== current.key && now !== null && opensAsReply(current, now)
           ? <ReplyReview key={`${current.key}:${current.entry.publication.revision}`} row={current} onDone={done} onClose={closeDrawer}
             onFull={() => setFull(current.key)} />
           : <>
             {/* A blocker's own row carries its status, campaign and pager, so its header is just the close button. */}
             <header className="apx-drawer-head" data-blocker={current.type !== "draft" || undefined}>
-              <h2 className={current.type === "draft" ? undefined : "sr-only"}>{current.type === "task" ? "Needs you" : current.type === "issue" ? "Blocked" : "Review"}</h2>
+              <h2 className={current.type === "draft" ? undefined : "sr-only"}>{current.type === "draft" ? "Review" : "Needs you"}</h2>
               <button type="button" className="apx-close" aria-label="Close" onClick={closeDrawer}>×</button>
             </header>
             <section className="ap-d apx-drawer-body" data-type={current.type} aria-live="polite">{detail(current)}</section>

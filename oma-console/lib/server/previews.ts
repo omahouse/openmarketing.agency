@@ -19,7 +19,7 @@ const version = z.object({
 });
 const preview = z.object({ campaign: slug, name: slug, title: z.string().max(200), versions: z.array(version).min(1) });
 const listResponse = z.object({ previews: z.array(preview) });
-const fileResponse = z.object({ mediaType: z.string().max(200), content: z.base64() });
+const fileResponse = z.object({ mediaType: z.string().max(200), size: z.number().int().nonnegative(), content: z.base64() });
 
 export type Preview = z.infer<typeof preview>;
 export type PreviewVersion = z.infer<typeof version>;
@@ -41,29 +41,53 @@ export const previewFileHeaders = {
   "Access-Control-Allow-Origin": "*",
 } as const;
 
+/** The most of a file one request to the agent carries (the agent's `PART_SIZE`). */
+export const previewPartBytes = 4 * 1024 * 1024;
+
+type PreviewPart = { mediaType: string; size: number; content: Uint8Array<ArrayBuffer> };
+/** Reads up to `length` bytes of one file from `offset`; undefined when the file is gone. */
+export type ReadPreviewPart = (offset: number, length: number) => Promise<PreviewPart | undefined>;
+
+/** The bytes from `start` up to `end`, asked for part by part as the browser takes them, so no large file is held whole. */
+function previewBody(read: ReadPreviewPart, first: Uint8Array<ArrayBuffer>, start: number, end: number) {
+  let offset = start;
+  let next: Uint8Array<ArrayBuffer> | undefined = first;
+  return new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(controller) {
+      const part = next ?? (await read(offset, Math.min(end - offset, previewPartBytes)))?.content;
+      next = undefined;
+      if (!part?.byteLength) throw new Error("The preview file ended early.");
+      offset += part.byteLength;
+      controller.enqueue(part);
+      if (offset >= end) controller.close();
+    },
+  }, { highWaterMark: 0 });
+}
+
 /** One preview file as a response, honouring a single `Range: bytes=…` request so video and audio can play and seek. */
-export function previewFileResponse(content: Uint8Array<ArrayBuffer>, mediaType: string, range?: string | null): Response {
-  const size = content.byteLength;
+export async function previewFileResponse(read: ReadPreviewPart, range?: string | null): Promise<Response | undefined> {
+  const match = range?.trim().match(/^bytes=(\d*)-(\d*)$/);
+  const wanted = match && (match[1] || match[2]) ? match : undefined;
+  let start = wanted?.[1] ? Number(wanted[1]) : 0;
+  // `bytes=-N` counts from the end, so the size comes first.
+  if (wanted && !wanted[1]) {
+    const probe = await read(0, 1);
+    if (!probe) return;
+    start = Math.max(probe.size - Number(wanted[2]), 0);
+  }
+  const last = wanted?.[1] && wanted[2] ? Number(wanted[2]) : Infinity;
+  const first = await read(start, Math.min(Math.max(last - start + 1, 1), previewPartBytes));
+  if (!first) return;
+  const { size, mediaType, content } = first;
   const headers = { ...previewFileHeaders, "Content-Type": mediaType, "Accept-Ranges": "bytes" };
-  const wanted = range?.trim().match(/^bytes=(\d*)-(\d*)$/);
-  if (!range || !wanted || (!wanted[1] && !wanted[2])) {
-    return new Response(content, { headers: { ...headers, "Content-Length": String(size) } });
-  }
-  let start: number;
-  let end: number;
-  if (!wanted[1]) {
-    start = Math.max(size - Number(wanted[2]), 0);
-    end = size - 1;
-  } else {
-    start = Number(wanted[1]);
-    end = wanted[2] ? Math.min(Number(wanted[2]), size - 1) : size - 1;
-  }
-  if (!size || start >= size || end < start) {
+  const end = Math.min(last + 1, size);
+  if (wanted && (start >= size || end <= start)) {
     return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${size}` } });
   }
-  return new Response(content.subarray(start, end + 1), {
-    status: 206,
-    headers: { ...headers, "Content-Length": String(end - start + 1), "Content-Range": `bytes ${start}-${end}/${size}` },
+  const body = content.byteLength >= end - start ? content : previewBody(read, content, start, end);
+  return new Response(body, {
+    status: wanted ? 206 : 200,
+    headers: { ...headers, "Content-Length": String(end - start), ...(wanted && { "Content-Range": `bytes ${start}-${end - 1}/${size}` }) },
   });
 }
 
@@ -84,13 +108,16 @@ export async function findPreview(campaign: string, name: string): Promise<Previ
   return (await listPreviews(campaign)).find((item) => item.name === name);
 }
 
-export async function loadPreviewFile(campaign: string, name: string, versionNumber: number, path: string) {
+/** Up to `previewPartBytes` of one file of a version; undefined when the file isn't there. */
+export async function loadPreviewPart(
+  campaign: string, name: string, versionNumber: number, path: string, offset = 0, length = previewPartBytes,
+): Promise<PreviewPart | undefined> {
   const encoded = path.split("/").map(encodeURIComponent).join("/");
   try {
     const parsed = fileResponse.safeParse(await workspaceRequest(
-      `/workspace/previews/${campaign}/${name}/${versionNumber}/files/${encoded}`));
+      `/workspace/previews/${campaign}/${name}/${versionNumber}/files/${encoded}?offset=${offset}&length=${length}`));
     if (!parsed.success) throw new WorkspaceRequestError(502, "The agent workspace returned an invalid preview file.");
-    return { mediaType: parsed.data.mediaType, content: Buffer.from(parsed.data.content, "base64") };
+    return { ...parsed.data, content: new Uint8Array(Buffer.from(parsed.data.content, "base64")) };
   } catch (error) {
     if (error instanceof WorkspaceRequestError && error.status === 404) return;
     throw error;

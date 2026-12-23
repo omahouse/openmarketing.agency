@@ -20,14 +20,16 @@ them out, and ``--pages`` gives only them, in page order, for when the platform 
 """
 
 import argparse
+from collections.abc import Callable
 from hashlib import sha256
 import json
 from pathlib import Path
 import re
 import sys
+from typing import TypeVar
 
 from hermes_cli.oma_workspace import composio_files, public_files
-from hermes_cli.oma_workspace.previews import PreviewError, read_preview_file
+from hermes_cli.oma_workspace.previews import PreviewError, preview_file_digest, read_preview_file
 
 from .platform_rules import rules
 from .publications import PublicationError, _agent_campaign, _campaign, _publisher, get_publication
@@ -35,6 +37,7 @@ from .publications import PublicationError, _agent_campaign, _campaign, _publish
 _KINDS = {"image": "image/", "video": "video/", "document": "application/pdf"}
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 PAGE = "page"
+_T = TypeVar("_T")
 # A page object in a PDF; pages inside compressed object streams aren't counted (the count is then unknown).
 _PDF_PAGE = re.compile(rb"/Type\s*/Page(?![A-Za-z])")
 
@@ -45,12 +48,12 @@ def preview_media(draft: dict) -> list[dict]:
     return [item for item in media if isinstance(item, dict) and isinstance(item.get("preview"), dict)]
 
 
-def _read(home: Path, campaign_id: str, item: dict) -> tuple[bytes, str]:
+def _from_preview(read: Callable[..., tuple[_T, str]], home: Path, campaign_id: str, item: dict) -> tuple[_T, str]:
+    """What ``read`` gives for the item's preview file, and its media type, which must fit the item's kind."""
     ref = item["preview"]
     label = f"Media {item.get('asset_id')}: preview {ref.get('name')} v{ref.get('version')} {ref.get('file')}"
     try:
-        content, media_type = read_preview_file(home / "oma", campaign_id, ref.get("name"), ref.get("version"),
-                                                ref.get("file"))
+        found, media_type = read(home / "oma", campaign_id, ref.get("name"), ref.get("version"), ref.get("file"))
     except PreviewError:
         raise PublicationError(422, f"{label} isn't published for this campaign.") from None
     media_type = media_type.split(";")[0]
@@ -58,9 +61,9 @@ def _read(home: Path, campaign_id: str, item: dict) -> tuple[bytes, str]:
     if prefix is None or not media_type.startswith(prefix):
         what = "a PDF document" if item.get("kind") == "document" else item.get("kind")
         raise PublicationError(422, f"{label} is {media_type}, not {what}.")
-    if item.get("kind") == "document" and not content.startswith(b"%PDF-"):
+    if isinstance(found, bytes) and item.get("kind") == "document" and not found.startswith(b"%PDF-"):
         raise PublicationError(422, f"{label} is named .pdf but isn't a PDF file.")
-    return content, media_type
+    return found, media_type
 
 
 def pdf_pages(content: bytes) -> int | None:
@@ -71,22 +74,28 @@ def pdf_pages(content: bytes) -> int | None:
 def check_draft_media(home: Path, campaign_id: str, draft: dict, *, publication_id: str | None = None) -> None:
     """Refuse a draft whose preview media is missing or of the wrong kind, or whose image or video another post of
     the campaign already uses, before anyone reviews it."""
-    files = {}
+    pages: dict[int, int | None] = {}
+    digests: dict[int, str] = {}
     for item in preview_media(draft):
-        files[id(item)] = _read(home, campaign_id, item)[0]
-    _check_document_pages(draft, files)
+        if item.get("kind") == "document":
+            content = _from_preview(read_preview_file, home, campaign_id, item)[0]
+            pages[id(item)] = pdf_pages(content)
+            digests[id(item)] = sha256(content).hexdigest()
+        else:  # Videos are large, so only their digest is kept.
+            digests[id(item)] = _from_preview(preview_file_digest, home, campaign_id, item)[0]
+    _check_document_pages(draft, pages)
     if draft.get("kind") in _OWN_MEDIA_KINDS:
-        _check_media_is_new(home, campaign_id, draft, publication_id, files)
+        _check_media_is_new(home, campaign_id, draft, publication_id, digests)
 
 
-def _check_document_pages(draft: dict, files: dict[int, bytes]) -> None:
+def _check_document_pages(draft: dict, counted: dict[int, int | None]) -> None:
     platform = draft.get("platform")
     rule = rules().get(platform) if isinstance(platform, str) else None
     most = ((rule or {}).get("post") or {}).get("max_document_pages")
     for item in (draft.get("content") or {}).get("media") or []:
-        if not isinstance(item, dict) or item.get("kind") != "document" or id(item) not in files:
+        if not isinstance(item, dict) or item.get("kind") != "document" or id(item) not in counted:
             continue
-        pages = pdf_pages(files[id(item)])
+        pages = counted[id(item)]
         if most and pages and pages > most:
             raise PublicationError(422, f"Media {item.get('asset_id')} has {pages} pages; a {rule['name']} document "
                                         f"has at most {most}.")
@@ -98,16 +107,16 @@ _OWN_MEDIA_KINDS = ("post", "reply")
 _HOLDING_STATUSES = ("draft", "pending_approval", "approved", "publishing", "published")
 
 
-def _media_key(item: dict, content: bytes | None) -> str | None:
+def _media_key(item: dict, digest: str | None) -> str | None:
     """The same bytes, or the same public link, are the same asset whatever the file is called."""
-    if content is not None:
-        return "sha256:" + sha256(content).hexdigest()
+    if digest is not None:
+        return "sha256:" + digest
     url = item.get("url")
     return "url:" + url.strip() if isinstance(url, str) and url.strip() else None
 
 
 def _check_media_is_new(home: Path, campaign_id: str, draft: dict, publication_id: str | None,
-                        files: dict[int, bytes]) -> None:
+                        digests: dict[int, str]) -> None:
     from .storage import connect_campaign_data
 
     # A page picture shows a page of the post's own document, whose PDF is checked here; carousels often end on the
@@ -116,7 +125,7 @@ def _check_media_is_new(home: Path, campaign_id: str, draft: dict, publication_i
              if isinstance(item, dict) and item.get("role") != PAGE]
     mine: dict[str, str] = {}
     for item in media:
-        key = _media_key(item, files.get(id(item)))
+        key = _media_key(item, digests.get(id(item)))
         if key is None:
             continue
         if key in mine:
@@ -133,7 +142,7 @@ def _check_media_is_new(home: Path, campaign_id: str, draft: dict, publication_i
             f"ON r.publication_id = p.id AND r.revision = p.revision WHERE p.status IN ({slots}) AND p.id != ?",
             (*_HOLDING_STATUSES, publication_id or ""),
         ).fetchall() if conn else []
-    read: dict[tuple, bytes | None] = {}
+    read: dict[tuple, str | None] = {}
     for other_id, status, other_draft in rows:
         other = json.loads(other_draft)
         # The same post sent to another account is one post with several destinations, not media reused.
@@ -143,20 +152,20 @@ def _check_media_is_new(home: Path, campaign_id: str, draft: dict, publication_i
             if not isinstance(item, dict) or item.get("role") == PAGE:
                 continue
             ref = item.get("preview")
-            content = None
+            digest = None
             if isinstance(ref, dict):
                 where = (ref.get("name"), ref.get("version"), ref.get("file"))
                 if not (isinstance(where[0], str) and isinstance(where[1], int) and isinstance(where[2], str)):
                     continue
                 if where not in read:
                     try:
-                        read[where] = read_preview_file(home / "oma", campaign_id, where[0], where[1], where[2])[0]
+                        read[where] = preview_file_digest(home / "oma", campaign_id, *where)[0]
                     except PreviewError:
                         read[where] = None  # The asset was deleted since: nothing left to compare.
-                content = read[where]
-                if content is None:
+                digest = read[where]
+                if digest is None:
                     continue
-            key = _media_key(item, content)
+            key = _media_key(item, digest)
             if key in mine:
                 raise PublicationError(422, (
                     f"Media {mine[key]} is already used by publication {other_id} ({other.get('platform')}, "
@@ -195,7 +204,7 @@ def upload(home: Path, campaign_id: str, agent_id: str, publication_id: str, rev
     for item in preview_media(record):
         if (item.get("role") == PAGE) != pages:
             continue
-        content, media_type = _read(home, campaign_id, item)
+        content, media_type = _from_preview(read_preview_file, home, campaign_id, item)
         name = _SAFE_NAME.sub("-", Path(item["preview"]["file"]).name).strip("-") or "media"
         # A cover keeps its role, so the publisher passes it as the cover and not as one more picture.
         role = {"role": item["role"]} if item.get("role") else {}

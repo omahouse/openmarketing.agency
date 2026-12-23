@@ -52,6 +52,17 @@ test("draws a Product Hunt launch as its launch page, with the film first and th
   assert.equal(html.match(/class="np-ph-bar"/g)?.length, 1, "the full-size copy is drawn only when the modal opens");
 });
 
+test("draws a Product Hunt launch on a card as the top of its page, with what the board would refuse above it", () => {
+  const tile = renderToStaticMarkup(createElement(NativePreview, { tile: true, item: launch("product-hunt",
+    { ...productHunt, tagline: "x".repeat(65), gallery_urls: [1, 2, 3, 4, 5].map((n) => `https://ledgerkit.app/${n}.png`) }) }));
+  assert.match(tile, /aria-label="Fix before approving"[^]*?Tagline: 5 over the limit[^]*?<h3>Ledgerkit<\/h3>/);
+  assert.match(tile, /<img src="https:\/\/i\.ytimg\.com\/vi\/F0n6HjBkfPU\/hqdefault\.jpg" alt="Ledgerkit launch film"/, "the film's still: it plays in the open view");
+  assert.equal(tile.match(/alt="Gallery image/g)?.length, 3);
+  assert.match(tile, /<span aria-hidden="true">\+2<\/span>/, "and how many more pictures there are");
+  assert.match(tile, /aria-label="Your first comment"[^]*?Hi Product Hunt, I&#x27;m Priya\./);
+  assert.doesNotMatch(tile, /<iframe|Upvote ·|reviews|followers/, "no numbers a launch that isn't out can't have");
+});
+
 test("lists what Product Hunt would refuse above the launch page", () => {
   const over = { ...productHunt, tagline: "x".repeat(65) };
   const missing = Object.fromEntries(Object.entries(over).filter(([key]) => key !== "thumbnail_url"));

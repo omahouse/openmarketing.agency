@@ -35,6 +35,7 @@ import { canDelete, DeletePublication } from "./delete-publication";
 import { canUnapprove, entryKey, isSubmission, issueTitle, type Entry } from "./queue";
 import { sendDraftNote } from "./send-note";
 import { TaskPreviews } from "./task-previews";
+import { quickReplies } from "./task-answer";
 import { UndoApproval } from "./undo-approval";
 
 /** The person's answer when they try a paused task again without saying what to change. */
@@ -92,6 +93,7 @@ export function TaskBlocker({ task, head, onDone, fix }: {
   const tools = stopped || !task.campaign ? [] : block?.tools ?? [];
   const toolNames = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(tools.map(({ name }) => name));
   const agent = assignee ? agentDisplayName({ id: assignee, name: assignee }) : "the agent";
+  const quick = block ? quickReplies(task) : [];
 
   async function settle(key: string, send: () => Promise<TaskActionResult>, done: string) {
     setBusy(key);
@@ -158,6 +160,10 @@ export function TaskBlocker({ task, head, onDone, fix }: {
     {questions.length > 0 && <BlockQuestionsForm questions={questions} busy={Boolean(busy)}
       onSend={(body, skipped) => answer("form", { body }, skipped ? `Skipped. ${agent} carries on without the answers.`
         : `Sent your answers to ${agent}.`)} />}
+    {quick.length > 0 && <div className="apx-choices" role="group" aria-label="Quick replies">
+      {quick.map(({ label, body, done: said }) => <button key={label} type="button" className="apx-choice" data-quick="" disabled={Boolean(busy)}
+        onClick={() => void answer(`quick-${label}`, { body }, said)}>{busy === `quick-${label}` ? "Sending…" : label}</button>)}
+    </div>}
     {delivery && block && <div className="ap-acts">
       <button type="button" className="qb" disabled={Boolean(busy)} onClick={dontPublish}>
         <SkipForward size={15} aria-hidden="true" />{busy === "drop" ? "Stopping…" : "Don’t publish it"}</button>

@@ -33,7 +33,7 @@ OMA holds delivery until that time and shows it on the Console Calendar. A publi
 
 ## Media before words
 
-Check the channel's rules for compatible media. Instagram, TikTok and Pinterest require media in every post; YouTube requires a video, not a still image. If only stills are available for YouTube, turn them into a simple video or hand off a storyboard and copy.
+Check the channel's rules for compatible media. Instagram, TikTok and Pinterest require media in every post; YouTube requires a video, not a still image. If only stills are available for YouTube, make a motion film from them ([Reels and short video](#reels-and-short-video)), never a slideshow.
 
 Pick the media that serves the brief and works with the tools at hand. These are options, not a required sequence:
 
@@ -68,7 +68,7 @@ If the command fails because Composio isn't connected, finish with `error` and `
 On LinkedIn, a carousel is a PDF document: LinkedIn shows it one page at a time with a page counter, and readers swipe through it. Make one when the point reads well as steps, a list or a short story.
 
 1. **Design the pages** as pictures of one size, 1080 × 1350 (4:5) or 1080 × 1080: a hook page, one idea per page in large type, and a last page with the brand and what to do next. Most carousels have 5 to 12 pages.
-2. **Make the PDF** from those pictures in page order, in `terminal` (for example with Pillow: `first.save("carousel.pdf", save_all=True, append_images=rest)`). LinkedIn takes up to 300 pages and 100 MB; a preview file holds at most 10 MB.
+2. **Make the PDF** from those pictures in page order, in `terminal` (for example with Pillow: `first.save("carousel.pdf", save_all=True, append_images=rest)`). LinkedIn takes up to 300 pages and 100 MB; a preview file also holds at most 100 MB.
 3. **Publish one preview** with the PDF and the page pictures beside it: `carousel.pdf`, `01.jpg`, `02.jpg` and so on.
 4. **Save the post** with one `document` item for the PDF, with its `title` (LinkedIn shows it on the document) and `alt_text`, then one `image` item with `role: page` per page, in page order:
 
@@ -88,12 +88,18 @@ The owner sees the pages in Approvals. The publisher sends the PDF and never the
 
 ### Reels and short video
 
-Instagram, Facebook, TikTok, YouTube Shorts and Threads reward short vertical video, so a social plan mixes it in: on Instagram, about one post in three is a Reel alongside carousels and single images. A campaign never runs on one format just because stills are easier to make. The designer (or whichever role makes the media) makes the Reel itself; no person films, edits or assembles it.
+Instagram, Facebook, TikTok, YouTube Shorts and Threads reward short vertical video, so a social plan mixes it in: on Instagram, about one post in three is a Reel alongside carousels and single images. A campaign never runs on one format just because stills are easier to make. The campaign's [video maker](video-production.md#set-up-the-video-maker) makes the video itself; no person edits or assembles it, and it never waits for footage. When the brand sends clips of somebody using the product, they go in. These steps cover Reels, Shorts and ordinary 16:9 YouTube videos.
 
-1. **Script it:** a hook in the first second, 3 to 6 beats of on-screen text that carry the point without sound, and the caption. 7 to 30 seconds.
-2. **Make the shots:** for kinetic type, product UI, data and logo moves, render the Reel as a motion film with the `cinetic` skill (its vertical format, 1080 × 1920), which reads far better than stills in a slideshow. For footage, use the connected video tool when there is one (Higgsfield, HeyGen, Runway, Luma and the like through `COMPOSIO_SEARCH_TOOLS`: text to video, or animating a designed still), or verified product recordings. Design the cover frame with `thumbnail-design`.
-3. **Assemble the MP4** with `ffmpeg` in `terminal` (a `cinetic` render already is one; check it against these specs): 1080 × 1920 (9:16), H.264 video with `yuv420p`, 30 fps, `+faststart`, AAC audio the brand owns or licenses or no audio track at all, on-screen text burned in, and a short motion (a slow zoom or pan, or a cut per beat) so stills don't sit frozen. Keep the file under 10 MB, about 30 seconds at 2.5 Mbit/s, so it fits a campaign preview. Check it with `ffprobe` before publishing.
-4. **Publish it** as a campaign preview with a cover frame (`cover.jpg`) beside it, and save the post with one `video` media item pointing at the MP4 plus one `image` media item with `role: cover` pointing at `cover.jpg`. On Instagram the publisher posts a single video as a Reel (`media_type` `REELS`), passing the preview's `url` as `video_url` or its `file` as `video_file`, and the cover's `url` as `cover_url`. On YouTube it sets the cover as the video's thumbnail after the upload (`YOUTUBE_UPDATE_THUMBNAIL` with the cover's `url`); a channel that can't take custom thumbnails yet keeps the frame YouTube picks, and the publisher notes that on its result instead of failing the post. Other platforms don't take a cover through their API, so leave it out there.
+1. **Script first:** the writer finishes the script before anyone makes a shot: a hook in the first second, 3 to 6 beats whose on-screen words carry the point without sound, the music's mood, and the caption. For each beat it says what happens to the product, never panels, positions or widths. A Reel or Short runs 10 to 30 seconds; a 16:9 YouTube video runs as long as its script needs.
+2. **Make the shots:** render a motion film, 1080 × 1920, or 1920 × 1080 for a 16:9 YouTube video: with `social-video` for a physical product, otherwise with `cinetic`. For footage, use the connected video tool when there is one (find it with `COMPOSIO_SEARCH_TOOLS`), or verified product recordings. Design the cover frame with `thumbnail-design`. Where a video skill says otherwise, these rules win:
+   - Take only colours, fonts, logo and tone from the brand's design system, never its layout. A still post's card, with the product in a rounded panel, is not a video shot.
+   - The product fills the frame. Leave no third of the frame empty.
+   - The product itself moves: it drops in, slides, tilts, lands. A slow zoom or pan over a still is not motion.
+   - Change the shot size from one beat to the next, such as a close detail after the whole product.
+   - Set the words large, over the picture.
+3. **Add sound to every video:** licensed music and a few quiet effects that land on what happens on screen (`social-video` and `cinetic` fetch both with their licences). Use only audio the brand owns or licenses. List every track and effect in `CREDITS.md`, and put any credit line a licence requires in the caption or description.
+4. **Export the MP4** (a `social-video` or `cinetic` render already is one; check it against these specs, and use `ffmpeg` in `terminal` for the rest): H.264 video with `yuv420p`, 30 fps, `+faststart`, AAC audio, on-screen text burned in. Keep the file under 100 MB, so it fits a campaign preview, and publish the full-quality file, never a smaller copy. Check it with `ffprobe` before publishing: a file with no audio stream isn't finished.
+5. **Publish it** as a campaign preview with a cover frame (`cover.jpg`) beside it, and save the post with one `video` media item pointing at the MP4 plus one `image` media item with `role: cover` pointing at `cover.jpg`. On Instagram the publisher posts a single video as a Reel (`media_type` `REELS`), passing the preview's `url` as `video_url` or its `file` as `video_file`, and the cover's `url` as `cover_url`. On YouTube it sets the cover as the video's thumbnail after the upload (`YOUTUBE_UPDATE_THUMBNAIL` with the cover's `url`); a channel that can't take custom thumbnails yet keeps the frame YouTube picks, and the publisher notes that on its result instead of failing the post. Other platforms don't take a cover through their API, so leave it out there.
 
 The same rules as for stills apply: [AI-made media](#ai-made-images-and-video) posts like any other, and [each video goes out once](#one-asset-one-post).
 

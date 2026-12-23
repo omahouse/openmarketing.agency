@@ -2640,12 +2640,11 @@ def brand_document(root, record_id, document_id):
         return {**document, "content": content}
 
 
-def preview_file_response(root, campaign, name, version, path):
-    try:
-        content, media_type = previews.read_preview_file(root, campaign, name, int(version), unquote(path))
-    except previews.PreviewError as error:
-        raise WorkspaceError(error.status, str(error)) from None
-    return {"mediaType": media_type, "content": b64encode(content).decode("ascii")}
+def preview_file_response(root, campaign, name, version, path, offset, length):
+    """One part of a preview file; the Console asks for the next ones while it streams the file."""
+    content, media_type, size = preview_call(previews.read_preview_part, root, campaign, name, int(version), unquote(path),
+                                             int(offset or 0), int(length or previews.PART_SIZE))
+    return {"mediaType": media_type, "size": size, "content": b64encode(content).decode("ascii")}
 
 
 def preview_call(function, *args, **kwargs):
@@ -2782,7 +2781,8 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         preview_list = re.fullmatch(r"/workspace/previews(?:\?campaign=([a-z0-9-]{1,64}))?", self.path)
         preview_version = re.fullmatch(r"/workspace/previews/([a-z0-9-]{1,64})/([a-z0-9-]{1,64})/([1-9][0-9]{0,5})", self.path)
         preview_file = re.fullmatch(
-            r"/workspace/previews/([a-z0-9-]{1,64})/([a-z0-9-]{1,64})/([1-9][0-9]{0,5})/files/([^?#]{1,1600})", self.path)
+            r"/workspace/previews/([a-z0-9-]{1,64})/([a-z0-9-]{1,64})/([1-9][0-9]{0,5})/files/([^?#]{1,1600})"
+            r"(?:\?offset=([0-9]{1,12})&length=([0-9]{1,12}))?", self.path)
         profile = re.fullmatch(r"/workspace/agents/([^/]+)/profile", self.path)
         kanban = re.fullmatch(r"/workspace/campaigns/([^/]+)/kanban", self.path)
         tool_connections = re.fullmatch(r"/workspace/campaigns/([^/]+)/tool-connections", self.path)

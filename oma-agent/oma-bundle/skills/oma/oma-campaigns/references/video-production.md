@@ -1,12 +1,28 @@
 # Video Production
 
-Load this reference when the plan includes a launch film, feature video, teaser, social clip, or recording of the actual product. Give one role the matching skills and specify its deliverable and handoff in `plans` and `SOUL.md`.
+Load this reference when the plan includes Reels, Shorts, YouTube videos, a launch film, feature video, teaser, or recording of the actual product. Give one role the matching skills and specify its deliverable and handoff in `plans` and `SOUL.md`.
+
+## Set Up the Video Maker
+
+A campaign made from a play uses the roles and video functions its play names. Set up every other campaign that plans Reels, Shorts or YouTube videos like this:
+
+- **Role:** Add a video maker ([template](../../oma-agents/references/video-maker-template.md)), or give its setup to the role that makes the media. Any role that makes video gets `cinetic`, `cinetic-studio` and `thumbnail-design` in `oma_skills`, and `terminal`. When the brand sells a physical product, it also gets `social-video`. Without them it can only make still cards.
+- **Script:** Give the writer `short-form-video-script`, and `reels-script` when the plan has Reels.
+- **Order:** Queue the writer's script card first. The video card has the script card in its `parents`, and the card that saves the post has the video card in its `parents`. Never queue a video without a finished script to work from.
+- **Look and sound:** Both roles follow [Reels and short video](social-publishing.md#reels-and-short-video).
+
+## Product Video: Social Video
+
+- Use `social-video` for a Reel, Short or 16:9 YouTube video of a physical product. The maker picks ready-made full-screen scenes and writes the words; one command adds the motion and licensed music, renders the film, and checks it. Good results don't depend on a large model.
+- For ads with people, it takes clips of somebody using the product from the brand record's `videos` folder, and licensed stock clips for life around it.
+- It works from the product photos in the brand record. Ask the owner for clear photos when there are too few; never make up a product picture.
+- It needs the same prerequisites and Remotion license as Cinetic, below. Use Cinetic for a shot that none of its scenes can show.
 
 ## Designed Film: Cinetic
 
-- Add `cinetic` to the maker's `oma_skills` and give it `terminal`. Use a role that doesn't read untrusted content; feed it the saved brand, verified release, and approved copy.
+- Use a role that doesn't read untrusted content; feed it the saved brand, verified release, and approved copy.
 - Instruct the role to load `cinetic` with `skill_view`, scaffold each film in scratch rather than the skill directory, and depict only shipped features. Hand the rendered MP4 and `CREDITS.md` to the publisher.
-- Cinetic rendering needs Node 22+, ffmpeg 6+, Chromium, and network access for sounds, music, and logos. If those prerequisites or the Remotion license are unavailable, use another authorized renderer or deliver a storyboard, motion brief, or short static sequence. Name what you delivered and note Remotion's company license requirement for teams above three people before using it.
+- Cinetic rendering needs Node 22+, ffmpeg 6+, Chromium, and network access for sounds, music, and logos. If those prerequisites or the Remotion license are unavailable, use another authorized renderer or deliver a storyboard or motion brief. Never post a silent or static sequence as a Reel, Short or YouTube video. Name what you delivered and note Remotion's company license requirement for teams above three people before using it.
 
 ## Actual Product Recording: OpenScreen
 

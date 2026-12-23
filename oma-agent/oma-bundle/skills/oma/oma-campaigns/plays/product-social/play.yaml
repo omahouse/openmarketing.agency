@@ -1,0 +1,155 @@
+id: product-social
+version: 2
+name: Product Social on Instagram and YouTube
+summary: For a brand that sells a physical product, make Reels, Shorts, 16:9 YouTube videos, carousels and single images from the brand's own product photos. Every video starts from a finished script, moves, has licensed music and passes a check before it is saved for approval. Answer the comments, send orders, sizing and refunds to private support, and change the mix by what people watch and save.
+notice: Needs real photos of your product, best 5 or more on a plain background. Short phone clips of somebody using it make better ads. OMA never invents a picture.
+ideas: [67, 68, 84, 86, 89, 91]
+example: example.md
+
+fits:
+  product_types: [ecommerce, local]
+  stages: [pre_launch, launch, early, growth]
+  best_when:
+    - The brand sells a physical product that looks good up close, and has or can take real photos of it.
+    - Somebody can approve about one post a day, or gives a standing approval.
+  avoid_when:
+    - The product is software or a service with nothing to photograph. Use `tutorials` for a web app.
+    - There is no real photo of the product and nobody can take one.
+
+outcome: "{audience} get to know {product} by {brand} from its own pictures on Instagram and YouTube, and go on to {next_step}."
+horizon: ongoing
+time_to_signal: Views, watch time and saves from the first week; which topics work after 4 weeks; visits from the profile and description links over 4 to 8 weeks; YouTube search views over 2 to 6 months.
+
+requires:
+  - {channel: instagram, mode: write, fallback: assisted, note: "Reels, carousels, single images and comment replies, from a professional account."}
+  - {channel: instagram, mode: read, fallback: research_only, optional: true, note: "New comments, and the numbers of each post where the connection gives them."}
+  - {channel: youtube, mode: write, fallback: assisted, note: "Shorts and 16:9 videos, each with its cover, and comment replies."}
+  - {channel: youtube, mode: read, fallback: research_only, optional: true, note: "New comments, views, watch time and average view duration."}
+  - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits from the profile and description links, by utm_source and utm_content."}
+  - {channel: storefront, mode: read, fallback: research_only, optional: true, note: "Orders that came from the tracked links. Prices and stock in posts still come from the brand record."}
+
+tools: [video_render]
+
+roster:
+  - role: orchestrator
+    does: Keeps the product facts and the post log. Reserves the posts of the next 3 days, and a day before each one picks its topic and queues its cards in the fixed order (script, video, post). Sends new comments to the writer. Runs the weekly review and changes the mix only by its verdicts.
+    per_run: "The next 3 days' posts reserved and each due post's cards queued in order, or the weekly review with one verdict for each topic and its plan changes."
+    toolsets: [file, web, skills, memory, session_search, kanban, integrations]
+    reads: [instagram, youtube, analytics, storefront]
+    untrusted_input: true
+    skills: [content-calendar, analytics-and-reporting]
+  - role: writer
+    does: Writes the script of every video and the page words of every carousel before anything is made. When the media is back, looks at it with fresh eyes, writes the caption or the title and description, and saves the post for approval. Answers comments from the product facts.
+    per_run: "One finished script, or one post saved for approval with its checked media, caption and credit line, or a reply, a skip or a hand-over for every comment on the card."
+    toolsets: [file, web, vision, skills, memory, kanban, integrations]
+    reads: [instagram, youtube]
+    untrusted_input: true
+    skills: [short-form-video-script, reels-script, carousel-writer, caption-writer, reply-and-comment-writer, humanizer]
+  - role: video-maker
+    does: Makes every video from its finished script with social-video, and with cinetic only when the idea needs a shot that no ready scene shows. Also makes the carousels and single images from the same photos. Checks each file, looks at its frames, and hands it over as a campaign preview. Reads no comments, messages or web pages.
+    per_run: "One video that passed the check, with its cover, CREDITS.md, frame sheet, opening scene and track id; or one carousel or image as JPEG files with alt text."
+    toolsets: [file, terminal, vision, skills, memory, kanban]
+    untrusted_input: false
+    skills: [social-video, cinetic, cinetic-studio, thumbnail-design, design-and-templates]
+  - role: publisher
+    does: Publishes each approved post at its time through the connected Instagram or YouTube account, with its cover, and posts approved replies under the comment they answer. Reads each post back, records its URL, and reports a refusal by its kind.
+    per_run: Every assigned publication live with its URL recorded, or finished with its refusal kind and next step.
+    toolsets: [file, web, skills, memory, kanban, integrations]
+    reads: [instagram, youtube]
+    writes: [instagram, youtube]
+    untrusted_input: true
+    skills: [scheduling-and-queue, platform-specs-and-validation]
+
+deliverables:
+  - {id: script, what: "The finished script of one video: facts with sources, beats, words on screen, what the product does, photos, mood", cadence: per_event, owner: writer, approval: none}
+  - {id: reel, what: "Instagram Reel, 9:16, 10 to 30 seconds, with sound and a cover", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
+  - {id: short, what: "YouTube Short, 9:16, 10 to 30 seconds, its own cut of the Reel's idea", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
+  - {id: youtube-video, what: "16:9 YouTube video, 30 to 180 seconds: how-to, care, comparison, buying guide or how it is made", cadence: 2/month, owner: video-maker, approval: per_item, standing_ok: true}
+  - {id: carousel, what: "Instagram carousel of 3 to 7 pages that answers one question", cadence: 1/week, owner: video-maker, approval: batch, standing_ok: true}
+  - {id: image, what: "Single Instagram image: one real photo, cropped and finished", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
+  - {id: comment-reply, what: "Short reply to a comment on the brand's own posts", cadence: per_event, owner: writer, approval: per_item, standing_ok: true}
+  - {id: weekly-review, what: "Each post against the median of its format, one verdict for each topic, and the plan changes", cadence: weekly, owner: orchestrator, approval: none}
+
+jobs:
+  - id: campaign-review
+    owner: orchestrator
+    cadence: 2/day
+    checks:
+      - Planned posts of the next 3 days against the tier's weekly numbers
+      - Every video card on the board has a finished script card as its parent, and every post card has its media card as its parent
+      - Publications refused, waiting or failed since the last review, and posts past their go-live time
+      - Product facts that changed in the brand record since the last review (price, stock, online ordering)
+    max_items: 30
+  - id: comment-check
+    owner: writer
+    cadence: daily
+    checks:
+      - Comments on the brand's posts of the last 14 days that are not in the reply log yet (the activity watchers bring most of them first)
+    max_items: 25
+  - id: weekly-review
+    owner: orchestrator
+    cadence: weekly
+    checks:
+      - "Saved results since last week: views, watch time, saves and shares for each post; visits and orders from the tracked links"
+      - Each post's main number against the median of its format, by topic
+      - Questions people asked twice or more, as topics for the next posts
+    max_items: 40
+
+kpis:
+  leading:
+    - "Views of each Reel, Short and YouTube video 7 days after it went live"
+    - "Average view duration of each video, as a share of its length, where the connection gives it"
+    - "Saves and shares of each carousel and image after 7 days"
+    - "Comments that ask about the product, counted from the reply log"
+  lagging:
+    - "Visits to the site from the profile and description links (utm_campaign=product-social)"
+    - "Orders from those links, only when online ordering is open and the store is connected"
+  targets: after_baseline
+  baseline_weeks: 4
+
+limits:
+  max_instagram_posts_per_day: 1
+  max_youtube_uploads_per_day: 1
+  max_reels_per_week: 2
+  max_shorts_per_week: 2
+  max_youtube_videos_per_month: 2
+  max_carousels_per_week: 1
+  max_images_per_week: 2
+  max_cinetic_videos_per_month: 2
+  videos_in_progress: 1
+  max_fix_rounds_per_video: 3
+  max_jobs_waiting_for_approval: 4
+  min_short_video_seconds: 10
+  max_short_video_seconds: 30
+  min_youtube_video_seconds: 30
+  max_youtube_video_seconds: 180
+  max_preview_file_mb: 100
+  clean_photos_for_standard_tier: 5
+  days_before_a_topic_repeats: 30
+
+slots:
+  - {id: brand, required: true, source: brand, ask: "The brand's name as customers see it, and its site."}
+  - {id: product, required: true, source: brand, ask: "The product in a few plain words, such as waxed canvas bags."}
+  - {id: audience, required: true, source: playbook, ask: "Who buys it, in one line."}
+  - {id: photos, required: true, source: brand, ask: "The real product photos in the brand record: how many show the whole product on a plain ground, how many colours, details, and in use."}
+  - {id: selling_facts, required: true, source: brand, ask: "Price with currency, colours, sizes, materials, care and stock, each with where the brand record says it."}
+  - {id: ordering_open, required: true, source: brand, ask: "Can people order online today? Yes only when the brand record says so."}
+  - {id: next_step, required: true, source: playbook, ask: "What a viewer should do next. When online ordering is not open: see the range on the site, or visit the shop."}
+  - {id: tier, required: true, source: research, ask: "Light or standard, chosen from the number of clean photos (rules, The week)."}
+  - {id: support_contact, required: true, source: brand, ask: "Where orders, sizing and refunds are handled in private: the help page or the contact address."}
+
+kickoff:
+  - {owner: orchestrator, title: "Collect the product facts", task: "Copy the selling facts from the brand record into the product facts file, each with its source and date (rules, Product facts). Mark what is missing. Set online ordering to no unless the record says yes.", after: []}
+  - {owner: video-maker, title: "Check the product photos and the video tools", task: "Run the photos command of social-video on the brand record, look at the picture of all photos, and save the photo list: what each photo shows and what it can be used for. This also installs the video tools once; name any tool that is missing. Count the clean photos and name the tier they allow.", after: []}
+  - {owner: orchestrator, title: "Look at both channels and reserve the first posts", task: "List what the Instagram and YouTube accounts already show, so nothing is made twice, and start the post log. Send comments that still wait for an answer to the writer. Ask once for missing photos. Then reserve the first 2 posts for each channel in the next 3 days.", after: [1, 2]}
+  - {owner: writer, title: "Suggest the profile link and bio", task: "If the Instagram or YouTube profile has no link to the site or does not say what the brand sells, save one profile change for each (channels/README.md, The profile change) with the tracked link. Otherwise say that nothing is needed.", after: [1]}
+
+plan:
+  - Collect the product facts and the photo list, choose the tier from the photos, and look at what both channels already show.
+  - "Reserve the first 2 posts for each channel in the next 3 days, then keep the tier's week."
+  - "Make each post a day before it goes live, in this order: finished script, video, check, post saved for approval. One video at a time."
+  - "A Reel and a Short share one idea and go out as two different cuts; every 16:9 video answers one real question about the product."
+  - "Answer comments as they arrive. Orders, sizing, price, stock and refunds go to private support."
+  - "Each week, compare every post with the median of its format, and change the mix only by the verdicts."
+
+rules: rules.md
