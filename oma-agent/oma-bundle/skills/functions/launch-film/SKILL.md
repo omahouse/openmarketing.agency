@@ -1,6 +1,6 @@
 ---
 name: launch-film
-version: 19
+version: 20
 contract: 7
 description: >-
   Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) whose form,
@@ -10,7 +10,7 @@ description: >-
 humanize: false
 ---
 
-# Launch film (v19)
+# Launch film (v20)
 
 Read `references/contract-7.md` (the input, the spec, the programs, the gates), then `references/forms.md` (what launch
 films really do, the six forms, and how to choose). Product Hunt plays the film first in the gallery, small and on mute.
@@ -71,13 +71,19 @@ white card, a numbered feature, the next headline, the next card.
    - Your own scenes go in `<Part from to>`, and there you may use anything: SVG you draw, the brand's own pictures, and any
      piece of cinetic's library (`frames.mjs library`). This is where the film's idea is made. Give it the most time. A
      `<Part>` drifts, rolls and pushes in by itself, as every shot, the end card and words alone on their ground do, so a hold
-     in it is never dead; add `still` when its own camera moves, or when it must sit exactly on the shot under it.
+     in it is never dead; add `still` when its own camera moves, or when it must sit exactly on the shot under it. A drawing in
+     thin lines needs more than that: `grow={0.1}`, never a zoom of your own, which pushes what stands near the edge out of the
+     frame.
+   - The product's own CSS motion (its icons, a loader, a hover effect) plays in `<OwnMotion css={...}>`, from the site's own
+     markup and rules. Don't write its keyframes again.
    - Give four or more shots, stops, messages or parts a `does="<what it does for the viewer>"`, each also said in words.
    - `<Lockup>` ends it, set the way the brand sets its own logo. `<Score>` is last: the music bed (`sfx.mjs shortlist`,
      `music <id> --as bed`, `fit` for `startFrom`), chosen for this brand's mood, and the sounds the blocks placed. Write
      the sound files first: `python3 -I scripts/ui_sounds.py public/sfx`.
    Load the brand's typeface with `useBrandFont`; put its mark and the captures in `public/`. 30 fps.
-   A check that stops the render names the frame and the fix: make that fix and render again.
+   As soon as it compiles, draw one frame: `frames.mjs still --frame 0`. The checks on the whole film (its lines, its gaps, its
+   sounds, its end card) run on any single frame, so they cost seconds there and a whole render later. A check that stops the
+   render names the frame and the fix: make that fix and render again.
 5. **Look** at it. `frames.mjs sheet` draws 36 frames of the film in one picture. It should not look like any worked film, and
    no two rows of it should look alike. Render a preview (`frames.mjs render`) and measure how it uses its frame:
    `python3 -I scripts/launch_assets.py frame out/main-preview.mp4 --form <form>`. It names the seconds where nothing is large or
@@ -101,6 +107,8 @@ every film), these rules win.
 - **Readable small.** Interface text 30 px or more when the shot rests; statements 90 px or more; drawings in heavy lines.
 - **Sharp.** A capture is never shown larger than 1.15 times its pixels, a picture never larger than its file.
 - **Words clear of things.** A line stands on calm ground, never on the product, on another line or on a plate.
+- **Whole, or cut on purpose.** A thing stands whole with air round it, or runs a third of itself off the frame. Cut off by a
+  little, it looks like a mistake.
 - **Something changes** at least every 2.5 seconds, and nothing is ever quite still.
 - **Quiet sound.** Two or three clear sounds a second at most, each on something seen.
 

@@ -527,7 +527,9 @@ export const Talk: React.FC<{
  *   <Say lines={[{ at: 2, until: 54, text: 'Bread should rise.', place: 'half-left', acts: { rise: { how: 'grow', at: 20 } } }]} />
  *
  * `fill` is the share of the frame's height it takes: 0.8 stands whole, up to 1.15 runs off the edge on purpose. It cuts in and
- * out, so change the ground on the same frame, and change its side, its size or its arrival from one to the next.
+ * out, so change the ground on the same frame, and change its side, its size or its arrival from one to the next. `box` gives it
+ * a part of the frame of your own in place of `side` (the line then takes a box of its own too): a film of nothing but halves
+ * looks like a template. It comes up to its size over the shot (`grow`: from how much smaller), so a held thing never stands still.
  */
 export const Big: React.FC<{
   at: number;
@@ -535,41 +537,45 @@ export const Big: React.FC<{
   w: number;
   h: number;
   side?: 'left' | 'right' | 'centre';
+  box?: Box;
   fill?: number;
+  grow?: number;
   act?: { how: Exclude<Act, 'become'>; at: number; cue?: CueKind };
   arrive?: 'cut' | 'drop' | 'rise' | 'left' | 'right';
   does?: string;
   children: React.ReactNode | ((f: number) => React.ReactNode);
-}> = ({ at: start, until, w, h, side = 'right', fill = 0.8, act, arrive = 'cut', does, children }) => {
+}> = ({ at: start, until, w, h, side = 'right', box, fill = 0.8, grow = 0.1, act, arrive = 'cut', does, children }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const l = useLook();
   const reg = useRegistry();
   // beside a line it keeps to its own part of the frame: the words' half ends 90 px before the thing begins
-  const room = side === 'centre' ? { x: 60, w: W - 120 } : side === 'right' ? { x: 1040, w: W - 1040 } : { x: 0, w: W - 1040 };
+  const room: Box = box ?? { x: side === 'right' ? 1040 : 60, y: 0, w: side === 'centre' ? W - 120 : W - 1100, h: H };
   const bleeds = fill > 1;
-  const k = Math.min((H * fill) / h, bleeds ? Infinity : (room.w - (side === 'centre' ? 0 : 60)) / w);
+  const k = Math.min((room.h * fill) / h, bleeds ? Infinity : room.w / w);
   const shown = { w: w * k, h: h * k };
-  if (Math.max(shown.h / H, shown.w / W) < 0.44) refuse(`<Big> at frame ${start} is ${Math.round(shown.w)} x ${Math.round(shown.h)} px on the frame: too small to carry it. Raise \`fill\`, or give a wide thing \`side="centre"\``);
+  if (Math.max(shown.h / H, shown.w / W) < 0.44) refuse(`<Big> at frame ${start} is ${Math.round(shown.w)} x ${Math.round(shown.h)} px on the frame: too small to carry it. Raise \`fill\`, give it a larger \`box\`, or a wide thing \`side="centre"\``);
   if (fill > 1.15) refuse(`<Big> at frame ${start}: with a fill of ${fill} so much of it is cut off that nobody can tell what it is; use 1.15 or less`);
   pushCue(reg, start, 'pop', 0.9);
   if (act) pushCue(reg, act.at, act.cue ?? 'tick', 1.2);
   useMove(start, ...(act ? [act.at] : []));
   useDoes(act?.at ?? start, does);
-  useSection('Big', start, until, `the large thing at frame ${start}`, side === 'centre' ? FULL : { x: room.x, y: 0, w: room.w, h: H });
+  useSection('Big', start, until, `the large thing at frame ${start}`, box ?? (side === 'centre' ? FULL : { x: side === 'right' ? 1040 : 0, y: 0, w: W - 1040, h: H }));
   const inside = typeof children === 'function' ? children(clamp(f - start, 0, until - start)) : children;
   if (f < start || f >= until) return <Offstage>{inside}</Offstage>;
   // a bleeding thing keeps its inner edge clear of the words and runs off the outer one
-  const cx = side === 'centre' ? W / 2 : bleeds ? (side === 'right' ? room.x + shown.w / 2 : room.w - shown.w / 2) : room.x + (side === 'right' ? (room.w - 60) / 2 : (room.w + 60) / 2);
+  const cx = !bleeds || box || side === 'centre' ? room.x + room.w / 2 : side === 'right' ? room.x + shown.w / 2 : room.x + room.w - shown.w / 2;
+  const cy = room.y + room.h / 2;
   const p = at(f, start, arrive === 'cut' ? 8 : l.pace.in + 4, arrive === 'drop' ? ease.in : l.pace.curve);
   const away = 1 - p;
   const from = { cut: '', drop: `translateY(${-H * 0.9 * away}px)`, rise: `translateY(${H * 0.5 * away}px)`, left: `translateX(${-W * 0.5 * away}px)`, right: `translateX(${W * 0.5 * away}px)` }[arrive];
-  const idle = live(f, { fps, drift: l.pace.drift * 0.7, push: 0.014, start, roll: l.pace.roll * 0.8, seed: start + 7 });
+  const idle = live(f, { fps, drift: l.pace.drift * 0.7, push: 0, start, roll: l.pace.roll * 0.8, seed: start + 7 });
+  const size = k * mix(clamp((f - start) / Math.max(1, until - start)), 1 - grow, 1) * (arrive === 'cut' ? 1 + 0.05 * away : 1);
   const moving = act ? actStyle(act.how, clamp((f - act.at) / (fps * LASTS[act.how])), f >= act.at, h / 3, '100%') : {};
   // a thing on the left leaves to the left, away from the words
-  const mirrored = act?.how === 'leave' && side === 'left' ? 'scaleX(-1)' : '';
+  const mirrored = act?.how === 'leave' && (box ? cx < W / 2 : side === 'left') ? 'scaleX(-1)' : '';
   return (
-    <div data-big="" style={{ position: 'absolute', left: cx - w / 2, top: H / 2 - h / 2, width: w, height: h, transform: `${from} translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${k * idle.scale * (arrive === 'cut' ? 1 + 0.05 * away : 1)})` }}>
+    <div data-big="" style={{ position: 'absolute', left: cx - w / 2, top: cy - h / 2, width: w, height: h, transform: `${from} translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${size})` }}>
       <div style={{ width: w, height: h, transform: mirrored }}>
         <div style={{ width: w, height: h, ...moving }}>
           <div style={{ width: w, height: h, transform: mirrored }}>{inside}</div>

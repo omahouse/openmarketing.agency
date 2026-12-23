@@ -13,6 +13,7 @@
 //   <Cursor>    someone using it: travels, rests, clicks. <Type> writes into a field, <Count> counts, <Arrive> brings a row
 //               in, <Mark> highlights, <Ring> points at a region of a screen.
 //   <Part>      a scene of your own, its sounds and changes kept in the checks.
+//   <OwnMotion> the product's own CSS animation (an icon, a loader, a hover effect), played by the film's clock.
 //   <Lockup>    the end card: mark, name, address and offer, held.
 //   <Score>     the music bed and every sound the blocks placed. Last inside <Stage>.
 //   forms.tsx   the set pieces each form is built from (Ask, Flight, Talk, Rapid, Wall, Sheet, Lift, Wires).
@@ -232,10 +233,12 @@ export const useMove = (...ats: number[]) => {
  * mounted and hidden, so the clicks, keys and changes inside it keep their sounds and count in the checks: use it in
  * place of `if (f < from) return null`. The whole scene drifts and pushes in slowly, as the stage's own shots do, so a hold
  * is never a dead stop; `still` turns that off, for a scene whose own camera already moves or one that must sit exactly on
- * what is under it. `over`: it lies over another shot on purpose (a panel, a clock). `box`: the part of the frame it takes,
- * when it stands beside a shot.
+ * what is under it. `grow`: for a drawing or a thing on the stage's own ground, whose thin lines need more than a drift. The
+ * scene starts this much smaller (0.1 is a tenth) and comes up to the size you drew it, so the hold keeps moving and nothing is
+ * pushed over the edge, as a zoom of your own from the middle would do. `over`: it lies over another shot on purpose (a panel,
+ * a clock). `box`: the part of the frame it takes, when it stands beside a shot.
  */
-export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box; over?: boolean; still?: boolean; children: React.ReactNode }> = ({ from, to, does, box, over, still, children }) => {
+export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box; over?: boolean; still?: boolean; grow?: number; children: React.ReactNode }> = ({ from, to, does, box, over, still, grow = 0, children }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   const l = useLook();
@@ -245,9 +248,37 @@ export const Part: React.FC<{ from: number; to: number; does?: string; box?: Box
   // a little larger than the frame, so a scene that fills it never shows an edge as it drifts; it comes forward 1.2% a second,
   // 5% at most, so what stands near the edge stays in
   const push = Math.min(0.012, 0.05 / Math.max(1, (to - from) / fps));
-  const idle = live(f, { fps, drift: l.pace.drift * 0.55, push, start: from, roll: l.pace.roll * 0.5, seed: from + 3 });
-  const life = still ? undefined : `translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${1.025 * idle.scale})`;
+  const idle = live(f, { fps, drift: l.pace.drift * 0.55, push: grow ? 0 : push, start: from, roll: l.pace.roll * 0.5, seed: from + 3 });
+  const size = grow ? mix(clamp((f - from) / Math.max(1, to - from)), 1 - grow, 1) : 1.025 * idle.scale;
+  const life = still ? undefined : `translate(${idle.x}px, ${idle.y}px) rotate(${idle.rotate}deg) scale(${size})`;
   return <AbsoluteFill style={f >= from && f < to ? { transform: life } : { display: 'none' }}>{children}</AbsoluteFill>;
+};
+
+/**
+ * The product's own CSS animation (an icon, a loader, a hover effect), played by the film's clock. A render steps from frame to
+ * frame, so an animation left to the browser jumps or stands still; nobody needs to write its keyframes again. Put the site's own
+ * markup inside and its rules in `css`, with the class that starts the motion already on the markup (a rule on :hover needs a
+ * class in its place). It plays from frame `at` as the site plays it, delays, easing and staggering included; before that it is
+ * at rest. `speed`: 2 is twice as fast.
+ */
+export const OwnMotion: React.FC<{ at: number; css: string; speed?: number; children: React.ReactNode }> = ({ at: start, css, speed = 1, children }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const root = React.useRef<HTMLDivElement>(null);
+  useMove(start);
+  React.useLayoutEffect(() => {
+    for (const a of root.current?.getAnimations({ subtree: true }) ?? []) {
+      a.pause();
+      a.currentTime = f < start ? -1 : ((f - start) * 1000 * speed) / fps;
+    }
+  });
+  // fresh on every frame: an animation that has ended, or was hidden, is not listed again, and frames may be drawn in any order
+  return (
+    <div key={f} ref={root} style={{ display: 'contents' }}>
+      <style dangerouslySetInnerHTML={{ __html: css }} />
+      {children}
+    </div>
+  );
 };
 
 export type GroundCue = {
