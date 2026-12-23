@@ -838,6 +838,20 @@ def _check_repeat(directory: Path, draft: dict, publication_id: str | None) -> N
                                         "share their text, on one platform or across platforms.")
 
 
+# A draft writes its own ID as this, for example in a link's ``utm_content``: the ID exists only once OMA saves it.
+OWN_ID = "{publication_id}"
+
+
+def _with_own_id(value: object, publication_id: str) -> object:
+    if isinstance(value, str):
+        return value.replace(OWN_ID, publication_id).replace("%7Bpublication_id%7D", publication_id)
+    if isinstance(value, list):
+        return [_with_own_id(item, publication_id) for item in value]
+    if isinstance(value, dict):
+        return {key: _with_own_id(item, publication_id) for key, item in value.items()}
+    return value
+
+
 def _remake_source(conn: sqlite3.Connection, skipped_id: object) -> str:
     """The owner's skip a new draft makes good (``Skip.record``), refused unless the owner asked for a better one, it
     still stands and nothing was made from it yet: a skipped draft is made again once."""
@@ -884,6 +898,9 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         draft = {key: value for key, value in draft.items() if key != "scheduled_at"}
     draft = account_choice.resolve(draft) if isinstance(draft, dict) else draft
     draft = account_choice.known_picture(directory, draft)
+    item_id = publication_id if publication_id is not None else uuid4().hex
+    if isinstance(draft, dict) and "content" in draft:
+        draft = {**draft, "content": _with_own_id(draft["content"], item_id)}
     payload, ready, warnings = _prepare_draft(draft)
     # The play's quota counts drafts by their deliverable, so a paced play's draft must name it.
     if problem := unnamed_deliverable(home, config, draft):
@@ -916,7 +933,6 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
             check_topics(home, draft["content"].get("text", ""), draft["target"]["url"])
         except ValueError as error:
             raise PublicationError(422, str(error)) from None
-    item_id = publication_id if publication_id is not None else uuid4().hex
     waits = _page_waits_for(home, campaign_id, draft, config)
     if waits:
         warnings = [*warnings, f"Saved, but not in Approvals yet: the launch page still needs {_listed(waits)}. "

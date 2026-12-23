@@ -142,7 +142,7 @@ plan:
   - Collect 5 to 10 voice samples and the first intake from the founder, then plan the first posts.
   - Publish the first posts after the founder approves them, a day before each goes live, or under a standing approval.
   - "Each week: the intake. Each day: the next day's posts planned, drafted with gates, approved under the campaign's mode, and posted at their planned times. A post can carry an image or a short video when it makes the post clearer."
-  - "Comments on a post under 72 hours old reach the comment desk from the activity watchers within minutes, and a daily check catches any they missed; the desk answers them and brings leads and hard questions to the founder."
+  - "Comments on a post under 72 hours old reach the comment desk from the activity watchers within minutes when the connected account can read them. A daily check reads the rest: comments they missed, and LinkedIn comments that need the paid reader. The desk answers them and brings leads and hard questions to the founder."
   - "Each Monday: three lines to the founder (signups, leads, the best post, one change); the plan changes only by the review's verdicts."
 
 rules: rules.md
