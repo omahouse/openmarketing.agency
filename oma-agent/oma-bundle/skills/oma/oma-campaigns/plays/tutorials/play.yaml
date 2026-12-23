@@ -36,7 +36,7 @@ tools: [video_render]
 
 roster:
   - role: orchestrator
-    does: Keeps the tutorial record (each live tutorial with its task, plan file, formats, URLs, the product version it shows, and its numbers). In the daily campaign review, picks the next tutorial job from the task list when no job is in progress, using the order in rules.md. Sends each re-record job from the weekly screen check to the producer. Runs the weekly review on the results the analyst saved.
+    does: Keeps the tutorial record (each live tutorial with its task, plan file, formats, URLs, short links, the product version it shows, and its numbers). In the daily campaign review, picks the next tutorial job from the task list when no job is in progress, using the order in rules.md. Sends each re-record job from the weekly screen check to the producer. Runs the weekly review on the results the analyst saved.
     per_run: One tutorial job (task, why now, channels, the host tier yes or no) queued as one card, or the review note with its plan changes.
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [youtube, analytics, product_analytics, short_links]
@@ -103,7 +103,7 @@ jobs:
     owner: orchestrator
     cadence: weekly
     checks:
-      - "Saved results since last week: views, watch time, average view duration and retention per video; visits and signups from each tutorial link; activation of each tutorial's task where it is tracked"
+      - "Saved results since last week: views, watch time, average view duration and retention per video; visits and signups from each tutorial link; clicks on each short link (link_clicks), when the campaign has Shlink; activation of each tutorial's task where it is tracked"
       - Each tutorial's first 28 days against the median of the others, by format and length
       - Which formats and hooks to use more or less, written as plan changes
     max_items: 40

@@ -95,7 +95,7 @@ Cards for one video, always in this order. Use the ids from the `oma-campaign-pl
 - On card 1, the orchestrator writes: format, topic, the question or the point, the facts to use, the go-live time, and the opening of the last video ("not this opening: `drop`, bag-olive").
 - On card 2, it writes the track ids of the last three videos ("not these tracks").
 - A question from a comment goes on a card in the team's own words. Never paste a stranger's text on a card for the video maker.
-- When card 3 is done, the orchestrator adds a line to the post log (`post-log.md` in the campaign folder): planned id, date, channel, format, topic, idea, opening scene and photo, track id.
+- When card 3 is done, the orchestrator adds a line to the post log (`post-log.md` in the campaign folder): planned id, date, channel, format, topic, idea, opening scene and photo, track id, and the ending of its short link when it has one.
 
 ### 1. The script
 ```md
@@ -242,6 +242,7 @@ The analyst saves the numbers; the orchestrator reads them with `analytics-read`
 
 - Tracked links: `utm_source` (instagram, youtube or tiktok), `utm_medium=organic-social`, `utm_campaign=product-social`, and `utm_content` (`profile`, or the planned post's id in a 16:9 description).
 - Short links (optional, only when your tools include `shlink_api`): the profile links and the link in each 16:9 description are short ones ([short links](../../channels/short_links.md)); a description's `utm_content` is then the link's ending. Without `shlink_api`, use the full tracked links.
+- Clicks (`link_clicks`, only with Shlink): the review finds each 16:9 video by the ending in the post log and shows its clicks beside its visits; an ending such as `instagram` is that channel's profile link. Clicks and visits are never added together, and clicks change no verdict. When the site has no web analytics, clicks take the place of visits in the business result and in "If it does not work", and the review calls them clicks.
 - Business result, in order: orders from tracked links (only when ordering is open and the store is connected), visits from them, comments that ask about the product.
 - A number the connection does not give is a gap. Say so once. Never estimate it. Targets come after 4 weeks.
 

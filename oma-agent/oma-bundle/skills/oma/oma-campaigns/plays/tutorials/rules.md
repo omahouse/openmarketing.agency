@@ -71,7 +71,7 @@ Take the first task that matches, in this order:
   - its files (one MP4 per picked format, each published as a preview at full quality, the plan, and the `qa.py` PASS line with the frame sheet), approved and published with every URL recorded;
   - refused, with the refusal kind and the next step;
   - blocked, with the reason (a `MISSING` tool from setup, a test account that is missing or can't sign in, 3 failed fix rounds), and the step that unblocks it.
-- Every live tutorial is in the tutorial record with its task, plan, formats, URLs and the product version it shows.
+- Every live tutorial is in the tutorial record with its task, plan, formats, URLs, short links when it has them, and the product version it shows.
 - The weekly screen check replayed every live plan, and each broken one is a re-record job.
 - The weekly review saved the numbers per tutorial and its plan changes.
 
@@ -88,6 +88,7 @@ Take the first task that matches, in this order:
 ## Measuring
 - Save per video: views, watch time, average view duration, retention at 30 s, link visits and signups (UTM), and activation of the task where the brand tracks it.
 - The weekly review compares each tutorial's first 28 days with the median of the others, by format, length and hook. Verdicts change the plan: more of the formats that hold viewers, fewer of the ones that lose them.
+- Clicks (`link_clicks`, only with Shlink): the review finds each tutorial and channel by the link's ending in the tutorial record and shows the clicks beside the link visits. Many views and few clicks: check the link and the line that leads to it in the description. Clicks and visits are never added together, and clicks change no verdict on a format. When the site has no web analytics, clicks take the place of link visits, and the review calls them clicks.
 - Targets come only after a 4-week baseline. Never invent targets.
 
 ## Known gaps (until OMA adds them, the play works around them)

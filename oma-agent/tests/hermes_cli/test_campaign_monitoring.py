@@ -1,6 +1,7 @@
 """A campaign's monitoring plan picks what its owner needs from the sources it can read, and reaches the analyst."""
 
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -494,6 +495,16 @@ def test_the_weekly_review_shows_clicks_without_web_analytics_and_nothing_about_
     assert "9 clicks on your links" in with_clicks["message"][0]
     without, table = _review(tmp_path, posts, [])
     assert "click" not in " ".join([*without["message"], *without["gaps"]]).lower() and "Clicks" not in table
+
+
+def test_every_play_that_counts_clicks_reads_them_in_its_weekly_review():
+    plays = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns/plays"
+    for path in plays.glob("*/play.yaml"):
+        play = read_mapping(path)
+        if any(need["channel"] == "short_links" for need in play["requires"]):
+            [metric] = re.findall(r"\((\w+_clicks)\)", " ".join(play["kpis"]["leading"]))
+            [review] = [job for job in play["jobs"] if job["id"] == "weekly-review"]
+            assert metric in " ".join(review["checks"]), f"{path.parent.name} saves {metric} and nobody reads it"
 
 
 def test_a_play_offers_short_links_as_an_option_and_never_needs_them():

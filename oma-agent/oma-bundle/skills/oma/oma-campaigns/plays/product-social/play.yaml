@@ -96,7 +96,7 @@ jobs:
     owner: orchestrator
     cadence: weekly
     checks:
-      - "Saved results since last week: views, watch time, saves and shares for each post; visits and orders from the tracked links"
+      - "Saved results since last week: views, watch time, saves and shares for each post; visits and orders from the tracked links; clicks on each short link (link_clicks), when the campaign has Shlink"
       - Each post's main number against the median of its format, by topic
       - Questions people asked twice or more, as topics for the next posts
     max_items: 40
