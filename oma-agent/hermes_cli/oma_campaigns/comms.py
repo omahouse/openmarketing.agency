@@ -8,12 +8,14 @@ child of the question and queues a "Reply from" card for an asking team lead; th
 with ``messages``. A ``share`` takes no reply.
 """
 
+from contextlib import contextmanager
 from datetime import UTC, datetime
 import json
 from pathlib import Path
 import sqlite3
 import time
 
+from agent.delegation_context import team_messages_context
 from agent.runtime_scope import bind_profile_scope
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing
@@ -52,6 +54,13 @@ def _sender_label(home: Path, campaign_id: str | None) -> str:
         return "The default agent"
     _, config = _installed(home, campaign_id)
     return f"The {config['name']} team lead"
+
+
+@contextmanager
+def _boards(home: Path):
+    """*home*'s own boards, also from a team lead's card: its terminal sees only that card's board."""
+    with bind_profile_scope(home, hydrate_secrets=False), team_messages_context():
+        yield
 
 
 def _ensure_board() -> None:
@@ -108,7 +117,7 @@ def send(home: Path, sender: str | None, recipient: str, kind: str, title: str, 
     orchestrator, board = config["orchestrator"], f"campaign-{recipient}"
     label = _sender_label(home, sender)
     verb = "asks" if kind == "ask" else "shares"
-    with bind_profile_scope(home, hydrate_secrets=False):
+    with _boards(home):
         if not kanban_db.board_exists(board):
             raise ValueError(f"Campaign {recipient!r} has no Kanban board yet.")
         _ensure_board()
@@ -140,7 +149,7 @@ def send(home: Path, sender: str | None, recipient: str, kind: str, title: str, 
 def reply(home: Path, campaign_id: str, message_id: str, body: str) -> dict:
     """Answer an open question sent to *campaign_id*'s team lead."""
     body = _text(body, MAX_BODY, "reply")
-    with bind_profile_scope(home, hydrate_secrets=False):
+    with _boards(home):
         _ensure_board()
         with connect_closing(board=BOARD) as conn:
             message = next((m for m in _messages(conn) if m["id"] == message_id), None)
@@ -173,7 +182,7 @@ def reply(home: Path, campaign_id: str, message_id: str, body: str) -> dict:
 
 def messages(home: Path, campaign_id: str | None, *, open_only: bool = False) -> dict:
     """The caller's sent and received messages, newest first, with replies."""
-    with bind_profile_scope(home, hydrate_secrets=False):
+    with _boards(home):
         if not kanban_db.board_exists(BOARD):
             return {"you": campaign_id, "messages": []}
         with connect_closing(board=BOARD) as conn:
