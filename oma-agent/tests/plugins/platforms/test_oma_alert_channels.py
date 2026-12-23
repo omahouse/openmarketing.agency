@@ -14,6 +14,7 @@ from hermes_cli.config import atomic_config_write
 from hermes_cli.kanban_db_connect import connect_closing
 from hermes_cli.oma_campaigns.source import read_mapping
 from hermes_cli.oma_campaigns.storage import connect_campaign_data
+from hermes_cli.oma_workspace import approval_rounds, preferences
 from tests import oma_campaign_fixtures
 from tests.plugins.platforms.oma_fake_channels import CHANNELS, configure, describe
 
@@ -26,6 +27,7 @@ DRAFT = {
 }
 APPROVAL = "📝 A publication needs approval"
 BLOCKER = "⛔ A task is blocked"
+ROUND = "📝 1 thing for your OK"
 
 
 @pytest.fixture
@@ -42,6 +44,7 @@ def workspace(bundle):
         task = kanban_db.create_task(conn, title="Confirm account access", assignee="worker",
                                      body="Verify access to the brand account.")
         assert kanban_db.block_task(conn, task, kind="needs_input", reason="Choose the correct account.")
+    preferences.set_approvals(home, ["each"])  # the daily message has its own test below
     return home, source, task
 
 
@@ -95,6 +98,26 @@ async def test_every_channel_approves_a_draft(channel, workspace):
     assert any(f"Approved by {'Ana'}" in message.shown for message in channel.sent), describe(channel)
     if channel.has_buttons and channel.platform.value != "whatsapp_cloud":
         assert approval.buttons == [], "the approved alert still offers its buttons"
+
+
+@pytest.mark.asyncio
+async def test_every_channel_approves_the_daily_message(channel, workspace):
+    home, source, _ = workspace
+    preferences.set_approvals(home, ["default"])
+    await deliver(home, channel)
+    assert not channel.alerts(ROUND) and not channel.alerts(APPROVAL), "the first message comes at the next approval time"
+    [chat] = approval_rounds._load(home)
+    approval_rounds._change(home, chat, round="2020-01-01T10:00:00+00:00")
+    await deliver(home, channel)
+    message = channel.alert(ROUND)
+    assert "Launch day post" in message.text and f"{CONSOLE}/approvals" in message.text, describe(channel)
+    if channel.has_buttons:
+        assert [label for label, _ in message.buttons] == ["Approve", "Show it"], describe(channel)
+    await channel.act(message, "Approve", "approve")
+    assert publication_status(source) != "pending_approval", describe(channel)
+    count = len(channel.sent)
+    await deliver(home, channel)
+    assert len(channel.sent) == count, describe(channel)
 
 
 @pytest.mark.asyncio

@@ -67,7 +67,7 @@ To remove OMA from your WhatsApp account, use **Linked devices** in WhatsApp on 
 
 OMA sends alerts by itself while its messaging gateway runs. It alerts you about:
 
-- drafts waiting for approval
+- drafts waiting for approval, [together once a day](#approve-once-a-day)
 - blocked tasks that need your input
 - open host incidents
 - a plan ready to confirm during setup
@@ -86,6 +86,20 @@ For Telegram, Discord and Slack, put only your own ID in the allowed users field
 
 When you connect a chat, or come back after 12 hours or more, OMA does not send you every alert that piled up. If more than three things wait for you, you get one short message with what went out and what waits. Ask OMA to go through them, or open **Approvals** in the Console.
 
+### Approve once a day
+
+Your drafts come in one message, by default once a day when your quiet hours end (10:00). The first post goes out at least two hours later, so you have time to read. Right after that approval time, the agents start on the posts for the next one.
+
+- **Approve all** approves exactly the drafts in the message. A draft that changes later needs a new approval.
+- **Show one by one** sends each draft with its own button.
+- To change or skip one, say so: "make the second one shorter", "skip the listing".
+
+If a draft is late, the message can come up to an hour later. If you don't answer in time, nothing goes out: a post whose time has passed gets a new time on the next free day, and you approve it then. OMA writes again only when there is something new.
+
+Replies and product launches don't wait. Neither does a post that you asked for and that goes out before the next approval time.
+
+Tell OMA when you want to approve: "twice a day, at 9 and 5", "only Mondays and Thursdays at 10", or "send me each draft at once". With fewer approval days, posts are made further ahead.
+
 ### Blocked tasks in your private chat
 
 Once you have talked with OMA in a private chat, blocked tasks no longer arrive there one by one. The campaign's team lead looks at a blocked task first. Then OMA decides what it is worth to you:
@@ -100,7 +114,7 @@ If OMA can't decide, you get the normal alert, so no blocked task gets lost. All
 
 In Telegram, Discord and Slack, use the buttons on the alert:
 
-- **Approve and queue** approves a draft.
+- **Approve all** or **Approve and queue** approves the drafts in the message.
 - **Answer** sends your answer to a blocked task, and the task continues. **Unblock** continues it without an answer. Discord and Slack open a form. In Telegram, answer the bot's reply prompt.
 
 Discord and Slack also show **Answer** for a question from a Console chat, and **Approve once** or **Deny** for a request to run a tool command.
@@ -148,6 +162,7 @@ Tool connections and passwords stay in the Console. OMA sends you the link.
 Tell OMA in the chat, in your own words. OMA saves it and confirms it in one line. For example:
 
 - "Nothing before 9 in the morning" sets your quiet hours. Alerts wait until they end, and no alert is lost.
+- "Let me approve at 9 and 5" sets when your drafts come. See [Approve once a day](#approve-once-a-day).
 - "Stop telling me about launches" keeps a topic out of your chats. You can do this for drafts, questions, problems or launches, and for one campaign only.
 - "Keep it shorter" is saved as a note that OMA follows in new chats too.
 

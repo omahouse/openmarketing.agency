@@ -23,7 +23,9 @@ from hermes_cli.sqlite_safe_read import connect_tracked
 
 AttentionKind = Literal["approval", "blocker"]
 WorkspaceAlertKind = Literal[AttentionKind, "post_card", "incident", "input", "launch", "model_budget"]
-AlertKind = Literal[WorkspaceAlertKind, "console_input", "tool_approval"]
+# What the alert loop reads; "approvals" is the message it makes of several drafts.
+ScannedAlertKind = Literal[WorkspaceAlertKind, "console_input", "tool_approval"]
+AlertKind = Literal[ScannedAlertKind, "approvals"]
 _PUBLICATION_TITLE = re.compile(r"Publish publication ([a-f0-9]{32})")
 _WORKER_EXIT = re.compile(r"^pid [0-9]+ exited with code (-?[0-9]+)")
 _TASK_REF = re.compile(r"([a-z0-9][a-z0-9_-]{0,63})/([a-z0-9][a-z0-9_-]{0,63})")

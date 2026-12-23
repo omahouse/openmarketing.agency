@@ -17,7 +17,7 @@ The number of clean photos chooses the tier. A clean photo shows the whole produ
 - With TikTok on, the week also has 2 TikTok videos (light: 1), each the day after its Short, and 1 photo post on Wednesday (light: none). See "TikTok".
 - Light week: Monday image, Tuesday Reel, Wednesday Short, Thursday carousel. The 16:9 video goes out on the first Sunday of the month.
 - At most one post a day on each channel. After four weeks, use the days and times that did best.
-- Reserve posts for the next 3 days only. Make a post only when it goes live in the next 24 hours (`references/review-signals.md`, "How far ahead the team works"). One exception: reserve a `cinetic` video with a `plan_at` 2 days before it goes live, because it takes longer. Do the same for a TikTok video, because its file must be on the site first.
+- Reserve posts for the next 3 days only. Make a post only when the planning card asks for it (`references/review-signals.md`, "How far ahead the team works"). One exception: reserve a `cinetic` video with a `plan_at` 2 days before it goes live, because it takes longer. Do the same for a TikTok video, because its file must be on the site first.
 - While 4 posts wait for approval, start no new one. A post still waiting at its go-live time moves to the next free day.
 
 ## The photos
