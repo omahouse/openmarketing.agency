@@ -15,7 +15,7 @@ import pytest
 
 np = pytest.importorskip("numpy")  # the checker runs on OMA's Python, which has numpy; a bare test env may not
 
-CHECK = (Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "functions" / "social-video" / "scripts"
+CHECK = (Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "functions" / "physical-product-video" / "scripts"
          / "check_video.py")
 FFMPEG = shutil.which("ffmpeg")
 pytestmark = pytest.mark.skipif(FFMPEG is None or shutil.which("ffprobe") is None, reason="ffmpeg is not installed")

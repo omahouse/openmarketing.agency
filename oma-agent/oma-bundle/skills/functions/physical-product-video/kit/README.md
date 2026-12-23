@@ -1,4 +1,4 @@
-# The kit behind social-video
+# The kit behind physical-product-video
 
 For maintainers. The agent only needs `SKILL.md`.
 

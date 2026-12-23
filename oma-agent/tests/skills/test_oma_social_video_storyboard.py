@@ -1,4 +1,4 @@
-"""Behaviour contracts of social-video's storyboard: every mistake is found at once and said with its fix, and a good
+"""Behaviour contracts of physical-product-video's storyboard: every mistake is found at once and said with its fix, and a good
 storyboard becomes a plan whose cuts sit on the beat. No network, no picture library, no render."""
 
 import copy
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-FUNCTION = Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "functions" / "social-video"
+FUNCTION = Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "functions" / "physical-product-video"
 sys.path.insert(0, str(FUNCTION / "scripts"))
 
 from sv import brand as brands

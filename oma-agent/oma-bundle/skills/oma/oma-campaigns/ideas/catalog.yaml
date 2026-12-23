@@ -732,7 +732,7 @@ ideas:
   for:
   - Ecom
   section: Instagram
-  example: null
+  example: product-social
 - id: 73
   name: Collab posts
   what: Co-authored posts with complementary brands.
@@ -782,7 +782,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: null
+  example: product-social
 - id: 78
   name: Daily trend-jack
   what: Makes the brand's version of each day's trending formats.
@@ -811,7 +811,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: null
+  example: product-social
 - id: 81
   name: Founder diary
   what: Build-with-me and behind-the-scenes clips.
@@ -1291,7 +1291,7 @@ ideas:
   - All
   section: Once there are customers
   gate: *id001
-  example: null
+  example: product-social
 - id: 127
   name: Referral ask at success moments
   what: Asks for a referral right after a win.

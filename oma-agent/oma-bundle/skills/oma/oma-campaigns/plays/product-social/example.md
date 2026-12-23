@@ -30,31 +30,38 @@ plans:
 ## Team
 | Agent | Per run | Toolsets | Skills |
 |---|---|---|---|
-| orchestrator | the next 3 days reserved and the due post's cards queued in order, or the weekly verdicts | file, web, skills, memory, session_search, kanban, integrations | content-calendar, analytics-and-reporting |
-| writer | one script, one saved post, or the replies on the card | file, web, vision, skills, memory, kanban, integrations | short-form-video-script, reels-script, carousel-writer, caption-writer, reply-and-comment-writer, humanizer |
-| video-maker | one checked video, carousel or image | file, terminal, vision, skills, memory, kanban | social-video, cinetic, cinetic-studio, thumbnail-design, design-and-templates |
+| orchestrator | the next 3 days reserved and the due post's cards queued in order, or the weekly verdicts | file, web, skills, memory, session_search, kanban, integrations | content-calendar, analytics-and-reporting, physical-product-video |
+| writer | one script, one saved post, or the replies on the card | file, web, vision, skills, memory, kanban, integrations | physical-product-video, short-form-video-script, reels-script, carousel-writer, caption-writer, reply-and-comment-writer, humanizer |
+| video-maker | one checked video, carousel or image | file, terminal, vision, skills, memory, kanban | physical-product-video, cinetic, cinetic-studio, thumbnail-design, design-and-templates |
 | publisher | each approved post live with its URL | file, web, skills, memory, kanban, integrations | scheduling-and-queue, platform-specs-and-validation |
 
-One maker does the videos and the stills. Both come from the same few photos, need the same tools, and together fill less than one card a day. One person at the photo list also sees when a picture was used before.
+Hobblestow sells one kind of thing, so the team has one of the three functions.
+
+One maker does the videos and the stills. Both come from the same few photos, need the same tools, and together fill less than one card a day. One person at the material list also sees when a picture was used before.
 
 ## First week
-| Day | Post | Topic |
-|---|---|---|
-| Monday | Facts, photo list, tools checked, first posts reserved | |
-| Tuesday | Reel: "Rain? Fine." | detail |
-| Wednesday | Short: "Does waxed canvas keep rain out?" | detail |
-| Thursday | Carousel: "What fits in 18 litres?", 5 pages. 16:9 video: "How to clean a waxed canvas bag", 62 s | guide, care |
-| Friday | Reel: "Four colours, one bag" | colours |
-| Saturday | Short: "Which colour would you carry?" | colours |
-| Sunday | Image: the bag on the bike | in-use |
+Every idea names its video type, from the table in `physical-product-video`.
+
+| Day | Post | Topic | Video type |
+|---|---|---|---|
+| Monday | Facts, material list, tools checked, first posts reserved | | |
+| Tuesday | Reel: "Rain? Fine." | detail | `hero` |
+| Wednesday | Short: "Does waxed canvas keep rain out?" | detail | `hero`, its own cut |
+| Thursday | Carousel: "What fits in 18 litres?", 5 pages. 16:9 video: "How to clean a waxed canvas bag", 62 s | guide, care | `how-to` |
+| Friday | Reel: "Four colours, one bag" | colours | `versions` |
+| Saturday | Short: "Which colour would you carry?" | colours | `versions`, its own cut |
+| Sunday | Image: the bag on the bike | in-use | |
+
+Later weeks take other types: `collage` for the market season, `inside` for what goes in 18 litres, a `tour` of the four colours, and once a month a `model-3d` of the roll-top closing, checked against the photos of the bag from the front and the back.
 
 ### Tuesday's script (made up)
 ```md
-# Script: detail, Reel, about 17 s
+# Script: detail, `physical-product-video`, `hero`, Reel, about 17 s
 Point: Rain runs off the bag, and mud wipes off.
 Facts: waxed cotton canvas; rain runs off; clean with a damp cloth; 18 litres (product facts, lines 4, 5, 9, 2)
+Material: roll-olive, roll-buckle, roll-navy, roll-bike, roll-rust, roll-sand
 Mood: acoustic uplifting carefree
-| # | Words on screen | What the product does | Photo |
+| # | Words on screen | What happens | Picture |
 |---|---|---|---|
 | 1 | Rain? *Fine.* | falls, lands, bounces | roll-olive |
 | 2 | Waxed cotton canvas | the camera passes close over the buckle | roll-buckle |
@@ -70,3 +77,8 @@ Closing: Which one is yours? + hobblestow.example
 - **A comment on Tuesday:** "How much and do you ship to Leeds?" Public reply: "Thanks for asking! Send us a message and we'll help you there." One private reply gives what the product facts hold. The reply log has both.
 - **TikTok, from week 5:** Hobblestow connects its app with hobblestow.example verified. The site shows 6 of the photos, so the first photo post is "What fits in 18 litres?" with 4 of them by their links. The site is not on GitHub, so no TikTok videos are made, and the review note says so once.
 - **Not made:** "How the Roll 18 is made". The record says who sews it, but has no photos of the work. The card asks for three.
+
+## The same play for other brands
+- **An app or files:** the icon family in [`digital-product-video`'s example](../../../../functions/digital-product-video/references/example.md) runs the same week, team and checks. Its videos show the real vector files and captures of the site.
+- **Work done for people:** the barber's shop in [`service-video`'s example](../../../../functions/service-video/references/example.md) shows its own phone clips, and only people who said yes.
+- **Both kinds:** a barber's shop that also sells its own pomade runs one campaign with `service-video` and `physical-product-video`. In a week with two video ideas, both are usually about the haircuts; the pomade gets every third idea.

@@ -1,6 +1,6 @@
 ---
-name: social-video
-version: 2
+name: physical-product-video
+version: 3
 description: >-
   Makes a finished Reel, Short or YouTube video of a physical product from the brand's own photos: you pick
   full-screen scenes and write a few words in a storyboard, one command checks it, cuts the product out, sets
@@ -8,7 +8,7 @@ description: >-
 humanize: false
 ---
 
-# Social video (v2)
+# Physical product video (v3)
 
 You choose the scenes and the words. The program does the rest: sets, light, motion, cut-outs, music, effects, cuts on
 the beat, loudness, cover, credits and checks. You write no code and no coordinates.
@@ -17,8 +17,31 @@ the beat, loudness, cover, credits and checks. You write no code and no coordina
 
 - An ad, Reel or Short (10 to 30 seconds, 9:16) or a YouTube video (30 to 180 seconds, 16:9) about a **physical product**
   that has photos in the brand record.
-- For software shown by screen captures use `short-video` (9:16) or `launch-film` (16:9) instead.
+- For an app, files or a course use `digital-product-video`; for work done for people, `service-video`; for a launch, `short-video` or `launch-film`.
 - When the idea needs a shot no scene here can show, build that video with `cinetic`.
+
+## Video types
+The type is the idea of the whole video; the scenes below are its parts. Never the same type twice in a row on a channel. Most need only photos. The `cinetic` ones are made by "Making the video types" (`references/video-types.md` in `oma-campaigns`), and pass this function's check: `scripts/check_video.py <video> --format reel|short|youtube --credits CREDITS.md --cover cover.jpg`.
+
+| Type | Source, made with | What happens | Needs | Not for |
+|---|---|---|---|---|
+| `versions` | assets, scenes | The frame stays, only the product changes, one a second, on the beat. Ends on all of them: "Which one is yours?" | A clean photo of each colour or version, 3 or more | One product in one colour |
+| `collage` | assets, scenes | Products fall in, stack up and burst out around one big word, then the pack shot | 3 or more clean photos | Something that needs proof |
+| `hero` | assets, scenes | The whole product lands, then two or three close views that each show one detail, then the whole again | 1 clean photo, 2 or more sharp details | Plain packaging |
+| `versus` | assets, scenes | Two of the brand's own products, sizes or materials, two or three rounds with one fact each | The same facts for both | Another brand, or "better quality" |
+| `inside` | assets, scenes or a carousel | What fits in it, or what is in the box, one thing at a time, at its true size | Photos of the things, sizes from the record | Single things |
+| `tour` | assets, `cinetic` | One camera move past the range, each product in its own colour, its name large behind it, with a different close view for each | 3 to 5 clean photos | Fewer than 3 products |
+| `how-to` | clips or assets, scenes | The question, the steps in order, the right result | The steps in the record; clips or a photo of each | What nobody asks |
+| `in-use` | clips, scenes | A small story: before, picking it up, using it, the good moment. The brand's own clips are at least half of it. | 3 or more clips of the product in use | Stock footage alone: it becomes two different ads |
+| `made` | clips or assets, scenes | Hands and tools at work, step by step, then the finished piece | Real pictures of the real steps | Guessing how it is made |
+| `story-2d` | 2d, `cinetic` | A drawn scene that changes with each version or use, with the product drawn true | A drawing sheet that passes | A product people have to see to believe |
+| `model-3d` | 3d, `cinetic` | The product as a model: turned, opened, taken apart or poured, in one or two camera moves | Photos from the front and the side; checked facts for every part shown | Soft, furry or very detailed products |
+
+- `story-2d` and `model-3d` are the special ones: at most one of each a month, and never both in one week.
+- A `model-3d` or `story-2d` shows the pattern and the colours of a real version. The caption never says "photo" or "real".
+- 16:9 videos use `how-to`, `versus`, `hero` or `made`.
+
+Scenes to build each type from, with no scene type twice in a row: `versions` from `swap` and `bands`; `collage` from `drop`, `pile` and `word`; `hero` from `drop`, `closeup` and `photo`; `versus` from `duo` and `split`; `inside` and `how-to` from `step`, `closeup` and `photo`; `in-use` and `made` from `clip` and `photo`, with a product scene between them. The last one is always `end`. When `check` asks for more scene types, add a `closeup`, `photo` or `word` that says something new.
 
 ## Steps
 

@@ -1,24 +1,24 @@
 id: product-social
-version: 6
-name: Product Social on Instagram, TikTok and YouTube
-summary: For a brand that sells a physical product, make Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images from the brand's own product photos. Every video starts from a finished script, moves, has licensed music and passes a check before it is saved for approval. Answer the comments, send orders, sizing and refunds to private support, and change the mix by what people watch and save.
-notice: Needs real photos of your product, best 5 or more on a plain background. Short phone clips of somebody using it make better ads. OMA never invents a picture.
-ideas: [67, 68, 79, 83, 84, 86, 89, 91]
+version: 7
+name: Product and Service Social
+summary: Show what a brand sells (a physical product, an app or files, or work done for people) in Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images. One function for each kind makes the videos in changing types, from the brand's own photos, clips, files and screens, and now and then as drawn or 3D films. Every video starts from a finished script, moves, has licensed music and is compared with the real pictures before it is saved for approval. Answer the comments, send orders, bookings and refunds to private support, and change the mix by what people watch and save.
+notice: Needs real photos, files, screens or phone clips of what you sell. Everybody shown must have said yes. OMA never fakes a product, customer or result.
+ideas: [67, 68, 72, 77, 79, 80, 83, 84, 86, 89, 91, 126]
 example: example.md
 
 fits:
-  product_types: [ecommerce, local]
+  product_types: [ecommerce, local, saas, devtool, oss, consumer_app, creator, b2b]
   stages: [pre_launch, launch, early, growth]
   best_when:
-    - The brand sells a physical product that looks good up close, and has or can take real photos of it.
+    - What the brand sells can be seen, such as a product up close, a file or an app with a clear result on screen, or work done by hand, and the brand has or can take real pictures of it.
     - Somebody can approve about one post a day (up to three more a week with TikTok), or gives a standing approval.
   avoid_when:
-    - The product is software or a service with nothing to photograph. Use `tutorials` for a web app.
-    - There is no real photo of the product and nobody can take one.
+    - "People need whole tasks of an app explained, step by step with a voice: use `tutorials`. Both can run together; this play shows one thing in seconds."
+    - There is nothing real to show and nobody can take a picture, and nothing about it needs explaining.
 
-outcome: "{audience} get to know {product} by {brand} from its own pictures on Instagram, TikTok and YouTube, and go on to {next_step}."
+outcome: "{audience} see what {offering} by {brand} is like from real pictures on Instagram, TikTok and YouTube, and go on to {next_step}."
 horizon: ongoing
-time_to_signal: Views, watch time and saves from the first week; which topics work after 4 weeks; visits from the profile and description links over 4 to 8 weeks; YouTube search views over 2 to 6 months.
+time_to_signal: Views, watch time and saves from the first week; which topics work after 4 weeks, and which video types after 12; visits from the profile and description links over 4 to 8 weeks; YouTube search views over 2 to 6 months.
 
 requires:
   - {channel: instagram, mode: write, fallback: assisted, note: "Reels, carousels, single images and comment replies, from a professional account."}
@@ -36,25 +36,25 @@ tools: [video_render]
 
 roster:
   - role: orchestrator
-    does: Keeps the product facts and the post log. Reserves the posts of the next 3 days, and on the planning card picks the topic of each and queues its cards in the fixed order (script, video, post). Sends new comments to the writer. Runs the weekly review and changes the mix only by its verdicts.
-    per_run: "The next 3 days' posts reserved and each due post's cards queued in order, or the weekly review with one verdict for each topic and its plan changes."
+    does: Keeps the facts file and the post log. Reserves the posts of the next 3 days, and on the planning card picks the topic, the function and the video type of each and queues its cards in the fixed order (script, video, post). Sends new comments to the writer. Runs the weekly review and changes the mix only by its verdicts.
+    per_run: "The next 3 days' posts reserved and each due post's cards queued in order, or the weekly review with one verdict for each topic and video type and its plan changes."
     toolsets: [file, web, skills, memory, session_search, kanban, integrations]
     reads: [instagram, youtube, tiktok, analytics, storefront, short_links]
     untrusted_input: true
-    skills: [content-calendar, analytics-and-reporting]
+    skills: [content-calendar, analytics-and-reporting, physical-product-video, digital-product-video, service-video]
   - role: writer
-    does: Writes the script of every video and the page words of every carousel before anything is made. When the media is back, looks at it with fresh eyes, writes the caption or the title and description, and saves the post for approval. Answers comments from the product facts.
+    does: Writes the script of every video and the page words of every carousel before anything is made, from pictures that exist. When the media is back, compares its frames with the original pictures, writes the caption or the title and description, and saves the post for approval. Answers comments from the facts file.
     per_run: "One finished script, or one post saved for approval with its checked media, caption and credit line, or a reply, a skip or a hand-over for every comment on the card."
     toolsets: [file, web, vision, skills, memory, kanban, integrations]
     reads: [instagram, youtube, tiktok]
     untrusted_input: true
-    skills: [short-form-video-script, reels-script, carousel-writer, caption-writer, reply-and-comment-writer, humanizer]
+    skills: [physical-product-video, digital-product-video, service-video, short-form-video-script, reels-script, carousel-writer, caption-writer, reply-and-comment-writer, humanizer]
   - role: video-maker
-    does: Makes every video from its finished script with social-video, and with cinetic only when the idea needs a shot that no ready scene shows. Also makes the carousels and single images from the same photos. Checks each file, looks at its frames, and hands it over as a campaign preview. Reads no comments, messages or web pages.
-    per_run: "One video that passed the check, with its cover, CREDITS.md, frame sheet, opening scene and track id; or one carousel or image as JPEG files with alt text."
+    does: Keeps the material list and captures real screens. Makes every video from its finished script with the function and in the type the script names. Also makes the carousels and single images from the same pictures. Checks each file, looks at its frames next to the originals, and hands it over as a campaign preview. Reads no comments or messages, and opens no site but the brand's own.
+    per_run: "One video that passed the check, with its cover, CREDITS.md, frame sheets, original files, opening scene and track id; or one carousel or image as JPEG files with alt text."
     toolsets: [file, terminal, vision, skills, memory, kanban]
     untrusted_input: false
-    skills: [social-video, cinetic, cinetic-studio, thumbnail-design, design-and-templates]
+    skills: [physical-product-video, digital-product-video, service-video, cinetic, cinetic-studio, product-capture, thumbnail-design, design-and-templates]
   - role: publisher
     does: Publishes each approved post at its time through the connected Instagram, YouTube or TikTok account, with its cover where the channel takes one, and posts approved replies under the comment they answer. Reads each post back, records its URL, and reports a refusal by its kind.
     per_run: Every assigned publication live with its URL recorded, or finished with its refusal kind and next step.
@@ -65,16 +65,16 @@ roster:
     skills: [scheduling-and-queue, platform-specs-and-validation]
 
 deliverables:
-  - {id: script, what: "The finished script of one video: facts with sources, beats, words on screen, what the product does, photos, mood", cadence: per_event, owner: writer, approval: none}
+  - {id: script, what: "The finished script of one video: its function and type, facts with sources, beats, words on screen, what happens, the pictures it uses, mood", cadence: per_event, owner: writer, approval: none}
   - {id: reel, what: "Instagram Reel, 9:16, 10 to 30 seconds, with sound and a cover", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
   - {id: short, what: "YouTube Short, 9:16, 10 to 30 seconds, its own cut of the Reel's idea", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
   - {id: tiktok-video, what: "TikTok video, 9:16, 10 to 30 seconds, its own cut of the Reel's idea; only when TikTok is on (rules, TikTok)", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
-  - {id: tiktok-photos, what: "TikTok photo post: 3 to 7 real photos the brand's site already shows; only when TikTok is on", cadence: 1/week, owner: writer, approval: batch, standing_ok: true}
-  - {id: youtube-video, what: "16:9 YouTube video, 30 to 180 seconds: how-to, care, comparison, buying guide or how it is made", cadence: 2/month, owner: video-maker, approval: per_item, standing_ok: true}
+  - {id: tiktok-photos, what: "TikTok photo post: 3 to 7 real pictures the brand's site already shows; only when TikTok is on", cadence: 1/week, owner: writer, approval: batch, standing_ok: true}
+  - {id: youtube-video, what: "16:9 YouTube video, 30 to 180 seconds: one question answered, a how-to, a comparison of its own things, or how it is made or done", cadence: 2/month, owner: video-maker, approval: per_item, standing_ok: true}
   - {id: carousel, what: "Instagram carousel of 3 to 7 pages that answers one question", cadence: 1/week, owner: video-maker, approval: batch, standing_ok: true}
-  - {id: image, what: "Single Instagram image: one real photo, cropped and finished", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
+  - {id: image, what: "Single Instagram image: one real photo, file or screen, large", cadence: 2/week, owner: video-maker, approval: batch, standing_ok: true}
   - {id: comment-reply, what: "Short reply to a comment on the brand's own posts", cadence: per_event, owner: writer, approval: per_item, standing_ok: true}
-  - {id: weekly-review, what: "Each post against the median of its format, one verdict for each topic, and the plan changes", cadence: weekly, owner: orchestrator, approval: none}
+  - {id: weekly-review, what: "Each post against the median of its format, one verdict for each topic and video type, and the plan changes", cadence: weekly, owner: orchestrator, approval: none}
 
 jobs:
   - id: campaign-review
@@ -84,7 +84,7 @@ jobs:
       - Planned posts of the next 3 days against the tier's weekly numbers
       - Every video card on the board has a finished script card as its parent, and every post card has its media card as its parent
       - Publications refused, waiting or failed since the last review, and posts past their go-live time
-      - Product facts that changed in the brand record since the last review (price, stock, online ordering)
+      - Facts that changed since the last review (price, stock, counts, features, hours, offers, whether ordering or booking is open)
       - "When `umami_tracking` is among the tools and the notes have no first day of data or no `signups_since` yet: the open step in references/umami.md"
     max_items: 30
   - id: comment-check
@@ -98,7 +98,7 @@ jobs:
     cadence: weekly
     checks:
       - "Saved results since last week: views, watch time, saves and shares for each post; visits and orders from the tracked links; clicks on each short link (link_clicks), when the campaign has Shlink"
-      - Each post's main number against the median of its format, by topic
+      - Each post's main number against the median of its format, by topic and by video type
       - Questions people asked twice or more, as topics for the next posts
     max_items: 40
 
@@ -107,11 +107,11 @@ kpis:
     - "Views of each Reel, Short, TikTok and YouTube video 7 days after it went live"
     - "Average view duration of each video, as a share of its length, where the connection gives it"
     - "Saves and shares of each carousel, image and photo post after 7 days"
-    - "Comments that ask about the product, counted from the reply log"
+    - "Comments that ask about what the brand sells, counted from the reply log"
     - "Clicks on the short links (link_clicks): daily clicks without bots on the short links tagged with this campaign, a count, one row for each link, dimensions {short_link: the link's ending}; only Shlink gives it, never web analytics"
   lagging:
     - "Visits to the site from the profile and description links (utm_campaign=product-social)"
-    - "Orders from those links, only when online ordering is open and the store is connected"
+    - "Orders, signups, downloads, bookings or calls from those links, where the brand tracks them"
   targets: after_baseline
   baseline_weeks: 4
 
@@ -126,9 +126,13 @@ limits:
   max_youtube_videos_per_month: 2
   max_carousels_per_week: 1
   max_images_per_week: 2
-  max_cinetic_videos_per_month: 2
+  max_cinetic_videos_per_month: 9
+  max_2d_videos_per_month: 2
+  max_3d_videos_per_month: 2
+  same_video_type_in_a_row: 1
   videos_in_progress: 1
   max_fix_rounds_per_video: 3
+  max_send_backs_per_video: 2
   max_jobs_waiting_for_approval: 4
   min_short_video_seconds: 10
   max_short_video_seconds: 30
@@ -136,32 +140,37 @@ limits:
   max_youtube_video_seconds: 180
   max_preview_file_mb: 100
   clean_photos_for_standard_tier: 5
+  things_to_show_for_standard_tier: 10
+  own_clips_for_standard_tier: 5
   days_before_a_topic_repeats: 30
 
 slots:
   - {id: brand, required: true, source: brand, ask: "The brand's name as customers see it, and its site."}
-  - {id: product, required: true, source: brand, ask: "The product in a few plain words, such as waxed canvas bags."}
-  - {id: audience, required: true, source: playbook, ask: "Who buys it, in one line."}
-  - {id: photos, required: true, source: brand, ask: "The real product photos in the brand record: how many show the whole product on a plain ground, how many colours, details, and in use."}
-  - {id: selling_facts, required: true, source: brand, ask: "Price with currency, colours, sizes, materials, care and stock, each with where the brand record says it."}
-  - {id: ordering_open, required: true, source: brand, ask: "Can people order online today? Yes only when the brand record says so."}
-  - {id: next_step, required: true, source: playbook, ask: "What a viewer should do next. When online ordering is not open: see the range on the site, or visit the shop."}
-  - {id: tier, required: true, source: research, ask: "Light or standard, chosen from the number of clean photos (rules, The week)."}
-  - {id: tiktok_media, required: false, source: brand, ask: "The site address (domain) verified in the brand's TikTok app, the product photos already on it, and the site's connected GitHub repository, if there is one."}
-  - {id: support_contact, required: true, source: brand, ask: "Where orders, sizing and refunds are handled in private: the help page or the contact address."}
+  - {id: offering, required: true, source: brand, ask: "What the brand sells in a few plain words, such as waxed canvas bags, an open source icon family, or haircuts and beard trims."}
+  - {id: functions, required: true, source: brand, ask: "Which of the three functions fit: something people can hold, an app or files, or work done for people (rules, The function for each video). Name the main one when there are two."}
+  - {id: audience, required: true, source: playbook, ask: "Who it is for and, for a local business, where, in one line."}
+  - {id: material, required: true, source: brand, ask: "What is really there: product photos on a plain ground and in use, original files and pages that may be shown, clips and photos of the work, and who in them has said yes to being shown."}
+  - {id: selling_facts, required: true, source: brand, ask: "What a buyer asks, each with where it was read: price with currency; colours, sizes, materials, care and stock; or versions, formats, licence and platforms; or the steps of a visit, hours, area and qualifications."}
+  - {id: ordering_open, required: true, source: brand, ask: "Can people order, sign up or book online today? Yes only when the brand record says so."}
+  - {id: next_step, required: true, source: playbook, ask: "What a viewer should do next. When ordering or booking is not open: see the range on the site, visit the shop, or call."}
+  - {id: tier, required: true, source: research, ask: "Light or standard, chosen from the material (rules, The function for each video)."}
+  - {id: tiktok_media, required: false, source: brand, ask: "The site address (domain) verified in the brand's TikTok app, the pictures already on it, and the site's connected GitHub repository, if there is one."}
+  - {id: demo_account, required: false, source: user, ask: "A test account with sample data, when the useful screens are behind a sign-in."}
+  - {id: proof, required: false, source: brand, ask: "Real reviews with their source, and pairs of before and after pictures, each with the customer's yes."}
+  - {id: support_contact, required: true, source: brand, ask: "Where orders, accounts, bookings and complaints are handled in private: the help page, the phone number or the contact address."}
 
 kickoff:
-  - {owner: orchestrator, title: "Collect the product facts", task: "Copy the selling facts from the brand record into the product facts file, each with its source and date (rules, Product facts). Mark what is missing. Set online ordering to no unless the record says yes.", after: []}
-  - {owner: video-maker, title: "Check the product photos and the video tools", task: "Run the photos command of social-video on the brand record, look at the picture of all photos, and save the photo list: what each photo shows and what it can be used for. This also installs the video tools once; name any tool that is missing. Count the clean photos and name the tier they allow.", after: []}
-  - {owner: orchestrator, title: "Look at every channel and reserve the first posts", task: "List what the Instagram and YouTube accounts already show, and the TikTok account when it is connected, so nothing is made twice, and start the post log. Send comments that still wait for an answer to the writer. Ask once for missing photos. Say whether TikTok is on (rules, TikTok). Then reserve the first 2 posts for each channel in the next 3 days.", after: [1, 2]}
-  - {owner: writer, title: "Suggest the profile link and bio", task: "If the Instagram, YouTube or connected TikTok profile has no link to the site or does not say what the brand sells, save one profile change for each (channels/README.md, The profile change) with the tracked link. Otherwise say that nothing is needed.", after: [1]}
+  - {owner: orchestrator, title: "Collect the facts", task: "Copy the selling facts from the brand record into the facts file, each with its source and date (rules, The facts). Mark what is missing. Set online ordering and booking to no unless the record says yes. Name the function or functions this brand needs.", after: []}
+  - {owner: video-maker, title: "Collect the material and check the video tools", task: "Run the photos and clips commands of physical-product-video on the brand record and look at both pictures. For an app or files, copy the original files and capture the public screens with product-capture. Save the material list: what each one shows, which video types of its function it is good for, and who has said yes. This also installs the video tools once; name any tool that is missing. Name the tier the material allows.", after: []}
+  - {owner: orchestrator, title: "Look at every channel and reserve the first posts", task: "List what the Instagram and YouTube accounts already show, and the TikTok account when it is connected, so nothing is made twice, and start the post log. Send comments that still wait for an answer to the writer. Ask once for the missing material (rules, The material). Say whether TikTok is on (rules, TikTok). Then reserve the first 2 posts for each channel in the next 3 days.", after: [1, 2]}
+  - {owner: writer, title: "Suggest the profile link and bio", task: "If the Instagram, YouTube or connected TikTok profile has no link to the site or does not say what the brand sells and, for a local business, where, save one profile change for each (channels/README.md, The profile change) with the tracked link. Otherwise say that nothing is needed.", after: [1]}
 
 plan:
-  - Collect the product facts and the photo list, choose the tier from the photos, and look at what every channel already shows.
+  - Collect the facts and the material list, choose the functions and the tier from the material, ask once for what is missing, and look at what every channel already shows.
   - "Reserve the first 2 posts for each channel in the next 3 days, then keep the tier's week."
   - "Make the posts of the planning card before the approval time it names, each in this order: finished script, video, check, post saved for approval. One video at a time."
-  - "A Reel, a Short and, when TikTok is on, a TikTok share one idea and go out as different cuts; every 16:9 video answers one real question about the product."
-  - "Answer comments as they arrive. Orders, sizing, price, stock and refunds go to private support."
-  - "Each week, compare every post with the median of its format, and change the mix only by the verdicts."
+  - "A Reel, a Short and, when TikTok is on, a TikTok share one idea and go out as different cuts. The next idea takes another video type; every 16:9 video answers one real question."
+  - "Answer comments as they arrive. Orders, accounts, bookings, prices for one person, health questions, refunds and complaints go to private support."
+  - "Each week, compare every post with the median of its format, by topic and video type, and change the mix only by the verdicts."
 
 rules: rules.md
