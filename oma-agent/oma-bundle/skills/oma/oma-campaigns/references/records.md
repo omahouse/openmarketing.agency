@@ -10,6 +10,7 @@ Example creation input, `oma/staging/seo.yaml`:
 
 ```yaml
 id: seo
+play: seo-blog-engine
 name: SEO
 description: Win trial sign-ups from operations managers searching for warehouse scheduling help.
 orchestrator: seo__orchestrator
@@ -42,7 +43,7 @@ flow:
   goal: Operations managers find the product through search and start a trial.
 ```
 
-This campaign uses `seo-blog-engine` as a drafting reference. Prepare the roster's agent records first, then use `campaign.py create <definition.yaml>`. It writes `oma/campaigns/seo/config.yaml` with lifecycle and routing metadata, provisions the team and an empty Kanban board, and leaves the campaign paused. The reference, prerequisite and publication rules do not become separate campaign keys.
+`play` names the play this campaign follows, so OMA links it to the play's rules, kickoff and pace. Prepare the roster's agent records first, then use `campaign.py create <definition.yaml>`. It writes `oma/campaigns/seo/config.yaml` with lifecycle and routing metadata, provisions the team and an empty Kanban board, and leaves the campaign paused. The reference, prerequisite and publication rules do not become separate campaign keys.
 
 `integrations` names the providers the campaign plans to use. An ID declares a dependency, not account access or permission to act. `integration_categories` records catalog categories when a provider is not yet chosen. A plan that needs only native tools can use `integrations: []`.
 
