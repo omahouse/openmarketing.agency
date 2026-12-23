@@ -156,7 +156,9 @@ def test_a_social_card_already_used_by_the_campaign_fails_as_not_new(tmp_path):
     spec = _spec(tmp_path, "s", function="social-visual", platform="instagram",
                  cards=[{"n": 1, "capture": "s1", "headline": "Who decided, and when"}])
     seen = tmp_path / "seen.json"
-    assert _check(spec, out, "--seen", seen)["pass"]
+    first = _check(spec, out, "--seen", seen)
+    # the brand's first asset has nothing to be compared with, and a mistyped path looks the same: it passes and says so
+    assert first["pass"] and any("no record of earlier assets" in line for line in first["warns"])
     assert _run(TOOL, "seen", seen, out / "card-01.png", "--used-in", "pub-1").returncode == 0
     fails = "\n".join(_check(spec, out, "--seen", seen)["fails"])
     assert "already used in pub-1" in fails
@@ -177,9 +179,9 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
     out.mkdir()
     _film(out / "film.mp4", ("white", 15, 500, 600), ("0x3B5BDB", 15, 500, 600), ("white", 15, 500, 600))
     beats = [{"n": 1, "job": "problem", "big": "the lost note", "ground": "#FFFFFF", "words": "Decisions get lost", "seconds": 2,
-              "carries": "slips off the desk"},
+              "carries": "slips off the desk", "picture": "full"},
              *({"n": n, "job": "product", "captures": ["s1", "s2"], "big": big, "ground": ground, "carries": carries, "words": words,
-                "verb": verb, "seconds": 13}
+                "verb": verb, "seconds": 13, "picture": "beside" if n < 4 else "under"}
                for n, big, ground, carries, words, verb in (
                    (2, "the Linear issue", "#3B5BDB", "opens the issue", "Each decision becomes a Linear issue", "becomes"),
                    (3, "the owner's name", "#FFFFFF", "lands on the owner", "It lands with its owner", "lands"),
@@ -251,11 +253,11 @@ def _seen(tmp_path):
     _captures(tmp_path)
     out = tmp_path / "out"
     out.mkdir()
-    beats = [{"n": n, "job": job, "captures": ["s1"], "words": words, "verb": verb, "seconds": 8, "big": "the loaf", "ground": ground}
-             for n, (job, ground, words, verb) in enumerate(BAKERY, 1)]
+    beats = [{"n": n, "job": job, "captures": ["s1"], "words": words, "verb": verb, "seconds": 8, "big": "the loaf", "ground": ground,
+              "picture": ("beside", "around", "row", "scene", None)[n - 1]} for n, (job, ground, words, verb) in enumerate(BAKERY, 1)]
 
-    def seen(name, change):
-        spec = _spec(tmp_path, name, function="launch-film", beats=[{**b, **change(b["n"])} for b in beats], direction=DIRECTION)
+    def seen(name, change, direction=DIRECTION):
+        spec = _spec(tmp_path, name, function="launch-film", beats=[{**b, **change(b["n"])} for b in beats], direction=direction)
         return "\n".join(x for x in _check(spec, out)["fails"] if x.startswith("FAIL seen"))
 
     return seen
@@ -270,6 +272,56 @@ def test_a_storyboard_names_one_large_thing_and_a_ground_for_every_beat(tmp_path
     assert "beats 1, 2, 3 fill the frame with a page, a grid or rows" in seen("rows", lambda n: {"big": "a grid of cards"} if n < 4 else {})
     assert "beats 1, 2, 3, 4 fill the frame with controls or code" in seen("pressed", lambda n: {"big": "the oven's Start button"} if n < 5 else {})
     assert seen("one-press", lambda n: {"big": "the oven's Start button"} if n < 4 else {}) == ""
+
+
+def test_every_beat_has_a_picture_of_its_own(tmp_path):
+    """Once the template had a block for it, an agent set nine of ten beats as words on one half and a thing on the other. Each
+    beat was right, and the film looked like a template."""
+    seen = _seen(tmp_path)
+    assert "beat 2: `picture` says how the beat fills the frame: beside, around, under" in seen("unnamed", lambda n: {"picture": ""} if n == 2 else {})
+    assert "beats 1, 2, 3, 4: `picture` says" in seen("unknown", lambda n: {"picture": "half and half"})
+    halves = seen("halves", lambda n: {"picture": "beside"} if n < 4 else {})
+    assert "beats 1, 2, 3 all set the words beside the thing: that is one picture, 2 times at most in 4 beats" in halves
+    assert "1 different picture in 4 beats; 2 or more" in seen("same", lambda n: {"picture": "scene"})
+    # a film told in messages, inside an interface or as one drawing holds one picture on purpose
+    held = {**DIRECTION, "form": "thread"}
+    assert "picture" not in seen("held", lambda n: {"picture": None}, held)
+
+
+def test_the_guide_builds_every_picture_with_blocks_that_exist():
+    """The table in forms.md is what an agent builds from: each picture the gate knows has its row, and every block, place and
+    helper the row names is in the template."""
+    film = FUNCTIONS / "launch-film"
+    table = (film / "references/forms.md").read_text(encoding="utf-8").split("## Give every scene its own picture")[1].split("\n## ")[0]
+    rows = {row.split("|")[1].strip(" `"): row for row in table.splitlines() if row.startswith("| `") and not row.startswith("| `picture`")}
+    assert set(rows) == set(runpy.run_path(str(TOOL))["PICTURES"])
+    template = "".join((film / "templates" / name).read_text(encoding="utf-8") for name in ("stage.tsx", "forms.tsx"))
+    for name, row in rows.items():
+        for block in re.findall(r"<([A-Z]\w+)", row):
+            assert f"export const {block}:" in template, f"{name}: <{block}>"
+        for place in re.findall(r"place: '([\w-]+)'", row):
+            assert re.search(rf"^  '?{place}'?: \{{ x:", template, re.MULTILINE), f"{name}: place {place}"
+        for helper in re.findall(r"=\{([A-Z_]{3,})\}", row):
+            assert f"export const {helper}" in template, f"{name}: {helper}"
+
+
+@needs_ffmpeg
+def test_the_vertical_cut_stands_on_the_films_own_ground(tmp_path):
+    """Over a blurred copy of the film, half words showed above and below it. The bands take the colour most of the film's edge
+    has, frame by frame, and nothing shifts that colour on the way."""
+    tool = runpy.run_path(str(TOOL))
+    film, cut = tmp_path / "film.mp4", tmp_path / "cut.mp4"
+    _film(film, ("white", 1, 500, 600), ("0xFF4D2E", 1, 500, 1080), ("0x18181B", 1, 500, 600))
+    made = _run(TOOL, "vertical", film, cut)
+    assert made.returncode == 0 and (json.loads(made.stdout)["width"], json.loads(made.stdout)["height"]) == (1080, 1920), made.stderr
+    w, h = 27, 48
+    for at in (0.5, 1.5, 2.5):
+        picture = tool["small"](str(cut), w, h, at)
+        rows = [[picture[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)] for y in range(h)]
+        # row 17 is the film's top row, left of the thing in its middle; the bands are above it and below row 31
+        ground = rows[17][1]
+        for y in (0, 8, 14, 34, 40, 47):
+            assert all(max(abs(a - b) for a, b in zip(px, ground)) <= 3 for px in rows[y]), (at, y)
 
 
 def test_the_words_of_a_film_say_what_the_picture_does(tmp_path):
@@ -321,7 +373,7 @@ def test_every_form_the_gate_accepts_is_explained_and_has_a_worked_film():
     its section in forms.md and a worked film of its own, and no worked film shows a form the gate refuses."""
     film = FUNCTIONS / "launch-film"
     accepted = set(runpy.run_path(str(film / "scripts" / "launch_assets.py"))["FILM_FORMS"])
-    explained = set(re.findall(r"^### (\w+): ", (film / "references" / "forms.md").read_text(), re.M))
+    explained = set(re.findall(r"^### (\w+): ", (film / "references" / "forms.md").read_text(), re.MULTILINE))
     worked = {path.stem for path in (film / "templates" / "films").glob("*.tsx")}
     assert accepted == explained == worked
 

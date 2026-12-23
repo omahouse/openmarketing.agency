@@ -16,7 +16,7 @@
 import React from 'react';
 import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { at, clamp, ease, live, logMix, luminance, mix, settle, softShadow } from '../../kit';
-import { Act, actStyle, Box, cardDepth, CueKind, H, LASTS, MIN_TEXT, pushCue, refuse, useDoes, useGround, useLook, useMove, useRegistry, useSection, W } from './stage';
+import { Act, actStyle, Box, cardDepth, COLUMN, CueKind, H, LASTS, MIN_TEXT, pushCue, refuse, useDoes, useGround, useLook, useMove, useRegistry, useSection, W } from './stage';
 
 const FULL: Box = { x: 0, y: 0, w: W, h: H };
 
@@ -517,6 +517,18 @@ export const Talk: React.FC<{
 // ---------------------------------------------------------------------------------------------------------------------
 // any form: one large thing
 
+/** Where a <Big> with these settings stands at its full size, so something can land on it, point at it or fly off it: `x`, `y`, `w`,
+ *  `h` on the frame, and `k`, how much its drawing is enlarged (a point at 40, 60 of the drawing is at x + 40 * k, y + 60 * k). */
+export const bigBox = ({ w, h, side = 'right', box, fill = 0.8 }: { w: number; h: number; side?: 'left' | 'right' | 'centre'; box?: Box; fill?: number }): Box & { k: number } => {
+  // beside a line it keeps to its own part of the frame: the words' half ends 90 px before the thing begins
+  const room: Box = box ?? { x: side === 'right' ? 1040 : 60, y: 0, w: side === 'centre' ? W - 120 : W - 1100, h: H };
+  const bleeds = fill > 1;
+  const k = Math.min((room.h * fill) / h, bleeds ? Infinity : room.w / w);
+  // a bleeding thing keeps its inner edge clear of the words and runs off the outer one
+  const cx = !bleeds || box || side === 'centre' ? room.x + room.w / 2 : side === 'right' ? room.x + (w * k) / 2 : room.x + room.w - (w * k) / 2;
+  return { x: cx - (w * k) / 2, y: room.y + room.h / 2 - (h * k) / 2, w: w * k, h: h * k, k };
+};
+
 /**
  * One thing, as large as the frame allows, doing what the words beside it say: the loaf rises on the frame "rise" grows, the
  * parcel lands as "land" does. `children` is the thing the product handles or makes (a loaf, an invoice, a ticket, a parcel, a
@@ -527,9 +539,9 @@ export const Talk: React.FC<{
  *   <Say lines={[{ at: 2, until: 54, text: 'Bread should rise.', place: 'half-left', acts: { rise: { how: 'grow', at: 20 } } }]} />
  *
  * `fill` is the share of the frame's height it takes: 0.8 stands whole, up to 1.15 runs off the edge on purpose. It cuts in and
- * out, so change the ground on the same frame, and change its side, its size or its arrival from one to the next. `box` gives it
- * a part of the frame of your own in place of `side` (the line then takes a box of its own too): a film of nothing but halves
- * looks like a template. It comes up to its size over the shot (`grow`: from how much smaller), so a held thing never stands still.
+ * out, so change the ground on the same frame. Beside a line is only one of the pictures it makes: `side="centre"` with no line, or
+ * with its line set `around` it; `box={ABOVE}` with its line `under` it; `box` of your own. It comes up to its size over the shot
+ * (`grow`: from how much smaller), so a held thing never stands still.
  */
 export const Big: React.FC<{
   at: number;
@@ -549,11 +561,7 @@ export const Big: React.FC<{
   const { fps } = useVideoConfig();
   const l = useLook();
   const reg = useRegistry();
-  // beside a line it keeps to its own part of the frame: the words' half ends 90 px before the thing begins
-  const room: Box = box ?? { x: side === 'right' ? 1040 : 60, y: 0, w: side === 'centre' ? W - 120 : W - 1100, h: H };
-  const bleeds = fill > 1;
-  const k = Math.min((room.h * fill) / h, bleeds ? Infinity : room.w / w);
-  const shown = { w: w * k, h: h * k };
+  const { k, ...shown } = bigBox({ w, h, side, box, fill });
   if (Math.max(shown.h / H, shown.w / W) < 0.44) refuse(`<Big> at frame ${start} is ${Math.round(shown.w)} x ${Math.round(shown.h)} px on the frame: too small to carry it. Raise \`fill\`, give it a larger \`box\`, or a wide thing \`side="centre"\``);
   if (fill > 1.15) refuse(`<Big> at frame ${start}: with a fill of ${fill} so much of it is cut off that nobody can tell what it is; use 1.15 or less`);
   pushCue(reg, start, 'pop', 0.9);
@@ -563,9 +571,8 @@ export const Big: React.FC<{
   useSection('Big', start, until, `the large thing at frame ${start}`, box ?? (side === 'centre' ? FULL : { x: side === 'right' ? 1040 : 0, y: 0, w: W - 1040, h: H }));
   const inside = typeof children === 'function' ? children(clamp(f - start, 0, until - start)) : children;
   if (f < start || f >= until) return <Offstage>{inside}</Offstage>;
-  // a bleeding thing keeps its inner edge clear of the words and runs off the outer one
-  const cx = !bleeds || box || side === 'centre' ? room.x + room.w / 2 : side === 'right' ? room.x + shown.w / 2 : room.x + room.w - shown.w / 2;
-  const cy = room.y + room.h / 2;
+  const cx = shown.x + shown.w / 2;
+  const cy = shown.y + shown.h / 2;
   const p = at(f, start, arrive === 'cut' ? 8 : l.pace.in + 4, arrive === 'drop' ? ease.in : l.pace.curve);
   const away = 1 - p;
   const from = { cut: '', drop: `translateY(${-H * 0.9 * away}px)`, rise: `translateY(${H * 0.5 * away}px)`, left: `translateX(${-W * 0.5 * away}px)`, right: `translateX(${W * 0.5 * away}px)` }[arrive];
@@ -584,6 +591,58 @@ export const Big: React.FC<{
     </div>
   );
 };
+
+/** The places of the things in a <Row> with these settings, left to right, so something can go from one to the next. */
+export const rowBoxes = ({ n, w, h, y = 640 }: { n: number; w: number; h: number; y?: number }): Box[] => {
+  const slot = (W - 220) / n;
+  const k = Math.min((slot * 0.74) / w, 420 / h);
+  return Array.from({ length: n }, (_, i) => ({ x: 110 + slot * (i + 0.5) - (w * k) / 2, y: y - (h * k) / 2, w: w * k, h: h * k }));
+};
+/**
+ * Three to twelve things on one line across the frame, changing one after another: rooms that light up, orders that ship, days that
+ * fill. Its words stand over it (`place: 'top'`). An item is a function of its frame, counted from its own turn (below 0 before
+ * it), so it shows both states: `(f) => <Door open={f >= 0} />`, drawn `w` x `h` px. The turns start at `first`, `every` frames apart;
+ * each thing jumps a little on its turn. `labels`: a word under each, when they are different things.
+ *
+ *   <Row at={300} until={420} w={120} h={160} first={312} every={9} items={ROOMS.map((r) => (f) => <Door room={r} open={f >= 0} />)} />
+ */
+export const Row: React.FC<{ at: number; until: number; w: number; h: number; items: ((f: number) => React.ReactNode)[]; first?: number; every?: number; y?: number; labels?: string[]; does?: string }> = ({ at: start, until, w, h, items, first = start + 10, every = 9, y = 640, labels, does }) => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const l = useLook();
+  const reg = useRegistry();
+  const g = useGround(Math.max(f, start + 2));
+  const boxes = rowBoxes({ n: items.length, w, h, y });
+  if (items.length < 3 || items.length > 12) refuse(`<Row> at frame ${start} has ${items.length} things: three to twelve; for more of them use <Wall>`);
+  if (boxes[0].h < 72) refuse(`<Row> at frame ${start}: ${items.length} things of ${w} x ${h} come out ${Math.round(boxes[0].h)} px high, too small to see: fewer, or drawn taller`);
+  const turn = (i: number) => first + i * every;
+  if (turn(items.length - 1) + 6 > until) refuse(`<Row> at frame ${start}: its last thing changes at frame ${turn(items.length - 1)}, and the row ends at ${until}: start sooner, a smaller \`every\`, or end later`);
+  items.forEach((_, i) => pushCue(reg, turn(i), 'tick', 1.2));
+  useMove(start, ...items.map((_, i) => turn(i)));
+  useDoes(start, does);
+  useSection('Row', start, until, `the row at frame ${start}`, { x: 0, y: boxes[0].y - 30, w: W, h: boxes[0].h + 60 + (labels ? 90 : 0) });
+  if (f < start || f >= until) return <Offstage>{items.map((item, i) => <React.Fragment key={i}>{item(f - turn(i))}</React.Fragment>)}</Offstage>;
+  const idle = live(f, { fps, drift: l.pace.drift * 0.5, push: l.pace.push, start, roll: l.pace.roll * 0.4, seed: start + 11 });
+  return (
+    <AbsoluteFill style={{ transform: `translate(${idle.x}px, ${idle.y * 0.5}px) rotate(${idle.rotate}deg) scale(${idle.scale})`, color: g.ink }}>
+      {items.map((item, i) => {
+        const b = boxes[i];
+        const hit = clamp((f - turn(i)) / 9);
+        const jump = f >= turn(i) ? Math.sin(hit * Math.PI) : 0;
+        return (
+          <React.Fragment key={i}>
+            <div style={{ position: 'absolute', left: b.x + b.w / 2 - w / 2, top: b.y + b.h / 2 - h / 2, width: w, height: h, transform: `translateY(${-jump * b.h * 0.12}px) scale(${(b.w / w) * (1 + jump * 0.1)})` }}>{item(f - turn(i))}</div>
+            {labels?.[i] && <div style={{ position: 'absolute', left: b.x + b.w / 2 - 300, top: b.y + b.h + 36, width: 600, textAlign: 'center', fontFamily: l.font, fontSize: 40, fontWeight: 560, letterSpacing: '-0.01em' }}>{labels[i]}</div>}
+          </React.Fragment>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/** The rest of the frame beside a column of colour, given to a ground as its `art`: `grounds={[{ at: 300, color: ACCENT, art: <Rest
+ *  color={PAPER} /> }]}`. The line stands in `place: 'column'`, the product on `stage={BESIDE_COLUMN}`. */
+export const Rest: React.FC<{ color: string }> = ({ color }) => <div style={{ position: 'absolute', top: 0, bottom: 0, left: COLUMN, right: 0, background: color }} />;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // work: what it makes

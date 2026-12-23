@@ -20,17 +20,35 @@
 //
 // Times are frames at the film's fps. Sizes are px on a 1920 x 1080 frame.
 import React from 'react';
-import { AbsoluteFill, Audio, continueRender, delayRender, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { at, clamp, ease, live, logMix, luminance as lumOf, mix, parseColor, settle, softShadow } from '../../kit';
+import { AbsoluteFill, Audio, cancelRender, continueRender, delayRender, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { at, clamp, ease, fonts, live, logMix, luminance as lumOf, mix, parseColor, settle, softShadow } from '../../kit';
 import type { Ease } from '../../kit';
+
+/** The typefaces the film loads itself, by name. */
+const OWN_FACES = new Set<string>();
+/** The first family of a font stack, plain and in small letters. */
+const firstFace = (stack: string) => (stack.split(',')[0] ?? '').trim().replace(/^["']|["']$/g, '').toLowerCase();
+// What a site names when it has no typeface of its own. Every computer draws these in its own system font, and a server in whatever
+// it has: a clumsy one. The kit's nearest typeface stands in, so the film has one lettering wherever it is made.
+const STAND_IN: [RegExp, string][] = [
+  [/^(ui-monospace|sfmono-regular|sf mono|menlo|monaco|consolas|liberation mono|courier new|courier|monospace|geist mono)$/, fonts.mono],
+  [/^(ui-serif|georgia|cambria|times new roman|times|serif|newsreader)$/, fonts.serif],
+  [/^geist$/, fonts.geist],
+  [/^(ui-sans-serif|ui-rounded|system-ui|-apple-system|blinkmacsystemfont|segoe ui|roboto|helvetica neue|helvetica|arial|sans-serif|inherit|inter|)$/, fonts.inter],
+];
+/** The family the film's words are drawn in: the brand's own when the film loads it, else the kit's nearest to a system stack. */
+const drawnIn = (stack: string) => (OWN_FACES.has(firstFace(stack)) ? stack : (STAND_IN.find(([names]) => names.test(firstFace(stack)))?.[1] ?? stack));
 
 /**
  * Load the brand's own typeface from public/ before the first frame renders: `useBrandFont('DM Sans', 'brand/dm-sans.ttf')`
  * once at the top of the film, then use the family name in the look. A variable font (.ttf/.otf with weight axes)
  * serves every weight from the one file, so bold is the typeface's real bold, never one the browser fakes. A static file is
  * one weight: pass it (`useBrandFont('Inter', 'brand/inter-bold.ttf', '700')`) and load each weight the film uses.
+ * A brand whose site names only system fonts (system-ui, Helvetica, Arial) has no file to load: put that stack in the look as it
+ * is, and the kit's nearest typeface stands in. A scene of your own takes its family from `useLook()`.
  */
 export const useBrandFont = (family: string, file: string, weight?: string) => {
+  OWN_FACES.add(family.toLowerCase());
   const [handle] = React.useState(() => delayRender(`font ${family}`));
   React.useEffect(() => {
     fetch(staticFile(file))
@@ -50,10 +68,10 @@ export const useBrandFont = (family: string, file: string, weight?: string) => {
         (document.fonts as unknown as { add: (f: FontFace) => void }).add(loaded);
         continueRender(handle);
       })
-      .catch((err) => {
-        console.error(`could not load ${file}`, err);
-        continueRender(handle);
-      });
+      .catch(() =>
+        // drawn on without it, the film would stand in another typeface and nothing would say so
+        cancelRender(new Error(`useBrandFont: public/${file} is not a typeface this film can load: put the .ttf, .otf or .woff2 file of ${family} there and name it here`)),
+      );
   }, [family, file, weight, handle]);
 };
 
@@ -137,7 +155,8 @@ export const fullLook = (l: Look): FullLook => {
   const motion = l.motion ?? 'crisp';
   return {
     ...l,
-    display: l.display ?? l.font,
+    font: drawnIn(l.font),
+    display: drawnIn(l.display ?? l.font),
     weight: l.weight ?? 540,
     tracking: l.tracking ?? -0.025,
     leading: l.leading ?? 1.04,
@@ -184,7 +203,7 @@ type SoundCue = { at: number; kind: CueKind; gain: number; seq: number };
 type Registry = {
   sections: Section[];
   lockups: { at: number }[];
-  lines: { at: number; until: number; text: string; role?: Role; acts?: number }[];
+  lines: { at: number; until: number; text: string; role?: Role; acts?: number; box?: Box }[];
   does: { at: number; text: string }[];
   moves: number[];
   cues: SoundCue[];
@@ -310,7 +329,7 @@ export const useGround = (f?: number) => {
 const Grounds: React.FC<{ cues: GroundCue[] }> = ({ cues }) => {
   const f = useCurrentFrame();
   return (
-    <>
+    <div data-ground="">
       {cues.map((c, i) => {
         if (f < c.at) return null;
         const next = cues[i + 1];
@@ -328,9 +347,12 @@ const Grounds: React.FC<{ cues: GroundCue[] }> = ({ cues }) => {
           </AbsoluteFill>
         );
       })}
-    </>
+    </div>
   );
 };
+
+/** The share of a line that may be crossed: a cursor, a spark, the tip of something passing. */
+const CROSSED = 0.06;
 
 /** Stops the render, on one line: the render prints only the first line of an error, and the film's own words may hold line
  *  breaks, which would hide the fix. */
@@ -353,6 +375,45 @@ const visible = (el: Element, root: Element) => {
     o *= parseFloat(st.opacity);
   }
   return o;
+};
+
+/** A picture or a drawn shape that shows. Not one over more than half the frame: that is the ground the words stand on, or a scene
+ *  wiping over the last one. */
+const isThing = (e: Element, root: Element, R: DOMRect) => {
+  if (e === root || !root.contains(e) || e.closest('[data-ground]') || visible(e, root) < 0.5) return false;
+  if (!(e instanceof SVGGeometryElement) && !e.matches('img, video, canvas, image')) return false;
+  const b = boxOf(e, R);
+  return (Math.min(b.r, W) - Math.max(b.l, 0)) * (Math.min(b.b, H) - Math.max(b.t, 0)) < W * H * 0.5;
+};
+/** A filled box (a sheet of paper, a card, a panel): it hides what is under it, and words may stand on it. */
+const isPanel = (e: Element, root: Element, R: DOMRect) => {
+  if (e === root || !root.contains(e) || e.closest('[data-ground]') || visible(e, root) < 0.5) return false;
+  const st = getComputedStyle(e);
+  const seeThrough = st.backgroundColor.match(/(?:\/|rgba\([^,]+,[^,]+,[^,]+,)\s*([\d.]+)\)$/);
+  if (st.backgroundImage === 'none' && seeThrough && parseFloat(seeThrough[1]) < 0.5) return false;
+  const b = boxOf(e, R);
+  return (Math.min(b.r, W) - Math.max(b.l, 0)) * (Math.min(b.b, H) - Math.max(b.t, 0)) < W * H * 0.5;
+};
+/** How much of a line (0 to 1) is tangled with a drawing or a picture, over it or under it, so neither can be read: points along its
+ *  rows, against what the browser finds there. Paper that piles up over a line buries it, which is a picture of its own. */
+const crossed = (line: Element, root: Element, R: DOMRect) => {
+  const range = document.createRange();
+  range.selectNodeContents(line);
+  let [all, tangled] = [0, 0];
+  for (const r of Array.from(range.getClientRects())) {
+    if (r.width < 6 || r.height < 6) continue;
+    const n = Math.max(3, Math.round((r.width / r.height) * 5));
+    for (let i = 0; i < n; i++)
+      for (const q of [0.3, 0.5, 0.7]) {
+        const found = document.elementsFromPoint(r.left + ((i + 0.5) / n) * r.width, r.top + q * r.height);
+        const own = found.findIndex((e) => line.contains(e));
+        if (own < 0) continue;
+        all++;
+        const over = found.slice(0, own);
+        if (!over.some((e) => isPanel(e, root, R)) && [...over, ...found.slice(own + 1)].some((e) => isThing(e, root, R))) tangled++;
+      }
+  }
+  return all ? tangled / all : 0;
 };
 
 /**
@@ -423,6 +484,15 @@ export const Stage: React.FC<{
         `${bigs} large things, and ${acting || 'no'} line${acting === 1 ? '' : 's'} in which a word does what the thing does: make it three or more. Say what is ` +
           `seen to happen ("Bread should rise.") and give that word the same act on the same frame: acts: { rise: { how: 'grow', at } }`,
       );
+    // words on one half of the frame and a large thing on the other is one picture, however often the sides swap
+    const half = (b?: Box) => (!b || b.w > W * 0.62 ? '' : b.x + b.w / 2 < W * 0.45 ? 'left' : b.x + b.w / 2 > W * 0.55 ? 'right' : '');
+    const beside = reg.sections.filter((x) => x.kind === 'Big' && half(x.box) && reg.lines.some((y) => half(y.box) && half(y.box) !== half(x.box) && Math.min(x.to, y.until) - Math.max(x.from, y.at) > 12));
+    const allowed = Math.max(3, Math.ceil(reg.lines.length / 3));
+    if (beside.length > allowed)
+      problems.push(
+        `${beside.length} times the words stand on one half of the frame and a thing on the other: that is one picture, shown ${beside.length} times; keep ${allowed}. Give the others ` +
+          `a picture of their own (forms.md, Give every scene its own picture): words around the thing, the thing over its line, one word as wide as the frame, a row of them, the real screen in use`,
+      );
     if (!reg.lockups.length) problems.push('the film has no end card: end on <Lockup> held 4 seconds or more');
     else if (durationInFrames - Math.max(...reg.lockups.map((x) => x.at)) < fps * 4.4)
       problems.push('the end card holds under 4 seconds: start it earlier, or lengthen the film');
@@ -461,6 +531,9 @@ export const Stage: React.FC<{
           if (Math.min(b.r, o.r) - Math.max(b.l, o.l) > 4 && Math.min(b.b, o.b) - Math.max(b.t, o.t) > 4)
             problems.push(`${label(x)} and ${label(words[j])} overprint at frame ${f}: end the first before the second starts, or give them different places`);
         }
+        // while it rests: for a frame or two at a cut, one scene may still be going as the next comes
+        const on = x.getAttribute('data-rest') === '1' ? crossed(x, el, R) : 0;
+        if (on > CROSSED) problems.push(`${label(x)} and a drawing or a picture lie on each other at frame ${f} (${Math.round(on * 100)}% of the line): words stand on calm ground. End the line before the thing arrives, or give each its own place`);
         if (x.getAttribute('data-over') === '1') return;
         for (const c of cards) {
           const o = boxOf(c, R);
@@ -469,13 +542,28 @@ export const Stage: React.FC<{
         }
       });
     }
+    if (el) {
+      // every word in a typeface the film has the file of
+      const faces = new Set<string>();
+      (document.fonts as unknown as { forEach: (fn: (x: FontFace) => void) => void }).forEach((x) => faces.add(firstFace(x.family)));
+      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+        const text = (n.textContent ?? '').trim();
+        const e = n.parentElement;
+        if (!text || !e) continue;
+        const face = firstFace(getComputedStyle(e).fontFamily);
+        if (faces.has(face) || visible(e, el) < 0.05) continue;
+        faces.add(face);
+        problems.push(`"${text.slice(0, 40)}" is set in ${face}, which this film has no file of, so every machine draws it in something else: take the family from useLook() (font or display), or load its file with useBrandFont`);
+      }
+    }
     if (problems.length) refuse(`<Stage>: ${problems.slice(0, 4).join('; ')}.`);
   });
   return (
     <StageContext.Provider value={reg}>
       <LookContext.Provider value={l}>
         <GroundContext.Provider value={{ cues, ink }}>
-          <div ref={root} data-stage="" style={{ position: 'absolute', inset: 0, background: look.ground, overflow: 'hidden', fontFamily: look.font }}>
+          <div ref={root} data-stage="" style={{ position: 'absolute', inset: 0, background: look.ground, overflow: 'hidden', fontFamily: l.font }}>
             <Grounds cues={cues} />
             {children}
           </div>
@@ -488,10 +576,18 @@ export const Stage: React.FC<{
 // ---------------------------------------------------------------------------------------------------------------------
 // The words
 
-/** Where words sit. `half-left`, `half-right`: half the frame, set large, beside one large thing (<Big>). `top`: over a shot on
- *  STAGE. `centre`: alone. `left`, `right`: a column beside a shot. `corner`: low and left, over a wide shot. `bottom`: under a
- *  shot on STAGE_HIGH. Or a box of your own. */
-export type Place = 'half-left' | 'half-right' | 'top' | 'centre' | 'left' | 'right' | 'corner' | 'bottom' | (Box & { align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom' });
+/** Where words sit. `half-left`, `half-right`: half the frame, beside one large thing (<Big>). `full`: one to three words as wide as
+ *  the frame, nothing beside them. `around`: a line in two parts, low on either side of a thing in the middle; a | says where the
+ *  thing stands ("Waves | fill in"). `under`: centred under a thing in ABOVE. `column`: on a column of colour (<Rest>), the product
+ *  beside it. `top`: over a shot on STAGE or a <Row>. `centre`: alone. `left`, `right`: a column beside a shot. `corner`: low and left,
+ *  over a wide shot. `bottom`: under a shot on STAGE_HIGH. Or a box of your own. */
+export type Place = 'half-left' | 'half-right' | 'full' | 'around' | 'foot-left' | 'foot-right' | 'under' | 'column' | 'top' | 'centre' | 'left' | 'right' | 'corner' | 'bottom' | (Box & { align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom' });
+/** Where a thing stands over a line set `under` it: `<Big box={ABOVE}>`. */
+export const ABOVE: Box = { x: 260, y: 30, w: 1400, h: 750 };
+/** Where the product stands beside a `column` of words: `<Screen stage={BESIDE_COLUMN}>`. */
+export const BESIDE_COLUMN: Box = { x: 640, y: 80, w: 1220, h: 920 };
+/** How wide the column of colour is. */
+export const COLUMN = 560;
 const PLACES: Record<Exclude<Place, object>, Box & { align: 'left' | 'center' | 'right'; valign: 'top' | 'middle' | 'bottom' }> = {
   'half-left': { x: 110, y: 120, w: 900, h: H - 240, align: 'left', valign: 'middle' },
   'half-right': { x: W - 110 - 900, y: 120, w: 900, h: H - 240, align: 'left', valign: 'middle' },
@@ -501,6 +597,20 @@ const PLACES: Record<Exclude<Place, object>, Box & { align: 'left' | 'center' | 
   right: { x: W - 120 - 640, y: 160, w: 640, h: H - 320, align: 'left', valign: 'middle' },
   corner: { x: 110, y: 700, w: 1000, h: 290, align: 'left', valign: 'bottom' },
   bottom: { x: 160, y: H - 210, w: W - 320, h: 160, align: 'center', valign: 'middle' },
+  full: { x: 90, y: 60, w: W - 180, h: H - 120, align: 'center', valign: 'middle' },
+  around: { x: 90, y: 700, w: W - 180, h: 310, align: 'left', valign: 'bottom' },
+  'foot-left': { x: 90, y: 700, w: 560, h: 310, align: 'left', valign: 'bottom' },
+  'foot-right': { x: W - 90 - 560, y: 700, w: 560, h: 310, align: 'right', valign: 'bottom' },
+  under: { x: 160, y: 800, w: W - 320, h: 220, align: 'center', valign: 'middle' },
+  column: { x: 70, y: 120, w: COLUMN - 130, h: H - 240, align: 'left', valign: 'middle' },
+};
+const boxFor = (place: Place) => (typeof place === 'object' ? { align: 'left' as const, valign: 'top' as const, ...place } : PLACES[place]);
+/** A line set `around` a thing is two pieces, the second a beat after the first; every other line is one. */
+const pieces = (s: SayLine): SayLine[] => {
+  if (s.place !== 'around') return [s];
+  const parts = s.text.split('|').map((x) => x.trim());
+  if (parts.length !== 2 || !parts[0] || !parts[1]) refuse(`<Say> "${s.text}" is set around a thing: put one | where the thing stands ("Waves | fill in")`);
+  return parts.map((text, i) => ({ ...s, text, at: s.at + i * 6, place: i ? 'foot-right' : 'foot-left', acts: Object.fromEntries(Object.entries(s.acts ?? {}).filter(([w]) => text.split(/\s+/).map(bareWord).includes(bareWord(w)))) }));
 };
 
 export type SayLine = {
@@ -531,7 +641,7 @@ export type SayLine = {
 const sizeFor = (text: string, b: Box, place: Place) => {
   const plain = text.replace(/\*/g, '');
   const n = plain.split(/\s+/).length;
-  const want = place === 'half-left' || place === 'half-right' ? (n <= 4 ? 196 : n <= 6 ? 164 : n <= 9 ? 128 : 100) : place === 'centre' || typeof place === 'object' ? (n <= 2 ? 230 : n <= 4 ? 168 : n <= 7 ? 126 : 96) : place === 'left' || place === 'right' || place === 'corner' ? (n <= 4 ? 104 : 84) : n <= 6 ? 84 : 72;
+  const want = place === 'full' ? 560 : place === 'foot-left' || place === 'foot-right' ? 150 : place === 'under' ? (n <= 5 ? 128 : 96) : place === 'column' ? 104 : place === 'half-left' || place === 'half-right' ? (n <= 4 ? 196 : n <= 6 ? 164 : n <= 9 ? 128 : 100) : place === 'centre' || typeof place === 'object' ? (n <= 2 ? 230 : n <= 4 ? 168 : n <= 7 ? 126 : 96) : place === 'left' || place === 'right' || place === 'corner' ? (n <= 4 ? 104 : 84) : n <= 6 ? 84 : 72;
   // the largest size at which the lines fit the box (0.53 em a letter is a safe average for a sans)
   for (let s = want; s > 44; s -= 4) {
     const rows = plain.split('\n').reduce((k, row) => k + Math.max(1, Math.ceil((row.length * s * 0.53) / b.w)), 0);
@@ -558,10 +668,10 @@ export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
   const reg = useRegistry();
   const { fps } = useVideoConfig();
   for (const s of lines) {
-    if (!reg.lines.some((x) => x.at === s.at && x.text === s.text)) reg.lines.push({ at: s.at, until: s.until, text: `${s.text} ${s.sub ?? ''}`, role: s.role, acts: Object.keys(s.acts ?? {}).length });
+    if (!reg.lines.some((x) => x.at === s.at && x.text === s.text)) reg.lines.push({ at: s.at, until: s.until, text: `${s.text} ${s.sub ?? ''}`, role: s.role, acts: Object.keys(s.acts ?? {}).length, box: boxFor(s.place ?? 'centre') });
     if (s.role !== 'who' && s.role !== 'offer' && A_LIST.test(s.text))
       refuse(`<Say> "${s.text}" is a list in one line: make it quick lines, the same start and a new last word, each with its own picture`);
-    const n = s.text.split(/\s+/).length + (s.sub ? s.sub.split(/\s+/).length * 0.7 : 0);
+    const n = s.text.split(/[\s|]+/).length + (s.sub ? s.sub.split(/\s+/).length * 0.7 : 0);
     // a viewer reads about 4 words a second, after a beat to find the line
     if (s.until - s.at < fps * (0.45 + n / 4.6))
       refuse(`<Say> "${s.text}" is up for ${s.until - s.at} frames: ${Math.ceil(n)} words need ${Math.ceil(fps * (0.45 + n / 4.6))} or more, or fewer words`);
@@ -575,13 +685,18 @@ export const Say: React.FC<{ lines: SayLine[] }> = ({ lines }) => {
       if (!said.includes(w)) refuse(`<Say> "${s.text}": \`acts\` names "${w}", which is not a word of the line`);
       if (a.how === 'become' && !a.to) refuse(`<Say> "${s.text}": what does "${w}" become? Give its act the next word as \`to\``);
       if (a.at < s.at || a.at + needs * 0.7 > s.until) refuse(`<Say> "${s.text}": "${w}" acts from frame ${a.at} and needs ${needs}, but the line is up from ${s.at} to ${s.until}: act sooner, or hold the line longer`);
+      if (a.how === 'leave') {
+        const read = s.at + l.pace.in + 12;
+        if (said.indexOf(w) < said.length - 1) refuse(`<Say> "${s.text}": "${w}" flies out of the middle of its line and leaves a hole in it: end the line on that word, or give it an act that stays (lean, jump)`);
+        if (a.at < read) refuse(`<Say> "${s.text}": "${w}" is gone at frame ${a.at}, before anyone has read it: let the word and the thing leave at frame ${read} or later, or start the line sooner`);
+      }
       if (!reg.moves.includes(a.at)) reg.moves.push(a.at);
     }
     if ((s.how ?? l.words) === 'type') for (let i = 0; i < s.text.length; i++) pushCue(reg, s.at + Math.round((i * fps) / 22), 'key', 0.8);
   }
   return (
     <>
-      {lines.map((s, i) => (f >= s.at && f < s.until + leavesIn(reg.film ?? reg, s.until, l.pace.out) ? <SayOne key={i} s={s} /> : null))}
+      {lines.flatMap(pieces).map((s, i) => (f >= s.at && f < s.until + leavesIn(reg.film ?? reg, s.until, l.pace.out) ? <SayOne key={i} s={s} /> : null))}
     </>
   );
 };
@@ -593,7 +708,7 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
   // the words follow the ground under them: one line may hold while the ground cuts from colour to colour
   const g = useGround(Math.max(f, s.at + 6));
   const place = s.place ?? 'centre';
-  const b = typeof place === 'object' ? { align: 'left' as const, valign: 'top' as const, ...place } : PLACES[place];
+  const b = boxFor(place);
   const size = s.size ?? sizeFor(s.text, b, place);
   const how = s.how ?? l.words;
   const { in: IN, curve } = l.pace;
@@ -679,12 +794,12 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
         transform: `translate(${idle.x}px, ${idle.y * 0.5 - (l.motion === 'crisp' ? 0 : q * 18)}px) rotate(${idle.rotate}deg) scale(${land * push})`,
         transformOrigin: b.align === 'center' ? '50% 50%' : b.align === 'right' ? '100% 50%' : '0% 50%',
         color: inkNow,
-        pointerEvents: 'none',
       }}
     >
       <div
         data-say={s.text}
         data-over={s.over ? '1' : undefined}
+        data-rest={f >= s.at + 3 && f < s.until ? '1' : undefined}
         style={{
           fontFamily: s.plain ? l.font : l.display,
           fontSize: size,
@@ -710,7 +825,7 @@ const SayOne: React.FC<{ s: SayLine }> = ({ s }) => {
 /** What a word does when it acts out what it says. swing: turns from its top and settles (a sign, a pendulum). jump: up, and
  *  lands with a squash (a parcel, a stamp). grow: rises out of the baseline (a chart, a plant). lean: its letters lean one after
  *  another, as if something passed (wind, traffic). fill: its letters come on one by one (a tank, a load). lift: tips up from
- *  its near end and drops back (a lid, a cover). leave: flies off. shake: a quick no (an error, an alarm). become: rolls over
+ *  its near end and drops back (a lid, a cover). leave: flies off (the last word of its line, once it has been read). shake: a quick no (an error, an alarm). become: rolls over
  *  into the word `to` (menu, close; pending, paid). */
 export type Act = 'swing' | 'jump' | 'grow' | 'lean' | 'fill' | 'lift' | 'leave' | 'shake' | 'become';
 type Acts = Record<string, Act | { how: Act; at?: number; to?: string }>;
