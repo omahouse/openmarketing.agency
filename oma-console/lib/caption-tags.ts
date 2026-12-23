@@ -31,3 +31,26 @@ export const hashtagCount = (text: string) => text.match(tag)?.length ?? 0;
 
 /** How many hashtags a post may carry, where its platform caps them. */
 export const hashtagLimits: Partial<Record<string, number>> = { instagram: 30 };
+
+/** The hashtags in some words, as written. */
+export const hashtagsIn = (text: string) => text.match(tag) ?? [];
+
+/**
+ * Hashtags to offer for a caption: the ones the campaign's other drafts use, those on the same platform first and the
+ * most used first, leaving out any the caption has. Nothing is made up: a campaign that uses none offers none.
+ */
+export function campaignHashtags(drafts: { id: string; platform: string; content: { text: string } }[], item: { id: string; platform: string },
+  limit = 12) {
+  const counts = new Map<string, { tag: string; same: number; all: number }>();
+  for (const draft of drafts) {
+    if (draft.id === item.id) continue;
+    for (const found of new Set(hashtagsIn(draft.content.text))) {
+      const key = found.toLowerCase();
+      const entry = counts.get(key) ?? { tag: found, same: 0, all: 0 };
+      entry.all++;
+      if (draft.platform === item.platform) entry.same++;
+      counts.set(key, entry);
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.same - a.same || b.all - a.all).slice(0, limit).map(({ tag: found }) => found);
+}

@@ -35,16 +35,42 @@ const humanize = (key: string) => {
 };
 const plain = (label: string) => label.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
 
+const labelled = /^\s*([A-Za-z][\w &/()'-]{0,38}?\??)\s*:\s*(.*)$/;
+
 /** "Label: value" lines, a line without a label carrying on the value before it; null when the copy isn't written so. */
 function labelledLines(text: string): ListingFact[] | null {
   const facts: ListingFact[] = [];
   for (const line of text.split("\n")) {
-    const match = /^\s*([A-Za-z][\w &/()'-]{0,38}?\??)\s*:\s*(.*)$/.exec(line);
+    const match = labelled.exec(line);
     if (match && !/^https?$/i.test(match[1])) facts.push({ label: match[1].trim(), value: match[2].trim() });
     else if (facts.length && line.trim()) facts[facts.length - 1].value += (facts[facts.length - 1].value ? " " : "") + line.trim();
     else if (!facts.length && line.trim()) return null;
   }
   return facts.length >= 2 ? facts : null;
+}
+
+/** A listing written as "Label: value" lines, each line as a field to change in place; null when it isn't written so. */
+export const labelledFields = (text: string) => submissionData(text) ? null : labelledLines(text);
+
+/** The copy with one labelled line's value changed (the `index`th field of `labelledFields`), every other line as written. */
+export function withLabelledValue(text: string, index: number, value: string) {
+  const out: string[] = [];
+  let at = -1;
+  let replaced = false;
+  for (const line of text.split("\n")) {
+    const match = labelled.exec(line);
+    if (match && !/^https?$/i.test(match[1])) {
+      at++;
+      replaced = at === index;
+      if (replaced) {
+        out.push(`${match[1].trim()}: ${value.replace(/\s*\n\s*/g, " ")}`);
+        continue;
+      }
+    } else if (replaced && line.trim()) continue;
+    else if (!line.trim()) replaced = false;
+    out.push(line);
+  }
+  return out.join("\n");
 }
 
 /** JSON fields as label and value; lists join with commas, and objects and numbers are left to the full form. */
