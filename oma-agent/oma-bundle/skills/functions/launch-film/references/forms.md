@@ -33,7 +33,7 @@ set; the other is correct and flat. Measured, they differ in three things:
 | | The bar | The other |
 |---|---|---|
 | Size | one thing takes a third of the frame's height or more in half of the film | in a quarter of it |
-| Ground | changes 11 times, never more than 15 s on one | 3 times, 20 s on black |
+| Ground | changes 9 times, never more than 16 s on one | 3 times, 20 s on black |
 | Words | short lines whose verb the picture acts out on the same frame | what the product has, and how many |
 
 So write three things down for every beat before you build it:

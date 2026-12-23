@@ -48,9 +48,10 @@ FILM_JOBS = ("problem", "product", "feature", "proof", "offer", "cta")
 FILM_PRODUCT_BY = 6.0  # seconds: the product is on screen by then (most featured launch films show it by 8)
 FILM_END_HOLD = 4.0  # seconds the address and offer hold at the end
 FILM_FORMS = ("work", "turn", "run", "thread", "flight", "system")  # launch-film references/forms.md
-# Measured on launch films. The ones the owner rates highest change their ground every 10 to 17 s (a flight and a drawing keep
-# one world for up to 27) and show something large in half their frames. Earlier ones held one ground for 20 to 50 s and
-# showed small things in rows.
+# Measured on launch films. The ones the owner rates highest hold one ground for 10 to 17 s at the longest and show something
+# large in half their frames or more (a run in over a third). A flight and a drawing keep one world for up to 27 s and show
+# interface, so they get a longer hold and no share. Earlier films held one ground for 20 to 50 s and showed something large
+# in 8 to 27 % of their frames.
 FRAME_RATE = 4  # pictures a second the two measures below are taken from
 FILM_GROUND_HOLD = {"*": 18, "flight": 30, "system": 30}  # seconds a film may stay on one ground, by form
 FILM_LARGE = {"work": 0.35, "turn": 0.35, "thread": 0.35, "run": 0.3}  # share of the film with one thing a third of the frame high
