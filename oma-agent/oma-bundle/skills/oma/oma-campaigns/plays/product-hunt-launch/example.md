@@ -30,7 +30,7 @@ integration_categories: [analytics, "developer tools"]
 goals:
   - Small product teams try Tidewell's decision tracking on its Product Hunt launch day, about 50 genuine supporters, mostly established Product Hunt members, show up in the first four hours so the launch has its best chance to be featured, and launch visitors start the free plan; track supporters, comments, featuring, visits and signups, with targets after the launch.
 plans:
-  - "Week 1: account check (eligible, 40 followers), reach (288 engaged, about 144 supporters: 2 weeks before launch), study of 18 past launches in Meetings and Productivity, captures of the decision log with the demo workspace; the page with Ana's drafted first comment, the gallery and the film made with the pinned functions and approved; the film's YouTube link from tidewell-social, which has YouTube connected; the launch scheduled for Tuesday 12 January by day 9, then tidewell-social asked for its launch-day posts at the waves."
+  - "Week 1: account check (eligible, 40 followers), reach (288 engaged, about 144 supporters: 2 weeks before launch), study of 18 past launches in Meetings and Productivity, captures of the decision log with the demo workspace; the page with Ana's drafted first comment, the gallery and the film made with the pinned functions; the film's YouTube link from tidewell-social, which has YouTube connected; the page approved; the launch scheduled for Tuesday 12 January by day 9, then tidewell-social asked for its launch-day posts at the waves."
   - "Launch week: Ana's daily picks; the badge pull request; the launch email for wave 1; the Forums kit; tidewell-social's launch-day posts confirmed; ready.py the day before."
   - "Launch day: the launch at 12:01 a.m. Pacific (9:01 a.m. in Madrid); reply notes within 30 minutes of each read; desk.py every hour; what the comments teach shared with tidewell-social by wave 3; the fallback after four hours if not featured."
   - "Follow-up week: late-comment notes, review asks, the feedback digest, the results shared with tidewell-social, and recap.py."
@@ -40,7 +40,7 @@ kickoff:
   - {owner: orchestrator, task: "Find the running social campaigns (tidewell-social: X, LinkedIn, Instagram and YouTube connected) and send it the first ask: the launch day and times, what's coming, its accounts' median engagements, and whether it will post. Run plan.py on the inputs: the week plan, the launch day and the waves; save them into the plan with plan-save and queue week 1."}
   - {owner: designer, task: "Capture the decision log, the Linear issue it creates, setup and pricing with product-capture, using the demo workspace; check each capture for personal data."}
   - {owner: researcher, task: "Study 18 past launches in Meetings and Productivity, and write Ana's first-comment and Forums notes with maker-notes."}
-  - {owner: writer, task: "Write Ana's Product Hunt profile kit, then the launch page with launch-page from the study and the captures, with her first comment drafted for her to edit."}
+  - {owner: writer, task: "Write Ana's Product Hunt profile kit, whose card asks if she can answer comments for the first four hours of the plan's launch day, then the launch page with launch-page from the study and the captures, with her first comment drafted for her to edit and the plan's day as launch_date."}
 ```
 
 ## Team
@@ -54,7 +54,9 @@ kickoff:
 | product-hunt-launch__publisher | Launch scheduled; email sent; badge shipped | file, web, skills, memory, kanban, integrations | scheduling-and-queue |
 
 ## First two weeks
-- Day 2: Ana's profile kit on a card (headline, about, links, her own photo, and the logo and images to download).
+- Day 2: Ana's profile kit on a card (headline, about, links, her own photo, and the logo and images to download),
+  with one question: can she answer comments from 9:01 to 13:01 in Madrid on Tuesday 12 January? She said yes, and the
+  orchestrator saved it in the plan.
   The orchestrator found `tidewell-social` running, with X, LinkedIn, Instagram and YouTube connected, and sent it
   the first ask; its team lead replied with its accounts' engagement and moved a planned Instagram carousel so
   launch week isn't crowded.
@@ -66,7 +68,8 @@ kickoff:
   green. It passed the gates and the claim check.
   The orchestrator asked tidewell-social, which has
   YouTube connected, to upload it by day 9 and reply with its link.
-- Day 7: the gallery and film approved; the page waits as a draft for the film's link.
+- Day 7: the page has its gallery and `launch_date` 2027-01-12, and waits as a draft for the film's link. Ana approved
+  the film in Approvals, as tidewell-social's YouTube upload.
 - Day 9: tidewell-social replied with the film's watch link; the writer put it into the page, which came to
   Approvals with the writer's draft of Ana's first comment; she rewrote two lines in her own words and approved it.
   `ready.py` stage `schedule` passed, and the launch was scheduled for Tuesday of week 3. The orchestrator then sent

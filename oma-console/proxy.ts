@@ -4,6 +4,7 @@ import { me } from "@/lib/backend";
 import { brandPageFor } from "@/lib/brand-paths";
 import { ACCESS_COOKIE, LEGACY_REFRESH_COOKIE } from "@/lib/cookies";
 import { isExpiring } from "@/lib/jwt";
+import { AUTHORIZE_PATH } from "@/lib/secret-links";
 import { setupLaterCookie } from "@/lib/setup-later";
 
 /**
@@ -50,8 +51,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       pathname === "/health" || pathname === "/health/ready" ||
       pathname === "/docs" || pathname.startsWith("/docs/") ||
       pathname === "/openapi.json" || pathname === "/openapi.yaml" ||
-      // MCP clients authenticate with an OMA MCP API key and get a protocol 401, never a login page.
+      // MCP clients authenticate with an OMA MCP API key or an access token and get a protocol 401, never a login page.
       pathname === "/mcp" ||
+      // What they call to sign in with OAuth. The owner's own step, /oauth/authorize, needs the session.
+      pathname.startsWith("/.well-known/") || pathname === "/oauth/register" || pathname === "/oauth/token" || pathname === "/oauth/revoke" ||
       // The secret form in an AI client's chat sends no session cookie; its one-time token authorizes it.
       pathname.startsWith("/api/secrets/") ||
       // Sandboxed previews send no session cookie; their signed path token authorizes them.
@@ -100,7 +103,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       && pathname !== "/api/incidents" && !pathname.startsWith("/api/incidents/") && pathname !== "/api/approvals/waiting") {
     // These endpoints return their own JSON 401 after checking the session.
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("next", pathname);
+    // An app's request to connect is all in its query.
+    loginUrl.searchParams.set("next", pathname === AUTHORIZE_PATH ? pathname + request.nextUrl.search : pathname);
     response = NextResponse.redirect(loginUrl);
   } else if (pathname === "/settings/console") {
     response = NextResponse.redirect(new URL("/settings/hosting", request.url));

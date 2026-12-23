@@ -75,3 +75,18 @@ def test_astra_is_offered_only_by_successful_account_discovery(monkeypatch):
     assert "gpt-6-astra" in discovered
     assert "gpt-6-astra" not in not_entitled
     assert "gpt-6-astra" not in discovery_failed
+
+
+def test_new_openai_generations_appear_without_a_catalog_update(monkeypatch):
+    """A chat model newer than the shipped list shows after the known ones; old, dated and non-agent ids don't."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-fake")
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    known = M._PROVIDER_MODELS["openai-api"][0]
+    new = ["gpt-97", "gpt-97.1-sol", "gpt-97-luna-pro", "gpt-98-codex"]
+    hidden = [
+        "gpt-97-2099-01-31", "gpt-97-audio-preview", "gpt-97-realtime", "gpt-97-mini-tts", "gpt-97-search-api",
+        "gpt-97-mini-transcribe", "gpt-97-chat-latest", "gpt-97-deep-research", "gpt-image-97", "gpt-4-turbo",
+        "gpt-3.5-turbo", "text-embedding-97", "whisper-97", "o3",
+    ]
+    with patch.object(M, "fetch_api_models", return_value=[*hidden, *new, known]):
+        assert M.provider_model_ids("openai-api", force_refresh=True) == [known, *new]

@@ -4,7 +4,7 @@
   site_health.py discover SITE.json --out HOSTS.json          find hosts that serve the site or a copy of it
   site_health.py crawl SITE.json --mode watch|full --out SNAPSHOT.json [--search ROWS.json] [--inspect ROWS.json]
   site_health.py merge SNAPSHOT.json ISSUES.json              update the issue list from a snapshot
-  site_health.py check SITE.json ISSUES.json ISSUE_ID         run one issue's pass test on the live site
+  site_health.py check SITE.json ISSUES.json ISSUE_ID [--inspect ROWS.json]   run one issue's pass test on the live site
   site_health.py mark ISSUES.json ISSUE_ID STATE --note TEXT  record proposed, applied or accepted
   site_health.py report ISSUES.json [--json]                  the list in order of rank, and the counts
   site_health.py show SNAPSHOT.json|ISSUES.json [ID]          one issue in full, or the facts of a crawl, in short
@@ -803,6 +803,10 @@ FULL_ONLY = ("two-addresses", "broken-link", "temporary-redirect", "pages-compet
 # full-crawl checks that `check` can still test after a fix, and which pages it reads again for them
 AGAIN = {"old-version-indexable": "pages", "theme-part-indexable": "pages", "schema-broken": "pages", "two-addresses": "pages",
          "pages-compete": "set", "broken-link": "linking"}
+# Issues that a read of the pages alone never shows: the first two need to know which pages people reach from search
+# (the issue names them), the last two are Google's own answer (URL Inspection rows).
+VISITED = ("visited-page-down", "sitemap-missing")
+GOOGLE = ("google-other-canonical", "key-page-not-indexed")
 OPEN = ("found", "proposed", "applied")
 
 
@@ -833,7 +837,7 @@ def covered(issue, snapshot):
     """Whether this snapshot read enough to say that the issue is gone."""
     if issue["check"] in FULL_ONLY and snapshot["mode"] != "full":
         return False
-    if issue["check"] in ("google-other-canonical", "key-page-not-indexed") or issue["check"] in ("visited-page-down", "sitemap-missing") and not snapshot["search_rows"]:
+    if issue["check"] in GOOGLE or issue["check"] in VISITED and not snapshot["search_rows"]:
         return False
     if snapshot["mode"] == "watch" and issue["count"] < 3 and issue["priority"] != "P0":
         return False
@@ -903,9 +907,10 @@ def numbers(issues, account, day):
              "dimensions": {}, "value": values[metric], "unit": "count"} for metric in NUMBERS]
 
 
-def check_one(site, web, issue):
-    """The issue's pass test: read the issue's own pages again. It passes when none shows the issue and the site answered."""
-    kind, targets = issue["check"], set()
+def check_one(site, web, issue, inspect=None):
+    """The issue's pass test: read the issue's own pages again. It passes when none shows the issue and the site answered.
+    `inspect`: new URL Inspection rows, for the issues that only Google's own answer shows."""
+    kind, targets, search = issue["check"], set(), None
     urls = issue["urls"][:25] or [example["url"] for example in issue["examples"]]
     if kind == "open-copy":
         site = {**site, "hosts": [item for item in site["hosts"] if item["host"] == issue["scope"] or item.get("role") != "copy"]}
@@ -919,7 +924,17 @@ def check_one(site, web, issue):
         urls = list(dict.fromkeys(url for example in issue["examples"] for url in example.get("linked_from", [])))
     elif kind in FULL_ONLY:
         raise SystemExit("This issue needs a full crawl: run crawl --mode full, then merge.")
-    again = crawl(site, web, "check", only=urls or [f"https://{site['main']}/"], deep=(kind,) if kind in AGAIN else ())
+    elif kind in VISITED:
+        clicks = {example["url"]: example.get("clicks") for example in issue["examples"]}
+        search = [{"page": url, "clicks": clicks.get(url) or 1} for url in urls]
+    elif kind in GOOGLE:
+        # the new rows must cover the pages that the issue shows
+        inspect = [row for row in inspect or [] if normal(row["url"]) in issue["urls"]]
+        asked = {normal(example["url"]) for example in issue["examples"]}
+        if asked - {normal(row["url"]) for row in inspect}:
+            return {"id": issue["id"], "pass": False, "at": now(), "pages": 0, "left": issue.get("count", len(asked)), "examples": issue["examples"][:3],
+                    "note": "Only Google shows this issue, so reading the pages proves nothing. Inspect the pages in `examples` in Search Console again and pass the rows: check ... --inspect ROWS.json."}
+    again = crawl(site, web, "check", search, inspect if kind in GOOGLE else None, only=urls or [f"https://{site['main']}/"], deep=(kind,) if kind in AGAIN else ())
     left = [item for item in again["findings"] if item["check"] == kind and (item["scope"] == issue["scope"] or kind.startswith(("canonical", "sitemap")))
             and (not targets or targets & set(item["urls"]))]
     silent = again["unanswered"] * 2 > again["asked"]
@@ -949,7 +964,7 @@ def main(argv=None):
     one = sub.add_parser("crawl"); one.add_argument("site"); one.add_argument("--out", required=True)
     one.add_argument("--mode", choices=("watch", "full"), required=True); one.add_argument("--search"); one.add_argument("--inspect")
     one = sub.add_parser("merge"); one.add_argument("snapshot"); one.add_argument("issues")
-    one = sub.add_parser("check"); one.add_argument("site"); one.add_argument("issues"); one.add_argument("id")
+    one = sub.add_parser("check"); one.add_argument("site"); one.add_argument("issues"); one.add_argument("id"); one.add_argument("--inspect")
     one = sub.add_parser("mark"); one.add_argument("issues"); one.add_argument("id")
     one.add_argument("state", choices=("proposed", "applied", "accepted", "confirmed")); one.add_argument("--note", required=True)
     one = sub.add_parser("report"); one.add_argument("issues"); one.add_argument("--json", action="store_true")
@@ -981,7 +996,7 @@ def main(argv=None):
         issue = next((item for item in load(args.issues)["issues"] if item["id"] == args.id), None)
         if issue is None:
             raise SystemExit(f"No issue {args.id}")
-        result = check_one(site_record(args.site), Fetcher(), issue)
+        result = check_one(site_record(args.site), Fetcher(), issue, load(args.inspect) if args.inspect else None)
         if result["pass"] and issue["state"] == "applied":
             issues = load(args.issues)  # read again: a merge may have saved the list while the check ran
             issue = next(item for item in issues["issues"] if item["id"] == args.id)

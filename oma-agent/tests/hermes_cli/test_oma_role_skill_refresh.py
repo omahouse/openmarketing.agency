@@ -88,6 +88,42 @@ def test_resume_refreshes_role_skills(bundle, capsys):
     assert (lead / "own-notes/SKILL.md").is_file()
 
 
+def test_a_role_saves_lessons_where_a_refresh_keeps_them(bundle, capsys, monkeypatch):
+    """A role can't write a lesson into OMA's copy, which the next start replaces: it is told to keep its own skill."""
+    from hermes_cli.oma_campaigns.sync import refresh_role_skills
+    from tools.skill_manager_tool import skill_manage
+
+    home, _, _, lead = _installed(bundle, capsys)
+    monkeypatch.setenv("HERMES_HOME", str(lead.parent))
+    lesson = {"old_string": "Contents.", "new_string": "Contents. Post before 9:00."}
+    for refused in (skill_manage("patch", "shared", **lesson),
+                    skill_manage("write_file", "shared", file_path="references/lessons.md", file_content="Post early."),
+                    skill_manage("", "shared", operations=[{"action": "patch", **lesson}])):
+        answer = json.loads(refused)
+        assert answer["success"] is False and "shared-notes" in answer["error"], answer
+    assert (lead / "shared/SKILL.md").read_text(encoding="utf-8").endswith("Contents.\n")
+
+    made = json.loads(skill_manage("create", "shared-notes", content=(
+        "---\nname: shared-notes\ndescription: What we learned.\n---\n\nPost before 9:00.\n")))
+    assert made["success"], made
+    kept = json.loads(skill_manage("patch", "shared-notes", old_string="9:00", new_string="8:00"))
+    assert kept["success"], kept
+    monkeypatch.setenv("HERMES_HOME", str(home))
+    assert _skills(refresh_role_skills(home))["updated"] == {"demo": ["demo__orchestrator"]}
+    assert "Post before 8:00." in (lead / "shared-notes/SKILL.md").read_text(encoding="utf-8")
+
+
+def test_the_main_agent_still_changes_its_skills(tmp_path, monkeypatch):
+    from agent.skill_selection import OMA_SKILL_INVENTORY
+    from tools.skill_manager_tool import skill_manage
+
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+    _skill(tmp_path / "skills/shared", "shared", "Contents.")
+    (tmp_path / "skills" / OMA_SKILL_INVENTORY).write_text('{"owned": {"shared": "shared"}, "pruned": []}', encoding="utf-8")
+    changed = json.loads(skill_manage("patch", "shared", old_string="Contents.", new_string="Ours."))
+    assert changed["success"], changed
+
+
 def test_oma_update_refreshes_role_skills(bundle, capsys):
     from hermes_cli.oma_campaigns.standalone import seed_standalone_agents
 

@@ -140,7 +140,7 @@ async function readTranscript(sessionId: string, offset: number, campaignId?: st
         || row.display_kind?.startsWith("notification") || markedNotice;
       const role = projectLinks ? "user" : isNotice ? "notification" : row.role;
       const content = markedNotice ? row.content.trimEnd().slice(0, -hermesNotificationFooter.length)
-        : row.role === "user" && row.display_kind === "steer" ? row.display_content ?? row.content : row.content;
+        : row.role === "user" ? row.display_content ?? row.content : row.content;
       const text = projectLinks ? setup.links : role === "user" && campaignSuffix && content.endsWith(campaignSuffix)
         ? content.slice(0, -campaignSuffix.length) : content;
       if (!text.trim()) continue;

@@ -412,7 +412,7 @@ def test_campaign_publications_handoff(bundle, capsys, mode, legacy):
         assert "Do not request another approval" in task_body
         assert not {"yolo", "approve", "control"} & set(task_body.lower().split())
         assert "authorized connector" in task_body
-        assert "verify only the exact saved destination" in task_body
+        assert "goes out from the account connected to this campaign, whatever its name or handle" in task_body
         assert "publish the saved content immediately and unchanged" in task_body
         assert "Do not review, fact-check, or edit the content" in task_body
     if legacy:
@@ -556,7 +556,7 @@ def test_campaign_souls_separate_authoring_publishing_and_analytics(bundle, caps
     # WordPress shows up only as the API tool example for OMA-managed apps, never as guidance of its own.
     assert soul.lower().count("wordpress") == soul.count("`wordpress_api`") == 1
     assert "Do not create a publication record or request publication approval for that edit" in soul
-    assert "verify only the exact saved destination" in soul
+    assert "goes out from the account connected to this campaign, whatever its name or handle" in soul
     assert "publish the saved content immediately and unchanged" in soul
     assert "Do not review, fact-check, or edit the content" in soul
     assert "Skip any editorial checks suggested by older role notes, plays, or skills" in soul
@@ -1699,6 +1699,27 @@ def test_campaign_helper_uses_installed_runtime(bundle, run_campaign_script):
     assert json.loads(result.stdout) == {"kind": "campaign", "valid": True}
 
 
+def test_jobs_are_drafted_from_the_staging_file_of_a_new_campaign(bundle, run_campaign_script):
+    from hermes_cli._startup_fast import project_root_str
+
+    home, _, _ = bundle
+    root = Path(project_root_str())
+
+    def draft(campaign_id):
+        return run_campaign_script(root / "oma-bundle/skills/oma/oma-campaigns/scripts/plays.py", "jobs", campaign_id,
+                                   "--home", str(home), "--json", "--play", "seo-blog-engine", "--agent", "orchestrator",
+                                   "--sources", "Verified Search Console property", PYTHONPATH=str(root))
+
+    assert draft("seo").returncode != 0
+    staged = home / "oma/staging/seo.yaml"
+    staged.parent.mkdir(parents=True, exist_ok=True)
+    staged.write_text("id: seo\nplay: seo-blog-engine\nname: SEO\norchestrator: seo__orchestrator\nagents: [seo__orchestrator, seo__writer]\n")
+    result = draft("seo")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "campaign-review" in {entry["job"]["id"] for entry in json.loads(result.stdout)["scheduled"]}
+    assert not (home / "oma/campaigns/seo").exists()
+
+
 def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_script):
     from cron.jobs import parse_schedule
     from hermes_cli._startup_fast import project_root_str
@@ -1732,7 +1753,8 @@ def test_social_play_drafts_its_jobs_without_installing(bundle, run_campaign_scr
         assert "OMA publication workflow" in job["prompt"]
         assert "publication mode" not in job["prompt"]
     assert jobs["campaign-review"]["job"]["schedule"].split()[2:] == ["*"] * 3  # the team lead reviews daily
-    assert jobs["weekly-review"]["job"]["schedule"].split()[-1] != "*"
+    assert jobs["weekly-review"]["job"]["schedule"].split()[2:] == ["*", "*", "1"]  # "Review, Monday" in its rules
+    assert jobs["intake"]["job"]["schedule"].split()[-1] != "*"  # a plain weekly job keeps the weekday the script picks
     assert campaign.read_bytes() == before
     assert not (home / "profiles").exists()
 
@@ -1993,7 +2015,7 @@ def test_product_social_videos_come_from_a_role_that_can_make_them_and_reads_no_
 
     made_by = {item["id"]: item["owner"] for item in play["deliverables"]}
     assert made_by["script"] == "writer"
-    assert {made_by[kind] for kind in ("reel", "short", "youtube-video")} == {"video-maker"}
+    assert {made_by[kind] for kind in ("reel", "short", "tiktok-video", "youtube-video")} == {"video-maker"}
 
     pins = yaml.safe_load((folder / "functions.lock.yaml").read_text(encoding="utf-8"))["functions"]
     for name, version in pins.items():
@@ -2005,6 +2027,33 @@ def test_product_social_videos_come_from_a_role_that_can_make_them_and_reads_no_
     short = (limits["min_short_video_seconds"], limits["max_short_video_seconds"])
     assert formats["reel"].seconds == formats["short"].seconds == short
     assert formats["youtube"].seconds == (limits["min_youtube_video_seconds"], limits["max_youtube_video_seconds"])
+
+
+def test_product_social_runs_without_tiktok_and_its_tiktok_posts_are_ones_oma_saves():
+    """TikTok needs the brand's own app and a verified domain, so the play never depends on it. A post built the way
+    the rules say (a link on the site, no cover) passes OMA's TikTok check; the preview and cover its other videos
+    use do not."""
+    import hermes_yaml as yaml
+
+    from hermes_cli.oma_campaigns import platform_rules
+
+    folder = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns/plays/product-social"
+    play = yaml.safe_load((folder / "play.yaml").read_text(encoding="utf-8"))
+    needs = [need for need in play["requires"] if need["channel"] == "tiktok"]
+    assert {need["mode"] for need in needs} == {"read", "write"} and all(need["optional"] is True for need in needs)
+    publisher = next(role for role in play["roster"] if role["role"] == "publisher")
+    assert "tiktok" in publisher["writes"]
+
+    def problems(*media):
+        return platform_rules.check({"kind": "post", "platform": "tiktok",
+                                     "content": {"text": "Mud wipes off.", "media": list(media)}})[0]
+
+    video = {"asset_id": "cut", "kind": "video", "alt_text": "A bag.", "url": "https://hobblestow.example/v/cut.mp4"}
+    photos = [{"asset_id": f"p{n}", "kind": "image", "alt_text": "A bag.",
+               "url": f"https://hobblestow.example/p/{n}.jpg"} for n in range(7)]
+    assert problems(video) == [] and problems(*photos) == []
+    assert problems({**video, "url": "", "preview": {"name": "cut", "version": 1, "file": "video.mp4"}})
+    assert problems(video, {**photos[0], "role": "cover"})
 
 
 def test_sync_campaign_script_accepts_explicit_env_but_never_imports_ambient_values(bundle, capsys, run_campaign_script):

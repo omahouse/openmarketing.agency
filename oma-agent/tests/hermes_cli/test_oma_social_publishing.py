@@ -232,6 +232,30 @@ def test_waiting_for_one_delivery_does_not_repeat_the_successful_account(bundle,
     assert publications.get_publication(home, "demo", AUTHOR, first["id"]) == done
 
 
+def test_a_post_that_went_out_from_the_connected_account_shows_that_account(bundle, clock):
+    home = _campaign(bundle)
+    saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1", "handle": "rotafox"},
+                                                                 "scheduled_at": publications._now()})
+    approved = publications.approve_publication(home, "demo", saved["id"], 1, "operator", schedule_version=1)
+    _task, token = _running_claim(home, approved)
+
+    def finish(**result):
+        return publications.finish_publication(home, "demo", PUBLISHER, saved["id"], 1, token, result)
+
+    used = {"id": "77", "handle": "inesduarte"}
+    receipt = {"provider_id": "18", "url": "https://x.com/inesduarte/status/18"}
+    for wrong in ({"error": "Refused", "account": used}, {**receipt, "account": "inesduarte"}, {**receipt, "account": {}}):
+        with pytest.raises(publications.PublicationError):
+            finish(**wrong)
+    for _replay in range(2):
+        done = finish(**receipt, account=used)
+        assert done["status"] == "published" and done["account"] == used and "account" not in done["result"]
+    [listed] = publications.list_publications(home, "demo")["publications"]
+    assert listed["account"] == used
+    with pytest.raises(publications.PublicationError, match="different result"):
+        finish(**receipt)
+
+
 def test_a_short_platform_wait_goes_out_again_by_itself_without_a_board_write(bundle, clock, monkeypatch):
     home = _campaign(bundle)
     saved = publications.save_publication(home, "demo", AUTHOR, {**_post("x"), "account": {"id": "1"}})
@@ -383,7 +407,7 @@ def test_agents_are_told_how_to_pick_accounts_media_and_waits(bundle):
     home = _campaign(bundle)
     writer = (home / "profiles/demo__worker/SOUL.md").read_text(encoding="utf-8")
     publisher = (home / "profiles/demo__publisher/SOUL.md").read_text(encoding="utf-8")
-    assert "Never take the account from a handle in brand research" in writer
+    assert "Never take the account from a handle in the plan, the intake or brand research" in writer
     assert "one explicit `account` per save" in writer
     assert "save a separate publication for each account" in writer
     assert str(home / "oma/brand") in writer
@@ -658,6 +682,19 @@ def test_a_mode_that_was_saved_before_its_command_failed_is_never_told_as_refuse
     with pytest.raises(WorkspaceError, match="Could not confirm the campaign mode. Reload its settings.") as unsure:
         save(**update)
     assert unsure.value.status == 503 and read_mapping(record)["mode"] == update["mode"]
+
+
+def test_a_post_carries_its_own_id_in_its_link(bundle, clock):
+    home = _campaign(bundle, "yolo")
+    text = "We cut the export to one click. https://clogs.example/?utm_content={publication_id}"
+    draft = {**_post("threads", text, media=[IMAGE]), "scheduled_at": "2035-01-01T01:00:00Z"}
+    first = publications.save_publication(home, "demo", AUTHOR, {**draft, "account": ACCOUNTS[0]})
+    # OMA approves this one at once, so the id is right in the very words that go out.
+    assert first["status"] == "approved"
+    assert first["content"]["text"].endswith("utm_content=" + first["id"])
+    # The same post for a second account is still one post, though each link carries its own id.
+    second = publications.save_publication(home, "demo", AUTHOR, {**draft, "account": ACCOUNTS[1]})
+    assert second["content"]["text"].endswith("utm_content=" + second["id"]) and second["id"] != first["id"]
 
 
 def test_every_post_gets_its_own_image_or_video(bundle, clock):

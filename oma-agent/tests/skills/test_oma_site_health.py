@@ -250,6 +250,34 @@ class IssueList(unittest.TestCase):
         self.assertFalse(sh.check_one(SITE, Web(pages), issue)["pass"])
         self.assertTrue(sh.check_one(SITE, Web(pages | {b: (301, {"location": a}, "")}), issue)["pass"])
 
+    def test_a_check_on_a_page_people_visit_fails_while_it_is_down_or_in_no_sitemap(self):
+        base, pages = f"https://{MAIN}", healthy()
+        pages[f"{base}/guides/rota-ideas"] = html("Ideas for a fair rota", f"{base}/guides/rota-ideas")
+        rows = [{"page": f"{base}/guides/rota-ideas", "clicks": 290}, {"page": f"{base}/old-offer", "clicks": 40}]
+        found = {item["check"]: item for item in sh.crawl(SITE, Web(pages), "full", rows)["findings"]}
+        fixed = pages | {f"{base}/old-offer": (301, {"location": f"{base}/pricing"}, "")}
+        for kind, broken_page in (("visited-page-down", f"{base}/old-offer"), ("sitemap-missing", f"{base}/guides/rota-ideas")):
+            result = sh.check_one(SITE, Web(pages), found[kind])
+            self.assertEqual((result["pass"], result["left"], result["examples"][0]["url"]), (False, 1, broken_page))
+        self.assertTrue(sh.check_one(SITE, Web(fixed), found["visited-page-down"])["pass"])
+        listed = pages[f"{base}/sitemap.xml"][2].replace("</urlset>", f"<url><loc>{base}/guides/rota-ideas</loc></url></urlset>")
+        self.assertTrue(sh.check_one(SITE, Web(pages | {f"{base}/sitemap.xml": (200, {}, listed)}), found["sitemap-missing"])["pass"])
+
+    def test_a_check_on_googles_own_answer_needs_new_rows_from_google(self):
+        base, pages = f"https://{MAIN}", healthy()
+        old = [{"url": f"{base}/pricing", "verdict": "NEUTRAL", "coverageState": "Crawled - currently not indexed",
+                "userCanonical": f"{base}/pricing", "googleCanonical": f"{base}/"}]
+        new = [{"url": f"{base}/pricing", "verdict": "PASS", "userCanonical": f"{base}/pricing", "googleCanonical": f"{base}/pricing"}]
+        other = [{**new[0], "url": f"{base}/"}]
+        found = {item["check"]: item for item in sh.crawl(SITE, Web(pages), "full", None, old)["findings"]}
+        for kind in ("google-other-canonical", "key-page-not-indexed"):
+            for rows in (None, [], other):
+                result = sh.check_one(SITE, Web(pages), found[kind], rows)
+                self.assertFalse(result["pass"])
+                self.assertIn("--inspect", result["note"])
+            self.assertEqual(sh.check_one(SITE, Web(pages), found[kind], old)["left"], 1)
+            self.assertTrue(sh.check_one(SITE, Web(pages), found[kind], new)["pass"])
+
     def test_a_check_proves_nothing_when_the_pages_do_not_answer(self):
         url = f"https://{MAIN}/pricing"
         issue = {"id": f"key-page-noindex:{url}", "check": "key-page-noindex", "scope": url, "urls": [url], "examples": [{"url": url}]}

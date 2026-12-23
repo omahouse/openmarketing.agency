@@ -205,5 +205,6 @@ test("a settings change is counted once it worked, by kind, and its handler stil
     [["mcp_key_created", { can_write: false, expires: true }]]);
   assert.deepEqual(await change(aiClientsChanged, { enabled: true }, { method: "PUT" }), [["mcp_server_switched", { enabled: true }]]);
   assert.deepEqual(await change(aiClientsChanged, undefined, { method: "DELETE" }), [["mcp_key_revoked"]]);
+  assert.deepEqual(aiClientsChanged({}, "DELETE", true), ["mcp_connection_revoked"]);
   assert.deepEqual(await change(maintenanceSwitched, undefined, { method: "GET" }), []);
 });

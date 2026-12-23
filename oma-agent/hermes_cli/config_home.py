@@ -19,6 +19,8 @@ OMA_EAGER_TOOLSETS = ("file", "terminal", "skills", "memory")
 # `approvals.deny` is older, so an upgrade protects these files at once and a config edit cannot remove them.
 OMA_PRIVATE_DENIED_COMMANDS = (
     "*connector-private*", "*app-inventory-private*", "*app-provision-private*", "*.oma/keys*",
+    # The Workspace's own key: `keys/` holds only the Console's copy of it. It approves posts as the owner.
+    "*.oma/workspace.key*", "*oma_workspace_api_key_file*",
     "*external-mcp-admin.key*", "*oma_external_mcp_admin_key_file*", "*oma_app_manager_inventory_key_file*",
     "*oma_app_manager_provision_key_file*", "*oma_app_manager_recovery_key_file*", "*external_admin*",
 )

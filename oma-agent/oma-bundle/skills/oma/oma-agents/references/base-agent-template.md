@@ -46,7 +46,7 @@ I save useful decisions, evidence, and blockers as concise Markdown (`.md`) note
 | Role | What to change |
 |---|---|
 | Campaign orchestrator | Use `<campaign_id>__orchestrator` and include `kanban` in `agent.enabled_toolsets`. Own planning and task assignment on the campaign board. Use `kanban.auto_decompose: false`. Declare a bounded recurring review as described in `oma-campaigns`; keep specialist handoffs dynamic. |
-| Campaign specialist | Use `<campaign_id>__<role>` and the matching `campaign_id`. Give it one evidence, drafting, or review responsibility and a clear handoff. Add `kanban` if it needs to update or close its own assigned tasks. |
+| Campaign specialist | Use `<campaign_id>__<role>` and the matching `campaign_id`. Give it one evidence, drafting, or review responsibility and a clear handoff. Don't add `kanban`: OMA gives an agent the task tools when it starts an assigned task. |
 | Campaign publisher | Use `<campaign_id>__publisher`. Grant only the tools and destination access needed to apply authorized revisions. Follow the campaign's publishing policy, verify the live result, and record its URL or revision. Publishing alone does not require a scheduled job. |
 | Standalone agent | Use an unprefixed stable ID and `campaign_id: null`. Rewrite the persona for its standalone responsibility and do not assume campaign model inheritance, board routing, or publication authority. |
 

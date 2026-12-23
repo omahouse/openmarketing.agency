@@ -1,14 +1,16 @@
-/** Lists, creates and revokes the owner's OMA MCP API keys for Settings → AI clients. Never served to MCP clients. */
+/** The owner's OMA MCP API keys and OAuth connections for Settings → AI clients. Never served to MCP clients. */
 
 import { ApiError } from "../common/api-error";
 import { json, readJson, sameOriginPost } from "../http";
 import { createMcpApiKey, listMcpApiKeys, McpKeyError, mcpServerEnabled, revokeMcpApiKey, setMcpServerEnabled } from "./keys";
 import { MCP_PATH } from "./endpoint";
+import { oauthAvailable } from "./oauth/authorize";
+import { listMcpGrants, revokeMcpGrant } from "./oauth/grants";
 
 type Owner = { id: string } | null;
 
 /** The configured public Console origin, else the origin this request reached. */
-export function requestConsoleOrigin(request: Request): string {
+export function requestConsoleOrigin(request: { url: string; headers: Pick<Headers, "get"> }): string {
   const configured = URL.parse(process.env.OMA_APP_URL ?? "")?.origin;
   const url = new URL(request.url);
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
@@ -25,7 +27,10 @@ export async function mcpKeysResponse(request: Request, getOwner: () => Promise<
   const owner = await getOwner();
   if (!owner) return json({ error: "Sign in to manage AI client keys." }, 401);
   if (request.method === "GET") {
-    return json({ enabled: mcpServerEnabled(), endpoint: mcpEndpointUrl(request), keys: listMcpApiKeys(owner.id) });
+    return json({
+      enabled: mcpServerEnabled(), endpoint: mcpEndpointUrl(request), keys: listMcpApiKeys(owner.id),
+      oauth: oauthAvailable(requestConsoleOrigin(request)), connections: listMcpGrants(owner.id),
+    });
   }
   if (!sameOriginPost(request)) return json({ error: "Manage AI client keys from Settings." }, 403);
   try {
@@ -44,7 +49,13 @@ export async function mcpKeysResponse(request: Request, getOwner: () => Promise<
       return json({ key, record, endpoint: mcpEndpointUrl(request) }, 201);
     }
     if (request.method === "DELETE") {
-      const id = new URL(request.url).searchParams.get("id") ?? "";
+      const query = new URL(request.url).searchParams;
+      const connection = query.get("connection");
+      if (connection !== null) {
+        if (!revokeMcpGrant(owner.id, connection)) return json({ error: "This app was not found or is already disconnected." }, 404);
+        return json({ revoked: connection });
+      }
+      const id = query.get("id") ?? "";
       if (!/^[a-z0-9]{16}$/.test(id) || !revokeMcpApiKey(owner.id, id)) return json({ error: "This key was not found or is already revoked." }, 404);
       return json({ revoked: id });
     }

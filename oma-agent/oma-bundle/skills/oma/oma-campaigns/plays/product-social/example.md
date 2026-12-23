@@ -6,7 +6,7 @@ A made-up business, to show the play producing real work. Don't copy its details
 Hobblestow makes one product: the Roll 18, a waxed canvas roll-top bag, 18 litres, in olive, navy, rust and sand. Two people run it. They sell at weekend markets. Online ordering is not open yet, so the site shows the range and the market dates. The brand record has 9 photos: the bag in 4 colours and from the back on a grey wall, the buckle, the seam, the bag on a bike and beside a desk. People at the market ask the same things: does it keep rain out, how do I clean it, does a laptop fit.
 
 ## Why this idea
-Ideas 68 (Reels), 89 (Shorts), 84 (product close-ups), 67 (carousels) and 86 (search-first videos). The bag looks good up close, the questions are known, and 5 clean photos are enough for the standard tier.
+Ideas 68 (Reels), 89 (Shorts), 84 (product close-ups), 67 (carousels), 83 (videos that answer comments) and 86 (search-first videos). Idea 79 (TikTok photo posts) starts when TikTok is on. The bag looks good up close, the questions are known, and 5 clean photos are enough for the standard tier.
 
 ## Campaign
 ```yaml
@@ -24,6 +24,7 @@ plans:
   - "Every video goes script, video, check, post. The Short is its own cut of the Reel's idea."
   - "Online ordering is not open: posts say \"See all four colours at hobblestow.example\", never buy or order."
   - "Orders, sizing and refunds go to the contact address."
+  - "TikTok starts when Hobblestow adds its own TikTok app in Campaign → Tools: first a weekly photo post from the photos on hobblestow.example, and videos once the site's repository is connected."
 ```
 
 ## Team
@@ -67,4 +68,5 @@ Closing: Which one is yours? + hobblestow.example
 - **Caption:** "Rain runs off it. Mud wipes off with a damp cloth. The Roll 18 is waxed cotton canvas, in four colours. Which one would you carry? See them all: link in bio."
 - **The Short on Wednesday:** the same facts, a new cut. It opens on the word WAXED with roll-rust, uses another track and shows the seam. Title: "Does waxed canvas keep rain out? The Roll 18 bag". The description names hobblestow.example in words.
 - **A comment on Tuesday:** "How much and do you ship to Leeds?" Public reply: "Thanks for asking! Send us a message and we'll help you there." One private reply gives what the product facts hold. The reply log has both.
+- **TikTok, from week 5:** Hobblestow connects its app with hobblestow.example verified. The site shows 6 of the photos, so the first photo post is "What fits in 18 litres?" with 4 of them by their links. The site is not on GitHub, so no TikTok videos are made, and the review note says so once.
 - **Not made:** "How the Roll 18 is made". The record says who sews it, but has no photos of the work. The card asks for three.

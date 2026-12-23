@@ -83,7 +83,7 @@ def _create_follow_up(conn: sqlite3.Connection, task_id: str, orchestrator: str)
               "is due next. Work is due only when the plan calls for it by today's local date: count what is already "
               "published, scheduled, drafted or planned (`planned-posts`) for the current period against the plan's "
               "cadence, and queue nothing more for a period whose amount is met. A planned post's content is not due "
-              "until OMA's planning card asks for it, a day before it goes live: load `oma-campaign-planning` with "
+              "until OMA's planning card asks for it, in time for the owner's next approval: load `oma-campaign-planning` with "
               "`skill_view` before you plan new posts, and plan only the next 3 days. A delivery "
               "the publisher could not finish is blocked on the "
               "owner (its publisher card is Blocked): it still counts as scheduled until "

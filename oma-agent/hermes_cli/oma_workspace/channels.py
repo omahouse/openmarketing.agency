@@ -3,11 +3,13 @@
 The private API only projects connection status and presence flags for credentials.
 """
 
+from contextlib import suppress
 from io import StringIO
 import json
 import os
 from pathlib import Path
 import re
+import socket
 import stat
 
 from dotenv import dotenv_values
@@ -80,6 +82,8 @@ CHAT_IDS = {
 SIMPLE_ROUTE_KEYS = {"name", "platform", "chat_id", "profile", "bot_profile", "enabled"}
 RUNTIME_STATES = {"connecting", "connected", "retrying", "fatal"}
 TOGGLE_PLATFORMS = frozenset(("telegram", "discord", "signal", "whatsapp", "slack"))
+# The WhatsApp bridge's own range for agents that need a port other than its default 3000.
+WHATSAPP_BRIDGE_PORTS = range(3001, 4000)
 
 
 class ChannelSettingsError(Exception):
@@ -423,6 +427,45 @@ def apply_channels_now(home: Path):
     of at its 30-second settings check. The gateway waits up to ten seconds for a connect and keeps connecting after
     it answers. None when no gateway answered: one that starts later reads the saved settings itself."""
     return reconcile_running_gateway_platforms("default", home)
+
+
+def _bridge_port_is_free(port):
+    """Whether the bridge could listen on ``port``; SO_REUSEADDR like the bridge, so only a live listener is busy."""
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def reserve_whatsapp_bridge_port(home: Path):
+    """Give the agent's WhatsApp bridge a port of its own before WhatsApp is saved.
+
+    The bridge listens on 3000 unless told otherwise, and 3000 is the Console's port on every OMA install, so the
+    gateway would find the Console there and stop WhatsApp as held by another bridge. The port is saved as
+    ``platforms.whatsapp.extra.bridge_port``, which the adapter, ``hermes send`` and cron delivery read, and which
+    makes the running gateway restart a WhatsApp that already failed on 3000. A port the owner configured, or one the
+    agent recorded while serving as a secondary profile, stays as it is.
+    """
+    config = _config(home)
+    if any(cfg_get(config, *path, "extra", "bridge_port") is not None
+           for path in (("platforms", "whatsapp"), ("gateway", "platforms", "whatsapp"))):
+        return
+    if managed_path(home, "platforms", "whatsapp", "bridge_port").exists():
+        return
+    claimed = set()
+    for other in managed_path(home, "profiles").glob("*/platforms/whatsapp/bridge_port"):
+        with suppress(OSError, ValueError):
+            claimed.add(int(other.read_text(encoding="utf-8-sig").strip()))
+    port = next((port for port in WHATSAPP_BRIDGE_PORTS if port not in claimed and _bridge_port_is_free(port)), None)
+    if port is None:
+        raise ChannelSettingsError(503, "No port is free for WhatsApp. Free a port between 3001 and 3999, then save again.")
+    try:
+        write_config_key(managed_path(home, "config.yaml"), "platforms.whatsapp.extra.bridge_port", port)
+    except RuntimeError:
+        raise ChannelSettingsError(409, "Could not save the WhatsApp connection. Reload Channels and try again.") from None
 
 
 def update_channel_settings(home: Path, request):

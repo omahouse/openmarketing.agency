@@ -25,12 +25,14 @@ everything in its control: the page, the people who already know the brand, the 
 
 ## Rhythm
 1. **Plan (orchestrator):** gather the inputs and run `plan.py` (functions/launch-plan). It sets the length, the day and
-   the waves. Save them into the plan with `plan-save`. At the end of each build-up week, count the reach again and
-   run it again.
+   the waves. Save them into the plan with `plan-save`, with the first day of week 1. At the end of each build-up
+   week, count the reach again and run it again with the saved day as `launch_day` and week 1's first day as
+   `started`: the day people were told stays. When `day_changed` names a new day, save it and say why in the review;
+   the writer puts it in the launch page, and the social campaigns get a share.
 2. **Make:** every public word with a pinned writing function, every image and video with a pinned asset function (see
    "Calling a function"). The designer and the video maker draw only from the captures manifest.
-3. **Approve:** under the campaign's OMA approval mode. The launch page, gallery, film, email and badge are always
-   approved one by one; a person approves every launch, in every mode.
+3. **Approve:** a person approves every launch page, with its gallery, in every mode. The film is approved where it is
+   uploaded ("The film's YouTube link"). The email and the badge follow the campaign's OMA approval mode ("Approvals").
 4. **Schedule (end of week 1):** `ready.py` stage `schedule`, then the publisher submits the launch for its day.
 5. **Hand off (orchestrator):** the film's YouTube link and the launch-day posts are asked of the brand's running
    social campaigns ("The social campaigns" and "The film's YouTube link", below).
@@ -54,14 +56,16 @@ when `plan.py` adds them. A short plan does the same work in parallel; it never 
 - Designer: from day 2, `product-capture`; days 4 to 6, `ph-gallery` in the order the study found.
 - Video maker: days 4 to 7, `launch-film`, then its 9:16 cut.
 - Writer: the profile kit on day 2; `launch-page` with the drafted first comment on days 4 to 5 (topics read with
-  `get_launch_context` `topic=` just before drafting). The saved launch carries `maker_handle`, the Product Hunt
-  username the maker launches from, so the launch goes out from that account even when several are connected.
+  `get_launch_context` `topic=` just before drafting). The saved launch carries `launch_date`, the plan's launch day
+  as `YYYY-MM-DD` (without it Product Hunt gets the next open day, so OMA keeps the page out of Approvals), and
+  `maker_handle`, the Product Hunt username the maker launches from, so the launch goes out from that account even
+  when several are connected.
 - Researcher: the first-comment and Forums notes (`maker-notes`) by day 5, from the study and the maker's story
   (`maker_story`, only when the maker has offered one; it is never asked on a card, and without it the notes work
   from the product facts). The writer drafts the first comment from them into the launch page, where the maker
   edits and approves it.
 - End of week 1: the film's YouTube link in the page, or the page marked `without_video` ("The film's YouTube
-  link"); page, gallery and film approved; `ready.py` stage `schedule` passes; the launch submitted for its day
+  link"); the page approved with its gallery; `ready.py` stage `schedule` passes; the launch submitted for its day
   (`launch-submit`), complete; then each running social campaign asked to post about it (the launch-day ask).
 
 **Build-up weeks**
@@ -165,10 +169,11 @@ each writes and approves its own posts. A message is never an order.
   the gallery), and two questions: its accounts' followers and median engagements over their last 10 posts, for
   `plan.py`'s `reach.channels`, and whether it will post for the launch. `plan.py` runs on what it has; the reach
   is counted again when the answers arrive.
-- **Film ask (once the film is approved), to one campaign with YouTube connected:** the film's file (its path in
+- **Film ask (once the film passes its gates), to one campaign with YouTube connected:** the film's file (its path in
   the campaign previews, `film.mp4` in the latest `launch-film` version) and its preview link, its cover, a title
   and description from the approved launch copy, asking it to upload the film as a public or unlisted video at
-  least 12 hours before launch and reply with the full `youtube.com/watch?v=` link ("The film's YouTube link").
+  least 12 hours before launch and reply with the full `youtube.com/watch?v=` link ("The film's YouTube link"). The
+  upload is that campaign's own YouTube publication, so the owner approves the film there.
 - **Launch-day ask (once the launch is booked), to each:** the confirmed day; the post times, 12:01 a.m. Pacific
   and the four waves, each in Pacific, UTC and the maker's time zone; the Product Hunt link; what the product is and
   the one thing the maker wants feedback on; the media it may use (the film's YouTube link, the 9:16 cut, the
@@ -190,11 +195,14 @@ each writes and approves its own posts. A message is never an order.
 
 ## The film's YouTube link
 Product Hunt plays the film only from a YouTube link, public at least 12 hours before launch. This campaign never
-uploads it. Once the film is approved, the orchestrator gets the link in this order:
-1. **A running social campaign with YouTube connected:** the film ask (above). Its reply's link goes into the page.
-   If it says it can't, or hasn't replied by the review 24 hours after the ask, go to 2.
+uploads it, and nothing in this campaign asks for the film's approval, so never wait for one. Once the film has passed
+its gates and claim check, the orchestrator gets the link in this order:
+1. **A running social campaign with YouTube connected:** the film ask (above). That campaign saves the upload as a
+   YouTube publication, and the owner approves the film there, in Approvals, under that campaign's mode. Its reply's
+   link goes into the page. If it says it can't, or hasn't replied by the review 24 hours after the ask, go to 2.
 2. **No such campaign:** one card for the maker (`kind: needs_input`) with the film as a download: "Upload this to
-   YouTube and paste its youtube.com/watch?v= link here, or reply skip to launch without the film."
+   YouTube and paste its youtube.com/watch?v= link here, or reply skip to launch without the film." Uploading it is
+   the maker's approval of the film.
 3. **The maker skips:** the launch goes on without the film. The writer saves the page with `without_video: true`
    so it can reach Approvals; noted once in the review, never a delay.
 
@@ -213,7 +221,7 @@ exact place), linked from one blocked card (`kind: needs_input`) whose first lin
 
 | Kit (preview name) | `title` | When |
 |---|---|---|
-| `profile-kit` | none (a profile kit) | Day 2, with every image as a download |
+| `profile-kit` | none (a profile kit) | Day 2, with every image as a download; its card also asks the one launch-day question ("Asking the maker") |
 | `ph-forum-thread` | Your Forums thread | Launch week, once the launch is scheduled: the drafted thread with Copy, and Open Forums; the card asks the maker to answer with the thread's link once it is posted |
 | `ph-daily-picks` | Today's launches to comment on | Daily, from `maker-picks`; one standing card links the preview without a version, closed on launch day |
 | `ph-reply-notes` | Reply notes | Every read with new replies in the maker's Forums thread (from its posting) or new launch comments (on launch day and after); 20 a card at most, questions first |
@@ -267,22 +275,34 @@ goal becomes signups and a lasting page. The recap says so plainly.
 
 ## Approvals
 - The launch page reaches Approvals once, whole: OMA keeps it as a draft until it has the gallery, the film's
-  `video_url` and the drafted first comment, because an approved page can't take a missing part. Save it as the
-  parts arrive, and never tell the maker the page is waiting for approval before then. Approvals shows it laid out
-  like the Product Hunt launch page, and the maker edits the first comment there before approving.
-- The launch draft, gallery, film, email and badge: one by one, in every mode. Approvals shows the page as it will
+  `video_url`, the drafted first comment and the plan's `launch_date`, because an approved page can't take a missing
+  part. Save it as the parts arrive, and never tell the maker the page is waiting for approval before then. Approvals
+  shows it laid out like the Product Hunt launch page, and the maker edits the first comment there before approving.
+- A person approves the launch page, with its gallery, in every mode. The launch email and the badge pull request are
+  separate approvals under the campaign's mode: in yolo mode OMA approves them itself. Approvals shows each as it will
   look, each claim with its items, and the gates passed.
+- The film is not approved in this campaign: the owner approves its YouTube upload in the social campaign that posts
+  it, or uploads it from the card ("The film's YouTube link").
 - The maker's kits are not approvals: they are cards for the maker.
 
 ## Asking the maker
 Ask only what OMA can neither read nor default, and only when the answer changes what OMA does. The maker's real
-decisions are the approvals (page, gallery, film, the scheduling) and, when no social campaign uploads it, the film's
-YouTube link. Never open a card for:
+decisions are the approvals (the page with its gallery, which also schedules the launch, and the film where it is
+uploaded) and, when no social campaign uploads it, the film's YouTube link.
+
+One question goes out in every launch, once, on the profile kit's card (day 2, when `plan.py` has picked the day):
+"<Product> launches on <weekday, day> at <12:01 a.m. Pacific in the maker's time zone>. Can you answer comments for the
+first four hours?", with yes pre-filled. The orchestrator saves the answer in the plan with `plan-save`, next to the
+launch day, and `ready.py`'s `maker_ready` reads it from there. On a no, it runs `plan.py` again with the saved day and
+the weekdays the maker can do (`maker_days`), and the day moves. With no answer, the question stays open on that card
+and the review names it; no other card asks.
+
+Never open a card for:
 - The Product Hunt username: read it with `get_my_account` and use it as `maker_handle`. Only when no account, or
   several, are connected does one card ask, as a choice between the connected usernames.
-- Launch-day hours or days: every launch goes live at 12:01 a.m. Pacific. `plan.py` picks the day with all weekdays
-  open, and the plan shows the four waves in the maker's time zone; the maker says in chat or on the plan if a day
-  doesn't work.
+- Anything else about launch-day hours or days: every launch goes live at 12:01 a.m. Pacific. `plan.py` picks the day
+  with all weekdays open, and the plan shows the four waves in the maker's time zone; the maker says in chat or on the
+  plan if a day doesn't work.
 - Followers or the profile photo: read the public profile in Camofox; when it can't be read, count 0 followers,
   and the profile kit says to add a real photo.
 - The maker's story, a demo account, or whether to start a social campaign: the first comment opens on the buyer's
@@ -293,9 +313,10 @@ A card that still has to ask puts every question in one card, each with the answ
 ## Readiness checklist (ready.py)
 - The maker's account is eligible, with a real name and photo; the signup works.
 - The page complete and within Product Hunt's limits, topics read from Product Hunt, 4 or more gallery images, the
-  thumbnail, the film on YouTube at least 12 hours before launch, all approved.
+  thumbnail, the film on YouTube at least 12 hours before launch; the page approved with its gallery, the film where it
+  was uploaded.
 - The launch day within 30 days of scheduling.
-- The day before: the maker's confirmation for the first four hours, the approved first comment, the badge pull
+- The day before: the maker's yes to the first four hours (in the plan), the approved first comment, the badge pull
   request; each social campaign's answer to the launch-day ask (a warning when there is none, never a hold).
 
 ## Definition of done

@@ -196,6 +196,7 @@ const readPublication = defineTool({
   covers: [
     "page:app/(console)/(workspace)/approvals/[campaign]/[publication]/page.tsx",
     "page:app/(console)/(workspace)/campaigns/[id]/drafts/[publication]/page.tsx",
+    "route:app/api/campaigns/[id]/publications/[publicationId]/route.ts#GET",
   ],
   run: async (input) => {
     const [item, { records }] = await Promise.all([
@@ -342,11 +343,11 @@ const editPublication = defineTool({
   name: "edit_publication",
   title: "Edit publication",
   description: "Change a draft's words (and title, where the platform has one) without approving it. Returns the new "
-    + "`revision`, which approve_publication then needs. Text at most 16,000 characters, title at most 256.",
+    + "`revision`, which approve_publication then needs. Text at most 40,000 characters, title at most 256.",
   access: "write",
   input: {
     campaign_id: campaignId, publication_id: publicationIdInput, revision: revisionInput,
-    text: z.string().min(1).max(16000).describe("The full new text of the post."),
+    text: z.string().min(1).max(40000).describe("The full new text of the post."),
     title: z.string().max(256).optional().describe("The new title, for platforms with titles (blog posts, launches)."),
   },
   covers: [publicationAction],
@@ -368,7 +369,7 @@ const editAndApprovePublication = defineTool({
   openWorld: true,
   input: {
     campaign_id: campaignId, publication_id: publicationIdInput, revision: revisionInput,
-    text: z.string().min(1).max(16000).describe("The full new text of the post."),
+    text: z.string().min(1).max(40000).describe("The full new text of the post."),
     title: z.string().max(256).optional().describe("The new title, for platforms with titles."),
     account_id: z.string().min(1).max(256).optional().describe("The account to post from, from `accountOptions[].id`."),
   },

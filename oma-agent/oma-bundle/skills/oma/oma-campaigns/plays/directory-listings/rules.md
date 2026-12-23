@@ -46,12 +46,12 @@ workflow every listing follows are in [directory listings](../../references/dire
    the wait. A long queue that still books a date is fine; the draft says the date. Otherwise the
    writer runs `listing-copy` (job `fit`) and saves the
    `directory-listing` draft; the owner approves it; the publisher delivers it from its own card.
-3. **Each daily review:** save the three commands' output, run `shortlist.py`, and do what it says: queue the picks,
+3. **Each review:** save the three commands' output, run `shortlist.py`, and do what it says: queue the picks,
    redraft refused listings, settle stuck and cleared cards, refill, the badge batch, the existing-listing review.
 4. **Each week:** `linkcheck.py`, then `report.py`; post the note; queue a correction for every lost link.
 
-These jobs are the campaign's schedule: `campaign-review` (daily) and `link-check` (weekly). Card completions wake the
-orchestrator between reviews. Do not add faster model checks.
+These jobs are the campaign's schedule: `campaign-review` (twice a day) and `link-check` (weekly). Card completions
+wake the orchestrator between reviews. Do not add faster model checks.
 
 ## Running the desk
 From the orchestrator's work folder, with `hermes --run-module hermes_cli.oma_campaigns` as `<oma>`:
@@ -64,13 +64,16 @@ From the orchestrator's work folder, with `hermes --run-module hermes_cli.oma_ca
 python3 -I <listing-desk>/scripts/shortlist.py --directories DIRS-1.json [--directories DIRS-2.json ...] \
   --directories DIRS-added.json --existing EXISTING.json \
   --listings LISTINGS.json --today <today> --started <first day> --utc-offset <offset> --niche "<niche>" \
-  [--queued <id> ...] [--first <n> --daily <n>] > SHORTLIST.json
+  [--queued <id> ...] [--refill-empty] [--first <n> --daily <n>] > SHORTLIST.json
 ```
 
 `--first` and `--daily` only when the campaign's plan sets another pace than five, then three a day (the owner may
 ask for one, such as a faster pace for a test): pass the plan's numbers on every run, never your own.
 `shortlist.py` reads the owner's badge choice from `LISTINGS.json`; never pass `--badges`. `--queued` names directories whose listing card is
-open but not saved yet. Follow `SHORTLIST.json`; never pick, reorder or batch directories by hand.
+open but not saved yet. When the researcher's refill searched the catalog and the web and added no directory that
+fits, note it with its date in the plan (`plan-save`) and pass `--refill-empty` on every run after it; until then
+`shortlist.py` keeps asking for a refill and is not `done`. Follow `SHORTLIST.json`; never pick, reorder or batch
+directories by hand.
 
 ## Calling a function
 Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
@@ -96,7 +99,10 @@ Pinned versions are in `functions.lock.yaml`. Always call the pinned version.
    Approvals goes through the gates again before the next revision.
 
 ## The listing draft
-- `platform`: the directory's id; `account`: the listing inbox; `target`: the product's host and URL; `content`: the
+- `platform`: the directory's id, or for a directory with a direct route the route's own ID (`automation.platform` in
+  its catalog row). A direct route works only with Gmail connected through Composio: with an IMAP inbox OMA refuses the
+  draft when you save it and names the ID that sends the same directory through the browser; save it with that one.
+  `account`: the listing inbox; `target`: the product's host and URL; `content`: the
   fit's `title` and `text` (the form's fields only); `rationale` and `checks`: how the publisher delivers it (which
   free form, where to stop); `scheduled_at`: now, so it goes as soon as it is approved, or the moment a directory's
   free slots reopen when the form read says they are full
@@ -177,9 +183,10 @@ a question: `report.py` lists them with their price each week, and OMA never pay
 
 ## Definition of done
 - Every fitting free directory from the catalog and the web search is live, in review, parked with its reason, or
-  skipped with its reason; `shortlist.py` says `done`.
+  skipped with its reason, and the last refill found no new one; `shortlist.py` says `done`.
 - Every live listing was read by `linkcheck.py` in the last week; lost links were corrected or reported.
-- Existing listings match the deck, or the report names the ones OMA could not edit.
+- Existing listings match the deck, or the report names the ones OMA could not edit; `shortlist.py` is not `done`
+  while one of them still needs its review.
 - The weekly report names listings by stage, links by Domain Rating tier, and referral visits and signups when an
   analytics tool is connected.
 

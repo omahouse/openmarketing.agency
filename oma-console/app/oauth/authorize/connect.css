@@ -1,0 +1,16 @@
+/* The connect form inside the entry card: two access choices, the way back, and allow or cancel. */
+.connect-form { margin-top: 20px; }
+.connect-form fieldset { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.connect-form legend { margin-bottom: 8px; padding: 0; color: var(--chat-ink); font-size: 14px; font-weight: 600; }
+.connect-form label { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--chat-edge); border-radius: 12px; cursor: pointer; }
+.connect-form label:has(input:checked) { border-color: var(--chat-ink); }
+.connect-form label input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--chat-ink); }
+.connect-form label span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.connect-form label strong { color: var(--chat-ink); font-size: 14px; font-weight: 600; }
+.connect-form label small { color: var(--chat-muted); font-size: 12.5px; line-height: 1.45; }
+.connect-form .auth-note strong { color: var(--chat-ink); font-weight: 600; overflow-wrap: anywhere; }
+.connect-cancel { height: 40px; border: 0; border-radius: 10px; background: none; color: var(--chat-muted); cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; }
+.connect-cancel:hover:not(:disabled) { color: var(--chat-ink); }
+.connect-cancel:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 2px; }
+.connect-account { margin: 12px 0 0; color: var(--chat-faint); font-size: 12.5px; text-align: center; overflow-wrap: anywhere; }
+.connect-back { color: var(--chat-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

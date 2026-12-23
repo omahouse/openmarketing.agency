@@ -6,6 +6,7 @@ Split out of ``hermes_cli/model_switch.py``; every moved name is re-imported the
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import http.client
 import os
@@ -337,10 +338,12 @@ def _prefetch_provider_models_parallel(provider_slugs: list[str]) -> None:
         except Exception:
             pass  # best-effort; picker falls back to curated list
 
+    # copy_context: a worker must read the calling profile's credentials and write ITS disk cache.
     with concurrent.futures.ThreadPoolExecutor(
         max_workers=min(8, len(stale_slugs)), thread_name_prefix="model-cache-prefetch",
     ) as executor:
-        list(executor.map(_fetch_one, stale_slugs))
+        for slug in stale_slugs:
+            executor.submit(contextvars.copy_context().run, _fetch_one, slug)
 
 
 def _any_env(env_vars, read_env=os.environ.get) -> bool:
@@ -1388,7 +1391,7 @@ def list_authenticated_providers(
     With ``for_picker``, expired OAuth providers have ``reauth_required`` and no selectable
     models (otherwise omitted). ``reauth_email`` is present only for an email-labeled account.
     ``force_fresh_nous_tier`` bypasses the short Nous tier cache (account-sensitive flows only);
-    ``refresh`` busts the model-id disk cache up front (explicit user action only);
+    ``refresh`` expires the saved model lists up front and fetches them live;
     ``probe_custom_providers`` enables live ``/models`` discovery for saved custom endpoints (CLI
     true, GUI false); ``probe_current_custom_provider`` probes only the selected custom endpoint.
     ``non_blocking_catalogs`` is the GUI read path (``model.options``): provider catalogs come from
@@ -1400,12 +1403,12 @@ def list_authenticated_providers(
 
     from agent.models_dev import fetch_models_dev
     from hermes_cli.config import coerce_provider_id, stringify_provider_map
+    from hermes_cli.models_refresh import restore_unrefreshed
 
     non_blocking_catalogs = bool(non_blocking_catalogs)
 
-    # Explicit refresh: drop every cached list so the calls below re-fetch live. A stale cache
-    # can fall back to the curated static list when its live fetch fails, silently dropping
-    # live-only models the user had seen.
+    # Explicit refresh: expire every saved list so the calls below re-fetch live. A provider that
+    # fails keeps its last good list, so live-only models the user had seen don't disappear.
     if refresh:
         non_blocking_catalogs = False  # an explicit refresh is allowed to block on live probes
         try:
@@ -1436,15 +1439,17 @@ def list_authenticated_providers(
                                      non_blocking=non_blocking_catalogs))
 
     # Warm the disk cache in parallel before the serial section loops (otherwise 15-30s of live
-    # round-trips on a cold cache). Skipped when refresh=True (serial path force-refreshes) and
-    # for <=3 providers (serial is fast enough; avoids thread-pool overhead). The GUI read path
+    # round-trips on a cold cache or a refresh). A plain read skips it for <=3 providers (serial is
+    # fast enough; avoids thread-pool overhead). The GUI read path
     # collects nothing either: every cache-only row read spawns its own deduped background refresh,
     # so no thread pool is joined and no probe can hold up the response.
-    prefetch_slugs = ([] if (refresh or non_blocking_catalogs)
+    prefetch_slugs = ([] if non_blocking_catalogs
                       else _collect_authed_provider_slugs(data, b.curated, [*b.excluded, *b.expired]))
-    if len(prefetch_slugs) > 3:
+    if len(prefetch_slugs) > (1 if refresh else 3):
         try:
             _prefetch_provider_models_parallel(prefetch_slugs)
+            if refresh:
+                restore_unrefreshed(prefetch_slugs)  # already failed once: don't wait for it again below
         except Exception:
             pass  # best-effort; serial path still works
 
@@ -1457,6 +1462,8 @@ def list_authenticated_providers(
     _lap_bare_custom_row(b, custom_providers)
     if custom_providers and isinstance(custom_providers, list):
         _lap_custom_provider_rows(b, custom_providers)
+    if refresh:
+        restore_unrefreshed()
 
     return _finalize_picker_rows(b.results, user_providers, current_model)
 

@@ -19,6 +19,8 @@ _DELEGATION_ID: ContextVar[str] = ContextVar("hermes_delegation_id", default="")
 # Any in-process execution that is NOT the dispatcher-owned worker (cron jobs). Kept separate
 # so delegate_task-specific behaviour (subprocess env scrubbing, its error strings) is unchanged.
 _NON_DISPATCHER_OWNED_CONTEXT: ContextVar[bool] = ContextVar("hermes_non_dispatcher_owned_context", default=False)
+# One command that OMA itself makes to write to other boards (a team lead's messages); see team_messages_context.
+_TEAM_MESSAGES_CONTEXT: ContextVar[bool] = ContextVar("oma_team_messages_context", default=False)
 
 DELEGATED_CHILD_ENV_MARKER = "HERMES_DELEGATED_CHILD_CONTEXT"
 # A secret-key suffix also keeps the grant out of redacted terminal env dumps.
@@ -82,6 +84,19 @@ def non_dispatcher_owned_context() -> Iterator[None]:
         exit_non_dispatcher_owned_context(token)
 
 
+@contextmanager
+def team_messages_context() -> Iterator[None]:
+    """Let OMA's own message command reach the boards it names from a card's terminal. A team lead works only in cards,
+    where every ``board=`` resolves to the card's own board and every write is refused; its messages go on the
+    management board and on the other team lead's board. Only :mod:`hermes_cli.oma_campaigns.comms` enters this, after
+    its command checked who is asking. An in-process ``delegate_task`` child stays fenced."""
+    token = _TEAM_MESSAGES_CONTEXT.set(True)
+    try:
+        yield
+    finally:
+        _TEAM_MESSAGES_CONTEXT.reset(token)
+
+
 def is_dispatcher_owned_worker_context() -> bool:
     """The single predicate every ``HERMES_KANBAN_*`` identity gate should use."""
     return not (is_delegated_child_process_context() or _NON_DISPATCHER_OWNED_CONTEXT.get())
@@ -102,6 +117,8 @@ def explicit_board_intent_is_pinned() -> bool:
     """
     if _DELEGATED_CHILD_CONTEXT.get():
         return True
+    if _TEAM_MESSAGES_CONTEXT.get():
+        return False
     if os.environ.get(DELEGATED_CHILD_ENV_MARKER):
         return True
     return bool((os.environ.get("HERMES_KANBAN_TASK") or "").strip())
@@ -162,6 +179,8 @@ def kanban_path_is_fenced(path: os.PathLike[str] | str) -> bool:
     fenced root the marker carries. A legacy ``"1"`` marker fences everything."""
     if _DELEGATED_CHILD_CONTEXT.get():
         return True
+    if _TEAM_MESSAGES_CONTEXT.get():
+        return False
     marker = os.environ.get(DELEGATED_CHILD_ENV_MARKER, "")
     if not marker:
         return False

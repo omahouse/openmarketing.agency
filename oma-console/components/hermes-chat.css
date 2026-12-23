@@ -194,7 +194,7 @@
   animation: chat-steps-shine 2.4s linear infinite;
 }
 @keyframes chat-steps-shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
-.chat-steps-list summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; font-weight: 600; }
+.chat-steps-list summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; }
 .chat-steps-list summary::-webkit-details-marker { display: none; }
 .chat-steps-list summary:hover { color: var(--ds-ink); }
 .chat-steps-list summary svg { transition: transform 0.15s ease; }
@@ -746,6 +746,8 @@
   background: rgba(55, 211, 233, 0.1);
   font-weight: 500;
 }
+/* What the agent is doing, and any error, start where the replies do. */
+.runtime-chat[data-side] :is(.runtime-progress, .chat-steps, .chat-error) { margin-inline: 16px; }
 
 /* Empty: "Hi Aasamsha", what it can help with on this page, and four requests to start from. */
 .chat-greeting { display: flex; flex-direction: column; gap: 18px; margin-top: auto; }

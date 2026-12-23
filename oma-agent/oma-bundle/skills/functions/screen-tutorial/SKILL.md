@@ -33,7 +33,7 @@ Paths in this file are relative to the kit's work folder unless they start with 
 
 ## Output
 - One MP4 per format: `videos/<id>.<format>.mp4`, and its `renders/<id>/<format>/camera.json`.
-- One preview per MP4 for the approval card, under 10 MB: `node preview.mjs videos/<id>.<format>.mp4`.
+- A file that fits a campaign preview (100 MB), for the approval card and the post: `node preview.mjs videos/<id>.<format>.mp4`. It prints `no copy needed` when the MP4 itself fits, or makes `<name>.preview.mp4`.
 - One frame sheet per MP4 for the approval card: `videos/<id>.<format>.frames.jpg` (`qa.py` makes it).
 - The tutorial's style: `videos/<tutorial>.style.json` (see Style).
 - `videos/<id>.report.md`: topic, formats and style and why, steps, setup done off camera, checks, problems fixed, anything not fixed.

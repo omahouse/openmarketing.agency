@@ -16,6 +16,10 @@ from pathlib import Path
 
 import pytest
 
+from hermes_cli.oma_campaigns.directory_catalog import get_directory, load_catalog
+from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
+from hermes_cli.oma_campaigns.launch_catalog import is_launch
+
 FUNCTIONS = Path(__file__).resolve().parents[2] / "oma-bundle" / "skills" / "functions"
 GATES = FUNCTIONS / "listing-copy" / "scripts" / "gates_listing.py"
 CLAIMS = FUNCTIONS / "listing-copy" / "scripts" / "claimcheck.py"
@@ -470,13 +474,78 @@ def test_badge_directories_go_together_once_the_free_ones_are_done(tmp_path):
     assert plan["picks"] == [] and plan["badge_batch"]["ready"]
     assert [d["id"] for d in plan["badge_batch"]["directories"]] == ["delta", "lima"]
     assert [r["id"] for r in plan["review_existing"]] == ["india"] and not plan["done"]
-    without = _shortlist(tmp_path, done, existing, today="2027-01-20", started="2027-01-02")
+    reviewed = [{**existing[0], "reviewed_at": "2027-01-19T09:00:00+00:00"}]
+    without = _shortlist(tmp_path, done, reviewed, "--refill-empty", today="2027-01-20", started="2027-01-02")
     # Without GitHub the badge directories wait, and the rest of the campaign is done.
     assert not without["badge_batch"]["ready"] and without["badge_batch"]["waiting_for"].startswith("GitHub")
     assert without["done"] and without["badge_left"] == 2
     # directory-list says GitHub is connected: the same batch, without a flag from the model.
     assert _shortlist(tmp_path, done, existing, today="2027-01-20", started="2027-01-02",
                       badges="github")["badge_batch"]["ready"]
+
+
+def test_every_badge_directory_goes_in_the_one_pull_request(tmp_path):
+    more = tmp_path / "MORE.json"
+    more.write_text(json.dumps({"directories": [_directory(f"badge{n}", cost="free_with_badge") for n in range(12)]}))
+    done = [_listing(d, "live", "2027-01-02T04:00:00+00:00") for d in
+            ("alpha", "bravo", "charlie", "echo", "foxtrot", "golf", "hotel", "juliet", "kilo")]
+    plan = _shortlist(tmp_path, done, (), "--directories", more, today="2027-01-20", started="2027-01-02", badges="github")
+    assert len(plan["badge_batch"]["directories"]) == plan["badge_left"] == 14
+
+
+def test_the_campaign_is_done_only_after_the_reviews_and_an_empty_refill(tmp_path):
+    done = [_listing(d, "live", "2027-01-02T04:00:00+00:00") for d in
+            ("alpha", "bravo", "charlie", "echo", "foxtrot", "golf", "hotel", "juliet", "kilo")]
+    # Found on day 1: one outside the plan's niches, one only this campaign's own draft ran into. The launch board
+    # and the campaign's own listing are records too, and nobody has to review those here.
+    existing = [{"directory": "india", "listed": True, "url": "https://india.example/t", "how": "searched"},
+                {"directory": "zulu", "name": "Zulu", "listed": True, "how": "searched"},
+                {"directory": "kilo", "listed": True, "how": "OMA already submitted"},
+                {"directory": "product-hunt", "listed": True, "how": "OMA already submitted"}]
+    found = [*done[:-1], _listing("kilo", "already_listed", "2027-01-02T04:00:00+00:00")]
+
+    def plan(records, *extra, listings=done):
+        return _shortlist(tmp_path, listings, records, *extra, today="2027-01-20", started="2027-01-02")
+
+    assert [r["id"] for r in plan(existing)["review_existing"]] == ["india", "zulu"]
+    assert [r["id"] for r in plan(existing, listings=found)["review_existing"]] == ["india", "kilo", "zulu"]
+    assert not plan(existing, "--refill-empty")["done"]
+    reviewed = [{**entry, "reviewed_at": "2027-01-19T09:00:00+00:00"} for entry in existing]
+    # Reviewed, but nobody has searched for more yet: the refill still comes first.
+    assert not plan(reviewed)["done"] and plan(reviewed)["refill"]["needed"]
+    finished = plan(reviewed, "--refill-empty")
+    assert finished["done"] and finished["refill"] == {"needed": False, "ask": None}
+    # A listing card that is still open is work left.
+    assert not plan(reviewed, "--refill-empty", "--queued", "india")["done"]
+
+
+def test_a_directory_with_a_direct_route_is_known_by_both_its_names(tmp_path):
+    """A listing sent through a direct route is saved under the route's ID (`curlship`), the catalog says
+    `curlship-com`. Every route's own catalog row must name it, or the directory is picked and drafted again."""
+    routes = {route for route in DIRECTORY_ROUTES if not is_launch(route)}
+    rows = [row for row in load_catalog()["directories"] if "automation" in row]
+    assert {row["automation"]["platform"] for row in rows} == routes
+    assert any(get_directory(route) is None for route in routes)  # the names do differ
+    catalog = tmp_path / "ROUTED.json"
+    catalog.write_text(json.dumps({"directories": rows}))
+    ids = {row["id"] for row in rows}
+
+    def picked(listings=(), existing=(), *extra):
+        plan = _shortlist(tmp_path, listings, existing, "--directories", catalog, "--niche", "AI tools", "--niche",
+                          "Dev tools", "--first", "100", "--daily", "100", *extra, badges="owner")
+        return {row["id"] for row in plan["picks"]} & ids, plan
+
+    assert picked()[0] == ids
+    assert picked([_listing(route, "in_review") for route in routes])[0] == set()
+    # Another campaign sent them, and this one's own search, which missed them, said "not listed".
+    sent = [{"directory": route, "listed": True, "how": "OMA already submitted"} for route in routes]
+    missed = [{"directory": did, "listed": False, "how": "searched"} for did in ids]
+    others = [_listing(row["id"], "live", "2027-01-02T04:00:00+00:00") for row in DIRECTORIES["directories"]]
+    again, plan = picked(others, [*sent, *missed])
+    assert again == set() and {row["id"] for row in plan["review_existing"]} == routes
+    # Left out by the plan, or on a card that isn't saved yet, under the route's name.
+    named = [part for route in routes for part in ("--queued", route)]
+    assert picked((), (), *named)[0] == set()
 
 
 def test_the_owners_badge_choice_decides_where_badge_directories_go(tmp_path):

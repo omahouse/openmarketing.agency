@@ -13,12 +13,12 @@ import { findUser } from "../identity/users";
 export const MCP_SCOPES = ["oma:read", "oma:write"] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
-/** Who is calling the MCP server. OAuth grants can produce the same shape later. */
+/** Who is calling the MCP server, with an API key or an OAuth access token. `credentialId` is the key's or the grant's id. */
 export type McpPrincipal = {
   user: { id: string; email: string };
   scopes: McpScope[];
   credentialId: string;
-  kind: "api_key";
+  kind: "api_key" | "oauth";
 };
 
 export type McpApiKey = {
@@ -45,13 +45,13 @@ export const MCP_KEY_EXPIRY_DAYS = [7, 30, 90, 365] as const;
 const DAY_MS = 86_400_000;
 const MAX_ACTIVE_KEYS = 50;
 /** Writing last_used_at on every call would serialize MCP traffic behind SQLite's write lock. */
-const LAST_USED_RESOLUTION_MS = 60_000;
+export const LAST_USED_RESOLUTION_MS = 60_000;
 
-function digest(secret: string): string {
+export function digest(secret: string): string {
   return createHash("sha256").update(secret).digest("hex");
 }
 
-function parseScopes(value: string): McpScope[] {
+export function parseScopes(value: string): McpScope[] {
   try {
     const scopes = JSON.parse(value) as unknown;
     return Array.isArray(scopes) ? MCP_SCOPES.filter((scope) => scopes.includes(scope)) : [];

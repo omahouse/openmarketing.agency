@@ -82,7 +82,9 @@ def test_oma_onboarding_guidance_is_scoped_to_the_setup_agent(monkeypatch, profi
     monkeypatch.setattr("agent.system_prompt._active_profile_name", lambda *_: profile)
     agent = _make_agent(valid_tool_names={"skill_view", "read_file"}, skip_context_files=True)
     stable = build_system_prompt_parts(agent)["stable"]
-    assert ("Social & Community" in stable) == (profile == "default")
+    assert ("propose campaigns from the plays that `oma-campaigns` ships" in stable) == (profile == "default")
+    # No play has this name, and only the team lead gets standing board access.
+    assert "Social & Community" not in stable and "workers that need it" not in stable
     assert ("open the brand's and each researched competitor's official website" in stable) == (profile == "default")
     if profile == "default":
         assert "help center" in stable and "license" in stable

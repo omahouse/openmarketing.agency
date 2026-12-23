@@ -176,7 +176,7 @@ Creates the first Console owner from the host, without opening public sign-up. T
 oma reset-password [--password-stdin] [--output text|json]
 ```
 
-Sets a new password for the Console owner, signs out every existing session and revokes every [MCP key](/docs/user/mcp-clients). Use it when the owner password is lost. The Console must be running. Input works as for `oma register`.
+Sets a new password for the Console owner, signs out every existing session, revokes every [MCP key](/docs/user/mcp-clients) and disconnects every app connected to the MCP server. Use it when the owner password is lost. The Console must be running. Input works as for `oma register`.
 
 ### oma configure-agents
 
@@ -285,7 +285,7 @@ oma mcp key revoke ID [--output text|json]
 
 Prints the endpoint of the Console's MCP server (`<Console URL>/mcp`) and setup for Claude Code, Cursor, Claude Desktop and Hermes, with `<YOUR_KEY>` where your key goes. `oma mcp url` prints only the endpoint. The URL is the one the running stack serves; if you saved a different one with `oma console domain set` and haven't applied it, the output says so. It also warns when the address works only on this computer or uses plain HTTP.
 
-The MCP server is off until you turn it on. `oma mcp enable` turns it on and `oma mcp disable` turns it off; every client is refused while it is off, and keys are kept. `oma mcp status` shows which. These three need the installation's Console running, and their JSON output is `{ "enabled": true|false, "url": "…" }`.
+The MCP server is off until you turn it on. `oma mcp enable` turns it on and `oma mcp disable` turns it off; every client is refused while it is off, and keys and connected apps are kept. `oma mcp status` shows which. These three need the installation's Console running, and their JSON output is `{ "enabled": true|false, "url": "…" }`.
 
 The JSON output has `url`, `consoleUrl`, `keySettingsUrl`, `applied`, `stagedConsoleUrl` (only when a new URL is waiting), `transport`, `scopes`, `clients` and `notes`.
 

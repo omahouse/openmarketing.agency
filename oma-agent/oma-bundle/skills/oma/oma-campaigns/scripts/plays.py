@@ -43,7 +43,9 @@ SNAKE = re.compile(r"^[a-z][a-z0-9_]*$")
 HORIZON = re.compile(r"^(?:ongoing|[1-9][0-9]*w)$")
 PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 PLAY_REF = re.compile(r"^([a-z][a-z0-9-]*)@([1-9][0-9]*)$")
-SCHEDULABLE = re.compile(r"^(?:([1-9][0-9]*)/(day|week|month|quarter)|hourly|daily|weekly|monthly)$")
+WEEKDAYS = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")  # in cron's order: 0 is Sunday
+SCHEDULABLE = re.compile(r"^(?:([1-9][0-9]*)/(day|week|month|quarter)|hourly|daily|weekly(?: on (%s))?|monthly)$"
+                         % "|".join(WEEKDAYS))
 TODO = re.compile(r"\bTODO\b")
 
 TOP_REQUIRED = [
@@ -60,7 +62,7 @@ DELIVERABLE_KEYS = {"id", "what", "cadence", "owner", "approval", "standing_ok",
 # A deliverable's `pace` names the limit its drafts count against, over the last day, 7 days or 30 days.
 # hermes_cli/oma_campaigns/quota.py counts it by the same rules and leaves out a pace that breaks one.
 PACE_LIMIT = re.compile(r"[a-z][a-z0-9_]*_per_(day|week|month)")
-JOB_KEYS = {"id", "owner", "cadence", "checks", "max_items", "schedule_note"}
+JOB_KEYS = {"id", "owner", "cadence", "hours", "checks", "max_items", "schedule_note"}
 # Roles OMA adds to every campaign itself; a play role with the same name would be merged into it.
 RESERVED_ROLES = {"analyst": "'analyst' is OMA's own analytics collector on every campaign; give the play's role "
                              "another name, such as 'checker' or 'researcher'"}
@@ -607,6 +609,8 @@ def _check_jobs(data, where, rep, roles, cadence_re):
                 rep.err(w, "custom cadence needs a schedule_note")
         elif not (isinstance(cadence, str) and cadence_re.match(cadence)):
             rep.err(w, f"invalid cadence {cadence!r}")
+        if "hours" in job:
+            _check_hours(job["hours"], cadence, w, rep)
         check_str_list(job.get("checks"), w, "checks", rep)
         if not (is_int(job.get("max_items")) and job["max_items"] > 0):
             rep.err(w, "max_items must be a positive integer")
@@ -614,6 +618,18 @@ def _check_jobs(data, where, rep, roles, cadence_re):
             has_review = True
     if jobs and not has_review:
         rep.err(where, "jobs must include 'campaign-review' owned by the orchestrator")
+
+
+def _check_hours(hours, cadence, where, rep):
+    """`hours: [8, 22]` keeps a job's runs of the day from 08:00 up to 22:00."""
+    if not (isinstance(hours, list) and len(hours) == 2 and all(map(is_int, hours)) and 0 <= hours[0] < hours[1] <= 24):
+        rep.err(where, "hours must be two whole hours of one day, such as [8, 22]")
+        return
+    parsed = _count_unit(cadence) if isinstance(cadence, str) else None
+    if parsed is None or parsed[1] != "day":
+        rep.err(where, "hours only applies to the cadences daily and N/day")
+    elif parsed[0] > hours[1] - hours[0]:
+        rep.err(where, f"{cadence} does not fit in {hours[1] - hours[0]} hours, with at most one run an hour")
 
 
 def _check_from_play(entries, where, rep):
@@ -899,7 +915,7 @@ def _count_unit(cadence: str):
         return None
     if match.group(1):
         return int(match.group(1)), match.group(2)
-    return 1, {"hourly": "hour", "daily": "day", "weekly": "week", "monthly": "month"}[cadence]
+    return 1, {"hourly": "hour", "daily": "day", "weekly": "week", "monthly": "month"}[cadence.split()[0]]
 
 
 _PER_DAY = {"hour": 24, "day": 1, "week": 1 / 7, "month": 1 / 30, "quarter": 1 / 91}
@@ -919,8 +935,9 @@ def review_cadence(cadence: str) -> str:
     return cadence if per_day(cadence) >= 1 else "daily"
 
 
-def schedule_for(cadence: str, seed: str, local_hours: bool):
-    """Native cron expression for a cadence, with a minute and hour spread by seed."""
+def schedule_for(cadence: str, seed: str, local_hours: bool, hours=None):
+    """Native cron expression for a cadence, with a minute and hour spread by seed. *hours* (a job's `hours`) keeps the
+    runs of a day between those two hours, spread evenly."""
     parsed = _count_unit(cadence)
     if parsed is None:
         return None
@@ -935,13 +952,18 @@ def schedule_for(cadence: str, seed: str, local_hours: bool):
     hour = 7 + h % 12 if local_hours else h % 24
     h //= 24
     if unit == "day":
+        if hours:
+            start, length = hours[0], hours[1] - hours[0]
+            first = start + h % (length // count)
+            return f"{minute} {','.join(str(first + i * length // count) for i in range(count))} * * *"
         if count == 1:
             return f"{minute} {hour} * * *"
         hours = sorted({(hour + (i * 24) // count) % 24 for i in range(min(count, 24))})
         return f"{minute} {','.join(map(str, hours))} * * *"
     if unit == "week":
         if count == 1:
-            return f"{minute} {hour} * * {1 + h % 5}"
+            named = SCHEDULABLE.match(cadence).group(3)
+            return f"{minute} {hour} * * {WEEKDAYS.index(named) if named else 1 + h % 5}"
         if count >= 7:
             return f"{minute} {hour} * * *"
         patterns = {2: ["1,4", "2,5"], 3: ["1,3,5"], 4: ["1,2,4,5"], 5: ["1-5"], 6: ["1-6"]}
@@ -1437,6 +1459,9 @@ def load_campaign(home: Path, cid: str, rep: Report):
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", cid):
         fail("Pass a canonical campaign ID, not a path.")
     path = campaign_config_path(home, cid)
+    if not path.exists() and (staged := home / "oma" / "staging" / f"{cid}.yaml").exists():
+        # A new campaign's job declarations are drafted before `campaign.py create` writes its config.
+        path, where = staged, f"oma/staging/{cid}.yaml"
     data = load_yaml(path, rep, where)
     if not isinstance(data, dict):
         if data is not None:
@@ -1482,7 +1507,8 @@ def cmd_jobs(args) -> int:
         play_cadence = str(job.get("cadence"))
         cadence = (review_cadence(play_cadence)
                    if job.get("id") == "campaign-review" and owner == "orchestrator" else play_cadence)
-        schedule = schedule_for(cadence, schedule_seed(home, cid, str(job.get("id"))), bool(args.timezone))
+        schedule = schedule_for(cadence, schedule_seed(home, cid, str(job.get("id"))), bool(args.timezone),
+                                job.get("hours"))
         if schedule:
             declaration = {"id": job.get("id"), "schedule": schedule}
             if args.timezone:
@@ -1546,7 +1572,7 @@ def main() -> int:
     p.add_argument("--play", help="only ideas whose example is this play")
     p = sub.add_parser("jobs", parents=[common], help="draft job declarations for a campaign")
     p.add_argument("campaign_id")
-    p.add_argument("--play", required=True, help="reference play ID, not a campaign record field")
+    p.add_argument("--play", required=True, help="the play whose jobs to draft")
     p.add_argument("--sources", required=True, help="verified accounts or sources to name in prompts, e.g. 'X @acme; LinkedIn page Acme'")
     p.add_argument("--timezone", help="IANA time zone for schedules, e.g. Europe/Berlin")
     p.add_argument("--agent", required=True, help="only this agent's jobs (full agent ID or role)")

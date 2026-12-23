@@ -63,8 +63,8 @@ kpi_targets:
   after_baseline: Set numeric targets only after the baseline window. Never invent targets.
   fixed: The user supplied a target.
 
-# Deliverable and job cadences. Jobs may also use "custom" with a schedule_note.
-cadence_pattern: '^(?:[1-9][0-9]*/(?:day|week|month|quarter)|per_event|once|hourly|daily|weekly|monthly)$'
+# Deliverable and job cadences. "weekly on monday" names the weekday. Jobs may also use "custom" with a schedule_note.
+cadence_pattern: '^(?:[1-9][0-9]*/(?:day|week|month|quarter)|per_event|once|hourly|daily|weekly(?: on (?:mon|tues|wednes|thurs|fri|satur|sun)day)?|monthly)$'
 
 channels:
   site:

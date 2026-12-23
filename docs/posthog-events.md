@@ -133,7 +133,7 @@ What a person does with OMA, in order, and the event that shows it. For "did the
 | [`onboarding_plan_change_requested`](#onboarding) | console (server) | Changes to the plan were asked for | `files` |
 | [`onboarding_plan_confirmed`](#onboarding) | console (server) | The plan was confirmed | `campaigns_left_out` |
 | [`mcp_tool_called`](#ai-clients-and-settings) | console (server) | Claude, ChatGPT or another AI client used an OMA tool | `tool`, `access`, `outcome`, `duration_ms` |
-| [`mcp_key_created`, `mcp_key_revoked`, `mcp_server_switched`](#ai-clients-and-settings) | console (server) | Settings → AI clients | `can_write`, `expires`, `enabled` |
+| [`mcp_key_created`, `mcp_key_revoked`, `mcp_connection_approved`, `mcp_connection_revoked`, `mcp_server_switched`](#ai-clients-and-settings) | console (server) | Settings → AI clients | `can_write`, `expires`, `enabled` |
 | [`hosting_changed`, `console_url_changed`, `maintenance_switched`](#ai-clients-and-settings) | console (server) | Hosting and Maintenance settings | `action`, `mode`, `enabled` |
 | [`$exception`](#error-reports) | cli, agent, console | Something broke that OMA didn't expect, or a command stopped with an error | the error's class and place, `part`, `route`, `command`, `code` |
 | [`survey shown`, `survey sent`, `survey dismissed`](#the-survey) | console (server) | Home's one question about OMA | the survey's ID, a number from 1 to 5 |
@@ -498,6 +498,8 @@ The agent sends the rest of onboarding: [`onboarding_plan_steered`](#campaigns-a
 | | `outcome`, `duration_ms` | `success` or `failure`. Not the input, the answer or the error. A change it makes is also counted as that change |
 | `mcp_key_created` | `can_write`, `expires` | Booleans. Not the key's name |
 | `mcp_key_revoked` | none | |
+| `mcp_connection_approved` | `can_write` | The owner allowed an app that signs in with OAuth. Not the app's name or site |
+| `mcp_connection_revoked` | none | An app was disconnected in Settings |
 | `mcp_server_switched` | `enabled` | |
 | `hosting_changed` | `action` | `apply`, `resume`, `connect` or `confirm-public-access`. A preview isn't counted |
 | | `mode` | `local`, `direct`, `external`, `tunnel`, `managed-tunnel` or `public-http` |

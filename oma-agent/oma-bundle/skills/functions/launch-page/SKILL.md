@@ -90,5 +90,6 @@ Paths are relative to this skill's folder. Work in the job's work folder.
   `references/claim-check.md` to a fresh agent (a delegated task with no other context) and keep its verdict as
   `VERDICT.json`. Then run the gates again with `--claims VERDICT.json`.
 - The writer saves the picked page as the `product-launch` draft (`references/product-launches.md` in `oma-campaigns`),
-  with the picked draft's first comment as `first_comment`. The maker edits it in Approvals; keep their edits in any
+  with the picked draft's first comment as `first_comment` and `launch.day` as `launch_date`, so Product Hunt gets the
+  day the plan chose. The maker edits it in Approvals; keep their edits in any
   later revision.

@@ -76,18 +76,17 @@
 .sk-connect { display: flex; flex-direction: column; gap: 32px; }
 .sk-connect-title { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 
-/* Calendar: the filters down the side, then the week's seven columns under their days. */
+/* Calendar: the filters down the side, then the week's seven days over the three parts of a day. */
 .sk-calendar-side { gap: 14px; }
 .sk-week {
-  display: flex; flex-direction: column; box-sizing: border-box; height: max(480px, calc(100dvh - 252px)); overflow: hidden;
+  display: flex; flex-direction: column; box-sizing: border-box; min-height: max(560px, calc(100dvh - 160px)); overflow: hidden;
   border: 1px solid var(--ds-card-edge); border-radius: 16px; background: var(--ds-paper);
 }
-.sk-week-head, .sk-week-body { display: grid; grid-template-columns: 63px repeat(7, minmax(0, 1fr)); }
-.sk-week-head { padding: 14px 0; border-bottom: 1px solid var(--ds-rule); }
-.sk-week-body { flex: 1; }
-.sk-week-hours { display: flex; flex-direction: column; justify-content: space-around; align-items: center; }
-.sk-week-day { position: relative; border-left: 1px solid var(--ds-rule); }
-.sk-week-card { position: absolute; inset-inline: 6px; }
+.sk-week-head, .sk-week-part { display: grid; grid-template-columns: 63px repeat(7, minmax(0, 1fr)); }
+.sk-week-head { height: 71px; padding-top: 10px; }
+.sk-week-part { flex: 1; border-top: 1px solid var(--ds-rule); }
+.sk-week-part > .sk-lines { gap: 6px; padding: 14px 0 0 6px; }
+.sk-week-day { display: flex; flex-direction: column; gap: 6px; padding: 14px 4px; border-left: 1px solid var(--ds-rule); }
 
 /* History: the filters, then each day's rows. */
 .sk-history { display: flex; flex-direction: column; gap: 24px; }

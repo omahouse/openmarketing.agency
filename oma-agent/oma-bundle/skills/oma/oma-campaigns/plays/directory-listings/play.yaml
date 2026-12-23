@@ -1,5 +1,5 @@
 id: directory-listings
-version: 2
+version: 3
 name: Public Directory Listings
 summary: List the product on every free public directory that fits it, highest Domain Rating first, with nothing for the owner to do but approve. OMA finds where the product is already listed, builds the shortlist from the catalog and a web search, writes one checked copy deck and then each directory's own form from it in different words, makes the logo, cover and screenshot kit from real captures, keeps one account per directory on the brand's inbox, clears confirmations, codes and CAPTCHAs itself, submits five listings on the first day and three a day after, corrects existing listings, and checks every week that each listing is live and links to the product.
 ideas: [34]
@@ -22,8 +22,8 @@ horizon: ongoing
 time_to_signal: The existing-listing check and the first five listings in Approvals on day 1; listings live after each directory's review, usually within 1 to 3 weeks; referring domains and referral visits within 1 to 2 months.
 
 requires:
-  - {channel: directories, mode: write, fallback: none, note: "The catalog's directories and the ones the web search finds: the publisher submits through a directory's own API route where OMA has one, and fills its submit form in the agent browser everywhere else, with one account OMA keeps for each directory on the brand's inbox."}
-  - {channel: inbox, mode: read, fallback: none, note: "The brand's Gmail, connected once in Campaign → Tools (an address on the product's own domain is best), or an IMAP inbox saved once: sign-up confirmations, one-time codes, password resets and editors' mail."}
+  - {channel: directories, mode: write, fallback: none, note: "The catalog's directories and the ones the web search finds: the publisher submits through a directory's own API route where OMA has one and Gmail is connected, and fills its submit form in the agent browser everywhere else, with one account OMA keeps for each directory on the brand's inbox."}
+  - {channel: inbox, mode: read, fallback: none, note: "The brand's Gmail, connected once in Campaign → Tools (an address on the product's own domain is best), or an IMAP inbox saved once: sign-up confirmations, one-time codes, password resets and editors' mail. A directory's own API route works only with Gmail; with an IMAP inbox the publisher fills that directory's form in the browser."}
   - {channel: github, mode: write, fallback: assisted, note: "The repository that deploys the product site, in the campaign's tools from the start like the inbox: one pull request with every badge the badge directories ask for, a change a directory needs on the site (such as letting its preview frame the page), and, only when the site serves no images, one with the listing images; each saved for approval. Without it, the owner adds each badge from its listing's card."}
   - {channel: analytics, mode: read, fallback: research_only, optional: true, note: "Visits and signups by referring host, for the weekly report."}
 

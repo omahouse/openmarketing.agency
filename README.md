@@ -130,8 +130,8 @@ Each campaign type is a **play**: a tested routine with its own roles, schedule,
     <td width="50%" valign="top">
       <h3>📸 Product social</h3>
       <sub><code>product-social</code></sub><br><br>
-      For a brand that sells a physical product. OMA turns your own product photos into videos, carousels and images for Instagram and YouTube. Every video starts from a script, has licensed music, and passes a check before you see it.<br><br>
-      <sub><b>Formats</b> Reels, Shorts, 16:9 videos, carousels and single images</sub>
+      For a brand that sells a physical product. OMA turns your own product photos into videos, carousels and images for Instagram, TikTok and YouTube. Every video starts from a script, has licensed music, and passes a check before you see it.<br><br>
+      <sub><b>Formats</b> Reels, Shorts, TikToks, 16:9 videos, carousels and single images</sub>
     </td>
   </tr>
   <tr>

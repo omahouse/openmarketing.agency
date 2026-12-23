@@ -1,14 +1,17 @@
-/** Settings → AI clients: the MCP endpoint, copy-ready client setup, and the owner's MCP API keys. */
+/** Settings → AI clients: the MCP endpoint, copy-ready client setup, the apps connected with OAuth, and the owner's MCP API keys. */
 
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Copy, FileJson, KeyRound, Plug, SquareTerminal, TriangleAlert } from "lucide-react";
+import { Check, Copy, FileJson, Globe, KeyRound, Plug, SquareTerminal, TriangleAlert } from "lucide-react";
 
 import { SectionSkeleton } from "@/components/skeleton-parts";
 
 type Scope = "oma:read" | "oma:write";
 type McpKey = { id: string; name: string; scopes: Scope[]; createdAt: string; lastUsedAt: string | null; expiresAt: string | null };
+type Connection = { id: string; clientName: string; scopes: Scope[]; createdAt: string; lastUsedAt: string | null };
+/** `oauth` is false when the Console's address can't carry a sign-in: plain http from another computer. */
+type Settings = { enabled: boolean; endpoint: string; keys: McpKey[]; oauth: boolean; connections: Connection[] };
 
 /** Matches MCP_KEY_EXPIRY_DAYS on the server; "never" sends null. */
 const expiryChoices = [
@@ -16,7 +19,7 @@ const expiryChoices = [
   { value: "365", label: "1 year" }, { value: "never", label: "No expiry" },
 ] as const;
 /** `loadedAt` dates the list, so "Expired" is decided once per load rather than on every render. */
-type Load = { status: "loading" } | { status: "ready"; enabled: boolean; endpoint: string; keys: McpKey[]; loadedAt: number } | { status: "failed"; error: string };
+type Load = { status: "loading" } | ({ status: "ready"; loadedAt: number } & Settings) | { status: "failed"; error: string };
 
 const loadFailure = "Could not load your AI client keys. Try again in a moment.";
 
@@ -69,8 +72,10 @@ function CopyField({ label, text }: { label: string; text: string }) {
   );
 }
 
-type Client = "claude-code" | "cursor" | "claude-desktop";
+type Client = "web" | "claude-code" | "cursor" | "claude-desktop";
 const clients: { id: Client; label: string; where: string; icon: typeof SquareTerminal; help: string }[] = [
+  { id: "web", label: "Claude, ChatGPT", where: "Connector URL", icon: Globe,
+    help: "Add a custom connector with this URL in Claude or ChatGPT, then sign in to OMA and allow it. No key needed." },
   { id: "claude-code", label: "Claude Code", where: "Terminal", icon: SquareTerminal, help: "Run this once in a terminal." },
   { id: "cursor", label: "Cursor and others", where: "mcp.json", icon: FileJson,
     help: "Add this to the client’s MCP config, e.g. ~/.cursor/mcp.json. Works for any client that takes a URL." },
@@ -79,6 +84,7 @@ const clients: { id: Client; label: string; where: string; icon: typeof SquareTe
 ];
 
 function clientSetup(client: Client, endpoint: string, key: string) {
+  if (client === "web") return endpoint;
   if (client === "claude-code") return `claude mcp add --transport http oma ${endpoint} \\\n  --header "Authorization: Bearer ${key}"`;
   if (client === "cursor") return JSON.stringify({ mcpServers: { oma: { url: endpoint, headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
   return JSON.stringify({ mcpServers: { oma: {
@@ -108,7 +114,7 @@ function ClientSetup({ endpoint, apiKey, filled }: { endpoint: string; apiKey: s
       </div>
       <p className="mcp-hint">
         {current.help}{" "}
-        {filled ? "Your new key is filled in." : <>Replace <code>&lt;YOUR_KEY&gt;</code> with a key from API keys below.</>}
+        {client === "web" ? null : filled ? "Your new key is filled in." : <>Replace <code>&lt;YOUR_KEY&gt;</code> with a key from API keys below.</>}
       </p>
     </div>
   );
@@ -121,12 +127,13 @@ export function McpKeySettings() {
   const [expiresIn, setExpiresIn] = useState<(typeof expiryChoices)[number]["value"]>("90");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [disconnectError, setDisconnectError] = useState<string>();
   const [created, setCreated] = useState<{ key: string; name: string }>();
 
   useEffect(() => {
     if (load.status !== "loading") return;
     let live = true;
-    void request<{ enabled: boolean; endpoint: string; keys: McpKey[] }>().then(
+    void request<Settings>().then(
       (data) => { if (live) setLoad({ status: "ready", ...data, loadedAt: Date.now() }); },
       (failure: unknown) => { if (live) setLoad({ status: "failed", error: failure instanceof Error ? failure.message : loadFailure }); },
     );
@@ -159,7 +166,7 @@ export function McpKeySettings() {
   async function toggle() {
     if (busy || load.status !== "ready") return;
     const enabled = !load.enabled;
-    if (!enabled && !window.confirm("Turn off the MCP server? Every connected AI client is refused until you turn it on again. Keys are kept.")) return;
+    if (!enabled && !window.confirm("Turn off the MCP server? Every connected AI client is refused until you turn it on again. Keys and connected apps are kept.")) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -188,6 +195,20 @@ export function McpKeySettings() {
     }
   }
 
+  async function disconnect(connection: Connection) {
+    if (busy || load.status !== "ready" || !window.confirm(`Disconnect “${connection.clientName}”? It stops working at once.`)) return;
+    setBusy(true);
+    setDisconnectError(undefined);
+    try {
+      await request({ method: "DELETE" }, `?connection=${encodeURIComponent(connection.id)}`);
+      setLoad({ ...load, connections: load.connections.filter((item) => item.id !== connection.id) });
+    } catch (failure) {
+      setDisconnectError(failure instanceof Error ? failure.message : "Could not disconnect the app. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (load.status === "loading") return <SectionSkeleton label="Loading AI client keys…" count={3} />;
   if (load.status === "failed") {
     return <div className="mcp-card mcp-failed">
@@ -208,8 +229,8 @@ export function McpKeySettings() {
           </h3>
           <p role="status">
             {load.enabled
-              ? "AI clients with a key can use OMA."
-              : "Every AI client is refused, even with a valid key. Turn it on to connect one."}
+              ? "AI clients you connect can use OMA."
+              : "Every AI client is refused, even one you connected before. Turn it on to use them."}
           </p>
         </div>
         <button type="button" role="switch" className="mcp-switch" aria-checked={load.enabled} aria-label="MCP server"
@@ -231,7 +252,34 @@ export function McpKeySettings() {
         <TriangleAlert size={15} aria-hidden="true" />
         This address only works on this computer. Clients that connect from the internet need the Console’s public HTTPS address: set it under Hosting.
       </p>}
+      {!load.oauth && <p className="mcp-warn" role="note">
+        <TriangleAlert size={15} aria-hidden="true" />
+        Apps can’t sign in over plain HTTP, so they need a key here. Set up an HTTPS address under Hosting to connect Claude and ChatGPT.
+      </p>}
       <ClientSetup endpoint={load.endpoint} apiKey={key} filled={Boolean(created)} />
+    </section>}
+
+    {(load.connections.length > 0 || load.enabled && load.oauth) && <section className="mcp-card" aria-labelledby="mcp-connections-heading">
+      <div className="mcp-head">
+        <h3 id="mcp-connections-heading">Connected apps</h3>
+        <p>Apps you signed in to OMA from, such as Claude or ChatGPT. Each one acts as you until you disconnect it.</p>
+      </div>
+      {disconnectError && <p className="hst-problem" role="alert">{disconnectError}</p>}
+      {load.connections.length === 0
+        ? <p className="mcp-empty"><Plug size={16} aria-hidden="true" />No apps yet. Add the MCP server URL in one to connect it.</p>
+        : <ul className="mcp-keys" aria-label="Connected apps">
+          {load.connections.map((item) => <li key={item.id} className="mcp-key">
+            <span className="mcp-key-icon"><Plug size={15} aria-hidden="true" /></span>
+            <div>
+              <p>
+                <strong>{item.clientName}</strong>
+                <span className="mcp-tag">{item.scopes.includes("oma:write") ? "Full access" : "Read only"}</span>
+              </p>
+              <small>Connected {when(item.createdAt)} · Last used {when(item.lastUsedAt)}</small>
+            </div>
+            <button type="button" className="mcp-revoke" disabled={busy} onClick={() => void disconnect(item)}>Disconnect</button>
+          </li>)}
+        </ul>}
     </section>}
 
     <section className="mcp-card" aria-labelledby="mcp-keys-heading">

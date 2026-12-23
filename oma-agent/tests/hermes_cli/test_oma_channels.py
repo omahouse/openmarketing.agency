@@ -452,6 +452,9 @@ def test_personal_whatsapp_pairing_uses_only_local_dashboard_and_redacts_link_da
             assert all(secret not in json.dumps(result) for secret in (token, "qr-fixture", "private-account-name"))
             assert request({"action": "apply", "pairingId": pairing_id}) == (200, {"ok": True})
             assert applied == [(home, "reconcile-platforms")], "the gateway starts WhatsApp at once"
+            whatsapp = load_gateway_config().platforms[Platform.WHATSAPP]
+            assert whatsapp.extra["bridge_port"] in channels.WHATSAPP_BRIDGE_PORTS, \
+                "the bridge gets a port of its own, not the Console's 3000"
             assert request({"action": "cancel", "pairingId": pairing_id}) == (200, {"ok": True})
             assert len(applied) == 1
             assert calls == [
