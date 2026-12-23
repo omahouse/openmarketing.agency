@@ -547,7 +547,7 @@ def campaign_soul(soul: str, agent_id: str, orchestrator: str, agents: tuple[str
                       "chosen for the platform and audience in the owner's time zone. Space posts on the same account: "
                       "read the times already taken with `hermes --run-module hermes_cli.oma_campaigns.publications "
                       "calendar` first. Reserve the campaign's posts only for the next 3 days, as planned posts, and "
-                      "have each one's content made a day before it goes live, when OMA's planning card asks for it: "
+                      "have the content of one approval time made together, when OMA's planning card asks for it: "
                       "load `oma-campaign-planning` with `skill_view` before you plan, move or remove a post. Where a "
                       "play or plan says to plan or draft a whole week at once, keep its cadence and themes, but follow "
                       "this. For a reply or anything urgent, say "

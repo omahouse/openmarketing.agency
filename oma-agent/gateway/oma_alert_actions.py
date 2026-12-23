@@ -4,6 +4,7 @@ Every alert gets a short code. Platforms with buttons send ``oma:<action>:<code>
 platform also accepts a reply to the alert or a typed ``<action> <code> [text]``:
 
 * publication approval: ``approve``
+* a round of drafts: ``approve`` (all of them) and ``each`` (send them one by one)
 * a post's card the owner asked for: ``post`` (approve it, post it now or try it again, as its button says)
 * blocked task: ``comment`` and ``unblock``
 * incident: ``fix`` (asks Maintenance to fix it)
@@ -37,25 +38,27 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 PREFIX = "oma:"
-ACTIONS = ("approve", "post", "unblock", "comment", "allow", "deny", "fix", "confirm")
+ACTIONS = ("approve", "each", "post", "unblock", "comment", "allow", "deny", "fix", "confirm")
 ACTION_PATTERN = "|".join(ACTIONS)  # adapters match button ids with this
 _CODE = r"[0-9a-f]{8}"
 _CALLBACK = re.compile(rf"oma:({ACTION_PATTERN}):({_CODE})")
 _TYPED = re.compile(rf"[!/]?({ACTION_PATTERN})\s+({_CODE})(?:\s+(.+))?", re.IGNORECASE | re.DOTALL)
 _APPROVE_WORDS = frozenset(("approve", "approved", "yes", "ok", "okay", "lgtm", "ship it"))
+_ALL_WORDS = _APPROVE_WORDS | {"approve all", "all", "yes to all", "approve them all"}
+_EACH_WORDS = frozenset(("each", "one by one", "show me", "show them"))
 _UNBLOCK_WORDS = frozenset(("unblock", "resume"))
 _DENY_WORDS = frozenset(("deny", "denied", "no", "reject", "decline", "cancel"))
 _FIX_WORDS = frozenset(("fix", "fix it", "retry", "yes", "ok", "okay"))
 _CONFIRM_WORDS = _APPROVE_WORDS | {"confirm", "confirmed"}
 # Which alert kinds each action applies to; ``comment`` carries text whose meaning depends on the kind.
 _ACTION_KINDS = {
-    "approve": ("approval",), "post": ("post_card",), "unblock": ("blocker",), "comment": ("blocker", "input", "console_input"),
+    "approve": ("approval", "approvals"), "each": ("approvals",), "post": ("post_card",), "unblock": ("blocker",), "comment": ("blocker", "input", "console_input"),
     "allow": ("tool_approval",), "deny": ("tool_approval",), "fix": ("incident",), "confirm": ("input",),
 }
 _RECORD_KINDS = frozenset(kind for kinds in _ACTION_KINDS.values() for kind in kinds)
 _CONSOLE_KINDS = frozenset(("tool_approval", "console_input"))
 PERSONAL_ALERT_PLATFORMS = frozenset(("discord", "slack", "signal", "whatsapp"))
-PERSONAL_ALERT_KINDS = frozenset(("approval", "post_card", "blocker", *_CONSOLE_KINDS))
+PERSONAL_ALERT_KINDS = frozenset(("approval", "approvals", "post_card", "blocker", *_CONSOLE_KINDS))
 _COMMENT_TITLES = {"blocker": "Answer the task", "input": "Request plan changes", "console_input": "Answer OMA"}
 # What the owner asked to do with a post, and the button that does it.
 POST_CARDS = {"approve": ("📝 Approve this post?", "Approve and queue"), "now": ("🚀 Post this now?", "Post now"),
@@ -185,6 +188,13 @@ def build_alert(kind: AlertKind, item: AttentionItem, url: str, *, details_above
         lines = [title, item.label, above, "See it in OMA: " + link if link else ""]
         return OmaAlert(kind, code, "\n\n".join(filter(None, lines)), (AlertButton(button, "post", code, "primary"),),
                         "", f'Reply "yes" to this message, or send: post {code}')
+    if kind == "approvals":
+        count = len(item.key) - 3
+        return OmaAlert(kind, code, "\n\n".join(filter(None, (item.preview, "Read and edit them in OMA: " + link if link else ""))),
+                        (AlertButton(f"Approve all {count}" if count > 1 else "Approve", "approve", code, "primary"),
+                         AlertButton("Show one by one" if count > 1 else "Show it", "each", code)),
+                        "", f'Reply "approve" to this message to approve all of it, or "one by one" to see each.\n'
+                        f"Or send: approve {code} or each {code}")
     if kind == "approval":
         # A reason here means the platform told OMA to wait, and the post is back for a new yes.
         lines = ["📝 Not posted yet: this needs your OK again" if item.reason else "📝 A publication needs approval",
@@ -359,6 +369,17 @@ def _approve(home: Path, record: dict, actor: str) -> ActionResult:
     return ActionResult(True, f"✅ Approved by {actor}. {detail}", final=True)
 
 
+def _round(home: Path, record: dict, actor: str, action: str) -> ActionResult:
+    from agent.runtime_scope import bind_profile_scope
+    from hermes_cli.oma_workspace.approval_rounds import approve_all, show_each
+
+    with bind_profile_scope(home, hydrate_secrets=False):
+        if action == "each":
+            show_each(home, record["key"])
+            return ActionResult(True, "Here they come, one by one.")
+        return ActionResult(True, approve_all(home, record["key"], actor), final=True)
+
+
 def _post(home: Path, record: dict, actor: str) -> ActionResult:
     from agent.runtime_scope import bind_profile_scope
     from hermes_cli.oma_campaigns.owner_posts import tapped
@@ -488,6 +509,8 @@ def _apply(home: Path, record: dict, actor: str, action: str, body: str) -> Acti
     try:
         if record["kind"] == "approval":
             return _approve(home, record, actor)
+        if record["kind"] == "approvals":
+            return _round(home, record, actor, action)
         if record["kind"] == "post_card":
             return _post(home, record, actor)
         if record["kind"] == "incident":
@@ -609,7 +632,7 @@ def close_answered_prompt(run_id: str, prompt_id: str, generation: int, kind: st
     task.add_done_callback(_BACKGROUND.discard)
 
 
-_TAP_LABELS = {"approve": "Approve and queue", "post": "the post's button", "unblock": "Unblock", "fix": "Retry Maintenance",
+_TAP_LABELS = {"approve": "Approve", "each": "Show one by one", "post": "the post's button", "unblock": "Unblock", "fix": "Retry Maintenance",
                "confirm": "Confirm plan", "allow": "Approve once", "deny": "Deny"}
 
 
@@ -799,6 +822,8 @@ def _reply_action(kind: str, text: str) -> str:
     word = text.lower().rstrip(".! ")
     if kind == "approval":
         return "approve" if word in _APPROVE_WORDS else "hint"
+    if kind == "approvals":
+        return "approve" if word in _ALL_WORDS else "each" if word in _EACH_WORDS else "hint"
     if kind == "post_card":
         return "post" if word in _APPROVE_WORDS else "hint"
     if kind == "tool_approval":
@@ -884,6 +909,8 @@ def _reply_target(home: Path, event: MessageEvent,
     if record["kind"] == "blocker" and text.endswith(("?", "？", "؟")):
         return None  # the person asks about the task: the agent explains it, and the task keeps waiting
     action = _reply_action(record["kind"], text)
+    if action == "hint" and record["kind"] == "approvals":
+        return None  # "all but the second", "change the first": the agent does it
     if action == "hint":
         return ("hint", code, _HINTS[record["kind"]].format(code=code))
     return (action, code, text if action == "comment" else "")

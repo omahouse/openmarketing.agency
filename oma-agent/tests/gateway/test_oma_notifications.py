@@ -56,6 +56,8 @@ def workspace(bundle):
         task = kanban_db.create_task(conn, title="Confirm account access", assignee="worker",
                                      body="Verify access to the brand account.")
         assert kanban_db.block_task(conn, task, kind="needs_input", reason="Choose the correct account.")
+    # Each draft comes as its own alert here; test_oma_approval_rounds.py covers the daily message.
+    atomic_config_replace(home / "oma" / "preferences.yaml", {"rules": {"approvals": "each"}})
     # The person is in this chat, so alerts come one by one; test_oma_chat_arrival.py covers coming back to a pile.
     oma_chat_arrival.visit(home, "telegram", USER)
     oma_chat_arrival.settled(home, "telegram", USER)
