@@ -3,6 +3,7 @@
 @import "../public/oma-brand.css";
 @import "../components/design-system/design-system.css";
 @import "../components/post-card.css";
+@import "../components/profile-kit.css";
 
 /* The console has a light palette, so dark variants need an explicit theme class. */
 @custom-variant dark (&:where(.dark, .dark *));
