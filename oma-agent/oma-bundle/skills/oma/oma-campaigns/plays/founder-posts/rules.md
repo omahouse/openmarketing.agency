@@ -184,6 +184,7 @@ A measure that no connected tool can give goes under the plan's gaps; the review
 - When a number is missing (no analytics, no post numbers, no form question), the review says so. The orchestrator takes the first gap only, once a week: it asks the founder, or tells the analyst which measure has no rows.
 - Each `more` or `pause` verdict goes into `learnings.md` as a finding, with its numbers and period.
 - A winner sends its idea back to the plan (a follow-up, the other platform, a carousel), not its format.
+- A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 
 ## If it does not work
 - A job gets `pause` in the review: stop it on that platform for two weeks, then try it again with another angle.

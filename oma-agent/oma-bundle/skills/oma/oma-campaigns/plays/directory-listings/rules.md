@@ -207,6 +207,7 @@ a question: `report.py` lists them with their price each week, and OMA never pay
 - Lagging: referring domains from directories, referral visits and signups by directory (`report.py`).
 - Too early to judge before four weeks: most directories review listings by hand, and links show in search tools
   weeks after they go live.
+- A site with no analytics can use OMA's own app `umami`. How its tag gets on the site, and how the analyst reads visits and signups by link or referring site: [Counting visits with Umami](../../references/umami.md).
 
 ## If it does not work
 - Most listings sit in review after three weeks: look each up on the directory, and favour directories with a route
