@@ -268,7 +268,7 @@ def _task_body(publication_id: str, revision: int, *, directory_listing: bool = 
             f"{PUBLICATION_DELIVERY_GUIDANCE} Before completing this task, run `{command} finish {publication_id} {revision}`. "
             "Pass JSON on stdin with `claim_token` from claim and `result` containing the verified `provider_id` "
             "and optional `url` (plus `note`, one plain sentence for the owner, only when the channel's rules sent "
-            "it in another form than approved), or `error` for a definitive blocker or rejection, with `next_step` "
+            "it in another form than approved, and `account` only when it went out from another account than the saved one), or `error` for a definitive blocker or rejection, with `next_step` "
             f"when a person or a new message can still deliver it ({', '.join(NEXT_STEPS)}). "
             "When the owner answered on this card that it should not go out (skip it, keep the page as it is, drop "
             "it), finish with `error`, one plain sentence of what they chose, and `dropped` `true`: OMA records it as "

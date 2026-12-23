@@ -6,7 +6,7 @@ These rules cover the platform and the law. Craft rules live in each play's `rul
 
 ## Choose the destination before saving
 
-Honor the user's exact destination and restrictions. When no destination is specified, use the campaign's connected account or site that fits the brief and supports the intended action. Use the campaign plan and connected accounts to resolve a clear fit; don't ask just because a social handle is unfamiliar or a connected WordPress site is locally managed. Don't broadcast to every connection or silently substitute an account, site, or channel when the specified one is unusable.
+Publish to the campaign's connected account or site. Its handle can differ from the plan, the intake or brand research, and a connected WordPress site can be locally managed: use it, and don't ask or block for the difference. With several connections on one platform, take the one the user named, else the one that fits the brief; don't broadcast to every connection. Honor the user's restrictions, and never move content to another platform or reply target than the approved one.
 
 An account or site connected in **Campaign → Tools** is where the campaign publishes, under the campaign's mode: don't wait for a separate authorization, write test or "drafts only" phase before saving work for it. Use read-only discovery to identify the exact account or site and check that the connector supports the action; the publisher confirms access when it delivers. Do not inspect credentials or make a test write.
 
