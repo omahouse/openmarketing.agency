@@ -1993,7 +1993,7 @@ def test_product_social_videos_come_from_a_role_that_can_make_them_and_reads_no_
 
     made_by = {item["id"]: item["owner"] for item in play["deliverables"]}
     assert made_by["script"] == "writer"
-    assert {made_by[kind] for kind in ("reel", "short", "youtube-video")} == {"video-maker"}
+    assert {made_by[kind] for kind in ("reel", "short", "tiktok-video", "youtube-video")} == {"video-maker"}
 
     pins = yaml.safe_load((folder / "functions.lock.yaml").read_text(encoding="utf-8"))["functions"]
     for name, version in pins.items():
@@ -2005,6 +2005,33 @@ def test_product_social_videos_come_from_a_role_that_can_make_them_and_reads_no_
     short = (limits["min_short_video_seconds"], limits["max_short_video_seconds"])
     assert formats["reel"].seconds == formats["short"].seconds == short
     assert formats["youtube"].seconds == (limits["min_youtube_video_seconds"], limits["max_youtube_video_seconds"])
+
+
+def test_product_social_runs_without_tiktok_and_its_tiktok_posts_are_ones_oma_saves():
+    """TikTok needs the brand's own app and a verified domain, so the play never depends on it. A post built the way
+    the rules say (a link on the site, no cover) passes OMA's TikTok check; the preview and cover its other videos
+    use do not."""
+    import hermes_yaml as yaml
+
+    from hermes_cli.oma_campaigns import platform_rules
+
+    folder = Path(__file__).resolve().parents[2] / "oma-bundle/skills/oma/oma-campaigns/plays/product-social"
+    play = yaml.safe_load((folder / "play.yaml").read_text(encoding="utf-8"))
+    needs = [need for need in play["requires"] if need["channel"] == "tiktok"]
+    assert {need["mode"] for need in needs} == {"read", "write"} and all(need["optional"] is True for need in needs)
+    publisher = next(role for role in play["roster"] if role["role"] == "publisher")
+    assert "tiktok" in publisher["writes"]
+
+    def problems(*media):
+        return platform_rules.check({"kind": "post", "platform": "tiktok",
+                                     "content": {"text": "Mud wipes off.", "media": list(media)}})[0]
+
+    video = {"asset_id": "cut", "kind": "video", "alt_text": "A bag.", "url": "https://hobblestow.example/v/cut.mp4"}
+    photos = [{"asset_id": f"p{n}", "kind": "image", "alt_text": "A bag.",
+               "url": f"https://hobblestow.example/p/{n}.jpg"} for n in range(7)]
+    assert problems(video) == [] and problems(*photos) == []
+    assert problems({**video, "url": "", "preview": {"name": "cut", "version": 1, "file": "video.mp4"}})
+    assert problems(video, {**photos[0], "role": "cover"})
 
 
 def test_sync_campaign_script_accepts_explicit_env_but_never_imports_ambient_values(bundle, capsys, run_campaign_script):
