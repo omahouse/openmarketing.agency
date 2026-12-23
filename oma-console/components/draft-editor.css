@@ -4,6 +4,9 @@
 
 .de { position: relative; display: flex; flex-direction: column; box-sizing: border-box; width: 100%; min-height: 100%; background: #fff; color: #14232e;
   font-family: var(--ds-sans, Figtree, system-ui, sans-serif); }
+/* In the console the page has no set height, so the editor takes the screen's own: a short draft still fills it, its foot
+   at the bottom and no backdrop showing under it. */
+.workbench-main > .de { min-height: calc(100dvh - var(--workbench-header, 0px)); }
 
 /* The bar: 64 high, icon buttons 34 square, the draft's name in a warm pill that takes the room left. */
 .de-bar { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 64px; padding: 0 16px 0 14px;
