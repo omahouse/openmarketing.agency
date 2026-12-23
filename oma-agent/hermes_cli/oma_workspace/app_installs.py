@@ -14,8 +14,8 @@ publishes the app when it installs it. Otherwise Workspace asks the host for a t
 checks it every ten minutes and asks again when a restart has ended it; the host sets the app's own root URL.
 The address comes before the first connection, so the roles start with it. The app's credential is tied to its
 address, so each time the address moves Workspace connects the campaign again; nobody asks the owner to reconnect.
-The same goes for a Shlink the owner installed: it gets its address in ``oma tunnel setup``, often after a campaign
-connected it.
+The same goes for a Shlink or an Umami the owner installed: each starts on a private address and gets its public one
+later, often after a campaign connected it (``follow_moves``).
 """
 
 import json
@@ -50,7 +50,7 @@ _STARTED = time.time()
 STATE = "app-installs.json"
 # Apps whose campaigns follow a move to another address, whoever installed them: the host issues their key itself, so
 # connecting again needs nothing from the owner.
-_FOLLOWS_ADDRESS = ("shlink",)
+_FOLLOWS_ADDRESS = ("shlink", "umami")
 
 
 def self_install_apps() -> set[str]:

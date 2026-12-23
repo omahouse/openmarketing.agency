@@ -44,7 +44,9 @@ from . import DEFAULT_WORKSPACE_PORT
 from .calendar import publication_calendar
 from .history import history_page
 from .blocked_tasks import answer_blocked_task, blocker, task_block_reason
-from .channels import ChannelSettingsError, apply_channels_now, read_channel_settings, update_channel_settings
+from .channels import (
+    ChannelSettingsError, apply_channels_now, read_channel_settings, reserve_whatsapp_bridge_port, update_channel_settings,
+)
 from .custom_mcp import MCPCheckError, check_tools, toolkit_sign_in_link
 from . import integration_bindings as bindings
 from . import composio_status, external_mcp, managed_mcp, model_catalog, provider_auth
@@ -1894,6 +1896,8 @@ def manage_whatsapp_link(home, request):
                         "cancel": ("DELETE", None)}[action]
         if action == "apply":
             path += "/apply"
+            # Before WhatsApp is saved and started: its bridge's default port is the Console's.
+            reserve_whatsapp_bridge_port(home)
 
     status, result = request_local_dashboard(home, path, method, body, timeout=10)
     if status in (404, 410) and action != "start":
@@ -2224,7 +2228,8 @@ def preflight_integration_binding(root, campaign, key, binding, check_current):
             if key not in connection_state.CONNECTORS or not catalog.get("local") or binding["app_id"] != key:
                 raise ValueError("This integration does not have an OMA-managed connector for that app.")
             preflight = {"wordpress": bindings.preflight_wordpress, "ghost": bindings.preflight_ghost, "listmonk": bindings.preflight_listmonk,
-                         "openscreen": bindings.preflight_openscreen, "shlink": bindings.preflight_shlink}.get(key)
+                         "openscreen": bindings.preflight_openscreen, "shlink": bindings.preflight_shlink,
+                         "umami": bindings.preflight_umami}.get(key)
             mcp_endpoint = managed_mcp.upstream(root.parent, binding) if managed_mcp.configured(root.parent) else None
             if mcp_endpoint:
                 from .managed_mcp_protocol import probe
@@ -2232,7 +2237,8 @@ def preflight_integration_binding(root, campaign, key, binding, check_current):
                 _, row = bindings._managed_target(binding, key, key)
                 probe(mcp_endpoint)
                 check_current()
-                if not preflight:
+                # An endpoint the operator registered for Umami stays its route, so it needs no key.
+                if not preflight or key == "umami":
                     return row["url"], None
             if not preflight:
                 raise ValueError("Ask the host administrator to configure the managed MCP endpoint for this app deployment.")
@@ -3229,7 +3235,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             if self.headers.get_content_type() != "application/json":
                 raise WorkspaceError(415, "WhatsApp setup requires a JSON request.")
             result = manage_whatsapp_link(self.server.root.parent, self.read_update(1024))
-        except WorkspaceError as error:
+        except (WorkspaceError, ChannelSettingsError) as error:
             self.reply(error.status, {"message": str(error)})
         except (ValueError, RecursionError):
             self.reply(400, {"message": "Invalid WhatsApp setup request."})

@@ -312,6 +312,7 @@ def _project_client_message(message: dict[str, Any]) -> dict[str, Any]:
     ids), merged handoffs keep only the real prior-tail content; inherited tool calls dropped."""
     from agent.compaction_display import (
         _COMPACTION_INTERNAL_FIELDS, project_compaction_message_for_display)
+    from session_rules.turns import user_steer_display_text
     if (message.get("display_kind") == "hidden"
             and (message.get("display_metadata") or {}).get("notification_category") == "diagnostic"):
         # Retain row identity and execution evidence in storage, not in the notification UI.
@@ -323,6 +324,9 @@ def _project_client_message(message: dict[str, Any]) -> dict[str, Any]:
         projected = {k: v for k, v in message.items() if k not in _COMPACTION_INTERNAL_FIELDS}
         projected["content"] = ""
         projected["display_kind"] = "hidden"
+    elif projected.get("role") == "user" and (steer_text := user_steer_display_text(projected)):
+        # A message sent mid-run shows the user's words, not the marker the model reads (as session.resume does).
+        projected["display_content"] = steer_text
     return projected
 
 
@@ -2443,7 +2447,7 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
         safe_keys = (
             "id", "session_id", "role", "content", "tool_call_id", "tool_calls", "tool_name",
             "timestamp", "token_count", "finish_reason", "reasoning", "reasoning_content",
-            "display_kind", "content_truncated", "content_bytes", "content_chars")
+            "display_kind", "display_content", "content_truncated", "content_bytes", "content_chars")
         return {key: message.get(key) for key in safe_keys if key in message}
 
     async def _read_json_body(self, request: web.Request) -> tuple[dict[str, Any], Optional[web.Response]]:
