@@ -75,6 +75,13 @@ export function wordpressPublicCompose(generated: Buffer | null) {
   if (changed) return stringify(spec);
 }
 
+/** A random secret in letters, digits, `_` and `-`. It never starts with `-`: an app that takes it as a command
+ * argument, as Shlink takes its first API key, reads that as an option and refuses it. */
+export function generatedSecret(length: number): string {
+  const secret = randomBytes(Math.ceil((length * 3) / 4)).toString('base64url').slice(0, length);
+  return secret.startsWith('-') ? generatedSecret(length) : secret;
+}
+
 export async function providerOutputs(ctx: Context, provider: string, capability: string) {
   const app = await ctx.app(provider),
     p = app.manifest.provides.find((p) => p.capability === capability);
@@ -162,10 +169,7 @@ export async function renderApp(
   Object.assign(env, link.values);
   for (const e of m.env)
     if (env[e.name] === undefined && e.generate) {
-      const length = Number(e.generate.split(':')[1]);
-      env[e.name] = randomBytes(Math.ceil((length * 3) / 4))
-        .toString('base64url')
-        .slice(0, length);
+      env[e.name] = generatedSecret(Number(e.generate.split(':')[1]));
     }
   Object.assign(env, options.set ?? {});
   for (let iteration = 0; iteration <= m.env.length; iteration++)
