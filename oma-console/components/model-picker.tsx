@@ -13,27 +13,36 @@ import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/compon
 export type PickerField = ComponentType<{ id: string; label: string; hint?: string; wide?: boolean; children: ReactNode }>;
 
 /** The catalog loads after hydration; until then, and if the agent can't list providers, fields stay free text.
+ *  The agent's saved list shows first, then a live one replaces it, so new models appear without asking.
  *  `reload(true)` has the agent rediscover models live, e.g. right after an account sign-in. */
 export function useModelCatalog() {
   const [state, setState] = useState<{ catalog?: ModelCatalog; failed?: boolean }>({});
   const [request, setRequest] = useState({ version: 0, refresh: false });
   const [refreshing, setRefreshing] = useState(false);
+  const reload = useCallback((refresh = false) => {
+    if (refresh) setRefreshing(true);
+    setRequest((value) => ({ version: value.version + 1, refresh }));
+  }, []);
   useEffect(() => {
+    const first = request.version === 0;
     const controller = new AbortController();
     fetch(`/api/agent/model-catalog${request.refresh ? "?refresh=1" : ""}`, { signal: controller.signal, cache: "no-store" })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error(String(response.status))))
       .then((data) => {
         const parsed = modelCatalog.safeParse(data);
-        setState(parsed.success ? { catalog: parsed.data } : { failed: true });
+        if (!parsed.success) throw new Error("Invalid model catalog");
+        setState({ catalog: parsed.data });
+        return true;
       })
-      .catch(() => { if (!controller.signal.aborted) setState((previous) => ({ ...previous, failed: true })); })
-      .finally(() => { if (!controller.signal.aborted) setRefreshing(false); });
+      // A list that already shows stays usable when a later read fails.
+      .catch(() => { if (!controller.signal.aborted) setState((previous) => previous.catalog ? previous : { failed: true }); })
+      .then((loaded) => {
+        if (controller.signal.aborted) return;
+        setRefreshing(false);
+        if (first && loaded) reload(true);
+      });
     return () => controller.abort();
-  }, [request]);
-  const reload = useCallback((refresh = false) => {
-    if (refresh) setRefreshing(true);
-    setRequest((value) => ({ version: value.version + 1, refresh }));
-  }, []);
+  }, [request, reload]);
   return { ...state, reload, refreshing };
 }
 
