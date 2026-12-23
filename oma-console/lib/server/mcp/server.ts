@@ -14,8 +14,11 @@ import { WorkspaceRequestError } from "../agent-workspace";
 import { ApiError } from "../common/api-error";
 import { consoleOrigin, UI_EXTENSION, UI_MIME_TYPE, widgetHtml, widgetResourceMeta, widgetSource, widgetUri, type WidgetName } from "./apps";
 import { captureServerEvent } from "../product-analytics";
-import { mcpServerEnabled, verifyMcpApiKey, type McpPrincipal } from "./keys";
-import { requestConsoleOrigin } from "./keys-http";
+import { verifyMcpCredential } from "./credentials";
+import { MCP_SCOPES, mcpServerEnabled, type McpPrincipal } from "./keys";
+import { mcpEndpointUrl, requestConsoleOrigin } from "./keys-http";
+import { oauthAvailable } from "./oauth/authorize";
+import { RESOURCE_METADATA_PATH } from "./oauth/http";
 import { McpToolError, ToolResultWithImages, type ConsoleTool, type ToolContext } from "./registry";
 import { allTools } from "./tools";
 
@@ -27,7 +30,7 @@ read the record first and pass the revision you read.`;
 
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" };
 
-/** Calls per key per minute. Generous for agents, but bounds a leaked key's blast radius. */
+/** Calls per key or OAuth connection per minute. Generous for agents, but bounds a leaked key's blast radius. */
 const RATE_LIMIT = 300;
 const RATE_WINDOW_MS = 60_000;
 const calls = new Map<string, number[]>();
@@ -79,10 +82,13 @@ function bearer(request: Request): string | undefined {
   return request.headers.get("authorization")?.match(/^Bearer\s+(\S+)\s*$/i)?.[1];
 }
 
-function unauthorized(message: string) {
+/** The 401 also starts OAuth: a client that can sign in follows `resource_metadata`. */
+function unauthorized(request: Request, message: string) {
+  const origin = requestConsoleOrigin(request);
   // Header values must be Latin-1; the readable message goes in the body.
+  const challenge = 'Bearer realm="OMA MCP", error="invalid_token", error_description="Send a valid OMA MCP API key or access token"';
   return jsonRpcError(401, message, {
-    "WWW-Authenticate": 'Bearer realm="OMA MCP", error="invalid_token", error_description="Send a valid OMA MCP API key"',
+    "WWW-Authenticate": challenge + (oauthAvailable(origin) ? `, resource_metadata="${origin}${RESOURCE_METADATA_PATH}", scope="${MCP_SCOPES.join(" ")}"` : ""),
   });
 }
 
@@ -208,9 +214,9 @@ export async function handleMcpRequest(request: Request, tools?: ConsoleTool[]):
     return jsonRpcError(403, "OMA's MCP server is turned off. The owner can turn it on in Console under Settings → AI clients, or with oma mcp enable.");
   }
   const token = bearer(request);
-  if (!token) return unauthorized("Send an OMA MCP API key as a Bearer token. Create one in Console under Settings → AI clients.");
-  const principal = verifyMcpApiKey(token);
-  if (!principal) return unauthorized("This OMA MCP API key is invalid, expired or revoked.");
+  if (!token) return unauthorized(request, "Sign in with OAuth, or send an OMA MCP API key as a Bearer token. Create one in Console under Settings → AI clients.");
+  const principal = verifyMcpCredential(token, mcpEndpointUrl(request));
+  if (!principal) return unauthorized(request, "This OMA MCP API key or access token is invalid, expired or revoked.");
   if (request.method !== "POST") {
     // Stateless server: no standalone SSE stream and no sessions to delete.
     return jsonRpcError(405, "Method not allowed.", { Allow: "POST" });

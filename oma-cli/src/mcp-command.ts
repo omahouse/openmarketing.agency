@@ -73,6 +73,12 @@ export function mcpClientSetup(url: string, key = mcpKeyPlaceholder) {
   };
 }
 
+/** Apps can sign in only over HTTPS, or on this machine. */
+function oauthWorks(endpoint: McpEndpoint): boolean {
+  const { hostname, protocol } = new URL(endpoint.consoleUrl);
+  return protocol === 'https:' || loopbackHosts.has(hostname);
+}
+
 export function mcpNotes(endpoint: McpEndpoint): string[] {
   const { hostname, protocol } = new URL(endpoint.consoleUrl);
   return [
@@ -97,7 +103,8 @@ export function mcpText(endpoint: McpEndpoint): string {
     'Transport: Streamable HTTP. Send the key as: Authorization: Bearer <YOUR_KEY>',
     'The server is off by default. Turn it on with oma mcp enable; oma mcp status shows whether it is on.',
     '',
-    `Create a key with oma mcp key create, or in Console: Settings → AI clients (${endpoint.keySettingsUrl}). A key is shown once.`,
+    ...(oauthWorks(endpoint) ? ['Claude, ChatGPT, Claude Code and Cursor need only this URL: they open the Console, where you sign in and allow them.', ''] : []),
+    `For other clients, create a key with oma mcp key create, or in Console: Settings → AI clients (${endpoint.keySettingsUrl}). A key is shown once.`,
     'Scopes: oma:read (read tools only) or oma:read + oma:write (every tool). Revoke a leaked key there.',
     ...mcpNotes(endpoint).map(note => `Note: ${note}`),
     '',

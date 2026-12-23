@@ -23,10 +23,10 @@ export const consoleUrlChanged = (): Counted => ["console_url_changed"];
 
 export const maintenanceSwitched = ({ enabled }: Body): Counted => ["maintenance_switched", { enabled: enabled === true }];
 
-/** The keys AI clients connect with, and the switch for OMA's MCP server. */
-export function aiClientsChanged({ enabled, scopes, expiresInDays }: Body, method: string): Counted {
+/** The keys and OAuth connections AI clients use, and the switch for OMA's MCP server. */
+export function aiClientsChanged({ enabled, scopes, expiresInDays }: Body, method: string, connection = false): Counted {
   if (method === "PUT") return ["mcp_server_switched", { enabled: enabled === true }];
-  if (method === "DELETE") return ["mcp_key_revoked"];
+  if (method === "DELETE") return [connection ? "mcp_connection_revoked" : "mcp_key_revoked"];
   // A key made without scopes may read and write.
   return ["mcp_key_created", { can_write: !Array.isArray(scopes) || scopes.includes("oma:write"), expires: Boolean(expiresInDays) }];
 }

@@ -46,14 +46,17 @@ export async function registerUser({ email, password }: UserCreateInput): Promis
   return user;
 }
 
-/** A new password also ends the MCP keys: whoever had the old one could have made a key that never expires. */
+/** A new password also ends the MCP keys and OAuth connections: whoever had the old one could have made one that keeps working. */
 function revokeKeys(db: ReturnType<typeof getDb>, userId: string) {
   db.prepare("UPDATE mcp_api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(Date.now(), userId);
+  db.prepare("UPDATE mcp_oauth_grants SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(Date.now(), userId);
+  // Approved, but not yet exchanged for tokens.
+  db.prepare("DELETE FROM mcp_oauth_codes WHERE user_id = ?").run(userId);
 }
 
 /**
  * Host-only recovery for a forgotten password. Sets the installation owner's password,
- * ends every existing session and revokes the MCP keys. Returns undefined when no owner exists yet.
+ * ends every existing session and revokes the MCP keys and OAuth connections. Returns undefined when no owner exists yet.
  */
 export async function resetOwnerPassword(password: string): Promise<User | undefined> {
   const hash = await passwordHash(password, ErrorCode.UPDATE_USER_INVALID_PASSWORD);

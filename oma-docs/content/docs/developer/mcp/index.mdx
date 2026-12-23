@@ -1,6 +1,6 @@
 ---
 title: MCP server
-description: How OMA's MCP server works, how keys and scopes gate it, and how to add a tool.
+description: How OMA's MCP server works, how keys, OAuth and scopes gate it, and how to add a tool.
 ---
 
 The Console serves an MCP server at `/mcp`, so an AI client can do everything a signed-in owner can do in the Console. This section is for people who change it. To connect a client, see [Connect OMA to AI clients](/docs/user/mcp-clients).
@@ -15,9 +15,9 @@ The Console serves an MCP server at `/mcp`, so an AI client can do everything a 
 | Check | Answer when it fails |
 | --- | --- |
 | A browser request's `Origin` is the Console's own address or `localhost` | `403 Forbidden` |
-| `Authorization: Bearer <key>` names a key that exists, isn't revoked and hasn't expired | `401 Unauthorized`, with `WWW-Authenticate` |
+| `Authorization: Bearer <token>` is a key or an OAuth access token that exists, isn't revoked and hasn't expired | `401 Unauthorized`, with a `WWW-Authenticate` that points to the [OAuth](#oauth) metadata |
 | The method is `POST` | `405 Method Not Allowed` |
-| The key made fewer than 300 calls in the last minute | `429 Too Many Requests` |
+| The key or OAuth connection made fewer than 300 calls in the last minute | `429 Too Many Requests` |
 
 The server is off until the owner turns it on in **Settings → AI clients** or with `oma mcp enable`.
 
@@ -34,6 +34,29 @@ Keys can expire after 7, 30, 90 or 365 days, or never (`expires_at`, schema vers
 
 Only the signed-in owner manages keys: in the Console through `/api/settings/mcp-keys`, or on the host with `oma mcp key create|list|revoke`, which runs `scripts/owner-bootstrap.ts` with `docker exec`. No MCP tool creates or revokes keys, so a leaked key can't make more keys or lock the owner out.
 
+## OAuth
+
+The Console is its own OAuth 2.1 authorization server, for clients that sign in instead of taking a key. Both ways end in the same `McpPrincipal` (`lib/server/mcp/credentials.ts`), so tools never see the difference.
+
+| Address | What it does |
+| --- | --- |
+| `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-protected-resource` | Names the authorization server (RFC 9728). |
+| `/.well-known/oauth-authorization-server` | Lists the addresses below (RFC 8414). |
+| `/oauth/authorize` | The page where the signed-in owner picks full or read-only access and allows the app. |
+| `/oauth/token` | Exchanges a code or refresh token. Form-encoded, public clients only, PKCE `S256` required. |
+| `/oauth/register` | Dynamic Client Registration (RFC 7591), for clients without a metadata document. |
+| `/oauth/revoke` | Ends the connection (RFC 7009). |
+
+- **Client identity.** A client id that is an `https` URL is a [Client ID Metadata Document](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration), which Claude and ChatGPT use. The Console fetches it only for a signed-in owner and only from public addresses, without following redirects. The spec deprecates registration, which is kept for older clients.
+- **Redirects.** `https`, or `http` on a loopback host with any port, because Claude Code picks one at run time. Other addresses in a registration, such as `cursor://`, are dropped.
+- **Who is asking.** A client's name is self-declared, so the page leads with its site. For a loopback redirect it says OMA can't check which app it is.
+- **Errors.** The page shows a bad request instead of redirecting, because anyone can register an address. Only the owner's own click leaves the Console.
+- **Lifetimes.** A code lasts 5 minutes and works once. An access token lasts 1 hour. A refresh token lasts 90 days and is replaced on each use; using an old one more than a minute later ends the connection, as does using a code twice.
+- **Audience.** Tokens are bound to `<Console address>/mcp`, so they stop working when the address changes.
+- **Off.** While the MCP server is off, discovery answers `404` and tokens `503`. Over plain HTTP, except on loopback, OAuth isn't offered at all.
+
+Tokens and codes are stored as SHA-256 digests in the `mcp_oauth_*` tables (schema version 15). A new owner password ends every connection.
+
 ## Secrets stay out of MCP
 
 No tool takes or returns an API key, token or password. A secret in a tool argument reaches the client's model provider, its transcripts and every other tool in that chat. So:
@@ -41,7 +64,7 @@ No tool takes or returns an API key, token or password. A secret in a tool argum
 - Inputs have no secret fields: no provider or Composio keys, campaign model keys, product passwords, channel tokens, header credentials, MCP integration credentials, app passwords or listing passwords.
 - A tool that needs one takes the settings around it and returns `status: "needs_owner"` with a link to `/secrets/<id>` on the Console. The signed-in owner enters the secret there, which also saves the settings. The client polls `check_secret_request` for `pending`, `saving`, `saved` or `expired`, and gets the tool's non-secret result once saved.
 - These tools set `app: "secret"`, so a client with MCP Apps can show the [secret form](/docs/developer/mcp/apps#secret-form) in the chat. The form posts what the owner types straight to `POST /api/secrets/<id>` on the Console, not through a tool call. If it can't reach the Console, it shows a button that opens the link.
-- The form gets a one-time token from `open_secret_form`, which only a full-access key can call. The token stands in for the Console sign-in on that one request: it can submit it once, can't read anything, and stops working when the request expires, that key is revoked or the MCP server is turned off. The link page still needs a sign-in.
+- The form gets a one-time token from `open_secret_form`, which only a full-access key can call. The token stands in for the Console sign-in on that one request: it can submit it once, can't read anything, and stops working when the request expires, that key or connection is revoked or the MCP server is turned off. The link page still needs a sign-in.
 - In a tool, call `askOwner` (`lib/server/mcp/tools/ask-owner.ts`) with the fields, where each one is sent, and the save step. Check everything that isn't secret first, so the client hears about mistakes instead of the owner.
 - A request (`lib/server/mcp/secret-requests.ts`) never keeps the secret, belongs to one owner, works once and lasts 10 minutes. It's held in memory, so a Console restart ends it.
 - Channel tokens, app passwords and secret install settings sent as arguments anyway are refused with `secret_in_console` (`422`). Other secret arguments aren't part of any schema, so they're dropped.
@@ -59,6 +82,9 @@ All paths are under `oma-console/`.
 | `app/mcp/route.ts` | The `/mcp` route. |
 | `lib/server/mcp/server.ts` | Request handling: the checks above, then a server per request with only the tools the key's scopes allow. It declares the MCP Apps extension (`io.modelcontextprotocol/ui`) and registers the widgets those tools use. |
 | `lib/server/mcp/keys.ts`, `keys-http.ts` | Key creation, verification, expiry and revocation, and the Console's key routes. |
+| `lib/server/mcp/credentials.ts` | The one check for a key or an access token. |
+| `lib/server/mcp/oauth/` | OAuth: clients and their metadata documents, the authorize checks, grants and tokens, and the HTTP endpoints. |
+| `app/oauth/`, `app/.well-known/` | The OAuth routes and the page where the owner allows an app. |
 | `lib/server/mcp/registry.ts` | `defineTool`, the `ToolArea` type, `McpToolError` and helpers that call Console code as the owner. |
 | `lib/server/mcp/tools/*.ts` | One file per Console area: `chat`, `campaigns`, `approvals`, `workspace`, `settings`, `onboarding`. `tools/index.ts` joins them and rejects duplicate names. |
 | `lib/server/mcp/secret-requests.ts`, `tools/ask-owner.ts` | Requests for the owner to enter a secret, and `askOwner`, which tools call to make one. |
@@ -116,6 +142,7 @@ node --import tsx --test --test-concurrency=1 tests/mcp-*.test.ts
 | Test | What it covers |
 | --- | --- |
 | `tests/mcp-server.test.ts` | The endpoint's checks, keys, scopes and rate limit |
+| `tests/mcp-oauth.test.ts` | OAuth through the SDK's client, and every request it must refuse |
 | `tests/mcp-parity.test.ts` | Every Console entry point has a tool or a reason |
 | `tests/mcp-docs.test.ts` | The [tool reference](/docs/developer/mcp/tools) lists exactly the registered tools |
 | `tests/mcp-apps.test.ts` | Widgets, their resources and the tools they call |
