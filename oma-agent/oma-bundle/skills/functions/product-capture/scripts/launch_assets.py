@@ -5,6 +5,7 @@ Usage:
   python3 -I launch_assets.py render SPEC.json OUTDIR      gallery slides and thumbnail, or social cards, as PNG
   python3 -I launch_assets.py assemble SPEC.json OUT.mp4   a 9:16 short video from cards and clips, and cover.jpg
   python3 -I launch_assets.py vertical FILM.mp4 OUT.mp4    the 9:16 cut of a 16:9 film
+  python3 -I launch_assets.py cover FILM.mp4 OUT.jpg --at SECONDS   the film's cover, one of its own frames
   python3 -I launch_assets.py measure FILE...              size, duration, codec, frame rate, fingerprint (JSON)
   python3 -I launch_assets.py check SPEC.json OUTDIR [--input INPUT.json] [--seen SEEN.json] [--claims VERDICT.json] [--json]
   python3 -I launch_assets.py pack SPEC.json INPUT.json    the claim check's pack for the words on screen
@@ -34,6 +35,8 @@ from urllib.parse import urlparse
 GALLERY = (1270, 760)
 THUMB = (240, 240)
 STORY = (1080, 1920)
+COVER = (1280, 720)  # YouTube's thumbnail: Product Hunt's gallery shows it, small, until someone plays the film
+COVER_MAX_BYTES = 2_000_000  # YouTube refuses a larger one
 SOCIAL = {  # platform -> (width, height) of an image or carousel card
     "x": (1600, 900), "linkedin": (1080, 1350), "instagram": (1080, 1350), "threads": (1080, 1350),
     "facebook": (1080, 1350), "reddit": (1600, 900), "youtube-community": (1080, 1080),
@@ -527,6 +530,16 @@ def cmd_vertical(film, out):
     print(json.dumps(measure(out)))
 
 
+def cmd_cover(film, at, out):
+    """The frame of the film at `at` seconds, at the size of its cover (a 9:16 film keeps its own shape)."""
+    info = measure(film)
+    if not 0 <= at < (info.get("seconds") or 0):
+        fail(f"{film} is {info.get('seconds')} s long; --at {at:g} is outside it")
+    w, h = COVER if info["width"] > info["height"] else STORY
+    run_ffmpeg(["-ss", f"{at:.3f}", "-i", film, "-frames:v", "1", "-vf", f"scale={w}:{h}:flags=lanczos", "-q:v", "2", out])
+    print(json.dumps(measure(out)))
+
+
 # --------------------------------------------------------------------------------------------- gates
 
 def screen_words(spec):
@@ -794,6 +807,16 @@ def tallest(mask, w, h):
     return best
 
 
+def on_ground(raw, w, h):
+    """A small RGB picture's ground, its most common colour, and the height in rows of the tallest shape on it."""
+    px = list(zip(raw[0::3], raw[1::3], raw[2::3]))
+    bins = [(a >> 4, b >> 4, c >> 4) for a, b, c in px]
+    most = max(set(bins), key=bins.count)
+    same = [p for p, b in zip(px, bins) if b == most]
+    ground = tuple(sorted(p[k] for p in same)[len(same) // 2] for k in range(3))
+    return ground, tallest([max(abs(p[k] - ground[k]) for k in range(3)) > 28 for p in px], w, h)
+
+
 def frame_use(path):
     """How a film uses its frame, from FRAME_RATE small pictures a second: the grounds it moves through as [colour, start,
     seconds] (a ground is the frame's most common colour, held for half a second or more), and for each picture whether one
@@ -803,13 +826,8 @@ def frame_use(path):
                         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=600)
     size, runs, large = w * h * 3, [], []
     for i in range(len(r.stdout) // size):
-        raw = r.stdout[i * size:(i + 1) * size]
-        px = list(zip(raw[0::3], raw[1::3], raw[2::3]))
-        bins = [(a >> 4, b >> 4, c >> 4) for a, b, c in px]
-        most = max(set(bins), key=bins.count)
-        same = [p for p, b in zip(px, bins) if b == most]
-        ground = tuple(sorted(p[k] for p in same)[len(same) // 2] for k in range(3))
-        large.append(tallest([max(abs(p[k] - ground[k]) for k in range(3)) > 28 for p in px], w, h) >= h / 3)
+        ground, tall = on_ground(r.stdout[i * size:(i + 1) * size], w, h)
+        large.append(tall >= h / 3)
         if runs and max(abs(ground[k] - runs[-1][0][k]) for k in range(3)) < 40:
             runs[-1][2] += 1
         else:
@@ -916,6 +934,42 @@ def check_lines(g, spec):
                              "about what is seen to happen (\"Bread should rise.\"), not about what the product has")
 
 
+def small(path, w, h, at=0.0):
+    """One picture of a film, or an image, as w x h RGB bytes."""
+    seek = ["-ss", f"{at:.3f}"] if at else []  # ffmpeg gives nothing when it seeks in a still image, even to 0
+    r = subprocess.run([ffmpeg(), "-nostdin", "-v", "error", *seek, "-i", path, "-frames:v", "1", "-vf",
+                        f"scale={w}:{h}:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=60)
+    return r.stdout if len(r.stdout) == w * h * 3 else None
+
+
+def check_cover(g, spec, outdir, film):
+    """The cover is what a visitor sees in Product Hunt's gallery until they play the film. Left to YouTube it is any frame,
+    often one between two shots; left to habit it is the logo, which says nothing about the product."""
+    at, cover, start, beat = (spec.get("cover") or {}).get("at"), os.path.join(outdir, "cover.jpg"), 0.0, None
+    if not isinstance(at, (int, float)) or isinstance(at, bool):
+        g.F("seen", "cover", "`cover.at` is the second of the film its cover is taken from")
+        return
+    for b in spec.get("beats") or []:
+        if start <= at < start + float(b.get("seconds") or 0):
+            beat = b
+        start += float(b.get("seconds") or 0)
+    if beat is None or beat.get("job") not in ("product", "feature", "proof") or not str(beat.get("words") or "").strip():
+        g.F("seen", "cover", f"{at:g} s is {'outside the film' if beat is None else 'in a `%s` beat' % beat.get('job')}: take it from a "
+                             "`product`, `feature` or `proof` beat with words, where the product does what the line says")
+    if not os.path.exists(cover):
+        g.F("place", "cover.jpg", f"missing: run `cover film.mp4 cover.jpg --at {at:g}`")
+        return
+    check_size(g, "cover.jpg", measure(cover), COVER)
+    if os.path.getsize(cover) > COVER_MAX_BYTES:
+        g.F("place", "cover.jpg", "over 2 MB, which YouTube refuses")
+    w, h = 96, 54
+    shown, frame = small(cover, w, h), small(film, w, h, at)
+    if shown is None or frame is None or sum(abs(a - b) for a, b in zip(shown, frame)) / len(shown) > 8:
+        g.F("real", "cover.jpg", f"not the film's frame at {at:g} s: run `cover film.mp4 cover.jpg --at {at:g}` again")
+    elif on_ground(shown, w, h)[1] < h / 3:
+        g.F("seen", "cover.jpg", "nothing in it is a third of its height or more, and it is shown small: take a moment with one large thing")
+
+
 def gate_film(g, spec, outdir, shots, seen, brand=None):
     beats = spec.get("beats") or []
     if not beats:
@@ -962,6 +1016,7 @@ def gate_film(g, spec, outdir, shots, seen, brand=None):
             text = f.read().lower()
         if not any(w in text for w in ("music", "sound", "sfx", "audio")):
             g.F("honest", "CREDITS.md", "the film has sound, and the credits name none")
+    check_cover(g, spec, outdir, film)
     if not os.path.exists(vertical):
         g.F("place", "film-9x16.mp4", "missing: run `vertical film.mp4 film-9x16.mp4`")
     else:
@@ -1061,6 +1116,10 @@ def main():
     p.add_argument("seen")
     p.add_argument("files", nargs="+")
     p.add_argument("--used-in", required=True)
+    p = sub.add_parser("cover")
+    p.add_argument("film")
+    p.add_argument("out")
+    p.add_argument("--at", type=float, required=True)
     p = sub.add_parser("frame")
     p.add_argument("film")
     p.add_argument("--form", required=True, choices=FILM_FORMS)
@@ -1075,6 +1134,8 @@ def main():
         cmd_assemble(a.spec, a.out)
     elif a.cmd == "vertical":
         cmd_vertical(a.film, a.out)
+    elif a.cmd == "cover":
+        cmd_cover(a.film, a.at, a.out)
     elif a.cmd == "measure":
         print(json.dumps([measure(f) for f in a.files], indent=1))
     elif a.cmd == "check":

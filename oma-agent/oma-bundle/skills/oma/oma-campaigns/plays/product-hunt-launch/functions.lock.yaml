@@ -10,7 +10,7 @@ functions:
   launch-email: 1       # contract 6; opted-in lists only
   product-capture: 1    # contract 7, launch_assets.py
   ph-gallery: 2
-  launch-film: 20       # the owner asked for a film of its own for every product, and set the bar: one large thing at a time, words that say what is seen, an object that makes things happen, a new ground where the story turns; no judge or score in a run
+  launch-film: 21       # the owner asked for a film of its own for every product, and set the bar: one large thing at a time, words that say what is seen, an object that makes things happen, a new ground where the story turns; no judge or score in a run
   launch-plan: 2        # plan.py, ready.py; v2: planning again keeps the launch day already chosen
   launch-desk: 1        # desk.py, recap.py
 programs:

@@ -1,16 +1,16 @@
 ---
 name: launch-film
-version: 20
+version: 21
 contract: 7
 description: >-
-  Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with a 9:16 cut and CREDITS.md) whose form,
+  Makes a Product Hunt launch film (40 to 75 seconds, 1920 x 1080, with its cover, a 9:16 cut and CREDITS.md) whose form,
   look and idea come from this product and this brand: chosen by references/forms.md, built with cinetic's Remotion
   kit on this function's stage, and checked by programs for the files, the facts and the credits. Returns the spec
   and the files, or missing inputs. It does not upload or show the roadmap as shipped.
 humanize: false
 ---
 
-# Launch film (v20)
+# Launch film (v21)
 
 Read `references/contract-7.md` (the input, the spec, the programs, the gates), then `references/forms.md` (what launch
 films really do, the six forms, and how to choose). Product Hunt plays the film first in the gallery, small and on mute.
@@ -36,6 +36,7 @@ white card, a numbered feature, the next headline, the next card.
 | `beats[].words` | The words on screen, from the named items; read by the claim check. The first come by 3 s; never a list in one line |
 | `beats[].verb` | The word in `words` that the picture does in that second ("rise", "fills", "ships"), a new one each time; on half of the `product`, `feature` and `proof` beats or more |
 | `beats[].seconds` | All beats together: 40 to 75 seconds |
+| `cover` | `{"at": <second>}`: the moment that sells the film as a still picture, in a `product`, `feature` or `proof` beat |
 | `music` | `{"source", "license"}` from cinetic's licensed shortlist, or `{"source": "none"}` |
 
 ## Steps
@@ -90,11 +91,17 @@ white card, a numbered feature, the next headline, the next card.
    one ground holds too long: rebuild those beats, don't trim them. Then `frames.mjs check`, `motion` and `joins` (cinetic):
    fix what they measure. A cut on the beat shows up there as a "pop" and a wall as "crowded"; those are fine.
    These are measurements, not a score: this function has no judge and no score, and skips cinetic's scoring.
-6. **Render** the master with `frames.mjs final` (picture and sound in one pass, loudness set) and publish it with its stills
-   as the `launch-film` preview.
-7. **Finish**: the final as `OUT/film.mp4`, the credits as `OUT/CREDITS.md` (music, sound, logos, pictures, with their
-   licences), and the vertical cut: `python3 -I scripts/launch_assets.py vertical OUT/film.mp4 OUT/film-9x16.mp4`.
-8. **Gates**, then the claim check on the words.
+6. **Render** the master with `frames.mjs final` (picture and sound in one pass, loudness set).
+7. **Finish** in `OUT`:
+   - `film.mp4`, the final, and `CREDITS.md` (music, sound, logos, pictures, with their licences). Copy a credit the licence asks
+     for word for word, with the licence's link: it goes in the film's description on YouTube.
+   - `cover.jpg`: `python3 -I scripts/launch_assets.py cover OUT/film.mp4 OUT/cover.jpg --at <cover.at>`. Product Hunt's gallery
+     shows it, small, until someone plays the film. Look at it 320 px wide: the whole line stands there, not half written; one large
+     thing does what the line says; nothing is caught between two shots. Not the opening, and not the logo at the end.
+   - `film-9x16.mp4`, the vertical cut: `python3 -I scripts/launch_assets.py vertical OUT/film.mp4 OUT/film-9x16.mp4`, and its own
+     cover, the same moment: `cover OUT/film-9x16.mp4 OUT/cover-9x16.jpg --at <cover.at>`.
+8. **Gates**, then the claim check on the words. Then publish `OUT` with the film's stills as the `launch-film` preview, the four
+   files beside each other: the YouTube upload takes the film, its cover and its credits from there.
 
 ## Rules every film keeps, whatever its form
 
@@ -118,7 +125,7 @@ Paths are relative to this skill's folder.
 - `python3 -I scripts/launch_assets.py check SPEC.json OUT --input INPUT.json --seen <saves>/assets-seen.json`. It fails
   a film without its `direction`, one in colours that are not the brand's, one whose object does not open, run through and
   close it, one that is not 1920 x 1080 H.264 or is outside 40 to 75 seconds, without `CREDITS.md`, with sound the credits
-  don't name, without the 9:16 cut, with a product beat that shows no capture, with the product later than 6 s, or without a
+  don't name, without its cover or the 9:16 cut, with a product beat that shows no capture, with the product later than 6 s, or without a
   4 s `cta` end.
 - Claim check: `pack SPEC.json INPUT.json > PACK.json`, a fresh agent with `references/claim-check.md`, then `check` with
   `--claims VERDICT.json`.

@@ -185,15 +185,45 @@ def test_film_gates_need_size_length_credits_and_the_vertical_cut(tmp_path):
                    (3, "the owner's name", "#FFFFFF", "lands on the owner", "It lands with its owner", "lands"),
                    (4, "the release", "#0B1020", "stamps the release", "And on Friday, it ships", "ships"))),
              {"n": 5, "job": "cta", "ground": "#3B5BDB", "words": "tidewell.app", "seconds": 4, "carries": "becomes the logo"}]
-    spec = _spec(tmp_path, "f", function="launch-film", beats=beats, direction=DIRECTION)
+    spec = _spec(tmp_path, "f", function="launch-film", beats=beats, direction=DIRECTION, cover={"at": 20})
     fails = "\n".join(_check(spec, out)["fails"])
-    assert "CREDITS.md" in fails and "film-9x16.mp4" in fails
+    assert "CREDITS.md" in fails and "film-9x16.mp4" in fails and "cover.jpg: missing" in fails
     (out / "CREDITS.md").write_text("# Credits\nNo music or sound.\n")
     assert _run(TOOL, "vertical", out / "film.mp4", out / "film-9x16.mp4").returncode == 0
+    assert _run(TOOL, "cover", out / "film.mp4", out / "cover.jpg", "--at", 20).returncode == 0
     verdict = _check(spec, out)
     assert verdict["pass"], verdict["fails"]
     no_product = _spec(tmp_path, "f2", function="launch-film", beats=beats[:1])
     assert "never shows the product working" in "\n".join(_check(no_product, out)["fails"])
+
+
+@needs_ffmpeg
+def test_the_cover_is_a_moment_of_the_film_that_reads_small(tmp_path):
+    """Product Hunt's gallery shows a film's YouTube picture until someone plays it, and YouTube left alone picks any frame. So
+    the film brings its own: one of its frames, from a beat where the product does something, with one large thing in it."""
+    tool = runpy.run_path(str(TOOL))
+    film, cover = tmp_path / "film.mp4", tmp_path / "cover.jpg"
+    _film(film, ("white", 10, 500, 600), ("0x3B5BDB", 10, 90, 90), ("0xDCE8D0", 10, 500, 600))
+    beats = [{"job": "problem", "words": "Decisions get lost", "seconds": 4},
+             {"job": "product", "words": "Each decision becomes a Linear issue", "seconds": 22},
+             {"job": "cta", "words": "tidewell.app", "seconds": 4}]
+
+    def faults(at, taken_at=None):
+        gates = tool["Gates"]()
+        cover.unlink(missing_ok=True)
+        if taken_at is not None:
+            made = _run(TOOL, "cover", film, cover, "--at", taken_at)
+            assert made.returncode == 0 and json.loads(made.stdout)["width"] == 1280, made.stderr
+        tool["check_cover"](gates, {"beats": beats, "cover": {"at": at}}, str(tmp_path), str(film))
+        return "\n".join(gates.fails)
+
+    assert faults(24, 24) == ""
+    assert "`cover.at` is the second of the film" in faults(None)
+    assert "missing: run `cover film.mp4 cover.jpg --at 24`" in faults(24)
+    assert "in a `problem` beat" in faults(2, 2) and "in a `cta` beat" in faults(28, 28)
+    assert "nothing in it is a third of its height" in faults(15, 15)
+    assert "not the film's frame at 24 s" in faults(24, 8)  # rendered again after the cover was taken
+    assert _run(TOOL, "cover", film, cover, "--at", 31).returncode != 0
 
 
 @needs_ffmpeg
