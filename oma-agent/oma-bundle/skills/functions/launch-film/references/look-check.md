@@ -1,63 +1,38 @@
-# Tuning rubric (testing only)
+# Look check (testing only)
 
-Not part of a campaign run: the launch film is never judged or scored when OMA makes it. This rubric is for tuning
-the generation in test runs. A tester looks at a finished film, scores it, and turns each lost point into a change in
-the generation rules (SKILL.md, `references/structure.md`, cinetic), until films score 20 of 20 the first time.
+Not part of a campaign run: OMA never judges or scores a launch film while it makes one. This page is for the people who
+tune the function. Look at a finished film with it, and turn each fault into a change in the function (SKILL.md,
+`references/forms.md`, the stage's checks), never into a fix of the one film.
 
-Look at the film the way a viewer sees it in the Product Hunt gallery on a phone, and as the motion designer of a
-Linear or Raycast launch film would. Judge what is on screen, not what was meant: one full-size still (1920 x 1080) of
-every beat at its settled moment, every join image, and the end card.
+Watch it twice, once small and on mute (as Product Hunt shows it), once full size with sound. Then look at one full-size
+still of every scene at rest, and at every join.
 
-## The checks
-
-Answer each with `true` only when every still passes it. For each `false`, name the still and what you saw.
+## Is it this product's film?
 
 | Check | Passes when |
 |---|---|
-| `readable` | Every word on screen reads at phone size: the product component fills at least half the frame's width, and its smallest text (labels, captions and footnotes included) is about 28 px tall or more at 1080 p. A whole page or page section in a window fails, however sharp: push in to the one component. |
-| `one_thing` | Each beat has one subject: one component or one statement. A whole app screen with many panels fails. Two beats in a row never share the same framing. |
-| `no_wrap` | No label, button, chip or heading breaks inside a word ("Detail s", "Compar e") or runs out of its box. |
-| `no_ghost` | Nothing faint, blurred or half-transparent sits behind the subject: no washed-out full screenshot, no ghost photo. Depth comes from light, shadow and focus on a designed ground. |
-| `brand` | The ground and accents are the brand's own colours with contrast (its main colour, a deep tone of it, or a clean light ground with the colour as a strong accent), the type is the brand's typeface from its design system, and the end card shows the mark with the wordmark. A pale grey wash with the colour only in the address fails. |
-| `product_early` | The product, large enough to read, is on screen by 6 seconds. Opening on the promise as one line alone is fine; a logo sting longer than 2 seconds is not. |
-| `story` | The film builds to what the product does for the viewer: the last 10 seconds before the end card show the payoff at its best, not limits, pricing questions or an FAQ. |
-| `end_card` | The address and the offer land with the mark and wordmark (not after them) and all of it holds, large, for 4 seconds or more. |
-| `clean` | No headline covered by the product, even partly, once a move has settled; no cut text, overlap, overprint or clipped digit; no blank or half-drawn frame while content swaps (keep the outgoing or incoming content sharp on the switch frame); no empty tile waiting to become something; no settled component touching or running past the frame's edge (keep 120 px of margin; only a moving camera may carry one across it). |
+| `own_form` | The form suits what the product does. It is not a tour: no run of three or more scenes of one line and one interface card |
+| `swap` | With a rival's name and logo on it, the film would make no sense |
+| `idea` | One object opens it, changes and closes it, and you can name it after one viewing |
+| `brand` | A frame from the middle, with no logo in it, still belongs to this brand: its grounds, type, corners, way of moving |
+| `unlike` | Beside the last films the function made, and the worked films, it looks like none of them |
 
-## Craft that separates a launch film from a slideshow
+## Is it well made?
 
-Not checks, but score them on the rubric (`references/structure.md` is the shape they come from):
-- **Statement, then the product doing it:** each feature is a short statement (alone, or beside the product in its
-  own half), the one component at work, then its result. A statement laid over the product, or a product beat that
-  only zooms a still, scores low.
-- **Pace:** a statement holds 2 to 3 seconds, the product at work 5 to 10 seconds of continuous action, a result 2
-  to 4 seconds. Faster cuts are for the range montage near the end, not for a feature you want understood.
-- **Vary the joins:** the same transition at most twice in a film. Carry the subject across a join (the component
-  grows into the next one, a hard cut on a music beat, the result becoming the next ground) rather than repeating
-  one move.
-- **Show a result big once:** at least one moment where the product's key output (the score, the finished item, the
-  winning variant) fills the frame, with its main number or word 120 px or more.
-- **Grounds from the brand's palette:** the brand's colour as the main ground, at most two others from its palette,
-  changed only between sections with a wipe or a cut on the beat.
+| Check | Passes when |
+|---|---|
+| `told` | A stranger can say what it is, who it is for, four things it does and what it costs |
+| `readable` | Every word reads in a player 640 px wide: interface text about 30 px or more at 1080 p, statements 90 px or more |
+| `clean` | Nothing cut, overlapping, overprinted or empty; no words on a busy picture; no ghost of the last scene |
+| `sharp` | No capture or picture shown larger than its pixels |
+| `alive` | No dead second; the grounds and the scale change; there is one loud moment |
+| `real` | Every name, sum and screen could be a real customer's |
+| `sound` | Two or three clear sounds a second at most, each on something seen; the music suits the brand |
+| `ending` | The mark, name, address and offer land together and hold 4 to 6 seconds |
 
-## The score
-
-Look at the beats at full size (or at least a 640 px still): on a contact sheet every component looks smaller than it
-is, so measure text there, not on the sheet.
-Score cinetic's 20-point rubric (`references/taste.md` in `cinetic`, section 4) from the same stills, reading its pace
-item as above; a statement alone on the ground is this film's structure, not an empty frame. A `false` check is a
-bug: the score is 14 at most while any check is `false`.
+The owner's eye is the score. When this page and the owner disagree, the owner is right, and this page changes.
 
 ## The tester's record
 
-Keep this with the test run's notes (never in the spec):
-
-```json
-{"checks": {"readable": true, "one_thing": true, "no_wrap": true, "no_ghost": true, "brand": true,
-            "product_early": true, "story": true, "end_card": true, "clean": true},
- "score": 18,
- "fixes": ["f260: 'Details' and 'Compare' break mid-word; widen the buttons or shorten the labels"]}
-```
-
-`fixes` lists every problem seen, most visible first, each with the still it is in, and the generation rule that
-would have prevented it.
+Kept with the test run's notes, never in the spec: which checks failed, the frame, what was seen, and the rule in the
+function that would have prevented it.
