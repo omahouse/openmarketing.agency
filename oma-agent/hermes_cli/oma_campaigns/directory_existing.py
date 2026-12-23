@@ -28,7 +28,7 @@ from uuid import uuid4
 from tools.skill_usage import skill_file_lock
 
 from . import directory_ledger as ledger
-from .directory_catalog import get_directory, social_sign_in_only
+from .directory_catalog import directory_names, get_directory, social_sign_in_only
 from .directory_provider import DirectoryProviderError
 from .directory_routes import DIRECTORY_ROUTES
 from .source import _member, read_mapping
@@ -302,13 +302,19 @@ def check(home: Path, campaign_id: str, directory_ids: list[str], *, inbox: str 
     return results
 
 
+def _saved(home: Path, campaign_id: str, directory_id: str) -> list[dict]:
+    """The directory's records under every ID it goes by, so a draft under one is checked against the other."""
+    try:
+        records = load(home, campaign_id)
+    except ExistingListingError:
+        return []
+    return [records[name] for name in directory_names(directory_id) if name in records]
+
+
 def skipped(home: Path, campaign_id: str, directory_id: str) -> dict | None:
     """The saved record when OMA does not list on this directory, else None."""
-    try:
-        entry = load(home, campaign_id).get(directory_id)
-    except ExistingListingError:
-        return None
-    return entry if entry and entry.get("skipped") and not entry.get("listed") else None
+    return next((entry for entry in _saved(home, campaign_id, directory_id)
+                 if entry.get("skipped") and not entry.get("listed")), None)
 
 
 def sync_submitted(home: Path, campaign_id: str) -> list[dict]:
@@ -330,8 +336,4 @@ def sync_submitted(home: Path, campaign_id: str) -> list[dict]:
 
 def already_listed(home: Path, campaign_id: str, directory_id: str) -> dict | None:
     """The saved record when this directory already lists the product, else None."""
-    try:
-        entry = load(home, campaign_id).get(directory_id)
-    except ExistingListingError:
-        return None
-    return entry if entry and entry.get("listed") else None
+    return next((entry for entry in _saved(home, campaign_id, directory_id) if entry.get("listed")), None)

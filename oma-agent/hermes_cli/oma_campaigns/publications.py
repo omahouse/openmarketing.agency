@@ -22,7 +22,7 @@ from hermes_constants import get_hermes_home
 from hermes_cli import kanban_db
 from hermes_cli.kanban_db_connect import connect_closing, write_txn
 from hermes_cli.oma_campaigns import account_choice, directory_ledger, platform_rules, product_analytics, reply_targets
-from hermes_cli.oma_campaigns.directory_catalog import get_directory, has_captcha
+from hermes_cli.oma_campaigns.directory_catalog import directory_names, get_directory, has_captcha
 from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
 from hermes_cli.oma_campaigns.launch_catalog import (
     LAUNCH_KIND, LISTING_KIND, SUBMISSION_KINDS, browser_launch, get_launch,
@@ -295,8 +295,10 @@ def _person_step(row: sqlite3.Row) -> dict | None:
 
 
 def _directory_terms(draft: dict) -> str:
-    route = DIRECTORY_ROUTES.get(draft.get("platform")) if draft.get("kind") in SUBMISSION_KINDS else None
-    return route.review_terms_url if route else ""
+    """The terms a person accepts for this directory, whichever of its routes the draft takes."""
+    names = directory_names(draft.get("platform")) if draft.get("kind") in SUBMISSION_KINDS else ()
+    routes = (DIRECTORY_ROUTES.get(name) for name in names)
+    return next((route.review_terms_url for route in routes if route and route.review_terms_url), "")
 
 
 def person_delivery(draft: dict) -> bool:
@@ -878,17 +880,8 @@ def save_publication(home: Path, campaign_id: str, agent_id: str, draft: dict, *
         raise PublicationError(422, _NO_DESTINATION)
     from .media import check_draft_media  # media imports this module, so it is resolved at call time
     check_draft_media(home, campaign_id, draft, publication_id=publication_id)
-    if publication_id is None and draft["kind"] == "directory-listing":
-        from .directory_existing import SKIP_REASONS, already_listed, skipped
-
-        if existing := already_listed(home, campaign_id, draft["platform"]):
-            where = f" ({existing['url']})" if existing.get("url") else ""
-            raise PublicationError(409, f"The product is already listed on {existing['name']}{where}. Don't draft it: "
-                                        "it waits in the update queue until every new listing is done.")
-        if passed := skipped(home, campaign_id, draft["platform"]):
-            later = (" Paid listings wait for one question once every free listing is done."
-                     if passed["skipped"] == "paid" else "")
-            raise PublicationError(409, f"OMA skips {passed['name']}: {SKIP_REASONS[passed['skipped']]}.{later}")
+    if publication_id is None and draft["kind"] == LISTING_KIND:
+        _check_new_listing(home, campaign_id, config, draft["platform"])
     if publication_id is None and draft["kind"] == LAUNCH_KIND:
         _check_new_launch(directory, draft["platform"])
     if draft["kind"] == LAUNCH_KIND and draft["platform"] == "product-hunt":
@@ -1298,6 +1291,26 @@ def _edited_draft(row: sqlite3.Row, revision: int, text: str, title: str | None)
 def _routed_listing(draft: dict) -> bool:
     """Listings and launches with a dedicated adapter run through directory-submit; the rest use the browser."""
     return draft.get("kind") in SUBMISSION_KINDS and draft.get("platform") in DIRECTORY_ROUTES
+
+
+def _check_new_listing(home: Path, campaign_id: str, config: dict, platform: str) -> None:
+    """A new listing goes only to a directory that doesn't list the product yet, that OMA doesn't skip, and that the
+    campaign can reach by the route the draft names."""
+    from .directory_existing import SKIP_REASONS, already_listed, skipped
+
+    if existing := already_listed(home, campaign_id, platform):
+        where = f" ({existing['url']})" if existing.get("url") else ""
+        raise PublicationError(409, f"The product is already listed on {existing['name']}{where}. Don't draft it: "
+                                    "it waits in the update queue until every new listing is done.")
+    if passed := skipped(home, campaign_id, platform):
+        later = (" Paid listings wait for one question once every free listing is done."
+                 if passed["skipped"] == "paid" else "")
+        raise PublicationError(409, f"OMA skips {passed['name']}: {SKIP_REASONS[passed['skipped']]}.{later}")
+    if platform in DIRECTORY_ROUTES:
+        from .directory_listings import route_problem  # directory_listings imports this module
+
+        if problem := route_problem(config, platform):
+            raise PublicationError(409, problem)
 
 
 def _check_new_launch(directory: Path, platform: str) -> None:

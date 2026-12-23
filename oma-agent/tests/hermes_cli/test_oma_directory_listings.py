@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 import json
+import re
 from threading import Barrier, BrokenBarrierError
 
 import pytest
@@ -266,6 +267,47 @@ def test_disconnect_after_reservation_prevents_delivery(directory_campaign):
     with pytest.raises(ValueError, match="Connect and sync"):
         _tick(home, provider, 100)
     assert not provider.submissions
+
+
+def test_a_direct_route_without_gmail_goes_through_the_browser_before_the_owner_approves(directory_campaign):
+    """The play accepts an IMAP inbox, but a direct route works only with Gmail through Composio. The writer hears it
+    at save, with the ID that sends the same directory through the browser, not the owner after their approval."""
+    from hermes_cli.oma_campaigns.directory_routes import DIRECTORY_ROUTES
+    from hermes_cli.oma_campaigns.directory_web import web_directory
+    from hermes_cli.oma_campaigns.launch_catalog import is_launch
+
+    home, path = directory_campaign
+    routes = [route for route in DIRECTORY_ROUTES if not is_launch(route)]
+    connected = read_mapping(path)
+    atomic_config_replace(path, {**connected, "mode": "yolo",
+                                 "integration_connections": {"toolfound-mcp": None, "gmail": None}})
+    with pytest.raises(publications.PublicationError, match="platform curlship-com"):
+        publications.save_publication(home, "demo", AUTHOR, {
+            **DRAFT, "platform": "curlship", "content": {"title": "Demo", "text": '{"tagline":"Approved tagline"}'}})
+    assert publications.save_publication(home, "demo", AUTHOR, {**DRAFT, "platform": "curlship-com"})["status"] == "approved"
+    # A directory with terms to accept waits for a person on this route too.
+    terms = publications.save_publication(home, "demo", AUTHOR, {**DRAFT, "platform": "shapelessai-com"})
+    assert terms["status"] == "pending_approval" and terms["directory_terms_url"].startswith("https://shapelessai.com/")
+    # Each route's message names a way that works: a browser ID, or leaving the directory out.
+    for route in routes:
+        assert directory_listings.route_problem(connected, route) is None
+        problem = directory_listings.route_problem(read_mapping(path), route)
+        browser = re.search(r"with platform ([a-z0-9-]+):", problem)
+        assert web_directory(browser[1]) if browser else f"directory-existing skip {route} --reason not_a_fit" in problem
+
+
+def test_a_record_under_either_name_of_a_directory_stops_a_second_draft(directory_campaign):
+    from hermes_cli.oma_campaigns import directory_existing
+
+    home, _ = directory_campaign
+    copy = {"title": "Demo", "text": '{"tagline":"Approved tagline"}'}
+    directory_existing.record(home, "demo", "curlship", listed=True, url="https://curlship.com/l/7")
+    with pytest.raises(publications.PublicationError, match="already listed on CurlShip"):
+        publications.save_publication(home, "demo", AUTHOR, {**DRAFT, "platform": "curlship-com"})
+    directory_existing.record(home, "demo", "curlship", listed=False)
+    directory_existing.skip(home, "demo", "curlship-com", "paid")
+    with pytest.raises(publications.PublicationError, match="OMA skips CurlShip"):
+        publications.save_publication(home, "demo", AUTHOR, {**DRAFT, "platform": "curlship", "content": copy})
 
 
 def test_listing_requires_domain_mailbox_and_exact_host(directory_campaign):
