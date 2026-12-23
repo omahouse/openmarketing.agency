@@ -10,6 +10,7 @@ import { HermesChat } from "@/components/hermes-chat";
 import { ChatSkeleton } from "@/components/skeleton-parts";
 import { findPreview } from "@/lib/server/previews";
 import { loadChannelSettings } from "@/lib/server/channels";
+import { onboardingUnderway } from "@/lib/server/first-session";
 
 /** The asset a new chat edits, from `?chat=new&asset=<campaign>/<name>/<version>`. */
 async function assetContext(asset: unknown) {
@@ -49,14 +50,17 @@ async function LoadConversation({ searchParams, campaignParams, thread }: Props)
   const query = await searchParams;
   const campaignId = campaignParams ? workspaceId.safeParse((await campaignParams).id).data : undefined;
   const chat = query?.chat ?? (await thread) ?? (!campaignParams && query?.setup === "1" ? "setup" : undefined);
-  const [status, history, asset, channels] = await Promise.all([
+  const [status, history, asset, channels, onboarding] = await Promise.all([
     agentStatus("default"),
     loadChatHistory(user.id, campaignId, chat),
     chat === "new" ? assetContext(query?.asset) : undefined,
     // The workspace chat offers to set up a messaging channel for pings until one is connected.
     campaignId ? undefined : loadChannelSettings().catch(() => undefined),
+    // The offer moves to catch the eye only while onboarding runs; when that can't be read, it stands still.
+    campaignId ? false : onboardingUnderway(user.id).catch(() => false),
   ]);
   const notifyChannels = channels ? !Object.values(channels.connections).some((connection) => connection?.configured && !connection.disabled) : false;
   return <HermesChat key={(history.active?.id ?? "new") + (asset ? ":" + String(query?.asset) : "")} status={status}
-    history={history} campaignId={campaignId} asset={history.active ? undefined : asset} notifyChannels={notifyChannels} />;
+    history={history} campaignId={campaignId} asset={history.active ? undefined : asset} notifyChannels={notifyChannels}
+    onboarding={onboarding} />;
 }
