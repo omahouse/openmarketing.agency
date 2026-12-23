@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 
-import { assetLabel, brandAssetCards } from "@/components/brand-assets";
+import { assetLabel, brandAssetCards, forDark } from "@/components/brand-assets";
 import { BrandSkeleton } from "../brand-skeleton";
 import { fileSize, maxAttachmentBytes } from "@/lib/chat-attachments";
 import { listUploads } from "@/lib/server/uploads";
@@ -29,9 +29,6 @@ function fileType(name: string) {
 function fileLabel(path: string) {
   return assetLabel((path.split("/").at(-1) ?? path).replace(/\.[a-z0-9]{1,8}$/i, ""));
 }
-
-/** A white or reversed logo is drawn for a dark background, so its preview gets one. */
-const forDark = /\bwhite\b|\breversed?\b|\binverse\b|\bknockout\b/i;
 
 export default function BrandAssetsPage() {
   return <Suspense fallback={<BrandSkeleton tab="assets" label="Loading the brand’s assets…" />}><Assets /></Suspense>;

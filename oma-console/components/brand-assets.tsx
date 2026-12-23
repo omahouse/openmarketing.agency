@@ -1,4 +1,4 @@
-import type { BrandAsset, SavedBrand } from "@/lib/server/agent-workspace";
+import type { AgentWorkspace, BrandAsset, SavedBrand } from "@/lib/server/agent-workspace";
 
 export type AssetCard = Pick<BrandAsset, "file" | "label" | "sourceUrl"> & {
   key: string; url?: string; download?: string; kind?: "image" | "font";
@@ -8,6 +8,9 @@ export function assetLabel(name: string) {
   const words = name.replaceAll(/[_-]/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** A white or reversed logo is drawn for a dark background. */
+export const forDark = /\bwhite\b|\breversed?\b|\binverse\b|\bknockout\b/i;
 
 /** A category's saved files as cards, with preview and download addresses. */
 export function brandAssetCards(brand: SavedBrand, category: BrandAsset["category"]): AssetCard[] {
@@ -25,4 +28,25 @@ export function brandAssetCards(brand: SavedBrand, category: BrandAsset["categor
     return { ...asset, key: JSON.stringify([asset.id, asset.label, asset.sourceUrl]), url, download: url + "?download=1",
       kind: asset.mediaType.startsWith("image/") ? "image" : asset.mediaType.startsWith("font/") ? "font" : undefined };
   });
+}
+
+/** The brand's own mark for a small square tile (a listing's logo): its icon first, then its logo, never one drawn for
+ * a dark background. Undefined when the brand has neither as a picture. */
+export function brandMark(brand: SavedBrand): string | undefined {
+  for (const category of ["icons", "logos"] as const) {
+    const card = brandAssetCards(brand, category).find(({ url, kind, label, file }) => url && kind === "image" && !forDark.test(`${label} ${file}`));
+    if (card) return card.url;
+  }
+}
+
+/** Each campaign's brand mark, by campaign id, for the previews of its drafts. */
+export function campaignBrandMarks(records: Pick<AgentWorkspace, "campaigns" | "playbooks" | "brands">): Record<string, string> {
+  const marks: Record<string, string> = {};
+  for (const campaign of records.campaigns) {
+    const brandId = records.playbooks.find((playbook) => playbook.id === campaign.playbookId)?.brandId;
+    const brand = records.brands.find((candidate) => candidate.id === brandId);
+    const mark = brand && brandMark(brand);
+    if (mark) marks[campaign.id] = mark;
+  }
+  return marks;
 }

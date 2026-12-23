@@ -11,6 +11,8 @@ import { CampaignDetail } from "@/components/campaign-detail";
 import { CampaignInstructions } from "@/components/campaign-instructions";
 import { CampaignAssets } from "@/components/campaign-assets";
 import { CampaignOverviewPanel } from "@/components/campaign-overview";
+import { campaignBrandMarks } from "@/components/brand-assets";
+import { BrandMarks } from "@/components/brand-mark";
 import { CampaignAgentsPanel } from "@/components/campaign-agents";
 import { CampaignPlan } from "@/components/campaign-plan";
 import type { ConversationParams } from "@/app/(console)/@conversation/conversation";
@@ -129,7 +131,7 @@ async function Detail({ params, searchParams }: Props) {
             : saved.mode === "control" ? "Scheduled work is on hold in Control mode."
               : saved.lifecycleState === "paused" ? "Scheduled work stays paused until the campaign resumes." : undefined,
         }} />}
-      dashboard={<CampaignOverviewPanel campaignId={saved.id} publications={published.items} publicationsError={published.error}
+      dashboard={<BrandMarks marks={campaignBrandMarks(records)} campaign={saved.id}><CampaignOverviewPanel campaignId={saved.id} publications={published.items} publicationsError={published.error}
         running={running} approves={saved.mode !== "yolo"}
         missingTools={tools ? unconnectedTools(tools).map(({ id: tool, name }) => ({ id: tool, name })) : []}
         connectHref={started ? campaignPath(saved.id, "tools") : `/campaigns/${saved.id}/connect`}
@@ -139,7 +141,7 @@ async function Detail({ params, searchParams }: Props) {
         blockers={blockers} taskCounts={kanban} campaignName={saved.name}
         look={{ word: campaignWord(saved.name, saved.description), tone }}
         team={{ lead: saved.orchestrator,
-          ids: [...agents.filter((agent) => agent === saved.orchestrator), ...agents.filter((agent) => agent !== saved.orchestrator)] }} />}
+          ids: [...agents.filter((agent) => agent === saved.orchestrator), ...agents.filter((agent) => agent !== saved.orchestrator)] }} /></BrandMarks>}
       agentNames={agentNames}
       // Kept mounted across saves, undos and applies, so the history's open versions and its notice survive the refresh.
       instructions={instructions && <CampaignInstructions key={instructions.saved ? "saved" : "error"}

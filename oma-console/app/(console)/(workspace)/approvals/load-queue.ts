@@ -3,6 +3,7 @@
  * older page or one exact publication of the chosen campaign.
  */
 
+import { campaignBrandMarks } from "@/components/brand-assets";
 import { listCampaignPublications, readCampaignPublication, type CampaignPublicationGroup } from "@/lib/server/agent-publications";
 import { loadAgentWorkspace, WorkspaceRequestError } from "@/lib/server/agent-workspace";
 import { readBlockedTasks } from "@/lib/server/blocked-tasks";
@@ -39,5 +40,7 @@ export async function loadApprovalQueue({ campaign, before, publication }: {
     : missing ? "This approval link doesn’t match a publication in the campaign anymore." : undefined;
   // A blocked sign-in check shows the form to save another account, so the queue needs each campaign's product.
   const appLogins = Object.fromEntries(campaigns.flatMap(({ id, appLogin }) => appLogin ? [[id, appLogin]] : []));
-  return { groups, blocked: await blocked, appLogins, error: error ?? notFound };
+  // A listing's preview shows its brand's logo.
+  const marks = records ? campaignBrandMarks(records) : {};
+  return { groups, blocked: await blocked, appLogins, marks, error: error ?? notFound };
 }

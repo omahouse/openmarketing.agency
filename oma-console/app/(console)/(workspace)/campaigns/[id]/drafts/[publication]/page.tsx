@@ -6,6 +6,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
 import { DraftEditor } from "@/components/draft-editor";
+import { campaignBrandMarks } from "@/components/brand-assets";
+import { BrandMarks } from "@/components/brand-mark";
 import { roleLabel } from "@/components/design-system";
 import { agentDisplayName, agentRole } from "@/lib/agent-name";
 import { campaignPath } from "@/lib/console-links";
@@ -54,9 +56,11 @@ async function Editor({ params, searchParams }: Props) {
   const agent = records.agents.find((candidate) => candidate.id === writer);
   const name = writer === saved.orchestrator ? "Team lead" : agentDisplayName(agent ?? { id: writer, name: writer });
   // Keyed by the draft alone: a new revision keeps the editor open and puts the new words in place.
-  return <DraftEditor key={item.id} campaign={{ id, name: saved.name }} item={item}
-    from={from === "approvals" ? "approvals" : "overview"} hashtags={campaignHashtags(others, item)}
-    author={{ name, role: writer === saved.orchestrator ? "lead" : roleLabel(agentRole(writer)) }} />;
+  return <BrandMarks marks={campaignBrandMarks(records)} campaign={id}>
+    <DraftEditor key={item.id} campaign={{ id, name: saved.name }} item={item}
+      from={from === "approvals" ? "approvals" : "overview"} hashtags={campaignHashtags(others, item)}
+      author={{ name, role: writer === saved.orchestrator ? "lead" : roleLabel(agentRole(writer)) }} />
+  </BrandMarks>;
 }
 
 function Unavailable({ campaignId, problem }: { campaignId: string; problem?: string }) {
