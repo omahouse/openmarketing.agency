@@ -290,6 +290,15 @@ export async function updateCampaignPublicationAction(
       await finishCampaignPersonStep(campaignId, publicationId, { revision: reviewed.revision, approver: user.id });
       return { message: "Thanks. The publisher is carrying on." };
     }
+    // A profile change the owner made themselves: one still waiting is approved first, then both count as done.
+    if (operation === "profile-done") {
+      if (reviewed.status === "pending_approval") {
+        await approveCampaignPublication(campaignId, publicationId, { revision: reviewed.revision,
+          schedule_version: reviewed.schedule_version || undefined, approver: user.id });
+      }
+      await markCampaignPublicationPosted(campaignId, publicationId, { revision: reviewed.revision, approver: user.id });
+      return { message: "Marked as done. OMA checks the profile afterwards." };
+    }
     if (operation === "delete") {
       const reason = form.get("reason");
       await deleteCampaignPublication(campaignId, publicationId, { revision: reviewed.revision, approver: user.id,
