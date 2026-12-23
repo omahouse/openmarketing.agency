@@ -801,7 +801,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: null
+  example: product-social
 - id: 80
   name: Story series
   what: A multi-part story that brings viewers back for the next part.
@@ -839,7 +839,7 @@ ideas:
   for:
   - All
   section: TikTok
-  example: null
+  example: product-social
 - id: 84
   name: Satisfying product demos
   what: Faceless close-ups, ASMR and "how it's made" clips.

@@ -101,9 +101,9 @@ plays:
     api_posts_only: []
     path: plays/product-hunt-launch/play.yaml
   - id: product-social
-    version: 2
-    name: Product Social on Instagram and YouTube
-    summary: For a brand that sells a physical product, make Reels, Shorts, 16:9 YouTube videos, carousels and single images from the brand's own product photos. Every video starts from a finished script, moves, has licensed music and passes a check before it is saved for approval. Answer the comments, send orders, sizing and refunds to private support, and change the mix by what people watch and save.
+    version: 3
+    name: Product Social on Instagram, TikTok and YouTube
+    summary: For a brand that sells a physical product, make Reels, Shorts, TikToks, 16:9 YouTube videos, carousels and single images from the brand's own product photos. Every video starts from a finished script, moves, has licensed music and passes a check before it is saved for approval. Answer the comments, send orders, sizing and refunds to private support, and change the mix by what people watch and save.
     product_types:
       - ecommerce
       - local
@@ -117,6 +117,8 @@ plays:
       - instagram
       - youtube
     optional_channels:
+      - tiktok
+      - github
       - analytics
       - storefront
     human_posted: []
