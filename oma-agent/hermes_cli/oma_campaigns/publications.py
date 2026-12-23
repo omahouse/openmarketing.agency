@@ -70,7 +70,7 @@ LISTING_FACTS = "listing-facts.json"
 _MAX_QUESTIONS = 8
 _MAX_ANSWER = 1000
 # The publication schema's own limits, checked first so a reviewer reads what to change.
-_MAX_EDIT_TEXT = 16000
+_MAX_EDIT_TEXT = 40000
 _MAX_EDIT_TITLE = 256
 _NO_DESTINATION = ("Name where this goes: its platform, one of the campaign's connected accounts as account, and the "
                    "target for a reply. If no connected account fits, block the card and ask the operator to connect "
@@ -776,6 +776,15 @@ def _check_opening(directory: Path, config: dict, scheduled_at: str | None, publ
 _REPEAT_DAYS = 90
 _REPEAT_LINE = 25  # characters; shorter lines (a sign-off, "New:") may repeat
 _REPEAT_TEXT = 80  # characters; a short post such as "Shipped." may say what another said
+_PAGE_PLATFORMS = ("wordpress", "ghost", "webflow")
+
+
+def _changes_a_live_page(draft: dict) -> bool:
+    """A publication that changes a page which is live already: its fields name the page's `URL`. Its text is a line to
+    the owner about the change (a title fix, a refresh, a thumbnail) or the same page written again, not a new post."""
+    fields = (draft.get("content") or {}).get("fields") or []
+    return draft.get("platform") in _PAGE_PLATFORMS and any(
+        str(field.get("label", "")).strip().lower() == "url" for field in fields)
 
 
 def _post_lines(text: str) -> set[str]:
@@ -787,8 +796,11 @@ def _post_lines(text: str) -> set[str]:
 def _check_repeat(directory: Path, draft: dict, publication_id: str | None) -> None:
     """A post never repeats another post of the campaign from the last 90 days, on its platform or another one:
     two shared long lines, or long text that is mostly the same, are refused. The same post sent to two chosen
-    accounts of one platform is one post."""
+    accounts of one platform is one post. Two pages of a blog may share lines (the brand's own row in every price
+    table is one fact), but not most of their text; a change to a live page is no new post at all."""
     if draft.get("kind") != "post" or not isinstance((draft.get("content") or {}).get("text"), str):
+        return
+    if _changes_a_live_page(draft):
         return
     from difflib import SequenceMatcher
 
@@ -807,13 +819,18 @@ def _check_repeat(directory: Path, draft: dict, publication_id: str | None) -> N
         other = json.loads(row["revision_draft"])
         if other.get("kind") != "post" or not isinstance((other.get("content") or {}).get("text"), str):
             continue
+        if _changes_a_live_page(other):
+            continue
         accounts = ((other.get("account") or {}).get("id"), (draft.get("account") or {}).get("id"))
         if other.get("platform") == draft.get("platform") and None not in accounts and accounts[0] != accounts[1]:
             continue  # one post sent to two chosen accounts of a platform
         shared = sorted(mine & _post_lines(other["content"]["text"]), key=len, reverse=True)
         theirs = other["content"]["text"]
-        similar = min(len(text), len(theirs)) >= _REPEAT_TEXT and SequenceMatcher(None, text, theirs).ratio() >= 0.75
-        if len(shared) >= 2 or similar:
+        matcher = SequenceMatcher(None, text, theirs)
+        similar = (min(len(text), len(theirs)) >= _REPEAT_TEXT and matcher.real_quick_ratio() >= 0.75
+                   and matcher.ratio() >= 0.75)
+        pages = draft.get("platform") in _PAGE_PLATFORMS and other.get("platform") in _PAGE_PLATFORMS
+        if (len(shared) >= 2 and not pages) or similar:
             when = f" for {scheduled[:10]}" if (scheduled := _column(row, "scheduled_at")) else ""
             line = f": \"{shared[0]}\"" if shared else ""
             raise PublicationError(422, f"This post repeats the {other.get('platform', 'other')} post{when}{line}. "

@@ -1,4 +1,5 @@
-"""No two posts of a campaign share their text, on one platform or across platforms."""
+"""No two posts of a campaign share their text, on one platform or across platforms. A blog's pages may share facts, and
+a change to a live page is no new post."""
 
 from datetime import UTC, datetime
 
@@ -55,3 +56,66 @@ def test_one_post_to_two_chosen_accounts_of_a_platform_is_not_a_repeat(home):
     publications.save_publication(home, "demo", AUTHOR, post("x", STARS))
     page = {**post("x", STARS), "account": {"id": "1785", "name": "Presenton", "handle": "presenton"}}
     assert publications.save_publication(home, "demo", AUTHOR, page)["status"] == "pending_approval"
+
+
+SITE = "https://hilltoptea.example/blog/"
+OURS = ("| Hilltop Tea | $12 a month | Free delivery from two boxes |\n\n"
+        "Hilltop Tea sends loose tea from small farms every month, and you can stop at any time.")
+
+
+def page(title: str, text: str, live: str = "", *fields: dict, deliverable: str = "article") -> dict:
+    url = [{"label": "URL", "value": SITE + live}] if live else []
+    return {**post("wordpress", text), "account": {"id": "blog", "handle": "hilltoptea.example"},
+            "deliverable": deliverable, "content": {"title": title, "text": text, "fields": [*url, *fields]}}
+
+
+def save(home, draft: dict) -> dict:
+    return publications.save_publication(home, "demo", AUTHOR, draft)
+
+
+@pytest.mark.parametrize("deliverable, note", [
+    ("title-fix", "The title and description change so that they answer the search; no word on the page changes."),
+    ("thumbnail", "This page has no thumbnail, so shared links show an empty box; this adds the blog's own style of image."),
+])
+def test_the_same_change_to_two_live_pages_is_not_a_repeat(home, deliverable, note):
+    for live in ("green-tea", "oolong"):
+        assert save(home, page(f"About {live}", note, live, deliverable=deliverable))["status"] == "pending_approval"
+
+
+def test_two_comparison_pages_may_share_the_brands_own_facts(home):
+    save(home, page("Hilltop Tea vs Leafbox", f"Leafbox is the pick for tea bags.\n\n{OURS}\n\nLeafbox sells bagged tea in "
+                    "fixed boxes and ships once a quarter from its own warehouse in the north."))
+    second = page("Hilltop Tea vs Steepwell", f"Steepwell suits offices that order in bulk.\n\n{OURS}\n\nIt bills yearly and "
+                  "brings a machine with the first order, so a single home pays for more than it drinks.")
+    assert save(home, second)["status"] == "pending_approval"
+    # The same page again under another title is still refused, and so is a social post that copies a page's lines.
+    with pytest.raises(publications.PublicationError, match="repeats the wordpress post"):
+        save(home, page("Steepwell or Hilltop Tea?", second["content"]["text"]))
+    with pytest.raises(publications.PublicationError, match="repeats the wordpress post"):
+        save(home, post("linkedin", f"New on the blog today.\n\n{OURS}"))
+
+
+def test_a_refresh_can_remove_a_part_and_change_a_long_one(home):
+    saved = save(home, page("Tea prices", "Prices changed in November, and Sencha Gold is no longer sold.", "prices",
+        {"label": "Section: Sencha Gold", "value": "", "current": "Sencha Gold is our spring pick."},
+        {"label": "Section: FAQ: How much does a monthly Hilltop Tea box cost with delivery to Ireland?",
+         "value": "It costs $12 a month.", "current": "It costs $10 a month."},
+        {"label": "Section: Steeping times", "value": "Three minutes at 80 degrees. " * 100, "current": "Old times."},
+        deliverable="refresh"))
+    assert saved["content"]["fields"][1]["value"] == ""
+
+
+@pytest.mark.parametrize("field", [
+    {"label": "Section: Sencha Gold", "value": ""},  # nothing says what goes
+    {"label": "Description", "value": "", "current": "Tea prices."},  # a page field is never emptied
+])
+def test_an_empty_field_without_its_reason_is_refused(home, field):
+    with pytest.raises(ValueError, match="content.fields.1"):
+        save(home, page("Tea prices", "One section goes, because the tea is no longer sold.", "prices", field,
+                        deliverable="refresh"))
+
+
+def test_a_long_article_can_be_saved(home):
+    text = "\n\n".join(f"Step {n}. Weigh the leaves, then warm the pot before you pour." for n in range(500))
+    assert 16000 < len(text) < 40000
+    assert save(home, page("The complete tea guide", text))["status"] == "pending_approval"
