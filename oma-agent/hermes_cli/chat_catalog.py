@@ -43,6 +43,25 @@ _GENERATION_ID_RE = re.compile(
 _seen_generation_ids: set[str] = set()
 
 
+# A GPT id with a generation number and named variants; a dated snapshot (``gpt-6-2026-01-31``) isn't one.
+_OPENAI_GPT_RE = re.compile(r"gpt-(\d+)(?:\.\d+)?((?:-[a-z][a-z0-9]*)*)")
+# OpenAI's ``/v1/models`` gives no capability, so a variant that isn't an agent model shows by name only.
+_OPENAI_NON_AGENT_VARIANTS = frozenset({
+    "audio", "chat", "deep", "embedding", "image", "instruct", "live", "moderation", "realtime", "search",
+    "transcribe", "translate", "tts", "video", "whisper",
+})
+
+
+def new_openai_chat_models(live: list[str], known: list[str]) -> list[str]:
+    """The *live* OpenAI ids missing from *known* that are chat models of its newest generation or a later
+    one. Older ids stay out: *known* already left them out on purpose."""
+    newest = max((int(m[1]) for model in known if (m := _OPENAI_GPT_RE.fullmatch(model.lower()))), default=0)
+    return [
+        model for model in live
+        if model not in known and (m := _OPENAI_GPT_RE.fullmatch(model.lower())) and int(m[1]) >= newest
+        and _OPENAI_NON_AGENT_VARIANTS.isdisjoint(m[2].split("-"))]
+
+
 def note_generation_model(model_id: Any) -> None:
     key = str(model_id or "").strip().lower()
     if key:

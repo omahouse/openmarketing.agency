@@ -619,6 +619,7 @@ _nous_caps_vision_refreshed = False
 
 
 from agent.reasoning_effort import CODEX_ASTRA_EFFORTS, clamp_effort as _clamp_effort, is_astra_model
+from hermes_cli.chat_catalog import new_openai_chat_models
 
 
 def clamp_reasoning_effort_to_supported(
@@ -1416,10 +1417,7 @@ def _openai_catalog(normalized: str, force_refresh: bool) -> Optional[list[str]]
     base = _openai_discovery_base_url(normalized)
     # Custom OpenAI-compatible endpoints serve a small curated catalog — use it verbatim. Official
     # OpenAI hosts (canonical and data-residency regional) return 120+ embeddings/whisper/tts/…
-    # entries, so intersect with the curated agentic catalog so ``/model`` matches ``hermes model``.
-    # Model not in live /v1/models — check the curated catalog before rejecting. Providers may omit models
-    # from their live listing that are still valid (stale cache, partial rollout, gated previews). Use the
-    # pure-catalog helper (no extra live fetch) so we only accept models Hermes actually ships. (#46850)
+    # entries, so keep the curated agentic ones plus chat models newer than the catalog.
     # Their /v1/models listing is access-scoped and authoritative — a model absent from it is one this key
     # CANNOT serve, so the curated soft-accept would manufacture a selection that 400s at first use. Custom
     # OpenAI-compatible proxies keep the fallback (incomplete listings are common there).
@@ -1438,10 +1436,9 @@ def _openai_catalog(normalized: str, force_refresh: bool) -> Optional[list[str]]
     # Curated order, only models the account has access to; an account serving none of them (rare)
     # falls back to curated so the picker still offers sane defaults.
     discovered = [m for m in curated if m.lower() in live_lower]
-    # Astra is intentionally absent from offline/static catalogs: the official API's
-    # account-scoped /models response is the only source that may advertise it.
+    # Only the account's own /models response may advertise Astra and models newer than this catalog.
     discovered.extend(m for m in live if is_astra_model(m))
-    return discovered or curated or live
+    return _merge_unique(discovered, new_openai_chat_models(live, curated)) or curated or live
 
 
 def _custom_catalog(normalized: str, force_refresh: bool) -> Optional[list[str]]:
@@ -2036,21 +2033,24 @@ def cached_provider_model_ids(
     return []
 
 
+def reset_catalog_memos() -> None:
+    """Forget what this process remembers about catalogs, so the next fetch asks the provider."""
+    from hermes_cli.model_catalog import clear_fetch_backoff
+    clear_fetch_backoff()  # a recovered catalog is fetched now, not after the offline backoff
+    # Native Ollama tags are keyed by root URL, not provider slug: clear them on every refresh.
+    _OLLAMA_LOCAL_MODELS_CACHE.clear()
+    _OLLAMA_LOCAL_PROBE_FAILURE_CACHE.clear()
+    _OLLAMA_LOCAL_PROBE_REACHABLE.clear()
+    # Provider-owned memos (e.g. an external CLI's session catalog) must re-probe after a fresh login.
+    from providers import list_providers
+    for profile in list_providers():
+        profile.invalidate_catalog_cache()
+
+
 def clear_provider_models_cache(provider: Optional[str] = None) -> None:
-    """Drop one provider's cache entry, or wipe the whole cache (``provider=None``). Used by
-    ``/model --refresh`` and ``hermes model --refresh``."""
+    """Drop one provider's cache entry, or wipe the whole cache (``provider=None``)."""
     try:
-        from hermes_cli.model_catalog import clear_fetch_backoff
-        clear_fetch_backoff()  # a recovered catalog is fetched now, not after the offline backoff
-        # Native Ollama tags are keyed by root URL, not provider slug: clear them on every refresh.
-        _OLLAMA_LOCAL_MODELS_CACHE.clear()
-        _OLLAMA_LOCAL_PROBE_FAILURE_CACHE.clear()
-        _OLLAMA_LOCAL_PROBE_REACHABLE.clear()
-        # Provider-owned in-process memos (e.g. an external CLI's session catalog) must re-probe so a
-        # fresh login shows on the next switch.
-        from providers import list_providers
-        for profile in list_providers():
-            profile.invalidate_catalog_cache()
+        reset_catalog_memos()
         from hermes_cli.models_cache_lock import write_under_cache_lock
         path = _provider_models_cache_path()
 
