@@ -1459,6 +1459,9 @@ def load_campaign(home: Path, cid: str, rep: Report):
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", cid):
         fail("Pass a canonical campaign ID, not a path.")
     path = campaign_config_path(home, cid)
+    if not path.exists() and (staged := home / "oma" / "staging" / f"{cid}.yaml").exists():
+        # A new campaign's job declarations are drafted before `campaign.py create` writes its config.
+        path, where = staged, f"oma/staging/{cid}.yaml"
     data = load_yaml(path, rep, where)
     if not isinstance(data, dict):
         if data is not None:
@@ -1569,7 +1572,7 @@ def main() -> int:
     p.add_argument("--play", help="only ideas whose example is this play")
     p = sub.add_parser("jobs", parents=[common], help="draft job declarations for a campaign")
     p.add_argument("campaign_id")
-    p.add_argument("--play", required=True, help="reference play ID, not a campaign record field")
+    p.add_argument("--play", required=True, help="the play whose jobs to draft")
     p.add_argument("--sources", required=True, help="verified accounts or sources to name in prompts, e.g. 'X @acme; LinkedIn page Acme'")
     p.add_argument("--timezone", help="IANA time zone for schedules, e.g. Europe/Berlin")
     p.add_argument("--agent", required=True, help="only this agent's jobs (full agent ID or role)")
